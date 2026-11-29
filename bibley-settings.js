@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.0";
+  const APP_VER = "1.9", WEB_VER = "8.1";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -27,6 +27,12 @@
 
   /* ---------- icons (line, 24px grid) ---------- */
   const sv = (d, extra) => '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"' + (extra || "") + ">" + d + "</svg>";
+  const BX_IC = {
+    map: '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg>',
+    time: '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v17"/><circle cx="12" cy="7" r="1.8"/><circle cx="12" cy="13" r="1.8"/><circle cx="12" cy="19" r="1.4"/><path d="M14 7h5.5M4.5 13H10"/></svg>',
+    img: '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L5 21"/></svg>',
+    users: '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="16.5" cy="8" r="2.6"/><path d="M16 13c2.4 0 4 1.3 4.5 3.8"/></svg>'
+  };
   const IC = {
     palette: sv('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7z"/><circle cx="7.8" cy="11" r="1"/><circle cx="10.5" cy="7.3" r="1"/><circle cx="15" cy="7.6" r="1"/>'),
     book: sv('<path d="M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z"/><path d="M12 6.5v14"/>'),
@@ -399,9 +405,13 @@
     ["Red letters", "red letters red letter words of jesus christ red text", "reading", "stred"],
     ["Commentaries", "commentaries commentary matthew henry concise jamieson fausset brown jfb notes explanation", "reading", "stcomm"],
     ["Recap", "recap daily weekly monthly summary stats statistics history progress time streak week month review", "study", "recap"], ["Recap week starts on", "week start sunday monday recap calendar", "study", "recapweek"],
+    ["Maps & timelines", "maps map bible lands places routes exodus abraham paul journeys missionary rome jesus ministry galilee timelines timeline kings judges prophets patriarchs early church places in this chapter hide show turn off", "explore", "bxmaps"],
+    ["Verse images", "verse image picture wallpaper share background canvas png make image turn off hide", "explore", "bximages"],
+    ["Friends & groups", "friends friend requests feed activity encourage encouragement reading groups group plan discussion social community turn off hide", "explore", "bxfriends"],
+    ["Share my reading with friends", "share my reading friends activity privacy feed read chapters", "explore", "bxshare"],
     ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"]
   ];
-  const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester" };
+  const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends" };
 
   /* ---------- pages ---------- */
   const modeName = () => { const s = S(); const m = MODES.find(x => x.id === s.mode); return m ? m.name + " mode is on" : "Focus, Night, Simple, Study and more"; };
@@ -423,6 +433,7 @@
         row({ ic: IC.audio, t: "Audio", s: "Read aloud speed", go: "audio" })) +
       group("Bibley AI", row({ ic: IC.chip, t: "AI Engine", s: (window.BibleyLocalAI && window.BibleyLocalAI.isLocal()) ? "On-Device AI \u00b7 " + (window.BibleyLocalAI.label ? window.BibleyLocalAI.label() : "Bibley 2.1") : "Cloud AI (Fast)", go: "aiengine" }) + row({ ic: IC.chat, t: "Chat history", s: "Open or delete past chats and calls", go: "history" }) +
         row({ ic: IC.mem, t: "What Bibley remembers", s: memSub(), go: "memory" })) +
+      group("Explore & share", row({ ic: BX_IC.map, t: "Maps, images & friends", s: "Bible maps, timelines, verse images, friends & groups", go: "explore" })) +
       group("Your data", row({ ic: IC.data, t: "Data & backup", s: "Export or import everything", go: "data" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       group("", row({ ic: IC.info, t: "About Bibley", s: "Version " + APP_VER + " \u00b7 What's new", go: "about" }) +
@@ -518,6 +529,31 @@
       if (a === "classic") { close(() => FX.readingSheet(), 120); }
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
       if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
+    } });
+  } };
+
+  /* v8.1: Maps & timelines, Verse images, Friends & groups (bibley-explore.js owns "bibley_explore_v1" {maps, images, friends, share};
+     the first three default on, "Share my reading with friends" defaults off) */
+  const BX = () => { if (window.BibleyExplore) return window.BibleyExplore.prefs(); const p = load("bibley_explore_v1", {}) || {}; return { maps: p.maps !== false, images: p.images !== false, friends: p.friends !== false, share: p.share === true }; };
+  const BX_SET = patch => { if (window.BibleyExplore) window.BibleyExplore.setPrefs(patch); else { try { localStorage.setItem("bibley_explore_v1", JSON.stringify(Object.assign(BX(), patch))); } catch {} } };
+  PAGES.explore = { title: "Maps, images & friends", render(el) {
+    const x = BX(), signed = !!(window.BibleySync && window.BibleySync.isSignedIn());
+    el.innerHTML = group("Maps & timelines", swRow("bxMaps", "Maps & timelines", "Bible maps with routes and places, and timelines of kings, prophets and more", x.maps, "bxmaps", BX_IC.map) +
+        (x.maps && window.BibleyMaps ? row({ ic: BX_IC.map, t: "Open Bible maps", s: "Also in More (⋮) with Timelines and Places in this chapter", act: "bxopenmap" }) + row({ ic: BX_IC.time, t: "Open timelines", act: "bxopentime" }) : "")) +
+      group("Verse images", swRow("bxImages", "Verse images", "Make image in the verse bar: backgrounds, fonts and text colour, saved as a picture", x.images, "bximages", BX_IC.img)) +
+      group("Friends & groups", swRow("bxFriends", "Friends & groups", "Friends, encouragement and reading groups (needs a Bibley account)", x.friends, "bxfriends", BX_IC.users) +
+        (x.friends ? swRow("bxShare", "Share my reading with friends", x.share ? "Friends see the chapters you read in their feed" : "Off: friends only see notes you choose to share", x.share, "bxshare", IC.eye) +
+          row({ ic: BX_IC.users, t: "Open Friends & groups", s: signed ? "Also in More (⋮) and the Writings tab" : "Sign in first in Account & Cloud Sync", act: "bxopenfr" }) : "")) +
+      '<p class="bs-note">Map data: OpenBible.info (CC BY 4.0) and Natural Earth (public domain). Friends and groups are private to the friends you accept; nothing is public.</p>';
+    wire(el, { sw: (k, on) => {
+      if (k === "bxMaps") { BX_SET({ maps: on }); rerender(); }
+      if (k === "bxImages") { BX_SET({ images: on }); toast(on ? "Verse images are on" : "Verse images are off"); }
+      if (k === "bxFriends") { BX_SET({ friends: on }); rerender(); }
+      if (k === "bxShare") { BX_SET({ share: on }); toast(on ? "Friends will see what you read" : "Your reading is no longer shared"); if (on && !signed) toast("Sign in to share your reading with friends", 3500); rerender(); }
+    }, act: a => {
+      if (a === "bxopenmap" && window.BibleyMaps) close(() => window.BibleyMaps.open(), 120);
+      if (a === "bxopentime" && window.BibleyMaps) close(() => window.BibleyMaps.openTimeline(), 120);
+      if (a === "bxopenfr" && window.BibleyFriends) { if (!signed) nav("account", "acct"); else close(() => window.BibleyFriends.open(), 120); }
     } });
   } };
 
@@ -808,6 +844,9 @@
     ["read", "Study a word in Greek or Hebrew", "Reading the KJV, tap a verse, then Words in the Study tools row, and tap any underlined word: you get the Greek or Hebrew word, its Strong's number, how to say it, what it means, and every other verse that uses it.", "word study strongs greek hebrew original language kjv", "reading"],
     ["read", "Cross-references, Fathers and commentary", "Tap a verse and use the Study tools row under the verse actions: Cross-refs lists related verses, Fathers shows what the Church Fathers and Aquinas said about it, and Commentary opens Matthew Henry at that verse. More > Commentary opens the whole chapter.", "cross references fathers commentary matthew henry jfb study tools", "reading"],
     ["read", "Turn the libraries off", "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. A switched-off library disappears from the Books menu, More, and library search until you turn it back on.", "hide turn off switch church fathers summa libraries", "reading"],
+    ["read", "Bible maps", "More (\u22ee) > Bible maps shows the Bible lands with 1,262 places and the routes of Abraham, the Exodus, Jesus' ministry and Paul's journeys. Pinch to zoom, drag to move, tap a pin for the verses that name it. More > Places in this chapter maps the places in the chapter you're reading.", "maps map places routes exodus paul abraham journeys pins zoom places in this chapter", "explore"],
+    ["read", "Timelines", "More (\u22ee) > Timelines: patriarchs, judges, the kings of Israel and Judah (green did right, red did evil, amber mixed), prophets, Jesus' life and the early church. Tap any item to read its passage.", "timeline timelines kings judges prophets patriarchs dates history chronology", "explore"],
+    ["read", "Friends & reading groups", "More (\u22ee) > Friends & groups (or Friends in the Writings tab): add friends by username, send encouragement, share a note, and read together in a group with a daily reading, Done ticks and a discussion for each day. Your reading is shared only if you turn on Share my reading with friends.", "friends friend group groups reading plan encourage share feed discussion together", "explore"],
     ["lb", "157 Lost Books", "Lost Books holds 118 full public-domain texts (Apocrypha, Pseudepigrapha, Apostolic Fathers, New Testament Apocrypha, Gnostic texts) plus 39 Lost to History reference guides.", "lost books apocrypha enoch gnostic pseudepigrapha count", ""],
     ["lb", "Lost to History entries", "Books with an orange Lost to History badge no longer survive: they are reference guides (where they're cited and what's known), not ancient text.", "lost to history reference badge cited", ""],
     ["lb", "Find a book fast", "Use the shelf filters and search inside Lost Books to find any title, group or translator.", "shelf filter search lost books", ""],

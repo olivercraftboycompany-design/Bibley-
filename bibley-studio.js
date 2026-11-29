@@ -176,7 +176,31 @@
       grain(c, W, H, .04);
     } }
   };
-  const BGS = Object.assign({}, NEW_BGS, OLD_BGS);
+  // ---- v8.1 backgrounds: two patterns drawn on the canvas (nothing downloaded) ----
+  const PATTERN_BGS = {
+    tiles: { name: "Tiles", isNew: true, ink: "#fbf4e2", accent: "#e8c987", scrim: .5, draw(c, W, H) {
+      fill(c, W, H, lin(c, 0, 0, W, H, [[0, "#13304a"], [1, "#0a1a2c"]]));
+      const s = 120; c.save(); c.strokeStyle = "rgba(232,201,135,.22)"; c.lineWidth = 3;
+      for (let y = -s; y < H + s; y += s) for (let x = -s; x < W + s; x += s) {
+        const cx = x + ((y / s) % 2 ? s / 2 : 0), cy = y;
+        c.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, r = k % 2 ? s * .2 : s * .45; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.stroke();
+        c.beginPath(); c.arc(cx, cy, s * .09, 0, Math.PI * 2); c.stroke();
+      }
+      c.restore(); vignette(c, W, H, .55); grain(c, W, H, .05);
+    } },
+    olive: { name: "Olive", isNew: true, light: true, ink: "#2c3220", accent: "#5f6b2c", scrim: .6, draw(c, W, H) {
+      fill(c, W, H, lin(c, 0, 0, 0, H, [[0, "#f4f1e4"], [1, "#e4e0c8"]]));
+      const r = rng(4242), leaf = (x, y, a, L) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * .5, -L * .22, L, 0); c.quadraticCurveTo(L * .5, L * .22, 0, 0); c.fill(); c.restore(); };
+      for (let i = 0; i < 26; i++) {
+        const x0 = r() * W, y0 = r() * H, a0 = r() * Math.PI * 2, len = 160 + r() * 140;
+        c.strokeStyle = "rgba(95,107,44,.28)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0); const x1 = x0 + Math.cos(a0) * len, y1 = y0 + Math.sin(a0) * len; c.lineTo(x1, y1); c.stroke();
+        for (let k = 1; k < 7; k++) { const t = k / 7, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t; c.fillStyle = "rgba(" + (95 + (r() * 30 | 0)) + ",107,44," + (.16 + r() * .14) + ")"; leaf(px, py, a0 + (k % 2 ? .9 : -.9), 38 + r() * 20); }
+        if (r() < .4) { c.fillStyle = "rgba(60,64,30,.3)"; c.beginPath(); c.ellipse(x1, y1, 9, 12, a0, 0, Math.PI * 2); c.fill(); }
+      }
+      fill(c, W, H, rad(c, W / 2, H / 2, 10, Math.max(W, H) * .6, [[0, "rgba(255,255,248,.55)"], [1, "rgba(255,255,248,0)"]])); grain(c, W, H, .04);
+    } }
+  };
+  const BGS = Object.assign({}, NEW_BGS, PATTERN_BGS, OLD_BGS);
   const FONTS = {
     classic: { name: "Classic", css: (px) => "600 " + px + "px Fraunces, Georgia, serif", load: "600 60px Fraunces" },
     book: { name: "Book", css: (px) => "400 " + px + "px 'Source Serif 4', Georgia, serif", load: "400 60px 'Source Serif 4'" },
@@ -184,8 +208,8 @@
     modern: { name: "Modern", css: (px) => "700 " + px + "px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", load: null }
   };
   const SIZES = { wall: { name: "Wallpaper", w: 1080, h: 1920 }, square: { name: "Square", w: 1080, h: 1080 } };
-  const IMG_DEF = { bg: "midnight", font: "classic", align: "center", size: 100, format: "wall", mark: true, shadow: true };
-  const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
+  const IMG_DEF = { bg: "midnight", font: "classic", align: "center", size: 100, format: "wall", mark: true, shadow: true, text: "auto" };
+  const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; if (!/^(auto|light|dark)$/.test(p.text)) p.text = "auto"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
 
   function wrapLines(ctx, text, maxW) {
     const words = text.split(/\s+/).filter(Boolean), lines = []; let line = "";
@@ -199,11 +223,15 @@
   // Renders verse d = {text, ref, version} onto canvas with options o. Returns the canvas.
   async function renderImage(canvas, d, o) {
     o = Object.assign({}, imgPrefs(), o || {});
-    const S = SIZES[o.format], W = S.w, H = S.h, bg = BGS[o.bg], font = FONTS[o.font];
+    const S = SIZES[o.format], W = S.w, H = S.h, font = FONTS[o.font];
+    // 8.1: Text colour Auto (the background's own) / Light / Dark; the readability panel follows the text colour
+    const bg0 = BGS[o.bg], tc = o.text === "light" || o.text === "dark" ? o.text : "auto";
+    const bg = tc === "auto" ? bg0 : Object.assign({}, bg0, tc === "dark" ? { light: true, ink: "#1f1a14", accent: "#7a5418" } : { light: false, ink: "#fffaf2", accent: "#f3d8a0" });
+    if (tc !== "auto" && !!bg0.light !== !!bg.light) bg.scrim = Math.max(bg0.scrim != null ? bg0.scrim : .5, .55);
     canvas.width = W; canvas.height = H;
     await fontsReady(o.font);
     const ctx = canvas.getContext("2d");
-    ctx.save(); bg.draw(ctx, W, H); ctx.restore(); ctx.globalAlpha = 1;
+    ctx.save(); bg0.draw(ctx, W, H); ctx.restore(); ctx.globalAlpha = 1;
     // text box: on a wallpaper keep clear of the lock-screen clock (top) and the home bar (bottom)
     const padX = 110, top = o.format === "wall" ? H * .30 : H * .14, bottom = o.format === "wall" ? H * .76 : H * .74;
     const maxW = W - padX * 2;
@@ -255,6 +283,7 @@
         '<div class="fx-set"><label class="h">Background</label><div class="st-bgs" role="group" aria-label="Background">' + Object.keys(BGS).map(k => '<button type="button" class="st-bg ' + (k === o.bg ? "on" : "") + '" data-bg="' + k + '" aria-label="' + BGS[k].name + '" title="' + BGS[k].name + '"><canvas width="90" height="120"></canvas>' + (BGS[k].isNew ? '<i class="st-new">NEW</i>' : "") + "<span>" + BGS[k].name + "</span></button>").join("") + "</div></div>" +
         '<div class="fx-set"><label class="h">Font</label>' + seg("font", Object.keys(FONTS).map(k => [k, FONTS[k].name])) + "</div>" +
         '<div class="fx-set"><label class="h">Align</label>' + seg("align", [["left", "Left"], ["center", "Center"], ["right", "Right"]]) + "</div>" +
+        '<div class="fx-set"><label class="h">Text colour</label>' + seg("text", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) + "</div>" +
         '<div class="fx-set"><label class="h"><span>Text size</span><span class="st-sz">' + o.size + '%</span></label><input class="fx-range" type="range" min="70" max="140" step="5" value="' + o.size + '" aria-label="Text size"></div>' +
         '<label class="st-check"><input type="checkbox" data-o="mark" ' + (o.mark ? "checked" : "") + '> Show the Bibley mark</label>' +
         '<label class="st-check"><input type="checkbox" data-o="shadow" ' + (o.shadow !== false ? "checked" : "") + '> Text shadow</label>' +
@@ -398,9 +427,17 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.0";
+  const APP_VERSION = "8.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.1", date: "November 2026", items: [
+      ["Bible maps", "More > Bible maps: the Bible lands with 1,262 places. Pinch to zoom, drag to move, and tap a pin to see every verse that names it. Find a place by name, or follow a route: Abraham's journey, the Exodus, Jesus' ministry, Paul's three journeys and his voyage to Rome, each with numbered stops that open their passages."],
+      ["Places in this chapter", "When the chapter you're reading names places, More > Places in this chapter maps them, with the verse numbers."],
+      ["Timelines", "More > Timelines: the patriarchs, the judges, the kings of Israel and Judah side by side (green did right, red did evil, amber mixed), the prophets, Jesus' life and the early church. Tap anything to read it."],
+      ["Verse images: text colour and new patterns", "Make image in the verse bar now lets you choose Light or Dark text (or Auto), and adds two new backgrounds, Tiles and Olive. Export a square or wallpaper picture and share or save it."],
+      ["Friends & reading groups", "More > Friends & groups (or Friends in the Writings tab): add friends by username, see notes they share, send a friend encouragement or a verse, and read together in a group with a daily reading, Done ticks and a discussion for each day. Needs a Bibley account."],
+      ["Private by default", "Nothing is shared unless you share it. Turn on Share my reading with friends in Settings > Maps, images & friends if you'd like friends to see the chapters you read. Each feature has its own switch there."]
+    ] },
     { v: "8.0", date: "November 2026", items: [
       ["Study the original words", "Reading the KJV, tap a verse, then Words, and tap any underlined word. You'll see the Greek or Hebrew word behind it (like \u201cloved\u201d in John 3:16: G25 agapa\u014d), its Strong's number, how to say it, what it means, how many times it appears and the other verses that use it. In other translations Bibley offers to open the KJV."],
       ["Cross-references", "Tap a verse, then Cross-refs, for related verses across the Bible with a preview of each, most relevant first. Tap one to go there. From the Treasury of Scripture Knowledge via OpenBible.info."],
