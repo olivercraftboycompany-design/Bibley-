@@ -427,9 +427,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.1";
+  const APP_VERSION = "8.1.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.1.1", date: "November 2026", items: [
+      ["Fathers tab in the Books menu", "Church Fathers & Summa now has its own tab in the Books menu, next to Old, New and Lost. Tap it to see all 18 Fathers with their portraits and the Summa Theologica, and tap one to open it. The tabs have shorter names so all four fit on a phone."]
+    ] },
     { v: "8.1", date: "November 2026", items: [
       ["Bible maps", "More > Bible maps: the Bible lands with 1,262 places. Pinch to zoom, drag to move, and tap a pin to see every verse that names it. Find a place by name, or follow a route: Abraham's journey, the Exodus, Jesus' ministry, Paul's three journeys and his voyage to Rome, each with numbered stops that open their passages."],
       ["Places in this chapter", "When the chapter you're reading names places, More > Places in this chapter maps them, with the verse numbers."],

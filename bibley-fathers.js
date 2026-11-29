@@ -4,12 +4,12 @@
    Every text is a public-domain English translation, credited on its page: ANF/NPNF (1885-1900) via New Advent (Gregory of Nyssa
    via CCEL) and the 1920 English Dominican translation of the Summa via New Advent. Portraits: public-domain artworks from
    Wikimedia Commons, credited under "Sources & image credits".
-   Open from the Books drawer (a row under the Old/New Testament/Lost tabs) or More > Church Fathers & Summa. No lock (unlike Lost Books).
+   Open from the Books drawer (8.1.1: the Fathers tab beside Old/New/Lost; was a row under the tabs) or More > Church Fathers & Summa. No lock (unlike Lost Books).
    Data, loaded only when needed: cf-index.json (fathers, works, chapter titles) + one cf-<work>.json per work (City of God in 2);
    st-index.json (parts, questions, article titles) + st-<part>-N.json (about 1 MB each). Portraits: fp-<id>.jpg.
    Settings > Reading > Libraries: localStorage "bibley_fathers_v1" {fathers, summa} (both default on, synced like every bibley_
    setting); every change fires window event "bibley:fathers-prefs". Also stored: "bibley_fathers_last" (last thing read),
-   "bibley_fathers_size" (text size). API: window.BibleyFathers.open(), .openWork(id, sec), .openSumma(part, q, a). */
+   "bibley_fathers_size" (text size). API: window.BibleyFathers.open(), .openFather(id), .openSummaHome(), .openWork(id, sec), .openSumma(part, q, a), .drawer(listEl). */
 (function () {
   "use strict";
   if (window.BibleyFathers) return;
@@ -76,6 +76,9 @@
     return true;
   }
   function open() { show(); }
+  // 8.1.1: open straight at one father's page, or at the Summa shelf on the library home (used by the Books drawer's Fathers tab)
+  function openFather(id) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { if (father(id)) go({ v: "father", f: id }); }); }
+  function openSummaHome() { if (!prefs().summa) return; build(); if (!isOpen()) { stack = []; root.classList.add("open"); document.documentElement.classList.add("cfa-noscroll"); } go({ v: "home", to: "cfaSumma" }); }
   // v8.0: an optional paragraph index (pp) scrolls to that paragraph and marks it (used by "Fathers on this verse")
   function openWork(id, s, pp) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s, pp: pp == null ? null : +pp } : { v: "work", w: id }); }); }
   function openSumma(p, qq, a, pp) { if (!prefs().summa || !show()) return; loadIdx().then(function () { var P = part(p); if (!P) return; if (qq == null) go({ v: "part", p: p }); else if (a == null) go({ v: "q", p: p, q: String(qq) }); else go({ v: "art", p: p, q: String(qq), a: +a - 1, pp: pp == null ? null : +pp }); }); }
@@ -115,7 +118,7 @@
     if (l.k === "st" && p.summa) { var P = part(l.p), i = P ? qIdx(P, l.q) : -1; if (i < 0) return ""; var Q = P.q[i]; return '<button type="button" class="cfa-cont"' + nav({ v: "art", p: l.p, q: l.q, a: l.a }) + '>' + portrait("fp-aquinas.jpg", "Thomas Aquinas", "sm") + '<span><small>Continue reading</small><b>Summa ' + esc(P.id) + ", Q. " + esc(Q[0]) + ", Art. " + (l.a + 1) + "</b><em>" + esc(Q[2][l.a] || "") + "</em></span></button>"; }
     return "";
   }
-  function vHome(b) {
+  function vHome(b, top) {
     var p = prefs(); title(label());
     var html = '<div class="cfa-intro"><div class="cfa-eyebrow">Historic writings</div><h2>' + esc(label()) + '</h2><p class="cfa-dim">' +
       (p.fathers ? "The great teachers of the early church, in their own words" : "") + (p.fathers && p.summa ? ", and " : "") + (p.summa ? (p.fathers ? "" : "") + "St. Thomas Aquinas's Summa Theologica, complete" : "") + ". Public-domain translations; not Scripture.</p></div>" +
@@ -134,6 +137,7 @@
     }
     shelves += '<button type="button" class="cfa-link"' + nav({ v: "credits" }) + ">Sources & image credits</button>";
     sh.innerHTML = shelves;
+    if (top && top.to) { var tgt = sh.querySelector("#" + top.to); top.to = null; if (tgt) requestAnimationFrame(function () { b.scrollTop = Math.max(0, b.scrollTop + tgt.getBoundingClientRect().top - b.getBoundingClientRect().top - 8); }); }
     var inp = b.querySelector("input");
     function draw() {
       var r = search(q); res.innerHTML = r; sh.hidden = !!q.trim(); wireNav(res);
@@ -298,23 +302,34 @@
     }
   }
 
-  /* ---------- entry point: a row in the Books drawer, under the Old/New Testament/Lost tabs ---------- */
-  function entry() {
-    var tabs = document.querySelector(".bn-tabs");
-    if (tabs) {
-      var bt = document.getElementById("bnFathersRow");
-      if (!bt) {
-        bt = document.createElement("button"); bt.type = "button"; bt.id = "bnFathersRow"; bt.className = "cfa-entry";
-        tabs.parentNode.insertBefore(bt, tabs.nextSibling);
-        bt.onclick = function (e) { e.stopPropagation(); try { if (window.BibleyCore && window.BibleyCore.closeDrawer) window.BibleyCore.closeDrawer(); else { var cb = document.getElementById("closeNavBtn"); if (cb) cb.click(); } } catch (er) {} setTimeout(open, 60); };
-      }
-      var p = prefs(); bt.hidden = !visible(); bt.setAttribute("aria-label", label());
-      var faces = (p.fathers ? ["augustine", "athanasius", "chrysostom"] : []).concat(p.summa ? ["aquinas"] : []);
-      bt.innerHTML = '<span class="cfa-entry-ic">' + ICON + '</span><span class="cfa-entry-t"><b>' + esc(p.fathers && p.summa ? "Fathers & Summa" : label()) + "</b><small>" + esc(p.fathers && p.summa ? "18 fathers \u00b7 Aquinas" : p.fathers ? "18 fathers and their writings" : "St. Thomas Aquinas, complete") + '</small></span><span class="cfa-entry-f">' + faces.map(function (f) { return '<img src="' + esc(img("fp-" + f + ".jpg")) + '" alt="" loading="lazy" width="26" height="26">'; }).join("") + "</span>";
+  /* ---------- entry point (8.1.1): the Fathers tab in the Books drawer (bibley-nav.js owns the tab bar and calls drawer(list)).
+     Replaces the 7.9 "Fathers & Summa" row under the tabs. Rows follow the switches: no fathers when Church Fathers is off,
+     no Summa row when Summa is off; the tab itself is hidden when both are off. ---------- */
+  function closeDrawer() { try { if (window.BibleyCore && window.BibleyCore.closeDrawer) window.BibleyCore.closeDrawer(); else { var cb = document.getElementById("closeNavBtn"); if (cb) cb.click(); } } catch (er) {} }
+  function drawer(list) {
+    if (!list) return;
+    var p = prefs();
+    if (!visible()) { list.innerHTML = ""; return; }
+    var row = function (attrs, pic, t, sub) { return '<button type="button" class="bn-book bn-cfrow"' + attrs + ">" + pic + '<span class="bn-cft"><b>' + esc(t) + "</b><small>" + esc(sub) + "</small></span></button>"; };
+    var pt = function (f, alt) { return '<img class="bn-cfpt" src="' + esc(img(f)) + '" alt="' + esc(alt) + '" loading="lazy" width="34" height="34">'; };
+    var html = row(' data-cf="home"', '<span class="bn-cfic">' + ICON + "</span>", "Open the library", p.fathers && p.summa ? "Church Fathers & Summa Theologica" : label());
+    var done = function () {
+      list.innerHTML = html;
+      list.querySelectorAll("[data-cf]").forEach(function (x) {
+        x.onclick = function () {
+          var k = x.dataset.cf; closeDrawer();
+          setTimeout(function () { if (k === "home") open(); else if (k === "summa") openSummaHome(); else openFather(k); }, 60);
+        };
+      });
+    };
+    if (p.fathers) {
+      if (!CF) { list.innerHTML = html + '<div class="bn-empty">Loading the Church Fathers\u2026</div>'; getJSON("cf-index.json").then(function (d) { CF = CF || d; if (window.BibleyNav && window.BibleyNav.drawList) window.BibleyNav.drawList(); }).catch(function () { if (list.querySelector(".bn-empty")) list.querySelector(".bn-empty").textContent = "Could not load the Church Fathers. Check your connection."; }); return; }
+      html += '<div class="bn-sec">Church Fathers</div>' + CF.fathers.map(function (f) { var n = f.w.length; return row(' data-cf="' + esc(f.id) + '"', pt(f.img, f.n), f.n, f.d + " \u00b7 " + n + (n === 1 ? " work" : " works")); }).join("");
     }
+    if (p.summa) html += '<div class="bn-sec">Summa Theologica</div>' + row(' data-cf="summa"', pt("fp-aquinas.jpg", "Thomas Aquinas"), "Summa Theologica", "St. Thomas Aquinas \u00b7 complete");
+    done();
   }
   window.addEventListener("bibley:fathers-prefs", function () {
-    entry();
     if (!isOpen()) return;
     var top = stack[stack.length - 1];
     if (!visible() || (top && !allowed(top))) close(); else if (top && (top.v === "home" || top.v === "credits")) render();
@@ -322,8 +337,9 @@
   window.addEventListener("storage", function (e) { if (e.key === K) fire(); });
   function boot() {
     if (!document.querySelector("link[data-cfa]")) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-fathers.css"; l.dataset.cfa = "1"; document.head.appendChild(l); }
-    entry(); setTimeout(entry, 1200); setTimeout(entry, 4000);
+    var old = document.getElementById("bnFathersRow"); if (old) old.remove();
+    if (window.BibleyNav && window.BibleyNav.drawList) try { window.BibleyNav.drawList(); } catch (e) {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-  window.BibleyFathers = { open: open, openWork: openWork, openSumma: openSumma, close: close, isOpen: isOpen, prefs: prefs, setPrefs: setPrefs, visible: visible, label: label, icon: ICON };
+  window.BibleyFathers = { open: open, openFather: openFather, openSummaHome: openSummaHome, drawer: drawer, openWork: openWork, openSumma: openSumma, close: close, isOpen: isOpen, prefs: prefs, setPrefs: setPrefs, visible: visible, label: label, icon: ICON };
 })();

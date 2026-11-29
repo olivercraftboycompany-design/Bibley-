@@ -69,12 +69,6 @@
 .cfa-summa .cfa-text p { padding-left:0; }
 .cfa-pager { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:18px; } .cfa-pager .cfa-btn { flex:1; } .cfa-pager span { flex-shrink:0; font-size:12.5px; color:var(--ink-faint, #e8e1d066); text-align:center; min-width:56px; }
 .cfa-cred { list-style:none; padding:0; margin:10px 0 0; } .cfa-cred li { display:flex; gap:10px; align-items:flex-start; margin-bottom:12px; font-size:13.5px; line-height:1.45; color:var(--ink-dim, #e8e1d0a6); } .cfa-cred b { display:block; color:var(--ink, #e8e1d0); font-weight:600; }
-.cfa-entry { flex:none; display:flex; align-items:center; gap:10px; margin:0 16px 8px; padding:8px 10px 8px 11px; text-align:left; background:var(--bg-panel, #111a2f); border:1px solid var(--ui-hair, var(--panel-border, #2a3658)); border-radius:12px; color:var(--ink, #e8e1d0); cursor:pointer; font-family:inherit; min-width:0; }
-.cfa-entry[hidden] { display:none; }
-.cfa-entry-ic { color:var(--gold, #c9a867); display:inline-flex; flex-shrink:0; }
-.cfa-entry-t { display:flex; flex-direction:column; min-width:0; flex:1; } .cfa-entry-t b { font:600 14px 'Fraunces', Georgia, serif; color:var(--gold, #c9a867); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cfa-entry-t small { font-size:11.5px; color:var(--ink-dim, #e8e1d0a6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.cfa-entry-f { display:flex; flex-shrink:0; } .cfa-entry-f img { width:26px; height:26px; border-radius:50%; object-fit:cover; border:1.5px solid var(--bg-panel, #111a2f); margin-left:-8px; background:#2a3658; } .cfa-entry-f img:first-child { margin-left:0; }
-.bn-books.searching .cfa-entry { display:none; }
 html.theme-light .cfa-cont, html.theme-sepia .cfa-cont { background:#f3ead8; border-color:#d8c8a8; }
 html.theme-light .cfa-row:active, html.theme-sepia .cfa-row:active, html.theme-light .cfa-toc:active, html.theme-sepia .cfa-toc:active { background:#efe4cf; }
 html.theme-light .cfa-pt, html.theme-sepia .cfa-pt { background:#e6dcc8; }

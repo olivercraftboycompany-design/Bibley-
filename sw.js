@@ -8,7 +8,7 @@
    - AI requests (POST) are never touched, and neither are the On-Device AI downloads
      (jsDelivr, Hugging Face, GitHub): other sites are only handled for Bible text and fonts.
    - Daily verse push: shows the verse sent by bibley-push.sites.tab.bot; tapping opens Bibley at that verse. */
-const VERSION = 'bibley-v42';   // 8.1 maps, images & friends (v41 was 8.0; v39 the rolled-back 7.9 build)
+const VERSION = 'bibley-v43';   // 8.1.1 Fathers tab in the Books drawer (v42 was 8.1 maps, images & friends; v41 8.0; v39 the rolled-back 7.9 build)
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const TEXT_CACHE = 'bibley-chapters-v1';   // NOT versioned: keeps his read chapters across app updates
 const FONT_CACHE = 'bibley-fonts-v1';

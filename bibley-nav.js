@@ -3,8 +3,12 @@
    Top bar: Books (top-left) | chapter title | Study | version | Search (top-right) | More.
    Compare, fullscreen, bookmark and read aloud live in the More menu (the original buttons stay
    in the page, hidden, and the menu presses them, so their behaviour is unchanged).
-   Books drawer: one book search, Old / New Testament tabs plus Lost Books, bookmarks as a chip row,
+   Books drawer: one book search, Old / New Testament tabs plus Lost Books (and, since 8.1.1, Fathers), bookmarks as a chip row,
    tidy book rows with chapter counts, and a chapter view with a back arrow.
+   8.1.1 (2026-11-29): a 4th tab, Fathers (Church Fathers & Summa, bibley-fathers.js draws its list via BibleyFathers.drawer()),
+   replaces the separate Fathers & Summa row; short labels Old / New / Lost / Fathers so all four fit at 360px. The tab follows
+   "bibley_fathers_v1" {fathers, summa} (hidden when both are off) and the "bibley:fathers-prefs" event; like the other tabs it is
+   remembered while the app is open (Fathers stays selected when the drawer is reopened).
    Verse search moved to its own Search screen (the original search box and results are moved
    there with their handlers). No storage keys are added or changed here. */
 (() => {
@@ -24,6 +28,7 @@
     full: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'), audio: sv('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     sun: sv('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>'),
     gear: sv('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="6.3"/>'),
+    library: sv('<path d="M4 20.5h16M5.5 20.5V10M9.8 20.5V10M14.2 20.5V10M18.5 20.5V10M3.5 10h17L12 4z"/>'),
     scroll: sv('<path d="M7 4h11a2 2 0 0 1 2 2v1h-4"/><path d="M16 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10"/><path d="M7 4a2 2 0 0 0-2 2v11"/>'),
     heart: sv('<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>'),
     lock: sv('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
@@ -110,7 +115,7 @@
   const bs = $("bookSearch"); if (bs) bs.placeholder = "Search books";
   const bml = $("bookmarkList");
   const nav = document.createElement("div"); nav.className = "bn-books";
-  nav.innerHTML = '<div class="bn-tabs" role="tablist"><button type="button" data-t="ot" role="tab">Old Testament</button><button type="button" data-t="nt" role="tab">New Testament</button><button type="button" data-t="lost" role="tab" class="bn-lost">' + IC.scroll + 'Lost</button></div><div class="bn-list"></div>';
+  nav.innerHTML = '<div class="bn-tabs" role="tablist"><button type="button" data-t="ot" role="tab" aria-label="Old Testament">Old</button><button type="button" data-t="nt" role="tab" aria-label="New Testament">New</button><button type="button" data-t="lost" role="tab" class="bn-lost" aria-label="Lost Books">' + IC.scroll + 'Lost</button><button type="button" data-t="cf" role="tab" class="bn-lost bn-cf" aria-label="Church Fathers & Summa" hidden>' + IC.library + 'Fathers</button></div><div class="bn-list"></div>';
   const chap = document.createElement("div"); chap.className = "bn-chap"; chap.hidden = true;
   const bookListEl = $("bookList");
   if (bookListEl) { bookListEl.parentNode.insertBefore(nav, bookListEl); bookListEl.classList.add("bn-gone"); }
@@ -119,10 +124,19 @@
   if (bml && nav.parentNode) nav.parentNode.insertBefore(bml, nav);
   let tab = "ot";
   const marks = () => { try { return C.getBookmarks() || []; } catch { return []; } };
+  // 8.1.1: the Fathers tab shows only while bibley-fathers.js is loaded and at least one of its switches is on
+  const cfOn = () => { const F = window.BibleyFathers; return !!(F && F.drawer && F.visible()); };
+  function syncCf() {
+    const b = nav.querySelector('.bn-tabs [data-t="cf"]'), on = cfOn(), F = window.BibleyFathers;
+    if (b) { b.hidden = !on; if (F) b.setAttribute("aria-label", F.label()); }
+    if (!on && tab === "cf") tab = C.panes.a.bookIdx < 39 ? "ot" : "nt";
+  }
   function drawList() {
+    syncCf();
     const list = nav.querySelector(".bn-list"); const q = (bs && bs.value || "").trim().toLowerCase();
-    nav.querySelectorAll(".bn-tabs button").forEach(b => b.classList.toggle("on", !q && b.dataset.t === tab));
+    nav.querySelectorAll(".bn-tabs button").forEach(b => { const on = !q && b.dataset.t === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     nav.classList.toggle("searching", !!q);
+    if (!q && tab === "cf") { window.BibleyFathers.drawer(list); return; }
     const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
     let html = "", last = "";
     BOOKS.forEach((b, i) => {
@@ -156,14 +170,16 @@
     tab = b.dataset.t; if (bs && bs.value) { bs.value = ""; bs.dispatchEvent(new Event("input", { bubbles: true })); } drawList();
   });
   if (bs) bs.addEventListener("input", drawList);
+  window.addEventListener("bibley:fathers-prefs", () => drawList());
   if (bs) bs.addEventListener("keydown", e => { if (e.key !== "Enter") return; const a = nav.querySelector('.bn-list [data-a="aifind"]'); if (a && !nav.querySelector(".bn-list [data-b]")) { e.preventDefault(); a.click(); } });
   function onOpen() {
     try { FX.clearSelection(); } catch {}
     document.querySelectorAll(".verses-text span.selected").forEach(s => s.classList.remove("selected"));
     backToBooks(); closeMenu();
-    tab = C.panes.a.bookIdx < 39 ? "ot" : "nt"; drawList();
+    if (!(tab === "cf" && cfOn())) tab = C.panes.a.bookIdx < 39 ? "ot" : "nt";
+    drawList();
     const cur = drawer.querySelector(".bn-cur"); if (cur) cur.textContent = "Reading " + BOOKS[C.panes.a.bookIdx][1] + " " + C.panes.a.chapter;
-    setTimeout(() => { const on = nav.querySelector(".bn-book.on"); if (on) on.scrollIntoView({ block: "center" }); }, 40);
+    setTimeout(() => { const on = tab !== "cf" && nav.querySelector(".bn-book.on"); if (on) on.scrollIntoView({ block: "center" }); else if (tab === "cf") nav.querySelector(".bn-list").scrollTop = 0; }, 40);
   }
   let wasOpen = false;
   new MutationObserver(() => { const o = drawer.classList.contains("open"); document.documentElement.classList.toggle("bn-drawer-open", o); if (o && !wasOpen) onOpen(); wasOpen = o; }).observe(drawer, { attributes: true, attributeFilter: ["class"] });
