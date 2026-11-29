@@ -398,9 +398,16 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "7.8";
+  const APP_VERSION = "7.9";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "7.9", date: "November 2026", items: [
+      ["Church Fathers library", "A new library of 18 Church Fathers, each with a portrait from an old icon, mosaic or painting and a short introduction: Justin Martyr, Irenaeus, Clement of Alexandria, Tertullian, Origen, Cyprian, Athanasius, Cyril of Jerusalem, Basil, Gregory of Nazianzus, Gregory of Nyssa, Ambrose, John Chrysostom, Jerome, Augustine, Leo the Great, Gregory the Great and John of Damascus. 23 complete works, including Augustine's Confessions and City of God, Athanasius's On the Incarnation and Irenaeus's Against Heresies."],
+      ["The whole Summa Theologica", "St. Thomas Aquinas's Summa, complete: Parts I, I-II, II-II, III and the Supplement, 614 questions and 3,125 articles. Go Part > Question > Article, with each article's objections, \u201cOn the contrary\u201d, \u201cI answer that\u201d and replies set out clearly. Search for a topic or a reference like I q2 a3."],
+      ["Find it in the Books menu", "Tap the new Fathers tab beside Lost in the Books menu, or More > Church Fathers & Summa. Continue reading picks up where you stopped."],
+      ["Turn either one off", "Settings > Reading > Libraries has a switch for Church Fathers and one for Summa Theologica. Turned off, it leaves the Books menu, More and search."],
+      ["Real, credited texts", "Public-domain translations (Ante-Nicene and Nicene & Post-Nicene Fathers, 1885-1900; the 1920 English Dominican Summa), credited on every page, with the portrait sources listed under Sources & image credits."]
+    ] },
     { v: "7.8", date: "November 2026", items: [
       ["AI that understands context", "Ask what a word means (\u201cwhat does virtue mean?\u201d), ask a follow-up like \u201cexplain that simpler\u201d, or ask a general question: Cloud AI and every on-device model now answer it, using the verse or chapter you're reading and your conversation so far. No more \u201cdid not find a passage\u201d replies."],
       ["Smarter verse lookup", "Question words like \u201cwhat does ... mean\u201d are skipped when Bibley searches the King James text, so it finds the verses about the word you asked about (virtue: 2 Peter 1:5, Philippians 4:8). Verses are quoted only when they really help."],

@@ -1,0 +1,81 @@
+/* Bibley 7.9: Church Fathers & Summa Theologica library. Uses the app's theme colors (same family as Lost Books). */
+.cfa-noscroll, .cfa-noscroll body { overflow:hidden !important; }
+.cfa-root { position:fixed; inset:0; z-index:95; display:none; flex-direction:column; background:var(--bg, #141b2e); color:var(--ink, #e8e1d0); font-family:'Source Serif 4', Georgia, serif; }
+.cfa-root.open { display:flex; animation:cfaIn .2s ease; }
+@keyframes cfaIn { from { opacity:0; } to { opacity:1; } }
+.cfa-top { display:flex; align-items:center; gap:8px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top)); border-bottom:1px solid var(--border, #c9a86733); background:var(--bg-header, #0f1524); flex-shrink:0; }
+.cfa-hb { background:none; border:1px solid var(--border, #c9a86733); color:var(--gold, #c9a867); border-radius:9px; width:36px; height:34px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; padding:0; }
+.cfa-title { flex:1; min-width:0; text-align:center; font-family:'Fraunces', Georgia, serif; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cfa-body { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 16px calc(28px + env(safe-area-inset-bottom)); max-width:760px; width:100%; margin:0 auto; box-sizing:border-box; }
+.cfa-card { background:var(--bg-panel, #111a2f); border:1px solid var(--panel-border, #2a3658); border-radius:14px; padding:16px; margin-bottom:14px; line-height:1.55; }
+.cfa-card p { margin:0 0 10px; } .cfa-card p:last-child { margin-bottom:0; }
+.cfa-card h2, .cfa-intro h2, .cfa-fhead h2 { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); margin:4px 0 6px; font-size:22px; font-weight:600; line-height:1.25; }
+.cfa-card h3 { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); margin:0 0 8px; font-size:17px; font-weight:600; }
+.cfa-pad0 { padding:4px 0; overflow:hidden; }
+.cfa-c { text-align:center; }
+.cfa-dim { color:var(--ink-dim, #e8e1d0a6); }
+.cfa-load, .cfa-empty { text-align:center; color:var(--ink-dim, #e8e1d0a6); padding:36px 8px; }
+.cfa-eyebrow, .cfa-chhead { font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#c9a86799; font-family:'Fraunces', Georgia, serif; margin-bottom:4px; }
+.cfa-chhead { margin:6px 2px 8px; }
+.cfa-intro { margin:2px 0 14px; } .cfa-intro p { margin:0; font-size:15px; line-height:1.5; }
+.cfa-btn { display:inline-block; background:none; border:1px solid var(--border, #c9a86733); color:var(--gold, #c9a867); border-radius:10px; padding:10px 16px; font-family:'Fraunces', Georgia, serif; font-size:15px; cursor:pointer; margin:4px 0; }
+.cfa-btn.primary { background:var(--gold, #c9a867); color:var(--bg, #141b2e); border-color:var(--gold, #c9a867); font-weight:600; margin-top:12px; }
+.cfa-btn[disabled] { opacity:.35; cursor:default; }
+.cfa-link { display:block; margin:6px auto 0; background:none; border:none; color:var(--gold, #c9a867); text-decoration:underline; font-family:inherit; font-size:14px; cursor:pointer; padding:10px; }
+.cfa-pt { display:block; flex-shrink:0; width:46px; height:46px; border-radius:50%; object-fit:cover; background:#2a3658; border:1.5px solid #c9a86766; }
+.cfa-pt.xs { width:30px; height:30px; border-width:1px; } .cfa-pt.sm { width:38px; height:38px; } .cfa-pt.md { width:72px; height:72px; }
+.cfa-pt.lg { width:120px; height:120px; border-width:2px; margin:0 auto 10px; box-shadow:0 6px 22px #0006; }
+.cfa-search { position:sticky; top:-16px; z-index:2; display:flex; align-items:center; gap:8px; background:var(--bg, #141b2e); padding:10px 0 10px; color:var(--ink-dim, #e8e1d0a6); }
+.cfa-search svg { position:absolute; left:12px; pointer-events:none; }
+.cfa-search input { width:100%; box-sizing:border-box; padding:11px 12px 11px 38px; border-radius:11px; border:1px solid var(--panel-border, #2a3658); background:var(--bg-panel, #111a2f); color:var(--ink, #e8e1d0); font:15px 'Source Serif 4', Georgia, serif; -webkit-appearance:none; }
+.cfa-search input:focus { outline:none; border-color:var(--gold, #c9a867); }
+.cfa-shelf { margin:8px 0 18px; }
+.cfa-shelf h3 { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); font-size:18px; margin:0 0 2px; font-weight:600; } .cfa-shelf h3 small { font-size:12px; color:var(--ink-faint, #e8e1d066); font-weight:400; margin-left:4px; }
+.cfa-gnote { font-size:13px; color:var(--ink-dim, #e8e1d0a6); margin:0 0 8px; }
+.cfa-list { display:flex; flex-direction:column; gap:6px; }
+.cfa-row { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--bg-panel, #111a2f); border:1px solid var(--panel-border, #2a3658); color:var(--ink, #e8e1d0); border-radius:12px; padding:9px 12px; cursor:pointer; font-family:inherit; }
+.cfa-row:active, .cfa-toc:active { background:#1d2744; }
+.cfa-rt { display:flex; flex-direction:column; min-width:0; } .cfa-rt b { font-weight:600; font-size:15.5px; line-height:1.3; } .cfa-rt small { font-size:12.5px; color:var(--ink-faint, #e8e1d066); margin-top:2px; line-height:1.35; }
+.cfa-hit .cfa-rt b { font-size:14.5px; } .cfa-more { text-align:center; font-size:13px; }
+.cfa-wrow { padding:13px 14px; }
+.cfa-pid { flex-shrink:0; min-width:46px; height:34px; border-radius:9px; border:1px solid #c9a86766; color:var(--gold, #c9a867); display:inline-flex; align-items:center; justify-content:center; font:600 13px 'Fraunces', Georgia, serif; padding:0 4px; box-sizing:border-box; }
+.cfa-aq { display:flex; gap:14px; align-items:flex-start; } .cfa-aq b { display:block; font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); font-size:16px; font-weight:600; } .cfa-aq small { display:block; font-size:12.5px; color:var(--ink-faint, #e8e1d066); margin-bottom:6px; } .cfa-aq p { font-size:14px; color:var(--ink-dim, #e8e1d0a6); }
+.cfa-cont { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:#1d2744; border:1px solid #2f3d66; color:var(--ink, #e8e1d0); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer; font-family:inherit; }
+.cfa-cont span { display:flex; flex-direction:column; min-width:0; } .cfa-cont small { font-size:12px; color:var(--ink-dim, #e8e1d0a6); } .cfa-cont b { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); font-size:15.5px; font-weight:600; } .cfa-cont em { font-size:13px; color:var(--ink-dim, #e8e1d0a6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cfa-fhead { text-align:center; margin:6px 0 14px; } .cfa-by { color:var(--ink-dim, #e8e1d0a6); font-size:14px; margin:0; }
+.cfa-credit { font-size:12.5px; color:var(--ink-faint, #e8e1d066); font-style:italic; margin:8px 2px 0; line-height:1.45; } .cfa-credit b { font-style:normal; color:var(--ink-dim, #e8e1d0a6); font-weight:600; }
+.cfa-credit a, .cfa-cred a { color:var(--gold, #c9a867); }
+.cfa-foot { margin-top:16px; }
+.cfa-whead h2 { margin-top:10px; } .cfa-whead h3 { margin:0 0 6px; color:var(--ink, #e8e1d0); font-family:'Fraunces', Georgia, serif; font-size:17px; font-weight:500; }
+.cfa-wby { display:inline-flex; align-items:center; gap:9px; background:none; border:none; padding:0; color:var(--ink, #e8e1d0); font:14.5px 'Fraunces', Georgia, serif; cursor:pointer; text-align:left; }
+.cfa-wby span { display:flex; flex-direction:column; } .cfa-wby small { font:12px 'Source Serif 4', Georgia, serif; color:var(--ink-faint, #e8e1d066); }
+.cfa-wby-s { font-size:13.5px; color:var(--ink-dim, #e8e1d0a6); }
+.cfa-tg { padding:12px 14px 4px; font:600 12px 'Fraunces', Georgia, serif; letter-spacing:.12em; text-transform:uppercase; color:#c9a867cc; border-top:1px solid var(--panel-border, #2a3658); }
+.cfa-tg:first-child { border-top:0; }
+.cfa-toc { display:flex; gap:10px; width:100%; text-align:left; background:none; border:0; border-top:1px solid #2a365866; color:var(--ink, #e8e1d0); padding:11px 14px; font:15px/1.4 'Source Serif 4', Georgia, serif; cursor:pointer; }
+.cfa-tg + .cfa-toc, .cfa-toc:first-child { border-top:0; }
+.cfa-qrow span:last-child { display:flex; flex-direction:column; } .cfa-qrow small { font-size:12px; color:var(--ink-faint, #e8e1d066); margin-top:2px; }
+.cfa-qn { flex-shrink:0; min-width:52px; font:600 13px/1.6 'Fraunces', Georgia, serif; color:var(--gold, #c9a867); }
+.cfa-qi:empty { display:none; } .cfa-qi { margin-top:8px; }
+.cfa-rtools { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.cfa-sz { flex-shrink:0; } .cfa-sz button { background:none; border:1px solid var(--border, #c9a86733); color:var(--gold, #c9a867); border-radius:6px; padding:3px 9px; margin-left:4px; cursor:pointer; font-family:'Fraunces', Georgia, serif; }
+.cfa-rw { background:none; border:0; padding:0; color:var(--ink-dim, #e8e1d0a6); font:13px 'Fraunces', Georgia, serif; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:#c9a86755; text-underline-offset:3px; line-height:1.4; }
+.cfa-read h2 { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); font-size:21px; margin:8px 0 6px; font-weight:600; line-height:1.3; }
+.cfa-sum { font-style:italic; color:var(--ink-dim, #e8e1d0a6); font-size:14.5px; margin:0 0 10px; line-height:1.5; }
+.cfa-text { line-height:1.75; color:var(--ink, #e8e1d0); overflow-wrap:break-word; }
+.cfa-text p { margin:0 0 .85em; }
+.cfa-sh { font-family:'Fraunces', Georgia, serif; color:var(--gold, #c9a867); font-size:1em; font-weight:600; margin:1.2em 0 .5em; }
+.cfa-lab { color:var(--gold, #c9a867); font-family:'Fraunces', Georgia, serif; font-weight:600; }
+.cfa-summa .cfa-text p { padding-left:0; }
+.cfa-pager { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:18px; } .cfa-pager .cfa-btn { flex:1; } .cfa-pager span { flex-shrink:0; font-size:12.5px; color:var(--ink-faint, #e8e1d066); text-align:center; min-width:56px; }
+.cfa-cred { list-style:none; padding:0; margin:10px 0 0; } .cfa-cred li { display:flex; gap:10px; align-items:flex-start; margin-bottom:12px; font-size:13.5px; line-height:1.45; color:var(--ink-dim, #e8e1d0a6); } .cfa-cred b { display:block; color:var(--ink, #e8e1d0); font-weight:600; }
+.cfa-entry { flex:none; display:flex; align-items:center; gap:10px; margin:0 16px 8px; padding:8px 10px 8px 11px; text-align:left; background:var(--bg-panel, #111a2f); border:1px solid var(--ui-hair, var(--panel-border, #2a3658)); border-radius:12px; color:var(--ink, #e8e1d0); cursor:pointer; font-family:inherit; min-width:0; }
+.cfa-entry[hidden] { display:none; }
+.cfa-entry-ic { color:var(--gold, #c9a867); display:inline-flex; flex-shrink:0; }
+.cfa-entry-t { display:flex; flex-direction:column; min-width:0; flex:1; } .cfa-entry-t b { font:600 14px 'Fraunces', Georgia, serif; color:var(--gold, #c9a867); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cfa-entry-t small { font-size:11.5px; color:var(--ink-dim, #e8e1d0a6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cfa-entry-f { display:flex; flex-shrink:0; } .cfa-entry-f img { width:26px; height:26px; border-radius:50%; object-fit:cover; border:1.5px solid var(--bg-panel, #111a2f); margin-left:-8px; background:#2a3658; } .cfa-entry-f img:first-child { margin-left:0; }
+.bn-books.searching .cfa-entry { display:none; }
+html.theme-light .cfa-cont, html.theme-sepia .cfa-cont { background:#f3ead8; border-color:#d8c8a8; }
+html.theme-light .cfa-row:active, html.theme-sepia .cfa-row:active, html.theme-light .cfa-toc:active, html.theme-sepia .cfa-toc:active { background:#efe4cf; }
+html.theme-light .cfa-pt, html.theme-sepia .cfa-pt { background:#e6dcc8; }
+@media (max-width:380px) { .cfa-body { padding-left:12px; padding-right:12px; } .cfa-aq { flex-direction:column; align-items:center; text-align:center; } .cfa-pager .cfa-btn { padding:10px 8px; font-size:14px; } }
