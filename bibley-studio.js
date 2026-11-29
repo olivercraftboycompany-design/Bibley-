@@ -398,9 +398,17 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "7.9";
+  const APP_VERSION = "8.0";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.0", date: "November 2026", items: [
+      ["Study the original words", "Reading the KJV, tap a verse, then Words, and tap any underlined word. You'll see the Greek or Hebrew word behind it (like \u201cloved\u201d in John 3:16: G25 agapa\u014d), its Strong's number, how to say it, what it means, how many times it appears and the other verses that use it. In other translations Bibley offers to open the KJV."],
+      ["Cross-references", "Tap a verse, then Cross-refs, for related verses across the Bible with a preview of each, most relevant first. Tap one to go there. From the Treasury of Scripture Knowledge via OpenBible.info."],
+      ["Fathers on this verse", "Tap a verse, then Fathers, to see where the Church Fathers and St. Thomas Aquinas quote it: a short excerpt with each writer's portrait. Tap one to open that spot in the library. Follows your Church Fathers and Summa switches."],
+      ["Red letters", "The words of Jesus are now in red, word by word in the KJV and verse by verse in other translations where a verse is all His words. A softer red in dark mode keeps it easy to read."],
+      ["Commentaries", "Matthew Henry's Concise Commentary and Jamieson-Fausset-Brown for every chapter: More > Commentary, or tap a verse, then Commentary, to jump to the notes on that verse."],
+      ["Your choice", "Settings > Reading > Study tools has a switch for each one. All public-domain sources, credited in the app."]
+    ] },
     { v: "7.9", date: "November 2026", items: [
       ["Church Fathers library", "A new library of 18 Church Fathers, each with a portrait from an old icon, mosaic or painting and a short introduction: Justin Martyr, Irenaeus, Clement of Alexandria, Tertullian, Origen, Cyprian, Athanasius, Cyril of Jerusalem, Basil, Gregory of Nazianzus, Gregory of Nyssa, Ambrose, John Chrysostom, Jerome, Augustine, Leo the Great, Gregory the Great and John of Damascus. 23 complete works, including Augustine's Confessions and City of God, Athanasius's On the Incarnation and Irenaeus's Against Heresies."],
       ["The whole Summa Theologica", "St. Thomas Aquinas's Summa, complete: Parts I, I-II, II-II, III and the Supplement, 614 questions and 3,125 articles. Go Part > Question > Article, with each article's objections, \u201cOn the contrary\u201d, \u201cI answer that\u201d and replies set out clearly. Search for a topic or a reference like I q2 a3."],

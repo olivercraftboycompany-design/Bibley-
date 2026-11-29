@@ -79,3 +79,6 @@ html.theme-light .cfa-cont, html.theme-sepia .cfa-cont { background:#f3ead8; bor
 html.theme-light .cfa-row:active, html.theme-sepia .cfa-row:active, html.theme-light .cfa-toc:active, html.theme-sepia .cfa-toc:active { background:#efe4cf; }
 html.theme-light .cfa-pt, html.theme-sepia .cfa-pt { background:#e6dcc8; }
 @media (max-width:380px) { .cfa-body { padding-left:12px; padding-right:12px; } .cfa-aq { flex-direction:column; align-items:center; text-align:center; } .cfa-pager .cfa-btn { padding:10px 8px; font-size:14px; } }
+
+/* v8.0: the paragraph opened from "Fathers on this verse" */
+.cfa-text > .cfa-here { background: #c9a8672b; border-radius: 8px; box-shadow: 0 0 0 6px #c9a8672b; transition: background .6s ease, box-shadow .6s ease; }

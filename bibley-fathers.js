@@ -76,8 +76,14 @@
     return true;
   }
   function open() { show(); }
-  function openWork(id, s) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s } : { v: "work", w: id }); }); }
-  function openSumma(p, qq, a) { if (!prefs().summa || !show()) return; loadIdx().then(function () { var P = part(p); if (!P) return; if (qq == null) go({ v: "part", p: p }); else if (a == null) go({ v: "q", p: p, q: String(qq) }); else go({ v: "art", p: p, q: String(qq), a: +a - 1 }); }); }
+  // v8.0: an optional paragraph index (pp) scrolls to that paragraph and marks it (used by "Fathers on this verse")
+  function openWork(id, s, pp) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s, pp: pp == null ? null : +pp } : { v: "work", w: id }); }); }
+  function openSumma(p, qq, a, pp) { if (!prefs().summa || !show()) return; loadIdx().then(function () { var P = part(p); if (!P) return; if (qq == null) go({ v: "part", p: p }); else if (a == null) go({ v: "q", p: p, q: String(qq) }); else go({ v: "art", p: p, q: String(qq), a: +a - 1, pp: pp == null ? null : +pp }); }); }
+  function markPara(b, top) {
+    if (top.pp == null) return; var el = b.querySelectorAll(".cfa-text > *")[top.pp]; top.pp = null; if (!el) return;
+    el.classList.add("cfa-here"); requestAnimationFrame(function () { b.scrollTop = Math.max(0, b.scrollTop + el.getBoundingClientRect().top - b.getBoundingClientRect().top - 70); });
+    setTimeout(function () { el.classList.remove("cfa-here"); }, 3200);
+  }
   function hide() { if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("cfa-noscroll"); stack = []; root.querySelector(".cfa-body").innerHTML = ""; }
   function close() { if (!isOpen()) return; var n = stack.length; hide(); if (n) try { history.go(-n); } catch (e) {} }
   function title(t) { root.querySelector(".cfa-title").textContent = t; }
@@ -224,7 +230,7 @@
         '<article class="cfa-read"><button type="button" class="cfa-rw"' + nav({ v: "work", w: w.id }) + ">" + esc(w.t + (grp ? " \u00b7 " + grp : "")) + "</button><h2>" + esc(sec.t) + "</h2>" + (sec.h ? '<p class="cfa-sum">' + esc(sec.h) + "</p>" : "") +
         '<div class="cfa-text" style="font-size:' + (18 + size() * 2) + 'px">' + sec.p.map(para).join("") + "</div></article>" +
         pager(s > 0, s < w.s.length - 1, (s + 1) + " / " + w.s.length) + '<p class="cfa-credit cfa-foot">' + esc(w.cr) + ' <a href="' + esc(w.u) + '" target="_blank" rel="noopener">Source</a></p>';
-      wireNav(b); wireSize(b);
+      wireNav(b); wireSize(b); markPara(b, top);
       b.querySelectorAll("[data-to]").forEach(function (el) { el.onclick = function () { var t = s + (+el.dataset.to); if (t >= 0 && t < w.s.length) replace({ v: "read", w: w.id, s: t }); }; });
     }).catch(function () { failed(b); });
   }
@@ -264,7 +270,7 @@
         '<article class="cfa-read cfa-summa"><button type="button" class="cfa-rw"' + nav({ v: "q", p: P.id, q: Q[0] }) + ">Summa " + esc(P.id) + " \u00b7 " + esc(qName(Q)) + ": " + esc(Q[1]) + "</button><h2>Article " + (a + 1) + ". " + esc(Q[2][a]) + "</h2>" +
         '<div class="cfa-text" style="font-size:' + (18 + size() * 2) + 'px">' + ps.map(para).join("") + "</div></article>" +
         pager(a > 0 || !!prevQ, a < Q[2].length - 1 || !!nextQ, "Art. " + (a + 1) + " of " + Q[2].length) + '<p class="cfa-credit cfa-foot">' + esc(ST.cr) + ' <a href="' + esc(Q[4]) + '" target="_blank" rel="noopener">Source</a></p>';
-      wireNav(b); wireSize(b);
+      wireNav(b); wireSize(b); markPara(b, top);
       b.querySelectorAll("[data-to]").forEach(function (el) {
         el.onclick = function () {
           var t = a + (+el.dataset.to);

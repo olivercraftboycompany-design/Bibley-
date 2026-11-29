@@ -1,0 +1,93 @@
+/* bibley-studytools.css - Bibley 8.0 study tools (word study, cross-references, Fathers on this verse, commentaries, red letters) */
+:root { --st8-red: #ff8a80; }
+html.theme-light, html.theme-sepia { --st8-red: #b3261e; }
+
+/* red letters: whole verses (class on the verse) and parts of verses (b.st8-wj) */
+.verses-text span.st8-wjv, .verses-text b.st8-wj { color: var(--st8-red); }
+.verses-text b.st8-wj { font-weight: inherit; }
+.verses-text span.st8-wjv sup { color: var(--gold); }
+
+/* the strip under the verse actions */
+.st8-strip { display: flex; gap: 4px; margin-top: 7px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.st8-strip::-webkit-scrollbar { display: none; }
+.st8-strip[hidden] { display: none; }
+.st8-chip { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 5px 7px; border-radius: 999px; border: 1px solid var(--panel-border);
+  background: #c9a8670b; color: var(--ink); font: 12px/1.1 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.st8-chip[hidden] { display: none; }
+.st8-chip .ui-ic { width: 15px; height: 15px; color: var(--gold); flex: none; }
+.st8-chip:active { transform: scale(.97); border-color: var(--gold); }
+body.fx-selecting.st8-strip-on .reader-main { padding-bottom: 236px; }
+body.fx-selecting.st8-strip-on .fx-toast, body.fx-selecting.st8-strip-on .pwa-toast { bottom: 246px; }
+
+/* sheets */
+.st8-body { overflow-wrap: anywhere; }
+.st8-load { padding: 26px 4px; text-align: center; color: var(--ink-dim); font-size: 14px; }
+.st8-eyebrow { font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); opacity: .9; margin: 6px 0 8px; }
+.st8-credit { font-size: 11.5px; line-height: 1.5; color: var(--ink-dim); opacity: .85; margin: 14px 2px 4px; }
+.st8-note { margin: -2px 0 10px; font-size: 12.5px; }
+.st8-c p { margin: 0 0 8px; } .st8-c p:last-child { margin-bottom: 0; }
+.st8-hint { text-align: center; }
+.st8-hint .st8-hic { color: var(--gold); margin-bottom: 6px; }
+.st8-hint .st8-hic .ui-ic { width: 28px; height: 28px; }
+.st8-hint .fx-btn { margin-top: 6px; }
+
+/* word study */
+.st8-wverse { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); font-size: 18px; line-height: 1.85; color: var(--ink); margin-bottom: 12px; }
+.st8-w { font: inherit; color: inherit; background: none; border: 0; padding: 0 1px; margin: 0; cursor: pointer; border-bottom: 1.5px dotted #c9a86799; border-radius: 3px; }
+.st8-w:hover { color: var(--gold-soft); }
+.st8-w.on { background: #c9a86733; color: var(--gold-soft); border-bottom-color: var(--gold); }
+.st8-tip { margin: 0 0 6px; }
+.st8-word { padding: 14px; }
+.st8-wtop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.st8-lemma { font-size: 28px; line-height: 1.2; color: var(--gold-soft); font-family: 'Gentium Plus', 'SBL Greek', 'Noto Serif', 'Times New Roman', serif; }
+.st8-lemma.heb { font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif; }
+.st8-num { font-family: 'Fraunces', Georgia, serif; font-size: 14px; color: var(--gold); border: 1px solid #c9a86766; border-radius: 999px; padding: 2px 10px; }
+.st8-xl { margin: 6px 0 8px; font-size: 15px; }
+.st8-xl b { color: var(--ink); font-weight: 600; }
+.st8-def { margin: 0 0 8px; font-size: 15px; line-height: 1.55; color: var(--ink); }
+.st8-kv { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.st8-kv span { color: var(--gold); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-right: 4px; }
+.st8-der { margin: 0 0 10px; font-size: 12.5px; }
+.st8-count { font-size: 14px; padding: 9px 0 4px; border-top: 1px solid var(--panel-border); color: var(--ink); }
+.st8-count b { color: var(--gold-soft); }
+.st8-conc { margin-top: 6px; }
+.st8-more { margin-top: 4px; width: 100%; }
+
+/* verse rows (word study + cross-references) */
+.st8-ref { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--panel-border); padding: 10px 2px; color: var(--ink); cursor: pointer; font: inherit; }
+.st8-ref:last-of-type { border-bottom: 0; }
+.st8-ref b { display: block; font-family: 'Fraunces', Georgia, serif; font-weight: 500; color: var(--gold-soft); font-size: 14px; margin-bottom: 2px; }
+.st8-ref .st8-pv { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.5; color: var(--ink-dim); }
+.st8-ref:active { background: #c9a86714; }
+.st8-xlist { background: #c9a8670b; border: 1px solid var(--panel-border); border-radius: var(--fx-radius, 14px); padding: 0 12px; }
+
+/* Fathers on this verse */
+.st8-falist { display: flex; flex-direction: column; gap: 8px; }
+.st8-fa { display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left; padding: 12px; border: 1px solid var(--panel-border); border-radius: 14px; background: #c9a8670b; color: var(--ink); cursor: pointer; font: inherit; }
+.st8-fa:active { border-color: var(--gold); }
+.st8-pt { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: #1a2440; border: 1px solid #c9a86755; }
+.st8-fat { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st8-fat b { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 15px; color: var(--gold-soft); }
+.st8-fat small { font-size: 12px; color: var(--ink-dim); line-height: 1.35; }
+.st8-ex { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); font-size: 14.5px; line-height: 1.55; color: var(--ink); margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* commentaries */
+.st8-ctabs { margin-top: 2px; }
+.st8-cbody { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); }
+.st8-intro p, .st8-sec p { font-size: 15.5px; line-height: 1.65; color: var(--ink); margin: 0 0 10px; }
+.st8-outline .st8-orow { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; line-height: 1.45; padding: 4px 0; color: var(--ink); }
+.st8-outline .st8-orow b { color: var(--gold); font-weight: 500; white-space: nowrap; }
+.st8-sec { padding: 4px 2px 6px; border-radius: 12px; transition: background .4s ease; scroll-margin-top: 8px; }
+.st8-sec.st8-here { background: #c9a8671f; }
+.st8-sec h4 { margin: 12px 0 6px; }
+.st8-sref { background: none; border: 0; padding: 0; cursor: pointer; font-family: 'Fraunces', Georgia, serif; font-size: 15px; font-weight: 500; color: var(--gold-soft); text-decoration: underline dotted #c9a86788; text-underline-offset: 3px; }
+.st8-sh { font-family: 'Fraunces', Georgia, serif; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin: 10px 0 6px; }
+.st8-sec p b { color: var(--gold-soft); font-weight: 600; }
+.st8-cnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 2px; font-family: 'Fraunces', Georgia, serif; font-size: 13px; color: var(--ink-dim); }
+.st8-src p { font-size: 13.5px; line-height: 1.55; }
+.st8-src p b { color: var(--gold-soft); display: block; font-family: 'Fraunces', Georgia, serif; font-weight: 500; }
+
+html.theme-light .st8-pt, html.theme-sepia .st8-pt { background: #e6dcc8; }
+html.theme-light .st8-w.on, html.theme-sepia .st8-w.on { background: #c9a86744; color: inherit; }
+.bs-redl { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 17px; color: var(--st8-red); line-height: 1; }
+@media (max-width: 400px) { .st8-chip .ui-ic { display: none; } .st8-chip { padding: 5px 6px; } }

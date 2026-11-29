@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "7.9";
+  const APP_VER = "1.9", WEB_VER = "8.0";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -392,6 +392,12 @@
     ["Compare differences", "compare diff differences parallel translations highlight words percent", "reading", "cmpdiff"],
     ["Church Fathers", "church fathers library patristic early church augustine athanasius irenaeus justin tertullian origen cyprian chrysostom basil gregory ambrose jerome leo damascus confessions city of god portraits hide show turn off", "reading", "cfafathers"],
     ["Summa Theologica", "summa theologica theologiae thomas aquinas questions articles library hide show turn off", "reading", "cfasumma"],
+    ["Study tools", "study tools word study strongs greek hebrew cross references fathers commentary red letters", "reading", "studytools"],
+    ["Word study", "word study strongs strong's concordance greek hebrew original language lexicon definition transliteration interlinear kjv tap a word", "reading", "stwords"],
+    ["Cross-references", "cross references crossrefs related verses treasury of scripture knowledge tsk openbible", "reading", "stxref"],
+    ["Fathers on this verse", "fathers on this verse church fathers aquinas summa quotes citations what the fathers said patristic", "reading", "stfathers"],
+    ["Red letters", "red letters red letter words of jesus christ red text", "reading", "stred"],
+    ["Commentaries", "commentaries commentary matthew henry concise jamieson fausset brown jfb notes explanation", "reading", "stcomm"],
     ["Recap", "recap daily weekly monthly summary stats statistics history progress time streak week month review", "study", "recap"], ["Recap week starts on", "week start sunday monday recap calendar", "study", "recapweek"],
     ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"]
   ];
@@ -488,6 +494,13 @@
       group("Libraries", swRow("cfaFathers", "Church Fathers", "18 early church fathers and their writings, with portraits", CFA().fathers, "cfafathers", window.BibleyFathers ? window.BibleyFathers.icon : IC.book) +
         swRow("cfaSumma", "Summa Theologica", "St. Thomas Aquinas, every question and article", CFA().summa, "cfasumma", IC.book) +
         (window.BibleyFathers && window.BibleyFathers.visible() ? row({ ic: IC.book, t: "Open " + window.BibleyFathers.label(), s: "Also in the Books menu and More", act: "cfaopen" }) : ""), "libraries") +
+      (() => { const T = window.BibleyStudyTools, sp = T ? T.prefs() : (load("bibley_study_v1", {}) || {}), on = k => sp[k] !== false, I = T ? T.icons : {};
+        return group("Study tools", swRow("stWords", "Word study", "Tap a word in a KJV verse for its Greek or Hebrew word, Strong's number and meaning", on("words"), "stwords", I.words || IC.book) +
+          swRow("stXref", "Cross-references", "Related verses for any verse you tap", on("xref"), "stxref", I.xref || IC.book) +
+          swRow("stFathers", "Fathers on this verse", "What the Church Fathers and Aquinas said about a verse", on("fathers"), "stfathers", I.fathers || IC.book) +
+          swRow("stRed", "Red letters", "The words of Jesus in red", on("red"), "stred", I.words ? '<span class="bs-redl" aria-hidden="true">A</span>' : IC.book) +
+          swRow("stComm", "Commentaries", "Matthew Henry and Jamieson-Fausset-Brown, from More or a verse", on("comm"), "stcomm", I.comm || IC.book) +
+          (T ? row({ ic: IC.info, t: "Sources & credits", s: "Where the study data comes from", act: "stcredits" }) : ""), "studytools"); })() +
       (window.BibleyReading ? group("Compare", swRow("cmpDiff", "Highlight differences", "Mark the words that differ between the two translations and show how different each chapter is", window.BibleyReading.diff.get(), "cmpdiff")) : "") +
       field("Bible version", '<select class="fx-input bs-select" data-anchor="version">' + (vs ? vs.innerHTML : "") + "</select>", "version") +
       group("", row({ ic: IC.lock, t: "ESV API key", s: esv ? "Saved on this phone. Tap to change" : "Needed only to read the ESV", act: "esv", anchor: "esv" }) +
@@ -497,11 +510,14 @@
       if (k === "secHead" && window.BibleySections) { window.BibleySections.setPrefs({ head: on }); rerender(); }
       if (k === "secCtx" && window.BibleySections) window.BibleySections.setPrefs({ ctx: on });
       if (k === "cmpDiff" && window.BibleyReading) window.BibleyReading.diff.set(on);
+      const stKey = { stWords: "words", stXref: "xref", stFathers: "fathers", stRed: "red", stComm: "comm" }[k];
+      if (stKey) { if (window.BibleyStudyTools) window.BibleyStudyTools.setPrefs({ [stKey]: on }); else { const cur = load("bibley_study_v1", {}) || {}; cur[stKey] = on; save("bibley_study_v1", cur); } }
       if (k === "cfaFathers" || k === "cfaSumma") { const patch = k === "cfaFathers" ? { fathers: on } : { summa: on }; if (window.BibleyFathers) window.BibleyFathers.setPrefs(patch); else { try { localStorage.setItem("bibley_fathers_v1", JSON.stringify(Object.assign(CFA(), patch))); } catch {} } rerender(); }
     }, act: a => {
       if (a === "esv") { const cur = (() => { try { return localStorage.getItem("bible_esv_api_key_v1") || ""; } catch { return ""; } })(); const k = prompt("Paste your free ESV API key from api.esv.org. It is stored only on this phone.", cur); if (k != null && k.trim()) { try { localStorage.setItem("bible_esv_api_key_v1", k.trim()); } catch {} toast("ESV key saved"); rerender(); } }
       if (a === "classic") { close(() => FX.readingSheet(), 120); }
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
+      if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
     } });
   } };
 
@@ -789,6 +805,8 @@
     ["read", "Verse feed", "Scroll the verse feed for one verse at a time, like a stream. Like and save the ones that speak to you.", "scroll feed verses like", ""],
     ["read", "Compare translations", "Open two panes on the same chapter to compare Bible versions side by side. Red letters aren't offered: the texts Bibley uses don't mark the words of Jesus.", "compare translations versions parallel kjv web esv red letter", "reading"],
     ["read", "Church Fathers & Summa", "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 23 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus, and all of Aquinas's Summa Theologica (Part > Question > Article). Search by name, title, chapter, or a reference like I q2 a3.", "church fathers summa theologica aquinas augustine confessions city of god athanasius library portraits read search question article", "reading"],
+    ["read", "Study a word in Greek or Hebrew", "Reading the KJV, tap a verse, then Words in the Study tools row, and tap any underlined word: you get the Greek or Hebrew word, its Strong's number, how to say it, what it means, and every other verse that uses it.", "word study strongs greek hebrew original language kjv", "reading"],
+    ["read", "Cross-references, Fathers and commentary", "Tap a verse and use the Study tools row under the verse actions: Cross-refs lists related verses, Fathers shows what the Church Fathers and Aquinas said about it, and Commentary opens Matthew Henry at that verse. More > Commentary opens the whole chapter.", "cross references fathers commentary matthew henry jfb study tools", "reading"],
     ["read", "Turn the libraries off", "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. A switched-off library disappears from the Books menu, More, and library search until you turn it back on.", "hide turn off switch church fathers summa libraries", "reading"],
     ["lb", "157 Lost Books", "Lost Books holds 118 full public-domain texts (Apocrypha, Pseudepigrapha, Apostolic Fathers, New Testament Apocrypha, Gnostic texts) plus 39 Lost to History reference guides.", "lost books apocrypha enoch gnostic pseudepigrapha count", ""],
     ["lb", "Lost to History entries", "Books with an orange Lost to History badge no longer survive: they are reference guides (where they're cited and what's known), not ancient text.", "lost to history reference badge cited", ""],
