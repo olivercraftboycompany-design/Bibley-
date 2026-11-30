@@ -2075,11 +2075,13 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
           <button class="hl-btn clear" data-color="clear">Clear</button>
         </div>
         <button type="button" class="ai-action-btn" id="exploreVerseBtn" style="margin-top:10px">Explore this verse: explain, cross-refs, background</button>
+        ${window.BibleyStudyTools&&window.BibleyStudyTools.prefs().words&&/^\d+$/.test(String(v.verseNum))?'<button type="button" class="ai-action-btn" id="wordStudyBtn" style="margin-top:8px">Word study (KJV)</button>':""}
       </div>
       <div class="ai-card" id="vsSummaryCard"><h3>Verse Summary</h3>${skeletonHtml([90,65])}</div>
       <div class="ai-card" id="vsContextCard"><h3>In Context</h3>${skeletonHtml([85,50])}</div>
       <div class="ai-card" id="vsApplicationCard"><h3>Application</h3>${skeletonHtml([80])}</div>
     `;
+    const wsb=document.getElementById("wordStudyBtn"); if(wsb) wsb.addEventListener("click", ()=>{ const T=window.BibleyStudyTools; if(!T) return; closeAi(); T.openWords({bookIdx:v.bookIdx, chapter:v.chapter, verseNum:+v.verseNum, version:panes.a.version, paneKey:"a"}); });
     aiContent.querySelectorAll(".hl-btn").forEach(btn=>{
       btn.addEventListener("click", ()=>{
         const color=btn.dataset.color;

@@ -1,5 +1,6 @@
 /* bibley-studytools.js - Bibley 8.0 study tools, layered on the reader through window.BibleyCore / window.BibleyFX.
-   Tap a verse: a "Study tools" strip appears under the verse actions with
+   Tap a verse: Cross-refs, Fathers and Commentary are tiles in the verse actions grid (after Friends, 8.3.1).
+   Word study is opened from Study (Verse tab of the Study panel) > Word study (KJV):
      Words       - word study (KJV): tap a word to see the Greek or Hebrew behind it, its Strong's number,
                    transliteration, definition, "appears N times" and the other verses that use it.
                    Other translations show "Open in KJV to study words".
@@ -95,7 +96,7 @@
         body.querySelector("[data-kjv]").onclick = () => {
           const sel = document.getElementById("versionSelect");
           const f = FX(); if (f && f.ui) f.ui.closeSheet();
-          if (sel && [...sel.options].some(o => o.value === "kjv")) { sel.value = "kjv"; sel.dispatchEvent(new Event("change", { bubbles: true })); setTimeout(() => jump(v.bookIdx, v.chapter, v.verseNum), 350); toast("Reading the KJV. Tap the verse, then Words"); }
+          if (sel && [...sel.options].some(o => o.value === "kjv")) { sel.value = "kjv"; sel.dispatchEvent(new Event("change", { bubbles: true })); setTimeout(() => jump(v.bookIdx, v.chapter, v.verseNum), 350); toast("Reading the KJV. Tap the verse, then Study > Word study"); }
         };
       });
       return;
@@ -383,37 +384,47 @@
   document.addEventListener("bibley:compare", () => setTimeout(paintAll, 30));
 
   /* =====================================================================
-     Verse actions: a "Study tools" strip under the selection bar's actions
+     Verse actions: Cross-refs, Fathers and Commentary as tiles in the verse bar's
+     action grid, after Friends (8.3.1; the 8.0 "Study tools" pill row and its Words chip are gone).
+     Word study is still reachable from Study (the Verse tab of the Study panel) > Word study (KJV).
      ===================================================================== */
-  let strip = null;
+  const TILES = [["xref", "Cross-refs"], ["fathers", "Fathers"], ["comm", "Commentary"]];
   function current() { const f = FX(); const t = f && f.selection ? f.selection() : null; if (!t) return null; const p = C.panes[t.paneKey || "a"] || C.panes.a; return Object.assign({}, t, { version: t.version || p.version }); }
-  function ensureStrip() {
-    const bar = document.querySelector(".fx-selbar"); if (!bar) return null;
-    if (strip && strip.isConnected) return strip;
-    strip = document.createElement("div"); strip.className = "st8-strip"; strip.setAttribute("role", "group"); strip.setAttribute("aria-label", "Study tools");
-    strip.innerHTML = [["words", "Words"], ["xref", "Cross-refs"], ["fathers", "Fathers"], ["comm", "Commentary"]].map(([k, l]) => '<button type="button" class="st8-chip" data-st="' + k + '">' + IC[k] + "<span>" + l + "</span></button>").join("");
-    const acts = bar.querySelector(".fx-selbar-acts"); if (acts && acts.nextSibling) bar.insertBefore(strip, acts.nextSibling); else bar.appendChild(strip);
-    strip.querySelectorAll("[data-st]").forEach(b => b.onclick = () => {
-      const t = current(); if (!t) return; const k = b.dataset.st;
-      const v = { bookIdx: t.bookIdx, chapter: t.chapter, verseNum: t.verseNum, version: t.version, paneKey: t.paneKey };
-      const f = FX(); if (f && f.clearSelection) f.clearSelection();
-      if (k === "words") openWords(v); else if (k === "xref") openXref(v); else if (k === "fathers") openFathers(v); else openCommentary(v.bookIdx, v.chapter, v.verseNum);
-    });
-    refreshStrip();
-    return strip;
+  function placeTiles(acts) {
+    // keep the three tiles last, in order, after anything else (Friends) added to the grid
+    const mine = TILES.map(([k]) => acts.querySelector('.fx-act[data-st="' + k + '"]')).filter(Boolean);
+    const kids = [...acts.children], tail = kids.slice(kids.length - mine.length);
+    if (mine.some((el, i) => tail[i] !== el)) mine.forEach(el => acts.appendChild(el));
   }
-  function refreshStrip() {
-    const p = prefs(); if (!strip) return;
-    const show = { words: p.words, xref: p.xref, fathers: fathersOn(), comm: p.comm };
-    let n = 0; strip.querySelectorAll("[data-st]").forEach(b => { const on = !!show[b.dataset.st]; b.hidden = !on; if (on) n++; });
-    strip.hidden = !n;
-    document.body.classList.toggle("st8-strip-on", !!n);
+  function ensureTiles() {
+    const bar = document.querySelector(".fx-selbar"); if (!bar) return;
+    const acts = bar.querySelector(".fx-selbar-acts"); if (!acts) return;
+    if (!acts.querySelector(".fx-act[data-st]")) {
+      TILES.forEach(([k, l]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "fx-act st8-act"; b.dataset.st = k;
+        b.innerHTML = '<span class="e">' + IC[k] + "</span><i>" + l + "</i>";
+        b.onclick = () => {
+          const t = current(); if (!t) return;
+          const v = { bookIdx: t.bookIdx, chapter: t.chapter, verseNum: t.verseNum, version: t.version, paneKey: t.paneKey };
+          const f = FX(); if (f && f.clearSelection) f.clearSelection();
+          if (k === "xref") openXref(v); else if (k === "fathers") openFathers(v); else openCommentary(v.bookIdx, v.chapter, v.verseNum);
+        };
+        acts.appendChild(b);
+      });
+      new MutationObserver(() => placeTiles(acts)).observe(acts, { childList: true });
+    }
+    placeTiles(acts);
+    refreshTiles();
   }
-  new MutationObserver(() => { if (!strip || !strip.isConnected) { if (document.querySelector(".fx-selbar")) ensureStrip(); } }).observe(document.body, { childList: true });
-  ensureStrip();
-  window.addEventListener("bibley:study-prefs", () => { refreshStrip(); paintAll(); });
-  window.addEventListener("bibley:fathers-prefs", refreshStrip);
-  window.addEventListener("storage", e => { if (e.key === K || e.key === "bibley_fathers_v1") { refreshStrip(); paintAll(); } });
+  function refreshTiles() {
+    const p = prefs(), show = { xref: p.xref, fathers: fathersOn(), comm: p.comm };
+    document.querySelectorAll(".fx-selbar .fx-act[data-st]").forEach(b => { b.hidden = !show[b.dataset.st]; });
+  }
+  new MutationObserver(() => { const bar = document.querySelector(".fx-selbar"); if (bar && !bar.querySelector(".fx-act[data-st]")) ensureTiles(); }).observe(document.body, { childList: true });
+  ensureTiles();
+  window.addEventListener("bibley:study-prefs", () => { refreshTiles(); paintAll(); });
+  window.addEventListener("bibley:fathers-prefs", refreshTiles);
+  window.addEventListener("storage", e => { if (e.key === K || e.key === "bibley_fathers_v1") { refreshTiles(); paintAll(); } });
 
   window.BibleyStudyTools = {
     prefs, setPrefs, defaults: Object.assign({}, DEF), key: K, icon: IC.study, icons: IC,

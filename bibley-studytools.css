@@ -7,17 +7,8 @@ html.theme-light, html.theme-sepia { --st8-red: #b3261e; }
 .verses-text b.st8-wj { font-weight: inherit; }
 .verses-text span.st8-wjv sup { color: var(--gold); }
 
-/* the strip under the verse actions */
-.st8-strip { display: flex; gap: 4px; margin-top: 7px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.st8-strip::-webkit-scrollbar { display: none; }
-.st8-strip[hidden] { display: none; }
-.st8-chip { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 5px 7px; border-radius: 999px; border: 1px solid var(--panel-border);
-  background: #c9a8670b; color: var(--ink); font: 12px/1.1 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; cursor: pointer; white-space: nowrap; }
-.st8-chip[hidden] { display: none; }
-.st8-chip .ui-ic { width: 15px; height: 15px; color: var(--gold); flex: none; }
-.st8-chip:active { transform: scale(.97); border-color: var(--gold); }
-body.fx-selecting.st8-strip-on .reader-main { padding-bottom: 236px; }
-body.fx-selecting.st8-strip-on .fx-toast, body.fx-selecting.st8-strip-on .pwa-toast { bottom: 246px; }
+/* 8.3.1: Cross-refs, Fathers, Commentary are tiles in the verse actions grid (same .fx-act look); the 8.0 pill strip is gone */
+html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 
 /* sheets */
 .st8-body { overflow-wrap: anywhere; }
@@ -90,9 +81,16 @@ body.fx-selecting.st8-strip-on .fx-toast, body.fx-selecting.st8-strip-on .pwa-to
 html.theme-light .st8-pt, html.theme-sepia .st8-pt { background: #e6dcc8; }
 html.theme-light .st8-w.on, html.theme-sepia .st8-w.on { background: #c9a86744; color: inherit; }
 .bs-redl { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 17px; color: var(--st8-red); line-height: 1; }
-@media (max-width: 400px) { .st8-chip .ui-ic { display: none; } .st8-chip { padding: 5px 6px; } }
 
 /* 8.3: Catena Aurea section on Fathers on this verse */
 .st8-cat[hidden] { display: none; }
 .st8-sec2 { margin-top: 18px; }
 .st8-catmore { margin-bottom: 4px; }
+/* 13 tiles: 7 + 6 in two rows, so every label (Commentary, Bookmark, Memorize...) fits on a phone at 360-430px */
+html body .fx-selbar .fx-selbar-acts:has(.st8-act) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+html body .fx-selbar .fx-selbar-acts:has(.st8-act) .fx-act i { font-size: 9px; letter-spacing: -.03em; overflow: hidden; text-overflow: clip; }
+html body .fx-selbar .fx-selbar-acts .fx-act.st8-act[data-st="comm"] i { letter-spacing: -.065em; }
+/* two rows of tiles: keep the last verse clear of the verse sheet (was the 8.0 strip's padding) */
+body.fx-selecting .reader-main { padding-bottom: 236px; }
+body.fx-selecting .fx-toast, body.fx-selecting .pwa-toast { bottom: 246px; }
+@media (max-width: 380px) { html body .fx-selbar .fx-selbar-acts:has(.st8-act) { gap: 2px; } html body .fx-selbar .fx-selbar-acts:has(.st8-act) .fx-act i { font-size: 8.4px; } }

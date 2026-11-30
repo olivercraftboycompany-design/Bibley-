@@ -427,9 +427,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.3";
+  const APP_VERSION = "8.3.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.3.1", date: "November 2026", items: [
+      ["Study tools, tidied up", "Cross-refs, Fathers and Commentary are now tiles in the verse actions, right after Friends, matching the rest. The separate row of buttons under them is gone. Word study (KJV) now lives in Study: tap a verse, then Study, then Word study."]
+    ] },
     { v: "8.3", date: "November 2026", items: [
       ["The Golden Chain", "St. Thomas Aquinas's Catena Aurea is now in the library, beside the Summa: his verse-by-verse commentary on Matthew, Mark, Luke and John, woven from the words of some eighty Church Fathers. Every Gospel chapter is there, with each excerpt headed by the Father who wrote it, from Chrysostom, Augustine and Jerome to Bede and Theophylact."],
       ["First on every Gospel verse", "Tap a verse in a Gospel, then Fathers: the Catena Aurea comes first, showing what each Father says about that passage with his portrait. Tap an excerpt to read it in the library, right at that spot."],
