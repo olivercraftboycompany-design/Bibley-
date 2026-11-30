@@ -427,9 +427,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.3.1";
+  const APP_VERSION = "8.4";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.4", date: "November 2026", items: [
+      ["A writing helper", "Tap Feedback in the Study Notebook toolbar or the Writings editor and Bibley's AI gives you its honest take: what's strong, what's unclear or weak, concrete suggestions, and verses that support or challenge your point (tap one to read it). Pick General, Clarity, Theology check, Tone or Grammar. It only suggests: your words never change unless you tap Insert."],
+      ["Proverb maker", "In the notebook, put your cursor in a paragraph (or select some text) and tap Proverb. Bibley finds related verses and writes one short saying in the style of Proverbs that draws them together, with the verses listed underneath. Regenerate, copy it, or insert it into your note. It's clearly marked as an AI-written saying inspired by those verses, not Scripture."],
+      ["Uses your AI engine", "Both follow Settings > AI Engine: an on-device model you've already downloaded answers right on your phone; otherwise Cloud AI does. Turn either one off in Settings > Study & notes."]
+    ] },
     { v: "8.3.1", date: "November 2026", items: [
       ["Study tools, tidied up", "Cross-refs, Fathers and Commentary are now tiles in the verse actions, right after Friends, matching the rest. The separate row of buttons under them is gone. Word study (KJV) now lives in Study: tap a verse, then Study, then Word study."]
     ] },

@@ -411,7 +411,7 @@
     const tb = (f, ic, l, txt) => '<button type="button" data-f="' + f + '" aria-label="' + l + '" title="' + l + '"' + (txt ? ' class="txt"' : "") + ">" + (ic || "") + (txt ? "<span>" + txt + "</span>" : "") + "</button>";
     el.innerHTML = '<div class="bwr-h"><button type="button" class="bwr-hb" data-a="back" aria-label="Cancel">' + I.x + '</button><div class="bwr-ht bwr-ht-sm">' + (w ? "Edit writing" : "New writing") + "</div>" +
       '<button type="button" class="fx-btn small primary bwr-save" data-a="save">' + (w ? "Save" : "Post") + "</button></div>" +
-      '<div class="bwr-etools" role="toolbar" aria-label="Formatting">' + tb("h1", "", "Heading 1", "H1") + tb("h2", "", "Heading 2", "H2") + tb("b", I.bold, "Bold") + tb("i", I.ital, "Italic") + '<span class="sep"></span>' + tb("quote", I.quote, "Quote") + tb("ul", I.list, "Bullet list") + tb("ol", I.ol, "Numbered list") + tb("cl", I.check, "Checklist") + "</div>" +
+      '<div class="bwr-etools" role="toolbar" aria-label="Formatting">' + tb("h1", "", "Heading 1", "H1") + tb("h2", "", "Heading 2", "H2") + tb("b", I.bold, "Bold") + tb("i", I.ital, "Italic") + '<span class="sep"></span>' + tb("quote", I.quote, "Quote") + tb("ul", I.list, "Bullet list") + tb("ol", I.ol, "Numbered list") + tb("cl", I.check, "Checklist") + whBtn() + "</div>" +
       '<div class="bwr-scroll bwr-escroll"><div class="bwr-page"><input class="bwr-tin" maxlength="' + MAX_TITLE + '" placeholder="Title" aria-label="Title" value="' + esc(ed.title0) + '">' +
       '<div class="bwr-emeta">' + (w ? "by " + esc(nameOf(w.author)) + " \u00b7 version " + esc(w.version || 1) : I.globe + "Anyone with Bibley can read this") + "</div>" +
       (MDE ? '<div class="snb-wys snb-body bwr-wys" aria-label="Writing"></div>' : "") + '<textarea class="bwr-ta" aria-label="Writing"' + (MDE ? " hidden" : "") + ' placeholder="Write here">' + esc(ed.body0) + "</textarea></div></div>" +
@@ -423,11 +423,20 @@
         onChange: md => { ta.value = md; counts(); }, onState: s => $$(".bwr-etools [data-f]", el).forEach(b => b.classList.toggle("on", !!s[b.dataset.f])) });
     } else ta.addEventListener("input", counts);
     $(".bwr-tin", el).addEventListener("input", counts);
-    $$(".bwr-etools [data-f]", el).forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => { tool(b.dataset.f); counts(); }; });
+    $$(".bwr-etools [data-f]", el).forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => { if (b.dataset.f === "fb") return writingFeedback(); tool(b.dataset.f); counts(); }; });
     el.querySelector('[data-a="back"]').onclick = () => history.back();
     el.querySelector('[data-a="save"]').onclick = save;
     counts();
     if (!w) setTimeout(() => { const t = $(".bwr-tin", el); if (t && isOpen()) t.focus(); }, 80);
+  }
+  // 8.4: Writing helper (bibley-writehelp.js): "Feedback" in the editor toolbar. Suggestion-only; Insert adds a callout at the end.
+  function whBtn() { const w = window.BibleyWriteHelp; return w && w.prefs().helper ? '<span class="sep"></span><button type="button" data-f="fb" class="txt" aria-label="Get feedback (Writing helper)" title="Get feedback (Writing helper)">' + w.icons.feedback + "<span>Feedback</span></button>" : ""; }
+  function writingFeedback() {
+    const w = window.BibleyWriteHelp; if (!w || !ed) return;
+    w.feedback({ where: "writings", getText: () => ({ text: curMd(), title: curTitle(), sel: false }),
+      onInsert: add => { const md = curMd().replace(/\s+$/, ""), nmd = (md ? md + "\n\n" : "") + add + "\n";
+        if (wysEd) { wysEd.setMd(nmd, nmd.length); const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; } else { const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; }
+        const wc = $(".bwr-edit .bwr-est"); if (wc) wc.textContent = "Not saved"; } });
   }
   // block formatting on the Markdown, same prefixes as the notebook
   const PFX = /^(\s*(?:#{1,3}\s+|>\s?|[-*]\s\[[ xX]\]\s?|[-*\u2022]\s+|\d+[.)]\s+))/;

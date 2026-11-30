@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.3.1";
+  const APP_VER = "1.9", WEB_VER = "8.4";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -390,7 +390,7 @@
     ["Bottom bar", "bottom bar tabs reorder dock", "home", "dock"], ["Bottom bar labels", "labels", "home", "labels"], ["Today cards", "today home cards reorder", "home", "today"],
     ["Widgets", "widget home screen add", "widgets", ""], ["Notifications", "notifications quiet hours pause dnd do not disturb", "device", ""], ["Quiet hours", "quiet hours", "device", ""],
     ["Time with God", "time with god prayer timer dnd do not disturb", "device", ""], ["Daily verse notification", "daily verse reminder notification", "device", ""],
-    ["Study AI depth", "ai depth simple deep explain", "study", "depth"], ["Study Notebook", "notes notebook", "study", "nb"], ["Memory verses", "memorize memory", "study", "mem"],
+    ["Study AI depth", "ai depth simple deep explain", "study", "depth"], ["Study Notebook", "notes notebook", "study", "nb"], ["Writing helper", "writing helper get feedback ai opinion critique review my writing clarity theology check tone grammar suggestions coach notebook writings turn off hide", "study", "whhelper"], ["Proverb maker", "proverb maker proverbs saying wisdom verses paragraph unified ai notebook turn off hide", "study", "whproverb"], ["Memory verses", "memorize memory", "study", "mem"],
     ["Reading plans", "plans streak", "study", "plans"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"],
     ["Export backup", "backup export save", "data", "export"], ["Import backup", "backup import restore", "data", "import"], ["Storage used", "storage space", "data", "usage"],
     ["AI Engine", "ai engine bibley 2.1 2.2 2.3 2.4 2.5 2.6 2.7 2.8 2.9 2.10 2.11 2.12 on-device on device local ai offline ai webllm webgpu cpu wasm qwen gemma lfm liquid granite ernie smollm model 1 model 2 twelve models cloud ai switch verse lookup teachings augustine calvin", "aiengine", "aimode"], ["Download Bibley 2.1 model", "download load local model bibley 2.1 offline ai qwen", "aiengine", "aimodel1"], ["Model 2: Bibley 2.2 (Gemma 3 1B)", "gemma model 2 bibley 2.2 deeper study second ai model download test qwen", "aiengine", "aimodel2"], ["More on-device models: Bibley 2.3 to 2.12", "more models small models under 1b qwen3.5 0.8b lfm2 700m qwen2.5 0.5b lfm2.5 350m lfm2 350m liquid granite 4.0 350m ibm ernie 4.5 0.3b baidu smollm2 360m 135m gemma 3 270m bibley 2.3 2.4 2.5 2.6 2.7 2.8 2.9 2.10 2.11 2.12 webgpu only cpu only", "aiengine", "aimodel3"], ["Teachings in on-device answers", "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources", "aiengine", "aidl"], ["Clear local model cache", "clear delete local model cache bibley 2.1 storage", "aiengine", "aidl"],
@@ -647,9 +647,14 @@
         row({ ic: IC.flame, t: "Reading plans", s: (FX.plan() ? FX.plan().name + " \u00b7 day " + FX.plan().day : "Pick a plan"), act: "plans", anchor: "plans" }) +
         (window.BibleyRecap ? row({ ic: window.BibleyRecap.icon, t: "Recap", s: "Your day, week and month in Bibley", act: "recap", anchor: "recap" }) : "") +
         row({ ic: IC.study, t: "Memory verses", s: "Practise the verses you're memorizing", act: "mem", anchor: "mem" })) +
+      // 8.4: Writing helper + Proverb maker switches (bibley-writehelp.js owns "bibley_write_v1" {helper, proverb}, both on by default)
+      (() => { const W = window.BibleyWriteHelp, p = W ? W.prefs() : Object.assign({ helper: true, proverb: true }, load("bibley_write_v1", {}) || {}), I = W ? W.icons : {};
+        return group("Writing", swRow("whHelper", "Writing helper", "Get feedback on a note or writing: strengths, what's unclear, suggestions and Scripture that supports or challenges it", p.helper !== false, "whhelper", I.feedback || IC.notes) +
+          swRow("whProverb", "Proverb maker", "Turn a notebook paragraph into a short Proverbs-style saying drawn from related verses (AI-written, not Scripture)", p.proverb !== false, "whproverb", I.proverb || IC.book), "writing"); })() +
       (window.BibleyRecap ? field("Recap week starts on", seg("recapWeek", window.BibleyRecap.weekStart(), [["auto", "Automatic"], ["0", "Sunday"], ["1", "Monday"]]), "recapweek") +
         '<p class="bs-note">Automatic follows your device\u2019s region (' + (window.BibleyRecap.weekStartResolved() === 0 ? "Sunday" : "Monday") + ").</p>" : "");
-    wire(el, { seg: (k, v) => { if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
+    wire(el, { sw: (k, on) => { const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
+      seg: (k, v) => { if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
       act: a => { close(() => {
         if (a === "nb") { const b = document.querySelector('.fx-dock [data-a="notes"]'); if (b) b.click(); }
         if (a === "mb") FX.open.myBible(); if (a === "plans") FX.open.plans();

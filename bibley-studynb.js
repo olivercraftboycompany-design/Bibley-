@@ -11,6 +11,7 @@
    Older notes are READ ONLY from their own keys and shown as imported notebooks:
      bibley_notes_v1 (verse notes from the reader), bibley_notebook_v1 (the paged notebook),
      bible_highlights_v2, bible_bookmarks_v2, bibley_vbm_v1. Those keys are never written here.
+   8.4 (2026-11-30): toolbar Feedback (Writing helper) and Proverb (Proverb maker), also in More; see bibley-writehelp.js.
    7.7 (2026-11-27): Post (editor header and More) publishes the note to Writings (bibley-writings.js).
    7.5 (2026-11-27): Write mode is a live formatting editor (bibley-mdedit.js): bold shows bold, headings,
      lists, checklists, quotes, code and dividers show as they are, and no ** marks are seen. The note is
@@ -432,7 +433,7 @@
         <button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>
         <button type="button" class="snb-ib snbx-dsk" data-a="focus" aria-label="Focus mode" title="Focus mode">${I.focus}</button>
         <button type="button" class="snb-ib" data-a="more" aria-label="More: templates, paper, focus, export, delete" title="More">${I.more}</button></div>
-      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${tb("mic", I.mic, "Dictate")}</div>`}
+      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${tb("mic", I.mic, "Dictate")}${whTools(tb)}</div>`}
       <div class="snbx-paper"><div class="snbx-page">
         ${imp ? `<h1 class="snbx-tv">${esc(n.title || "Untitled")}</h1><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
@@ -543,6 +544,8 @@
     if (f === "undo") return step(-1); if (f === "redo") return step(1);
     if (f === "verse") return insertVerse();
     if (f === "mic") return dictate(btn);
+    if (f === "fb") return noteFeedback();
+    if (f === "pv") return noteProverb();
     const W = wysOn();
     if (W && (f === "b" || f === "i")) { wys.exec(f); return; }   // live editor: real bold / italic, no ** marks
     if (W) wysToTa();
@@ -750,6 +753,27 @@
     };
   }
   /* modal */
+  /* ---------- 8.4: Writing helper (Get feedback) and Proverb maker (bibley-writehelp.js). Suggestion-only: the note changes
+     only when you tap Insert, and one Undo removes the insert. ---------- */
+  const WH = () => window.BibleyWriteHelp;
+  function whTools(tb) {
+    const w = WH(); if (!w) return ""; const p = w.prefs();
+    return (p.helper || p.proverb ? '<span class="sep"></span>' : "") + (p.helper ? tb("fb", w.icons.feedback, "Get feedback (Writing helper)", "Feedback") : "") + (p.proverb ? tb("pv", w.icons.proverb, "Proverb maker", "Proverb") : "");
+  }
+  // where the caret / selection is, as Markdown offsets in the textarea
+  function caretMd() { const ta = $(".snb-ta"); if (!ta) return null; wysToTa(); return { md: ta.value, s: ta.selectionStart, e: ta.selectionEnd }; }
+  function insertBlockAt(pos, md) { const ta = $(".snb-ta"); if (!ta || !cur || cur.imp) return; ta.focus(); ta.setSelectionRange(pos, pos); insertAt(md, true); }
+  function noteFeedback() {
+    const w = WH(); if (!w || !cur || cur.imp) { if (!w) toast("Still loading"); return; }
+    const c = caretMd(); if (!c) return; const sel = c.e > c.s && c.md.slice(c.s, c.e).trim();
+    w.feedback({ where: "notebook", getText: () => ({ text: sel ? c.md.slice(c.s, c.e) : c.md, title: ($(".snb-tin") || {}).value || "", sel: !!sel }),
+      onInsert: md => { const ta = $(".snb-ta"); if (ta) insertBlockAt(ta.value.replace(/\s+$/, "").length, md); } });
+  }
+  function noteProverb() {
+    const w = WH(); if (!w || !cur || cur.imp) { if (!w) toast("Still loading"); return; }
+    const c = caretMd(); if (!c) return; const p = w.paragraphAt(c.md, c.s, c.e), md0 = c.md;
+    w.proverb({ getText: () => p, onInsert: md => { const ta = $(".snb-ta"); if (!ta) return; insertBlockAt(ta.value === md0 ? p.end : ta.value.replace(/\s+$/, "").length, md); } });
+  }
   // 7.7: Post this note to Writings (bibley-writings.js): confirm sheet, then "Open in Writings"; posted again = "Update post"
   function postNote() {
     const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
@@ -789,7 +813,7 @@
     const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition, nbs = books();
     modal("This note", `<div class="snbx-menu">
-      ${cur.imp ? "" : `<div class="snbx-mt">Note</div>${B("pin", I.pin, cur.n.pinned ? "Unpin" : "Pin to the top")}${B("focus", I.focus, "Focus mode")}${SR ? B("mic", I.mic, rec ? "Stop dictation" : "Dictate with your voice") : ""}${B("tpl", I.plus, "New note from a template")}${B("post", I.share, window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings")}
+      ${cur.imp ? "" : `<div class="snbx-mt">Note</div>${B("pin", I.pin, cur.n.pinned ? "Unpin" : "Pin to the top")}${B("focus", I.focus, "Focus mode")}${SR ? B("mic", I.mic, rec ? "Stop dictation" : "Dictate with your voice") : ""}${B("tpl", I.plus, "New note from a template")}${WH() && WH().prefs().helper ? B("fb", WH().icons.feedback, "Get feedback (Writing helper)") : ""}${WH() && WH().prefs().proverb ? B("pv", WH().icons.proverb, "Proverb maker") : ""}${B("post", I.share, window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings")}
       ${nbs.length > 1 ? `<div class="snbx-mt">Move to notebook</div><div class="snbx-mvs">${nbs.map(b => `<button type="button" class="snbx-pill${b.id === ($(".snb-nbsel") || {}).value ? " on" : ""}" data-mv="${esc(b.id)}"><i class="snb-dot" style="background:${colorOf(b.color)}"></i>${esc(b.name)}</button>`).join("")}</div>` : ""}`}
       <div class="snbx-mt">Export note</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("txt", I.dl, "Export as text (.txt)")}${B("copy", I.copy, "Copy formatted text")}${B("print", I.print, "Print / Save as PDF")}${B("share", I.share, "Share")}
       <div class="snbx-mt">${esc(lt)} \u00b7 ${listNow.length} note${listNow.length === 1 ? "" : "s"}</div>${B("nbmd", I.dl, "Export notebook as Markdown")}${B("nbtxt", I.dl, "Export notebook as text")}${B("nbprint", I.print, "Print notebook")}
@@ -803,6 +827,8 @@
         if (a === "mic") dictate($('.snbx-tools [data-f="mic"]'));
         if (a === "tpl") pickTemplate(null);
         if (a === "post") postNote();
+        if (a === "fb") noteFeedback();
+        if (a === "pv") noteProverb();
         if (a === "md") download(fileName(it.title, "md"), mdOf(it), "text/markdown");
         if (a === "txt") download(fileName(it.title, "txt"), noteText(it), "text/plain");
         if (a === "copy") copy(noteText(it));
