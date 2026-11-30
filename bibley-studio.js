@@ -427,9 +427,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.2";
+  const APP_VERSION = "8.3";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.3", date: "November 2026", items: [
+      ["The Golden Chain", "St. Thomas Aquinas's Catena Aurea is now in the library, beside the Summa: his verse-by-verse commentary on Matthew, Mark, Luke and John, woven from the words of some eighty Church Fathers. Every Gospel chapter is there, with each excerpt headed by the Father who wrote it, from Chrysostom, Augustine and Jerome to Bede and Theophylact."],
+      ["First on every Gospel verse", "Tap a verse in a Gospel, then Fathers: the Catena Aurea comes first, showing what each Father says about that passage with his portrait. Tap an excerpt to read it in the library, right at that spot."],
+      ["Under the Summa switch", "The Catena follows Settings > Reading > Libraries > Summa Theologica, so turning the Summa off hides it too. It's the public-domain Oxford translation edited by John Henry Newman (1841\u20131845), credited in the app, and each Gospel downloads only when you open it."]
+    ] },
     { v: "8.2", date: "November 2026", items: [
       ["All of Saint Augustine", "The Church Fathers library now has 45 more works by Augustine, everything of his in the Nicene and Post-Nicene Fathers: On the Trinity, the Tractates on John's Gospel, the Homilies on 1 John, the Expositions on all 150 Psalms, the Sermon on the Mount, the Harmony of the Gospels, 161 letters, 97 sermons, the Soliloquies, and his writings on grace and free will and against the Manichaeans, Donatists and Pelagians. 49 works in all."],
       ["Grouped so it's easy to find", "Augustine's page lists his works in groups you can open and close: Confessions & City of God, Doctrine, Scripture commentary, Grace & Pelagian, Manichaean, Donatist, Moral & pastoral, and Letters & Sermons. Library search finds them by title, chapter, psalm, letter or group."],

@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.2";
+  const APP_VER = "1.9", WEB_VER = "8.3";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -397,11 +397,11 @@
     ["Chat history", "chat history calls conversations past delete", "history", ""], ["What Bibley remembers", "memory remember forget facts ai", "memory", ""],
     ["Compare differences", "compare diff differences parallel translations highlight words percent", "reading", "cmpdiff"],
     ["Church Fathers", "church fathers library patristic early church augustine athanasius irenaeus justin tertullian origen cyprian chrysostom basil gregory ambrose jerome leo damascus confessions city of god portraits hide show turn off", "reading", "cfafathers"],
-    ["Summa Theologica", "summa theologica theologiae thomas aquinas questions articles library hide show turn off", "reading", "cfasumma"],
+    ["Summa Theologica", "summa theologica theologiae thomas aquinas questions articles catena aurea golden chain gospels library hide show turn off", "reading", "cfasumma"],
     ["Study tools", "study tools word study strongs greek hebrew cross references fathers commentary red letters", "reading", "studytools"],
     ["Word study", "word study strongs strong's concordance greek hebrew original language lexicon definition transliteration interlinear kjv tap a word", "reading", "stwords"],
     ["Cross-references", "cross references crossrefs related verses treasury of scripture knowledge tsk openbible", "reading", "stxref"],
-    ["Fathers on this verse", "fathers on this verse church fathers aquinas summa quotes citations what the fathers said patristic", "reading", "stfathers"],
+    ["Fathers on this verse", "fathers on this verse church fathers aquinas summa catena aurea golden chain quotes citations what the fathers said patristic", "reading", "stfathers"],
     ["Red letters", "red letters red letter words of jesus christ red text", "reading", "stred"],
     ["Commentaries", "commentaries commentary matthew henry concise jamieson fausset brown jfb notes explanation", "reading", "stcomm"],
     ["Recap", "recap daily weekly monthly summary stats statistics history progress time streak week month review", "study", "recap"], ["Recap week starts on", "week start sunday monday recap calendar", "study", "recapweek"],
@@ -503,12 +503,12 @@
       field("Layout", seg("layout", s.layout, [["paragraph", "Paragraph"], ["verse", "Verse per line"]]), "layout") +
       (window.BibleySections ? (() => { const sp = window.BibleySections.prefs(); return group("Sections", swRow("secHead", "Section headings", "", sp.head, "sections") + (sp.head ? swRow("secCtx", "Section context", "", sp.ctx, "sectionctx") : "")); })() : "") +
       group("Libraries", swRow("cfaFathers", "Church Fathers", "18 early church fathers and their writings, with portraits", CFA().fathers, "cfafathers", window.BibleyFathers ? window.BibleyFathers.icon : IC.book) +
-        swRow("cfaSumma", "Summa Theologica", "St. Thomas Aquinas, every question and article", CFA().summa, "cfasumma", IC.book) +
+        swRow("cfaSumma", "Summa Theologica", "St. Thomas Aquinas, every question and article. Also turns his Catena Aurea on the Gospels on or off, in the library and in Fathers on this verse", CFA().summa, "cfasumma", IC.book) +
         (window.BibleyFathers && window.BibleyFathers.visible() ? row({ ic: IC.book, t: "Open " + window.BibleyFathers.label(), s: "Also in the Books menu and More", act: "cfaopen" }) : ""), "libraries") +
       (() => { const T = window.BibleyStudyTools, sp = T ? T.prefs() : (load("bibley_study_v1", {}) || {}), on = k => sp[k] !== false, I = T ? T.icons : {};
         return group("Study tools", swRow("stWords", "Word study", "Tap a word in a KJV verse for its Greek or Hebrew word, Strong's number and meaning", on("words"), "stwords", I.words || IC.book) +
           swRow("stXref", "Cross-references", "Related verses for any verse you tap", on("xref"), "stxref", I.xref || IC.book) +
-          swRow("stFathers", "Fathers on this verse", "What the Church Fathers and Aquinas said about a verse", on("fathers"), "stfathers", I.fathers || IC.book) +
+          swRow("stFathers", "Fathers on this verse", "What the Church Fathers and Aquinas said about a verse, with the Catena Aurea first on the Gospels", on("fathers"), "stfathers", I.fathers || IC.book) +
           swRow("stRed", "Red letters", "The words of Jesus in red", on("red"), "stred", I.words ? '<span class="bs-redl" aria-hidden="true">A</span>' : IC.book) +
           swRow("stComm", "Commentaries", "Matthew Henry and Jamieson-Fausset-Brown, from More or a verse", on("comm"), "stcomm", I.comm || IC.book) +
           (T ? row({ ic: IC.info, t: "Sources & credits", s: "Where the study data comes from", act: "stcredits" }) : ""), "studytools"); })() +
@@ -840,10 +840,10 @@
     ["read", "Reading plans & streaks", "Pick a plan, then tap \u201cMark chapter read\u201d at the end of a chapter. When every chapter for the day is read, the day checks itself off and your streak grows.", "plans streak mark read daily", "study"],
     ["read", "Verse feed", "Scroll the verse feed for one verse at a time, like a stream. Like and save the ones that speak to you.", "scroll feed verses like", ""],
     ["read", "Compare translations", "Open two panes on the same chapter to compare Bible versions side by side. Red letters aren't offered: the texts Bibley uses don't mark the words of Jesus.", "compare translations versions parallel kjv web esv red letter", "reading"],
-    ["read", "Church Fathers & Summa", "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 67 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus (49 of them by Augustine, grouped by subject), and all of Aquinas's Summa Theologica (Part > Question > Article). Search by name, title, chapter, or a reference like I q2 a3.", "church fathers summa theologica aquinas augustine confessions city of god trinity tractates john psalms expositions letters sermons pelagian grace donatist manichaean athanasius library portraits read search question article", "reading"],
+    ["read", "Church Fathers & Summa", "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 67 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus (49 of them by Augustine, grouped by subject), and all of Aquinas's Summa Theologica (Part > Question > Article) and his Catena Aurea on the four Gospels. Search by name, title, chapter, or a reference like I q2 a3.", "church fathers summa theologica catena aurea golden chain aquinas augustine confessions city of god trinity tractates john psalms expositions letters sermons pelagian grace donatist manichaean athanasius library portraits read search question article", "reading"],
     ["read", "Study a word in Greek or Hebrew", "Reading the KJV, tap a verse, then Words in the Study tools row, and tap any underlined word: you get the Greek or Hebrew word, its Strong's number, how to say it, what it means, and every other verse that uses it.", "word study strongs greek hebrew original language kjv", "reading"],
     ["read", "Cross-references, Fathers and commentary", "Tap a verse and use the Study tools row under the verse actions: Cross-refs lists related verses, Fathers shows what the Church Fathers and Aquinas said about it, and Commentary opens Matthew Henry at that verse. More > Commentary opens the whole chapter.", "cross references fathers commentary matthew henry jfb study tools", "reading"],
-    ["read", "Turn the libraries off", "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. A switched-off library disappears from the Books menu, More, and library search until you turn it back on.", "hide turn off switch church fathers summa libraries", "reading"],
+    ["read", "Turn the libraries off", "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. The Summa switch also covers Aquinas's Catena Aurea (in the library and at the top of Fathers on this verse). A switched-off library disappears from the Books menu, More, library search and Fathers on this verse until you turn it back on.", "hide turn off switch church fathers summa libraries", "reading"],
     ["read", "Bible maps", "More (\u22ee) > Bible maps shows the Bible lands with 1,262 places and the routes of Abraham, the Exodus, Jesus' ministry and Paul's journeys. Pinch to zoom, drag to move, tap a pin for the verses that name it. More > Places in this chapter maps the places in the chapter you're reading.", "maps map places routes exodus paul abraham journeys pins zoom places in this chapter", "explore"],
     ["read", "Timelines", "More (\u22ee) > Timelines: patriarchs, judges, the kings of Israel and Judah (green did right, red did evil, amber mixed), prophets, Jesus' life and the early church. Tap any item to read its passage.", "timeline timelines kings judges prophets patriarchs dates history chronology", "explore"],
     ["read", "Friends & reading groups", "More (\u22ee) > Friends & groups (or Friends in the Writings tab): add friends by username, send encouragement, share a note, and read together in a group with a daily reading, Done ticks and a discussion for each day. Your reading is shared only if you turn on Share my reading with friends.", "friends friend group groups reading plan encourage share feed discussion together", "explore"],

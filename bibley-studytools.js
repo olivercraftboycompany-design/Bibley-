@@ -205,23 +205,49 @@
   const xrCredit = ver => credit("Cross-references: OpenBible.info (CC BY), drawn from the Treasury of Scripture Knowledge and ranked by readers' votes." + (ver ? " Previews: " + esc(C.versionName ? C.versionName(ver) : ver.toUpperCase()) + "." : ""));
 
   /* =====================================================================
-     3. Fathers on this verse (Church Fathers + Summa, from their Scripture references)
+     3. Fathers on this verse (Church Fathers + Summa, from their Scripture references; 8.3: Catena Aurea first on Gospel verses)
      ===================================================================== */
   let CFX = null;
   const cfIndex = () => CFX ? Promise.resolve(CFX) : getJSON("cf-index.json").then(d => (CFX = d));
   const stIndex = () => getJSON("st-index.json");
+  // 8.3: Catena Aurea (Aquinas) on the Gospels: ca-index.json maps book -> [[c1, c2, "cat-xx-N.json"], ...];
+  // a cat file is {p: [[sec, "c:v1-v2", [[para, nameIdx, excerpt], ...]], ...], v: {"c.v": [passage, ...]}}. Follows the Summa switch.
+  const caIndex = () => getJSON("ca-index.json");
+  async function catenaFor(b, c, v) {
+    if (b < 39 || b > 42 || !cfa().summa) return null;
+    const ix = await caIndex(); const e = ((ix.fv || {})[String(b)] || []).find(x => c >= x[0] && c <= x[1]);
+    if (!e) return null; const d = await getJSON(e[2]); const ps = (d.v || {})[c + "." + v] || [];
+    if (!ps.length) return null;
+    const w = ix.w[b - 39];
+    return { ix, w, ps: ps.map(i => d.p[i]) };
+  }
+  const CAT_SHOW = 8;
+  function catenaHtml(cat) {
+    if (!cat) return "";
+    const items = []; cat.ps.forEach(P => P[2].forEach(x => items.push([P, x])));
+    const card = ([P, x], i) => {
+      const nm = cat.ix.n[x[1]] || ["Catena Aurea", "fp-aquinas.jpg"];
+      return '<button type="button" class="st8-fa st8-cat" data-k="c" data-w="' + esc(cat.w.id) + '" data-s="' + P[0] + '" data-p="' + x[0] + '"' + (i >= CAT_SHOW ? " hidden" : "") + '><img class="st8-pt" src="' + esc(base() + nm[1]) + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>' + esc(nm[0]) + "</b><small>Catena Aurea \u00b7 " + esc(cat.w.g + " " + P[1]) + '</small><span class="st8-ex">' + esc(x[2]) + "</span></span></button>";
+    };
+    const fathers = new Set(items.map(([, x]) => x[1])).size;
+    return '<div class="st8-eyebrow st8-cath">Catena Aurea (Aquinas)</div><p class="fx-muted st8-note">' + items.length + " excerpt" + (items.length === 1 ? "" : "s") + " from " + fathers + (fathers === 1 ? " writer" : " writers") + ", gathered by St. Thomas Aquinas on this passage.</p>" +
+      '<div class="st8-falist st8-catlist">' + items.map(card).join("") + "</div>" +
+      (items.length > CAT_SHOW ? '<button type="button" class="fx-btn small st8-more st8-catmore">Show all ' + items.length + " excerpts</button>" : "") +
+      credit("Catena Aurea: St. Thomas Aquinas, Oxford translation edited by J.H. Newman (1841\u20131845), public domain; text via isidore.co.");
+  }
   function openFathers(v) {
     if (!fathersOn()) { toast("Fathers on this verse is turned off in Settings"); return; }
     sheet(refOf(v.bookIdx, v.chapter, v.verseNum) + " \u00b7 Fathers", body => {
       body.innerHTML = loading();
-      const draw = () => Promise.all([bookData("fv", v.bookIdx), cfIndex(), stIndex()]).then(([bk, cf, st]) => {
+      const draw = () => Promise.all([bookData("fv", v.bookIdx), cfIndex(), stIndex(), catenaFor(v.bookIdx, v.chapter, v.verseNum).catch(() => null)]).then(([bk, cf, st, cat]) => {
         const lib = cfa();
         let list = (bk && bk[v.chapter + "." + v.verseNum]) || [];
         const more = typeof list[list.length - 1] === "number" ? list[list.length - 1] : 0;
         list = list.filter(x => Array.isArray(x) && (x[0] === "f" ? lib.fathers : lib.summa));
         const works = {}; cf.fathers.forEach(f => f.w.forEach(w => { works[w.id] = { w, f }; }));
-        const off = !lib.fathers ? "Church Fathers are turned off in Settings, so only the Summa is searched." : !lib.summa ? "The Summa is turned off in Settings, so only the Church Fathers are searched." : "";
-        if (!list.length) { body.innerHTML = '<div class="fx-card st8-c"><p>No passage in the library quotes ' + esc(refOf(v.bookIdx, v.chapter, v.verseNum)) + ' by reference.</p><p class="fx-muted">Bibley looks for places where a father or Aquinas cites this exact verse. Try a nearby verse, or the Commentary.</p>' + (off ? '<p class="fx-muted">' + esc(off) + "</p>" : "") + "</div>"; return; }
+        const off = !lib.fathers ? "Church Fathers are turned off in Settings, so only the Summa is searched." : !lib.summa ? "The Summa is turned off in Settings, so the Summa and the Catena Aurea are hidden and only the Church Fathers are searched." : "";
+        const catH = catenaHtml(cat);
+        if (!list.length && !catH) { body.innerHTML = '<div class="fx-card st8-c"><p>No passage in the library quotes ' + esc(refOf(v.bookIdx, v.chapter, v.verseNum)) + ' by reference.</p><p class="fx-muted">Bibley looks for places where a father or Aquinas cites this exact verse. Try a nearby verse, or the Commentary.</p>' + (off ? '<p class="fx-muted">' + esc(off) + "</p>" : "") + "</div>"; return; }
         const card = x => {
           if (x[0] === "f") {
             const o = works[x[1]]; if (!o) return "";
@@ -231,17 +257,18 @@
           const P = st.parts.find(p => p.id === x[1]); const Q = P && P.q.find(q => String(q[0]) === String(x[2]));
           return '<button type="button" class="st8-fa" data-k="s" data-part="' + esc(x[1]) + '" data-q="' + esc(x[2]) + '" data-a="' + x[3] + '" data-p="' + x[4] + '"><img class="st8-pt" src="' + esc(base() + "fp-aquinas.jpg") + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>Thomas Aquinas</b><small>Summa ' + esc(x[1]) + ", Q. " + esc(x[2]) + ", Art. " + esc(x[3]) + (Q && Q[2][x[3] - 1] ? " \u00b7 " + esc(Q[2][x[3] - 1]) : "") + '</small><span class="st8-ex">' + esc(x[5]) + "</span></span></button>";
         };
-        body.innerHTML = '<div class="st8-eyebrow">' + list.length + (more > list.length ? " of " + more : "") + " passage" + (list.length === 1 ? "" : "s") + " citing this verse</div>" +
+        body.innerHTML = catH + (!list.length ? "" : '<div class="st8-eyebrow' + (catH ? " st8-sec2" : "") + '">' + list.length + (more > list.length ? " of " + more : "") + " passage" + (list.length === 1 ? "" : "s") + " citing this verse</div>" +
           (v.bookIdx === 18 ? '<p class="fx-muted st8-note">Some writers number the Psalms by the old Greek and Latin Psalter, so a citation can be one psalm or verse off.</p>' : "") +
           (off ? '<p class="fx-muted st8-note">' + esc(off) + "</p>" : "") +
           '<div class="st8-falist">' + list.map(card).join("") + "</div>" +
-          credit("Historic writings, not Scripture. Church Fathers: Ante-Nicene and Nicene &amp; Post-Nicene Fathers (1885\u20131900, public domain). Summa Theologica: 1920 English Dominican translation (public domain). Texts via New Advent and CCEL. Excerpts are the sentences around each place the verse is cited.");
+          credit("Historic writings, not Scripture. Church Fathers: Ante-Nicene and Nicene &amp; Post-Nicene Fathers (1885\u20131900, public domain). Summa Theologica: 1920 English Dominican translation (public domain). Texts via New Advent and CCEL. Excerpts are the sentences around each place the verse is cited."));
+        const cm = body.querySelector(".st8-catmore"); if (cm) cm.onclick = () => { body.querySelectorAll(".st8-cat[hidden]").forEach(x => { x.hidden = false; }); cm.remove(); };
         body.querySelectorAll(".st8-fa").forEach(el => el.onclick = () => {
           const BF = window.BibleyFathers; if (!BF) { toast("The library is still loading"); return; }
           const f = FX(); if (f && f.ui) f.ui.closeSheet();
           const para = +el.dataset.p;
           setTimeout(() => {
-            if (el.dataset.k === "f") BF.openWork(el.dataset.w, +el.dataset.s, para);
+            if (el.dataset.k === "f" || el.dataset.k === "c") BF.openWork(el.dataset.w, +el.dataset.s, para);
             else BF.openSumma(el.dataset.part, el.dataset.q, +el.dataset.a, para);
           }, 320);
         });
@@ -396,7 +423,7 @@
       body.innerHTML = '<div class="fx-card st8-c st8-src">' +
         "<p><b>Word study</b> King James Version with Strong's numbers and the words of Jesus marked: eBible.org KJV2006 (public domain). Strong's Greek and Hebrew dictionaries: James Strong, Exhaustive Concordance (1890, public domain); JSON edition by Open Scriptures (CC BY-SA).</p>" +
         "<p><b>Cross-references</b> OpenBible.info cross-references (CC BY), drawn from the Treasury of Scripture Knowledge and ranked by readers' votes; up to 30 per verse.</p>" +
-        "<p><b>Fathers on this verse</b> Built from the Scripture references in Bibley's Church Fathers and Summa Theologica library: ANF/NPNF (1885\u20131900) and the 1920 English Dominican Summa, public domain, via New Advent and CCEL.</p>" +
+        "<p><b>Fathers on this verse</b> Built from the Scripture references in Bibley's Church Fathers and Summa Theologica library: ANF/NPNF (1885\u20131900) and the 1920 English Dominican Summa, public domain, via New Advent and CCEL. At the top on Gospel verses: St. Thomas Aquinas's Catena Aurea, Oxford translation edited by J.H. Newman (1841\u20131845), public domain, via isidore.co (formerly dhspriory.org); shown with the Summa switch.</p>" +
         "<p><b>Red letters</b> The words of Jesus as marked in the eBible.org KJV2006 (public domain). In other translations whole verses are marked only where the King James verse is entirely His words.</p>" +
         "<p><b>Commentaries</b> " + esc(COMM.mh.cr) + " " + esc(COMM.jf.cr) + "</p></div>";
     }),

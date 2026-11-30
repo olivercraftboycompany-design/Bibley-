@@ -12,7 +12,10 @@
    st-index.json (parts, questions, article titles) + st-<part>-N.json (about 1 MB each). Portraits: fp-<id>.jpg.
    Settings > Reading > Libraries: localStorage "bibley_fathers_v1" {fathers, summa} (both default on, synced like every bibley_
    setting); every change fires window event "bibley:fathers-prefs". Also stored: "bibley_fathers_last" (last thing read),
-   "bibley_fathers_size" (text size). API: window.BibleyFathers.open(), .openFather(id), .openSummaHome(), .openWork(id, sec), .openSumma(part, q, a), .drawer(listEl). */
+   "bibley_fathers_size" (text size).
+   8.3: St. Thomas Aquinas's Catena Aurea on the four Gospels (1841-45 Oxford/Newman translation) sits beside the Summa as four
+   works under Aquinas (ca-index.json + cf-catena-<g>-N.json, same section/paragraph format as the fathers' works; excerpt
+   paragraphs are [father, citation, text]). It follows the Summa switch. API: window.BibleyFathers.open(), .openFather(id), .openSummaHome(), .openWork(id, sec), .openSumma(part, q, a), .drawer(listEl). */
 (function () {
   "use strict";
   if (window.BibleyFathers) return;
@@ -37,15 +40,21 @@
     if (!files[f]) { files[f] = fetch(base() + f).then(function (r) { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); files[f].catch(function () { delete files[f]; }); }
     return files[f];
   }
-  var CF = null, ST = null;
+  var CF = null, ST = null, CA = null;
+  var AQ = { id: "aquinas", n: "Thomas Aquinas", d: "1225\u20131274", img: "fp-aquinas.jpg" };
   function loadIdx() {
     var p = prefs(), a = [];
     a.push(p.fathers ? getJSON("cf-index.json").then(function (d) { CF = d; }) : Promise.resolve());
     a.push(p.summa ? getJSON("st-index.json").then(function (d) { ST = d; }) : Promise.resolve());
+    a.push(p.summa ? getJSON("ca-index.json").then(function (d) { CA = d; }) : Promise.resolve());
     return Promise.all(a);
   }
+  // 8.3: Catena Aurea works belong to Aquinas and follow the Summa switch
+  function isCat(id) { return /^catena-/.test(String(id || "")); }
+  function workOk(id) { var p = prefs(); return isCat(id) ? p.summa : p.fathers; }
+  function fnav(f) { return f.id === "aquinas" ? { v: "home", to: "cfaSumma" } : { v: "father", f: f.id }; }
   function father(id) { return CF && CF.fathers.filter(function (f) { return f.id === id; })[0]; }
-  function work(id) { var r = null; if (CF) CF.fathers.forEach(function (f) { f.w.forEach(function (w) { if (w.id === id) r = { w: w, f: f }; }); }); return r; }
+  function work(id) { var r = null; if (CF) CF.fathers.forEach(function (f) { f.w.forEach(function (w) { if (w.id === id) r = { w: w, f: f }; }); }); if (!r && CA) CA.w.forEach(function (w) { if (w.id === id) r = { w: w, f: AQ }; }); return r; }
   function part(id) { return ST && ST.parts.filter(function (p) { return p.id === id; })[0]; }
   function qIdx(p, q) { for (var i = 0; i < p.q.length; i++) if (String(p.q[i][0]) === String(q)) return i; return -1; }
   function workFile(w, s) { var f = w.f[0]; w.f.forEach(function (x) { if (s >= x[1]) f = x; }); return f; }
@@ -81,9 +90,9 @@
   function open() { show(); }
   // 8.1.1: open straight at one father's page, or at the Summa shelf on the library home (used by the Books drawer's Fathers tab)
   function openFather(id) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { if (father(id)) go({ v: "father", f: id }); }); }
-  function openSummaHome() { if (!prefs().summa) return; build(); if (!isOpen()) { stack = []; root.classList.add("open"); document.documentElement.classList.add("cfa-noscroll"); } go({ v: "home", to: "cfaSumma" }); }
+  function openSummaHome(to) { if (!prefs().summa) return; build(); if (!isOpen()) { stack = []; root.classList.add("open"); document.documentElement.classList.add("cfa-noscroll"); } go({ v: "home", to: to || "cfaSumma" }); }
   // v8.0: an optional paragraph index (pp) scrolls to that paragraph and marks it (used by "Fathers on this verse")
-  function openWork(id, s, pp) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s, pp: pp == null ? null : +pp } : { v: "work", w: id }); }); }
+  function openWork(id, s, pp) { if (!workOk(id) || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s, pp: pp == null ? null : +pp } : { v: "work", w: id }); }); }
   function openSumma(p, qq, a, pp) { if (!prefs().summa || !show()) return; loadIdx().then(function () { var P = part(p); if (!P) return; if (qq == null) go({ v: "part", p: p }); else if (a == null) go({ v: "q", p: p, q: String(qq) }); else go({ v: "art", p: p, q: String(qq), a: +a - 1, pp: pp == null ? null : +pp }); }); }
   function markPara(b, top) {
     if (top.pp == null) return; var el = b.querySelectorAll(".cfa-text > *")[top.pp]; top.pp = null; if (!el) return;
@@ -94,13 +103,13 @@
   function close() { if (!isOpen()) return; var n = stack.length; hide(); if (n) try { history.go(-n); } catch (e) {} }
   function title(t) { root.querySelector(".cfa-title").textContent = t; }
   function body() { var b = root.querySelector(".cfa-body"); return b; }
-  function allowed(v) { var p = prefs(); if (/^(father|work|read)$/.test(v.v)) return p.fathers; if (/^(part|q|art)$/.test(v.v)) return p.summa; return visible(); }
+  function allowed(v) { var p = prefs(); if (/^(work|read)$/.test(v.v)) return workOk(v.w); if (v.v === "father") return p.fathers; if (/^(part|q|art)$/.test(v.v)) return p.summa; return visible(); }
   function render() {
     var top = stack[stack.length - 1]; if (!top) return;
     root.querySelector(".cfa-back").style.visibility = stack.length > 1 ? "visible" : "hidden";
     var b = body(); b.scrollTop = 0;
     if (!allowed(top)) { close(); return; }
-    if (!((prefs().fathers ? CF : 1) && (prefs().summa ? ST : 1))) b.innerHTML = '<div class="cfa-load">Opening the library\u2026</div>';
+    if (!((prefs().fathers ? CF : 1) && (prefs().summa ? ST && CA : 1))) b.innerHTML = '<div class="cfa-load">Opening the library\u2026</div>';
     loadIdx().then(function () {
       if (top !== stack[stack.length - 1]) return;
       ({ home: vHome, father: vFather, work: vWork, read: vRead, part: vPart, q: vQuestion, art: vArticle, credits: vCredits })[top.v](b, top);
@@ -117,7 +126,7 @@
   function lastRead() { try { return JSON.parse(ls(K_LAST) || "null"); } catch (e) { return null; } }
   function contHtml() {
     var l = lastRead(), p = prefs(); if (!l) return "";
-    if (l.k === "w" && p.fathers) { var x = work(l.w); if (!x || !x.w.s[l.s]) return ""; return '<button type="button" class="cfa-cont"' + nav({ v: "read", w: l.w, s: l.s }) + '>' + portrait(x.f.img, x.f.n, "sm") + '<span><small>Continue reading</small><b>' + esc(x.w.t) + "</b><em>" + esc(x.w.s[l.s][0]) + "</em></span></button>"; }
+    if (l.k === "w" && workOk(l.w)) { var x = work(l.w); if (!x || !x.w.s[l.s]) return ""; return '<button type="button" class="cfa-cont"' + nav({ v: "read", w: l.w, s: l.s }) + '>' + portrait(x.f.img, x.f.n, "sm") + '<span><small>Continue reading</small><b>' + esc(x.w.t) + "</b><em>" + esc(x.w.s[l.s][0]) + "</em></span></button>"; }
     if (l.k === "st" && p.summa) { var P = part(l.p), i = P ? qIdx(P, l.q) : -1; if (i < 0) return ""; var Q = P.q[i]; return '<button type="button" class="cfa-cont"' + nav({ v: "art", p: l.p, q: l.q, a: l.a }) + '>' + portrait("fp-aquinas.jpg", "Thomas Aquinas", "sm") + '<span><small>Continue reading</small><b>Summa ' + esc(P.id) + ", Q. " + esc(Q[0]) + ", Art. " + (l.a + 1) + "</b><em>" + esc(Q[2][l.a] || "") + "</em></span></button>"; }
     return "";
   }
@@ -136,7 +145,7 @@
     }
     if (p.summa && ST) {
       shelves += '<section class="cfa-shelf" id="cfaSumma"><h3>Summa Theologica</h3><div class="cfa-card cfa-aq">' + portrait("fp-aquinas.jpg", "Thomas Aquinas", "md") + '<div><b>St. Thomas Aquinas</b><small>1225\u20131274 \u00b7 Naples, Paris and Rome</small><p>A Dominican friar and teacher at Paris. His Summa Theologica (1265\u20131274) works through Christian teaching in questions: each article states the objections, a text "on the contrary", Thomas\'s answer, and replies to each objection. He died before finishing it; the Supplement was completed by his students from his earlier writings.</p></div></div><div class="cfa-list">' +
-        ST.parts.map(function (P) { var na = 0; P.q.forEach(function (x) { na += x[2].length; }); return '<button type="button" class="cfa-row cfa-prow"' + nav({ v: "part", p: P.id }) + '><span class="cfa-pid">' + esc(P.id) + '</span><span class="cfa-rt"><b>' + esc(P.n) + "</b><small>" + esc(P.la) + " \u00b7 " + P.q.length + " questions \u00b7 " + na + " articles</small></span></button>"; }).join("") + "</div></section>";
+        ST.parts.map(function (P) { var na = 0; P.q.forEach(function (x) { na += x[2].length; }); return '<button type="button" class="cfa-row cfa-prow"' + nav({ v: "part", p: P.id }) + '><span class="cfa-pid">' + esc(P.id) + '</span><span class="cfa-rt"><b>' + esc(P.n) + "</b><small>" + esc(P.la) + " \u00b7 " + P.q.length + " questions \u00b7 " + na + " articles</small></span></button>"; }).join("") + "</div>" + catShelf() + "</section>";
     }
     shelves += '<button type="button" class="cfa-link"' + nav({ v: "credits" }) + ">Sources & image credits</button>";
     sh.innerHTML = shelves;
@@ -147,6 +156,11 @@
     }
     inp.oninput = function () { q = inp.value; draw(); };
     wireNav(b); draw();
+  }
+  function catShelf() {
+    if (!CA) return "";
+    return '<div class="cfa-chhead cfa-cathead" id="cfaCatena">Catena Aurea \u00b7 the Golden Chain</div><p class="cfa-gnote">' + esc(CA.i) + '</p><div class="cfa-list">' +
+      CA.w.map(function (w) { return '<button type="button" class="cfa-row cfa-prow"' + nav({ v: "work", w: w.id }) + '><span class="cfa-pid cfa-gid">' + esc({ Matthew: "Mt", Mark: "Mk", Luke: "Lk", John: "Jn" }[w.g] || w.g.slice(0, 2)) + '</span><span class="cfa-rt"><b>' + esc(w.t) + "</b><small>" + w.s.length + " chapters \u00b7 verse by verse</small></span></button>"; }).join("") + "</div>";
   }
   function search(raw) {
     var t = fold(raw).trim(); if (!t) return "";
@@ -179,6 +193,10 @@
         });
       });
     }
+    if (p.summa && CA) CA.w.forEach(function (w) {
+      if (has(w.t + " aquinas golden chain catena aurea")) out.push(hit({ v: "work", w: w.id }, w.t, "Thomas Aquinas \u00b7 Catena Aurea", "fp-aquinas.jpg"));
+      else w.s.forEach(function (s, si) { if (out.length <= LIM && has("catena " + w.g + " " + s[0])) out.push(hit({ v: "read", w: w.id, s: si }, w.g + ", " + s[0], w.t, "fp-aquinas.jpg")); });
+    });
     if (p.summa && ST && out.length <= LIM) {
       ST.parts.forEach(function (P) {
         P.q.forEach(function (Q) {
@@ -236,13 +254,14 @@
       if (g !== lastG) { if (g >= 0) toc += '<div class="cfa-tg">' + esc(w.g[g]) + "</div>"; lastG = g; }
       toc += '<button type="button" class="cfa-toc"' + nav({ v: "read", w: w.id, s: i }) + ">" + esc(s[0]) + "</button>";
     });
-    b.innerHTML = '<div class="cfa-card cfa-whead"><button type="button" class="cfa-wby"' + nav({ v: "father", f: f.id }) + ">" + portrait(f.img, f.n, "sm") + "<span>" + esc(f.n) + "<small>" + esc(f.d) + '</small></span></button><h2>' + esc(w.t) + '</h2><p class="cfa-credit">' + esc(w.cr) + ' <a href="' + esc(w.u) + '" target="_blank" rel="noopener">Source</a></p>' +
+    b.innerHTML = '<div class="cfa-card cfa-whead"><button type="button" class="cfa-wby"' + nav(fnav(f)) + ">" + portrait(f.img, f.n, "sm") + "<span>" + esc(f.n) + "<small>" + esc(f.d) + '</small></span></button><h2>' + esc(w.t) + '</h2><p class="cfa-credit">' + esc(w.cr) + ' <a href="' + esc(w.u) + '" target="_blank" rel="noopener">Source</a></p>' +
       '<button type="button" class="cfa-btn primary"' + nav({ v: "read", w: w.id, s: 0 }) + ">Start reading</button></div>" +
       (w.s.length > 1 ? '<div class="cfa-chhead">Contents \u00b7 ' + w.s.length + ' parts</div><div class="cfa-card cfa-pad0">' + toc + "</div>" : "");
     wireNav(b);
     getJSON(workFile(w, 0)[0]).catch(function () {});
   }
   function para(p) {
+    if (Array.isArray(p) && p.length === 3) return '<p class="cfa-cx"><b class="cfa-lab">' + esc(p[0]) + "</b>" + (p[1] ? ' <small class="cfa-cite">' + esc(p[1]) + "</small>" : "") + " " + esc(p[2]) + "</p>";
     if (Array.isArray(p)) return '<h4 class="cfa-sh">' + esc(p[0]) + "</h4>";
     var m = /^(Objection \d+\.|On the contrary,|I answer that,|Reply to Objection \d+\.|Reply Obj\. \d+:)\s*/.exec(p);
     return "<p>" + (m ? '<b class="cfa-lab">' + esc(m[1]) + "</b> " + esc(p.slice(m[0].length)) : esc(p)) + "</p>";
@@ -261,7 +280,7 @@
       var sec = d.s[s - wf[1]]; if (!sec) throw new Error("missing");
       ls(K_LAST, JSON.stringify({ k: "w", w: w.id, s: s }));
       var grp = ent.length > 1 ? w.g[ent[1]] : "";
-      b.innerHTML = '<div class="cfa-rtools"><button type="button" class="cfa-wby cfa-wby-s"' + nav({ v: "father", f: f.id }) + ">" + portrait(f.img, f.n, "xs") + "<span>" + esc(f.n) + "</span></button>" + tools() + "</div>" +
+      b.innerHTML = '<div class="cfa-rtools"><button type="button" class="cfa-wby cfa-wby-s"' + nav(fnav(f)) + ">" + portrait(f.img, f.n, "xs") + "<span>" + esc(f.n) + "</span></button>" + tools() + "</div>" +
         '<article class="cfa-read"><button type="button" class="cfa-rw"' + nav({ v: "work", w: w.id }) + ">" + esc(w.t + (grp ? " \u00b7 " + grp : "")) + "</button><h2>" + esc(sec.t) + "</h2>" + (sec.h ? '<p class="cfa-sum">' + esc(sec.h) + "</p>" : "") +
         '<div class="cfa-text" style="font-size:' + (18 + size() * 2) + 'px">' + sec.p.map(para).join("") + "</div></article>" +
         pager(s > 0, s < w.s.length - 1, (s + 1) + " / " + w.s.length) + '<p class="cfa-credit cfa-foot">' + esc(w.cr) + ' <a href="' + esc(w.u) + '" target="_blank" rel="noopener">Source</a></p>';
@@ -327,7 +346,7 @@
       if (cf) cf.fathers.forEach(function (f) { names[f.id] = f.n; });
       b.innerHTML = '<div class="cfa-card"><h3>The texts</h3>' +
         (p.fathers ? "<p>Church Fathers: the Ante-Nicene Fathers and the Nicene and Post-Nicene Fathers (edited by A. Roberts, J. Donaldson, P. Schaff and H. Wace, 1885\u20131900), public domain; text via New Advent, and Gregory of Nyssa's Great Catechism via the Christian Classics Ethereal Library. Augustine's 49 works are everything of his in the Nicene and Post-Nicene Fathers, First Series, vols. 1\u20138 (1886\u20131888), translated by J.G. Pilkington, Marcus Dods, J.F. and James Shaw, A.W. Haddan, S.D.F. Salmond, C.L. Cornish, H. Browne, J.G. Cunningham, R. Stothert, A.H. Newman, J.R. King and C.D. Hartranft, P. Holmes and R.E. Wallis (revised by B.B. Warfield), W. Findlay, R.G. MacMullen, J. Gibb, C.C. Starbuck and an anonymous scholar (the Psalms), via New Advent. Footnotes and page navigation are removed; Scripture references from the notes are kept in brackets. Every work's translator is named on its page.</p>" : "") +
-        (p.summa && ST ? "<p>" + esc(ST.cr) + "</p>" : "") + "<p>These are historic writings for study, not Scripture. Test everything against the Bible.</p></div>" +
+        (p.summa && ST ? "<p>" + esc(ST.cr) + "</p>" : "") + (p.summa && CA ? "<p>" + esc(CA.cr) + " Father and writer abbreviations are expanded to full names; page numbers are removed.</p>" : "") + "<p>These are historic writings for study, not Scripture. Test everything against the Bible.</p></div>" +
         '<div class="cfa-card"><h3>Image credits</h3><p class="cfa-dim">Every portrait is a public-domain artwork (or a photo released into the public domain) from Wikimedia Commons.</p><ul class="cfa-cred">' +
         list.filter(function (c) { return c.id === "aquinas" ? p.summa : p.fathers; }).map(function (c) { return "<li>" + portrait("fp-" + c.id + ".jpg", "", "xs") + "<span><b>" + esc(names[c.id] || c.id) + "</b>" + esc(c.a) + (c.d ? ", " + esc(c.d) : "") + (c.desc ? ". " + esc(c.desc) : "") + ' \u00b7 ' + esc(c.lic) + ' \u00b7 <a href="' + esc(c.u) + '" target="_blank" rel="noopener">Wikimedia Commons</a></span></li>'; }).join("") + "</ul></div>";
     }
@@ -349,7 +368,7 @@
       list.querySelectorAll("[data-cf]").forEach(function (x) {
         x.onclick = function () {
           var k = x.dataset.cf; closeDrawer();
-          setTimeout(function () { if (k === "home") open(); else if (k === "summa") openSummaHome(); else openFather(k); }, 60);
+          setTimeout(function () { if (k === "home") open(); else if (k === "summa") openSummaHome(); else if (k === "catena") openSummaHome("cfaCatena"); else openFather(k); }, 60);
         };
       });
     };
@@ -357,7 +376,7 @@
       if (!CF) { list.innerHTML = html + '<div class="bn-empty">Loading the Church Fathers\u2026</div>'; getJSON("cf-index.json").then(function (d) { CF = CF || d; if (window.BibleyNav && window.BibleyNav.drawList) window.BibleyNav.drawList(); }).catch(function () { if (list.querySelector(".bn-empty")) list.querySelector(".bn-empty").textContent = "Could not load the Church Fathers. Check your connection."; }); return; }
       html += '<div class="bn-sec">Church Fathers \u00b7 ' + totalWorks() + " works</div>" + CF.fathers.map(function (f) { var n = f.w.length; return row(' data-cf="' + esc(f.id) + '"', pt(f.img, f.n), f.n, f.d + " \u00b7 " + n + (n === 1 ? " work" : " works")); }).join("");
     }
-    if (p.summa) html += '<div class="bn-sec">Summa Theologica</div>' + row(' data-cf="summa"', pt("fp-aquinas.jpg", "Thomas Aquinas"), "Summa Theologica", "St. Thomas Aquinas \u00b7 complete");
+    if (p.summa) html += '<div class="bn-sec">St. Thomas Aquinas</div>' + row(' data-cf="summa"', pt("fp-aquinas.jpg", "Thomas Aquinas"), "Summa Theologica", "St. Thomas Aquinas \u00b7 complete") + row(' data-cf="catena"', pt("fp-aquinas.jpg", "Thomas Aquinas"), "Catena Aurea", "The four Gospels, verse by verse, from the Fathers");
     done();
   }
   window.addEventListener("bibley:fathers-prefs", function () {

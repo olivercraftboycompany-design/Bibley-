@@ -88,3 +88,8 @@ html.theme-light .cfa-pt, html.theme-sepia .cfa-pt { background:#e6dcc8; }
 .cfa-cat > .cfa-list { padding:0 8px 8px; }
 .cfa-cat .cfa-wrow { padding:11px 12px; }
 .cfa-credcat { margin-top:14px; } .cfa-credcat > summary { font-size:14px; } .cfa-credcat .cfa-credit { margin:0 14px 10px; }
+
+/* 8.3: Catena Aurea */
+.cfa-cathead { margin-top:18px; }
+.cfa-cx .cfa-cite { font-size:.72em; color:var(--ink-dim, #a99c84); font-style:italic; }
+.cfa-gid { min-width:40px; }

@@ -91,3 +91,8 @@ html.theme-light .st8-pt, html.theme-sepia .st8-pt { background: #e6dcc8; }
 html.theme-light .st8-w.on, html.theme-sepia .st8-w.on { background: #c9a86744; color: inherit; }
 .bs-redl { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 17px; color: var(--st8-red); line-height: 1; }
 @media (max-width: 400px) { .st8-chip .ui-ic { display: none; } .st8-chip { padding: 5px 6px; } }
+
+/* 8.3: Catena Aurea section on Fathers on this verse */
+.st8-cat[hidden] { display: none; }
+.st8-sec2 { margin-top: 18px; }
+.st8-catmore { margin-bottom: 4px; }
