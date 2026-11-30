@@ -1,11 +1,14 @@
 /* Bibley 7.9: Church Fathers & Summa Theologica - a reading library, each half switchable in Settings.
-   Church Fathers: 18 fathers (Justin Martyr to John of Damascus), 23 complete works, organized by father with a portrait.
+   Church Fathers: 18 fathers (Justin Martyr to John of Damascus), 67 complete works, organized by father with a portrait.
+   8.2: all of Augustine's works in the Nicene and Post-Nicene Fathers (NPNF I, vols 1-8 via New Advent; 49 works), listed on his
+   page in fold-out category groups (cf-index.json: father.cats, work.c). Big works are split into numbered files of about 1.1 MB
+   (cf-aug-psalms-1..4.json etc.); each still loads only when opened.
    Summa Theologica: St. Thomas Aquinas, all of it (I, I-II, II-II, III, Supplement + appendices), Part > Question > Article.
    Every text is a public-domain English translation, credited on its page: ANF/NPNF (1885-1900) via New Advent (Gregory of Nyssa
    via CCEL) and the 1920 English Dominican translation of the Summa via New Advent. Portraits: public-domain artworks from
    Wikimedia Commons, credited under "Sources & image credits".
    Open from the Books drawer (8.1.1: the Fathers tab beside Old/New/Lost; was a row under the tabs) or More > Church Fathers & Summa. No lock (unlike Lost Books).
-   Data, loaded only when needed: cf-index.json (fathers, works, chapter titles) + one cf-<work>.json per work (City of God in 2);
+   Data, loaded only when needed: cf-index.json (fathers, works, chapter titles) + one cf-<work>.json per work (City of God in 2; 8.2 Augustine's Psalms in 4, Letters/Tractates/Sermons in 2);
    st-index.json (parts, questions, article titles) + st-<part>-N.json (about 1 MB each). Portraits: fp-<id>.jpg.
    Settings > Reading > Libraries: localStorage "bibley_fathers_v1" {fathers, summa} (both default on, synced like every bibley_
    setting); every change fires window event "bibley:fathers-prefs". Also stored: "bibley_fathers_last" (last thing read),
@@ -128,7 +131,7 @@
     var res = b.querySelector(".cfa-res"), sh = b.querySelector(".cfa-shelves");
     var shelves = "";
     if (p.fathers && CF) {
-      shelves += '<section class="cfa-shelf" id="cfaFathers"><h3>Church Fathers <small>' + CF.fathers.length + '</small></h3><p class="cfa-gnote">Bishops, teachers and martyrs of the first eight centuries, from Justin Martyr to John of Damascus.</p><div class="cfa-list">' +
+      shelves += '<section class="cfa-shelf" id="cfaFathers"><h3>Church Fathers <small>' + CF.fathers.length + " fathers \u00b7 " + totalWorks() + " works" + '</small></h3><p class="cfa-gnote">Bishops, teachers and martyrs of the first eight centuries, from Justin Martyr to John of Damascus.</p><div class="cfa-list">' +
         CF.fathers.map(function (f) { var n = f.w.length; return '<button type="button" class="cfa-row"' + nav({ v: "father", f: f.id }) + ">" + portrait(f.img, f.n) + '<span class="cfa-rt"><b>' + esc(f.n) + "</b><small>" + esc(f.d) + " \u00b7 " + n + (n === 1 ? " work" : " works") + "</small></span></button>"; }).join("") + "</div></section>";
     }
     if (p.summa && ST) {
@@ -162,10 +165,15 @@
       }
     }
     if (p.fathers && CF) {
+      // 8.2: fathers and whole works first (so a group name like "pelagian" lists the works), then chapters
       CF.fathers.forEach(function (f) {
         if (has(f.n + " " + f.pl + " " + f.d)) out.push(hit({ v: "father", f: f.id }, f.n, f.d + " \u00b7 " + f.pl, f.img));
         f.w.forEach(function (w) {
-          if (has(w.t) || has(w.t + " " + f.n)) out.push(hit({ v: "work", w: w.id }, w.t, f.n, f.img));
+          if (has(w.t) || has(w.t + " " + f.n) || (w.c && has(w.c + " " + f.n))) out.push(hit({ v: "work", w: w.id }, w.t, f.n + (w.c ? " \u00b7 " + w.c : ""), f.img));
+        });
+      });
+      CF.fathers.forEach(function (f) {
+        f.w.forEach(function (w) {
           if (out.length > LIM) return;
           w.s.forEach(function (s, si) { if (out.length <= LIM && has(s[0] + " " + (s.length > 1 ? w.g[s[1]] : ""))) out.push(hit({ v: "read", w: w.id, s: si }, (s.length > 1 ? w.g[s[1]] + " \u00b7 " : "") + s[0], w.t + " \u00b7 " + f.n, f.img)); });
         });
@@ -190,11 +198,34 @@
     var f = father(top.f); if (!f) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
     title(f.n);
     b.innerHTML = '<div class="cfa-fhead">' + portrait(f.img, "Portrait of " + f.n, "lg") + '<div class="cfa-eyebrow">Church Fathers</div><h2>' + esc(f.n) + '</h2><p class="cfa-by">' + esc(f.d) + " \u00b7 " + esc(f.pl) + '</p></div><div class="cfa-card"><p>' + esc(f.i) + "</p></div>" +
-      '<div class="cfa-chhead">' + (f.w.length === 1 ? "Work" : "Works") + '</div><div class="cfa-list">' +
-      f.w.map(function (w) { return '<button type="button" class="cfa-row cfa-wrow"' + nav({ v: "work", w: w.id }) + '><span class="cfa-rt"><b>' + esc(w.t) + "</b><small>" + w.s.length + (w.s.length === 1 ? " part" : " parts") + "</small></span></button>"; }).join("") + "</div>" +
-      f.w.map(function (w) { return '<p class="cfa-credit"><b>' + esc(w.t) + ":</b> " + esc(w.cr) + "</p>"; }).join("");
+      worksHtml(f) + credHtml(f);
     wireNav(b);
+    b.querySelectorAll(".cfa-cat").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) catOpen[f.id + "|" + d.dataset.cat] = 1; else delete catOpen[f.id + "|" + d.dataset.cat]; }); });
   }
+  /* 8.2: a father with many works (Augustine, 49) lists them by category (w.c, order in f.cats), each a fold-out group;
+     the first group starts open, and groups opened stay open while the app runs. Fathers without categories list flat as before. */
+  var catOpen = {};
+  function wrow(w) { return '<button type="button" class="cfa-row cfa-wrow"' + nav({ v: "work", w: w.id }) + '><span class="cfa-rt"><b>' + esc(w.t) + "</b><small>" + w.s.length + (w.s.length === 1 ? " part" : " parts") + "</small></span></button>"; }
+  function worksHtml(f) {
+    var n = f.w.length;
+    if (!f.cats || !f.cats.length) return '<div class="cfa-chhead">' + (n === 1 ? "Work" : "Works") + '</div><div class="cfa-list">' + f.w.map(wrow).join("") + "</div>";
+    var html = '<div class="cfa-chhead">' + n + " works \u00b7 " + f.cats.length + " groups</div>", first = true;
+    f.cats.forEach(function (c) {
+      var ws = f.w.filter(function (w) { return w.c === c; }); if (!ws.length) return;
+      var open = first ? !Object.keys(catOpen).some(function (k) { return k.indexOf(f.id + "|") === 0; }) || catOpen[f.id + "|" + c] : catOpen[f.id + "|" + c];
+      if (first && open) catOpen[f.id + "|" + c] = 1;
+      first = false;
+      html += '<details class="cfa-cat" data-cat="' + esc(c) + '"' + (open ? " open" : "") + '><summary><span>' + esc(c) + '</span><small>' + ws.length + (ws.length === 1 ? " work" : " works") + '</small></summary><div class="cfa-list">' + ws.map(wrow).join("") + "</div></details>";
+    });
+    return html;
+  }
+  function credHtml(f) {
+    var list = f.w.map(function (w) { return '<p class="cfa-credit"><b>' + esc(w.t) + ":</b> " + esc(w.cr) + "</p>"; }).join("");
+    if (f.w.length <= 6) return list;
+    return '<details class="cfa-cat cfa-credcat"><summary><span>Translations &amp; sources</span><small>' + f.w.length + "</small></summary>" + list + "</details>";
+  }
+  function totalWorks() { var n = 0; if (CF) CF.fathers.forEach(function (f) { n += f.w.length; }); return n; }
+
   /* ---------- a work: table of contents ---------- */
   function vWork(b, top) {
     var x = work(top.w); if (!x) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
@@ -295,7 +326,7 @@
     function draw(list, cf) {
       if (cf) cf.fathers.forEach(function (f) { names[f.id] = f.n; });
       b.innerHTML = '<div class="cfa-card"><h3>The texts</h3>' +
-        (p.fathers ? "<p>Church Fathers: the Ante-Nicene Fathers and the Nicene and Post-Nicene Fathers (edited by A. Roberts, J. Donaldson, P. Schaff and H. Wace, 1885\u20131900), public domain; text via New Advent, and Gregory of Nyssa's Great Catechism via the Christian Classics Ethereal Library. Footnotes and page navigation are removed; Scripture references from the notes are kept in brackets. Every work's translator is named on its page.</p>" : "") +
+        (p.fathers ? "<p>Church Fathers: the Ante-Nicene Fathers and the Nicene and Post-Nicene Fathers (edited by A. Roberts, J. Donaldson, P. Schaff and H. Wace, 1885\u20131900), public domain; text via New Advent, and Gregory of Nyssa's Great Catechism via the Christian Classics Ethereal Library. Augustine's 49 works are everything of his in the Nicene and Post-Nicene Fathers, First Series, vols. 1\u20138 (1886\u20131888), translated by J.G. Pilkington, Marcus Dods, J.F. and James Shaw, A.W. Haddan, S.D.F. Salmond, C.L. Cornish, H. Browne, J.G. Cunningham, R. Stothert, A.H. Newman, J.R. King and C.D. Hartranft, P. Holmes and R.E. Wallis (revised by B.B. Warfield), W. Findlay, R.G. MacMullen, J. Gibb, C.C. Starbuck and an anonymous scholar (the Psalms), via New Advent. Footnotes and page navigation are removed; Scripture references from the notes are kept in brackets. Every work's translator is named on its page.</p>" : "") +
         (p.summa && ST ? "<p>" + esc(ST.cr) + "</p>" : "") + "<p>These are historic writings for study, not Scripture. Test everything against the Bible.</p></div>" +
         '<div class="cfa-card"><h3>Image credits</h3><p class="cfa-dim">Every portrait is a public-domain artwork (or a photo released into the public domain) from Wikimedia Commons.</p><ul class="cfa-cred">' +
         list.filter(function (c) { return c.id === "aquinas" ? p.summa : p.fathers; }).map(function (c) { return "<li>" + portrait("fp-" + c.id + ".jpg", "", "xs") + "<span><b>" + esc(names[c.id] || c.id) + "</b>" + esc(c.a) + (c.d ? ", " + esc(c.d) : "") + (c.desc ? ". " + esc(c.desc) : "") + ' \u00b7 ' + esc(c.lic) + ' \u00b7 <a href="' + esc(c.u) + '" target="_blank" rel="noopener">Wikimedia Commons</a></span></li>'; }).join("") + "</ul></div>";
@@ -324,7 +355,7 @@
     };
     if (p.fathers) {
       if (!CF) { list.innerHTML = html + '<div class="bn-empty">Loading the Church Fathers\u2026</div>'; getJSON("cf-index.json").then(function (d) { CF = CF || d; if (window.BibleyNav && window.BibleyNav.drawList) window.BibleyNav.drawList(); }).catch(function () { if (list.querySelector(".bn-empty")) list.querySelector(".bn-empty").textContent = "Could not load the Church Fathers. Check your connection."; }); return; }
-      html += '<div class="bn-sec">Church Fathers</div>' + CF.fathers.map(function (f) { var n = f.w.length; return row(' data-cf="' + esc(f.id) + '"', pt(f.img, f.n), f.n, f.d + " \u00b7 " + n + (n === 1 ? " work" : " works")); }).join("");
+      html += '<div class="bn-sec">Church Fathers \u00b7 ' + totalWorks() + " works</div>" + CF.fathers.map(function (f) { var n = f.w.length; return row(' data-cf="' + esc(f.id) + '"', pt(f.img, f.n), f.n, f.d + " \u00b7 " + n + (n === 1 ? " work" : " works")); }).join("");
     }
     if (p.summa) html += '<div class="bn-sec">Summa Theologica</div>' + row(' data-cf="summa"', pt("fp-aquinas.jpg", "Thomas Aquinas"), "Summa Theologica", "St. Thomas Aquinas \u00b7 complete");
     done();

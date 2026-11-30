@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.1.1";
+  const APP_VER = "1.9", WEB_VER = "8.2";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -840,7 +840,7 @@
     ["read", "Reading plans & streaks", "Pick a plan, then tap \u201cMark chapter read\u201d at the end of a chapter. When every chapter for the day is read, the day checks itself off and your streak grows.", "plans streak mark read daily", "study"],
     ["read", "Verse feed", "Scroll the verse feed for one verse at a time, like a stream. Like and save the ones that speak to you.", "scroll feed verses like", ""],
     ["read", "Compare translations", "Open two panes on the same chapter to compare Bible versions side by side. Red letters aren't offered: the texts Bibley uses don't mark the words of Jesus.", "compare translations versions parallel kjv web esv red letter", "reading"],
-    ["read", "Church Fathers & Summa", "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 23 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus, and all of Aquinas's Summa Theologica (Part > Question > Article). Search by name, title, chapter, or a reference like I q2 a3.", "church fathers summa theologica aquinas augustine confessions city of god athanasius library portraits read search question article", "reading"],
+    ["read", "Church Fathers & Summa", "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 67 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus (49 of them by Augustine, grouped by subject), and all of Aquinas's Summa Theologica (Part > Question > Article). Search by name, title, chapter, or a reference like I q2 a3.", "church fathers summa theologica aquinas augustine confessions city of god trinity tractates john psalms expositions letters sermons pelagian grace donatist manichaean athanasius library portraits read search question article", "reading"],
     ["read", "Study a word in Greek or Hebrew", "Reading the KJV, tap a verse, then Words in the Study tools row, and tap any underlined word: you get the Greek or Hebrew word, its Strong's number, how to say it, what it means, and every other verse that uses it.", "word study strongs greek hebrew original language kjv", "reading"],
     ["read", "Cross-references, Fathers and commentary", "Tap a verse and use the Study tools row under the verse actions: Cross-refs lists related verses, Fathers shows what the Church Fathers and Aquinas said about it, and Commentary opens Matthew Henry at that verse. More > Commentary opens the whole chapter.", "cross references fathers commentary matthew henry jfb study tools", "reading"],
     ["read", "Turn the libraries off", "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. A switched-off library disappears from the Books menu, More, and library search until you turn it back on.", "hide turn off switch church fathers summa libraries", "reading"],

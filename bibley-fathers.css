@@ -76,3 +76,15 @@ html.theme-light .cfa-pt, html.theme-sepia .cfa-pt { background:#e6dcc8; }
 
 /* v8.0: the paragraph opened from "Fathers on this verse" */
 .cfa-text > .cfa-here { background: #c9a8672b; border-radius: 8px; box-shadow: 0 0 0 6px #c9a8672b; transition: background .6s ease, box-shadow .6s ease; }
+
+/* v8.2: fold-out work groups on a father's page (Augustine) */
+.cfa-cat { margin:0 0 8px; border:1px solid var(--panel-border, #2a3658); border-radius:12px; background:var(--bg-panel, #111a2f); overflow:hidden; }
+.cfa-cat > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 14px; cursor:pointer; font:600 15.5px 'Fraunces', Georgia, serif; color:var(--gold, #c9a867); -webkit-tap-highlight-color:transparent; }
+.cfa-cat > summary::-webkit-details-marker { display:none; }
+.cfa-cat > summary span { min-width:0; overflow-wrap:anywhere; }
+.cfa-cat > summary small { flex-shrink:0; display:inline-flex; align-items:center; gap:8px; font:400 12.5px 'Source Serif 4', Georgia, serif; color:var(--ink-faint, #e8e1d066); }
+.cfa-cat > summary small::after { content:""; width:7px; height:7px; border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor; transform:rotate(45deg) translateY(-2px); transition:transform .15s ease; }
+.cfa-cat[open] > summary small::after { transform:rotate(-135deg) translateY(-1px); }
+.cfa-cat > .cfa-list { padding:0 8px 8px; }
+.cfa-cat .cfa-wrow { padding:11px 12px; }
+.cfa-credcat { margin-top:14px; } .cfa-credcat > summary { font-size:14px; } .cfa-credcat .cfa-credit { margin:0 14px 10px; }

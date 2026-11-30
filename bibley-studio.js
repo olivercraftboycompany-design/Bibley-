@@ -427,9 +427,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.1.1";
+  const APP_VERSION = "8.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.2", date: "November 2026", items: [
+      ["All of Saint Augustine", "The Church Fathers library now has 45 more works by Augustine, everything of his in the Nicene and Post-Nicene Fathers: On the Trinity, the Tractates on John's Gospel, the Homilies on 1 John, the Expositions on all 150 Psalms, the Sermon on the Mount, the Harmony of the Gospels, 161 letters, 97 sermons, the Soliloquies, and his writings on grace and free will and against the Manichaeans, Donatists and Pelagians. 49 works in all."],
+      ["Grouped so it's easy to find", "Augustine's page lists his works in groups you can open and close: Confessions & City of God, Doctrine, Scripture commentary, Grace & Pelagian, Manichaean, Donatist, Moral & pastoral, and Letters & Sermons. Library search finds them by title, chapter, psalm, letter or group."],
+      ["More Fathers on each verse", "Tap a verse, then Fathers: Augustine's commentaries now show up there too, like his Tractates on John 1:1 and his Expositions on the Psalms. Each big work still downloads only when you open it."]
+    ] },
     { v: "8.1.1", date: "November 2026", items: [
       ["Fathers tab in the Books menu", "Church Fathers & Summa now has its own tab in the Books menu, next to Old, New and Lost. Tap it to see all 18 Fathers with their portraits and the Summa Theologica, and tap one to open it. The tabs have shorter names so all four fit on a phone."]
     ] },
