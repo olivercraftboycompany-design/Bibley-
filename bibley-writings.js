@@ -14,6 +14,9 @@
    Saves send the version they started from; a 409 shows Keep mine / Load theirs.
    Stored: "bibley_writings_posts_v1" {noteId: {id, user, at, v}} (which notes were posted as which writing;
    syncs with the account so "Update post" works on every device). Nothing else is stored.
+   8.4.1: Share link (bibley-share.js): authors and editors make a public read-only link (Share in the reader header,
+   More > Share link, and Share link after Post in the notebook); every successful save of a shared writing refreshes the
+   shared copy; deleting a writing turns its link off.
    Public: window.BibleyWritings = { open(opts), close(), isOpen(), postFromNote(note), postedFor(noteId), icon } */
 (() => {
   "use strict";
@@ -36,6 +39,7 @@
     chat: sv('<path d="M5 5.5h14v10H10l-4 3.5v-3.5H5z"/>', 15), users: sv('<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="16.5" cy="8" r="2.6"/><path d="M16 13c2.4 0 4 1.3 4.5 3.8"/>', 18),
     trash: sv('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>', 18), globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>', 18),
     edit: sv('<path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/>', 18), copy: sv('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>', 18),
+    link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 18),
     lock: sv('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 18), cloud: sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/>', 18),
     bold: sv('<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>', 18), ital: sv('<path d="M10 5h8M6 19h8M14 5l-4 14"/>', 18),
     quote: sv('<path d="M5 7h5v5H7l-2 4M14 7h5v5h-3l-2 4"/>', 18), list: sv('<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.8" cy="7" r=".9"/><circle cx="4.8" cy="12" r=".9"/><circle cx="4.8" cy="17" r=".9"/>', 18),
@@ -117,6 +121,7 @@
     if (NB && NB._test && typeof NB._test.render === "function") { try { return NB._test.render(String(md || "")); } catch {} }
     return String(md || "").split(/\n{2,}/).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
   }
+  const SH = () => window.BibleyShare || null;     // 8.4.1 share links (bibley-share.js)
   const bytes = s => { try { return new TextEncoder().encode(s).length; } catch { return String(s).length * 2; } };
 
   /* ================= the screen ================= */
@@ -294,7 +299,7 @@
     const auth = !!w.is_author || isMe(w.author), edited = w.updated_at && w.created_at && w.updated_at - w.created_at > 60000;
     const ub = w.updated_by && w.updated_by.username !== (w.author && w.author.username) ? w.updated_by : null;
     const coms = Array.isArray(w.comments) ? w.comments : [], eds = Array.isArray(w.editors) ? w.editors : [];
-    el.innerHTML = hd((w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
+    el.innerHTML = hd((w.can_edit && SH() ? '<button type="button" class="bwr-hb" data-a="share" aria-label="Share link" title="Share link">' + I.link + "</button>" : "") + (w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
       '<div class="bwr-scroll"><article class="bwr-art"><h1 class="bwr-title">' + esc(w.title || "Untitled") + "</h1>" +
       '<div class="bwr-by">' + avatar(w.author) + '<span class="bwr-byt"><b>' + esc(nameOf(w.author)) + (auth ? ' <em class="bwr-you">You</em>' : "") + "</b><small>@" + esc(w.author ? w.author.username : "") + " \u00b7 " + esc(fullDate(w.created_at)) + "</small></span></div>" +
       (edited || ub ? '<div class="bwr-edited">Edited ' + esc(fmtDate(w.updated_at)) + (ub ? " by " + esc(nameOf(ub)) + " (@" + esc(ub.username) + ")" : "") + "</div>" : "") +
@@ -307,6 +312,7 @@
       '<form class="bwr-cform"><textarea rows="2" maxlength="' + MAX_COMMENT + '" placeholder="Add a comment" aria-label="Add a comment"></textarea><button type="submit" class="fx-btn small primary" disabled>Post</button></form></section></div>';
     el.querySelector('[data-a="back"]').onclick = () => history.back();
     const eb = el.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => openEditor(w);
+    const shb = el.querySelector('[data-a="share"]'); if (shb) shb.onclick = () => SH().sheet(w);
     el.querySelector('[data-a="more"]').onclick = () => readerMenu(w, auth);
     const mb = el.querySelector('[data-a="editors"]'); if (mb) mb.onclick = () => editorsSheet(w);
     $$("[data-a=cdel]", el).forEach(b => b.onclick = () => delComment(w, b.closest(".bwr-com").dataset.cid, b));
@@ -336,9 +342,10 @@
   }
   function readerMenu(w, auth) {
     const B = (a, ic, t, cls) => '<button type="button" class="bwr-mi' + (cls ? " " + cls : "") + '" data-m="' + a + '">' + ic + "<span>" + t + "</span></button>";
-    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
+    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit") : "") + (w.can_edit && SH() ? B("share", I.link, "Share link") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
       $$("[data-m]", box).forEach(b => b.onclick = () => { const m = b.dataset.m; closeModal();
         if (m === "edit") openEditor(w);
+        if (m === "share") SH().sheet(w);
         if (m === "editors") editorsSheet(w);
         if (m === "copy") copyText((w.title ? w.title + "\n\n" : "") + plain(w.body) + "\n\n\u2014 " + nameOf(w.author) + " on Bibley");
         if (m === "refresh") fetchWriting(w.id);
@@ -355,7 +362,7 @@
         const b = ev.currentTarget; b.disabled = true; b.textContent = "Deleting\u2026";
         try {
           await api("/api/writings/" + encodeURIComponent(w.id), { method: "DELETE" });
-          cache.delete(w.id); L.items = L.items.filter(x => x.id !== w.id); mapDropWriting(w.id); closeModal(); toast("Writing deleted");
+          cache.delete(w.id); L.items = L.items.filter(x => x.id !== w.id); mapDropWriting(w.id); if (SH()) SH().dropWriting(w.id); closeModal(); toast("Writing deleted");
           if (top() && top().v === "read") history.back(); else paintList();
         } catch (e) { b.disabled = false; b.textContent = "Delete"; toast("Couldn't delete: " + errText(e), 3500); }
       };
@@ -482,6 +489,7 @@
   }
   function afterSave(nw, created) {
     cache.set(nw.id, nw); ed = null;
+    if (!created && SH()) SH().afterSave(nw.id);           // 8.4.1: keep the shared copy current
     if (created) { L.items.unshift({ id: nw.id, title: nw.title, excerpt: String(nw.body || "").slice(0, 240), author: nw.author || me(), created_at: nw.created_at || Date.now(), updated_at: nw.updated_at || Date.now(), comment_count: 0, can_edit: true }); replaceTop({ v: "read", id: nw.id }); paintReader(nw.id); toast("Posted \u2713 Anyone with Bibley can read it"); }
     else { syncListItem(nw); history.back(); toast("Saved \u2713"); }
   }
@@ -559,6 +567,7 @@
             else w = pickW(await api("/api/writings", { method: "POST", body: { title, body } }));
             if (!w || !w.id) w = Object.assign({}, existing || {}, { title, body });
             mapPut(n.id, w); cache.set(w.id, w); L.state = ""; L.items = L.items.filter(x => x.id !== w.id);
+            if (upd && SH()) SH().afterSave(w.id);           // 8.4.1: keep the shared copy current
             done(w, upd);
           } catch (e) {
             go.disabled = false; go.textContent = upd ? "Update post" : "Post";
@@ -572,8 +581,9 @@
       });
     };
     const done = (w, upd) => show(upd ? "Post updated" : "Posted", '<div class="bwr-state bwr-in bwr-ok">' + I.globe + "<b>" + (upd ? "Your post is updated \u2713" : "Your note is posted \u2713") + "</b><span>\u201c" + esc(w.title || title) + "\u201d is in Writings, where anyone with Bibley can read and comment. Tap Post again later to update it.</span>" +
-      '<div class="bwr-col"><button type="button" class="fx-btn primary" data-a="open">Open in Writings</button><button type="button" class="fx-btn" data-a="done">Done</button></div></div>', b => {
+      '<div class="bwr-col"><button type="button" class="fx-btn primary" data-a="open">Open in Writings</button>' + (SH() ? '<button type="button" class="fx-btn" data-a="share">Share link</button>' : "") + '<button type="button" class="fx-btn" data-a="done">Done</button></div></div>', b => {
       b.querySelector('[data-a="open"]').onclick = () => openInWritings(w.id); b.querySelector('[data-a="done"]').onclick = host._close;
+      const sb = b.querySelector('[data-a="share"]'); if (sb) sb.onclick = () => { host._close(); SH().sheet(Object.assign({ is_author: true, can_edit: true }, w, { title: w.title || title })); };
     });
     if (!prev) {
       if (ready === false) { try { await probe(); } catch {} if (ready === false) { almost(); return; } }
@@ -593,6 +603,6 @@
     }
   }
 
-  window.BibleyWritings = { version: "7.7", open, close, isOpen, postFromNote, postedFor, icon: I.pen, KEY: K_MAP,
+  window.BibleyWritings = { version: "8.4.1", open, close, isOpen, postFromNote, postedFor, icon: I.pen, KEY: K_MAP,
     _test: { api, probe, ready: () => ready, renderMd, plain, state: () => L, stack: () => stack.slice(), editDirty } };
 })();

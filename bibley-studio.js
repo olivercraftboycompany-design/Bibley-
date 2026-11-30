@@ -427,9 +427,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.4";
+  const APP_VERSION = "8.4.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.4.1", date: "November 2026", items: [
+      ["Share a link to your writing", "Open one of your writings (or one you can edit) and tap the link button at the top, or More > Share link. Bibley makes a link you can copy or send with your phone's share sheet. You'll also find Share link right after you Post from the Study Notebook."],
+      ["Anyone can read it", "People who open the link see a clean page with the title, author, date and your writing, even without Bibley or an account. They can't edit it or see the comments. Each time you save, the link shows your latest version."],
+      ["Turn it off any time", "Tap Share link again and choose Turn off link. Anyone who opens it after that sees \u201cThis writing isn't shared anymore.\u201d Deleting a writing turns its link off too."]
+    ] },
     { v: "8.4", date: "November 2026", items: [
       ["A writing helper", "Tap Feedback in the Study Notebook toolbar or the Writings editor and Bibley's AI gives you its honest take: what's strong, what's unclear or weak, concrete suggestions, and verses that support or challenge your point (tap one to read it). Pick General, Clarity, Theology check, Tone or Grammar. It only suggests: your words never change unless you tap Insert."],
       ["Proverb maker", "In the notebook, put your cursor in a paragraph (or select some text) and tap Proverb. Bibley finds related verses and writes one short saying in the style of Proverbs that draws them together, with the verses listed underneath. Regenerate, copy it, or insert it into your note. It's clearly marked as an AI-written saying inspired by those verses, not Scripture."],
