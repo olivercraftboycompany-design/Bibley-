@@ -1,0 +1,92 @@
+/* bibley-desk.css - Bibley 8.6.1: Samsung DeX, tablets in landscape and desktop windows (bibley-desk.js).
+   Everything here is behind a min-width / min-height media query, html.bd-dock (set by bibley-desk.js at >= 960px wide)
+   or (hover: hover) and (pointer: fine), so phones (360-700px, touch) look exactly as before.
+   - reading column: centred, comfortable max width (Settings > Reading > Wide still means edge to edge)
+   - html.bd-dock: the Books drawer stays open as a sidebar on the left; the Books button shows/hides it
+   - bottom bar: its buttons sit in a centred strip on wide windows
+   - sheets float as centred cards; the Recap story plays in a centred column; Scroll and Search centre their content
+   - hover states + pointer cursors for a mouse; menus fit short (720px) landscape windows */
+
+/* ---------- reading column ---------- */
+@media (min-width: 700px) {
+  html:not(.bs-w-wide):not(.bs-w-narrow):not(.flag-reader) body .reader-inner { max-width: 42em; margin-left: auto; margin-right: auto; }
+}
+
+/* ---------- bottom bar: centred strip ---------- */
+@media (min-width: 900px) {
+  html body .pane .pager { padding-left: max(6px, calc((100% - 860px) / 2)); padding-right: max(6px, calc((100% - 860px) / 2)); }
+  html.flag-floatnav body .pane .pager { margin-left: max(10px, calc((100% - 880px) / 2)); margin-right: max(10px, calc((100% - 880px) / 2)); padding-left: 6px; padding-right: 6px; }
+}
+
+/* ---------- Books drawer as a sidebar ---------- */
+html.bd-dock body #drawer { transform: none !important; top: var(--bd-top, 56px); height: auto; bottom: 0; width: var(--bd-side, 300px); max-width: none;
+  z-index: 28; box-shadow: none !important; transition: none; border-right: 1px solid var(--ui-hair, var(--border)); }
+html.bd-dock body #closeNavBtn { display: none !important; }
+html.bd-dock body .drawer-head { padding-top: 12px; }
+html.bd-dock body .drawer-head .title { font-size: 19px; }
+html.bd-dock body #panes { margin-left: var(--bd-side, 300px); }
+html.bd-dock body #overlay:not(:has(~ #aiPanel.open)) { display: none; }
+html.bd-dock body .fx-selbar { left: var(--bd-side, 300px); }
+html.bd-dock body #openNavBtn { background: var(--ui-press, #c9a8671f); }
+html.bd-dock.bn-drawer-open body .fx-selbar { display: flex !important; }
+
+/* ---------- sheets as floating cards ---------- */
+@media (min-width: 900px) and (min-height: 560px) {
+  html body .fx-sheet { bottom: 16px; max-width: 600px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); border-radius: 22px; border-bottom: 1px solid var(--panel-border);
+    box-shadow: 0 24px 60px rgba(0,0,0,.45); transform: translateY(calc(100% + 30px)); }
+  html body .fx-sheet.open { transform: translateY(0); }
+  html.theme-light body .fx-sheet, html.theme-sepia body .fx-sheet { box-shadow: 0 24px 60px rgba(60,40,10,.22); }
+  html body .fx-sheet-head::before { display: none; }
+  html body .dv-modal-wrap { align-items: center; }
+  html body .dv-modal-wrap > * { max-width: 560px; border-radius: 18px; }
+}
+
+/* ---------- Recap story: a centred column ---------- */
+@media (min-width: 700px) {
+  html body .rcs { align-items: center; }
+  html body .rcs > .rcs-bars, html body .rcs > .rcs-top, html body .rcs > .rcs-stage { width: min(100%, 520px); box-sizing: border-box; }
+  html body .rcs > .rcs-stage { flex: 1; }
+  html body .rcs .rcs-in { margin: auto; }
+}
+@media (min-width: 700px) and (min-height: 560px) {
+  html body .rcs > .rcs-stage { margin-bottom: 22px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent);
+    background: color-mix(in srgb, var(--bg-panel, var(--bg)) 70%, transparent); }
+}
+
+/* ---------- Scroll feed and Search: centred content ---------- */
+@media (min-width: 900px) {
+  html body .bsc-card { padding-left: max(0px, calc((100% - 820px) / 2)); padding-right: max(0px, calc((100% - 820px) / 2)); }
+  html body .bsc-rail { right: max(8px, calc((100% - 820px) / 2 + 8px)); }
+  html body .bsc-top { padding-left: max(8px, calc((100% - 820px) / 2)); padding-right: max(8px, calc((100% - 820px) / 2)); }
+  html body .bn-sh { padding-left: max(6px, calc((100% - 780px) / 2)); padding-right: max(10px, calc((100% - 780px) / 2)); }
+  html body .bn-sbody { padding-left: max(14px, calc((100% - 760px) / 2)); padding-right: max(14px, calc((100% - 760px) / 2)); }
+}
+
+/* ---------- menus fit short landscape windows ---------- */
+@media (max-height: 760px) and (min-width: 700px) {
+  html body .bn-menu button { padding-top: 8px; padding-bottom: 8px; }
+}
+@media (max-height: 560px) {
+  html body .fx-sheet { max-height: calc(100vh - 8px); max-height: calc(100dvh - 8px); }
+}
+
+/* ---------- mouse: pointer cursors and hover states ---------- */
+@media (hover: hover) and (pointer: fine) {
+  html body button:not(:disabled), html body [role="button"], html body [role="tab"], html body select, html body label[for], html body summary,
+  html body .bm-item, html body .ss-item, html body .bx-sec-h { cursor: pointer; }
+  html body .bn-hb:hover, html body .bn-menu button:hover, html body .bn-book:hover, html body .bn-ch:not(.on):hover,
+  html body .pager .prev-btn:hover, html body .pager .next-btn:hover, html body .fx-dock button:hover,
+  html body .bn-tabs button:not(.on):hover, html body #openNavBtn:hover, html body #openAiBtn:hover, html body #closeNavBtn:hover,
+  html body .fx-close:hover, html body .rcs-x:hover, html body .bsc-hb:hover, html body .bs-row:hover, html body .rc-tabs button:not(.on):hover,
+  html body .bm-item:hover, html body .ss-item:hover, html body .bx-sec-h:hover, html body .ai-tab:not(.active):hover { background: var(--ui-press, #c9a8671f); }
+  html body .fx-btn:not(:disabled):hover, html body .chapter-heading .right button:hover { border-color: color-mix(in srgb, var(--gold) 60%, transparent); filter: brightness(1.08); }
+  html body .fx-card[data-a]:hover, html body .fx-card[role="button"]:hover { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+  html body .fx-close:hover, html body .rcs-x:hover { color: var(--ink); }
+  html body .verses-text span:hover { text-decoration-color: currentColor; }
+  html body .rcs-tap.prev:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent), transparent); }
+  html body .rcs-tap.next:hover { background: linear-gradient(270deg, color-mix(in srgb, var(--ink) 5%, transparent), transparent); }
+  /* visible scrollbars for a mouse on wide windows */
+  html body .bn-list, html body .bn-menu, html body .fx-sheet-body, html body .reader-main { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--gold) 35%, transparent) transparent; }
+}
+/* keyboard focus ring (mouse + keyboard devices, only after keyboard use) */
+@media (hover: hover) and (pointer: fine) { html body :is(button, [role="button"], a, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; } }

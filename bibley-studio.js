@@ -296,6 +296,7 @@
       let busy = null, again = false;
       const redraw = async () => { if (busy) { again = true; return busy; } busy = renderImage(cv, d, o).catch(e => console.warn(e)); await busy; busy = null; if (again) { again = false; redraw(); } };
       const persist = () => save(K_IMG, o);
+      let made = false; const madeOne = () => { if (made) return; made = true; try { document.dispatchEvent(new CustomEvent("bibley:image-made", { detail: { ref: d.ref } })); } catch (e) {} };   // 8.6: counted in the Recap
       el.querySelectorAll(".st-seg").forEach(s => s.querySelectorAll("button").forEach(b => b.onclick = () => {
         o[s.dataset.k] = b.dataset.v; s.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
         if (s.dataset.k === "format") pv.dataset.format = o.format; persist(); redraw();
@@ -303,9 +304,9 @@
       el.querySelectorAll(".st-bg").forEach(b => b.onclick = () => { o.bg = b.dataset.bg; el.querySelectorAll(".st-bg").forEach(x => x.classList.toggle("on", x === b)); persist(); redraw(); });
       const r = el.querySelector(".fx-range"); r.oninput = () => { o.size = +r.value; el.querySelector(".st-sz").textContent = r.value + "%"; persist(); redraw(); };
       el.querySelectorAll(".st-check input[data-o]").forEach(i => i.onchange = e => { o[i.dataset.o] = e.target.checked; persist(); redraw(); });
-      el.querySelector('[data-a="dl"]').onclick = async () => { await redraw(); const b = await toBlob(cv); api._lastBlob = b; await downloadBlob(b, fileName(d, o)); toast("Image saved to Downloads"); };
+      el.querySelector('[data-a="dl"]').onclick = async () => { await redraw(); const b = await toBlob(cv); api._lastBlob = b; madeOne(); await downloadBlob(b, fileName(d, o)); toast("Image saved to Downloads"); };
       el.querySelector('[data-a="share"]').onclick = async () => {
-        await redraw(); const b = await toBlob(cv); api._lastBlob = b; const name = fileName(d, o);
+        await redraw(); const b = await toBlob(cv); api._lastBlob = b; madeOne(); const name = fileName(d, o);
         const file = new File([b], name, { type: "image/png" });
         if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file], title: d.ref, text: d.ref + (d.version ? " (" + vname(d.version) + ")" : "") }); }
@@ -427,9 +428,21 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.5";
+  const APP_VERSION = "8.6.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.6.1", date: "December 2026", items: [
+      ["Fits Samsung DeX and big screens", "On a wide window (Samsung DeX, a tablet in landscape, or a computer) the Bible text stays in a comfortable centred column, the Books list stays open as a sidebar, the tab bar turns into a rail down the left, and sheets, Today and your Recap open as centred cards instead of stretching edge to edge."],
+      ["Mouse and keyboard", "Buttons light up when you point at them, the mouse wheel scrolls every list and menu, the left and right arrow keys go to the previous and next chapter, and Esc closes whatever is open."],
+      ["Resize freely", "Bibley re-fits as soon as you resize the window, and menus scroll in short windows. Phones look the same as before."]
+    ] },
+    { v: "8.6", date: "December 2026", items: [
+      ["Your year in Bibley", "Open More > Recap and tap Year. See the chapters and verses you read, how much of the Bible that is, your top books, your longest streak, your best month, the verse you kept most, your notes and writings, time with the Church Fathers and the plans you finished. Tap the year to pick another one."],
+      ["Play your recap", "Tap Play to see your day, week, month or year as full-screen cards. Tap or swipe to move through them. The last card has a verse and Share image."],
+      ["Share an image", "Share image makes a picture of your recap in your theme's colours. Share it, or it's saved to Downloads."],
+      ["Recap on Today", "A small Recap card on Today shows Today so far (or Yesterday), last month in the first week of a new month, and your year from December 1 to January 15. Turn it off in Settings > Study & notes."],
+      ["The More menu scrolls", "The More (\u22ee) menu now stops above the bottom bar and scrolls, so every item can be reached on small phones."]
+    ] },
     { v: "8.5", date: "December 2026", items: [
       ["See how much of the Bible you've read", "Open Reading progress from the top of the Books list, More, or the card on Today. It shows the percent of the Bible you've read (counted by verses), chapters out of 1,189, the Old and New Testament, and every book."],
       ["Mark what you read outside Bibley", "Open More > Mark what I've read (also on the Reading progress screen) to add books, chapters or verses you read elsewhere. Tap the circle next to a book to mark the whole book, or tap a book and tap each chapter you've read. Hold a chapter, or switch to Verses, to tick single verses; that chapter shows as part read."],
