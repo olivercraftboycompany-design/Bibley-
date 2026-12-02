@@ -56,13 +56,28 @@
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
       ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat([["set", IC.gear, "Settings"]]);
   }
-  function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); } }
+  function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", fitMenu); } }
+  // 8.6 (Oliver: "Make it to where you can scroll on the side panel"): the menu stops above the bottom bar and scrolls inside itself.
+  function bottomLimit() {
+    let lim = window.innerHeight;
+    document.querySelectorAll(".fx-dock, .pager, .bs-dock, .bottom-bar, .tab-bar").forEach(el => {
+      const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden") return;
+      const r = el.getBoundingClientRect(); if (r.height > 0 && r.top > window.innerHeight * 0.55 && r.top < lim) lim = r.top;
+    });
+    return lim;
+  }
+  function fitMenu() {
+    if (!menu) return;
+    const top = menu.getBoundingClientRect().top;
+    menu.style.maxHeight = Math.max(160, Math.floor(bottomLimit() - top - 8)) + "px";
+  }
   function outside(e) { if (menu && !menu.contains(e.target) && e.target !== moreBtn && !moreBtn.contains(e.target)) closeMenu(); }
   function openMenu() {
     if (menu) { closeMenu(); return; }
     menu = document.createElement("div"); menu.className = "bn-menu"; menu.setAttribute("role", "menu");
     menu.innerHTML = menuItems().map(([k, ic, t, on]) => '<button type="button" role="menuitem" data-k="' + k + '" class="' + (on ? "on" : "") + '">' + ic + "<span>" + esc(t) + "</span></button>").join("");
     document.body.appendChild(menu);
+    fitMenu(); window.addEventListener("resize", fitMenu);
     menu.querySelectorAll("button").forEach(b => b.onclick = () => {
       const k = b.dataset.k; closeMenu();
       if (k === "bm") { const x = $("bookmarkBtn"); if (x) x.click(); }

@@ -7,7 +7,10 @@ html.bn-on body #headerTitle { white-space: nowrap; overflow: hidden; text-overf
 .bn-hb:active { background: var(--ui-press); }
 .bn-hb .ui-ic { width: 21px; height: 21px; }
 html.bn-on body #versionSelect { margin-right: 2px; }
-.bn-menu { position: fixed; top: 52px; right: 8px; z-index: 70; min-width: 232px; background: var(--bg-panel); border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.bn-menu { position: fixed; top: 52px; right: 8px; z-index: 70; min-width: 232px;
+  /* 8.6: never runs under the bottom bar; scrolls inside itself (JS sets the exact max-height from the bar) */
+  max-height: calc(100vh - 52px - 76px - env(safe-area-inset-bottom)); max-height: calc(100dvh - 52px - 76px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding-bottom: 12px; background: var(--bg-panel); border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.bn-menu::after { content: ""; display: block; height: 8px; }
 .bn-menu button { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; color: var(--ink); font: 15px 'Fraunces', Georgia, serif; text-align: left; padding: 11px 10px; border-radius: 10px; cursor: pointer; }
 .bn-menu button:active { background: var(--ui-press); }
 .bn-menu button .ui-ic { color: var(--gold); flex: none; }

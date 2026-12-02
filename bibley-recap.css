@@ -283,3 +283,43 @@ html.theme-light .rj-q.hl-yellow, html.theme-sepia .rj-q.hl-yellow { --vc: #e2b9
 html.theme-light .rj-q.hl-blue, html.theme-sepia .rj-q.hl-blue { --vc: #5b8fd6; } html.theme-light .rj-q.hl-pink, html.theme-sepia .rj-q.hl-pink { --vc: #d97aa8; }
 html.theme-light .rj-q.hl-purple, html.theme-sepia .rj-q.hl-purple { --vc: #8f78d0; }
 .rj .rc-empty + .rj-sec { margin-top: 18px; }
+
+/* ---------- 8.6: Year tab, the picker behind the period label, Play, Year bars, Also ---------- */
+button.rc-label { border: 0; background: none; padding: 4px 6px; border-radius: 12px; color: inherit; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+button.rc-label b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 4px 8px; border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor; transform: rotate(45deg); opacity: .7; transition: transform .2s; }
+button.rc-label.open b::after { transform: rotate(-135deg); margin-bottom: 0; }
+button.rc-label:active, button.rc-label.open { background: var(--ui-press, #c9a8671f); }
+.rc-tabs button { font-size: 13.5px; }
+.rc-picker { margin: -6px 0 14px; padding: 12px; border: 1px solid var(--rc-hair); border-radius: 16px; background: var(--rc-surface); }
+.rc-pk-h { display: flex; flex-direction: column; gap: 8px; font: 11px 'Fraunces', Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.rc-date { font: 16px 'Source Serif 4', Georgia, serif; color: var(--ink); background: var(--bg); border: 1px solid var(--rc-hair); border-radius: 12px; padding: 10px 12px; color-scheme: dark; letter-spacing: 0; text-transform: none; }
+html.theme-light .rc-date, html.theme-sepia .rc-date { color-scheme: light; }
+.rc-pk-y { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.rc-pk-y b { font: 500 18px 'Fraunces', Georgia, serif; color: var(--gold-soft); }
+.rc-pk-y .rc-arrow { width: 36px; height: 36px; }
+.rc-pk-m { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rc-pk-m button, .rc-pk-yl button { border: 1px solid var(--rc-hair); background: none; color: var(--ink); border-radius: 12px; padding: 8px 4px 6px; cursor: pointer; font: 14px 'Fraunces', Georgia, serif; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; }
+.rc-pk-m button small { font-size: 11px; color: var(--gold); min-height: 13px; font-family: 'Source Serif 4', Georgia, serif; }
+.rc-pk-m button:not(.has):not(:disabled) { color: var(--ink-dim); }
+.rc-pk-m button:disabled { opacity: .35; cursor: default; }
+.rc-pk-m button.on, .rc-pk-yl button.on { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.rc-pk-m button.on small, .rc-pk-yl button.on small { color: var(--bg); }
+.rc-pk-yl { display: grid; gap: 6px; margin-top: 8px; }
+.rc-pk-yl button { flex-direction: row; justify-content: space-between; padding: 10px 14px; }
+.rc-pk-yl b { font: 500 18px 'Fraunces', Georgia, serif; }
+.rc-pk-yl small { font-size: 12.5px; color: var(--ink-dim); }
+.rc-play { margin: 0 0 14px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.rc-play[hidden] { display: none; }
+.rc-actions .fx-btn[hidden] { display: none; }
+.rc-ybars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.rc-yb { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--ink-dim); min-width: 0; }
+.rc-yb small { font-size: 10px; min-height: 12px; color: var(--gold); }
+.rc-ybt { display: flex; align-items: flex-end; width: 100%; height: 76px; border-radius: 6px; background: var(--rc-surface); overflow: hidden; }
+.rc-ybt i { display: block; width: 100%; background: var(--gold); border-radius: 5px 5px 0 0; opacity: .85; }
+.rc-yb em { font: normal 11px 'Fraunces', Georgia, serif; }
+.rc-yb.fut { opacity: .35; cursor: default; }
+.rc-extras { display: grid; gap: 8px; }
+.rc-ex { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--rc-hair); border-radius: 12px; }
+.rc-ex .ui-ic { color: var(--gold); }
+.rc-ex b { display: block; font: 500 15px 'Fraunces', Georgia, serif; color: var(--gold-soft); }
+.rc-ex small { display: block; font-size: 12.5px; color: var(--ink-dim); }

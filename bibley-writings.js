@@ -99,7 +99,7 @@
   const mapGet = () => { try { const m = JSON.parse(localStorage.getItem(K_MAP)); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
   const mapSet = m => { try { localStorage.setItem(K_MAP, JSON.stringify(m)); } catch {} };
   function postedFor(noteId) { const u = me(), r = mapGet()[noteId]; return r && r.id && u && r.user === u.username ? r : null; }
-  function mapPut(noteId, w) { const m = mapGet(), u = me(); m[noteId] = { id: w.id, user: u ? u.username : "", at: Date.now(), v: w.version || 1 }; mapSet(m); }
+  function mapPut(noteId, w) { const m = mapGet(), u = me(); const was = m[noteId]; m[noteId] = { id: w.id, user: u ? u.username : "", at: Date.now(), v: w.version || 1, first: was && was.id === w.id ? (was.first || was.at || Date.now()) : Date.now() }; mapSet(m); }   // 8.6: first = when it was first posted (Recap)
   function mapDropWriting(wid) { const m = mapGet(); let ch = false; Object.keys(m).forEach(k => { if (m[k] && m[k].id === wid) { delete m[k]; ch = true; } }); if (ch) mapSet(m); }
 
   /* ---------- formatting ---------- */

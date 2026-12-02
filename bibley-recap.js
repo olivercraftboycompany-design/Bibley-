@@ -18,7 +18,16 @@
    Stored: localStorage "bibley_daylog_v1" {v:1, d:{"YYYY-MM-DD":{<device id>:{s:seconds, o:[chapter
    keys]}}}} (synced and in backups; one record per device per day, so two phones never overwrite
    each other, the recap adds them up), "bibley_recap_v1" {ws:"auto"|"0"|"1"} (week start; synced)
-   and "bibley_recap_device_v1" (this device's id; never synced). ASCII only in this file. */
+   and "bibley_recap_device_v1" (this device's id; never synced). ASCII only in this file.
+   8.6 (2026-12-02; Oliver: "Add a yearly recap", "Monthly and daily recap"): a Year tab (Day | Week | Month | Year), a picker
+   behind the period label (a day, a month or a year that has records), a "Play" story (bibley-recap-story.js, window.BibleyRecapStory)
+   and a Share image for every period. More > Recap opens on the period that fits the date (Dec 1 - Jan 15 the year, the first
+   week of a month last month, otherwise the day). New in 8.6, recorded from now on in the same per-device day record:
+     fs - seconds reading the Church Fathers / Summa (the library's reader on screen and in use),
+     fo - Fathers sections / Summa articles you stayed with for 30 seconds ("w:<work>:<section>", "st:<part>:<q>:<art>"),
+     im - verse images made (one per Image Maker you downloaded or shared from; event "bibley:image-made"),
+     pf - reading plans finished that day ("<plan id>@<start day>"), so a finished plan still counts after you switch plans.
+   Writings posted are counted from "bibley_writings_posts_v1" (first post time; 8.6 keeps it as "first"). */
 (() => {
   "use strict";
   if (window.BibleyRecap) return;
@@ -28,8 +37,9 @@
   const K = {
     READ: "bibley_read_v1", ACT: "bibley_activity_v1", PLAN: "bibley_plan_v1", NOTES: "bibley_notes_v1", HL: "bible_highlights_v2",
     VBM: "bibley_vbm_v1", LIKES: "bibley_likes_v1", MEM: "bibley_memorize_v1", SNB: "bibley_nb_v1_notes", NB: "bibley_notebook_v1",
-    LOG: "bibley_daylog_v1", PREF: "bibley_recap_v1", DEV: "bibley_recap_device_v1"
+    LOG: "bibley_daylog_v1", PREF: "bibley_recap_v1", DEV: "bibley_recap_device_v1", FLAST: "bibley_fathers_last", WR: "bibley_writings_posts_v1"
   };
+  const PLAN_LEN = { gospels30: 30, pp31: 31, nt90: 90, year365: 365 };
   const PLAN_NAMES = { gospels30: "Gospels in 30 days", pp31: "Psalms & Proverbs in 31 days", nt90: "New Testament in 90 days", year365: "Bible in a year" };
   const FX = () => window.BibleyFX || null;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
@@ -65,7 +75,10 @@
     brain: sv('<path d="M12 5.5v13M12 5.5a3 3 0 0 0-5.6 1.3A3 3 0 0 0 5 12a3 3 0 0 0 1.6 4.9A3 3 0 0 0 12 18.5M12 5.5a3 3 0 0 1 5.6 1.3A3 3 0 0 1 19 12a3 3 0 0 1-1.6 4.9A3 3 0 0 1 12 18.5"/>'),
     plan: sv('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4M8.5 14l2 2 4-4"/>'),
     clock: sv('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>'),
-    check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>')
+    check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    play: sv('<path d="M8 5.5v13l10.5-6.5z"/>'),
+    img: sv('<rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M20 15.5l-4.5-4.5L6 19.5"/>'),
+    down: sv('<path d="M7 10l5 5 5-5"/>')
   };
 
   /* =====================================================================
@@ -94,7 +107,12 @@
     "This week": "Esta semana", "No streak yet": "A\u00fan sin racha", "Mark a chapter read to start one": "Marca un cap\u00edtulo como le\u00eddo para empezar una", "active": "activo", "Bibley recap": "Resumen de Bibley",
     "Practised today": "Practicado hoy", "Notebook": "Cuaderno", "Note": "Nota", "{n} min": "{n} min", "{h} h {m} min": "{h} h {m} min", "{h} h": "{h} h", "less than a minute": "menos de un minuto",
     "Open {s}": "Abrir {s}", "Tap a day to see it.": "Toca un d\u00eda para verlo.", "Previous day": "D\u00eda anterior", "Next day": "D\u00eda siguiente",
-    "Previous week": "Semana anterior", "Next week": "Semana siguiente", "Previous month": "Mes anterior", "You read {c}": "Le\u00edste {c}", "You read {c} across {d}": "Le\u00edste {c} en {d}", "You spent {t} in Bibley": "Pasaste {t} en Bibley", "You spent {t} in Bibley across {d}": "Pasaste {t} en Bibley en {d}", "You opened Bibley and kept up your study": "Abriste Bibley y seguiste estudiando", "You opened Bibley on {d}": "Abriste Bibley {d}", ", and spent {t} in Bibley": ", y pasaste {t} en Bibley", "Most of it was in {b}": "Casi todo fue en {b}", ", which you finished": ", que terminaste", "You finished {b}.": "Terminaste {b}.", "Along the way: {s}.": "Por el camino: {s}.", "That keeps a {n}-day streak going.": "As\u00ed sigue tu racha de {n} d\u00edas.", "Your best run was {n}.": "Tu mejor racha fue de {n}.", "Verses you kept": "Vers\u00edculos que guardaste", "Through the day": "A lo largo del d\u00eda", "Week by week": "Semana a semana", "Nothing recorded": "Nada registrado", "Highlighted": "Resaltado", "Saved": "Guardado", "Liked": "Te gust\u00f3", "Memorizing": "Memorizando", "Practised": "Practicado", "Active": "Activo", "Streak": "Racha", "Chapters opened": "Cap\u00edtulos abiertos", "Plan days": "D\u00edas del plan", "Last {n} weeks": "\u00daltimas {n} semanas", "Less": "Menos", "More": "M\u00e1s", "{n} book": "{n} libro", "{n} books": "{n} libros", "Next month": "Mes siguiente", "Recap periods": "Periodos del resumen"
+    "Previous week": "Semana anterior", "Next week": "Semana siguiente", "Previous month": "Mes anterior", "You read {c}": "Le\u00edste {c}", "You read {c} across {d}": "Le\u00edste {c} en {d}", "You spent {t} in Bibley": "Pasaste {t} en Bibley", "You spent {t} in Bibley across {d}": "Pasaste {t} en Bibley en {d}", "You opened Bibley and kept up your study": "Abriste Bibley y seguiste estudiando", "You opened Bibley on {d}": "Abriste Bibley {d}", ", and spent {t} in Bibley": ", y pasaste {t} en Bibley", "Most of it was in {b}": "Casi todo fue en {b}", ", which you finished": ", que terminaste", "You finished {b}.": "Terminaste {b}.", "Along the way: {s}.": "Por el camino: {s}.", "That keeps a {n}-day streak going.": "As\u00ed sigue tu racha de {n} d\u00edas.", "Your best run was {n}.": "Tu mejor racha fue de {n}.", "Verses you kept": "Vers\u00edculos que guardaste", "Through the day": "A lo largo del d\u00eda", "Week by week": "Semana a semana", "Nothing recorded": "Nada registrado", "Highlighted": "Resaltado", "Saved": "Guardado", "Liked": "Te gust\u00f3", "Memorizing": "Memorizando", "Practised": "Practicado", "Active": "Activo", "Streak": "Racha", "Chapters opened": "Cap\u00edtulos abiertos", "Plan days": "D\u00edas del plan", "Last {n} weeks": "\u00daltimas {n} semanas", "Less": "Menos", "More": "M\u00e1s", "{n} book": "{n} libro", "{n} books": "{n} libros", "Next month": "Mes siguiente", "Recap periods": "Periodos del resumen",
+    "Year": "A\u00f1o", "Previous year": "A\u00f1o anterior", "Next year": "A\u00f1o siguiente", "Play": "Ver", "Share image": "Compartir imagen", "Month by month": "Mes a mes",
+    "Nothing recorded this year": "No hay nada registrado este a\u00f1o", "Pick a day": "Elige un d\u00eda", "Pick a month": "Elige un mes", "Pick a year": "Elige un a\u00f1o",
+    "Also": "Adem\u00e1s", "Church Fathers & Summa": "Padres de la Iglesia y Suma", "{n} section read": "{n} secci\u00f3n le\u00edda", "{n} sections read": "{n} secciones le\u00eddas",
+    "{n} verse image made": "{n} imagen de vers\u00edculo", "{n} verse images made": "{n} im\u00e1genes de vers\u00edculos", "{n} writing posted": "{n} escrito publicado", "{n} writings posted": "{n} escritos publicados",
+    "Plan finished": "Plan terminado", "Best month": "Mejor mes", "Best day": "Mejor d\u00eda", "Verses read": "Vers\u00edculos le\u00eddos"
   };
   const isEs = () => /^es\b/i.test(document.documentElement.lang || "");
   const T = (s, vars) => { let out = (isEs() && ES[s]) || s; if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m); return out; };
@@ -143,12 +161,16 @@
     save(K.LOG, l);
   }
   let lastAct = Date.now(), lastTick = Date.now(), pend = 0, pendDay = dayStr(), curCh = null, curChS = 0, curChLogged = false;
+  let fPend = 0, fCur = null, fCurS = 0, fLogged = false, planCheck = 0;   // 8.6: Church Fathers / Summa time and sections
+  const fathersKey = () => { const x = load(K.FLAST, null); if (!x || typeof x !== "object") return null; return x.k === "w" && x.w ? "w:" + x.w + ":" + (x.s | 0) : x.k === "st" && x.p ? "st:" + x.p + ":" + x.q + ":" + (x.a | 0) : null; };
+  const fathersReading = () => { const r = document.querySelector(".cfa-root.open"); return !!(r && r.querySelector(".cfa-read")); };
   const poke = () => { lastAct = Date.now(); };
   ["pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach(ev => window.addEventListener(ev, poke, { capture: true, passive: true }));
   function flush() {
-    if (pend < 1) { pend = 0; return; }
+    const fs = Math.round(fPend); fPend = 0;
+    if (pend < 1) { pend = 0; if (fs > 0) writeDev(pendDay, r => { r.fs = Math.max(0, Math.round(+r.fs || 0)) + fs; }); return; }
     const s = Math.round(pend); pend = 0;
-    writeDev(pendDay, r => { r.s = Math.max(0, Math.round(+r.s || 0)) + s; });
+    writeDev(pendDay, r => { r.s = Math.max(0, Math.round(+r.s || 0)) + s; if (fs > 0) r.fs = Math.max(0, Math.round(+r.fs || 0)) + fs; });
   }
   function tick() {
     const now = Date.now(), dt = Math.min(10, Math.max(0, (now - lastTick) / 1000)); lastTick = now;
@@ -156,10 +178,28 @@
     let speaking = false; try { speaking = !!(window.speechSynthesis && speechSynthesis.speaking && !speechSynthesis.paused); } catch (e) {}
     if (document.visibilityState === "visible" && (now - lastAct < ACTIVE_MS || speaking)) {
       pend += dt;
-      if (curCh) { curChS += dt; if (!curChLogged && curChS >= OPENED_S) { curChLogged = true; const k = curCh; writeDev(today, r => { if (!r.o.includes(k)) r.o.push(k); }); } }
+      const fr = fathersReading();
+      if (fr) {
+        fPend += dt; const fk = fathersKey();
+        if (fk !== fCur) { fCur = fk; fCurS = 0; fLogged = false; }
+        if (fk) { fCurS += dt; if (!fLogged && fCurS >= OPENED_S) { fLogged = true; writeDev(today, r => { r.fo = Array.isArray(r.fo) ? r.fo : []; if (!r.fo.includes(fk)) r.fo.push(fk); if (r.fo.length > 400) r.fo = r.fo.slice(-400); }); } }
+      }
+      if (curCh && !fr) { curChS += dt; if (!curChLogged && curChS >= OPENED_S) { curChLogged = true; const k = curCh; writeDev(today, r => { if (!r.o.includes(k)) r.o.push(k); }); } }
     }
     if (pend >= FLUSH_S) flush();
+    if (++planCheck % 12 === 1) notePlanDone();
   }
+  // 8.6: a reading plan that is finished is written into the day it was finished, so it still counts after a switch.
+  function notePlanDone() {
+    const p = load(K.PLAN, null); if (!p || !PLAN_LEN[p.id] || !p.done || typeof p.done !== "object") return;
+    const ds = Object.keys(p.done).map(i => p.done[i]).filter(isDay);
+    if (ds.length < PLAN_LEN[p.id] || Object.keys(p.done).filter(i => +i >= 0 && +i < PLAN_LEN[p.id]).length < PLAN_LEN[p.id]) return;
+    const day = ds.sort().pop(), tag = p.id + "@" + (isDay(p.started) ? p.started : "");
+    const l = readLog(); if (Object.keys(l.d).some(d => { const dd = l.d[d]; return dd && typeof dd === "object" && Object.keys(dd).some(dev => dd[dev] && Array.isArray(dd[dev].pf) && dd[dev].pf.includes(tag)); })) return;
+    writeDev(day, r => { r.pf = Array.isArray(r.pf) ? r.pf : []; r.pf.push(tag); });
+  }
+  // 8.6: verse images (bibley-studio.js fires this once per Image Maker that was downloaded or shared)
+  document.addEventListener("bibley:image-made", () => { writeDev(dayStr(), r => { r.im = Math.max(0, +r.im || 0) + 1; }); });
   setInterval(tick, 5000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { tick(); flush(); } else { lastTick = Date.now(); poke(); } });
   window.addEventListener("pagehide", () => { tick(); flush(); });
@@ -179,7 +219,13 @@
       Object.keys(src).forEach(dev => {
         const a = src[dev]; if (!a || typeof a !== "object") return;
         const b = dd[dev] && typeof dd[dev] === "object" ? dd[dev] : { s: 0, o: [] };
-        dd[dev] = { s: Math.max(+a.s || 0, +b.s || 0), o: [...new Set([].concat(Array.isArray(b.o) ? b.o : [], Array.isArray(a.o) ? a.o : []))] };
+        const u = f => [...new Set([].concat(Array.isArray(b[f]) ? b[f] : [], Array.isArray(a[f]) ? a[f] : []))];
+        const r = { s: Math.max(+a.s || 0, +b.s || 0), o: u("o") };
+        if (a.fs || b.fs) r.fs = Math.max(+a.fs || 0, +b.fs || 0);
+        if (a.im || b.im) r.im = Math.max(+a.im || 0, +b.im || 0);
+        if (a.fo || b.fo) r.fo = u("fo");
+        if (a.pf || b.pf) r.pf = u("pf");
+        dd[dev] = r;
       });
     });
     return save(K.LOG, l);
@@ -190,7 +236,7 @@
      ===================================================================== */
   function buildIndex() {
     const days = new Map();
-    const D = day => { let x = days.get(day); if (!x) { x = { read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], act: false }; days.set(day, x); } return x; };
+    const D = day => { let x = days.get(day); if (!x) { x = { read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], act: false, fs: 0, fo: new Set(), im: 0, pf: new Set(), wr: [] }; days.set(day, x); } return x; };
     const obj = k => { const v = load(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
     const readMap = obj(K.READ);
     Object.keys(readMap).forEach(k => { const day = readMap[k], ch = parseCh(k); if (isDay(day) && ch) D(day).read.push(ch); });
@@ -200,7 +246,8 @@
     const log = readLog();
     Object.keys(log.d).filter(isDay).forEach(day => {
       const dd = log.d[day]; if (!dd || typeof dd !== "object") return;
-      Object.keys(dd).forEach(dev => { const r = dd[dev]; if (!r || typeof r !== "object") return; const x = D(day); x.secs += Math.max(0, +r.s || 0); (Array.isArray(r.o) ? r.o : []).forEach(k => { if (parseCh(k)) x.opened.add(k); }); });
+      Object.keys(dd).forEach(dev => { const r = dd[dev]; if (!r || typeof r !== "object") return; const x = D(day); x.secs += Math.max(0, +r.s || 0); (Array.isArray(r.o) ? r.o : []).forEach(k => { if (parseCh(k)) x.opened.add(k); });
+        x.fs += Math.max(0, +r.fs || 0); x.im += Math.max(0, +r.im || 0); (Array.isArray(r.fo) ? r.fo : []).forEach(k => x.fo.add(String(k))); (Array.isArray(r.pf) ? r.pf : []).forEach(k => x.pf.add(String(k))); });
     });
     // verses that point at a place in the Bible: {ref, bookIdx, chapter, verseNum}
     const at = (o, extra) => Object.assign({ ref: o.ref || (BOOKS[o.bookIdx] ? refOf(o.bookIdx, o.chapter) + (o.verseNum ? ":" + o.verseNum : "") : ""), b: BOOKS[o.bookIdx] ? o.bookIdx : null, c: o.chapter, v: o.verseNum, verses: o.verses, q: o.verseText != null ? o.verseText : o.text }, extra || {});
@@ -212,11 +259,12 @@
     const lk = obj(K.LIKES); Object.keys(lk).forEach(k => { const x = lk[k]; if (!x) return; const d = tsDay(x.added); if (d) D(d).likes.push(at(x, { t: x.added })); });
     const mem = load(K.MEM, null), mv = mem && mem.verses && typeof mem.verses === "object" ? mem.verses : {};
     Object.keys(mv).forEach(k => { const x = mv[k]; if (!x) return; const a = tsDay(x.added), p = tsDay(x.practiced); if (a) D(a).memAdded.push(at(x, { t: x.added })); if (p) D(p).memPr.push(at(x, { t: x.practiced })); });
+    const wr = obj(K.WR); Object.keys(wr).forEach(k => { const x = wr[k]; if (!x || !x.id) return; const d = tsDay(x.first || x.at); if (d) D(d).wr.push({ id: x.id, t: x.first || x.at }); });
     days.forEach(x => ["notes", "hls", "saved", "likes", "memAdded", "memPr"].forEach(f => x[f].sort((a, b) => (a.t || 0) - (b.t || 0))));
     const keys = [...days.keys()].sort();
     return { days, readMap, first: keys[0] || null, planId: plan && PLAN_NAMES[plan.id] ? plan.id : null };
   }
-  const isActive = x => !!x && (x.act || x.read.length > 0 || x.secs >= 60 || x.opened.size > 0 || x.notes.length + x.hls.length + x.saved.length + x.likes.length + x.memAdded.length + x.memPr.length + x.plan.length > 0);
+  const isActive = x => !!x && (x.act || x.read.length > 0 || x.secs >= 60 || x.opened.size > 0 || x.fs >= 60 || x.fo.size > 0 || x.im > 0 || x.wr.length > 0 || x.pf.size > 0 || x.notes.length + x.hls.length + x.saved.length + x.likes.length + x.memAdded.length + x.memPr.length + x.plan.length > 0);
   function currentStreak(idx) {
     const today = dayStr(), has = d => { const x = idx.days.get(d); return !!(x && x.act); };
     let d = has(today) ? today : addDays(today, -1), n = 0;
@@ -226,7 +274,7 @@
   // Everything recorded from `from` to `to` (inclusive; days after today are left out).
   function aggregate(idx, from, to) {
     const today = dayStr(), last = to < today ? to : today;
-    const out = { from, to, list: [], read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], active: 0, best: 0, total: 0 };
+    const out = { from, to, list: [], read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], active: 0, best: 0, total: 0, fs: 0, fo: 0, im: 0, pf: [], wr: 0, months: {}, wdays: [0, 0, 0, 0, 0, 0, 0], wact: [0, 0, 0, 0, 0, 0, 0], bestDay: null };
     let run = 0;
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const x = idx.days.get(d), future = d > last, on = !future && isActive(x);
@@ -238,6 +286,10 @@
       if (!x) continue;
       x.read.forEach(ch => out.read.push(ch.concat([d])));
       x.opened.forEach(k => out.opened.add(k)); out.secs += x.secs;
+      out.fs += x.fs; out.fo += x.fo.size; out.im += x.im; out.wr += x.wr.length; x.pf.forEach(t => { if (!out.pf.includes(t)) out.pf.push(t); });
+      const mo = d.slice(0, 7), wd = toDate(d).getDay(), n = x.read.length;
+      out.months[mo] = (out.months[mo] || 0) + n; out.wdays[wd] += n; if (on) out.wact[wd]++;
+      if (n && (!out.bestDay || n > out.bestDay[1])) out.bestDay = [d, n];
       ["notes", "hls", "saved", "likes", "memAdded", "memPr", "plan"].forEach(f => { out[f] = out[f].concat(x[f]); });
     }
     const readSet = new Set(out.read.map(r => chKey(r[0], r[1])));
@@ -253,9 +305,13 @@
       if (lastDay && lastDay >= from && lastDay <= last) out.finished.push(b);
     });
     out.marks = out.notes.length + out.hls.length + out.saved.length + out.likes.length + out.memAdded.length;
+    const VC = verseCounts(); out.verses = VC ? out.read.reduce((s, [b, c]) => s + ((VC[b] && VC[b][c - 1]) || 0), 0) : null;
     out.any = out.active > 0;
     return out;
   }
+  // verses per chapter (KJV counts, from bibley-progress.js); null if it has not loaded
+  const verseCounts = () => { const P = window.BibleyProgress; return P && P._test && Array.isArray(P._test.VC) ? P._test.VC : null; };
+  const TOTAL_VERSES = 31102;
   function summarize(chs) {   // [[b,c],...] -> "John 1-3 - Psalms 23"
     const s = chs.slice().sort((x, y) => x[0] - y[0] || x[1] - y[1]), parts = []; let i = 0;
     while (i < s.length) { const b = s[i][0]; let j = i; while (j + 1 < s.length && s[j + 1][0] === b && s[j + 1][1] === s[j][1] + 1) j++;
@@ -266,7 +322,17 @@
   /* =====================================================================
      The Recap sheet
      ===================================================================== */
-  const state = { tab: "day", day: dayStr(), week: weekOf(dayStr()), month: monthOf(dayStr()) };
+  const state = { tab: "day", day: dayStr(), week: weekOf(dayStr()), month: monthOf(dayStr()), year: dayStr().slice(0, 4), pick: false, pickYear: dayStr().slice(0, 4) };
+  // 8.6: the period More > Recap opens on: Dec 1 - Jan 15 the year (last year in January), the first 7 days of a month last month,
+  // otherwise the day. Only when that period has records; otherwise the day.
+  function defaultPeriod(idx) {
+    const today = dayStr(), [y, m, d] = today.split("-").map(Number);
+    idx = idx || buildIndex();
+    const has = (from, to) => aggregate(idx, from, to).any;
+    if (m === 12 || (m === 1 && d <= 15)) { const yy = String(m === 1 ? y - 1 : y); if (has(yy + "-01-01", yy + "-12-31")) return { tab: "year", year: yy }; }
+    if (d <= 7) { const pm = shiftMonth(monthOf(today), -1); if (has(monthStart(pm), monthEnd(pm))) return { tab: "month", month: pm }; }
+    return { tab: "day", day: today };
+  }
   let root = null, idxCache = null;
   const isOpen = () => { const f = FX(); return !!(root && root.isConnected && f && f.ui && f.ui.isOpen && f.ui.isOpen("recap")); };
   const h = html => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -275,23 +341,34 @@
     const f = FX(); if (!f || !f.ui) return;
     flush();
     const today = dayStr();
-    state.day = today; state.week = weekOf(today); state.month = monthOf(today);
+    state.day = today; state.week = weekOf(today); state.month = monthOf(today); state.year = today.slice(0, 4); state.pick = false;
+    if (!opts || (!opts.tab && !opts.day)) opts = Object.assign({}, opts || {}, defaultPeriod());
     if (opts && opts.tab) state.tab = opts.tab;
-    if (opts && isDay(opts.day)) { state.day = opts.day; state.week = weekOf(opts.day); state.month = monthOf(opts.day); }
+    if (opts && isDay(opts.day)) { state.day = opts.day; state.week = weekOf(opts.day); state.month = monthOf(opts.day); state.year = opts.day.slice(0, 4); }
+    if (opts && /^\d{4}-\d{2}$/.test(opts.month || "")) { state.month = opts.month; state.year = opts.month.slice(0, 4); }
+    if (opts && /^\d{4}$/.test(String(opts.year || ""))) state.year = String(opts.year);
+    state.pickYear = state.year;
     f.ui.openSheet("recap", T("Recap"), body => {
       root = h('<div class="rc"><div class="fx-seg rc-tabs" role="tablist" aria-label="' + esc(T("Recap periods")) + '">' +
-        [["day", "Day"], ["week", "Week"], ["month", "Month"]].map(([k, l]) => '<button type="button" role="tab" data-tab="' + k + '">' + esc(T(l)) + "</button>").join("") + "</div>" +
-        '<div class="rc-nav"><button type="button" class="rc-arrow" data-nav="-1">' + IC.prev + '</button><div class="rc-label" aria-live="polite"><b></b><small></small></div><button type="button" class="rc-arrow" data-nav="1">' + IC.next + "</button></div>" +
+        [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"]].map(([k, l]) => '<button type="button" role="tab" data-tab="' + k + '">' + esc(T(l)) + "</button>").join("") + "</div>" +
+        '<div class="rc-nav"><button type="button" class="rc-arrow" data-nav="-1">' + IC.prev + '</button><button type="button" class="rc-label" data-a="pick" aria-expanded="false" aria-live="polite"><b></b><small></small></button><button type="button" class="rc-arrow" data-nav="1">' + IC.next + "</button></div>" +
+        '<div class="rc-picker" hidden></div>' +
+        '<button type="button" class="fx-btn primary block rc-play" data-a="play">' + IC.play + "<span></span></button>" +
         '<div class="rc-view"></div>' +
         '<div class="rc-actions"><button type="button" class="fx-btn" data-a="copy">' + IC.copy + "<span>" + esc(T("Copy")) + "</span></button>" +
-        (navigator.share ? '<button type="button" class="fx-btn" data-a="share">' + IC.share + "<span>" + esc(T("Share")) + "</span></button>" : "") + "</div>" +
+        '<button type="button" class="fx-btn" data-a="share">' + IC.img + "<span>" + esc(T("Share image")) + "</span></button></div>" +
         '<p class="fx-muted rc-foot">' + esc(T("Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on.")) + "</p></div>");
       body.append(root);
-      root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; draw(); });
+      root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.pick = false; draw(); });
       root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => move(+b.dataset.nav));
       root.querySelector('[data-a="copy"]').onclick = async () => { const ok = await copy(recapText()); toast(ok ? T("Recap copied") : T("Couldn't copy")); };
-      const sh = root.querySelector('[data-a="share"]');
-      if (sh) sh.onclick = async () => { try { await navigator.share({ title: T("Bibley recap"), text: recapText() }); } catch (e) { if (e && e.name !== "AbortError") { const ok = await copy(recapText()); toast(ok ? T("Recap copied") : T("Couldn't copy")); } } };
+      root.querySelector('[data-a="share"]').onclick = async () => {
+        const S = window.BibleyRecapStory;
+        if (S && S.shareImage) { S.shareImage(current()); return; }
+        try { await navigator.share({ title: T("Bibley recap"), text: recapText() }); } catch (e) { if (e && e.name !== "AbortError") { const ok = await copy(recapText()); toast(ok ? T("Recap copied") : T("Couldn't copy")); } }
+      };
+      root.querySelector('[data-a="play"]').onclick = () => { const S = window.BibleyRecapStory; if (S) S.play(current()); };
+      root.querySelector('[data-a="pick"]').onclick = () => { state.pick = !state.pick; state.pickYear = state.tab === "month" ? state.month.slice(0, 4) : state.year; drawPicker(); };
       wireSwipe(root.querySelector(".rc-view"));
       draw();
     });
@@ -304,7 +381,13 @@
   function period() {
     if (state.tab === "day") return [state.day, state.day];
     if (state.tab === "week") return [state.week, addDays(state.week, 6)];
+    if (state.tab === "year") return [state.year + "-01-01", state.year + "-12-31"];
     return [monthStart(state.month), monthEnd(state.month)];
+  }
+  // what the story and the share image need: the period, its label and its records
+  function current() {
+    const idx = idxCache || buildIndex(), [from, to] = period(), [main, sub] = labels();
+    return { tab: state.tab, from, to, label: main, sub, day: state.day, month: state.month, year: state.year };
   }
   function canMove(dir, idx) {
     const [from, to] = period(), today = dayStr();
@@ -317,10 +400,50 @@
     if (!canMove(dir, idx)) return;
     if (state.tab === "day") state.day = addDays(state.day, dir);
     else if (state.tab === "week") state.week = addDays(state.week, 7 * dir);
+    else if (state.tab === "year") state.year = String(+state.year + dir);
     else state.month = shiftMonth(state.month, dir);
+    state.pick = false;
     draw(dir);
   }
-  function showDay(day) { state.tab = "day"; state.day = day; state.week = weekOf(day); state.month = monthOf(day); draw(); }
+  function showDay(day) { state.tab = "day"; state.day = day; state.week = weekOf(day); state.month = monthOf(day); state.year = day.slice(0, 4); state.pick = false; draw(); }
+  function showMonth(m) { state.tab = "month"; state.month = m; state.year = m.slice(0, 4); state.pick = false; draw(); }
+  function showYear(y) { state.tab = "year"; state.year = String(y); state.pick = false; draw(); }
+
+  /* ---------- 8.6: the picker behind the period label ---------- */
+  function yearsWithData(idx) {
+    const cur = +dayStr().slice(0, 4), first = idx.first ? +idx.first.slice(0, 4) : cur, out = [];
+    for (let y = cur; y >= first; y--) { const a = aggregate(idx, y + "-01-01", y + "-12-31"); if (y === cur || a.any) out.push([y, a]); }
+    return out;
+  }
+  function drawPicker() {
+    if (!root) return;
+    const box = root.querySelector(".rc-picker"), lb = root.querySelector(".rc-label");
+    lb.setAttribute("aria-expanded", state.pick ? "true" : "false"); lb.classList.toggle("open", state.pick);
+    if (!state.pick) { box.hidden = true; box.innerHTML = ""; return; }
+    const idx = idxCache || buildIndex(), today = dayStr();
+    box.hidden = false;
+    if (state.tab === "day" || state.tab === "week") {
+      box.innerHTML = '<label class="rc-pk-h">' + esc(T("Pick a day")) + '<input type="date" class="rc-date" min="' + esc(idx.first || today) + '" max="' + today + '" value="' + esc(state.tab === "day" ? state.day : state.week) + '"></label>';
+      const inp = box.querySelector("input");
+      inp.onchange = () => { const v = inp.value; if (!isDay(v) || v > today) return; if (state.tab === "day") showDay(v); else { state.week = weekOf(v); state.day = v; state.pick = false; draw(); } };
+      return;
+    }
+    if (state.tab === "month") {
+      const y = +state.pickYear, cur = +today.slice(0, 4), first = idx.first ? +idx.first.slice(0, 4) : cur;
+      let html = '<div class="rc-pk-y"><button type="button" class="rc-arrow" data-py="-1"' + (y <= first ? " disabled" : "") + ' aria-label="' + esc(T("Previous year")) + '">' + IC.prev + "</button><b>" + y + '</b><button type="button" class="rc-arrow" data-py="1"' + (y >= cur ? " disabled" : "") + ' aria-label="' + esc(T("Next year")) + '">' + IC.next + '</button></div><div class="rc-pk-m">';
+      for (let m = 1; m <= 12; m++) {
+        const mo = y + "-" + pad(m), fut = monthStart(mo) > today, a = fut ? null : aggregate(idx, monthStart(mo), monthEnd(mo));
+        html += '<button type="button" data-mo="' + mo + '"' + (fut ? " disabled" : "") + ' class="' + (mo === state.month ? "on " : "") + (a && a.any ? "has" : "") + '"><span>' + esc(fmt(new Date(y, m - 1, 1), { month: "short" })) + "</span>" + (a && a.read.length ? "<small>" + a.read.length + "</small>" : a && a.any ? "<small>\u2713</small>" : "<small></small>") + "</button>";
+      }
+      box.innerHTML = html + "</div>";
+      box.querySelectorAll("[data-py]").forEach(b => b.onclick = () => { state.pickYear = String(y + (+b.dataset.py)); drawPicker(); });
+      box.querySelectorAll("[data-mo]").forEach(b => b.onclick = () => showMonth(b.dataset.mo));
+      return;
+    }
+    box.innerHTML = '<div class="rc-pk-h">' + esc(T("Pick a year")) + '</div><div class="rc-pk-yl">' + yearsWithData(idx).map(([y, a]) =>
+      '<button type="button" data-yr="' + y + '" class="' + (String(y) === state.year ? "on" : "") + '"><b>' + y + "</b><small>" + esc(a.any ? P(a.read.length, "{n} chapter", "{n} chapters") + " \u00b7 " + P(a.active, "{n} day", "{n} days") : T("Nothing recorded")) + "</small></button>").join("") + "</div>";
+    box.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => showYear(b.dataset.yr));
+  }
   function wireSwipe(el) {
     let sx = 0, sy = 0, st = 0, ok = false;
     el.addEventListener("touchstart", e => { if (e.touches.length !== 1) { ok = false; return; } const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = true; }, { passive: true });
@@ -348,6 +471,7 @@
       const main = state.week === cur ? T("This week") : state.week === addDays(cur, -7) ? T("Last week") : rangeLabel(state.week, end, false);
       return [main, rangeLabel(state.week, end, true) + (state.week === cur ? " \u00b7 " + T("so far") : "")];
     }
+    if (state.tab === "year") return [state.year, state.year === today.slice(0, 4) ? T("so far") : ""];
     const [y, m] = state.month.split("-").map(Number);
     return [fmt(new Date(y, m - 1, 1), { month: "long", year: "numeric" }), state.month === monthOf(today) ? T("so far") : ""];
   }
@@ -366,13 +490,17 @@
     root.querySelector(".rc-label small").textContent = sub;
     const pv = root.querySelector('[data-nav="-1"]'), nx = root.querySelector('[data-nav="1"]');
     pv.disabled = !canMove(-1, idx); nx.disabled = !canMove(1, idx);
-    const names = { day: ["Previous day", "Next day"], week: ["Previous week", "Next week"], month: ["Previous month", "Next month"] }[state.tab];
+    const names = { day: ["Previous day", "Next day"], week: ["Previous week", "Next week"], month: ["Previous month", "Next month"], year: ["Previous year", "Next year"] }[state.tab];
     pv.setAttribute("aria-label", T(names[0])); nx.setAttribute("aria-label", T(names[1]));
     const view = root.querySelector(".rc-view");
     view.innerHTML = "";
     const [from, to] = period();
     const a = aggregate(idx, from, to);
-    view.append(state.tab === "day" ? dayView(idx, a) : state.tab === "week" ? weekView(idx, a) : monthView(idx, a));
+    view.append(state.tab === "day" ? dayView(idx, a) : state.tab === "week" ? weekView(idx, a) : state.tab === "year" ? yearView(idx, a) : monthView(idx, a));
+    const pl = root.querySelector(".rc-play"); pl.hidden = !a.any || !window.BibleyRecapStory;
+    pl.querySelector("span").textContent = T("Play") + " \u00b7 " + (state.tab === "day" ? main : state.tab === "week" ? T("Week") : state.tab === "year" ? state.year : main);
+    root.querySelector('[data-a="share"]').hidden = !a.any;
+    drawPicker();
     view.classList.remove("rc-in-l", "rc-in-r");
     if (dir) { void view.offsetWidth; view.classList.add(dir > 0 ? "rc-in-r" : "rc-in-l"); }
     wireView(view);
@@ -380,6 +508,7 @@
   // taps inside a view: open a verse or chapter, or a day from the strip / calendar
   function wireView(view) {
     view.querySelectorAll("[data-day]").forEach(b => b.onclick = () => showDay(b.dataset.day));
+    view.querySelectorAll("[data-month]").forEach(b => b.onclick = () => showMonth(b.dataset.month));
     view.querySelectorAll("[data-b]").forEach(b => b.onclick = () => {
       const f = FX(), bi = +b.dataset.b, c = +b.dataset.c, v = b.dataset.v ? +b.dataset.v : null;
       if (!BOOKS[bi]) return;
@@ -543,6 +672,38 @@
       p ? T(kind === "week" ? "Last week: {s}" : "Last month: {s}", { s: T("{a} of {b}", { a: p.active, b: p.total }) }) : "") + r2 + "</div>";
   }
 
+  // 8.6: what else the period held (only lines with records)
+  function extrasSec(a) {
+    const L = [];
+    if (a.fo || a.fs >= 60) L.push([IC.book, T("Church Fathers & Summa"), [a.fo ? P(a.fo, "{n} section read", "{n} sections read") : "", a.fs >= 60 ? dur(a.fs) : ""].filter(Boolean).join(" \u00b7 ")]);
+    if (a.wr) L.push([IC.note, P(a.wr, "{n} writing posted", "{n} writings posted"), ""]);
+    if (a.im) L.push([IC.img, P(a.im, "{n} verse image made", "{n} verse images made"), ""]);
+    a.pf.forEach(t => { const id = t.split("@")[0]; L.push([IC.plan, T("Plan finished"), PLAN_NAMES[id] || id]); });
+    if (!L.length) return "";
+    return '<div class="rj-sec"><h4 class="rj-h">' + esc(T("Also")) + '</h4><div class="rc-extras">' + L.map(([ic, t, s2]) => '<div class="rc-ex">' + ic + "<span><b>" + esc(t) + "</b>" + (s2 ? "<small>" + esc(s2) + "</small>" : "") + "</span></div>").join("") + "</div></div>";
+  }
+
+  /* ---------- Year (8.6) ---------- */
+  function yearView(idx, a) {
+    const el = h('<div class="rc-year rj"></div>');
+    const months = [];
+    for (let m = 1; m <= 12; m++) { const mo = state.year + "-" + pad(m); months.push([mo, a.months[mo] || 0, monthStart(mo) > dayStr()]); }
+    const hi = Math.max(1, ...months.map(x => x[1]));
+    const actByMonth = {}; a.list.forEach(d => { if (d.active) { const mo = d.day.slice(0, 7); actByMonth[mo] = (actByMonth[mo] || 0) + 1; } });
+    const bars = '<div class="fx-card rc-card"><div class="rd-h"><span class="fx-eyebrow">' + esc(T("Month by month")) + '</span></div><div class="rc-ybars">' + months.map(([mo, n, fut]) => {
+      const [y, m] = mo.split("-").map(Number), nm = fmt(new Date(y, m - 1, 1), { month: "narrow" }), act = actByMonth[mo] || 0;
+      return '<button type="button" class="rc-yb' + (fut ? " fut" : "") + (act ? " on" : "") + '"' + (fut ? " disabled" : ' data-month="' + mo + '"') + ' aria-label="' + esc(fmt(new Date(y, m - 1, 1), { month: "long" }) + ": " + P(n, "{n} chapter", "{n} chapters") + ", " + P(act, "{n} day", "{n} days")) + '">' +
+        "<small>" + (n || "") + '</small><span class="rc-ybt"><i style="height:' + (n ? Math.max(8, Math.round(n / hi * 100)) : act ? 4 : 0) + '%"></i></span><em>' + esc(nm) + "</em></button>";
+    }).join("") + "</div></div>";
+    if (!a.any) { el.innerHTML = bars + empty("Nothing recorded this year"); return el; }
+    const prev = aggregate(idx, (+state.year - 1) + "-01-01", (+state.year - 1) + "-12-31"), p = prev.any ? prev : null;
+    const rings = '<div class="rd-rings two">' + ring(a.total ? a.active / a.total * 100 : 0, esc(a.active) + "<small>/" + esc(a.total) + "</small>", T("Active days"), p ? T("{a} of {b}", { a: p.active, b: p.total }) + " \u00b7 " + (+state.year - 1) : "") +
+      ring(a.verses != null ? a.verses / TOTAL_VERSES * 100 : 0, a.verses != null ? esc(pctStr(a.verses / TOTAL_VERSES * 100)) + "<small>%</small>" : "\u2013", T("Verses read"), a.verses != null ? Number(a.verses).toLocaleString(locale()) : "") + "</div>";
+    el.innerHTML = headline(a, false) + lede(idx, a, false) + periodTiles(a, p) + '<div class="fx-card rc-card rb-glance">' + rings + "</div>" + bars + booksTable(a, 5) + keptVerses(a, 6) + studySec(a) + extrasSec(a);
+    return el;
+  }
+  const pctStr = v => v >= 10 || v === 0 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : v > 0 ? v.toFixed(2) : "0";
+
   /* ---------- Day ---------- */
   function dayView(idx, a) {
     const el = h('<div class="rc-day rj"></div>');
@@ -568,7 +729,7 @@
       return '<li class="on"><span class="rj-date"><b>' + esc(clock(x.t)) + '</b></span><span class="rj-pin"></span><div class="rj-body"><p class="rj-meta">' + esc(T(x.l)) + " \u00b7 " + refLink(x) + "</p>" +
         (q ? '<p class="rj-q' + (x.color ? " hl-" + esc(String(x.color).replace(/[^a-z]/g, "")) : "") + '">\u201c' + esc(q) + "\u201d</p>" : "") + (body ? '<p class="rj-note">' + esc(body) + "</p>" : "") + "</div></li>";
     }).join("") + "</ol></div>";
-    html += studySec(a);
+    html += studySec(a) + extrasSec(a);
     el.innerHTML = html;
     return el;
   }
@@ -588,7 +749,7 @@
     const prev = aggregate(idx, addDays(state.week, -7), addDays(state.week, -1)), p = prev.any ? prev : null;
     el.innerHTML = headline(a, false) + lede(idx, a, false) + periodTiles(a, p) +
       '<div class="fx-card rc-card rb-glance">' + periodRings(idx, a, p, "week") + '<div class="rb-wk">' + weekSquares(a) + "</div></div>" +
-      timeline(a) + booksTable(a, 3) + keptVerses(a, 4) + studySec(a) + rhythm(idx, a);
+      timeline(a) + booksTable(a, 3) + keptVerses(a, 4) + studySec(a) + extrasSec(a) + rhythm(idx, a);
     return el;
   }
 
@@ -610,7 +771,7 @@
       (w.any ? '<p class="rj-read">' + esc(P(w.read.length, "{n} chapter", "{n} chapters")) + '<span class="rj-of"> \u00b7 ' + esc(T("{a} of {b}", { a: w.active, b: w.total }) + " " + T("Active days").toLowerCase()) + "</span></p>" +
         (w.top.length ? '<p class="rj-meta">' + esc(w.top.slice(0, 3).map(([b, n]) => bookName(b) + " " + n).join(" \u00b7 ")) + "</p>" : "") : '<p class="rj-none">' + esc(T("Nothing recorded")) + "</p>") + "</div></li>").join("") + "</ol></div>";
     el.innerHTML = headline(a, false) + lede(idx, a, false) + periodTiles(a, p) + '<div class="fx-card rc-card rb-glance">' + periodRings(idx, a, p, "month") + "</div>" +
-      cal + wk + booksTable(a, 5) + keptVerses(a, 6) + studySec(a);
+      cal + wk + booksTable(a, 5) + keptVerses(a, 6) + studySec(a) + extrasSec(a);
     return el;
   }
   // the month as heat squares under weekday letters, with the chapter count in each
@@ -628,9 +789,9 @@
     const idx = idxCache || buildIndex(), [from, to] = period(), a = aggregate(idx, from, to), [main, sub] = labels();
     const L = [];
     const title = state.tab === "day" ? (state.day === dayStr() || state.day === addDays(dayStr(), -1) ? sub : fmt(toDate(state.day), { weekday: "long", month: "long", day: "numeric", year: "numeric" })) :
-      state.tab === "week" ? T("Week of {s}", { s: rangeLabel(from, to, true) }) : main;
+      state.tab === "week" ? T("Week of {s}", { s: rangeLabel(from, to, true) }) : main;   // month and year: the label
     L.push(T("Bibley recap") + " \u00b7 " + title + (state.tab !== "day" && to >= dayStr() ? " (" + T("so far") + ")" : ""));
-    if (!a.any) { L.push(state.tab === "day" ? T("Nothing recorded for this day") : state.tab === "week" ? T("Nothing recorded this week") : T("Nothing recorded this month")); return L.join("\n"); }
+    if (!a.any) { L.push(state.tab === "day" ? T("Nothing recorded for this day") : state.tab === "week" ? T("Nothing recorded this week") : state.tab === "year" ? T("Nothing recorded this year") : T("Nothing recorded this month")); return L.join("\n"); }
     L.push("");
     const nums = [P(a.read.length, "{n} chapter", "{n} chapters") + " " + T("Read").toLowerCase()];
     if (state.tab !== "day") nums.push(T("{a} of {b}", { a: a.active, b: a.total }) + " " + T("Active days").toLowerCase());
@@ -641,7 +802,12 @@
     if (state.tab !== "day" && a.best) L.push(T("Best streak") + ": " + P(a.best, "{n} day", "{n} days"));
     if (state.tab !== "day" && a.top.length) L.push(T("Most read") + ": " + a.top.slice(0, state.tab === "week" ? 3 : 5).map(([b, n]) => bookName(b) + " (" + n + ")").join(", "));
     if (a.finished.length) L.push(T("Finished") + ": " + a.finished.map(bookName).join(", "));
-    const bits = studyCounts(a); if (bits.length) L.push(bits.join(" \u00b7 "));
+    const bits = studyCounts(a);
+    if (a.wr) bits.push(P(a.wr, "{n} writing posted", "{n} writings posted"));
+    if (a.im) bits.push(P(a.im, "{n} verse image made", "{n} verse images made"));
+    if (a.fo) bits.push(T("Church Fathers & Summa") + ": " + P(a.fo, "{n} section read", "{n} sections read"));
+    if (a.pf.length) bits.push(T("Plan finished") + ": " + a.pf.map(t => PLAN_NAMES[t.split("@")[0]] || t).join(", "));
+    if (bits.length) L.push(bits.join(" \u00b7 "));
     if (state.tab === "week") L.push("", a.list.map(d => fmt(toDate(d.day), { weekday: "short" }) + " " + (d.future ? "\u00b7" : d.n ? String(d.n) : d.active ? "\u2713" : "\u2013")).join("  "));
     return L.join("\n");
   }
@@ -660,9 +826,11 @@
   }
 
   window.BibleyRecap = {
-    open, icon: IC.recap, renderToday, importLog, setWeekStart,
+    open, icon: IC.recap, renderToday, importLog, setWeekStart, defaultPeriod: () => defaultPeriod(), close: () => { const f = FX(); if (isOpen() && f && f.ui) f.ui.closeSheet(); }, isOpen,
+    // 8.6: the data layer the story (bibley-recap-story.js) reads
+    data: { buildIndex, aggregate, summarize, currentStreak, isActive, dayStr, addDays, toDate, monthOf, monthStart, monthEnd, shiftMonth, weekOf, bookName, refOf, parseCh, dur, durShort, fmt, T, P, isEs, esc, quoteOf: x => quoteOf(x), notePlanDone, PLAN_NAMES, TOTAL_VERSES, IC },
     weekStart: () => prefs().ws, weekStartResolved: weekStartDay,
     keys: { log: K.LOG, pref: K.PREF, device: K.DEV },
-    _test: { buildIndex, aggregate, recapText, flush, tick, state: () => Object.assign({}, state), weekOf, poke, devId: () => devId, summarize }
+    _test: { buildIndex, aggregate, recapText, flush, tick, state: () => Object.assign({}, state), weekOf, poke, devId: () => devId, summarize, notePlanDone, current: () => current() }
   };
 })();
