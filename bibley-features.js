@@ -595,8 +595,6 @@
       // v7.4: this week at a glance + the way into the recap (bibley-recap.js)
       if (window.BibleyRecap) window.BibleyRecap.renderToday(pc.querySelector(".rc-slot")); else pc.querySelector(".rc-slot").remove();
       if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();   // 8.5 Reading progress
-      // 8.6: the Recap card (Today so far / Yesterday, last month, your year; bibley-recap-story.js fills it)
-      const rcs = h(`<div class="rcs-today" hidden></div>`); body.append(rcs); if (window.BibleyRecapStory) window.BibleyRecapStory.renderToday(rcs);
       const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
       const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
       body.append(links);
