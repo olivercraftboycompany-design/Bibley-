@@ -10,7 +10,9 @@
    "bibley_fathers_v1" {fathers, summa} (hidden when both are off) and the "bibley:fathers-prefs" event; like the other tabs it is
    remembered while the app is open (Fathers stays selected when the drawer is reopened).
    Verse search moved to its own Search screen (the original search box and results are moved
-   there with their handlers). No storage keys are added or changed here. */
+   there with their handlers). No storage keys are added or changed here.
+   8.5 (2026-12-02): Reading progress (bibley-progress.js): a row at the top of the Old / New lists, read and part-read chapters
+   marked in the chapter grid with a "Mark read" link, More > Reading progress and More > Mark what I've read. All follow its Settings switch. */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -52,7 +54,7 @@
     const bm = $("bookmarkBtn"), cmp = $("compareBtn"), fs = $("fullscreenBtn");
     const marked = bm && bm.classList.contains("active"), comparing = cmp && cmp.classList.contains("active"), full = fs && fs.classList.contains("active");
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
-      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat([["set", IC.gear, "Settings"]]);
+      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat([["set", IC.gear, "Settings"]]);
   }
   function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); } }
   function outside(e) { if (menu && !menu.contains(e.target) && e.target !== moreBtn && !moreBtn.contains(e.target)) closeMenu(); }
@@ -71,6 +73,8 @@
       if (k === "tts") { const x = document.querySelector('.tts-btn[data-pane="a"]'); if (x) x.click(); }
       if (k === "today") FX.open.today();
       if (k === "recap" && window.BibleyRecap) window.BibleyRecap.open();
+      if (k === "pg" && window.BibleyProgress) window.BibleyProgress.open();
+      if (k === "pgmark" && window.BibleyProgress) window.BibleyProgress.openMark();
       if (k === "cfa" && window.BibleyFathers) window.BibleyFathers.open();
       if (k === "comm" && window.BibleyStudyTools) window.BibleyStudyTools.openChapterCommentary();
       if (k === "set") FX.open.settings();
@@ -138,6 +142,7 @@
     nav.classList.toggle("searching", !!q);
     if (!q && tab === "cf") { window.BibleyFathers.drawer(list); return; }
     const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
+    const PGr = !q && window.BibleyProgress ? window.BibleyProgress.drawerRow() : "";   // 8.5 Reading progress row
     let html = "", last = "";
     BOOKS.forEach((b, i) => {
       if (q) { if (!(b[1].toLowerCase().includes(q) || b[0].toLowerCase().includes(q))) return; }
@@ -149,18 +154,23 @@
     const VF = window.BibleyVerseFind, qt = (bs && bs.value || "").replace(/\s+/g, " ").trim();
     const ai = VF && qt.length >= 3 && (!html || qt.split(" ").length >= 3) ? '<button type="button" class="bvf-entry" data-a="aifind">' + (VF.icon || "") + "<span>Find verses about \u201c" + esc(qt) + "\u201d with AI</span></button>" : "";
     if (!html) html = ai + '<div class="bn-empty">No book matches \u201c' + esc(bs.value) + '\u201d.<button type="button" class="fx-btn small" data-a="vs">' + IC.search + "Search verse text instead</button></div>";
-    else html += ai;
+    else html = PGr + html + ai;
     list.innerHTML = html;
+    const pgb = list.querySelector('[data-a="bpg"]'); if (pgb) pgb.onclick = () => { try { C.closeDrawer(); } catch {} setTimeout(() => window.BibleyProgress.open(), 120); };
     const afb = list.querySelector('[data-a="aifind"]'); if (afb) afb.onclick = () => VF.open(qt, { from: "books" });
     list.querySelectorAll("[data-b]").forEach(b => b.onclick = () => showChapters(+b.dataset.b));
     const vsb = list.querySelector('[data-a="vs"]'); if (vsb) vsb.onclick = () => { const t = bs.value; openSearch(); if (ss) { ss.value = t; ss.dispatchEvent(new Event("input", { bubbles: true })); } };
   }
   function showChapters(b) {
     const book = BOOKS[b]; const cur = C.panes.a; const bm = new Set(marks().filter(m => m.bookIdx === b).map(m => m.chapter));
-    let g = ""; for (let c = 1; c <= book[2]; c++) g += '<button type="button" class="bn-ch' + (cur.bookIdx === b && cur.chapter === c ? " on" : "") + (bm.has(c) ? " bm" : "") + '" data-c="' + c + '">' + c + "</button>";
+    const P = window.BibleyProgress, pm = P ? P.bookMarks(b) : null;   // 8.5: read / part-read chapters
+    let g = ""; for (let c = 1; c <= book[2]; c++) g += '<button type="button" class="bn-ch' + (cur.bookIdx === b && cur.chapter === c ? " on" : "") + (bm.has(c) ? " bm" : "") + (pm && pm[c - 1] === 2 ? " bpg-rd" : pm && pm[c - 1] === 1 ? " bpg-pt" : "") + '" data-c="' + c + '">' + c + "</button>";
+    const nRead = pm ? pm.filter(x => x === 2).length : 0;
+    if (pm) g += '</div><div class="bn-ch-prog"><span>' + (nRead ? nRead + " of " + book[2] + " read" : "None marked read yet") + '</span><button type="button" class="fx-btn small" data-a="bpg">Mark read</button>';
     chap.innerHTML = '<div class="bn-ch-h"><button type="button" class="bn-hb bn-cback" aria-label="Back to books">' + IC.back + '</button><div><b>' + esc(bname(book)) + "</b><small>" + book[2] + (book[2] === 1 ? " chapter" : " chapters") + (book[4] ? " \u00b7 " + esc(book[4]) : "") + '</small></div></div><div class="bn-grid">' + g + "</div>";
     chap.hidden = false; drawer.classList.add("bn-in-chap");
     chap.querySelector(".bn-cback").onclick = backToBooks;
+    const pgb = chap.querySelector('[data-a="bpg"]'); if (pgb) pgb.onclick = () => { try { C.closeDrawer(); } catch {} setTimeout(() => window.BibleyProgress.open({ book: b }), 120); };
     chap.querySelectorAll("[data-c]").forEach(x => x.onclick = () => { const c = +x.dataset.c; C.goTo(b, c); setTimeout(backToBooks, 300); });
     if (book[2] === 1) { /* one chapter: still let them confirm, it's one tap */ }
   }

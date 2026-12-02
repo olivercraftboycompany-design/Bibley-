@@ -427,9 +427,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.4.1";
+  const APP_VERSION = "8.5";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.5", date: "December 2026", items: [
+      ["See how much of the Bible you've read", "Open Reading progress from the top of the Books list, More, or the card on Today. It shows the percent of the Bible you've read (counted by verses), chapters out of 1,189, the Old and New Testament, and every book."],
+      ["Mark what you read outside Bibley", "Open More > Mark what I've read (also on the Reading progress screen) to add books, chapters or verses you read elsewhere. Tap the circle next to a book to mark the whole book, or tap a book and tap each chapter you've read. Hold a chapter, or switch to Verses, to tick single verses; that chapter shows as part read."],
+      ["Counts what you already did", "Chapters you marked read, finished plan days and group days you marked done all count. Turn it off or reset it in Settings > Study & notes."]
+    ] },
     { v: "8.4.1", date: "November 2026", items: [
       ["Share a link to your writing", "Open one of your writings (or one you can edit) and tap the link button at the top, or More > Share link. Bibley makes a link you can copy or send with your phone's share sheet. You'll also find Share link right after you Post from the Study Notebook."],
       ["Anyone can read it", "People who open the link see a clean page with the title, author, date and your writing, even without Bibley or an account. They can't edit it or see the comments. Each time you save, the link shows your latest version."],

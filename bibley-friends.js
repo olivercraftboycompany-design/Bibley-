@@ -404,6 +404,8 @@
     const pane = el.querySelector(".bfr-pane");
     if (!g) { pane.innerHTML = G.err ? errHtml(G.err, "group") : '<div class="bfr-load">Loading\u2026</div>'; const r = pane.querySelector("[data-retry]"); if (r) r.onclick = () => { G.err = null; loadGroup(); }; return; }
     el.querySelector('[data-a="gmenu"]') && (el.querySelector('[data-a="gmenu"]').onclick = groupMenu);
+    // 8.5: days you marked done count toward Reading progress (bibley-progress.js keeps them on this device)
+    if (g.my_status === "joined" && window.BibleyProgress && Array.isArray(g.plan)) { try { const dn = new Set(g.my_done || []); const DD = G.dayData; if (DD && DD.day) { if (DD.i_done) dn.add(DD.day); else dn.delete(DD.day); } g.my_done = [...dn].sort((a, b) => a - b); window.BibleyProgress.syncGroup(g.id, g.plan, g.my_done); } catch {} }
     if (g.my_status !== "joined") {
       pane.innerHTML = '<div class="bfr-state">' + I.group + "<b>You\u2019re invited to " + esc(g.name) + "</b><span>" + esc(nameOf(g.owner)) + " started this group: " + g.days + " days of reading.</span>" +
         '<div class="bfr-acts"><button type="button" class="fx-btn primary" data-join="' + esc(g.id) + '">Join</button><button type="button" class="fx-btn" data-gdecline="' + esc(g.id) + '">Decline</button></div></div>';

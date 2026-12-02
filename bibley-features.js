@@ -2,6 +2,8 @@
    Highlights + notes + verse bookmarks (tap a verse), My Bible (search, jump, backup),
    reading plans with a streak, Verse of the Day, share-as-image, reader comfort settings,
    swipe to change chapter, continue reading, chapter-done check.
+   8.5: the chapter-done check also reads Reading progress (bibley-progress.js): a chapter ticked there shows as read, un-marking
+   it here clears it there too, and a chapter with some verses ticked says so; Today and Reading plans show the progress card.
    Everything is stored on the device (localStorage). No notifications. */
 (() => {
   "use strict";
@@ -83,7 +85,8 @@
     return { n, today: set.has(today) };
   }
   const readMap = () => load(K.READ, {});
-  const isRead = (b, c) => !!readMap()[chKey(b, c)];
+  const PG = () => window.BibleyProgress || null;   // 8.5 Reading progress
+  const isRead = (b, c) => { if (readMap()[chKey(b, c)]) return true; const P = PG(); if (!P) return false; try { const x = P.chapter(b, c); return !!(x && x.full); } catch { return false; } };
 
   /* ================= reading plans ================= */
   const range = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= BOOKS[b][2]; c++) out.push([b, c]); return out; };
@@ -511,7 +514,8 @@
   }
   function plansSheet() {
     openSheet("plans", "Reading plans", body => {
-      const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div></div>`); body.append(sc);
+      const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div><div class="pg-slot"></div></div>`); body.append(sc);
+      if (PG()) PG().renderCard(sc.querySelector(".pg-slot")); else sc.querySelector(".pg-slot").remove();
       if (window.BibleyRecap) window.BibleyRecap.renderToday(sc.querySelector(".rc-slot")); else sc.querySelector(".rc-slot").remove();
       const st = planState();
       if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
@@ -586,10 +590,11 @@
       // v5.8: Time with God quick toggle (bibley-device.js).
       const tw = h(`<div class="dv-today-slot"></div>`); body.append(tw); if (window.BibleyDevice) window.BibleyDevice.renderToday(tw);
       const st = planState();
-      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div style="height:12px"></div>${todayPlanHtml(st)}` : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div></div>`);
+      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div style="height:12px"></div>${todayPlanHtml(st)}` : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
       body.append(pc); wirePlanCard(pc);
       // v7.4: this week at a glance + the way into the recap (bibley-recap.js)
       if (window.BibleyRecap) window.BibleyRecap.renderToday(pc.querySelector(".rc-slot")); else pc.querySelector(".rc-slot").remove();
+      if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();   // 8.5 Reading progress
       const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
       const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
       body.append(links);
@@ -711,7 +716,8 @@
     const inPlan = st && !(st.finished && st.p.done[st.idx]) && st.today.some(([b, c]) => b === info.bookIdx && c === info.chapter);
     const btn = box.querySelector('[data-a="read"]');
     btn.classList.toggle("is-read", read); btn.innerHTML = read ? "✓ Chapter read" : "✓ Mark chapter read";
-    box.querySelector(".hint").textContent = inPlan ? (read ? "Counted toward today's plan reading" : "This chapter is part of today's plan") : (read ? "Tap again to un-mark" : "Counts toward your reading streak");
+    let part = null; if (!read && PG()) { try { const x = PG().chapter(info.bookIdx, info.chapter); if (x && x.part) part = x; } catch {} }
+    box.querySelector(".hint").textContent = inPlan ? (read ? "Counted toward today's plan reading" : "This chapter is part of today's plan") : (read ? "Tap again to un-mark" : part ? part.n + " of " + part.of + " verses marked read" : "Counts toward your reading streak");
   }
   function addDone(info) {
     const inner = document.querySelector('.pane[data-pane="a"] .reader-inner .fade-in'); if (!inner || inner.querySelector(".fx-done")) return;
@@ -720,7 +726,7 @@
     inner.appendChild(box);
     box.querySelector('[data-a="read"]').onclick = () => {
       const rm = readMap(), k = chKey(info.bookIdx, info.chapter);
-      if (rm[k]) { delete rm[k]; save(K.READ, rm); refreshDoneButton(); return; }
+      if (isRead(info.bookIdx, info.chapter)) { if (rm[k]) { delete rm[k]; save(K.READ, rm); } if (PG()) PG().setChapter(info.bookIdx, info.chapter, false); refreshDoneButton(); return; }
       rm[k] = dayStr(); save(K.READ, rm);
       const counted = onChapterRead(info.bookIdx, info.chapter);
       const s = streak().n; if (!document.querySelector(".pwa-toast.show")) toast(counted ? `Read ✓ · counted for today's plan · ${s}-day streak` : `Chapter read ✓ · ${s}-day streak`);
@@ -729,6 +735,7 @@
     const nx = box.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => C.goNext("a");
     refreshDoneButton();
   }
+  window.addEventListener("bibley:progress", () => { try { refreshDoneButton(); } catch {} });   // 8.5
   let swipeDir = { a: null, b: null };
   function onChapter(k, info) {
     // the selection belongs to one chapter: a different chapter (or version) clears it, a re-render keeps it

@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.4.1";
+  const APP_VER = "1.9", WEB_VER = "8.5";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -404,6 +404,9 @@
     ["Fathers on this verse", "fathers on this verse church fathers aquinas summa catena aurea golden chain quotes citations what the fathers said patristic", "reading", "stfathers"],
     ["Red letters", "red letters red letter words of jesus christ red text", "reading", "stred"],
     ["Commentaries", "commentaries commentary matthew henry concise jamieson fausset brown jfb notes explanation", "reading", "stcomm"],
+    ["Reading progress", "reading progress percent percentage bible read chapters read verses read books read mark read tick off check off ot nt old new testament how much have i read", "study", "pgon"],
+    ["Mark what I've read", "mark what i've read read outside the app elsewhere add books chapters verses i read already paper bible church", "study", "pgon"],
+    ["Reset reading progress", "reset reading progress clear chapters read marks start over", "study", "pgreset"],
     ["Recap", "recap daily weekly monthly summary stats statistics history progress time streak week month review", "study", "recap"], ["Recap week starts on", "week start sunday monday recap calendar", "study", "recapweek"],
     ["Maps & timelines", "maps map bible lands places routes exodus abraham paul journeys missionary rome jesus ministry galilee timelines timeline kings judges prophets patriarchs early church places in this chapter hide show turn off", "explore", "bxmaps"],
     ["Verse images", "verse image picture wallpaper share background canvas png make image turn off hide", "explore", "bximages"],
@@ -647,15 +650,24 @@
         row({ ic: IC.flame, t: "Reading plans", s: (FX.plan() ? FX.plan().name + " \u00b7 day " + FX.plan().day : "Pick a plan"), act: "plans", anchor: "plans" }) +
         (window.BibleyRecap ? row({ ic: window.BibleyRecap.icon, t: "Recap", s: "Your day, week and month in Bibley", act: "recap", anchor: "recap" }) : "") +
         row({ ic: IC.study, t: "Memory verses", s: "Practise the verses you're memorizing", act: "mem", anchor: "mem" })) +
+      // 8.5: Reading progress (bibley-progress.js owns "bibley_progress_prefs_v1" {on}, default on; the marks are "bibley_progress_v1")
+      (() => { const P = window.BibleyProgress, on = P ? P.visible() : (load("bibley_progress_prefs_v1", {}) || {}).on !== false, ic = P ? P.icon : IC.book;
+        return group("Reading progress", swRow("pgOn", "Reading progress", "How much of the Bible you've read. Tick off books, chapters and verses", on, "pgon", ic) +
+          (on && P ? row({ ic, t: "Open reading progress", s: (() => { try { const st = P.stats(); return (st.pct >= 10 || st.pct === 0 ? Math.floor(st.pct) : st.pct) + "% read \u00b7 also in Books and More"; } catch { return "Also in Books and More"; } })(), act: "pgopen" }) + row({ ic: P.markIcon, t: P.MARK_T, s: P.MARK_S, act: "pgmark" }) : "") +
+          row({ ic: IC.trash || IC.book, t: "Reset reading progress", s: "Clear every chapter and verse marked read", act: "pgreset", anchor: "pgreset" }), "pgsec"); })() +
       // 8.4: Writing helper + Proverb maker switches (bibley-writehelp.js owns "bibley_write_v1" {helper, proverb}, both on by default)
       (() => { const W = window.BibleyWriteHelp, p = W ? W.prefs() : Object.assign({ helper: true, proverb: true }, load("bibley_write_v1", {}) || {}), I = W ? W.icons : {};
         return group("Writing", swRow("whHelper", "Writing helper", "Get feedback on a note or writing: strengths, what's unclear, suggestions and Scripture that supports or challenges it", p.helper !== false, "whhelper", I.feedback || IC.notes) +
           swRow("whProverb", "Proverb maker", "Turn a notebook paragraph into a short Proverbs-style saying drawn from related verses (AI-written, not Scripture)", p.proverb !== false, "whproverb", I.proverb || IC.book), "writing"); })() +
       (window.BibleyRecap ? field("Recap week starts on", seg("recapWeek", window.BibleyRecap.weekStart(), [["auto", "Automatic"], ["0", "Sunday"], ["1", "Monday"]]), "recapweek") +
         '<p class="bs-note">Automatic follows your device\u2019s region (' + (window.BibleyRecap.weekStartResolved() === 0 ? "Sunday" : "Monday") + ").</p>" : "");
-    wire(el, { sw: (k, on) => { const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
+    wire(el, { sw: (k, on) => { if (k === "pgOn") { if (window.BibleyProgress) window.BibleyProgress.setPrefs({ on }); else save("bibley_progress_prefs_v1", { on }); toast(on ? "Reading progress is on" : "Reading progress is off"); rerender(); return; } const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
       seg: (k, v) => { if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
-      act: a => { close(() => {
+      act: a => {
+        if (a === "pgreset") { if (!confirm("Reset reading progress? Every chapter and verse marked read is cleared, including chapters marked in the reader. Your streak and reading plan stay.")) return; if (window.BibleyProgress) window.BibleyProgress.reset(); else { try { localStorage.removeItem("bibley_progress_v1"); localStorage.removeItem("bibley_read_v1"); } catch {} } toast("Reading progress reset"); rerender(); return; }
+        close(() => {
+        if (a === "pgopen" && window.BibleyProgress) window.BibleyProgress.open();
+        if (a === "pgmark" && window.BibleyProgress) window.BibleyProgress.openMark();
         if (a === "nb") { const b = document.querySelector('.fx-dock [data-a="notes"]'); if (b) b.click(); }
         if (a === "mb") FX.open.myBible(); if (a === "plans") FX.open.plans();
         if (a === "recap" && window.BibleyRecap) window.BibleyRecap.open();
