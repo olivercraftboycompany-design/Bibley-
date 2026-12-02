@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.6.1";
+  const APP_VER = "1.9", WEB_VER = "8.7";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -781,6 +781,7 @@
       return '<div class="ai-model' + (on ? " on" : "") + '" data-model="' + m.id + '" data-anchor="aimodel' + (i + 1) + '"><div class="ai-mh"><span class="ai-mname">Model ' + (i + 1) + ": " + esc(m.name) + '</span><em class="ai-fam ' + m.family.toLowerCase() + '">' + esc(m.family) + "</em>" + (on ? '<span class="ai-use">In use</span>' : "") + "</div>" +
         '<div class="ai-msub">' + esc(m.model) + " \u00b7 " + esc(m.params) + " parameters \u00b7 " + esc(m.tag) + " \u00b7 " + esc(m.size) + "</div>" +
         '<p class="ai-mdesc">' + esc(m.desc) + ' Full King James verse lookup and teachings built in.</p><div class="ai-mid">WebGPU: ' + (m.webgpu && m.webgpu.length ? "<code>" + m.webgpu.map(esc).join("</code> / <code>") + "</code>" : "none (CPU only)") + "<br>CPU: " + (m.cpu ? "<code>" + esc(m.cpu) + "</code> (" + esc(m.dtype) + ")" : "none (WebGPU only)") + '</div><div class="ai-mav bs-note" style="margin:4px 0 0"></div>' +
+        (m.v3 && window.BibleyV3 ? '<div class="ai-v3"><button type="button" class="bs-row bs-pick' + (window.BibleyV3.prefs().lite ? " on" : "") + '" data-act="v3lite"><span class="bs-t">Lite mode<small>Look-ups only: no language model download. Verses, word meanings, Hebrew and Greek still work</small></span><span class="bs-check">' + (window.BibleyV3.prefs().lite ? "\u2713" : "") + '</span></button><div class="ai-v3d"><span class="ai-v3s">Word brain: checking\u2026</span><button type="button" class="fx-btn small" data-act="v3data">Download for offline</button></div><p class="bs-note">Sources: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA), Webster\u2019s 1913 dictionary (public domain), Hebrew Bible: Open Scriptures Hebrew Bible / Westminster Leningrad Codex (CC BY 4.0), Greek NT: Robinson\u2013Pierpont Byzantine Textform 2018 (public domain), KJV with Strong\u2019s numbers (public domain).</p></div>' : "") +
         '<div class="ai-mst">Checking\u2026</div><div class="ai-prog" hidden><i></i></div><div class="ai-btns">' +
         (on ? "" : '<button type="button" class="fx-btn small primary" data-act="use-' + m.id + '">Use this model</button>') +
         '<button type="button" class="fx-btn small' + (on ? " primary" : "") + '" data-act="dl-' + m.id + '">Download &amp; Load</button><button type="button" class="fx-btn small" data-act="test-' + m.id + '">Test</button><button type="button" class="fx-btn small" data-act="clear-' + m.id + '">Clear</button></div></div>'; };
@@ -805,15 +806,18 @@
     if (local) {
       paint(s0);
       const un = L.on(s => { if (!el.isConnected) { un(); return; } paint(s); });
-      L.detectCapabilities().then(k => { if (capEl && el.isConnected) capEl.textContent = k.label + (k.mobile ? " \u00b7 phone" : "") + (k.webgpu && !k.f16 ? " \u00b7 Model 2 runs on CPU here (no shader-f16)" : "") + (!k.webgpu ? " \u00b7 WebGPU-only models (Bibley 2.3, 2.6) can't run here" : ""); });
+      L.detectCapabilities().then(k => { if (capEl && el.isConnected) capEl.textContent = k.label + (k.mobile ? " \u00b7 phone" : "") + (k.webgpu && !k.f16 ? " \u00b7 Bibley 2.2 runs on CPU here (no shader-f16)" : "") + (!k.webgpu ? " \u00b7 WebGPU-only models (Bibley 2.3, 2.6) can't run here" : ""); });
       // v7.6: per-model line: where it runs on this device, or why it can't (WebGPU-only / CPU-only builds fall back or show unavailable)
       if (L.availability) el.querySelectorAll(".ai-model").forEach(box => { const av = box.querySelector(".ai-mav"); L.availability(box.dataset.model).then(a => { if (av && el.isConnected) { av.textContent = (a.ok ? "\u2713 " : "\u26a0 ") + a.note; box.classList.toggle("ai-unavail", !a.ok); } }).catch(() => {}); });
     }
+    const v3s = el.querySelector(".ai-v3s"); if (v3s && window.BibleyV3) window.BibleyV3.cachedCount().then(n => { if (el.isConnected) v3s.textContent = "Word brain: " + (n >= window.BibleyV3.files.length ? "\u2713 saved for offline" : n ? n + " of " + window.BibleyV3.files.length + " files saved" : "loads as you ask (about " + window.BibleyV3.sizeMB + " MB in all)"); });
     const nm = id => (L.modelInfo(id) || {}).name || "the model";
     wire(el, {
       seg: (k, v) => { if (k === "mode") { L.setConfig({ mode: v }); toast(v === "local" ? L.label() + " is on" : "Cloud AI is on"); rerender(); } },
       act: a => {
         if (a.indexOf("be-") === 0) { L.setConfig({ backend: a.slice(3) }); rerender(); return; }
+        if (a === "v3lite" && window.BibleyV3) { const on = !window.BibleyV3.prefs().lite; window.BibleyV3.setPrefs({ lite: on }); toast(on ? "Bibley 3.0 Lite mode is on: look-ups only" : "Bibley 3.0 will use its language model for conversation"); rerender(); return; }
+        if (a === "v3data" && window.BibleyV3) { const sEl = el.querySelector(".ai-v3s"); window.BibleyV3.downloadAll(p => { if (sEl && el.isConnected) sEl.textContent = "Word brain: downloading\u2026 " + p + "%"; }).then(() => { toast("Bibley 3.0's word brain is saved for offline use"); if (sEl && el.isConnected) sEl.textContent = "Word brain: \u2713 saved for offline (" + window.BibleyV3.files.length + " files)"; }).catch(e => toast("Couldn't download: " + String(e && e.message || e).slice(0, 80), 4000)); return; }
         const m = a.match(/^(use|dl|test|clear)-(.+)$/); if (!m) return; const [, op, id] = m;
         if (op === "use") { L.setConfig({ mode: "local", modelId: id }); const s = L.status(); if (s.model && s.model !== id) L.unload(); toast(L.label() + " is on"); rerender(); return; }
         if (op === "dl" || op === "test") {
@@ -992,6 +996,7 @@
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
         row({ ic: IC.star, t: "What's new", s: "Bibley 7.4: Daily, Weekly and Monthly recaps", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
+      '<p class="bs-note">Bibley 3.0 uses: Qwen3 0.6B (Alibaba Qwen, Apache 2.0); Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {
       if (a === "wn") { close(() => { if (window.BibleyStudio) window.BibleyStudio.whatsNew(); }, 150); }

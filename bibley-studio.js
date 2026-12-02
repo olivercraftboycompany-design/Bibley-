@@ -428,9 +428,15 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.6.1";
+  const APP_VERSION = "8.7";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.7", date: "December 2026", items: [
+      ["Meet Bibley 3.0", "A new on-device AI, now the recommended model. Before it answers, it works out what you're asking: to read a verse, find one you half-remember, explain a word, show a verse's Hebrew or Greek, or just talk."],
+      ["Hebrew and Greek", "Ask \u201cwhat is the Hebrew in Genesis 1:1\u201d or \u201cGreek word for word in John 1:1\u201d for the original words with their Strong's numbers and meanings. Type a Strong's number (H430, G26), a Hebrew or Greek word (\u05d0\u05d4\u05d1\u05d4, \u03bb\u03cc\u03b3\u03bf\u03c2) or a spelling like agape or chesed."],
+      ["A real dictionary", "\u201cDefine righteousness\u201d gives Webster's 1913 meaning plus the Hebrew and Greek words the King James Bible uses for it, with a verse."],
+      ["Honest answers", "Bibley 3.0 quotes only real verses and says plainly when something isn't in its dictionaries. Its look-ups work on almost any device, even offline once saved, and Lite mode skips the language model download. Settings > AI Engine."]
+    ] },
     { v: "8.6.1", date: "December 2026", items: [
       ["Fits Samsung DeX and big screens", "On a wide window (Samsung DeX, a tablet in landscape, or a computer) the Bible text stays in a comfortable centred column, the Books list stays open as a sidebar, the tab bar turns into a rail down the left, and sheets, Today and your Recap open as centred cards instead of stretching edge to edge."],
       ["Mouse and keyboard", "Buttons light up when you point at them, the mouse wheel scrolls every list and menu, the left and right arrow keys go to the previous and next chapter, and Esc closes whatever is open."],

@@ -46,6 +46,11 @@
   // cpu: Transformers.js repo or null (no CPU build); rev pins a Hugging Face commit; eos adds stop ids; small = a tighter prompt
   // (5 verses, 1 short teaching) for models of about 360M parameters and under.
   var MODELS = [
+    // v8.7: Bibley 3.0 (bibley-v3.js) = the Qwen3 0.6B builds of Bibley 2.1 (shared files) + an intent router, Strong's Hebrew/Greek
+    // and Webster's dictionaries, the Hebrew OT and Greek NT. Lookups answer without the language model; it handles conversation.
+    { id: "bibley-3.0", name: "Bibley 3.0", family: "Bibley", model: "Qwen3 0.6B + Hebrew & Greek word brain", params: "0.6B", tag: "Recommended", size: "~9 MB word brain + ~350 MB WebGPU / ~620 MB CPU (shared with 2.1)",
+      desc: "Knows when to look up a verse, find one you half-remember, define an English, Hebrew or Greek word (Strong's numbers too) or show a verse's original words, and talks with you in plain sentences. Its look-ups work on almost any device, even without the language model (Lite mode).",
+      webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, v3: true, cacheRe: /Qwen3-0\.6B/i },
     { id: "qwen3-0.6b", name: "Bibley 2.1", family: "Qwen", model: "Qwen3 0.6B", params: "0.6B", tag: "Fast & Light", size: "~350 MB WebGPU / ~620 MB CPU",
       desc: "Quick answers with real KJV quotes. Light enough for most phones.", webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, cacheRe: /Qwen3-0\.6B/i },
     { id: "gemma3-1b", name: "Bibley 2.2", family: "Gemma", model: "Gemma 3 1B Instruct", params: "1B", tag: "Deeper Study", size: "~600 MB WebGPU / ~1 GB CPU",
@@ -146,7 +151,7 @@
     var out = [], m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(String(q || "")))) {
       var bi = bookIdx(m[1], m[2]);
-      if (bi < 0 && m[1]) { bi = bookIdx("", m[2]); }
+      if (bi < 0 && m[1]) { bi = bookIdx("", m[1] + m[2]); if (bi < 0) bi = bookIdx("", m[2]); }   // v8.7: "Isaiah" was read as "I" + "saiah"
       if (bi < 0) continue;
       var c = +m[3], v1 = m[4] ? +m[4] : 1, v2 = m[5] ? +m[5] : (m[4] ? v1 : 6);
       if (!m[4] && m[2].length < 3) continue;      // "is 3" etc. is not a chapter
@@ -590,6 +595,7 @@
   // context = { ref, text, version, chapter, chapterRef, history: [{ role: "user"|"assistant", content }] }
   async function generate(question, opts) {
     opts = opts || {}; var prog = opts.onProgress || function () {}, mi = modelInfo(opts.modelId);
+    if (mi.v3 && window.BibleyV3) return window.BibleyV3.generate(question, opts);   // v8.7: Bibley 3.0 routes first (bibley-v3.js)
     if (!KJV) prog({ percent: 0, stage: "bible", text: "Opening the King James Bible..." });
     var R = await prepareAsk(question, { modelId: mi.id, context: opts.context }), thP = R.theologyP;
     var e = await loadModel(prog, mi.id), raw = "";
@@ -617,7 +623,7 @@
   });
 
   /* ---------------- quick switcher in the AI panel (Cloud AI / Model 1 ... Model 12) ---------------- */
-  function label(cfg) { cfg = cfg || getConfig(); if (cfg.mode !== "local") return "Cloud AI"; var mi = modelInfo(cfg.modelId); return mi.name + " \u00b7 " + mi.family + " " + mi.params; }
+  function label(cfg) { cfg = cfg || getConfig(); if (cfg.mode !== "local") return "Cloud AI"; var mi = modelInfo(cfg.modelId); return mi.v3 ? mi.name + " \u00b7 Hebrew & Greek" : mi.name + " \u00b7 " + mi.family + " " + mi.params; }
   function pill() {
     var b = document.getElementById("aiEnginePill"); if (!b) return;
     var cfg = getConfig(), local = cfg.mode === "local";
@@ -640,7 +646,7 @@
     m.id = "laiMenu"; m.className = "lai-menu"; m.setAttribute("role", "menu");
     var opt = function (v, t, s, on, fam) { return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="lai-opt' + (on ? " on" : "") + '" data-v="' + v + '"><span class="lai-t">' + escH(t) + (fam ? ' <em class="lai-fam ' + fam.toLowerCase() + '">' + fam + "</em>" : "") + "<small>" + escH(s) + '</small></span><span class="lai-ck">' + (on ? "\u2713" : "") + "</span></button>"; };
     m.innerHTML = opt("cloud", "Cloud AI", "Fast, needs internet", cfg.mode !== "local") +
-      MODELS.map(function (mi, i) { return opt(mi.id, "Model " + (i + 1) + ": " + mi.name + " \u00b7 " + mi.model, mi.tag + " \u00b7 " + mi.size.split(" / ")[0] + " \u00b7 KJV verses + teachings", cfg.mode === "local" && cfg.modelId === mi.id, mi.family); }).join("") +
+      MODELS.map(function (mi, i) { return opt(mi.id, "Model " + (i + 1) + ": " + mi.name + " \u00b7 " + mi.model, mi.tag + " \u00b7 " + (mi.v3 ? "Hebrew & Greek, Strong's, dictionary, KJV" : mi.size.split(" / ")[0] + " \u00b7 KJV verses + teachings"), cfg.mode === "local" && cfg.modelId === mi.id, mi.family); }).join("") +
       '<button type="button" class="lai-opt lai-set" data-v="settings"><span class="lai-t">AI Engine settings\u2026<small>Download, test, backend</small></span></button>';
     document.body.appendChild(m);
     var W = Math.min(330, innerWidth - 16); m.style.width = W + "px"; m.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; m.style.top = (r.bottom + 6) + "px";
@@ -656,6 +662,7 @@
       ".lai-t{flex:1;min-width:0}.lai-t small{display:block;font-weight:400;font-size:12px;opacity:.7;margin-top:2px}.lai-ck{color:var(--gold,#c9a867);font-weight:700}.lai-set{border-top:1px solid #c9a86726;border-radius:0 0 10px 10px;margin-top:4px}" +
       ".lai-fam{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:1px}.lai-fam.qwen{background:#7fa3b833;color:#9cc3da}.lai-fam.gemma{background:#9c90b833;color:#c0b5e6}" +
       // v7.6: family colours for the new models, shared with the Settings cards (.ai-fam)
+      ".lai-fam.bibley,.ai-fam.bibley{background:#c9a86733;color:#e3c98d}html.theme-light .ai-fam.bibley,html.theme-sepia .ai-fam.bibley{color:#7a5a12}" +
       ".lai-fam.liquid,.ai-fam.liquid{background:#5fb39a33;color:#8fd6bf}.lai-fam.granite,.ai-fam.granite{background:#7f8fa833;color:#aebad0}.lai-fam.ernie,.ai-fam.ernie{background:#c98a6733;color:#e7b08f}.lai-fam.smollm,.ai-fam.smollm{background:#c9b86733;color:#e3d28d}" +
       "html.theme-light .ai-fam.liquid,html.theme-sepia .ai-fam.liquid{color:#2c6e5a}html.theme-light .ai-fam.granite,html.theme-sepia .ai-fam.granite{color:#44526a}html.theme-light .ai-fam.ernie,html.theme-sepia .ai-fam.ernie{color:#8a4a26}html.theme-light .ai-fam.smollm,html.theme-sepia .ai-fam.smollm{color:#6e5d14}" +
       ".lai-refs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.lai-refs span{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-right:2px}" +
@@ -674,9 +681,9 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPill); else mountPill();
   window.addEventListener("storage", function (e) { if (e.key === KEY) emit(); });
 
-  var api = { version: "7.8", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL },
+  var api = { version: "8.7", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL },
     // webgpu: [] when a model has no WebGPU build; cpu: null when it has no CPU build; backends lists what it has.
-    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, family: m.family, model: m.model, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, rev: m.rev || null, dtype: m.dtype, backends: [m.webgpu ? "webgpu" : "", m.cpu ? "cpu" : ""].filter(Boolean) }; }),
+    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, family: m.family, model: m.model, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu ? "cpu" : ""].filter(Boolean) }; }),
     availability: availability, prepareAsk: prepareAsk, wantsTeaching: wantsTeaching, teachExcerpt: teachExcerpt,
     modelInfo: function (id) { var m = modelInfo(id); return api.MODELS.filter(function (x) { return x.id === m.id; })[0]; }, label: label,
     getConfig: getConfig, setConfig: setConfig, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
