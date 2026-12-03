@@ -428,9 +428,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.9.1";
+  const APP_VERSION = "9.0";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "9.0", date: "December 2026", items: [
+      ["Bibley 3.0 talks with you", "The Study Assistant now remembers what you said earlier and understands follow-ups: ask \u201cwho was Ruth?\u201d, then \u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cwhat does it mean?\u201d, \u201cexplain it simpler\u201d, \u201cthe Greek?\u201d or just \u201ctell me more\u201d."],
+      ["Friendlier answers", "Replies read like a friend talking, not a printout, and often end with a suggestion you can tap. Say \u201cyes\u201d to take it. If a name could mean more than one thing (\u201cJohn\u201d), Bibley asks which you mean."],
+      ["Gets people right", "Questions about people in the Bible (who someone was, who they married, their parents, brothers and sisters) are answered from notes checked against the King James text, with the verse. Conversations work in Lite mode too, and + New chat starts fresh."]
+    ] },
     { v: "8.9.1", date: "December 2026", items: [
       ["Bibley 3.0 uses all its speed from the start", "On your first visit and right after an update, Bibley now gets ready to use several cores by itself while it loads, so there's no need to close and reopen it for full speed."]
     ] },
