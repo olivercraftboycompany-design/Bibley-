@@ -18,6 +18,10 @@
     const hadController = !!navigator.serviceWorker.controller;
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
+        // v8.8: sw.js adds COOP/COEP headers (cross-origin isolation, for Bibley 3.0's multi-threaded engine) except inside
+        // the Android app's WebView; tell it which one this is. Kept by the worker, so it applies from the next page load.
+        const inApp = !!(window.AndroidApp || window.__isAndroidApp || /; wv\)|OliverApp\//.test(navigator.userAgent || ''));
+        navigator.serviceWorker.ready.then(r => { if (r.active) r.active.postMessage({ type: 'coi', off: inApp }); }).catch(() => {});
         // Check for a new version whenever the app comes back to the foreground.
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
       }).catch(err => console.warn('Service worker not registered', err));

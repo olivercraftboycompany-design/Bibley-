@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.7.1";
+  const APP_VER = "1.9", WEB_VER = "8.8";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -790,7 +790,7 @@
     // v8.7.1: Bibley 3.0 is the only AI (no Cloud AI, no other models), so there is nothing to switch between here.
     el.innerHTML = (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="bs-card" data-anchor="aimode" style="padding:12px 14px;margin:6px 0 4px"><b>Lite mode is on</b><p class="bs-note" style="margin:4px 0 10px">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
       (local ? '<div class="bs-gl ai-agents-h" data-anchor="aiagents">Bibley Agents</div><p class="bs-note ai-agents-sub">On-device AI that runs on this phone and works offline once downloaded.</p><div class="ai-models" data-anchor="aidl">' + MS.map(card).join("") + "</div>" +
-        group("Device backend", be("auto", "Auto (WebGPU if available, else CPU)", "Recommended") + be("webgpu", "WebGPU (WebLLM)", "Fastest, on devices with WebGPU") + be("cpu", "CPU (WASM)", "Works in almost any browser, slower"), "aibackend") +
+        group("Device backend", be("auto", "Auto (fast CPU engine, else WebGPU)", "Recommended") + be("webgpu", "WebGPU", "Uses the graphics chip, on devices with WebGPU") + be("cpu", "CPU (WASM)", "Uses several cores when the browser allows it"), "aibackend") +
         '<p class="bs-note ai-caps">Detected: checking this device\u2026</p>'
       : 
         group("Bibley Agents", MS.map((m, i) => row({ ic: IC.chip, t: "Model " + (i + 1) + ": " + m.name, s: m.about + " \u00b7 " + m.params + " \u00b7 " + m.size, act: "use-" + m.id })).join(""), "aiagents"));
@@ -843,7 +843,7 @@
     ["ai", "Bibley 3.0", "Bibley 3.0 is Bibley's AI, the one Bibley Agent. It runs on your phone and knows Hebrew, Greek and English word meanings, finds verses and, with its full model on, talks with you. Every AI feature in the app uses it.", "bibley agents agent bibley 3.0 model local offline download hebrew greek", "aiengine"],
     ["ai", "Ask anything, in context", "Ask what a word means (\u201cwhat does virtue mean?\u201d), follow up with \u201cexplain that simpler\u201d, or ask a general question. Every AI uses the verse or chapter you're reading and your chat so far, and quotes real verses when they help.", "context follow up definition meaning word general question virtue explain simpler", ""],
     ["ai", "Lite mode or full model", "Lite mode answers with look-ups only (verses, word meanings, Hebrew and Greek) and downloads nothing big; it's the default on phones without WebGPU or with 4 GB of memory or less. Tap Use full model (in the engine pill's menu, under a Lite answer, or in Settings > AI Engine) for conversation, open questions and the writing tools. The model runs in the background, so Bibley stays smooth while it thinks, and closing the panel stops it.", "lite mode full model switch pill lag slow smooth stop", "aiengine"],
-    ["ai", "WebGPU or CPU", "Auto uses WebGPU (fastest) when your device has it and falls back to CPU. CPU mode on phones is slower.", "webgpu cpu wasm backend f16 speed", "aiengine"],
+    ["ai", "WebGPU or CPU", "Auto runs Bibley 3.0 on your phone's processor with a fast engine that uses several cores, and switches to WebGPU if that can't start. If neither can run, Bibley 3.0 answers in Lite mode.", "webgpu cpu wasm backend f16 speed cores threads", "aiengine"],
     ["ai", "Teachings in answers", "For questions about teaching and doctrine (or when a passage closely matches), on-device answers also get a short excerpt from Augustine's Confessions or Calvin's Institutes, clearly labelled as that writer's words, never Scripture. The full passages appear as cards under the answer with a link to the public-domain source. If the writings aren't downloaded yet or you're offline, the answer uses the Bible verses alone.", "teachings theology doctrine augustine calvin confessions institutes sources commentary offline", "aiengine"],
     ["ai", "Saved for offline", "Bibley 3.0's language model downloads once, the first time a question needs it, and stays saved for offline use. Clear removes it from the device.", "memory ram unload cache offline clear", "aiengine"],
     ["ai", "Real KJV verse lookup", "Bibley 3.0 looks up real King James verses for your question (references like John 3:16, keywords and 30 study topics across all 31,102 verses) and quotes them word for word.", "kjv bible verse lookup quotes topics search grounding", ""],
@@ -998,10 +998,10 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 8.7.1: Bibley Agents", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 8.8: faster Bibley 3.0", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
-      '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 3.0 is built on Qwen3 0.6B by Alibaba Qwen (Apache License 2.0). It runs in your browser through WebLLM and Transformers.js (Apache License 2.0).</p>' +
+      '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 3.0 is built on Qwen3 0.6B by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {

@@ -33,6 +33,13 @@
    Nothing here downloads until On-Device AI is used: the engines and the model load on demand.
    Stored: localStorage "bibley_ai_engine_v1" = { mode: "cloud" | "local", backend: "auto" | "webgpu" | "cpu", modelId: one of MODELS[].id }.
    The KJV comes from /bibles/kjv.json.gz (or Bibley's offline copy in IndexedDB "bibley_bibles"). */
+/* v8.8 (2026-12-02): llama.cpp backend. Bibley 3.0 now runs first through llama.cpp compiled to WebAssembly (wllama 4.0.0,
+   SIMD, multi-threaded when the page is cross-origin isolated by sw.js, else single-threaded) in bibley-ai-worker.js, on the
+   same Qwen3 0.6B weights as a GGUF file (Q4_K_M, 396,705,472 bytes, unsloth/Qwen3-0.6B-GGUF pinned to commit 50968a4),
+   downloaded once from Hugging Face into the browser's private file system (OPFS). Fallback chain for "auto":
+   llama.cpp -> WebGPU (WebLLM) -> Lite mode (look-ups only). Phone tuning: n_ctx 2048, n_batch 512, threads =
+   max(1, min(4, cores - 2)); answers capped at 120 tokens for chat and 320 for questions (bibley-v3.js). The settings key
+   and its values are unchanged ("cpu" now means llama.cpp first, then the Transformers.js CPU build). */
 (function () {
   "use strict";
   var KEY = "bibley_ai_engine_v1";
@@ -40,6 +47,16 @@
   var TJS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm";
   var MODEL_F16 = "Qwen3-0.6B-q4f16_1-MLC", MODEL_F32 = "Qwen3-0.6B-q4f32_1-MLC";
   var CPU_REPO = "onnx-community/Qwen3-0.6B-ONNX";
+  // v8.8 llama.cpp (WebAssembly) build: wllama pinned on jsDelivr, GGUF pinned to a Hugging Face commit (no account needed)
+  var WLLAMA_URL = "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.js";
+  var WLLAMA_WASM = "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm";
+  var GGUF_REPO = "unsloth/Qwen3-0.6B-GGUF", GGUF_REV = "50968a4468ef4233ed78cd7c3de230dd1d61a56b", GGUF_FILE = "Qwen3-0.6B-Q4_K_M.gguf";
+  var GGUF_URL = "https://huggingface.co/" + GGUF_REPO + "/resolve/" + GGUF_REV + "/" + GGUF_FILE;
+  var LLAMA_CTX = 2048, LLAMA_BATCH = 512;
+  // threads = max(1, min(4, cores - 2)): leaves two cores for the page and the system. window.__bibleyLlama = { threads, nBatch, gguf }
+  // (not saved anywhere) overrides these for testing only.
+  function llamaOpts() { var o = window.__bibleyLlama || {}, hc = navigator.hardwareConcurrency || 4;
+    return { threads: o.threads || Math.max(1, Math.min(4, hc - 2)), nBatch: o.nBatch || LLAMA_BATCH, nCtx: LLAMA_CTX, gguf: o.gguf || GGUF_URL }; }
   var MAX_NEW = 320;   // v8.7.1: was 420; callers can ask for less (chat replies use 120)
   // The on-device models. Every one runs through the same KJV lookup (reference parsing, BM25 + topics, exact-quote prompt,
   // off-topic gate, quote repair) and gets matching "teachings" passages. webgpu: { f16, f32 } WebLLM ids or null (no WebGPU build);
@@ -51,9 +68,9 @@
   var MODELS = [
     // v8.7: Bibley 3.0 (bibley-v3.js) = the Qwen3 0.6B builds of Bibley 2.1 (shared files) + an intent router, Strong's Hebrew/Greek
     // and Webster's dictionaries, the Hebrew OT and Greek NT. Lookups answer without the language model; it handles conversation.
-    { id: "bibley-3.0", name: "Bibley 3.0", family: "Bibley", model: "Qwen3 0.6B + Hebrew & Greek word brain", about: "Hebrew & Greek word study, verse finding and chat", params: "0.6B", tag: "Recommended", size: "~9 MB word brain + ~350 MB WebGPU / ~620 MB CPU",
+    { id: "bibley-3.0", name: "Bibley 3.0", family: "Bibley", model: "Qwen3 0.6B + Hebrew & Greek word brain", about: "Hebrew & Greek word study, verse finding and chat", params: "0.6B", tag: "Recommended", size: "~9 MB word brain + ~400 MB model",
       desc: "Knows when to look up a verse, find one you half-remember, define an English, Hebrew or Greek word (Strong's numbers too) or show a verse's original words, and talks with you in plain sentences. Its look-ups work on almost any device, even without the language model (Lite mode).",
-      webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, v3: true, cacheRe: /Qwen3-0\.6B/i }
+      webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", gguf: GGUF_URL, thinking: true, v3: true, cacheRe: /Qwen3-0\.6B/i }
   ];
   // v8.7.1 (Oliver: "Stop using the other models"): Bibley 3.0 is the only AI in the app. Bibley 2.1-2.12 are no longer
   // offered or loaded; their definitions stay here for reference only (2.1's files are Bibley 3.0's weights, so they stay too).
@@ -84,8 +101,8 @@
       desc: "The smallest model: runs almost anywhere. Best for looking up verses; its explanations are basic.", webgpu: { f16: "SmolLM2-135M-Instruct-q0f16-MLC", f32: "SmolLM2-135M-Instruct-q0f32-MLC" }, cpu: "HuggingFaceTB/SmolLM2-135M-Instruct", dtype: "q4", small: true, cacheRe: /SmolLM2-135M-Instruct/i }
   ];
   // v8.7.1: library errors and WebLLM progress lines can name the underlying model; show the Bibley name instead.
-  var VENDOR_RE = /\b(?:onnx-community|HuggingFaceTB|mlc-ai)\/[\w.\-@]+|\b(?:Qwen|gemma|SmolLM|LFM|granite|ERNIE|Llama|Phi-?\d|Mistral)[\w.\-]*/gi;
-  function scrub(t, mi) { return String(t == null ? "" : t).replace(VENDOR_RE, mi ? mi.name : "the model"); }
+  var VENDOR_RE = /\b(?:onnx-community|HuggingFaceTB|mlc-ai|unsloth)\/[\w.\-@]+|\b(?:Qwen|gemma|SmolLM|LFM|granite|ERNIE|Llama|Phi-?\d|Mistral|wllama|llama\.cpp|llamacpp|WebLLM|Transformers\.js|onnxruntime|GGUF)[\w.\-]*/gi;
+  function scrub(t, mi) { return String(t == null ? "" : t).replace(/\bhttps?:\/\/\S+/g, "the model file").replace(VENDOR_RE, mi ? mi.name : "the model"); }
   function modelInfo(id) { id = id || getConfig().modelId; for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return MODELS[i]; return MODELS[0]; }
 
   /* ---------------- books ---------------- */
@@ -482,9 +499,13 @@
     capsP = (async function () {
       var ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       var c = { webgpu: false, f16: false, wasm: typeof WebAssembly === "object", ios: ios, mobile: ios || /Android|Mobi/i.test(ua), adapter: "" };
+      // v8.8: llama.cpp needs WebAssembly SIMD (a v128.const module); threads need cross-origin isolation (sw.js adds the headers)
+      try { c.simd = c.wasm && WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 22, 1, 20, 0, 253, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11])); } catch (e) { c.simd = false; }
+      c.isolated = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated === true && typeof SharedArrayBuffer === "function";
+      c.threads = c.isolated ? llamaOpts().threads : 1;
       try { if (navigator.gpu) { var a = await navigator.gpu.requestAdapter(); if (a) { c.webgpu = true; c.f16 = !!(a.features && a.features.has("shader-f16")); try { var info = a.info || (a.requestAdapterInfo && await a.requestAdapterInfo()); c.adapter = (info && (info.vendor || info.description)) || ""; } catch (e) {} } } } catch (e) {}
-      c.recommended = c.webgpu ? "webgpu" : "cpu";
-      c.label = c.webgpu ? "Detected: WebGPU available" + (c.f16 ? " (f16)" : "") : (c.wasm ? "Detected: CPU mode (WebGPU not available in this browser)" : "Detected: this browser can't run on-device AI");
+      c.recommended = c.simd ? "llamacpp" : (c.webgpu ? "webgpu" : "cpu");
+      c.label = (c.simd ? "Detected: fast CPU engine, " + (c.threads > 1 ? c.threads + " cores" : "1 core") : (c.wasm ? "Detected: basic CPU mode" : "Detected: this browser can't run on-device AI")) + (c.webgpu ? " \u00b7 WebGPU available" + (c.f16 ? " (f16)" : "") : "");
       return c;
     })();
     return capsP;
@@ -494,19 +515,28 @@
   function set(p) { Object.assign(st, p); emit(); }
   // Which WebLLM build this device can use for a model (null if none): Gemma 3 1B has only an f16 build, so a GPU without shader-f16 can't run it.
   function gpuId(mi, c) { if (!mi.webgpu || !c.webgpu) return null; return c.f16 ? (mi.webgpu.f16 || mi.webgpu.f32) : mi.webgpu.f32; }
-  // Auto picks WebGPU when this device can run the model's WebGPU build, else CPU. A model with no build for the chosen
-  // backend (WebGPU-only Qwen3.5 / LFM2.5, CPU-only LFM2 / Granite / ERNIE / Gemma 270M) falls back to the build it has.
-  async function backendFor(cfg, mi) { var c = await detectCapabilities(); mi = mi || modelInfo(cfg.modelId);
-    if (cfg.backend === "webgpu") return mi.webgpu ? "webgpu" : "cpu";
-    if (cfg.backend === "cpu") return mi.cpu ? "cpu" : "webgpu";
-    return gpuId(mi, c) || !mi.cpu ? "webgpu" : "cpu"; }
+  // v8.8: the order engines are tried in (the first that loads wins; when none does, Bibley 3.0 answers in Lite mode):
+  //   auto   -> llama.cpp (WASM) -> WebGPU (WebLLM)
+  //   webgpu -> WebGPU (WebLLM) -> llama.cpp
+  //   cpu    -> llama.cpp -> Transformers.js (CPU)
+  // An engine that failed to load this session is skipped next time (failedBe), so a phone that can't fit it doesn't retry it on every question.
+  var failedBe = {};
+  async function backendChain(cfg, mi) { var c = await detectCapabilities(); mi = mi || modelInfo(cfg.modelId);
+    var ll = mi.gguf && c.simd ? "llamacpp" : null, gpu = mi.webgpu && gpuId(mi, c) ? "webgpu" : null, cpu = mi.cpu && c.wasm ? "cpu" : null, ch;
+    if (cfg.backend === "webgpu") ch = [gpu, ll, gpu || ll ? null : (mi.webgpu ? "webgpu" : cpu)];
+    else if (cfg.backend === "cpu") ch = [ll, cpu];
+    else ch = [ll, gpu, !ll && !gpu ? cpu : null];
+    ch = ch.filter(function (b, i, a) { return b && a.indexOf(b) === i; });
+    var ok = ch.filter(function (b) { return !failedBe[b]; });
+    return ok.length ? ok : ch; }
+  async function backendFor(cfg, mi) { return (await backendChain(cfg, mi))[0] || "cpu"; }
   // availability(id) -> { ok, backend, note }: whether this device can run the model, and how.
   async function availability(modelId) {
     var mi = modelInfo(modelId), c = await detectCapabilities(), be = await backendFor(getConfig(), mi), cfgBe = getConfig().backend;
     if (be === "webgpu" && !gpuId(mi, c)) return { ok: false, backend: be, note: !c.webgpu ? "Needs WebGPU, which this browser doesn't have" : "Needs WebGPU with shader-f16 here" + (mi.cpu ? ". Choose Auto or CPU" : "") };
-    if (be === "cpu" && !c.wasm) return { ok: false, backend: be, note: "This browser can't run on-device AI" };
-    var fell = cfgBe !== "auto" && cfgBe !== be;
-    return { ok: true, backend: be, note: (be === "webgpu" ? "Runs on WebGPU here" : "Runs on CPU here") + (fell ? " (no " + (cfgBe === "webgpu" ? "WebGPU" : "CPU") + " build)" : "") };
+    if ((be === "cpu" || be === "llamacpp") && !c.wasm) return { ok: false, backend: be, note: "This browser can't run on-device AI" };
+    var fell = cfgBe !== "auto" && (cfgBe === "webgpu") !== (be === "webgpu");
+    return { ok: true, backend: be, note: (be === "webgpu" ? "Runs on WebGPU here" : be === "llamacpp" ? "Runs on CPU here, " + (c.threads > 1 ? c.threads + " cores" : "1 core") : "Runs on CPU here") + (fell ? " (no " + (cfgBe === "webgpu" ? "WebGPU" : "CPU") + " build)" : "") };
   }
 
   /* ---------------- engines ---------------- */
@@ -517,13 +547,23 @@
     var mi = modelInfo(modelId);
     var prog = function (p) { set({ percent: p.percent, text: p.text, state: "loading" }); if (onProgress) try { onProgress(p); } catch (e) {} };
     return (async function () {
-      var be = await backendFor(getConfig(), mi), key = mi.id + "|" + be;
+      var cfg = getConfig(), chain = await backendChain(cfg, mi), be = chain[0] || "cpu", key = mi.id + "|" + cfg.backend;
       if (eng && eng.key === key) return eng;
       if (loadP && loadP.key === key) return loadP;
       if (loadP) { try { await loadP; } catch (e) {} }
       if (eng && eng.key === key) return eng;
       if (eng) await unload();
-      var p = loadInWorker(prog, mi, be).catch(function (e) { if (!e || !e.noWorker) throw e; try { console.warn("[Bibley AI] worker unavailable, loading on the main thread", e.cause || e); } catch (x) {} return be === "webgpu" ? loadWebLLM(prog, mi) : loadCPU(prog, mi); }).then(function (e) { e.key = key; e.model = mi.id; eng = e; loadP = null; set({ state: "ready", backend: be, model: mi.id, modelId: e.modelId, percent: 100, text: mi.name + " is ready", error: "" }); return e; },
+      var loadOne = function (b) { return loadInWorker(prog, mi, b).catch(function (e) { if (!e || !e.noWorker || b === "llamacpp") throw e; try { console.warn("[Bibley AI] worker unavailable, loading on the main thread", e.cause || e); } catch (x) {} return b === "webgpu" ? loadWebLLM(prog, mi) : loadCPU(prog, mi); }); };
+      // v8.8: try each engine in turn (llama.cpp -> WebGPU ...); a failed one is shut down before the next starts so memory is freed
+      var tryFrom = function (i, lastErr) {
+        if (i >= chain.length) return Promise.reject(lastErr || new Error(mi.name + " can't run on this device"));
+        var b = chain[i]; if (i > 0) set({ backend: b, percent: 0, text: "Trying another way to run " + mi.name + "..." });
+        return loadOne(b).then(function (e) { e.backend = e.backend || b; return e; }, function (err) {
+          failedBe[b] = true; try { console.warn("[Bibley AI] " + b + " failed to load" + (i + 1 < chain.length ? ", trying " + chain[i + 1] : ""), err); } catch (x) {}
+          if (WK) { try { WK.terminate(); } catch (x) {} WK = null; for (var k in wkJobs) delete wkJobs[k]; }
+          return tryFrom(i + 1, err); });
+      };
+      var p = tryFrom(0).then(function (e) { e.key = key; e.model = mi.id; eng = e; loadP = null; set({ state: "ready", backend: e.backend, model: mi.id, modelId: e.modelId, percent: 100, text: mi.name + " is ready", error: "" }); return e; },
         function (e) { loadP = null; if (e && e.message) try { e.message = scrub(e.message, mi); } catch (x) {}
           set({ state: "error", model: mi.id, error: scrub(e && e.message || e, mi), text: "Couldn't load " + mi.name }); throw e; });
       p.key = key; loadP = p; set({ state: "loading", backend: be, model: mi.id, percent: 0, text: "Starting...", error: "" });
@@ -549,9 +589,13 @@
     if (be === "webgpu") {
       if (!c.webgpu) throw new Error(mi.cpu ? "WebGPU is not available in this browser" : mi.name + " needs WebGPU, which this browser doesn't have");
       gid = gpuId(mi, c); if (!gid) throw new Error(mi.name + " needs WebGPU with shader-f16 here. Choose Auto or CPU in Settings > AI Engine");
-    } else if (!mi.cpu) throw new Error(mi.name + " has no CPU build. It needs WebGPU");
-    var r = await wkCall({ t: "load", backend: be, gpuId: gid, cpu: mi.cpu, rev: mi.rev || null, dtype: mi.dtype, eos: mi.eos || null, webllmUrl: WEBLLM_URL, tjsUrl: TJS_URL },
+    } else if (be === "llamacpp") { if (!mi.gguf || !c.simd) throw new Error(mi.name + " can't use the fast CPU engine in this browser"); }
+    else if (!mi.cpu) throw new Error(mi.name + " has no CPU build. It needs WebGPU");
+    var lo = llamaOpts();
+    var r = await wkCall({ t: "load", backend: be, gpuId: gid, cpu: mi.cpu, rev: mi.rev || null, dtype: mi.dtype, eos: mi.eos || null, webllmUrl: WEBLLM_URL, tjsUrl: TJS_URL,
+        gguf: be === "llamacpp" ? lo.gguf : null, wllamaUrl: WLLAMA_URL, wllamaWasm: WLLAMA_WASM, nCtx: lo.nCtx, nBatch: lo.nBatch, threads: lo.threads },
       { prog: function (m) { prog({ percent: m.percent, stage: m.stage, text: m.stage === "download" ? "Downloading " + mi.name + "... " + scrub(m.text, mi) : scrub(m.text, mi) || "Loading " + mi.name + "..." }); } });
+    if (be === "llamacpp") api.llama = { threads: r.threads, multithread: !!r.multithread, isolated: !!r.isolated, file: String(lo.gguf).split("/").pop() };
     return { backend: be, modelId: r.modelId, worker: true,
       gen: function (msgs, onDelta, o) {
         o = o || {}; var max = Math.max(16, Math.min(MAX_NEW, o.max || MAX_NEW));
@@ -559,7 +603,7 @@
         var me = { abort: function () { me.dead = true; if (curGen === me) { try { WK && WK.postMessage({ t: "abort" }); } catch (e) {} hardStop(me); } } };
         var p = genQ.then(function () { if (me.dead) return { aborted: true }; curGen = me; return wkCall({ t: "gen", msgs: msgs, max: max, thinking: !!mi.thinking }, { delta: function (d) { if (!me.dead) onDelta(d); } }); });
         genQ = p.catch(function () {}); pending.push(me); p.then(rm, rm); function rm() { pending = pending.filter(function (x) { return x !== me; }); }
-        return p.then(function (r) { me.settled = true; if (curGen === me) curGen = null; return r; }, function (e) { me.settled = true; if (curGen === me) curGen = null; throw e; });
+        return p.then(function (r) { me.settled = true; if (curGen === me) curGen = null; if (r && r.timings) api.lastTimings = r.timings; return r; }, function (e) { me.settled = true; if (curGen === me) curGen = null; throw e; });
       },
       unload: function () { return wkCall({ t: "unload" }).catch(function () {}); } };
   }
@@ -617,9 +661,16 @@
   }
   async function unload() { var e = eng; eng = null; if (e && e.unload) { try { await e.unload(); } catch (x) {} } set({ state: "idle", model: "", modelId: "", percent: 0, text: "" }); }
   // clearCache(modelId) removes one model's files; clearCache() removes every on-device model.
+  // v8.8: the llama.cpp model lives in the browser's private file system (OPFS), folder "cache" (wllama's cache manager):
+  // "<sha1>_<file>.gguf" plus "__metadata__<name>" once the download is complete.
+  async function opfsCache() { try { if (!navigator.storage || !navigator.storage.getDirectory) return null; return await (await navigator.storage.getDirectory()).getDirectoryHandle("cache"); } catch (e) { return null; } }
+  async function opfsNames(dir) { var out = []; try { for await (var k of dir.keys()) out.push(k); } catch (e) {} return out; }
   async function clearCache(modelId) {
     var mi = modelId ? modelInfo(modelId) : null;
     if (!mi || (eng && eng.model === mi.id)) await unload(); var n = 0;
+    if (WK) { try { WK.terminate(); } catch (e) {} WK = null; }   // wllama's inner worker may hold the file open
+    var dir = await opfsCache();
+    if (dir) for (var nm of await opfsNames(dir)) { if (!/\.gguf$/i.test(nm) || (mi && !mi.cacheRe.test(nm))) continue; try { await dir.removeEntry(nm); n++; } catch (e) {} }
     if (window.caches) for (var k of await caches.keys()) {
       if (!/^webllm|^tvmjs|^transformers-cache/.test(k)) continue;
       if (!mi) { await caches.delete(k); n++; continue; }
@@ -631,6 +682,7 @@
   }
   async function isCached(modelId) {
     var mi = modelInfo(modelId);
+    try { var dir = await opfsCache(); if (dir && mi.gguf) { var ns = await opfsNames(dir); if (ns.some(function (k) { return /^__metadata__[0-9a-f]+_/i.test(k) && /\.gguf$/i.test(k) && mi.cacheRe.test(k); })) return true; } } catch (e) {}
     try { if (!window.caches) return false; var ks = await caches.keys();
       for (var k of ks) { if (!/^webllm\/model|^transformers-cache/.test(k)) continue; var c = await caches.open(k), r = await c.keys();
         if (r.some(function (q) { return mi.cacheRe.test(q.url) && /params_shard|\.onnx/.test(q.url); })) return true; }
@@ -729,7 +781,7 @@
   function choose(v) {
     if (v === "settings") { closeMenu(); if (window.BibleySettings) window.BibleySettings.open("aiengine"); return; }
     var V = window.BibleyV3, t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; closeMenu();
-    if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about 350 MB on WebGPU), the first time a question needs it."); }
+    if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about 400 MB), the first time a question needs it."); }
   }
   function openMenu(b) {
     if (document.getElementById("laiMenu")) { closeMenu(); return; }
@@ -740,7 +792,7 @@
     var lite = isLite(), mi = MODELS[0];
     m.innerHTML = '<div class="lai-sec" role="presentation" style="border-top:0;margin-top:0">Bibley Agents<small>On this device \u00b7 works offline once downloaded</small></div>' +
       opt("bibley-3.0", mi.name, mi.about + " \u00b7 " + mi.params, true, "Recommended") +
-      opt(lite ? "full" : "lite", lite ? "Use full model" : "Use Lite mode", lite ? "Adds conversation and open questions \u00b7 downloads once (~350 MB)" : "Look-ups only: verses, words, Hebrew & Greek \u00b7 lightest on your phone", false) +
+      opt(lite ? "full" : "lite", lite ? "Use full model" : "Use Lite mode", lite ? "Adds conversation and open questions \u00b7 downloads once (~400 MB)" : "Look-ups only: verses, words, Hebrew & Greek \u00b7 lightest on your phone", false) +
       '<button type="button" class="lai-opt lai-set" data-v="settings"><span class="lai-t">AI Engine settings\u2026<small>Download, test, backend</small></span></button>';
     document.body.appendChild(m);
     var W = Math.min(330, innerWidth - 16); m.style.width = W + "px"; m.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; m.style.top = (r.bottom + 6) + "px";
@@ -776,9 +828,9 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPill); else mountPill();
   window.addEventListener("storage", function (e) { if (e.key === KEY) emit(); });
 
-  var api = { version: "8.7.1", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL },
+  var api = { version: "8.8", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL, gguf: GGUF_URL, wllamaUrl: WLLAMA_URL, wllamaWasm: WLLAMA_WASM }, llama: null, llamaOpts: llamaOpts,
     // webgpu: [] when a model has no WebGPU build; cpu: null when it has no CPU build; backends lists what it has.
-    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, group: "Bibley Agents", about: m.about, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu ? "cpu" : ""].filter(Boolean) }; }),
+    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, group: "Bibley Agents", about: m.about, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, gguf: m.gguf || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu || m.gguf ? "cpu" : ""].filter(Boolean) }; }),
     availability: availability, prepareAsk: prepareAsk, wantsTeaching: wantsTeaching, teachExcerpt: teachExcerpt,
     modelInfo: function (id) { var m = modelInfo(id); return api.MODELS.filter(function (x) { return x.id === m.id; })[0]; }, label: label,
     getConfig: getConfig, setConfig: setConfig, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
