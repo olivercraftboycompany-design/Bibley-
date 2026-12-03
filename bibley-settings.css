@@ -324,3 +324,10 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 /* v8.7.1: Bibley Agents section heading in Settings > AI Engine */
 .ai-agents-h { margin-top: 18px; }
 .ai-agents-sub { margin: -2px 4px 8px; }
+
+/* 9.0 Smart verse search (Bibley Search) status under its switch in AI Engine */
+.bs-vs { padding: 0 14px 12px; }
+.bs-vs .bs-vs-st { margin: 0 0 8px; }
+.bs-vs .ai-prog { margin: 0 0 8px; }
+.bs-vs-btns { display: flex; gap: 8px; }
+.bs-vs-btns[hidden], .bs-vs .ai-prog[hidden] { display: none; }

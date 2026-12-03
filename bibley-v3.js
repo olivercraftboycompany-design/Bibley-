@@ -250,14 +250,22 @@
     return (s + " " + extra.join(" ")).replace(/\s+/g, " ").trim();
   }
   async function answerSearch(qs, r, framing) {
+    // 9.0: Bibley Search (meaning + keywords, bibley-vsearch.js) when Smart verse search is on and can run; else the keyword search
+    // below. It answers before the Bible is opened on this page (its worker carries the verse text), so nothing heavy runs here.
+    var SS = window.BibleySmartSearch, sm = null;
+    if (SS && SS.isOn()) { try { sm = await SS.search(qs, { k: 5 }); } catch (e) { sm = null; } }
+    if (sm && sm.length) return searchReply(qs, Object.assign(sm.map(function (v) { return { ref: v.ref, text: v.text, score: v.score, b: v.b, c: v.c, v: v.v }; }), { topics: [], coverage: 1, best: 1, terms: 1 }), sm.weak, framing);
     await L().ensureKJV();
     var sq = searchQuery(qs), ranked = L().searchKJV(sq || qs, { k: 15 }), weak = L().isOffTopic([], ranked);
     // re-rank: verses that contain more of the asked-for words (and their KJV synonyms) first
     var terms = (String(searchQuery.extra || "").match(/[a-z]{4,}/g) || []).filter(function (w, i, a) { return a.indexOf(w) === i && !/^(what|when|where|which|with|that|this|from|have|does|about|verse|bible|thing|things|worrying|worry|worried|tomorrow|anxiety|anxious)$/.test(w); }).map(function (w) { return w.slice(0, Math.max(4, w.length - 2)); });
     if (terms.length) { var topS = ranked.length ? ranked[0].score : 1; ranked = Object.assign(ranked.map(function (v, i) { var lt = v.text.toLowerCase(), hit = terms.filter(function (t) { return lt.indexOf(t) >= 0; }).length; return { ref: v.ref, text: v.text, score: v.score + hit * topS * 0.6 }; }).sort(function (a, b) { return b.score - a.score; }), { topics: ranked.topics, coverage: ranked.coverage, best: ranked.best, terms: ranked.terms }); }
     ranked = Object.assign(ranked.slice(0, 5), { topics: ranked.topics, coverage: ranked.coverage, best: ranked.best, terms: ranked.terms });
+    return searchReply(qs, ranked, weak, framing);
+  }
+  function searchReply(qs, ranked, weak, framing) {
     if (!ranked.length) return { text: "I searched all 31,102 verses of the King James Bible and didn't find one that matches that. Try a few key words from the verse, or a topic like " + q("peace") + " or " + q("forgiveness") + ".", refs: [], weak: true };
-    var top = ranked[0], rest = ranked.slice(1, 4), vs = ranked.slice(0, 4).map(function (v) { return verseObj(v.ref); }).filter(Boolean);
+    var top = ranked[0], rest = ranked.slice(1, 4), vs = ranked.slice(0, 4).map(function (v) { return v.b != null ? { ref: v.ref, text: v.text, b: v.b, c: v.c, v: v.v } : verseObj(v.ref); }).filter(Boolean);
     var t = framing === "ask" ? "I can't explain this in my own words in Lite mode, but here are the verses my search found. " : "";
     if (weak) t += "I couldn't find a verse that clearly matches, but the closest one is " + niceRef(top.ref) + ": " + q(top.text);
     else if (framing === "ask") t += niceRef(top.ref) + " says: " + q(top.text);

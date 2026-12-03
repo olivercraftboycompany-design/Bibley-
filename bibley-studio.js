@@ -428,9 +428,13 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.9.1";
+  const APP_VERSION = "9.0";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "9.0", date: "December 2026", items: [
+      ["Smart verse search", "Find a verse by what it means, not only by its words. Describe it your own way, like \u201cverse about not worrying\u201d or \u201cDavid kills the giant\u201d, and Bibley Search finds Matthew 6 and 1 Samuel 17, blending meaning with Bibley's keyword search."],
+      ["Off until you turn it on", "Turn it on in Settings > AI Engine > Bibley Search. It downloads about 38 MB once, shows its progress, then works offline. It runs in the background so Bibley stays smooth, and it's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0. Turn it off and the download is removed; keyword search works just as before."]
+    ] },
     { v: "8.9.1", date: "December 2026", items: [
       ["Bibley 3.0 uses all its speed from the start", "On your first visit and right after an update, Bibley now gets ready to use several cores by itself while it loads, so there's no need to close and reopen it for full speed."]
     ] },

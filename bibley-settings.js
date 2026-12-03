@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.9.1";
+  const APP_VER = "1.9", WEB_VER = "9.0";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -416,6 +416,7 @@
     ["Verse images", "verse image picture wallpaper share background canvas png make image turn off hide", "explore", "bximages"],
     ["Friends & groups", "friends friend requests feed activity encourage encouragement reading groups group plan discussion social community turn off hide", "explore", "bxfriends"],
     ["Share my reading with friends", "share my reading friends activity privacy feed read chapters", "explore", "bxshare"],
+    ["Smart verse search", "smart verse search bibley search find verses by meaning semantic search describe a verse download offline", "aiengine", "vsearch"],
     ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"]
   ];
   const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends" };
@@ -803,6 +804,23 @@
         '<p class="bs-note ai-caps">Detected: checking this device\u2026</p>'
       : 
         group("Bibley Agents", MS.map((m, i) => row({ ic: IC.chip, t: "Model " + (i + 1) + ": " + m.name, s: m.about + " \u00b7 " + m.params + " \u00b7 " + m.size, act: "use-" + m.id })).join(""), "aiagents"));
+    // 9.0: Smart verse search (Bibley Search, bibley-vsearch.js). Off by default; nothing downloads until it is turned on.
+    const VS = window.BibleySmartSearch;
+    if (VS) el.insertAdjacentHTML("beforeend", group("Bibley Search", swRow("vsOn", "Smart verse search", "Find verses by what they mean, like \u201cverse about not worrying\u201d or \u201cDavid kills the giant\u201d. A one-time download of about " + VS.sizeMB + " MB, then it works offline", VS.isOn(), "vsearch", IC.search) +
+      '<div class="bs-vs"><p class="bs-note bs-vs-st" aria-live="polite"></p><div class="ai-prog bs-vs-prog" hidden><i></i></div><div class="bs-vs-btns" hidden><button type="button" class="fx-btn small primary" data-act="vsretry">Try again</button></div></div>', "vsearchg"));
+    const vsPaint = v => {
+      const stEl = el.querySelector(".bs-vs-st"), bar = el.querySelector(".bs-vs-prog"), btns = el.querySelector(".bs-vs-btns"); if (!stEl) return;
+      const mb = b => Math.round((b || 0) / 1e6), sz = VS.sizeMB;
+      bar.hidden = !(v.on && v.state === "downloading"); btns.hidden = !(v.on && v.state === "error");
+      if (!bar.hidden) bar.firstChild.style.width = (v.percent || 0) + "%";
+      stEl.textContent = !v.on ? "Off. Nothing is downloaded; verse search uses keywords, as before."
+        : v.state === "downloading" ? "Downloading Bibley Search\u2026 " + (v.total ? mb(v.loaded) + " of " + mb(v.total) + " MB (" + (v.percent || 0) + "%)" : "starting")
+        : v.state === "loading" ? "Opening Bibley Search\u2026"
+        : (v.state === "error" || (!v.saved && navigator.onLine === false)) ? (navigator.onLine === false ? "You're offline. Bibley Search downloads (about " + sz + " MB) when you're back online; until then verse search uses keywords." : "Couldn't download Bibley Search. Verse search uses keywords until it's ready.")
+        : v.saved ? "\u2713 Ready \u00b7 saved on this device (about " + sz + " MB) \u00b7 works offline. Used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0."
+        : "On. It downloads (about " + sz + " MB) the first time you search, or now while this page is open.";
+    };
+    if (VS) { vsPaint(VS.status()); const unVS = VS.on(v => { if (!el.isConnected) { unVS(); return; } vsPaint(v); }); }
     const capEl = el.querySelector(".ai-caps");
     const paint = s => {
       if (!el.isConnected) return;
@@ -826,7 +844,9 @@
     const nm = id => (L.modelInfo(id) || {}).name || "the model";
     wire(el, {
       seg: (k, v) => { if (k === "mode") { L.setConfig({ mode: v }); toast(v === "local" ? L.label() + " is on" : "Cloud AI is on"); rerender(); } },
+      sw: (k, on) => { if (k === "vsOn" && window.BibleySmartSearch) { window.BibleySmartSearch.setOn(on).then(ok => { if (on && ok) toast("Bibley Search is ready: verse search now finds verses by meaning"); }); toast(on ? "Smart verse search is on. Downloading about " + window.BibleySmartSearch.sizeMB + " MB\u2026" : "Smart verse search is off. Its download was removed from this device"); } },
       act: a => {
+        if (a === "vsretry" && window.BibleySmartSearch) { window.BibleySmartSearch.start().then(() => toast("Bibley Search is ready"), () => {}); return; }
         if (a.indexOf("be-") === 0) { L.setConfig({ backend: a.slice(3) }); rerender(); return; }
         if (a === "v3full" && window.BibleyV3) { window.BibleyV3.setPrefs({ lite: false }); L.setConfig({}); toast("Full model on. It downloads once, the first time a question needs it."); rerender(); return; }
         if (a === "v3lite" && window.BibleyV3) { const on = !window.BibleyV3.prefs().lite; window.BibleyV3.setPrefs({ lite: on }); L.setConfig({}); toast(on ? "Bibley 3.0 Lite mode is on: look-ups only" : "Bibley 3.0 will use its language model for conversation"); rerender(); return; }
@@ -852,6 +872,7 @@
     ["ai", "Bibley 3.0", "Bibley 3.0 is Bibley's AI, the one Bibley Agent. It runs on your phone and knows Hebrew, Greek and English word meanings, finds verses and, with its full model on, talks with you. Every AI feature in the app uses it.", "bibley agents agent bibley 3.0 model local offline download hebrew greek", "aiengine"],
     ["ai", "Ask anything, in context", "Ask what a word means (\u201cwhat does virtue mean?\u201d), follow up with \u201cexplain that simpler\u201d, or ask a general question. Every AI uses the verse or chapter you're reading and your chat so far, and quotes real verses when they help.", "context follow up definition meaning word general question virtue explain simpler", ""],
     ["ai", "Lite mode or full model", "Lite mode answers with look-ups only (verses, word meanings, Hebrew and Greek) and downloads nothing big; it's the default on phones without WebGPU or with 4 GB of memory or less. Tap Use full model (in the engine pill's menu, under a Lite answer, or in Settings > AI Engine) for conversation, open questions and the writing tools. The model runs in the background, so Bibley stays smooth while it thinks, and closing the panel stops it.", "lite mode full model switch pill lag slow smooth stop", "aiengine"],
+    ["ai", "Smart verse search", "Turn on Smart verse search in Settings > AI Engine and Bibley Search finds verses by what they mean, not only by their words: \u201cverse about not worrying\u201d finds Matthew 6, \u201cDavid kills the giant\u201d finds 1 Samuel 17. It downloads about 38 MB once and then works offline. It's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0's verse search. Turning it off removes the download; keyword search works as before.", "smart verse search bibley search meaning semantic describe find download offline", "aiengine"],
     ["ai", "WebGPU or CPU", "Auto runs Bibley 3.0 on your phone's processor with a fast engine that uses several cores, and switches to WebGPU if that can't start. If neither can run, Bibley 3.0 answers in Lite mode.", "webgpu cpu wasm backend f16 speed cores threads", "aiengine"],
     ["ai", "Teachings in answers", "For questions about teaching and doctrine (or when a passage closely matches), on-device answers also get a short excerpt from Augustine's Confessions or Calvin's Institutes, clearly labelled as that writer's words, never Scripture. The full passages appear as cards under the answer with a link to the public-domain source. If the writings aren't downloaded yet or you're offline, the answer uses the Bible verses alone.", "teachings theology doctrine augustine calvin confessions institutes sources commentary offline", "aiengine"],
     ["ai", "Saved for offline", "Bibley 3.0's language model downloads once, the first time a question needs it, and stays saved for offline use. Clear removes it from the device.", "memory ram unload cache offline clear", "aiengine"],
@@ -1010,10 +1031,10 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 8.9.1: full speed from the first visit", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 9.0: Smart verse search", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
-      '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 3.0 is built on Qwen3 0.6B by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0).</p>' +
+      '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 3.0 is built on Qwen3 0.6B by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {
