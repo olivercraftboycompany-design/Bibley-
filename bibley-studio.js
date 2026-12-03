@@ -428,9 +428,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "9.0";
+  const APP_VERSION = "9.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "9.1", date: "December 2026", items: [
+      ["Bibley 4.0", "A smarter Bibley Agent with a bigger language model. It gives fuller, more accurate answers to open questions like \u201cWho was Moses?\u201d or \u201cWhat is grace?\u201d and keeps everything Bibley 3.0 knows: verse look-ups, Hebrew, Greek and English word meanings and Bibley Search."],
+      ["Your choice", "Pick Bibley 4.0 in the Bibley Agents menu (tap the engine button in the Study Assistant) or in Settings > AI Engine. It downloads about 1.1 GB once, shows its progress, then works offline. Nothing changes until you pick it: Bibley 3.0 stays the lighter choice that runs on any phone, and you can switch back any time."],
+      ["Talks like a normal AI", "Ask Bibley anything and it answers you directly and honestly, and says when it isn't sure. Ask about the Bible and it finds the verse, quotes it, tells you who said it, when and what was happening around it, and breaks it down in plain words. \u201cFind me a verse about\u2026\u201d still lists verses with their references. Works with Bibley 3.0 and Bibley 4.0."]
+    ] },
     { v: "9.0", date: "December 2026", items: [
       ["Smart verse search", "Find a verse by what it means, not only by its words. Describe it your own way, like \u201cverse about not worrying\u201d or \u201cDavid kills the giant\u201d, and Bibley Search finds Matthew 6 and 1 Samuel 17, blending meaning with Bibley's keyword search."],
       ["Off until you turn it on", "Turn it on in Settings > AI Engine > Bibley Search. It downloads about 38 MB once, shows its progress, then works offline. It runs in the background so Bibley stays smooth, and it's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0. Turn it off and the download is removed; keyword search works just as before."]

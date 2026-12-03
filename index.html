@@ -2682,7 +2682,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
-        const d=addMsg("ai", "Bibley 3.0 couldn't answer that"+(err && err.message ? " ("+escapeHtml(String(err.message).slice(0,140))+")" : "")+'.<br><button type="button" class="ai-action-btn chat-retry" style="margin-top:8px">Try again</button>', null, false);
+        const d=addMsg("ai", ((window.BibleyLocalAI && BibleyLocalAI.currentName && BibleyLocalAI.currentName()) || "Bibley")+" couldn't answer that"+(err && err.message ? " ("+escapeHtml(String(err.message).slice(0,140))+")" : "")+'.<br><button type="button" class="ai-action-btn chat-retry" style="margin-top:8px">Try again</button>', null, false);
         d.querySelector(".chat-retry").addEventListener("click", ()=>{ d.remove(); runChatQuestion(q); });
       } finally { aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false; }
       return;

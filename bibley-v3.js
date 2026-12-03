@@ -147,22 +147,45 @@
       if (refs.length) return { intent: "original", why: "script+ref", conf: 1, ref: refs[0], lang: hasHeb ? "H" : "G" };
       return { intent: "define", why: "script", conf: 1, script: q, lang: hasHeb ? "H" : "G" };
     }
-    var g = greetKind(q); if (g) return { intent: "chat", why: g.kind === "feel" ? "feeling" : "greeting", conf: 1, chat: g.kind, name: g.kind === "name" ? g.m[1] : "", m: g.m };
+    var g = greetKind(q); if (g && g.kind !== "feel") return { intent: "chat", why: "greeting", conf: 1, chat: g.kind, name: g.kind === "name" ? g.m[1] : "", m: g.m };
+    // v9.1: "I'm stressed" etc. is answered by the language model (feelReply() is the Lite-mode fallback)
     var target = targetWord(q);
     if (refs.length && LANG_RE.test(q)) return { intent: "original", why: "ref+lang", conf: 1, ref: refs[0], lang: langOf(q) || (refs[0].b < 39 ? "H" : "G"), target: target, verseGiven: hasVerseNum(q) };
     if (refs.length && !q.replace(/\b([123]|i{1,3}|first|second|third)?\s*[a-z]+\.?\s*\d{1,3}(\s*:\s*\d{1,3}(\s*[-\u2013\u2014]\s*\d{1,3})?)?/gi, " ").replace(FILLER, " ").replace(/[^a-z]+/gi, "").length)
       return { intent: "ref", why: "reference", conf: 1, refs: refs, chapterOnly: !hasVerseNum(q) };
     if (LANG_RE.test(q) && THIS_RE.test(q) && ctx && ctx.ref) { var cr = L().findByReference(ctx.ref); if (cr.length) return { intent: "original", why: "lang+on-screen verse", conf: 0.95, ref: cr[0], lang: langOf(q) || (cr[0].b < 39 ? "H" : "G"), target: target, verseGiven: true }; }
-    var c = classify(q), r = { intent: c.label, why: "classifier", conf: Math.round(c.p * 100) / 100 };
-    if (r.intent === "ref") { if (refs.length) { r.refs = refs; r.chapterOnly = !hasVerseNum(q); } else r.intent = "search"; }
-    if (r.intent === "original") {
-      if (refs.length) { r.ref = refs[0]; r.lang = langOf(q) || (refs[0].b < 39 ? "H" : "G"); r.target = target; r.verseGiven = hasVerseNum(q); }
-      else if (ctx && ctx.ref && THIS_RE.test(q)) { var cr2 = L().findByReference(ctx.ref); if (cr2.length) { r.ref = cr2[0]; r.lang = langOf(q) || (cr2[0].b < 39 ? "H" : "G"); r.target = target; r.verseGiven = true; } }
-      if (!r.ref) { if (target) { r.intent = "define"; r.term = target; r.lang = langOf(q); } else r.needRef = true; }
-    }
-    if (r.intent === "define") { r.term = r.term || target || defineTerm(q); r.lang = r.lang || langOf(q); if (!r.term) r.intent = "ask"; }
-    if (r.intent === "search" && refs.length && !LANG_RE.test(q)) { r.refs = refs; }
-    return r;
+    // v9.1 (Oliver: "i want it to be like a normal ai"): only exact look-ups are hard-routed (a verse reference, Strong's numbers,
+    // Hebrew / Greek script, a verse's original words, an explicit "define / what does X mean", "find me a verse about X").
+    // Everything else goes to the language model: Bible questions with the verses found as context ("bible"), anything else
+    // answered directly and honestly ("general"). The classifier only breaks ties now; it never forces a Bible search.
+    if (FIND_RE.test(q)) return { intent: "search", why: "find a verse", conf: 1, refs: refs.length ? refs : undefined };
+    var term = target || defineTerm(q);
+    if (term && (target || !refs.length) && (target || DEF_RE.test(q) || q.split(/\s+/).length <= 2)) return { intent: "define", why: "define", conf: 1, term: term, lang: langOf(q) };
+    if (/\b(original|hebrew|greek|interlinear)\b/i.test(q) && refs.length) return { intent: "original", why: "ref+lang", conf: 0.9, ref: refs[0], lang: langOf(q) || (refs[0].b < 39 ? "H" : "G"), target: target, verseGiven: hasVerseNum(q) };
+    var c = classify(q), bible = isBibleQ(q, ctx, refs);
+    if (g && g.kind === "feel") bible = false;
+    return { intent: bible ? "ask" : "chat", kind: bible ? "bible" : "general", why: bible ? "bible question" : "general question", conf: Math.round(c.p * 100) / 100, cls: c.label, refs: refs.length ? refs : undefined };
+  }
+  var FIND_RE = /\b(find|show|give|get|list)\s+(me\s+)?(a\s+|the\s+|some\s+|any\s+)?(bible\s+)?(verses?|scriptures?|passages?)\b|\b(verses?|scriptures?|passages?)\s+(about|on|for|that\s+(says?|talks?)|where|when|to\s+help)\b|\bwhere\s+(in\s+the\s+bible|does\s+(it|the\s+bible)\s+say)\b|\bwhat\s+verse\s+(says|is\s+about|talks)\b|\bwhich\s+verse\b/i;
+  var DEF_RE = /\b(mean|means|meaning|define|definition|stand for)\b/i;
+  // A Bible question: names a book, a Bible person / place / term, or is about the verse on screen ("this verse").
+  var BIBLE_WORDS = ("bible biblical scripture scriptures verse verses chapter testament gospel gospels god god's lord jesus jesus' christ christ's messiah holy spirit ghost " +
+    "prophet prophets prophecy apostle apostles disciple disciples parable parables psalm psalms proverb sin sins sinner grace salvation saved faith gospel heaven hell " +
+    "angel angels satan devil demon demons pharisee pharisees sadducees sabbath covenant israel israelites hebrews jew jews jewish gentile gentiles temple tabernacle " +
+    "ark church baptism baptized resurrection crucifixion cross crucified resurrected repent repentance righteous righteousness redemption atonement trinity " +
+    "pray prayer prayers worship tithe commandment commandments law creation eden flood exodus passover pentecost revelation apocalypse rapture antichrist " +
+    "adam eve cain abel noah abraham abram sarah isaac rebekah jacob esau joseph moses aaron miriam joshua caleb gideon samson ruth naomi boaz samuel saul david " +
+    "goliath jonathan solomon elijah elisha isaiah jeremiah ezekiel daniel jonah job esther mordecai nehemiah ezra hosea micah malachi mary martha lazarus " +
+    "peter simon andrew james john matthew thomas judas paul saul barnabas timothy titus silas stephen philip nicodemus zacchaeus pilate herod caiaphas " +
+    "jerusalem bethlehem nazareth galilee egypt babylon canaan jordan sinai zion judah judea samaria pharaoh goliath nebuchadnezzar lot jezebel ahab hezekiah " +
+    "beatitudes sermon mount lord's eucharist communion apostles' kjv nativity christmas easter crucify blessed amen hallelujah").split(" ");
+  var BW = {}; BIBLE_WORDS.forEach(function (w) { if (w) BW[w] = 1; });
+  function isBibleQ(q, ctx, refs) {
+    if (refs && refs.length) return true;
+    if (ctx && ctx.ref && /\b(this|that|these|the)\s+(verse|passage|chapter)\b|\bhere\b|\bit\s+mean/i.test(q)) return true;
+    var t = String(q || "").toLowerCase().match(/[a-z']+/g) || [];
+    for (var i = 0; i < t.length; i++) { var w = t[i].replace(/'s$/, ""); if (BW[w] || BW[t[i]] || (RT && RT.books[w])) return true; }
+    return false;
   }
   // "Greek word for word in John 1:1" -> "word"; "what does love mean in 1 John 4:8" -> "love"
   function targetWord(q) {
@@ -268,7 +291,7 @@
     var top = ranked[0], rest = ranked.slice(1, 4), vs = ranked.slice(0, 4).map(function (v) { return v.b != null ? { ref: v.ref, text: v.text, b: v.b, c: v.c, v: v.v } : verseObj(v.ref); }).filter(Boolean);
     var t = framing === "ask" ? "I can't explain this in my own words in Lite mode, but here are the verses my search found. " : "";
     if (weak) t += "I couldn't find a verse that clearly matches, but the closest one is " + niceRef(top.ref) + ": " + q(top.text);
-    else if (framing === "ask") t += niceRef(top.ref) + " says: " + q(top.text);
+    else if (framing === "ask" || framing === "askq") t += niceRef(top.ref) + " says: " + q(top.text);
     else if (/\b(find|which|where|the verse|that says|half)\b/i.test(qs)) t += "The verse you're looking for is most likely " + niceRef(top.ref) + ": " + q(top.text);
     else t += "Here's a verse on that, " + niceRef(top.ref) + ": " + q(top.text);
     if (rest.length) t += "\n\nRelated verses:\n" + rest.map(function (v) { return "- " + niceRef(v.ref) + ": " + q(v.text); }).join("\n");
@@ -466,32 +489,77 @@
 
   /* ---------------- the language model (conversation and open questions) ---------------- */
   var V3_SYS = "You are Bibley 3.0, a friendly assistant inside a Bible app, running on this device. Speak in clear, complete, natural sentences. Keep answers short (2 to 5 sentences) unless asked for more. When King James verses are given to you, quote them word for word with their reference (Book Chapter:Verse). Never invent a verse, a Hebrew or Greek word, or a Strong's number; if you are not sure, say plainly that you don't know.";
+  // v9.1: the language model is whichever Bibley Agent is picked (Bibley 3.0, or Bibley 4.0 = Qwen3 1.7B); router and look-ups are shared.
+  function mid() { try { return L().getConfig().modelId || ID; } catch (e) { return ID; } }
+  function mname() { try { return L().currentName() || NAME; } catch (e) { return NAME; } }
   async function llmAvailable() {
     if (prefs().lite) return { ok: false, why: "lite" };
-    var a = await L().availability(ID).catch(function () { return { ok: false }; });
+    var a = await L().availability(mid()).catch(function () { return { ok: false }; });
     if (!a.ok) return { ok: false, why: "device" };
-    if (navigator.onLine === false && !(await L().isCached(ID))) return { ok: false, why: "offline" };
+    if (navigator.onLine === false && !(await L().isCached(mid()))) return { ok: false, why: "offline" };
     return { ok: true };
   }
+  // v9.1: two kinds of model answer. "general": a normal, honest AI answer with no Bible search forced on it. "bible": the verses
+  // found for the question (Bibley Search when it is on, else the keyword search, plus any reference named and the verse on
+  // screen) and the verses around the best one, then: answer, quote, context (who / when / what is happening), plain-words breakdown.
+  var GEN_SYS = "You are {N}, a friendly, honest AI assistant inside a Bible app, running on this device. Answer like a normal helpful AI: reply directly to exactly what the person said, accurately and in plain language (usually 2 to 5 sentences). If they are just chatting or share how they feel, reply warmly and naturally in one to three sentences. If you are not sure of a fact, say \"I'm not sure\" instead of guessing. Don't bring up the Bible or quote verses unless they ask about it. No emoji.";
+  var BIB_SYS = "You are {N}, a friendly, honest Bible study assistant inside a Bible app, running on this device. Use plain, natural sentences. Quote King James verses only from the list you are given, word for word, with their reference (Book Chapter:Verse); never invent a verse. If you are not sure of a fact, say so plainly.";
+  var BIB_HOW = "How to answer:\n1. Answer the question directly in one or two sentences.\n2. Quote the one verse from the list that best fits (skip any that don't really fit; if none fits, don't quote), on its own line: the reference, a colon, then the exact words in quote marks.\n3. Context: in one or two sentences say who wrote or said it, roughly when, and what is happening around it (use the surrounding verses).\n4. Break it down: explain what it means in plain words.\nWrite it as one natural answer in your own voice: never mention \"the list\", \"the question\" or these steps. If you are not sure of a date or place, leave it out. Keep it under about 170 words.";
+  // Key passages for people and topics people often ask about, so "Who was Moses?" starts from his calling, not from any verse
+  // that happens to contain his name. Checked first; the searches below add more.
+  var KEY_VERSES = { moses: "Exodus 3:10", abraham: "Genesis 12:1-2", noah: "Genesis 6:8-9", adam: "Genesis 2:7", eve: "Genesis 3:20", david: "1 Samuel 16:12-13",
+    solomon: "1 Kings 3:9-12", elijah: "1 Kings 18:36-38", jonah: "Jonah 1:17", daniel: "Daniel 6:22", joseph: "Genesis 37:3", jacob: "Genesis 32:28", isaac: "Genesis 21:3",
+    esther: "Esther 4:14", ruth: "Ruth 1:16", job: "Job 1:1", samuel: "1 Samuel 3:10", paul: "Acts 9:15", peter: "Matthew 16:18", "john the baptist": "Matthew 3:1-3",
+    mary: "Luke 1:30-31", judas: "Matthew 26:14-15", pilate: "John 19:16", goliath: "1 Samuel 17:49-50", romans: "Romans 1:1", pentecost: "Acts 2:1-4",
+    parables: "Matthew 13:10-13", parable: "Matthew 13:10-13", grace: "Ephesians 2:8-9", faith: "Hebrews 11:1", love: "1 Corinthians 13:4-7", trinity: "Matthew 28:19",
+    "holy spirit": "John 14:26", "holy ghost": "John 14:26", resurrection: "1 Corinthians 15:3-4", salvation: "Romans 10:9", sin: "Romans 3:23", baptism: "Acts 2:38",
+    exodus: "Exodus 14:21-22", creation: "Genesis 1:1", heaven: "Revelation 21:4", prayer: "Matthew 6:9-13", "ten commandments": "Exodus 20:1-3", covenant: "Genesis 9:13",
+    sabbath: "Exodus 20:8", jesus: "John 1:14", messiah: "Isaiah 9:6", forgiveness: "Ephesians 4:32", hope: "Romans 15:13", repentance: "Acts 3:19" };
+  function keyVerses(qs) {
+    var low = String(qs || "").toLowerCase(), out = [];
+    Object.keys(KEY_VERSES).forEach(function (k) { if (out.length < 2 && new RegExp("\\b" + k + "\\b").test(low)) (L().findByReference(KEY_VERSES[k]) || []).slice(0, 3).forEach(function (v) { out.push(v); }); });
+    return out;
+  }
+  async function bibleVerses(qs, opts, r) {
+    var LA = L(), out = [], seen = {}, add = function (v) { if (v && v.ref && !seen[v.ref]) { seen[v.ref] = 1; out.push(v.b != null ? v : (verseObj(v.ref) || v)); } };
+    (r.refs || []).slice(0, 3).forEach(add);
+    keyVerses(qs).forEach(add);
+    var ctx = opts.context || {}; if (ctx.ref && /\b(this|that|these|the)\s+(verse|passage|chapter)\b|\bhere\b|\bit\b/i.test(qs)) (LA.findByReference(ctx.ref) || []).slice(0, 2).forEach(add);
+    var SS = window.BibleySmartSearch, sm = null;
+    if (SS && SS.isOn()) { try { sm = await SS.search(qs, { k: 4 }); } catch (e) { sm = null; } }
+    if (sm && sm.length && !sm.weak) sm.forEach(add);
+    var strong = out.length > 0;   // a named reference, the verse on screen, a key passage or Bibley Search: safe to show its surroundings
+    var R = await LA.prepareAsk(qs, { modelId: mid(), context: opts.context, teachWaitMs: 800 });
+    (R.weak ? R.picked.slice(0, 2) : R.picked).forEach(add);
+    return { picked: out.slice(0, 5), R: R, strong: strong };
+  }
   async function llmAnswer(qs, opts, kind) {
-    var LA = L(), prog = opts.onProgress || function () {};
-    var e = await LA.loadModel(prog, ID), raw = "", msgs, R = null;
-    if (kind === "chat") {
-      msgs = [{ role: "system", content: "You are Bibley 3.0, a kind assistant inside a Bible app. The person is just chatting. Reply directly to exactly what they said: if they share how they feel or how their day went, acknowledge it with empathy and ask a short caring question. Use one to three natural sentences, no emoji, no lists, and don't quote verses unless they ask." }];
+    var LA = L(), prog = opts.onProgress || function () {}, N = mname(), four = mid() === "bibley-4.0";
+    var e = await LA.loadModel(prog, mid()), raw = "", msgs, R = null, picked = [];
+    var hist = (LA.historyTurns ? LA.historyTurns((opts.context || {}).history, qs, true) : []).slice(-4);
+    if (kind !== "bible") {
+      msgs = [{ role: "system", content: GEN_SYS.replace("{N}", N) }];
       msgs.push({ role: "user", content: "I'm feeling stressed about school." }, { role: "assistant", content: "I'm sorry school is stressing you out. That can be a lot to carry. What's been the hardest part this week?" });
-      (LA.historyTurns ? LA.historyTurns((opts.context || {}).history, qs, true) : []).slice(-4).forEach(function (m) { msgs.push(m); });
+      hist.forEach(function (m) { msgs.push(m); });
       msgs.push({ role: "user", content: qs });
     } else {
-      R = await LA.prepareAsk(qs, { modelId: ID, context: opts.context });
-      msgs = R.messages.slice(); if (msgs[0] && msgs[0].role === "system") msgs[0] = { role: "system", content: V3_SYS + "\n\n" + msgs[0].content };
+      var B = await bibleVerses(qs, opts, opts.__route || {}); R = B.R; picked = B.picked;
+      var around = "";
+      if (B.strong && picked[0] && picked[0].b != null) { try { var ps = await LA.passage(picked[0].b, picked[0].c, Math.max(1, picked[0].v - 3), picked[0].v + 2); if (ps.length > 1) around = "\n\nSurrounding verses (" + niceRef(ps[0].ref) + "-" + ps[ps.length - 1].v + "):\n" + ps.map(function (v) { return v.v + " " + v.text; }).join(" "); } catch (x) {} }
+      var ctx = opts.context || {}, reading = ctx.ref ? "The person is reading " + ctx.ref + (ctx.text ? ": \"" + String(ctx.text).slice(0, 300) + "\"" : "") + "\n\n" : "";
+      var teach = R && R.teachings && R.teachings.length ? "\n\nTeachings from historic Christian writers (their words, not Scripture):\n" + R.teachings.map(function (x) { return x.label + ": \"" + x.excerpt + "\""; }).join("\n") : "";
+      msgs = [{ role: "system", content: BIB_SYS.replace("{N}", N) }];
+      hist.forEach(function (m) { msgs.push(m); });
+      msgs.push({ role: "user", content: reading + "Question: " + qs + (picked.length ? "\n\nKing James verses found for this question:\n" + picked.map(function (v) { return v.ref + ": " + v.text; }).join("\n") : "\n\n(No matching verse was found; answer without quoting.)") + around + teach + "\n\n" + BIB_HOW });
     }
-    await e.gen(msgs, function (d) { raw += d; if (opts.onToken) try { opts.onToken(LA.stripThink(raw)); } catch (x) {} }, { max: kind === "chat" ? 120 : 320 });   // v8.7.1: shorter caps
+    var max = kind === "chat" ? (four ? 160 : 120) : (four ? 400 : 320);   // v8.7.1 caps; v9.1: Bibley 4.0 a little longer
+    await e.gen(msgs, function (d) { raw += d; if (opts.onToken) try { opts.onToken(LA.stripThink(raw)); } catch (x) {} }, { max: max });
     var text = LA.stripThink(raw).trim();
-    if (kind === "chat") text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, "").replace(/\s+([.!?])/g, "$1").trim();
-    if (R) text = LA.dropExampleCopies(LA.repairQuotes(text, R.picked), R.picked);
+    if (kind !== "bible") text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, "").replace(/\s+([.!?])/g, "$1").trim();
+    else text = LA.dropExampleCopies(LA.repairQuotes(text, picked), picked);
     if (!text) throw new Error("empty-local-answer");
-    var refs = R ? LA.citedVerses(text, R.weak ? [] : R.picked) : [];
-    return { text: text, refs: refs, sources: R && !R.weak ? R.picked.slice(0, 3).map(function (v) { return { ref: v.ref, text: v.text }; }) : [], engine: e.backend, modelId: e.modelId, teachings: R && R.teachings && R.teachings.length ? R.teachings : undefined };
+    var refs = kind === "bible" ? LA.citedVerses(text, picked) : [];
+    return { text: text, refs: refs, sources: picked.slice(0, 3).map(function (v) { return { ref: v.ref, text: v.text }; }), engine: e.backend, modelId: e.modelId, teachings: R && R.teachings && R.teachings.length ? R.teachings : undefined };
   }
 
   /* ---------------- generate ---------------- */
@@ -512,22 +580,24 @@
     if (!out) {   // chat or ask: the language model, else lookups only
       var av = await llmAvailable();
       if (av.ok) {
-        try { out = await llmAnswer(qs, opts, r.intent === "chat" ? "chat" : "ask"); }
+        try { out = await llmAnswer(qs, Object.assign({}, opts, { __route: r }), r.kind === "bible" ? "bible" : (r.cls === "chat" || /^(i|i'm|im|my)\b/i.test(qs) || qs.split(/\s+/).length <= 4 ? "chat" : "general")); }
         catch (e) { try { console.warn("[Bibley 3.0] language model unavailable, answering with lookups", e); } catch (x) {} why = LA.stoppedAt && Date.now() - LA.stoppedAt() < 15000 && Date.now() - t0 > Date.now() - LA.stoppedAt() ? "stopped" : "failed"; }
       } else why = av.why;
       if (!out) {
         lite = true;
-        if (r.intent === "chat") out = { text: "I'm happy to talk! My language model isn't running on this device right now, so I'm best at Bible look-ups. " + CAN, refs: [] };
-        else out = await answerSearch(qs, r, "ask");
-        out.text += "\n\n(" + (why === "lite" ? "Lite mode is on, so I answered with verse look-ups only. Tap Use full model for full conversation." : why === "stopped" ? "Stopped. Here are verse look-ups for your question instead." : why === "offline" ? "The Bibley 3.0 language model hasn't been downloaded yet and you're offline, so I answered with verse look-ups." : "The Bibley 3.0 language model couldn't run on this device, so I answered with verse look-ups.") + ")";
+        var fl = greetKind(qs);
+        if (r.intent === "chat" && fl && fl.kind === "feel") out = { text: feelReply(fl.m && fl.m[1]), refs: [] };
+        else if (r.intent === "chat") out = { text: (why === "lite" ? "In Lite mode I can only look up verses and words, so I can't answer that. Questions and conversation need the full model. " : "My language model isn't running on this device right now, so I can only do Bible look-ups. ") + CAN, refs: [] };
+        else out = await answerSearch(qs, r, why === "lite" ? "ask" : "askq");
+        if (r.intent !== "chat") out.text += "\n\n(" + (why === "lite" ? "Lite mode is on, so I answered with look-ups only. Questions and chat need the full model: tap Use full model." : why === "stopped" ? "Stopped. Here are verse look-ups for your question instead." : why === "offline" ? "The " + mname() + " language model hasn't been downloaded yet and you're offline, so I answered with verse look-ups." : "The " + mname() + " language model couldn't run on this device, so I answered with verse look-ups." + (mid() === "bibley-4.0" ? " Bibley 3.0 is lighter: pick it in Bibley Agents." : "")) + ")";
       }
     }
     if (opts.onToken) try { opts.onToken(out.text); } catch (x) {}
     var refs = (out.refs || []).filter(Boolean).map(function (v) { return { ref: v.ref, text: v.text, b: v.b, c: v.c, v: v.v }; });
     var src = { define: "Strong's & Webster's dictionaries", original: r.ref && r.ref.b < 39 ? "Hebrew text (WLC) + Strong's" : "Greek text (Byzantine) + Strong's", search: "KJV verse search", ref: "KJV", chat: lite ? "Lite mode" : "conversation", ask: lite ? "KJV verse search (Lite mode)" : "KJV verse lookup" }[r.intent] || "";
     return { text: out.text, sources: out.sources || refs.slice(0, 3).map(function (v) { return { ref: v.ref, text: v.text }; }), refs: refs, offTopic: false, weak: !!out.weak,
-      engine: out.engine || "lookup", modelId: out.modelId || "Bibley 3.0 word brain", model: ID, modelName: NAME, intent: r.intent, route: r, lite: lite, liteOffer: lite && why === "lite", teachings: out.teachings,
-      note: NAME + " \u00b7 on this device \u00b7 " + src, ms: Date.now() - t0 };
+      engine: out.engine || "lookup", modelId: out.modelId || "Bibley word brain", model: mid(), modelName: mname(), intent: r.intent, route: r, lite: lite, liteOffer: lite && why === "lite", teachings: out.teachings,
+      note: mname() + " \u00b7 on this device \u00b7 " + src, ms: Date.now() - t0 };
   }
 
   // v8.7.1: one-tap "Use full model" buttons (chat answers answered in Lite mode, and anywhere else that shows one)
