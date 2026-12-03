@@ -12,7 +12,8 @@
    Verse search moved to its own Search screen (the original search box and results are moved
    there with their handlers). No storage keys are added or changed here.
    8.5 (2026-12-02): Reading progress (bibley-progress.js): a row at the top of the Old / New lists, read and part-read chapters
-   marked in the chapter grid with a "Mark read" link, More > Reading progress and More > Mark what I've read. All follow its Settings switch. */
+   marked in the chapter grid with a "Mark read" link, More > Reading progress and More > Mark what I've read. All follow its Settings switch.
+   8.9 (2026-12-02): More > Memory verses (bibley-memverse.js; "(N due)" when verses are due), shown while its Settings switch is on. */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -54,7 +55,7 @@
     const bm = $("bookmarkBtn"), cmp = $("compareBtn"), fs = $("fullscreenBtn");
     const marked = bm && bm.classList.contains("active"), comparing = cmp && cmp.classList.contains("active"), full = fs && fs.classList.contains("active");
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
-      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat([["set", IC.gear, "Settings"]]);
+      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat([["set", IC.gear, "Settings"]]);
   }
   function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", fitMenu); } }
   // 8.6 (Oliver: "Make it to where you can scroll on the side panel"): the menu stops above the bottom bar and scrolls inside itself.
@@ -88,6 +89,7 @@
       if (k === "tts") { const x = document.querySelector('.tts-btn[data-pane="a"]'); if (x) x.click(); }
       if (k === "today") FX.open.today();
       if (k === "recap" && window.BibleyRecap) window.BibleyRecap.open();
+      if (k === "memv" && window.BibleyMemVerse) window.BibleyMemVerse.open();   // 8.9 Memory verses
       if (k === "pg" && window.BibleyProgress) window.BibleyProgress.open();
       if (k === "pgmark" && window.BibleyProgress) window.BibleyProgress.openMark();
       if (k === "cfa" && window.BibleyFathers) window.BibleyFathers.open();

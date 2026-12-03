@@ -36,7 +36,7 @@
   const { BOOKS } = C;
   const K = {
     READ: "bibley_read_v1", ACT: "bibley_activity_v1", PLAN: "bibley_plan_v1", NOTES: "bibley_notes_v1", HL: "bible_highlights_v2",
-    VBM: "bibley_vbm_v1", LIKES: "bibley_likes_v1", MEM: "bibley_memorize_v1", SNB: "bibley_nb_v1_notes", NB: "bibley_notebook_v1",
+    VBM: "bibley_vbm_v1", LIKES: "bibley_likes_v1", MEM: "bibley_memorize_v1", MEMV: "bibley_memverses_v1", SNB: "bibley_nb_v1_notes", NB: "bibley_notebook_v1",
     LOG: "bibley_daylog_v1", PREF: "bibley_recap_v1", DEV: "bibley_recap_device_v1", FLAST: "bibley_fathers_last", WR: "bibley_writings_posts_v1"
   };
   const PLAN_LEN = { gospels30: 30, pp31: 31, nt90: 90, year365: 365 };
@@ -259,6 +259,11 @@
     const lk = obj(K.LIKES); Object.keys(lk).forEach(k => { const x = lk[k]; if (!x) return; const d = tsDay(x.added); if (d) D(d).likes.push(at(x, { t: x.added })); });
     const mem = load(K.MEM, null), mv = mem && mem.verses && typeof mem.verses === "object" ? mem.verses : {};
     Object.keys(mv).forEach(k => { const x = mv[k]; if (!x) return; const a = tsDay(x.added), p = tsDay(x.practiced); if (a) D(a).memAdded.push(at(x, { t: x.added })); if (p) D(p).memPr.push(at(x, { t: x.practiced })); });
+    // 8.9 Memory verses ("bibley_memverses_v1", bibley-memverse.js): verses added and the day each was last reviewed. Verses copied in
+    // from the v4 list above are counted there only (same key), so nothing is counted twice.
+    const md = load(K.MEMV, null), mc = md && md.cards && typeof md.cards === "object" ? md.cards : {};
+    Object.keys(mc).forEach(k => { const x = mc[k]; if (!x || x.del || !x.ref || mv[k]) return; const o = { ref: x.ref, bookIdx: x.b, chapter: x.c, verseNum: x.vs && x.vs[0], verses: x.vs && x.vs.length > 1 ? x.vs : undefined, text: x.text };
+      const a = tsDay(x.added), p = tsDay(x.last); if (a) D(a).memAdded.push(at(o, { t: x.added })); if (p) D(p).memPr.push(at(o, { t: x.last })); });
     const wr = obj(K.WR); Object.keys(wr).forEach(k => { const x = wr[k]; if (!x || !x.id) return; const d = tsDay(x.first || x.at); if (d) D(d).wr.push({ id: x.id, t: x.first || x.at }); });
     days.forEach(x => ["notes", "hls", "saved", "likes", "memAdded", "memPr"].forEach(f => x[f].sort((a, b) => (a.t || 0) - (b.t || 0))));
     const keys = [...days.keys()].sort();

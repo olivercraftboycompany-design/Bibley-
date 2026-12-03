@@ -428,9 +428,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.8";
+  const APP_VERSION = "8.9";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.9", date: "December 2026", items: [
+      ["Memory verses", "Tap a verse (or a few), then Memorize. Bibley turns it into a flashcard and brings it back right before you'd forget it: often at first, then days, weeks and months apart as it sticks."],
+      ["Review in a minute a day", "More > Memory verses, or the \u201cdue today\u201d card on Today. See the reference, say the verse, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back."],
+      ["Four ways to practise", "Flashcard, First letters, Fill in (more words hide as you learn it) and Type it, which forgives capitals, punctuation and small typos. Your verses show in the translation you're reading, and sync with your account."]
+    ] },
     { v: "8.8", date: "December 2026", items: [
       ["Faster Bibley 3.0", "Bibley 3.0's language model now runs on a new engine built for phone processors. It uses several cores at once, starts answering sooner and writes faster, and still works offline once it's downloaded (about 400 MB, one time)."],
       ["Stops right away", "Closing the Study Assistant stops the answer being written immediately. If the new engine can't start on a device, Bibley 3.0 uses WebGPU instead, and otherwise answers with look-ups in Lite mode."]
