@@ -47,20 +47,10 @@
     if (t.length > 5200) t = t.slice(t.length - 5200);
     return t;
   }
+  // v8.7.1: Bibley 3.0 only (no cloud). Runs only when its language model is already loaded, so it never starts a download.
   async function ask(sys, user) {
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 20000);
-    try {
-      var r = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
-        body: JSON.stringify({ messages: [{ role: "system", content: sys }, { role: "user", content: user }], mode: "memory", stream: false, max_tokens: 500 }) });
-      if (!r.ok) throw new Error("memory " + r.status);
-      var d = await r.json();
-      var c = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
-      if (c) return String(c);
-      throw new Error("empty");
-    } catch (e) {
-      if (window.BibleyAI && window.BibleyAI.generate) return String(await window.BibleyAI.generate(sys, user, 300) || "");
-      throw e;
-    } finally { clearTimeout(tm); }
+    if (!window.BibleyAI || !window.BibleyAI.generate) throw new Error("noai");
+    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [] }) || "");
   }
   // fold a finished conversation into the memory: one small AI call
   function update(id, msgs, kind) {

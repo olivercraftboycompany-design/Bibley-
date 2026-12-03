@@ -34,7 +34,9 @@
   function L() { return window.BibleyLocalAI; }
   function prefs() { var p = {}; try { p = JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) {} return { lite: p.lite === true || (p.lite == null && autoLite()) }; }
   function setPrefs(p) { var c = Object.assign(prefs(), p || {}); try { localStorage.setItem(PREF, JSON.stringify(c)); } catch (e) {} return c; }
-  function autoLite() { return typeof WebAssembly !== "object" || (navigator.deviceMemory && navigator.deviceMemory < 2); }
+  // v8.7.1: Lite (look-ups only) is the default on devices without WebGPU or with 4 GB of memory or less, until the person
+  // picks for themselves ("Use full model" in the AI panel, the engine menu or Settings > AI Engine).
+  function autoLite() { return typeof WebAssembly !== "object" || !navigator.gpu || (navigator.deviceMemory != null && navigator.deviceMemory <= 4); }
 
   /* ---------------- data (lazy, cached for offline) ---------------- */
   var files = {};
@@ -475,7 +477,7 @@
       R = await LA.prepareAsk(qs, { modelId: ID, context: opts.context });
       msgs = R.messages.slice(); if (msgs[0] && msgs[0].role === "system") msgs[0] = { role: "system", content: V3_SYS + "\n\n" + msgs[0].content };
     }
-    await e.gen(msgs, function (d) { raw += d; if (opts.onToken) try { opts.onToken(LA.stripThink(raw)); } catch (x) {} });
+    await e.gen(msgs, function (d) { raw += d; if (opts.onToken) try { opts.onToken(LA.stripThink(raw)); } catch (x) {} }, { max: kind === "chat" ? 120 : 320 });   // v8.7.1: shorter caps
     var text = LA.stripThink(raw).trim();
     if (kind === "chat") text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, "").replace(/\s+([.!?])/g, "$1").trim();
     if (R) text = LA.dropExampleCopies(LA.repairQuotes(text, R.picked), R.picked);
@@ -503,23 +505,30 @@
       var av = await llmAvailable();
       if (av.ok) {
         try { out = await llmAnswer(qs, opts, r.intent === "chat" ? "chat" : "ask"); }
-        catch (e) { try { console.warn("[Bibley 3.0] language model unavailable, answering with lookups", e); } catch (x) {} why = "failed"; }
+        catch (e) { try { console.warn("[Bibley 3.0] language model unavailable, answering with lookups", e); } catch (x) {} why = LA.stoppedAt && Date.now() - LA.stoppedAt() < 15000 && Date.now() - t0 > Date.now() - LA.stoppedAt() ? "stopped" : "failed"; }
       } else why = av.why;
       if (!out) {
         lite = true;
         if (r.intent === "chat") out = { text: "I'm happy to talk! My language model isn't running on this device right now, so I'm best at Bible look-ups. " + CAN, refs: [] };
         else out = await answerSearch(qs, r, "ask");
-        out.text += "\n\n(" + (why === "lite" ? "Lite mode is on, so I answered with verse look-ups only. Turn it off in Settings > AI Engine for full conversation." : why === "offline" ? "The Bibley 3.0 language model hasn't been downloaded yet and you're offline, so I answered with verse look-ups." : "The Bibley 3.0 language model couldn't run on this device, so I answered with verse look-ups.") + ")";
+        out.text += "\n\n(" + (why === "lite" ? "Lite mode is on, so I answered with verse look-ups only. Tap Use full model for full conversation." : why === "stopped" ? "Stopped. Here are verse look-ups for your question instead." : why === "offline" ? "The Bibley 3.0 language model hasn't been downloaded yet and you're offline, so I answered with verse look-ups." : "The Bibley 3.0 language model couldn't run on this device, so I answered with verse look-ups.") + ")";
       }
     }
     if (opts.onToken) try { opts.onToken(out.text); } catch (x) {}
     var refs = (out.refs || []).filter(Boolean).map(function (v) { return { ref: v.ref, text: v.text, b: v.b, c: v.c, v: v.v }; });
     var src = { define: "Strong's & Webster's dictionaries", original: r.ref && r.ref.b < 39 ? "Hebrew text (WLC) + Strong's" : "Greek text (Byzantine) + Strong's", search: "KJV verse search", ref: "KJV", chat: lite ? "Lite mode" : "conversation", ask: lite ? "KJV verse search (Lite mode)" : "KJV verse lookup" }[r.intent] || "";
     return { text: out.text, sources: out.sources || refs.slice(0, 3).map(function (v) { return { ref: v.ref, text: v.text }; }), refs: refs, offTopic: false, weak: !!out.weak,
-      engine: out.engine || "lookup", modelId: out.modelId || "Bibley 3.0 word brain", model: ID, modelName: NAME, intent: r.intent, route: r, lite: lite, teachings: out.teachings,
+      engine: out.engine || "lookup", modelId: out.modelId || "Bibley 3.0 word brain", model: ID, modelName: NAME, intent: r.intent, route: r, lite: lite, liteOffer: lite && why === "lite", teachings: out.teachings,
       note: NAME + " \u00b7 on this device \u00b7 " + src, ms: Date.now() - t0 };
   }
 
+  // v8.7.1: one-tap "Use full model" buttons (chat answers answered in Lite mode, and anywhere else that shows one)
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest && e.target.closest(".b3-full"); if (!b) return; e.preventDefault();
+    setPrefs({ lite: false }); try { L().setConfig({}); } catch (x) {}
+    b.disabled = true; b.textContent = "\u2713 Full model on";
+    var t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (t) t("Full model on. It downloads once, the first time a question needs it.");
+  });
   window.BibleyV3 = { id: ID, version: "3.0", generate: generate, route: route, classify: function (q) { return router().then(function () { return classify(q); }); },
     prefs: prefs, setPrefs: setPrefs, downloadAll: downloadAll, cachedCount: cachedCount, clearData: clearData, files: ALL_FILES, sizeMB: SIZE_MB,
     _t: { targetWord: targetWord, defineTerm: defineTerm, tnorm: tnorm, hcons: hcons, gnorm: gnorm } };

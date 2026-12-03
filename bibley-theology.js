@@ -36,10 +36,26 @@
     P.catch(function () { P = null; });
     return P;
   }
+  var TW = null, twSeq = 0, twJobs = {};
+  function wsearch(q, opts) {
+    return new Promise(function (ok, no) {
+      if (!TW) {
+        try { if (typeof Worker !== "function") throw 0; TW = new Worker("bibley-theology-worker.js", { type: "module" }); }
+        catch (e) { no(Object.assign(new Error("no worker"), { noWorker: true })); return; }
+        TW.onmessage = function (ev) { var m = ev.data || {}, j = twJobs[m.id]; if (!j) return; delete twJobs[m.id]; if (m.error) j.no(new Error(m.error)); else j.ok(m.hits || []); };
+        TW.onerror = function () { for (var k in twJobs) { twJobs[k].no(Object.assign(new Error("worker failed"), { noWorker: true })); delete twJobs[k]; } try { TW.terminate(); } catch (x) {} TW = null; };
+      }
+      var id = ++twSeq; twJobs[id] = { ok: ok, no: no };
+      TW.postMessage({ id: id, q: String(q || ""), k: opts.k || 3, source: opts.source || null, base: base() });
+    });
+  }
   var api = {
     load: load,
     // Lexical search only. Returns matched records with full metadata, or []. Never calls a model.
+    // v8.7.1: searched in bibley-theology-worker.js so loading and indexing the corpus never freezes the page; the
+    // main-thread bridge below is the fallback (and still serves prepare / inspectAnswer).
     search: async function (q, opts) {
+      try { return await wsearch(q, opts || {}); } catch (e) { if (!e || !e.noWorker) throw e; }
       var b = await load();
       return b.search.search(q, { k: (opts && opts.k) || 3, source: (opts && opts.source) || null });
     },

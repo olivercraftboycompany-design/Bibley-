@@ -40,42 +40,52 @@
   var TJS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm";
   var MODEL_F16 = "Qwen3-0.6B-q4f16_1-MLC", MODEL_F32 = "Qwen3-0.6B-q4f32_1-MLC";
   var CPU_REPO = "onnx-community/Qwen3-0.6B-ONNX";
-  var MAX_NEW = 420;
+  var MAX_NEW = 320;   // v8.7.1: was 420; callers can ask for less (chat replies use 120)
   // The on-device models. Every one runs through the same KJV lookup (reference parsing, BM25 + topics, exact-quote prompt,
   // off-topic gate, quote repair) and gets matching "teachings" passages. webgpu: { f16, f32 } WebLLM ids or null (no WebGPU build);
   // cpu: Transformers.js repo or null (no CPU build); rev pins a Hugging Face commit; eos adds stop ids; small = a tighter prompt
   // (5 verses, 1 short teaching) for models of about 360M parameters and under.
+  // v8.7.1: every model shown as a "Bibley Agent": users see only name, about (plain description), params, tag and size.
+  // `family` and `model` name the open model underneath and are kept for credits and debugging only; never shown
+  // outside Settings > About (which carries the licence attributions). IDs, storage keys and loading are unchanged.
   var MODELS = [
     // v8.7: Bibley 3.0 (bibley-v3.js) = the Qwen3 0.6B builds of Bibley 2.1 (shared files) + an intent router, Strong's Hebrew/Greek
     // and Webster's dictionaries, the Hebrew OT and Greek NT. Lookups answer without the language model; it handles conversation.
-    { id: "bibley-3.0", name: "Bibley 3.0", family: "Bibley", model: "Qwen3 0.6B + Hebrew & Greek word brain", params: "0.6B", tag: "Recommended", size: "~9 MB word brain + ~350 MB WebGPU / ~620 MB CPU (shared with 2.1)",
+    { id: "bibley-3.0", name: "Bibley 3.0", family: "Bibley", model: "Qwen3 0.6B + Hebrew & Greek word brain", about: "Hebrew & Greek word study, verse finding and chat", params: "0.6B", tag: "Recommended", size: "~9 MB word brain + ~350 MB WebGPU / ~620 MB CPU",
       desc: "Knows when to look up a verse, find one you half-remember, define an English, Hebrew or Greek word (Strong's numbers too) or show a verse's original words, and talks with you in plain sentences. Its look-ups work on almost any device, even without the language model (Lite mode).",
-      webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, v3: true, cacheRe: /Qwen3-0\.6B/i },
-    { id: "qwen3-0.6b", name: "Bibley 2.1", family: "Qwen", model: "Qwen3 0.6B", params: "0.6B", tag: "Fast & Light", size: "~350 MB WebGPU / ~620 MB CPU",
+      webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, v3: true, cacheRe: /Qwen3-0\.6B/i }
+  ];
+  // v8.7.1 (Oliver: "Stop using the other models"): Bibley 3.0 is the only AI in the app. Bibley 2.1-2.12 are no longer
+  // offered or loaded; their definitions stay here for reference only (2.1's files are Bibley 3.0's weights, so they stay too).
+  var RETIRED_MODELS = [
+    { id: "qwen3-0.6b", name: "Bibley 2.1", family: "Qwen", model: "Qwen3 0.6B", about: "Small and fast, quick answers", params: "0.6B", tag: "Fast & Light", size: "~350 MB WebGPU / ~620 MB CPU",
       desc: "Quick answers with real KJV quotes. Light enough for most phones.", webgpu: { f16: MODEL_F16, f32: MODEL_F32 }, cpu: CPU_REPO, dtype: "q8", thinking: true, cacheRe: /Qwen3-0\.6B/i },
-    { id: "gemma3-1b", name: "Bibley 2.2", family: "Gemma", model: "Gemma 3 1B Instruct", params: "1B", tag: "Deeper Study", size: "~600 MB WebGPU / ~1 GB CPU",
-      desc: "Google's Gemma 3: fuller, more careful explanations of the verses it finds. Best on newer devices.", webgpu: { f16: "gemma3-1b-it-q4f16_1-MLC", f32: null }, cpu: "onnx-community/gemma-3-1b-it-ONNX", rev: "7769a8aff8978adbdcd57ad7915a97ba389fb547", dtype: "q8", noSystem: true, cacheRe: /gemma-?3-1b-it/i },
-    { id: "qwen3.5-0.8b", name: "Bibley 2.3", family: "Qwen", model: "Qwen3.5 0.8B", params: "0.8B", tag: "Smartest Small", size: "~440 MB WebGPU only",
-      desc: "Alibaba's newest small Qwen: the strongest reasoning in the lineup under 1B. Needs WebGPU.", webgpu: { f16: "Qwen3.5-0.8B-q4f16_1-MLC", f32: "Qwen3.5-0.8B-q4f32_1-MLC" }, cpu: null, dtype: "q4", thinking: true, cacheRe: /Qwen3\.5-0\.8B/i },
-    { id: "lfm2-700m", name: "Bibley 2.4", family: "Liquid", model: "LFM2 700M", params: "0.74B", tag: "Strong on CPU", size: "~840 MB CPU only",
-      desc: "Liquid AI's hybrid model built for phones and laptops: clear, well-organised answers without a GPU.", webgpu: null, cpu: "onnx-community/LFM2-700M-ONNX", rev: "bf72eeabfe73a798674db899830a0dca99f8eabc", dtype: "q4", cacheRe: /LFM2-700M/i },
-    { id: "qwen2.5-0.5b", name: "Bibley 2.5", family: "Qwen", model: "Qwen2.5 0.5B Instruct", params: "0.5B", tag: "Reliable All-Rounder", size: "~285 MB WebGPU / ~790 MB CPU",
-      desc: "A dependable small Qwen that follows the quote-then-explain format well. Runs on GPU or CPU.", webgpu: { f16: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", f32: "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" }, cpu: "onnx-community/Qwen2.5-0.5B-Instruct", dtype: "q4", cacheRe: /Qwen2\.5-0\.5B-Instruct/i },
-    { id: "lfm2.5-350m", name: "Bibley 2.6", family: "Liquid", model: "LFM2.5 350M", params: "0.35B", tag: "Tiny & Sharp", size: "~205 MB WebGPU only",
-      desc: "Liquid AI's 2026 350M model: very fast, with instruction following well above its size. Needs WebGPU.", webgpu: { f16: "LFM2.5-350M-q4f16_1-MLC", f32: "LFM2.5-350M-q4f32_1-MLC" }, cpu: null, dtype: "q4", small: true, cacheRe: /LFM2\.5-350M/i },
-    { id: "lfm2-350m", name: "Bibley 2.7", family: "Liquid", model: "LFM2 350M", params: "0.35B", tag: "Light on CPU", size: "~485 MB CPU only",
-      desc: "Liquid AI's compact hybrid model: quick short answers on devices without WebGPU.", webgpu: null, cpu: "onnx-community/LFM2-350M-ONNX", rev: "5bc4b3e8cfd21660c0b1b9faa447ffbd9926b829", dtype: "q4", small: true, cacheRe: /LFM2-350M/i },
-    { id: "granite4-350m", name: "Bibley 2.8", family: "Granite", model: "Granite 4.0 350M", params: "0.35B", tag: "Careful & Plain", size: "~580 MB CPU only",
-      desc: "IBM's Granite 4.0 Nano: steady, plain-spoken answers that stick to the verses.", webgpu: null, cpu: "onnx-community/granite-4.0-350m-ONNX-web", dtype: "q4", small: true, cacheRe: /granite-4\.0-350m/i },
-    { id: "ernie4.5-0.3b", name: "Bibley 2.9", family: "ERNIE", model: "ERNIE 4.5 0.3B", params: "0.36B", tag: "Short & Direct", size: "~655 MB CPU only",
-      desc: "Baidu's ERNIE 4.5: short, direct summaries of what the verses say.", webgpu: null, cpu: "onnx-community/ERNIE-4.5-0.3B-ONNX", dtype: "q4", eos: [2, 100272], small: true, cacheRe: /ERNIE-4\.5-0\.3B/i },
-    { id: "smollm2-360m", name: "Bibley 2.10", family: "SmolLM", model: "SmolLM2 360M Instruct", params: "0.36B", tag: "Small & Quick", size: "~205 MB WebGPU / ~390 MB CPU",
-      desc: "Hugging Face's SmolLM2: a quick, light model for older phones. Runs on GPU or CPU.", webgpu: { f16: "SmolLM2-360M-Instruct-q4f16_1-MLC", f32: "SmolLM2-360M-Instruct-q4f32_1-MLC" }, cpu: "HuggingFaceTB/SmolLM2-360M-Instruct", dtype: "q4", small: true, cacheRe: /SmolLM2-360M-Instruct/i },
-    { id: "gemma3-270m", name: "Bibley 2.11", family: "Gemma", model: "Gemma 3 270M", params: "0.27B", tag: "Tiny (Experimental)", size: "~805 MB CPU only",
-      desc: "Google's smallest Gemma 3. Very small, so its explanations are simple and can wander; the verse quotes are still checked.", webgpu: null, cpu: "onnx-community/gemma-3-270m-it-ONNX", rev: "cfd5c04f84a64766d63efc5bb1d2cf31f34a4a90", dtype: "q4", noSystem: true, small: true, cacheRe: /gemma-3-270m-it/i },
-    { id: "smollm2-135m", name: "Bibley 2.12", family: "SmolLM", model: "SmolLM2 135M Instruct", params: "0.13B", tag: "Smallest", size: "~270 MB WebGPU / ~185 MB CPU",
+    { id: "gemma3-1b", name: "Bibley 2.2", family: "Gemma", model: "Gemma 3 1B Instruct", about: "Largest agent, fuller explanations", params: "1B", tag: "Deeper Study", size: "~600 MB WebGPU / ~1 GB CPU",
+      desc: "Fuller, more careful explanations of the verses it finds. Best on newer devices.", webgpu: { f16: "gemma3-1b-it-q4f16_1-MLC", f32: null }, cpu: "onnx-community/gemma-3-1b-it-ONNX", rev: "7769a8aff8978adbdcd57ad7915a97ba389fb547", dtype: "q8", noSystem: true, cacheRe: /gemma-?3-1b-it/i },
+    { id: "qwen3.5-0.8b", name: "Bibley 2.3", family: "Qwen", model: "Qwen3.5 0.8B", about: "Best reasoning of the small agents", params: "0.8B", tag: "Smartest Small", size: "~440 MB WebGPU only",
+      desc: "The strongest reasoning of the agents under 1B. Needs WebGPU.", webgpu: { f16: "Qwen3.5-0.8B-q4f16_1-MLC", f32: "Qwen3.5-0.8B-q4f32_1-MLC" }, cpu: null, dtype: "q4", thinking: true, cacheRe: /Qwen3\.5-0\.8B/i },
+    { id: "lfm2-700m", name: "Bibley 2.4", family: "Liquid", model: "LFM2 700M", about: "Clear answers without a GPU", params: "0.74B", tag: "Strong on CPU", size: "~840 MB CPU only",
+      desc: "Built for phones and laptops: clear, well-organised answers without a GPU.", webgpu: null, cpu: "onnx-community/LFM2-700M-ONNX", rev: "bf72eeabfe73a798674db899830a0dca99f8eabc", dtype: "q4", cacheRe: /LFM2-700M/i },
+    { id: "qwen2.5-0.5b", name: "Bibley 2.5", family: "Qwen", model: "Qwen2.5 0.5B Instruct", about: "Reliable all-rounder", params: "0.5B", tag: "Reliable All-Rounder", size: "~285 MB WebGPU / ~790 MB CPU",
+      desc: "A dependable agent that follows the quote-then-explain format well. Runs on GPU or CPU.", webgpu: { f16: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", f32: "Qwen2.5-0.5B-Instruct-q4f32_1-MLC" }, cpu: "onnx-community/Qwen2.5-0.5B-Instruct", dtype: "q4", cacheRe: /Qwen2\.5-0\.5B-Instruct/i },
+    { id: "lfm2.5-350m", name: "Bibley 2.6", family: "Liquid", model: "LFM2.5 350M", about: "Tiny and very fast", params: "0.35B", tag: "Tiny & Sharp", size: "~205 MB WebGPU only",
+      desc: "Very fast, with instruction following well above its size. Needs WebGPU.", webgpu: { f16: "LFM2.5-350M-q4f16_1-MLC", f32: "LFM2.5-350M-q4f32_1-MLC" }, cpu: null, dtype: "q4", small: true, cacheRe: /LFM2\.5-350M/i },
+    { id: "lfm2-350m", name: "Bibley 2.7", family: "Liquid", model: "LFM2 350M", about: "Light, quick on CPU", params: "0.35B", tag: "Light on CPU", size: "~485 MB CPU only",
+      desc: "A compact agent: quick short answers on devices without WebGPU.", webgpu: null, cpu: "onnx-community/LFM2-350M-ONNX", rev: "5bc4b3e8cfd21660c0b1b9faa447ffbd9926b829", dtype: "q4", small: true, cacheRe: /LFM2-350M/i },
+    { id: "granite4-350m", name: "Bibley 2.8", family: "Granite", model: "Granite 4.0 350M", about: "Plain answers that stick to the verses", params: "0.35B", tag: "Careful & Plain", size: "~580 MB CPU only",
+      desc: "Steady, plain-spoken answers that stick to the verses.", webgpu: null, cpu: "onnx-community/granite-4.0-350m-ONNX-web", dtype: "q4", small: true, cacheRe: /granite-4\.0-350m/i },
+    { id: "ernie4.5-0.3b", name: "Bibley 2.9", family: "ERNIE", model: "ERNIE 4.5 0.3B", about: "Short, direct summaries", params: "0.36B", tag: "Short & Direct", size: "~655 MB CPU only",
+      desc: "Short, direct summaries of what the verses say.", webgpu: null, cpu: "onnx-community/ERNIE-4.5-0.3B-ONNX", dtype: "q4", eos: [2, 100272], small: true, cacheRe: /ERNIE-4\.5-0\.3B/i },
+    { id: "smollm2-360m", name: "Bibley 2.10", family: "SmolLM", model: "SmolLM2 360M Instruct", about: "Quick and light for older phones", params: "0.36B", tag: "Small & Quick", size: "~205 MB WebGPU / ~390 MB CPU",
+      desc: "A quick, light agent for older phones. Runs on GPU or CPU.", webgpu: { f16: "SmolLM2-360M-Instruct-q4f16_1-MLC", f32: "SmolLM2-360M-Instruct-q4f32_1-MLC" }, cpu: "HuggingFaceTB/SmolLM2-360M-Instruct", dtype: "q4", small: true, cacheRe: /SmolLM2-360M-Instruct/i },
+    { id: "gemma3-270m", name: "Bibley 2.11", family: "Gemma", model: "Gemma 3 270M", about: "Tiny, experimental", params: "0.27B", tag: "Tiny (Experimental)", size: "~805 MB CPU only",
+      desc: "Very small, so its explanations are simple and can wander; the verse quotes are still checked.", webgpu: null, cpu: "onnx-community/gemma-3-270m-it-ONNX", rev: "cfd5c04f84a64766d63efc5bb1d2cf31f34a4a90", dtype: "q4", noSystem: true, small: true, cacheRe: /gemma-3-270m-it/i },
+    { id: "smollm2-135m", name: "Bibley 2.12", family: "SmolLM", model: "SmolLM2 135M Instruct", about: "Smallest, best for looking up verses", params: "0.13B", tag: "Smallest", size: "~270 MB WebGPU / ~185 MB CPU",
       desc: "The smallest model: runs almost anywhere. Best for looking up verses; its explanations are basic.", webgpu: { f16: "SmolLM2-135M-Instruct-q0f16-MLC", f32: "SmolLM2-135M-Instruct-q0f32-MLC" }, cpu: "HuggingFaceTB/SmolLM2-135M-Instruct", dtype: "q4", small: true, cacheRe: /SmolLM2-135M-Instruct/i }
   ];
+  // v8.7.1: library errors and WebLLM progress lines can name the underlying model; show the Bibley name instead.
+  var VENDOR_RE = /\b(?:onnx-community|HuggingFaceTB|mlc-ai)\/[\w.\-@]+|\b(?:Qwen|gemma|SmolLM|LFM|granite|ERNIE|Llama|Phi-?\d|Mistral)[\w.\-]*/gi;
+  function scrub(t, mi) { return String(t == null ? "" : t).replace(VENDOR_RE, mi ? mi.name : "the model"); }
   function modelInfo(id) { id = id || getConfig().modelId; for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return MODELS[i]; return MODELS[0]; }
 
   /* ---------------- books ---------------- */
@@ -121,14 +131,15 @@
     return await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   }
   function setKJV(d) {
-    KJV = d; V = [];
+    KJV = d; V = []; idxP = null;
     d.b.forEach(function (bk, bi) { bk.forEach(function (ch, ci) { ch.forEach(function (t, vi) { if (t) V.push({ ref: BOOKS[bi].name + " " + (ci + 1) + ":" + (vi + 1), text: clean(t), b: bi, c: ci + 1, v: vi + 1 }); }); }); });
-    INV = null; TEXT2 = null;
+    INV = null; TEXT2 = null; NORMS = null;
     return d;
   }
   function ensureKJV() {
-    if (KJV) return Promise.resolve(KJV);
+    if (KJV && INV) return Promise.resolve(KJV);
     if (kjvP) return kjvP;
+    if (KJV) return buildIndexAsync().then(function () { return KJV; });
     kjvP = (async function () {
       var d = await idbKJV();
       if (!d || !Array.isArray(d.b) || d.b.length !== 66) {
@@ -138,7 +149,9 @@
         d = JSON.parse(await gunzip(await r.arrayBuffer()));
       }
       if (!d || !Array.isArray(d.b) || d.b.length !== 66) throw new Error("kjv-bad");
-      return setKJV(d);
+      setKJV(d);
+      await buildIndexAsync();   // v8.7.1: the search index is built in small slices so the page never freezes
+      return d;
     })();
     kjvP.catch(function () { kjvP = null; });
     return kjvP;
@@ -173,7 +186,34 @@
     return w;
   }
   function toks(s, keepStop) { return (String(s || "").toLowerCase().match(/[a-z]+/g) || []).filter(function (w) { return keepStop || !STOP[w]; }).map(stem); }
-  var INV = null, DL = null, AVG = 0, TEXT2 = null;
+  var INV = null, DL = null, AVG = 0, TEXT2 = null, NORMS = null;
+  // v8.7.1: same index as buildIndex(), built ~1,200 verses at a time with a yield between slices (each slice well under 50 ms
+  // on a phone), so opening the Study Assistant or asking a question never blocks scrolling. buildIndex() stays as a fallback.
+  var idxP = null;
+  function buildIndexAsync() {
+    if (INV) return Promise.resolve();
+    if (idxP) return idxP;
+    var verses = V;
+    idxP = (async function () {
+      var inv = new Map(), dl = new Uint16Array(verses.length), tot = 0, i = 0, nm = new Array(verses.length), t2 = new Map();
+      while (i < verses.length) {
+        var t0 = Date.now();
+        for (; i < verses.length && Date.now() - t0 < 25; i++) {
+          var t = toks(verses[i].text, true), tf = {};
+          dl[i] = t.length; tot += t.length;
+          for (var j = 0; j < t.length; j++) tf[t[j]] = (tf[t[j]] || 0) + 1;
+          for (var w in tf) { var a = inv.get(w); if (!a) inv.set(w, a = []); a.push(i, tf[w]); }
+          var nn = nm[i] = norm(verses[i].text); if (!t2.has(nn)) t2.set(nn, verses[i]);   // for quote checking (repairQuotes)
+        }
+        if (i < verses.length) await new Promise(function (r) { setTimeout(r, 0); });
+        if (V !== verses) return;   // the Bible was reloaded meanwhile
+      }
+      if (!INV) { INV = inv; DL = dl; AVG = tot / verses.length; }
+      if (!TEXT2) { TEXT2 = t2; NORMS = nm; }
+    })();
+    idxP.then(function () { idxP = null; }, function () { idxP = null; });
+    return idxP;
+  }
   function buildIndex() {
     if (INV) return;
     INV = new Map(); DL = new Uint16Array(V.length); var tot = 0;
@@ -402,7 +442,7 @@
     var out = String(reply || "").split("\n").map(function (line) {
       var m = LINE_RE.exec(line); if (!m) return line;
       var claimed = m[1].trim(), quote = m[2].trim(), n = norm(quote), hit = TEXT2 && TEXT2.get(n);
-      if (!hit && n.length >= 25 && V.length) { var c = V.filter(function (v) { return norm(v.text).indexOf(n) >= 0; }); if (c.length === 1) hit = c[0]; }
+      if (!hit && n.length >= 25 && V.length) { var c = NORMS && NORMS.length === V.length ? V.filter(function (v, k) { return NORMS[k].indexOf(n) >= 0; }) : V.filter(function (v) { return norm(v.text).indexOf(n) >= 0; }); if (c.length === 1) hit = c[0]; }
       if (!hit) {
         var pool = picked.slice(), cr = findByReference(claimed); if (cr[0]) pool.unshift(cr[0]);
         var best = null, bs = 0; pool.forEach(function (v) { var s = sim(quote, v.text); if (s > bs) { bs = s; best = v; } });
@@ -430,8 +470,12 @@
   /* ---------------- settings + device ---------------- */
   var subs = [];
   function emit() { var s = status(); subs.forEach(function (f) { try { f(s); } catch (e) {} }); pill(); }
-  function getConfig() { var c = {}; try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return { mode: c.mode === "local" ? "local" : "cloud", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: MODELS.some(function (m) { return m.id === c.modelId; }) ? c.modelId : MODELS[0].id }; }
-  function setConfig(p) { var c = Object.assign(getConfig(), p || {}); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} c = getConfig(); emit(); return c; }
+  // v8.7.1: Bibley 3.0 is the only engine. Any saved Cloud AI or Bibley 2.x choice is rewritten to Bibley 3.0 (same key, backend kept).
+  function getConfig() { var c = {}; try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    var out = { mode: "local", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: MODELS[0].id };
+    if (c.mode !== "local" || c.modelId !== out.modelId) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, c, out, c.mode !== "local" || c.modelId !== out.modelId ? { migratedFrom: (c.mode === "local" ? c.modelId : "cloud") || "default" } : {}))); } catch (e) {} }
+    return out; }
+  function setConfig(p) { p = Object.assign({}, p || {}); delete p.mode; delete p.modelId; var c = Object.assign(getConfig(), p); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} c = getConfig(); emit(); return c; }
   var capsP = null;
   function detectCapabilities() {
     if (capsP) return capsP;
@@ -479,28 +523,75 @@
       if (loadP) { try { await loadP; } catch (e) {} }
       if (eng && eng.key === key) return eng;
       if (eng) await unload();
-      var p = (be === "webgpu" ? loadWebLLM(prog, mi) : loadCPU(prog, mi)).then(function (e) { e.key = key; e.model = mi.id; eng = e; loadP = null; set({ state: "ready", backend: be, model: mi.id, modelId: e.modelId, percent: 100, text: mi.name + " is ready", error: "" }); return e; },
-        function (e) { loadP = null; set({ state: "error", model: mi.id, error: String(e && e.message || e), text: "Couldn't load " + mi.name }); throw e; });
+      var p = loadInWorker(prog, mi, be).catch(function (e) { if (!e || !e.noWorker) throw e; try { console.warn("[Bibley AI] worker unavailable, loading on the main thread", e.cause || e); } catch (x) {} return be === "webgpu" ? loadWebLLM(prog, mi) : loadCPU(prog, mi); }).then(function (e) { e.key = key; e.model = mi.id; eng = e; loadP = null; set({ state: "ready", backend: be, model: mi.id, modelId: e.modelId, percent: 100, text: mi.name + " is ready", error: "" }); return e; },
+        function (e) { loadP = null; if (e && e.message) try { e.message = scrub(e.message, mi); } catch (x) {}
+          set({ state: "error", model: mi.id, error: scrub(e && e.message || e, mi), text: "Couldn't load " + mi.name }); throw e; });
       p.key = key; loadP = p; set({ state: "loading", backend: be, model: mi.id, percent: 0, text: "Starting...", error: "" });
       return p;
     })();
   }
+  /* v8.7.1: the model runs in a Web Worker (bibley-ai-worker.js), so downloading, loading and writing never block the page.
+     The main-thread loaders below are only a fallback for a browser that can't start the worker. */
+  var WK = null, wkSeq = 0, wkJobs = {}, curGen = null, genQ = Promise.resolve(), pending = [];
+  function worker() {
+    if (WK) return WK;
+    if (typeof Worker !== "function") throw Object.assign(new Error("no Worker"), { noWorker: true });
+    WK = new Worker("bibley-ai-worker.js", { type: "module" });
+    WK.onmessage = function (ev) { var m = ev.data || {}, j = wkJobs[m.id]; if (!j) return;
+      if (m.t === "prog" && j.prog) j.prog(m); else if (m.t === "delta" && j.delta) j.delta(m.text);
+      else if (m.t === "ready" || m.t === "done" || m.t === "unloaded") { delete wkJobs[m.id]; j.ok(m); } else if (m.t === "err") { delete wkJobs[m.id]; j.no(new Error(m.error)); } };
+    WK.onerror = function (e) { var err = Object.assign(new Error("worker failed: " + (e && e.message || "error")), { noWorker: true }); for (var k in wkJobs) { wkJobs[k].no(err); delete wkJobs[k]; } try { WK.terminate(); } catch (x) {} WK = null; };
+    return WK;
+  }
+  function wkCall(msg, handlers) { return new Promise(function (ok, no) { var w; try { w = worker(); } catch (e) { no(e); return; } var id = ++wkSeq; wkJobs[id] = Object.assign({ ok: ok, no: no }, handlers || {}); msg.id = id; w.postMessage(msg); }); }
+  async function loadInWorker(prog, mi, be) {
+    var c = await detectCapabilities(), gid = null;
+    if (be === "webgpu") {
+      if (!c.webgpu) throw new Error(mi.cpu ? "WebGPU is not available in this browser" : mi.name + " needs WebGPU, which this browser doesn't have");
+      gid = gpuId(mi, c); if (!gid) throw new Error(mi.name + " needs WebGPU with shader-f16 here. Choose Auto or CPU in Settings > AI Engine");
+    } else if (!mi.cpu) throw new Error(mi.name + " has no CPU build. It needs WebGPU");
+    var r = await wkCall({ t: "load", backend: be, gpuId: gid, cpu: mi.cpu, rev: mi.rev || null, dtype: mi.dtype, eos: mi.eos || null, webllmUrl: WEBLLM_URL, tjsUrl: TJS_URL },
+      { prog: function (m) { prog({ percent: m.percent, stage: m.stage, text: m.stage === "download" ? "Downloading " + mi.name + "... " + scrub(m.text, mi) : scrub(m.text, mi) || "Loading " + mi.name + "..." }); } });
+    return { backend: be, modelId: r.modelId, worker: true,
+      gen: function (msgs, onDelta, o) {
+        o = o || {}; var max = Math.max(16, Math.min(MAX_NEW, o.max || MAX_NEW));
+        // one answer at a time in the worker: a second request waits for the first
+        var me = { abort: function () { me.dead = true; if (curGen === me) { try { WK && WK.postMessage({ t: "abort" }); } catch (e) {} hardStop(me); } } };
+        var p = genQ.then(function () { if (me.dead) return { aborted: true }; curGen = me; return wkCall({ t: "gen", msgs: msgs, max: max, thinking: !!mi.thinking }, { delta: function (d) { if (!me.dead) onDelta(d); } }); });
+        genQ = p.catch(function () {}); pending.push(me); p.then(rm, rm); function rm() { pending = pending.filter(function (x) { return x !== me; }); }
+        return p.then(function (r) { me.settled = true; if (curGen === me) curGen = null; return r; }, function (e) { me.settled = true; if (curGen === me) curGen = null; throw e; });
+      },
+      unload: function () { return wkCall({ t: "unload" }).catch(function () {}); } };
+  }
+  // A model reading a long prompt can't be interrupted between tokens (there are none yet), so if the worker hasn't
+  // stopped within 400 ms it is terminated outright; the next question loads the model again from the device cache.
+  function hardStop(me) {
+    setTimeout(function () {
+      if (!me.dead || me.settled || !WK) return;
+      try { WK.terminate(); } catch (e) {} WK = null;
+      for (var k in wkJobs) { var j = wkJobs[k]; delete wkJobs[k]; j.ok({ t: "done", aborted: true, killed: true }); }
+      if (eng && eng.worker) { eng = null; loadP = null; set({ state: "idle", model: "", modelId: "", percent: 0, text: "" }); }
+    }, 400);
+  }
+  // abort(): stop the answer being written now (the AI sheet closed, or the person moved on). The model stays loaded.
+  var stoppedAt = 0;
+  function abort() { var n = pending.length; if (n || curGen) stoppedAt = Date.now(); pending.slice().forEach(function (g) { g.abort(); }); if (curGen) { curGen.abort(); curGen = null; } return n > 0; }
   async function loadWebLLM(prog, mi) {
     var c = await detectCapabilities();
-    if (!c.webgpu) throw new Error(mi.cpu ? "WebGPU is not available in this browser" : mi.model + " needs WebGPU, which this browser doesn't have. Pick a model that runs on CPU in Settings > AI Engine");
+    if (!c.webgpu) throw new Error(mi.cpu ? "WebGPU is not available in this browser" : mi.name + " needs WebGPU, which this browser doesn't have. Pick a model that runs on CPU in Settings > AI Engine");
     var id = gpuId(mi, c);
-    if (!id) throw new Error(mi.model + " needs WebGPU with shader-f16 here. " + (mi.cpu ? "Choose Auto or CPU in Settings > AI Engine" : "Pick a model that runs on CPU in Settings > AI Engine"));
+    if (!id) throw new Error(mi.name + " needs WebGPU with shader-f16 here. " + (mi.cpu ? "Choose Auto or CPU in Settings > AI Engine" : "Pick a model that runs on CPU in Settings > AI Engine"));
     prog({ percent: 0, stage: "engine", text: "Loading WebLLM..." });
     var W = await import(WEBLLM_URL);
-    var e = await W.CreateMLCEngine(id, { initProgressCallback: function (r) { prog({ percent: Math.round((r.progress || 0) * 100), stage: /fetch|download|loading model from cache/i.test(r.text || "") ? "download" : "load", text: r.text || "" }); } });
+    var e = await W.CreateMLCEngine(id, { initProgressCallback: function (r) { prog({ percent: Math.round((r.progress || 0) * 100), stage: /fetch|download|loading model from cache/i.test(r.text || "") ? "download" : "load", text: scrub(r.text || "", mi) }); } });
     return { backend: "webgpu", modelId: id, raw: e, gen: async function (msgs, onDelta) {
-      var req = { messages: msgs, stream: true, temperature: 0.1, max_tokens: MAX_NEW }; if (mi.thinking) req.extra_body = { enable_thinking: false };
+      var req = { messages: msgs, stream: true, temperature: 0.1, max_tokens: Math.min(MAX_NEW, (arguments[2] || {}).max || MAX_NEW) }; if (mi.thinking) req.extra_body = { enable_thinking: false };
       var s = await e.chat.completions.create(req);
       for await (var ch of s) { var d = ch.choices && ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content; if (d) onDelta(d); }
     }, unload: function () { return e.unload(); } };
   }
   async function loadCPU(prog, mi) {
-    if (!mi.cpu) throw new Error(mi.model + " has no CPU build. It needs WebGPU: pick Auto or WebGPU, or another model, in Settings > AI Engine");
+    if (!mi.cpu) throw new Error(mi.name + " has no CPU build. It needs WebGPU: pick Auto or WebGPU, or another model, in Settings > AI Engine");
     prog({ percent: 0, stage: "engine", text: "Loading the CPU engine..." });
     var T = await import(TJS_URL);
     T.env.allowLocalModels = false; T.env.useBrowserCache = true;
@@ -509,7 +600,7 @@
       if (!x || !x.file) return;
       if (x.status === "progress" || x.status === "done") { var f = files[x.file] || (files[x.file] = { l: 0, t: 0 }); if (x.total) f.t = x.total; f.l = x.status === "done" ? f.t : (x.loaded || 0); }
       var l = 0, t = 0; for (var k in files) { l += files[k].l; t += files[k].t; }
-      if (t) prog({ percent: Math.min(99, Math.round(l / t * 100)), stage: "download", text: "Downloading " + mi.name + " (" + mi.model + ")... " + Math.round(l / 1048576) + " of " + Math.round(t / 1048576) + " MB" });
+      if (t) prog({ percent: Math.min(99, Math.round(l / t * 100)), stage: "download", text: "Downloading " + mi.name + "... " + Math.round(l / 1048576) + " of " + Math.round(t / 1048576) + " MB" });
     };
     var tok = await T.AutoTokenizer.from_pretrained(mi.cpu, Object.assign({ progress_callback: cb }, mi.rev ? { revision: mi.rev } : {}));
     var model = await T.AutoModelForCausalLM.from_pretrained(mi.cpu, Object.assign({ dtype: mi.dtype, device: "wasm", progress_callback: cb }, mi.rev ? { revision: mi.rev } : {}));
@@ -517,11 +608,11 @@
     var extra = {}, names = (model.sessions && model.sessions.model && model.sessions.model.inputNames) || [];
     if (names.indexOf("num_logits_to_keep") >= 0 && typeof BigInt64Array !== "undefined") { if (model.forward_params && model.forward_params.indexOf("num_logits_to_keep") < 0) model.forward_params.push("num_logits_to_keep"); extra.num_logits_to_keep = new T.Tensor("int64", new BigInt64Array([BigInt(1)]), []); }
     if (mi.eos) extra.eos_token_id = mi.eos;
-    return { backend: "cpu", modelId: mi.cpu + (mi.rev ? "@" + mi.rev.slice(0, 7) : "") + " (" + mi.dtype + ")", raw: model, tokenizer: tok, gen: async function (msgs, onDelta) {
+    return { backend: "cpu", modelId: mi.cpu + (mi.rev ? "@" + mi.rev.slice(0, 7) : "") + " (" + mi.dtype + ")", raw: model, tokenizer: tok, gen: async function (msgs, onDelta, gopts) {
       var o = { add_generation_prompt: true, return_dict: true }; if (mi.thinking) o.enable_thinking = false;
       var inp = tok.apply_chat_template(msgs, o);
       var streamer = new T.TextStreamer(tok, { skip_prompt: true, skip_special_tokens: true, callback_function: function (t) { if (t) onDelta(t); } });
-      await model.generate(Object.assign({}, inp, extra, { max_new_tokens: MAX_NEW, do_sample: false, repetition_penalty: 1.1, streamer: streamer }));
+      await model.generate(Object.assign({}, inp, extra, { max_new_tokens: Math.min(MAX_NEW, (gopts || {}).max || MAX_NEW), do_sample: false, repetition_penalty: 1.1, streamer: streamer }));
     }, unload: function () { return model.dispose && model.dispose(); } };
   }
   async function unload() { var e = eng; eng = null; if (e && e.unload) { try { await e.unload(); } catch (x) {} } set({ state: "idle", model: "", modelId: "", percent: 0, text: "" }); }
@@ -623,30 +714,33 @@
   });
 
   /* ---------------- quick switcher in the AI panel (Cloud AI / Model 1 ... Model 12) ---------------- */
-  function label(cfg) { cfg = cfg || getConfig(); if (cfg.mode !== "local") return "Cloud AI"; var mi = modelInfo(cfg.modelId); return mi.v3 ? mi.name + " \u00b7 Hebrew & Greek" : mi.name + " \u00b7 " + mi.family + " " + mi.params; }
+  function isLite() { var V = window.BibleyV3; return !!(V && V.prefs && V.prefs().lite); }
+  function label() { return "Bibley 3.0" + (isLite() ? " \u00b7 Lite" : " \u00b7 Hebrew & Greek"); }
   function pill() {
     var b = document.getElementById("aiEnginePill"); if (!b) return;
     var cfg = getConfig(), local = cfg.mode === "local";
     b.textContent = label(cfg) + " \u25be";
     b.classList.toggle("local", local); b.classList.toggle("loading", local && st.state === "loading");
-    b.title = local ? (st.state === "loading" ? st.text : "On-device AI. Tap to switch") : "Tap to switch the AI engine";
+    b.title = st.state === "loading" ? st.text : "Bibley 3.0 on this device. Tap for Lite mode and settings";
     b.setAttribute("aria-haspopup", "menu");
   }
   function closeMenu() { var m = document.getElementById("laiMenu"); if (m) m.remove(); document.removeEventListener("click", outside, true); }
   function outside(e) { var m = document.getElementById("laiMenu"); if (m && !m.contains(e.target) && e.target.id !== "aiEnginePill") closeMenu(); }
   function choose(v) {
     if (v === "settings") { closeMenu(); if (window.BibleySettings) window.BibleySettings.open("aiengine"); return; }
-    var c = v === "cloud" ? setConfig({ mode: "cloud" }) : setConfig({ mode: "local", modelId: v }); closeMenu();
-    var t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (t) t(c.mode === "local" ? label(c) + " is on. It downloads once, the first time you ask." : "Cloud AI is on");
-    if (c.mode === "local" && eng && eng.model !== c.modelId) unload();
+    var V = window.BibleyV3, t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; closeMenu();
+    if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about 350 MB on WebGPU), the first time a question needs it."); }
   }
   function openMenu(b) {
     if (document.getElementById("laiMenu")) { closeMenu(); return; }
     var cfg = getConfig(), r = b.getBoundingClientRect(), m = document.createElement("div");
     m.id = "laiMenu"; m.className = "lai-menu"; m.setAttribute("role", "menu");
-    var opt = function (v, t, s, on, fam) { return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="lai-opt' + (on ? " on" : "") + '" data-v="' + v + '"><span class="lai-t">' + escH(t) + (fam ? ' <em class="lai-fam ' + fam.toLowerCase() + '">' + fam + "</em>" : "") + "<small>" + escH(s) + '</small></span><span class="lai-ck">' + (on ? "\u2713" : "") + "</span></button>"; };
-    m.innerHTML = opt("cloud", "Cloud AI", "Fast, needs internet", cfg.mode !== "local") +
-      MODELS.map(function (mi, i) { return opt(mi.id, "Model " + (i + 1) + ": " + mi.name + " \u00b7 " + mi.model, mi.tag + " \u00b7 " + (mi.v3 ? "Hebrew & Greek, Strong's, dictionary, KJV" : mi.size.split(" / ")[0] + " \u00b7 KJV verses + teachings"), cfg.mode === "local" && cfg.modelId === mi.id, mi.family); }).join("") +
+    // v8.7.1: on-device models are grouped under "Bibley Agents" and shown by Bibley name + a plain description (no vendor names).
+    var opt = function (v, t, s, on, chip) { return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="lai-opt' + (on ? " on" : "") + '" data-v="' + v + '"><span class="lai-t">' + escH(t) + (chip ? ' <em class="lai-fam bibley">' + escH(chip) + "</em>" : "") + "<small>" + escH(s) + '</small></span><span class="lai-ck">' + (on ? "\u2713" : "") + "</span></button>"; };
+    var lite = isLite(), mi = MODELS[0];
+    m.innerHTML = '<div class="lai-sec" role="presentation" style="border-top:0;margin-top:0">Bibley Agents<small>On this device \u00b7 works offline once downloaded</small></div>' +
+      opt("bibley-3.0", mi.name, mi.about + " \u00b7 " + mi.params, true, "Recommended") +
+      opt(lite ? "full" : "lite", lite ? "Use full model" : "Use Lite mode", lite ? "Adds conversation and open questions \u00b7 downloads once (~350 MB)" : "Look-ups only: verses, words, Hebrew & Greek \u00b7 lightest on your phone", false) +
       '<button type="button" class="lai-opt lai-set" data-v="settings"><span class="lai-t">AI Engine settings\u2026<small>Download, test, backend</small></span></button>';
     document.body.appendChild(m);
     var W = Math.min(330, innerWidth - 16); m.style.width = W + "px"; m.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; m.style.top = (r.bottom + 6) + "px";
@@ -660,9 +754,10 @@
       ".lai-menu{position:fixed;z-index:90;max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg-panel,#0d1326);color:var(--ink,#eee);border:1px solid var(--panel-border,#c9a86744);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45);padding:6px;box-sizing:border-box}" +
       ".lai-opt{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font:500 14px/1.3 system-ui,-apple-system,sans-serif}.lai-opt:hover,.lai-opt.on{background:#c9a8671f}" +
       ".lai-t{flex:1;min-width:0}.lai-t small{display:block;font-weight:400;font-size:12px;opacity:.7;margin-top:2px}.lai-ck{color:var(--gold,#c9a867);font-weight:700}.lai-set{border-top:1px solid #c9a86726;border-radius:0 0 10px 10px;margin-top:4px}" +
+      ".lai-sec{padding:10px 10px 4px;margin-top:4px;border-top:1px solid #c9a86726;font:700 11.5px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--gold,#c9a867)}.lai-sec small{display:block;text-transform:none;letter-spacing:0;font-weight:400;font-size:11.5px;color:var(--ink,#eee);opacity:.6;margin-top:2px}" +
       ".lai-fam{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:1px}.lai-fam.qwen{background:#7fa3b833;color:#9cc3da}.lai-fam.gemma{background:#9c90b833;color:#c0b5e6}" +
       // v7.6: family colours for the new models, shared with the Settings cards (.ai-fam)
-      ".lai-fam.bibley,.ai-fam.bibley{background:#c9a86733;color:#e3c98d}html.theme-light .ai-fam.bibley,html.theme-sepia .ai-fam.bibley{color:#7a5a12}" +
+      ".lai-fam.bibley,.ai-fam.bibley{background:#c9a86733;color:#e3c98d}html.theme-light .ai-fam.bibley,html.theme-sepia .ai-fam.bibley,html.theme-light .lai-fam.bibley,html.theme-sepia .lai-fam.bibley{color:#7a5a12}" +
       ".lai-fam.liquid,.ai-fam.liquid{background:#5fb39a33;color:#8fd6bf}.lai-fam.granite,.ai-fam.granite{background:#7f8fa833;color:#aebad0}.lai-fam.ernie,.ai-fam.ernie{background:#c98a6733;color:#e7b08f}.lai-fam.smollm,.ai-fam.smollm{background:#c9b86733;color:#e3d28d}" +
       "html.theme-light .ai-fam.liquid,html.theme-sepia .ai-fam.liquid{color:#2c6e5a}html.theme-light .ai-fam.granite,html.theme-sepia .ai-fam.granite{color:#44526a}html.theme-light .ai-fam.ernie,html.theme-sepia .ai-fam.ernie{color:#8a4a26}html.theme-light .ai-fam.smollm,html.theme-sepia .ai-fam.smollm{color:#6e5d14}" +
       ".lai-refs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.lai-refs span{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-right:2px}" +
@@ -681,17 +776,69 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPill); else mountPill();
   window.addEventListener("storage", function (e) { if (e.key === KEY) emit(); });
 
-  var api = { version: "8.7", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL },
+  var api = { version: "8.7.1", models: { webgpu: [MODEL_F16, MODEL_F32], cpu: CPU_REPO, webllmUrl: WEBLLM_URL, transformersUrl: TJS_URL },
     // webgpu: [] when a model has no WebGPU build; cpu: null when it has no CPU build; backends lists what it has.
-    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, family: m.family, model: m.model, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu ? "cpu" : ""].filter(Boolean) }; }),
+    MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, group: "Bibley Agents", about: m.about, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu ? "cpu" : ""].filter(Boolean) }; }),
     availability: availability, prepareAsk: prepareAsk, wantsTeaching: wantsTeaching, teachExcerpt: teachExcerpt,
     modelInfo: function (id) { var m = modelInfo(id); return api.MODELS.filter(function (x) { return x.id === m.id; })[0]; }, label: label,
     getConfig: getConfig, setConfig: setConfig, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
-    loadModel: loadModel, generate: generate, ask: generate, retrieve: retrieve, clearCache: clearCache, isCached: isCached, status: status, unload: unload,
+    loadModel: loadModel, generate: generate, abort: abort, stoppedAt: function () { return stoppedAt; }, isLite: isLite, RETIRED: RETIRED_MODELS.map(function (m) { return m.id; }), ask: generate, retrieve: retrieve, clearCache: clearCache, isCached: isCached, status: status, unload: unload,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
     ensureKJV: ensureKJV, kjvReady: function () { return !!KJV; }, passage: passage, findByReference: findByReference, searchKJV: searchKJV, search: searchKJV, isOffTopic: isOffTopic, offTopicReply: offTopicReply,
     buildMessages: buildMessages, buildPrompt: buildMessages, historyTurns: historyTurns, STOPWORDS: STOP, tokens: function (q) { return toks(q); }, repairQuotes: repairQuotes, dropExampleCopies: dropExampleCopies, citedVerses: citedVerses, chipsHtml: chipsHtml, stripThink: stripThink, SYSTEM: SYSTEM, INSTRUCTIONS: INSTRUCTIONS, TOPICS: Object.keys(TOPICS), lastRepair: null,
     theologyTry: theologyTry, theologyHtml: theologyHtml,
     openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); } };
   window.BibleyLocalAI = api;
+})();
+
+/* v8.7.1: every AI feature runs on Bibley 3.0. window.BibleyAI (bibley-ai.js) used to send the verse finder, writing helper,
+   proverb maker, grammar fix, study guides, section notes, scroll explanations and memory to cloud services; it is replaced
+   here by the same calls answered by Bibley 3.0's language model in its worker. In Lite mode (or where the model can't run)
+   these throw a clear error (err.bibley3 = true, err.code = "lite" | "device"), and chat-style "ask" streams fall back to
+   Bibley 3.0's look-ups. Callers' own fallbacks (the verse finder's keyword search) still apply. No cloud request is made. */
+(function () {
+  "use strict";
+  var orig = window.BibleyAI || {}, LA = window.BibleyLocalAI, ID = "bibley-3.0";
+  var tidy = orig.tidy || function (t) { return String(t || "").trim(); };
+  var CAP = 480;   // longest answer any feature may ask for (tokens); chat answers are shorter still
+  function e3(msg, code) { return Object.assign(new Error(msg), { code: code, kind: code, bibley3: true }); }
+  var LITE_MSG = "Bibley 3.0 is in Lite mode (look-ups only), so it can't write this. Tap \u201cUse full model\u201d in the AI panel or in Settings > AI Engine to turn on its language model.";
+  var q = Promise.resolve();
+  function llm(msgs, max, onText, opts) {
+    opts = opts || {};
+    var run = q.then(async function () {
+      var V = window.BibleyV3;
+      if (!V || V.prefs().lite) throw e3(LITE_MSG, "lite");
+      if (opts.ifLoaded && LA.status().state !== "ready") throw e3("Bibley 3.0's language model isn't loaded right now.", "not-loaded");
+      var av = await LA.availability(ID).catch(function () { return { ok: false, note: "" }; });
+      if (!av.ok) throw e3("Bibley 3.0's language model can't run on this device" + (av.note ? " (" + av.note + ")" : "") + ". Its look-ups still work in the Study Assistant.", "device");
+      var e = await LA.loadModel(opts.onProgress || null, ID), raw = "";
+      await e.gen(msgs, function (d) { raw += d; if (onText) { try { onText(tidy(LA.stripThink(raw))); } catch (x) {} } }, { max: Math.min(CAP, max || 320) });
+      var t = LA.stripThink(raw).trim();
+      if (!t) throw e3("Bibley 3.0 didn't write anything. Try again.", "empty");
+      api.last = { provider: "Bibley 3.0", model: e.modelId, at: new Date().toISOString(), local: true };
+      return t;
+    });
+    q = run.catch(function () {});
+    return run;
+  }
+  async function generate(system, user, maxTokens, opts) { return tidy(await llm([{ role: "system", content: system }, { role: "user", content: user }], maxTokens || 400, null, opts)); }
+  async function raw(system, user, opts) { opts = opts || {}; return llm([{ role: "system", content: system }, { role: "user", content: user }], opts.maxTokens || opts.max || 400, opts.onText, opts); }
+  async function stream(system, user, opts) {
+    opts = opts || {};
+    if (opts.mode === "ask") {   // chat about a verse: Bibley 3.0's router (look-ups work in Lite mode too)
+      var qs = Array.isArray(user) ? ((user.filter(function (m) { return m.role === "user"; }).pop() || {}).content || "") : String(user || "");
+      var ctx = Object.assign({}, opts.context || {}); if (!ctx.history && Array.isArray(user)) ctx.history = user.slice(0, -1);
+      var r = await LA.generate(qs, { context: ctx, onToken: function (t) { if (opts.onText) { try { opts.onText(tidy(t)); } catch (e) {} } } });
+      api.last = { provider: "Bibley 3.0", model: r.modelId || r.engine, at: new Date().toISOString(), local: true };
+      return tidy(r.text);
+    }
+    var msgs = Array.isArray(user) ? [{ role: "system", content: system }].concat(user) : [{ role: "system", content: system }, { role: "user", content: user }];
+    var t = tidy(await llm(msgs, opts.maxTokens || 400, opts.onText, opts));
+    if (opts.onText) { try { opts.onText(t); } catch (e) {} }
+    return t;
+  }
+  var api = { generate: generate, stream: stream, raw: raw, tidy: tidy, check: orig.check, stripScripts: orig.stripScripts, labelsOf: orig.labelsOf,
+    providers: ["Bibley 3.0"], engine: function () { return "local"; }, last: null, version: 5, bibley3: true };
+  window.BibleyAI = api;
 })();

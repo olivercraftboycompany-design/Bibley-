@@ -320,3 +320,7 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .ai-v3 .bs-row { width: 100%; white-space: normal; }
 .ai-v3 .bs-t small { white-space: normal; overflow-wrap: anywhere; }
 .ai-v3 .bs-note { overflow-wrap: anywhere; }
+
+/* v8.7.1: Bibley Agents section heading in Settings > AI Engine */
+.ai-agents-h { margin-top: 18px; }
+.ai-agents-sub { margin: -2px 4px 8px; }

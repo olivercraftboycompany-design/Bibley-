@@ -59,26 +59,17 @@
     return { L: L, cfg: cfg };
   }
   // ask(system, user, { maxTokens, accept, onStage }) -> { text, by, local }
+  // v8.7.1: Bibley 3.0 only (window.BibleyAI is Bibley 3.0's language model now; no cloud). Lite mode gives a clear message.
   async function ask(system, user, opts) {
     opts = opts || {};
-    var le = null; try { le = await localEngine(); } catch (e) { le = null; }
-    if (le) {
-      try {
-        if (opts.onStage) opts.onStage("local");
-        var e = await le.L.loadModel(null, le.cfg.modelId), raw = "";
-        await e.gen([{ role: "user", content: system + "\n\n" + user }], function (d) { raw += d; });
-        var t = stripThink(raw);
-        if (t && (!opts.accept || opts.accept(t))) return { text: t, by: le.L.label ? le.L.label() : "On-Device AI", local: true };
-      } catch (x) { try { console.warn("[Bibley Write] on-device AI failed, using Cloud AI", x); } catch (y) {} }
-    }
-    if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
     var A = window.BibleyAI; if (!A || !A.raw) throw err("no-ai");
-    if (opts.onStage) opts.onStage("cloud");
-    var out = await A.raw(system, user, { maxTokens: opts.maxTokens || 700, accept: opts.accept });
-    return { text: stripThink(out), by: "Cloud AI", local: false };
+    if (opts.onStage) opts.onStage("local");
+    var out = await A.raw(system, user, { maxTokens: Math.min(480, opts.maxTokens || 480), accept: opts.accept });
+    return { text: stripThink(out), by: "Bibley 3.0", local: true };
   }
   function errText(e, what) {
     var m = String(e && e.message || e || "");
+    if (e && e.bibley3) return m;
     if (/offline/i.test(m)) return "You're offline. " + what + " needs the internet, or an on-device AI model that's already downloaded (Settings > AI Engine).";
     if (/no-ai/.test(m)) return "The AI isn't available here yet. Try again in a moment.";
     if (/429|busy|quota/i.test(m)) return "The AI is busy right now. Try again in a minute.";

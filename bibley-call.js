@@ -381,22 +381,12 @@
     var sys = SYSTEM + (window.BibleyMemory ? window.BibleyMemory.block() : "") + "\n\n" + VC.prompt();
     var hist = S.history.slice(-10), total = sys.length + text.length;
     while (hist.length && total + hist.reduce(function (n, m) { return n + m.content.length; }, 0) > 8000) hist = hist.slice(2);
-    var msgs = [{ role: "system", content: sys }].concat(hist).concat([{ role: "user", content: text }]);
-    try {
-      var d = await postProxy("", JSON.stringify({ messages: msgs, mode: "call", max_tokens: 450, stream: false }), { "Content-Type": "application/json" }, 25000);
-      var c = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
-      var out = String(c || "").trim();
-      if (out) return out;
-      throw Object.assign(new Error("empty"), { code: "empty" });
-    } catch (e) {
-      if (e.code === "offline" || e.code === "rate_limited" && e.scope === "ip_minute") throw e;
-      if (window.BibleyAI && window.BibleyAI.generate) { // free fallback services
-        var ctx = S.history.slice(-4).map(function (m) { return (m.role === "user" ? "Listener: " : "Bibley: ") + m.content; }).join("\n");
-        var out2 = String(await window.BibleyAI.generate(sys, (ctx ? "Conversation so far:\n" + ctx + "\n\n" : "") + "Listener says: " + text, 300) || "").trim();
-        if (out2) return out2;
-      }
-      throw e;
-    }
+    // v8.7.1: Bibley 3.0 answers (look-ups in Lite mode); the call service is used only to hear you and to speak.
+    var L = window.BibleyLocalAI; if (!L) throw Object.assign(new Error("noai"), { code: "noai" });
+    var r = await L.generate(text, { context: { history: hist.map(function (m) { return { role: m.role, content: m.content }; }) } });
+    var out = String(r && r.text || "").replace(/\n\n\((?:Lite mode is on|The Bibley 3\.0 language model)[^)]*\)\s*$/, "").trim();
+    if (out) return out;
+    throw Object.assign(new Error("empty"), { code: "empty" });
   }
 
   /* ---------------- speaking ---------------- */

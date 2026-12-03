@@ -676,15 +676,12 @@
     t = t.replace(/^\s*```[a-z]*\s*\n/i, "").replace(/\n\s*```\s*$/, "");
     return t.replace(/^\n+|\s+$/g, "");
   }
+  // v8.7.1: Bibley 3.0 only (window.BibleyAI runs on Bibley 3.0's language model; no cloud)
   async function gAsk(text) {
-    const user = "Proofread this text:\n<text>\n" + text + "\n</text>", L = LAI(), s = L && L.status ? L.status() : {};
-    if (L && L.isLocal && L.isLocal() && s.state === "ready" && L.loadModel) {
-      try { const e = await L.loadModel(null, L.getConfig().modelId); let raw = ""; await e.gen([{ role: "user", content: G_SYS + "\n\n" + user }], d => { raw += d; });
-        const t = gClean(raw); if (t && gOk(text, t)) return { text: t, by: L.label ? L.label() : "On-Device AI" }; } catch (x) {}
-    }
+    const user = "Proofread this text:\n<text>\n" + text + "\n</text>";
     const A = window.BibleyAI; if (!A || !A.raw) throw new Error("The AI isn't available here");
-    const raw = await A.raw(G_SYS, user, { maxTokens: Math.min(1200, Math.ceil(text.length / 2.6) + 120), accept: r => /<corrected>/i.test(r) || r.trim().length > 0 });
-    return { text: gClean(raw), by: "Cloud AI" };
+    const raw = await A.raw(G_SYS, user, { maxTokens: Math.min(480, Math.ceil(text.length / 2.6) + 120) });
+    return { text: gClean(raw), by: "Bibley 3.0" };
   }
   // the corrected text must keep every protected verse token and not be wildly different in length
   const gOk = (a, b) => (a.match(/\[\[Q\d+\]\]/g) || []).every(q => b.includes(q)) && b.length > a.length * 0.6 && b.length < a.length * 1.5 + 40;

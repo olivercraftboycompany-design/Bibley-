@@ -428,9 +428,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.7";
+  const APP_VERSION = "8.7.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.7.1", date: "December 2026", items: [
+      ["Bibley Agents: just Bibley 3.0", "Bibley 3.0 is now the one AI in Bibley. The Study Assistant, verse finder, writing helper, proverb maker, grammar fix, study guides and calls all use it, right on your device. The older models and Cloud AI are gone, and your setting moved to Bibley 3.0 on its own."],
+      ["No more lag", "Bibley 3.0's language model now thinks in the background, so you can keep scrolling and tapping while it writes. Answers appear smoothly, they're kept short, and closing the panel stops it."],
+      ["Lite mode or full model", "Look-ups (verses, word meanings, Hebrew and Greek) never load the language model. On phones without WebGPU or with 4 GB of memory or less, Bibley starts in Lite mode; tap Use full model whenever you want conversation too."]
+    ] },
     { v: "8.7", date: "December 2026", items: [
       ["Meet Bibley 3.0", "A new on-device AI, now the recommended model. Before it answers, it works out what you're asking: to read a verse, find one you half-remember, explain a word, show a verse's Hebrew or Greek, or just talk."],
       ["Hebrew and Greek", "Ask \u201cwhat is the Hebrew in Genesis 1:1\u201d or \u201cGreek word for word in John 1:1\u201d for the original words with their Strong's numbers and meanings. Type a Strong's number (H430, G26), a Hebrew or Greek word (\u05d0\u05d4\u05d1\u05d4, \u03bb\u03cc\u03b3\u03bf\u03c2) or a spelling like agape or chesed."],
@@ -515,7 +520,7 @@
       ["Write together", "Add friends by their username so they can edit your writing too. Edits show formatting as you type, and if two people save at once Bibley asks whose version to keep."]
     ] },
     { v: "7.6", date: "November 2026", items: [
-      ["Ten new on-device AI models", "Bibley 2.3 to 2.12 join Bibley 2.1 and 2.2, all under 1B parameters: Qwen3.5 0.8B, LFM2 700M, Qwen2.5 0.5B, LFM2.5 350M, LFM2 350M, IBM Granite 4.0 350M, Baidu ERNIE 4.5 0.3B, SmolLM2 360M, Gemma 3 270M and SmolLM2 135M. Pick one from the pill at the top of the AI panel or in Settings > AI Engine; each downloads once and works offline."],
+      ["Ten new on-device AI models", "Bibley 2.3 to 2.12 join Bibley 2.1 and 2.2, all under 1B parameters, from the strongest small reasoner (Bibley 2.3) down to the smallest (Bibley 2.12). Pick one from the pill at the top of the AI panel or in Settings > AI Engine; each downloads once and works offline."],
       ["Every model looks up real verses", "All twelve on-device models use the same King James verse lookup, quote the verses word for word and show tappable Referenced Verses."],
       ["Teachings in on-device answers", "Ask about a teaching or doctrine and on-device answers can also draw on a short passage from Augustine's Confessions or Calvin's Institutes, clearly labelled as that writer's words, never Scripture. The full passages show under the answer with a link to the source. Offline, answers use the verses alone."],
       ["Runs where it can", "Some models need WebGPU and some run only on your CPU: each model card says whether it runs on this device. CPU mode for Bibley 2.1 and 2.2 now uses builds that load reliably in the browser."]
@@ -544,7 +549,7 @@
       ["Full-page Study Notebook", "Notes now open as a full-page workspace: notebooks, pinned notes, highlights and tags in a sidebar on tablets and computers, and clean full-screen pages on your phone. Focus mode hides everything but your writing, with Clean, Warm Parchment or Lined paper."],
       ["Insert any verse", "Tap Verse in the editor, type John 3:16, Psalm 23:1-3 or a word like peace, and the real King James text drops into your note. Tap any verse reference in a note to preview it, copy it or jump to the chapter."],
       ["Richer study tools", "Headings, quotes, callout boxes, numbered lists, tappable checklists, dividers, undo and redo, Write / Split / Preview, word count and read time, autosave, voice dictation, 9 study templates (SOAP, Sermon Notes, Verse Breakdown, Chapter Summary, Devotional and more), and export to Markdown, text or PDF."],
-      ["Second on-device AI: Gemma", "Bibley 2.2 runs Google's Gemma 3 1B right on your device, alongside Bibley 2.1 (Qwen3 0.6B). Both look up real KJV verses for every answer and show tappable Referenced Verses. Switch between Cloud AI, Model 1 and Model 2 from the pill at the top of the AI panel."]
+      ["Second on-device AI: Bibley 2.2", "Bibley 2.2 gives fuller explanations right on your device, alongside the smaller, faster Bibley 2.1. Both look up real KJV verses for every answer and show tappable Referenced Verses. Switch between Cloud AI, Model 1 and Model 2 from the pill at the top of the AI panel."]
     ] },
     { v: "6.9", date: "November 2026", items: [
       ["Lost Books: 71 more texts", "71 more ancient writings in Lost Books (now 118 full texts): the Martyrdom of Polycarp, Epistle to Diognetus, Apostolic Constitutions, 2 Baruch, Psalms and Odes of Solomon, the Sibylline Oracles, Testament of Solomon, Pseudo-Matthew, the Acts of Thomas (with the Hymn of the Pearl), Andrew, Philip and more, the Pilate letters, Pistis Sophia, and public-domain translations of the Gospels of Thomas, Mary, Judas and Philip. Every one is a public domain translation, credited on its page."],

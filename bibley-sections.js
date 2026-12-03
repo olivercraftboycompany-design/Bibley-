@@ -57,7 +57,6 @@
   function getNote(key, info, h, endV, firstText) {
     const hit = notes()[key]; if (hit && hit.t) return Promise.resolve(hit.t);
     if (pending[key]) return pending[key];
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.reject(new Error("offline"));
     if (!window.BibleyAI || !window.BibleyAI.generate) return Promise.reject(new Error("noai"));
     const ref = info.bookName + " " + info.chapter + ":" + h[0] + (endV > h[0] ? "-" + endV : "");
     const user = "Section: " + ref + ", headed \"" + h[1] + "\"." + (firstText ? " It begins: " + firstText.slice(0, 220) : "");
