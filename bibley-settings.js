@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "8.8";
+  const APP_VER = "1.9", WEB_VER = "8.9";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -392,7 +392,10 @@
     ["Widgets", "widget home screen add", "widgets", ""], ["Notifications", "notifications quiet hours pause dnd do not disturb", "device", ""], ["Quiet hours", "quiet hours", "device", ""],
     ["Time with God", "time with god prayer timer dnd do not disturb", "device", ""], ["Daily verse notification", "daily verse reminder notification", "device", ""],
     ["Study AI depth", "ai depth simple deep explain", "study", "depth"], ["Study Notebook", "notes notebook", "study", "nb"], ["Writing helper", "writing helper get feedback ai opinion critique review my writing clarity theology check tone grammar suggestions coach notebook writings turn off hide", "study", "whhelper"], ["Proverb maker", "proverb maker proverbs saying wisdom verses paragraph unified ai notebook turn off hide", "study", "whproverb"], ["Memory verses", "memorize memory", "study", "mem"],
-    ["Reading plans", "plans streak", "study", "plans"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"],
+    ["Reading plans", "plans streak", "study", "plans"],
+    ["Memory verses", "memory verses memorize memorise memorization flashcards flash cards spaced repetition review due scripture memory learn by heart", "study", "mvon"],
+    ["Memory verse daily goal", "memory verses daily goal reviews per day target", "study", "mvgoal"],
+    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"],
     ["Export backup", "backup export save", "data", "export"], ["Import backup", "backup import restore", "data", "import"], ["Storage used", "storage space", "data", "usage"],
     ["AI Engine", "ai engine bibley agents agent bibley 3.0 on-device on device local ai offline ai webllm webgpu cpu wasm model verse lookup teachings augustine calvin", "aiengine", "aimode"], ["Bibley Agents", "bibley agents agent on-device model local offline ai", "aiengine", "aiagents"], ["Bibley 3.0 (Hebrew & Greek)", "bibley 3.0 hebrew greek strong's dictionary define word original language recommended lite mode full model download", "aiengine", "aimodel1"], ["Use full model / Lite mode", "lite mode full model look-ups only download language model lag slow phone", "aiengine", "aimodel1"], ["Teachings in on-device answers", "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources", "aiengine", "aidl"], ["Clear local model cache", "clear delete local model cache bibley 2.1 storage", "aiengine", "aidl"],
     ["Chat history", "chat history calls conversations past delete", "history", ""], ["What Bibley remembers", "memory remember forget facts ai", "memory", ""],
@@ -650,7 +653,13 @@
         row({ ic: IC.star, t: "My Bible", s: "Highlights, notes and bookmarks", act: "mb" }) +
         row({ ic: IC.flame, t: "Reading plans", s: (FX.plan() ? FX.plan().name + " \u00b7 day " + FX.plan().day : "Pick a plan"), act: "plans", anchor: "plans" }) +
         (window.BibleyRecap ? row({ ic: window.BibleyRecap.icon, t: "Recap", s: "Your day, week, month and year in Bibley", act: "recap", anchor: "recap" }) + row({ ic: window.BibleyRecap.icon, t: "Your year", s: "Your " + new Date().getFullYear() + " in Bibley", act: "recapyear", anchor: "recapyear" }) : "") +
-        row({ ic: IC.study, t: "Memory verses", s: "Practise the verses you're memorizing", act: "mem", anchor: "mem" })) +
+        row({ ic: IC.study, t: "Memory verses", s: mvSub(), act: "mem", anchor: "mem" })) +
+      // 8.9: Memory verses (bibley-memverse.js owns "bibley_memverses_prefs_v1" {on (default on), goal, mode, tr}; the deck is "bibley_memverses_v1")
+      (() => { const M = window.BibleyMemVerse, p = M ? M.prefs() : Object.assign({ on: true, goal: 0, tr: "reader" }, load("bibley_memverses_prefs_v1", {}) || {}), ic = M ? M.icon : IC.study;
+        return group("Memory verses", swRow("mvOn", "Memory verses", "Flashcards with spaced repetition: each verse comes back right before you'd forget it. Memorize is in the verse bar", p.on !== false, "mvon", ic), "mvsec") +
+          (p.on !== false ? field("Daily review goal", seg("mvGoal", p.goal || 0, [[0, "Off"], [5, "5"], [10, "10"], [20, "20"], [30, "30"]]), "mvgoal") +
+            field("Show memory verses in", seg("mvTr", p.tr === "added" ? "added" : "reader", [["reader", "Reader\u2019s translation"], ["added", "Translation added in"]]), "mvtr") +
+            '<p class="bs-note">The reader\u2019s translation follows the version you\u2019re reading; if a verse can\u2019t load in it, the KJV is shown.</p>' : ""); })() +
       // 8.5: Reading progress (bibley-progress.js owns "bibley_progress_prefs_v1" {on}, default on; the marks are "bibley_progress_v1")
       (() => { const P = window.BibleyProgress, on = P ? P.visible() : (load("bibley_progress_prefs_v1", {}) || {}).on !== false, ic = P ? P.icon : IC.book;
         return group("Reading progress", swRow("pgOn", "Reading progress", "How much of the Bible you've read. Tick off books, chapters and verses", on, "pgon", ic) +
@@ -664,8 +673,8 @@
       (window.BibleyRecap ? group("Recap", swRow("rcToday", "Recap cards on Today", "Today so far, last month in its first week, and your year from Dec 1 to Jan 15", (load("bibley_recap_v1", {}) || {}).today !== false, "rctoday", window.BibleyRecap.icon), "recapsec") : "") +
       (window.BibleyRecap ? field("Recap week starts on", seg("recapWeek", window.BibleyRecap.weekStart(), [["auto", "Automatic"], ["0", "Sunday"], ["1", "Monday"]]), "recapweek") +
         '<p class="bs-note">Automatic follows your device\u2019s region (' + (window.BibleyRecap.weekStartResolved() === 0 ? "Sunday" : "Monday") + ").</p>" : "");
-    wire(el, { sw: (k, on) => { if (k === "rcToday") { if (window.BibleyRecapStory) window.BibleyRecapStory.setPrefs({ today: on }); else { const p = load("bibley_recap_v1", {}) || {}; p.today = on; save("bibley_recap_v1", p); } toast(on ? "Recap cards on Today are on" : "Recap cards on Today are off"); return; } if (k === "pgOn") { if (window.BibleyProgress) window.BibleyProgress.setPrefs({ on }); else save("bibley_progress_prefs_v1", { on }); toast(on ? "Reading progress is on" : "Reading progress is off"); rerender(); return; } const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
-      seg: (k, v) => { if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
+    wire(el, { sw: (k, on) => { if (k === "mvOn") { const M = window.BibleyMemVerse; if (M) M.setPrefs({ on }); else { const p = load("bibley_memverses_prefs_v1", {}) || {}; p.on = on; save("bibley_memverses_prefs_v1", p); } toast(on ? "Memory verses are on" : "Memory verses are off"); rerender(); return; } if (k === "rcToday") { if (window.BibleyRecapStory) window.BibleyRecapStory.setPrefs({ today: on }); else { const p = load("bibley_recap_v1", {}) || {}; p.today = on; save("bibley_recap_v1", p); } toast(on ? "Recap cards on Today are on" : "Recap cards on Today are off"); return; } if (k === "pgOn") { if (window.BibleyProgress) window.BibleyProgress.setPrefs({ on }); else save("bibley_progress_prefs_v1", { on }); toast(on ? "Reading progress is on" : "Reading progress is off"); rerender(); return; } const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
+      seg: (k, v) => { if (k === "mvGoal" || k === "mvTr") { const M = window.BibleyMemVerse, patch = k === "mvGoal" ? { goal: +v } : { tr: v }; if (M) M.setPrefs(patch); else { const p = Object.assign(load("bibley_memverses_prefs_v1", {}) || {}, patch); save("bibley_memverses_prefs_v1", p); } if (k === "mvGoal") toast(+v ? "Daily goal: " + v + " reviews" : "Daily goal off"); return; } if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
       act: a => {
         if (a === "pgreset") { if (!confirm("Reset reading progress? Every chapter and verse marked read is cleared, including chapters marked in the reader. Your streak and reading plan stay.")) return; if (window.BibleyProgress) window.BibleyProgress.reset(); else { try { localStorage.removeItem("bibley_progress_v1"); localStorage.removeItem("bibley_read_v1"); } catch {} } toast("Reading progress reset"); rerender(); return; }
         close(() => {
@@ -675,7 +684,7 @@
         if (a === "mb") FX.open.myBible(); if (a === "plans") FX.open.plans();
         if (a === "recap" && window.BibleyRecap) window.BibleyRecap.open();
         if (a === "recapyear" && window.BibleyRecap) window.BibleyRecap.open({ tab: "year" });
-        if (a === "mem") { if (window.BibleyStudio) window.BibleyStudio.memoryList(); }
+        if (a === "mem") { const M = window.BibleyMemVerse; if (M && M.enabled()) M.open(); else if (window.BibleyStudio) window.BibleyStudio.memoryList(); }
       }, 150); } });
   } };
 
@@ -863,6 +872,7 @@
     ["read", "Back and forward", "The arrows next to Books in the top bar retrace the chapters you opened, like a web browser. Your phone's Back button steps back through them too when nothing else is open. The list lasts until you close Bibley.", "history back forward previous chapter arrows retrace undo navigation", ""],
     ["read", "Compare differences", "In Compare, words that differ between the two translations are underlined in both panes, and the chip in the second pane's toolbar shows how different the chapter is. Tap the chip to turn it off; Settings > Reading has the same switch.", "compare diff differences percent parallel translations underline", "reading"],
     ["read", "Print a chapter", "More (\u22ee) > Print chapter prints a clean page with section headings, your highlights and notes, or saves it as a PDF. In Compare it prints both translations side by side, verse by verse. Printing works in the browser; the Android app can't print yet.", "print pdf save paper export chapter", ""],
+    ["read", "Memory verses", "Tap a verse (or several), then Memorize in the verse bar. More (\u22ee) > Memory verses, or the card on Today, shows what's due: say the verse from memory, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back. Switch between Flashcard, First letters, Fill in and Type it at the top. Settings > Study & notes has the switch, a daily goal and which translation to show.", "memory verses memorize memorise flashcards spaced repetition review due first letters fill in the blank type it", "study"],
     ["read", "Your recap", "More (\u22ee) > Recap shows your day, week, month or year: chapters and verses read, time in Bibley, active days, your best streak, most-read books, notes, highlights and saved verses. Use the arrows (or swipe) to look back, tap the date to pick a day, month or year, and tap a day to open it. Play shows it as full-screen cards; Share image makes a picture of it. It only counts what Bibley recorded; time in Bibley is recorded from 7.4 on, Church Fathers time and verse images from 8.6 on. The Recap card on Today has shortcuts too.", "recap daily weekly monthly yearly summary stats history progress time streak share copy week month year wrapped story image", "study"],
     ["read", "Tap any verse", "Tap a verse to highlight it, bookmark it, add a note, ask the AI or send it to the Notebook.", "verse tap highlight bookmark note ai", ""],
     ["read", "Listen to a chapter", "Tap the speaker on a chapter to hear it read aloud. The voice comes from your device's text-to-speech; change the speed in Audio.", "audio listen read aloud tts speaker voice speed", "audio"],
@@ -921,6 +931,8 @@
   } };
 
 
+  // 8.9: the Memory verses row's subtitle
+  function mvSub() { const M = window.BibleyMemVerse; if (!M || !M.enabled()) return "Practise the verses you're memorizing"; try { const st = M.stats(); return !st.total ? "Flashcards that come back before you forget" : st.due ? st.due + " due today \u00b7 " + st.mastered + " mastered" : "All caught up \u00b7 " + st.mastered + " mastered"; } catch { return "Flashcards with spaced repetition"; } }
   /* ---------- 6.4: Chat history and What Bibley remembers (bibley-memory.js) ---------- */
   const M = () => window.BibleyMemory;
   const CDB = () => window.BibleyCore && window.BibleyCore.chatDB;

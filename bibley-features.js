@@ -327,7 +327,8 @@
       toast(await copyText(txt) ? "Copied (sharing isn't available here)" : "Couldn't share");
     });
     act("img", () => { const t = selTarget(); if (t) openImageMaker({ text: t.text, ref: t.ref, version: t.version }); });
-    act("mem", () => { const t = selTarget(); if (t) openMemorize({ key: t.key, text: t.text, ref: t.ref, version: t.version, bookIdx: t.bookIdx, chapter: t.chapter, verseNum: t.verseNum }); });
+    // 8.9: Memorize adds the verse (or range) to Memory verses (bibley-memverse.js); with its switch off it opens the v4 Memorize sheet
+    act("mem", () => { const t = selTarget(); if (!t) return; const M = window.BibleyMemVerse; if (M && M.enabled()) { M.memorize(t); return; } openMemorize({ key: t.key, text: t.text, ref: t.ref, version: t.version, bookIdx: t.bookIdx, chapter: t.chapter, verseNum: t.verseNum }); });
     act("snb", () => { const t = selTarget(); if (!t) return; clearSel(); if (window.BibleyStudyNB) window.BibleyStudyNB.newFromVerse(t); else toast("Notebook is still loading"); });
     act("ai", () => { const t = selTarget(); if (!t) return; if (!window.BibleyVerseAI) { toast("Still loading"); return; } clearSel(); window.BibleyVerseAI.open(t, "explain"); });
     act("study", () => {
@@ -349,6 +350,7 @@
     const note = notes()[t.key], bm = !!vbms()[t.key];
     const nb = selBar.querySelector('[data-a="note"]'); nb.classList.toggle("on", !!note); nb.querySelector("i").textContent = note ? "Edit note" : "Note";
     const bb = selBar.querySelector('[data-a="bm"]'); bb.classList.toggle("on", bm); bb.querySelector("i").textContent = bm ? "Saved" : "Bookmark";
+    if (window.BibleyMemVerse) { try { window.BibleyMemVerse.syncSelbar(); } catch {} }   // 8.9: "Memorizing" when it's already a memory verse
     document.body.classList.add("fx-selecting");
     placeSelBar();
     selBar.classList.add("open");
@@ -468,7 +470,7 @@
   const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta"];
   // 7.4: the recap day log (time in Bibley, chapters opened) rides along too.
   const K_DAYLOG = "bibley_daylog_v1";
-  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG]);
+  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1"]);
   function exportBackup() {
     const data = {}; BACKUP_KEYS.forEach(k => { const v = load(k, null); if (v != null) data[k] = v; });
     const blob = new Blob([JSON.stringify({ app: "Bibley", kind: "backup", v: 1, exported: new Date().toISOString(), data }, null, 1)], { type: "application/json" });
@@ -489,6 +491,7 @@
     if (d[K.PREFS] && !localStorage.getItem(K.PREFS)) { save(K.PREFS, d[K.PREFS]); applyPrefs(); }
     if (d[K.NB] && window.BibleyNotes && window.BibleyNotes.importData) window.BibleyNotes.importData(d[K.NB]);
     if (d[K_DAYLOG]) { if (window.BibleyRecap) window.BibleyRecap.importLog(d[K_DAYLOG]); else if (!localStorage.getItem(K_DAYLOG)) save(K_DAYLOG, d[K_DAYLOG]); }
+    if (d.bibley_memverses_v1 && window.BibleyMemVerse) window.BibleyMemVerse.importData(d.bibley_memverses_v1, d.bibley_memverses_prefs_v1);   // 8.9
     if ((d[SNB_KEYS[0]] || d[SNB_KEYS[1]]) && window.BibleyStudyNB) window.BibleyStudyNB.importData({ notebooks: d[SNB_KEYS[0]], notes: d[SNB_KEYS[1]], meta: d[SNB_KEYS[2]] });
     C.rerender(); C.refreshLists(); updateDock(); toast("Backup imported ✓");
     return true;
@@ -514,8 +517,9 @@
   }
   function plansSheet() {
     openSheet("plans", "Reading plans", body => {
-      const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div><div class="pg-slot"></div></div>`); body.append(sc);
+      const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div><div class="pg-slot"></div><div class="mv-slot mv-plans"></div></div>`); body.append(sc);
       if (PG()) PG().renderCard(sc.querySelector(".pg-slot")); else sc.querySelector(".pg-slot").remove();
+      if (window.BibleyMemVerse) window.BibleyMemVerse.renderToday(sc.querySelector(".mv-plans"), { plans: true }); else sc.querySelector(".mv-plans").remove();   // 8.9 Memory verses due
       if (window.BibleyRecap) window.BibleyRecap.renderToday(sc.querySelector(".rc-slot")); else sc.querySelector(".rc-slot").remove();
       const st = planState();
       if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
@@ -600,8 +604,13 @@
       const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
       const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
       body.append(links);
-      const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin-top:8px">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
-      memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
+      // 8.9: the Memory verses card ("N due today"; bibley-memverse.js). Switch off: the v4 "My memory verses" button as before.
+      const MV = window.BibleyMemVerse;
+      if (MV && MV.enabled()) { const mv = h(`<div class="mv-slot mv-today" data-a="memlist"></div>`); body.append(mv); MV.renderToday(mv); }
+      else {
+        const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin-top:8px">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
+        memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
+      }
       links.querySelector('[data-a="mb"]').onclick = myBible; links.querySelector('[data-a="pl"]').onclick = plansSheet; links.querySelector('[data-a="aa"]').onclick = settingsSheet;
     });
     try { localStorage.setItem(K.SEEN, dayStr()); } catch {}
