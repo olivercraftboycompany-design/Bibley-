@@ -7,8 +7,18 @@
    - Accounts & Cloud Sync (/api/...) is never cached: always straight to the network.
    - AI requests (POST) are never touched, and neither are the On-Device AI downloads
      (jsDelivr, Hugging Face, GitHub): other sites are only handled for Bible text and fonts.
-   - Daily verse push: shows the verse sent by bibley-push.sites.tab.bot; tapping opens Bibley at that verse. */
-const VERSION = 'bibley-v53';   // 8.7.1 Bibley 3.0 only (Bibley Agents), model in a Web Worker, Lite default on small devices (v52 was 8.7 Bibley 3.0 model (v51 was 8.6.1 fits Samsung DeX / wide windows (v50 was 8.6 Recap: Year, story, share image; More menu scrolls (v49 was 8.5 reading progress (v48 was 8.4.1 share links for writings (v47 was 8.4 writing helper + proverb maker (v46 was 8.3.1 study tools as tiles in the verse sheet (v45 was 8.3 Aquinas's Catena Aurea on the Gospels)))))))))
+   - Daily verse push: shows the verse sent by bibley-push.sites.tab.bot; tapping opens Bibley at that verse.
+   - v8.8 cross-origin isolation (the coi-serviceworker technique, folded in here instead of a second service worker):
+     GitHub Pages can't send headers, so Bibley's own pages and worker scripts get
+       Cross-Origin-Opener-Policy: same-origin  and  Cross-Origin-Embedder-Policy: credentialless
+     added on the way out. That makes the page crossOriginIsolated (SharedArrayBuffer), so Bibley 3.0's llama.cpp engine can use
+     several threads. "credentialless" (not "require-corp") keeps cross-origin fonts, Bible text APIs, sync / friends / share
+     backends, jsDelivr and Hugging Face working (they are CORS requests, or no-cors requests sent without cookies).
+     Browsers without credentialless (Safari) simply ignore it and the engine runs single-threaded. Skipped inside the Android
+     app's WebView, which then also runs single-threaded: pwa.js tells this worker when the page runs in the app (window.AndroidApp,
+     UA "; wv)" or "OliverApp/") and the choice is kept in the "bibley-coi-v1" cache; the worker's own UA is checked too.
+     Takes effect from the next page load that this worker controls (no forced reload). */
+const VERSION = 'bibley-v54';   // 8.8 llama.cpp engine for Bibley 3.0 + COOP/COEP for multi-threading (v53 was 8.7.1 Bibley 3.0 only (Bibley Agents), model in a Web Worker, Lite default on small devices (v52 was 8.7 Bibley 3.0 model (v51 was 8.6.1 fits Samsung DeX / wide windows (v50 was 8.6 Recap: Year, story, share image; More menu scrolls (v49 was 8.5 reading progress (v48 was 8.4.1 share links for writings (v47 was 8.4 writing helper + proverb maker (v46 was 8.3.1 study tools as tiles in the verse sheet (v45 was 8.3 Aquinas's Catena Aurea on the Gospels))))))))))
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const TEXT_CACHE = 'bibley-chapters-v1';   // NOT versioned: keeps his read chapters across app updates
 const FONT_CACHE = 'bibley-fonts-v1';
@@ -24,6 +34,24 @@ const SHELL = [
 const TEXT_HOSTS = ['bible-api.com', 'bolls.life', 'bible.helloao.org', 'labs.bible.org'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
+// v8.8: COOP / COEP on Bibley's own documents and worker scripts (see the note at the top).
+const COI = !/; wv\)|OliverApp\//.test((self.navigator && self.navigator.userAgent) || '');
+const COI_CACHE = 'bibley-coi-v1';   // holds "coi-off" when the page said it runs inside the Android app
+let coiOff = null;
+async function coiDisabled() {
+  if (!COI) return true;
+  if (coiOff === null) { try { coiOff = !!(await (await caches.open(COI_CACHE)).match('coi-off')); } catch { coiOff = false; } }
+  return coiOff;
+}
+async function isolate(req, res) {
+  if (!res || res.type === 'opaque' || res.type === 'opaqueredirect' || !res.status || await coiDisabled()) return res;
+  if (req.mode !== 'navigate' && req.destination !== 'document' && req.destination !== 'worker' && req.destination !== 'iframe') return res;
+  const h = new Headers(res.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL_CACHE);
@@ -34,7 +62,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE];
+    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE, COI_CACHE];
     for (const k of await caches.keys()) if (k.startsWith('bibley-') && !keep.includes(k)) await caches.delete(k);
     if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch {} }
     await self.clients.claim();
@@ -44,6 +72,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('message', e => {
   if (e.data === 'skipWaiting') self.skipWaiting();
   if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION);
+  if (e.data && e.data.type === 'coi') {   // v8.8: { type: 'coi', off: true } from pwa.js inside the Android app
+    const off = !!e.data.off; if (off === coiOff) return; coiOff = off;
+    e.waitUntil(caches.open(COI_CACHE).then(c => off ? c.put('coi-off', new Response('1')) : c.delete('coi-off')).catch(() => {}));
+  }
 });
 
 const json = (body, extra) => new Response(JSON.stringify(body), {
@@ -91,11 +123,11 @@ async function shell(e) {
     const pre = e.preloadResponse ? await e.preloadResponse : null;
     const res = pre || await fetch(req);
     if (res.ok && res.type === 'basic') cache.put(req.mode === 'navigate' ? './index.html' : req, res.clone());
-    return res;
+    return await isolate(req, res);
   } catch {
     const hit = await cache.match(req, { ignoreSearch: true });
-    if (hit) return hit;
-    if (req.mode === 'navigate') return (await cache.match('./index.html')) || (await cache.match('./'));
+    if (hit) return await isolate(req, hit);
+    if (req.mode === 'navigate') return isolate(req, (await cache.match('./index.html')) || (await cache.match('./')));
     return new Response('', { status: 504, statusText: 'Offline' });
   }
 }

@@ -428,9 +428,13 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.7.1";
+  const APP_VERSION = "8.8";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.8", date: "December 2026", items: [
+      ["Faster Bibley 3.0", "Bibley 3.0's language model now runs on a new engine built for phone processors. It uses several cores at once, starts answering sooner and writes faster, and still works offline once it's downloaded (about 400 MB, one time)."],
+      ["Stops right away", "Closing the Study Assistant stops the answer being written immediately. If the new engine can't start on a device, Bibley 3.0 uses WebGPU instead, and otherwise answers with look-ups in Lite mode."]
+    ] },
     { v: "8.7.1", date: "December 2026", items: [
       ["Bibley Agents: just Bibley 3.0", "Bibley 3.0 is now the one AI in Bibley. The Study Assistant, verse finder, writing helper, proverb maker, grammar fix, study guides and calls all use it, right on your device. The older models and Cloud AI are gone, and your setting moved to Bibley 3.0 on its own."],
       ["No more lag", "Bibley 3.0's language model now thinks in the background, so you can keep scrolling and tapping while it writes. Answers appear smoothly, they're kept short, and closing the panel stops it."],
