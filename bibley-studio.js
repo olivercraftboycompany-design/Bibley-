@@ -428,9 +428,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "8.9";
+  const APP_VERSION = "8.9.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "8.9.1", date: "December 2026", items: [
+      ["Bibley 3.0 uses all its speed from the start", "On your first visit and right after an update, Bibley now gets ready to use several cores by itself while it loads, so there's no need to close and reopen it for full speed."]
+    ] },
     { v: "8.9", date: "December 2026", items: [
       ["Memory verses", "Tap a verse (or a few), then Memorize. Bibley turns it into a flashcard and brings it back right before you'd forget it: often at first, then days, weeks and months apart as it sticks."],
       ["Review in a minute a day", "More > Memory verses, or the \u201cdue today\u201d card on Today. See the reference, say the verse, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back."],

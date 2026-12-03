@@ -17,9 +17,15 @@
      Browsers without credentialless (Safari) simply ignore it and the engine runs single-threaded. Skipped inside the Android
      app's WebView, which then also runs single-threaded: pwa.js tells this worker when the page runs in the app (window.AndroidApp,
      UA "; wv)" or "OliverApp/") and the choice is kept in the "bibley-coi-v1" cache; the worker's own UA is checked too.
-     Takes effect from the next page load that this worker controls (no forced reload). */
-const VERSION = 'bibley-v55';   // 8.9 Memory verses: flashcards with spaced repetition (bibley-memverse.js/.css) (v54 was 8.8 llama.cpp engine for Bibley 3.0 + COOP/COEP for multi-threading (v53 was 8.7.1 Bibley 3.0 only (Bibley Agents), model in a Web Worker, Lite default on small devices (v52 was 8.7 Bibley 3.0 model (v51 was 8.6.1 fits Samsung DeX / wide windows (v50 was 8.6 Recap: Year, story, share image; More menu scrolls (v49 was 8.5 reading progress (v48 was 8.4.1 share links for writings (v47 was 8.4 writing helper + proverb maker (v46 was 8.3.1 study tools as tiles in the verse sheet (v45 was 8.3 Aquinas's Catena Aurea on the Gospels))))))))))
+     Takes effect from the next page load that this worker controls. v8.9.1: the page (the boot script at the top of
+     index.html) asks this worker {type:'coi-status'} whether it adds the headers, and if so reloads itself once, so
+     multi-threading turns on during the first visit / right after an update instead of on the next launch.
+   - v8.9.1: install caches the app itself; the large data files (theology corpus, map data) are cached right after the
+     worker takes over (LATE), so a first visit gets its worker - and multi-threading - a few seconds sooner. */
+const VERSION = 'bibley-v56';   // 8.9.1 multi-threading turns on by itself on the first visit / after an update (one quiet reload, see index.html) (v55 was 8.9 Memory verses: flashcards with spaced repetition (bibley-memverse.js/.css) (v54 was 8.8 llama.cpp engine for Bibley 3.0 + COOP/COEP for multi-threading (v53 was 8.7.1 Bibley 3.0 only (Bibley Agents), model in a Web Worker, Lite default on small devices (v52 was 8.7 Bibley 3.0 model (v51 was 8.6.1 fits Samsung DeX / wide windows (v50 was 8.6 Recap: Year, story, share image; More menu scrolls (v49 was 8.5 reading progress (v48 was 8.4.1 share links for writings (v47 was 8.4 writing helper + proverb maker (v46 was 8.3.1 study tools as tiles in the verse sheet (v45 was 8.3 Aquinas's Catena Aurea on the Gospels)))))))))))
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
+// v8.9.1: big data files cached after activation instead of during install (they're only read on demand)
+const LATE = new Set(['./theology/corpus-000.json', './theology/corpus-001.json', './theology/corpus-002.json', './theology/corpus-003.json', './theology/corpus-004.json', './theology/corpus-005.json', './theology/corpus-006.json', './theology/corpus-007.json', './bibley-maps-data.json']);
 const TEXT_CACHE = 'bibley-chapters-v1';   // NOT versioned: keeps his read chapters across app updates
 const FONT_CACHE = 'bibley-fonts-v1';
 const TEXT_LIMIT = 1500;                    // chapters kept (oldest trimmed)
@@ -55,7 +61,7 @@ async function isolate(req, res) {
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL_CACHE);
-    await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
+    await c.addAll(SHELL.filter(u => !LATE.has(u)).map(u => new Request(u, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
@@ -66,12 +72,32 @@ self.addEventListener('activate', e => {
     for (const k of await caches.keys()) if (k.startsWith('bibley-') && !keep.includes(k)) await caches.delete(k);
     if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch {} }
     await self.clients.claim();
+    warm();   // not awaited: activation (and the page's reload into isolation) doesn't wait for the big files
   })());
 });
+
+// v8.9.1: cache the LATE files that aren't cached yet (also asked for by pwa.js with {type:'warm'}, which keeps the worker alive).
+let warmP = null;
+function warm() {
+  if (warmP) return warmP;
+  warmP = (async () => {
+    const c = await caches.open(SHELL_CACHE);
+    for (const u of LATE) {
+      try { if (!(await c.match(u))) { const r = await fetch(new Request(u, { cache: 'reload' })); if (r.ok) await c.put(u, r); } } catch {}
+    }
+  })().finally(() => { warmP = null; });
+  return warmP;
+}
 
 self.addEventListener('message', e => {
   if (e.data === 'skipWaiting') self.skipWaiting();
   if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION);
+  if (e.data && e.data.type === 'warm') e.waitUntil(warm());   // v8.9.1
+  // v8.9.1: does this worker add the isolation headers to the page's next load? (index.html's boot script asks before reloading)
+  if (e.data && e.data.type === 'coi-status' && e.ports[0]) {
+    const port = e.ports[0];
+    e.waitUntil(coiDisabled().then(off => port.postMessage({ v: VERSION, inject: !off }), () => port.postMessage({ v: VERSION, inject: false })));
+  }
   if (e.data && e.data.type === 'coi') {   // v8.8: { type: 'coi', off: true } from pwa.js inside the Android app
     const off = !!e.data.off; if (off === coiOff) return; coiOff = off;
     e.waitUntil(caches.open(COI_CACHE).then(c => off ? c.put('coi-off', new Response('1')) : c.delete('coi-off')).catch(() => {}));
