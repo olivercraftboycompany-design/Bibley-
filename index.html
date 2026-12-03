@@ -3,6 +3,68 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>/* 8.9.1 (2026-12-02): multi-threading on by itself. sw.js adds the cross-origin isolation headers to Bibley's own pages, but a
+   page only gets them when the worker already controls it, so the first visit (and the first open after an old version) ran
+   single-threaded until the app was reopened. This asks the worker whether it adds the headers and, if so, reloads ONCE:
+   - right away while the app is still starting (nothing tapped yet), which looks like part of loading;
+   - otherwise later, the next time Bibley goes to the background (or comes back), and only while the plain reader is on screen
+     (no sheet, editor, AI panel, typing, read-aloud or model loading), keeping the chapter and scroll position.
+   Never in the Android app (single-threaded there), never where the browser can't use it (Safari / iOS, no HTTPS),
+   once per worker version, at most twice a session, and never again after a reload that didn't isolate (remembered per version).
+   Silent: nothing is shown. Keys: sessionStorage bibley_coi_* (try, done-<v>, n, fail, pos); localStorage bibley_coi_v1 {failed}. */
+(function(){try{
+var w=window,d=document,nv=navigator,ss=sessionStorage,ls=localStorage,ua=nv.userAgent||"",K="bibley_coi_",LK="bibley_coi_v1";
+var api=w.BibleyCOI={isolated:w.crossOriginIsolated===true,state:"",pending:""};
+var pos=null;try{pos=JSON.parse(ss.getItem(K+"pos")||"null");ss.removeItem(K+"pos");}catch(e){}
+if(pos&&Date.now()-pos.t<6e5){var tries=0,put=function(){var a=d.getElementById("main-a");tries++;
+  if(a&&a.querySelector(".reader-inner")&&a.querySelector(".reader-inner").children.length&&a.scrollHeight>=pos.a+a.clientHeight-2){
+    a.scrollTop=pos.a;var b=d.getElementById("main-b");if(b&&pos.b)b.scrollTop=pos.b;if(tries<200&&!put.again){put.again=1;setTimeout(put,350);}return;}
+  if(tries<80)setTimeout(put,100);};
+  if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",put);else put();}
+var tried=ss.getItem(K+"try");ss.removeItem(K+"try");
+if(api.isolated){api.state="on";return;}
+var inApp=!!(w.AndroidApp||w.__isAndroidApp||/; wv\)|OliverApp\//.test(ua)||location.hostname==="appassets.androidplatform.net");
+var ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&nv.maxTouchPoints>1),ff=/Firefox\/(\d+)/.exec(ua);
+var br=nv.userAgentData&&nv.userAgentData.brands||[],chromium=!!w.chrome||br.some(function(x){return/Chrom/.test(x.brand);});
+if(inApp){api.state="app";return;}
+if(!w.isSecureContext||!("serviceWorker" in nv)||typeof WebAssembly!=="object"||typeof Atomics!=="object"||ios||!(ff?+ff[1]>=119:chromium)){api.state="unsupported";return;}
+if(tried){api.state="failed";ss.setItem(K+"fail","1");try{ls.setItem(LK,JSON.stringify({failed:tried,t:Date.now()}));}catch(e){}return;}
+if(ss.getItem(K+"fail")){api.state="failed";return;}
+var failedV="";try{failedV=(JSON.parse(ls.getItem(LK)||"{}")||{}).failed||"";}catch(e){}
+var href0=location.href,touched=false;
+["pointerdown","touchstart","keydown","wheel"].forEach(function(t){w.addEventListener(t,function(){touched=true;},{capture:true,passive:true});});
+function ask(){var c=nv.serviceWorker.controller;if(!c||typeof MessageChannel!=="function")return Promise.resolve(null);
+  return new Promise(function(res){var ch=new MessageChannel(),tm=setTimeout(function(){res(null);},3000);
+    ch.port1.onmessage=function(e){clearTimeout(tm);res(e.data||null);};c.postMessage({type:"coi-status"},[ch.port2]);});}
+function editing(){/* any text field or editor on the page that holds text (a focused empty one has nothing to lose) */
+  var els=d.querySelectorAll("textarea,[contenteditable],input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=number],input[type=tel]");
+  for(var i=0;i<els.length;i++){var e=els[i];if(e.getAttribute("contenteditable")==="false"||!e.getClientRects().length)continue;
+    var v=e.isContentEditable?e.textContent:e.value;if(v&&v.trim())return true;}
+  return false;}
+function why(){if(editing())return "typing";
+  var ai=w.BibleyLocalAI;try{if(ai&&(ai.busy&&ai.busy()||ai.status&&ai.status().state==="loading"))return "ai";}catch(e){}
+  var p=d.getElementById("aiPanel");if(p&&p.classList.contains("open"))return "ai-panel";
+  try{if(w.speechSynthesis&&speechSynthesis.speaking)return "speaking";}catch(e){}
+  var m=d.querySelectorAll("audio,video");for(var i=0;i<m.length;i++)if(!m[i].paused&&!m[i].ended)return "media";
+  var A=d.getElementById("main-a"),B=d.getElementById("main-b"),el=d.elementFromPoint(innerWidth/2,innerHeight/2);
+  return A&&el&&(A.contains(el)||B&&B.contains(el))?"":"screen";}
+function busy(){var r=why();api.held=r;return !!r;}
+function reload(later){var v=api.pending;if(!v)return;api.pending="";
+  ss.setItem(K+"try",v);ss.setItem(K+"done-"+v,"1");ss.setItem(K+"n",String(+(ss.getItem(K+"n")||0)+1));
+  if(later){var A=d.getElementById("main-a"),B=d.getElementById("main-b");
+    ss.setItem(K+"pos",JSON.stringify({a:A?A.scrollTop:0,b:B?B.scrollTop:0,t:Date.now()}));location.reload();return;}
+  if(location.href!==href0){try{history.replaceState(history.state,"",href0);}catch(e){}}
+  location.reload();}
+function go(){if(!api.pending)return;
+  if(!touched&&d.visibilityState==="visible"){reload(false);return;}
+  api.state="waiting";}
+function check(){if(api.pending||w.crossOriginIsolated)return;
+  if(+(ss.getItem(K+"n")||0)>=2)return;
+  ask().then(function(s){if(!s||!s.inject||!s.v||s.v===failedV||ss.getItem(K+"done-"+s.v)||api.pending)return;api.pending=s.v;go();});}
+d.addEventListener("visibilitychange",function(){if(api.pending&&!busy())reload(true);});
+nv.serviceWorker.addEventListener("controllerchange",check);
+api.state="off";check();
+}catch(e){}})();</script>
 <title>Bibley &#x2014; Bible Reader</title>
 <meta name="description" content="Read the Bible in 46 versions (15 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
 <meta name="theme-color" content="#0f1524" />
