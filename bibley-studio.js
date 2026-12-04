@@ -739,7 +739,8 @@
   function maybeWhatsNew() {
     let seen = null; try { seen = localStorage.getItem(K_SEEN_VER); } catch {}
     if (seen === APP_VERSION) return;
-    setTimeout(whatsNew, 900);
+    // 9.6: a brand-new install gets the "Help me build a plan" welcome (bibley-planmaker.js) instead of the updates log
+    setTimeout(() => { const PM = window.BibleyPlanMaker; if (PM && PM.firstRun && PM.firstRun()) { try { localStorage.setItem(K_SEEN_VER, APP_VERSION); } catch {} return; } whatsNew(); }, 900);
   }
 
   /* ===================================================================
