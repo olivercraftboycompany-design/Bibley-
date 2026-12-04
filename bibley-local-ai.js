@@ -504,12 +504,16 @@
   function emit() { var s = status(); subs.forEach(function (f) { try { f(s); } catch (e) {} }); pill(); }
   // v8.7.1: Bibley 3.0 is the only engine. Any saved Cloud AI or Bibley 2.x choice is rewritten to Bibley 3.0 (same key, backend kept).
   // v9.1: modelId may be "bibley-3.0" (default) or "bibley-4.0" (only ever set by the person tapping it).
-  // v9.2: "cloud" (Cloud AI: Groq gpt-oss-120b through Bibley's own Vercel proxy) is allowed again, only when the person picks it.
+  // v9.3: Cloud AI is the default (every AI feature, Study Assistant included). "cloud" = Groq or Gemini through Bibley's own Vercel
+  // proxy, the one not picked as main is the backup; Bibley Agents (on this device) answer only if the person picks them or the cloud can't be reached.
   function getConfig() { var c = {}; try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-    var out = { mode: c.mode === "cloud" && c.cloudPicked ? "cloud" : "local", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: validId(c.modelId) ? c.modelId : DEFAULT_ID };
-    if (c.mode !== out.mode || c.modelId !== out.modelId) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, c, out))); } catch (e) {} }
+    var out = { mode: c.mode === "local" && c.localPicked ? "local" : "cloud", cloud: c.cloud === "gemini" ? "gemini" : "groq", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: validId(c.modelId) ? c.modelId : DEFAULT_ID };
+    if (c.mode !== out.mode || c.modelId !== out.modelId || c.cloud !== out.cloud) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, c, out))); } catch (e) {} }
     return out; }
-  function setConfig(p) { p = Object.assign({}, p || {}); if (p.mode !== "cloud" && p.mode !== "local") delete p.mode; if (!validId(p.modelId)) delete p.modelId; var raw = {}; try { raw = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} var c = Object.assign({}, raw, getConfig(), p); if (p.mode === "cloud") c.cloudPicked = true; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} c = getConfig(); emit(); return c; }
+  function setConfig(p) { p = Object.assign({}, p || {}); if (p.mode !== "cloud" && p.mode !== "local") delete p.mode; if (p.cloud !== "groq" && p.cloud !== "gemini") delete p.cloud; if (!validId(p.modelId)) delete p.modelId;
+    var raw = {}; try { raw = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} var c = Object.assign({}, raw, getConfig(), p);
+    if (p.mode) c.localPicked = p.mode === "local"; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} c = getConfig(); emit(); return c; }
+  function cloudName(c) { c = c || getConfig().cloud; return c === "gemini" ? "Gemini" : "Groq"; }
   var capsP = null;
   function detectCapabilities() {
     if (capsP) return capsP;
@@ -785,15 +789,15 @@
   /* ---------------- quick switcher in the AI panel (Cloud AI / Model 1 ... Model 12) ---------------- */
   function isLite() { var V = window.BibleyV3; return !!(V && V.prefs && V.prefs().lite); }
   function curName() { return modelInfo(getConfig().modelId).name; }
-  function label() { if (getConfig().mode === "cloud") return "Cloud AI \u00b7 Groq"; return curName() + (isLite() ? " \u00b7 Lite" : " \u00b7 Hebrew & Greek"); }
+  function label() { if (getConfig().mode === "cloud") return "Cloud AI \u00b7 " + cloudName(); return curName() + (isLite() ? " \u00b7 Lite" : " \u00b7 Hebrew & Greek"); }
   function pill() {
     var b = document.getElementById("aiEnginePill"); if (!b) return;
     var cfg = getConfig(), local = cfg.mode === "local";
     b.textContent = (local && st.state === "loading" && st.model === cfg.modelId ? curName() + " \u00b7 " + (st.percent || 0) + "%" : label(cfg)) + " \u25be";
     b.classList.toggle("local", local); b.classList.toggle("loading", local && st.state === "loading");
-    b.title = cfg.mode === "cloud" ? "Cloud AI (Groq). Tap to switch to Bibley Agents on this device" : st.state === "loading" ? st.text : curName() + " on this device. Tap to switch Bibley Agents, Lite mode and settings";
+    b.title = cfg.mode === "cloud" ? "Cloud AI: " + cloudName() + " (backup: " + cloudName(cfg.cloud === "gemini" ? "groq" : "gemini") + "). Tap to switch" : st.state === "loading" ? st.text : curName() + " on this device. Tap to switch Bibley Agents, Lite mode and settings";
     b.setAttribute("aria-haspopup", "menu");
-    var bd = document.querySelector(".ai-head .model-badge"); if (bd) bd.textContent = cfg.mode === "cloud" ? "Cloud AI \u2014 Groq" : curName() + " \u2014 on this device";   // v9.1
+    var bd = document.querySelector(".ai-head .model-badge"); if (bd) bd.textContent = cfg.mode === "cloud" ? "Cloud AI \u2014 " + cloudName() : curName() + " \u2014 on this device";   // v9.1
   }
   function closeMenu() { var m = document.getElementById("laiMenu"); if (m) m.remove(); document.removeEventListener("click", outside, true); }
   function outside(e) { var m = document.getElementById("laiMenu"); if (m && !m.contains(e.target) && e.target.id !== "aiEnginePill") closeMenu(); }
@@ -801,7 +805,7 @@
     if (v === "settings") { closeMenu(); if (window.BibleySettings) window.BibleySettings.open("aiengine"); return; }
     var V = window.BibleyV3, t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; closeMenu();
     if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about " + sizeTxt(modelInfo()) + "), the first time a question needs it."); }
-    if (v === "cloud") { setConfig({ mode: "cloud" }); if (t) t("Cloud AI (Groq) is on"); return; }
+    if (v === "cloud-groq" || v === "cloud-gemini") { var cn = v.slice(6); setConfig({ mode: "cloud", cloud: cn }); if (t) t("Cloud AI: " + cloudName(cn) + " is main, " + cloudName(cn === "gemini" ? "groq" : "gemini") + " is the backup"); return; }
     if (validId(v)) pickModel(v, t);
   }
   function sizeTxt(mi) { return mi.mb >= 1000 ? (mi.mb / 1000).toFixed(1) + " GB" : mi.mb + " MB"; }
@@ -827,8 +831,9 @@
     var opt = function (v, t, s, on, chip) { return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="lai-opt' + (on ? " on" : "") + '" data-v="' + v + '"><span class="lai-t">' + escH(t) + (chip ? ' <em class="lai-fam bibley">' + escH(chip) + "</em>" : "") + "<small>" + escH(s) + '</small></span><span class="lai-ck">' + (on ? "\u2713" : "") + "</span></button>"; };
     var lite = isLite(), cur = modelInfo(cfg.modelId);
     var cloud = cfg.mode === "cloud";
-    m.innerHTML = '<div class="lai-sec" role="presentation" style="border-top:0;margin-top:0">Cloud AI<small>Online \u00b7 fastest, smartest answers</small></div>' +
-      opt("cloud", "Cloud AI (Groq)", "gpt-oss-120b \u00b7 needs internet", cloud, "") +
+    m.innerHTML = '<div class="lai-sec" role="presentation" style="border-top:0;margin-top:0">Cloud AI<small>Online \u00b7 every AI feature \u00b7 each backs the other up</small></div>' +
+      opt("cloud-groq", "Groq", "GPT-OSS 120B \u00b7 Gemini backs it up", cloud && cfg.cloud === "groq", "") +
+      opt("cloud-gemini", "Gemini", "Gemini 3 Flash \u00b7 Groq backs it up", cloud && cfg.cloud === "gemini", "") +
       '<div class="lai-sec" role="presentation">Bibley Agents<small>On this device \u00b7 works offline once downloaded</small></div>' +
       MODELS.map(function (x) { return opt(x.id, x.name, x.about, !cloud && x.id === cfg.modelId, x.tag === "Recommended" ? "Recommended" : ""); }).join("") +
       opt(lite ? "full" : "lite", lite ? "Use full model" : "Use Lite mode", lite ? "Adds conversation and open questions \u00b7 " + cur.name + " downloads once (~" + sizeTxt(cur) + ")" : "Look-ups only: verses, words, Hebrew & Greek \u00b7 lightest on your phone", false) +
@@ -873,7 +878,7 @@
     MODELS: MODELS.map(function (m) { return { id: m.id, name: m.name, mb: m.mb, group: "Bibley Agents", about: m.about, params: m.params, tag: m.tag, size: m.size, desc: m.desc, webgpu: m.webgpu ? [m.webgpu.f16, m.webgpu.f32].filter(Boolean) : [], cpu: m.cpu || null, gguf: m.gguf || null, rev: m.rev || null, dtype: m.dtype, v3: !!m.v3, backends: [m.webgpu ? "webgpu" : "", m.cpu || m.gguf ? "cpu" : ""].filter(Boolean) }; }),
     availability: availability, prepareAsk: prepareAsk, wantsTeaching: wantsTeaching, teachExcerpt: teachExcerpt,
     modelInfo: function (id) { var m = modelInfo(id); return api.MODELS.filter(function (x) { return x.id === m.id; })[0]; }, label: label,
-    getConfig: getConfig, setConfig: setConfig, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
+    getConfig: getConfig, setConfig: setConfig, cloudName: cloudName, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
     loadModel: loadModel, busy: function () { return !!loadP || pending.length > 0; }, generate: generate, abort: abort, stoppedAt: function () { return stoppedAt; }, isLite: isLite, RETIRED: RETIRED_MODELS.map(function (m) { return m.id; }), ask: generate, retrieve: retrieve, clearCache: clearCache, isCached: isCached, status: status, unload: unload,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
     ensureKJV: ensureKJV, kjvReady: function () { return !!KJV; }, passage: passage, findByReference: findByReference, searchKJV: searchKJV, search: searchKJV, isOffTopic: isOffTopic, offTopicReply: offTopicReply,

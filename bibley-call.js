@@ -357,12 +357,13 @@
     showMsg("Didn't catch that because of a connection problem. Say it again.");
     listen();
   }
+  function cloudPref() { try { return window.BibleyLocalAI.getConfig().cloud || "groq"; } catch (e) { return "groq"; } }
   async function postProxy(path, body, headers, ms) {
     if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
     var ctl = new AbortController(); S.abort = ctl;
     var t = setTimeout(function () { ctl.abort(); }, ms);
     var r;
-    try { r = await fetch(PROXY + path, { method: "POST", headers: headers, body: body, signal: ctl.signal }); }
+    try { r = await fetch(PROXY + path + (path.indexOf("?") < 0 ? "?" : "&") + "provider=" + cloudPref(), { method: "POST", headers: headers, body: body, signal: ctl.signal }); }
     catch (e) { throw Object.assign(new Error("network"), { code: navigator.onLine === false ? "offline" : "network" }); }
     finally { clearTimeout(t); }
     var data = null; try { data = await r.json(); } catch (e) {}
@@ -383,6 +384,14 @@
     while (hist.length && total + hist.reduce(function (n, m) { return n + m.content.length; }, 0) > 8000) hist = hist.slice(2);
     // v8.7.1: Bibley 3.0 answers (look-ups in Lite mode); the call service is used only to hear you and to speak.
     var L = window.BibleyLocalAI; if (!L) throw Object.assign(new Error("noai"), { code: "noai" });
+    // v9.3: Cloud AI (Groq or Gemini, each backing up the other) answers the call when it's on; Bibley Agents if it can't be reached
+    if (L.getConfig().mode === "cloud" && window.BibleyAI && window.BibleyAI.stream) {
+      try {
+        var cm = hist.map(function (m) { return { role: m.role, content: m.content }; }).concat([{ role: "user", content: text }]);
+        var ct = tidy(await window.BibleyAI.stream(sys, cm, { maxTokens: 300 }));
+        if (ct) return ct;
+      } catch (e) { try { console.warn("[Bibley call] Cloud AI failed, using " + L.currentName(), e); } catch (x) {} }
+    }
     var r = await L.generate(text, { context: { history: hist.map(function (m) { return { role: m.role, content: m.content }; }) } });
     var out = String(r && r.text || "").replace(/\n\n\((?:Lite mode is on|The Bibley 3\.0 language model)[^)]*\)\s*$/, "").trim();
     if (out) return out;
@@ -449,7 +458,7 @@
       if (k >= q.length) return null;
       if (jobs[k]) return jobs[k];
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 12000);
-      jobs[k] = fetch(PROXY + "speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q[k] }), signal: ctl.signal })
+      jobs[k] = fetch(PROXY + "speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q[k], provider: cloudPref() }), signal: ctl.signal })
         .then(function (r) {
           clearTimeout(tm);
           if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw Object.assign(new Error("tts"), { code: d && d.error && d.error.code, status: r.status }); });
