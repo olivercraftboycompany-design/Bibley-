@@ -10,7 +10,7 @@
    API: window.BibleyMemory { lines, text, set, clear, block, noteChat, noteCall, ready, forget, forgetAll, cap } */
 (function () {
   "use strict";
-  var PROXY = "https://bibley-ai.sites.tab.bot/";
+  var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var K = "bibley_memory_v1", MAX_LINES = 15, MAX_LINE = 140, CAP = 200;
   var inflight = null;
   function load() { try { var v = JSON.parse(localStorage.getItem(K) || "null"); if (v && Array.isArray(v.lines)) { v.seen = v.seen || {}; return v; } } catch (e) {} return { lines: [], updated: 0, seen: {} }; }
