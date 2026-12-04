@@ -1,5 +1,6 @@
 /* bibley-nav.js - Bibley 5.9 (app 1.9): refined top bar and Books drawer.
    7.5 (2026-11-27): book search offers "Find verses about ... with AI" (bibley-versefind.js) when the text isn't a book name or is 3+ words; Enter opens it when no book matches.
+   9.5 (2026-12-04): book search also offers "Find prophecies about ..." (bibley-prophecy.js) when the text mentions prophecy, the Messiah or the end times.
    Top bar: Books (top-left) | chapter title | Study | version | Search (top-right) | More.
    Compare, fullscreen, bookmark and read aloud live in the More menu (the original buttons stay
    in the page, hidden, and the menu presses them, so their behaviour is unchanged).
@@ -170,11 +171,15 @@
     // 7.5: "Find verses about ... with AI" (bibley-versefind.js) when the text isn't a book name or is 3+ words
     const VF = window.BibleyVerseFind, qt = (bs && bs.value || "").replace(/\s+/g, " ").trim();
     const ai = VF && qt.length >= 3 && (!html || qt.split(" ").length >= 3) ? '<button type="button" class="bvf-entry" data-a="aifind">' + (VF.icon || "") + "<span>Find verses about \u201c" + esc(qt) + "\u201d with AI</span></button>" : "";
-    if (!html) html = ai + '<div class="bn-empty">No book matches \u201c' + esc(bs.value) + '\u201d.<button type="button" class="fx-btn small" data-a="vs">' + IC.search + "Search verse text instead</button></div>";
-    else html = PGr + html + ai;
+    // 9.5: "Find prophecies about ..." (bibley-prophecy.js) when the text mentions prophecy, the Messiah or the end times
+    const PF = window.BibleyProphecy, pfOn = PF && qt.length >= 3 && (PF.wants(qt) || /\b(messiah|fulfil)/i.test(qt));
+    const pfRow = pfOn ? '<button type="button" class="bpf-entry" data-a="pfind">' + (PF.icon || "") + "<span>Find prophecies about \u201c" + esc(qt) + "\u201d</span></button>" : "";
+    if (!html) html = ai + pfRow + '<div class="bn-empty">No book matches \u201c' + esc(bs.value) + '\u201d.<button type="button" class="fx-btn small" data-a="vs">' + IC.search + "Search verse text instead</button></div>";
+    else html = PGr + html + ai + pfRow;
     list.innerHTML = html;
     const pgb = list.querySelector('[data-a="bpg"]'); if (pgb) pgb.onclick = () => { try { C.closeDrawer(); } catch {} setTimeout(() => window.BibleyProgress.open(), 120); };
     const afb = list.querySelector('[data-a="aifind"]'); if (afb) afb.onclick = () => VF.open(qt, { from: "books" });
+    const pfb = list.querySelector('[data-a="pfind"]'); if (pfb) pfb.onclick = () => PF.open(qt);
     list.querySelectorAll("[data-b]").forEach(b => b.onclick = () => showChapters(+b.dataset.b));
     const vsb = list.querySelector('[data-a="vs"]'); if (vsb) vsb.onclick = () => { const t = bs.value; openSearch(); if (ss) { ss.value = t; ss.dispatchEvent(new Event("input", { bubbles: true })); } };
   }

@@ -92,6 +92,7 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-progress.css" />
 <link rel="stylesheet" href="bibley-memverse.css" />
 <link rel="stylesheet" href="bibley-versefind.css" />
+<link rel="stylesheet" href="bibley-prophecy.css" />
 <link rel="stylesheet" href="bibley-studytools.css" />
 <link rel="stylesheet" href="bibley-writings.css" />
 <link rel="stylesheet" href="bibley-writehelp.css" />
@@ -1913,6 +1914,11 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
       const ai=document.createElement("button"); ai.type="button"; ai.className="bvf-entry"; ai.innerHTML=(window.BibleyVerseFind.icon||"")+"<span>Find verses about \u201c"+escapeHtml(ft)+"\u201d with AI</span>";
       ai.addEventListener("click", ()=> window.BibleyVerseFind.open(ft, { from:"books" })); bookList.appendChild(ai);
     }
+    // 9.5: "Find prophecies about ..." (bibley-prophecy.js) when the text mentions prophecy, the Messiah or the end times
+    if(window.BibleyProphecy && ft.length>=3 && (window.BibleyProphecy.wants(ft) || /\b(messiah|fulfil)/i.test(ft))){
+      const pf=document.createElement("button"); pf.type="button"; pf.className="bpf-entry"; pf.innerHTML=(window.BibleyProphecy.icon||"")+"<span>Find prophecies about \u201c"+escapeHtml(ft)+"\u201d</span>";
+      pf.addEventListener("click", ()=> window.BibleyProphecy.open(ft)); bookList.appendChild(pf);
+    }
   }
   bookSearch.addEventListener("input", e=> renderBookList(e.target.value));
   function renderChapterGrid(){
@@ -2645,7 +2651,9 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       return;
     }
     addMsg("user", q, null); aiChatInput.value="";
-    runChatQuestion(q);
+    // 9.5: a question about prophecy also gets an "Open Prophecy Finder" button under the answer (bibley-prophecy.js)
+    const pfOffer=()=>{ if(!window.BibleyProphecy || !window.BibleyProphecy.wants(q)) return; const d=addMsg("ai", '<button type="button" class="ai-action-btn bpf-chat">'+(window.BibleyProphecy.icon||"")+'Open Prophecy Finder</button>', null, false); const b=d.querySelector(".bpf-chat"); if(b) b.addEventListener("click", ()=> window.BibleyProphecy.open(q.replace(/^\s*(?:please\s+)?(?:find|show|list|search|tell me)\s+(?:me\s+)?(?:the\s+|all\s+(?:the\s+)?)?/i,"").slice(0,120))); };
+    Promise.resolve(runChatQuestion(q)).then(pfOffer, pfOffer);
   });
   // 5.4: one place that asks the AI for a chat answer, so a failed answer gets a Try again button
   // that re-asks the same question (without adding it to the chat twice).
@@ -2870,6 +2878,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
 <script src="bibley-mdedit.js" defer></script>
 <script src="bibley-vsearch.js" defer></script>
 <script src="bibley-versefind.js" defer></script>
+<script src="bibley-prophecy.js" defer></script>
 <script src="bibley-share.js" defer></script>
 <script src="bibley-writings.js" defer></script>
 <script src="bibley-writehelp.js" defer></script>
