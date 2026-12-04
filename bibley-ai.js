@@ -34,7 +34,7 @@
 (function () {
   "use strict";
   var KEY = "pk_wLLzLQrHReXH2Gqc";
-  var PROXY = "https://bibley-ai.sites.tab.bot/";
+  var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var LS_PAUSE = "bibley_ai_pause_v1", LS_LAST = "bibley_ai_last_v1", SS_KEYPAUSE = "bibley_ai_keypause";
   var lastKeylessAt = 0;
 
