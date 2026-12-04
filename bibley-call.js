@@ -13,7 +13,7 @@
      cut in. Live captions show both sides. Nothing is stored. ASCII only in this file. */
 (function () {
   "use strict";
-  var PROXY = "https://bibley-ai.sites.tab.bot/";
+  var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var SILENCE_MS = 1200, MIN_SPEECH_MS = 250, MAX_TURN_MS = 25000, IDLE_RESTART_MS = 15000;
   var SYSTEM = "You are Bibley, a warm and friendly Bible study companion talking with someone on a live voice call. " +
     "Talk like a friendly person on the phone, not like a text: use contractions, short sentences and a warm, casual tone, and now and then a natural yeah, hmm or so. " +
