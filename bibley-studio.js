@@ -428,9 +428,15 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "9.9.1";
+  const APP_VERSION = "9.9.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "9.9.2", date: "December 2026", items: [
+      ["Bibley 3.0 talks with you", "The Study Assistant now remembers what you said earlier and understands follow-ups: ask \u201cwho was Ruth?\u201d, then \u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cwhat does it mean?\u201d, \u201cexplain it simpler\u201d, \u201cthe Greek?\u201d or just \u201ctell me more\u201d."],
+      ["Friendlier answers", "Replies read like a friend talking, not a printout, and often end with a suggestion you can tap. Say \u201cyes\u201d to take it. If a name could mean more than one thing (\u201cJohn\u201d), Bibley asks which you mean."],
+      ["Gets people right", "Questions about people in the Bible (who someone was, who they married, their parents, brothers and sisters) are answered from notes checked against the King James text, with the verse. Conversations work in Lite mode too, and + New chat starts fresh."],
+      ["Knows 3,000 Bible people", "Bibley 3.0 now knows about 3,000 people in the Bible: their families (in-laws and grandchildren too), where they're first and last mentioned, and whether the Bible records their death. Ask “who was Ruth’s mother-in-law?”, “did Naomi die?” or “how many sons did Jacob have?”. If a name belongs to several people (Mary, Judas, Saul), Bibley uses your conversation or asks which one."]
+    ] },
     { v: "9.9.1", date: "December 2026", items: [
       ["Advent: Road to Christmas", "A 27-day reading plan from the First Sunday of Advent to Christmas Day: the first promise, the prophets, John the Baptist, Mary, Joseph and the manger. Each Sunday has its theme: Hope, Peace, Joy and Love. Find it first in Reading plans. Starting late? It can jump you to today's reading."],
       ["Bibley Voice", "Read aloud now sounds like a real person. Bibley Voice is made right on your phone, so it needs no account and works offline after a one-time download (about 92 MB). Pick your reader (Grace, Michael, Emma, George, Bella or Caleb) and the speed in Settings > Audio."]
