@@ -1127,7 +1127,7 @@ api.state="off";check();
   function ttsSupported(){ return "speechSynthesis" in window; }
   function ttsStop(){
     if(ttsSupported()) window.speechSynthesis.cancel();
-    if(window.BibleyVoice) window.BibleyVoice.stop();   // 10.0 Bibley Voice
+    if(window.BibleyVoice) window.BibleyVoice.stop();   // 9.9.1 Bibley Voice
     ttsState.playing=false; ttsState.paneKey=null; ttsState.utterances=[]; ttsState.idx=0; ttsState.run=null;
     if(window.BibleyVoice) window.BibleyVoice.hidePill();
     document.querySelectorAll(".tts-btn").forEach(b=> b.classList.remove("active"));
@@ -1149,7 +1149,7 @@ api.state="off";check();
     if(!verses.length) return;
     ttsState.paneKey=paneKey; ttsState.idx=0; ttsState.playing=true;
     document.querySelector(`.tts-btn[data-pane="${paneKey}"]`).classList.add("active");
-    // 10.0 Bibley Voice: a natural voice made on the phone; falls back to the device voice from the verse it stopped at
+    // 9.9.1 Bibley Voice: a natural voice made on the phone; falls back to the device voice from the verse it stopped at
     if(BV && BV.useNatural()){
       const run=ttsState.run={};
       if(BV.state().state!=="ready") BV.showPill(BV.state().cached?"Getting Bibley Voice ready\u2026":"Downloading Bibley Voice 0%", ()=>{ if(ttsState.run!==run) return; BV.stop(); BV.hidePill(); ttsDevice(paneKey, verses, 0); });

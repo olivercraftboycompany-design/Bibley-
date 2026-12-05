@@ -1,4 +1,4 @@
-/* bibley-voice-worker.js - Bibley 10.0 (2026-12-05): Bibley Voice, a natural human-sounding read-aloud voice.
+/* bibley-voice-worker.js - Bibley 9.9.1 (2026-12-05): Bibley Voice, a natural human-sounding read-aloud voice.
    Kokoro-82M v1.0 (Apache-2.0, hexgrad) through kokoro-js 1.2.1 (Apache-2.0, vendored as kokoro.web.js), int8 ONNX on
    WebAssembly (~92 MB, downloaded once from Hugging Face and kept in the browser's "transformers-cache").
    Runs here, off the main thread, so reading never freezes the app. One job at a time, in order. */

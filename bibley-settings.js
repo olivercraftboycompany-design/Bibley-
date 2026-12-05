@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.0";
+  const APP_VER = "1.9", WEB_VER = "9.9.1";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -692,7 +692,7 @@
   PAGES.audio = { title: "Audio", render(el) {
     const s = S(), BV = window.BibleyVoice;
     let html = "";
-    // 10.0 Bibley Voice: natural voice made on the phone, or the device's own text-to-speech
+    // 9.9.1 Bibley Voice: natural voice made on the phone, or the device's own text-to-speech
     if (BV && BV.supported()) {
       const p = BV.prefs(), vs = BV.state();
       const status = vs.state === "ready" || vs.cached ? "Downloaded. Works offline." : vs.state === "downloading" ? "Downloading " + (vs.pct || 0) + "%" : vs.state === "loading" ? "Getting ready…" : vs.state === "error" ? "Couldn't load Bibley Voice. Reading uses your device voice." : "Not downloaded yet (about 92 MB, one time).";

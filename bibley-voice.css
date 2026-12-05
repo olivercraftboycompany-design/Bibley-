@@ -1,4 +1,4 @@
-/* bibley-voice.css - Bibley 10.0 Bibley Voice (download pill, voice list in Settings > Audio) */
+/* bibley-voice.css - Bibley 9.9.1 Bibley Voice (download pill, voice list in Settings > Audio) */
 .bv-pill{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:9000;
   display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 12px 9px 14px;border-radius:999px;background:var(--panel,#1d1b19);color:var(--text,#eee);
   border:1px solid var(--line,rgba(255,255,255,.12));box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:13.5px;transition:opacity .2s,transform .2s}

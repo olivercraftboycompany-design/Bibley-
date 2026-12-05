@@ -1,4 +1,4 @@
-/* bibley-voice.js - Bibley 10.0 (2026-12-05): Bibley Voice.
+/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice.
    A natural, human-sounding voice for "Read this chapter aloud", made on the phone (no account, no server):
    Kokoro-82M in bibley-voice-worker.js. The next verse is made while the current one plays, so reading flows.
    Settings > Audio > Voice: "Bibley Voice" (natural, ~92 MB one-time download) or "Device voice" (the phone's own

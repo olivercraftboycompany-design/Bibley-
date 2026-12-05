@@ -101,7 +101,7 @@
   /* ================= reading plans ================= */
   const range = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= BOOKS[b][2]; c++) out.push([b, c]); return out; };
   const split = (list, days) => Array.from({ length: days }, (_, d) => list.slice(Math.floor(d * list.length / days), Math.floor((d + 1) * list.length / days)));
-  // 10.0 Advent: Road to Christmas. 27 days from the First Sunday of Advent to Christmas Day (the 2026 season is
+  // 9.9.1 Advent: Road to Christmas. 27 days from the First Sunday of Advent to Christmas Day (the 2026 season is
   // exactly 27 days, Sun Nov 29 - Fri Dec 25). Each day: [title, label, [book, chapter, part?]...]; part=1 = only part of the chapter.
   const bix = n => BOOKS.findIndex(b => b[0] === n);
   const ADVENT = [
@@ -186,7 +186,7 @@
     else { const st = def.start && def.start > dayStr() ? def.start : dayStr(); save(K.PLAN, { id, started: st, done: {} }); toast(def.name + " started"); }
     updateDock(); refreshDoneButton();
   }
-  // 10.0: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
+  // 9.9.1: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
   // the days skipped are kept as "skip" (not counted as chapters read).
   function adventCatchUp() {
     const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
