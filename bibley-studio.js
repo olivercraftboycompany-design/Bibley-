@@ -428,9 +428,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "9.9.1";
+  const APP_VERSION = "10.0";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.0", date: "December 2026", items: [
+      ["Progress, Calendar and Journal", "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. The Journal keeps prayers and reflections with linked verses and syncs with your account. Add Journal or Calendar to the bottom bar in Settings > Home & navigation."],
+      ["Study deeper", "Name your highlight colours, read with your notes side by side (More > Split screen notes), look things up in the Bible dictionary, browse Hebrew and Greek words, learn the Hebrew and Greek alphabets, and explore the family tree from Adam to Jesus. In the Notebook, insert verses from the KJV or the ASV."],
+      ["Fasting, wallpapers and more", "Track a fast with a timer, history and prayer focus. Make a phone wallpaper from any verse, sized for your screen with room for the clock. Your Recap now shows top verses, themes and time, with calm hymn music to play. Read aloud shows its controls on the lock screen where your browser allows."]
+    ] },
     { v: "9.9.1", date: "December 2026", items: [
       ["Advent: Road to Christmas", "A 27-day reading plan from the First Sunday of Advent to Christmas Day: the first promise, the prophets, John the Baptist, Mary, Joseph and the manger. Each Sunday has its theme: Hope, Peace, Joy and Love. Find it first in Reading plans. Starting late? It can jump you to today's reading."],
       ["Bibley Voice", "Read aloud now sounds like a real person. Bibley Voice is made right on your phone, so it needs no account and works offline after a one-time download (about 92 MB). Pick your reader (Grace, Michael, Emma, George, Bella or Caleb) and the speed in Settings > Audio."]

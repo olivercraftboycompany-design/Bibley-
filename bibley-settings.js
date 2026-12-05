@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "9.9.1";
+  const APP_VER = "1.9", WEB_VER = "10.0";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -78,7 +78,7 @@
 
   /* ---------- state ---------- */
   const DEF = { themeMode: "", accent: "gold", face: "", width: "normal", margin: "m", vnum: "sup", layout: "paragraph",
-    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "aa"], dockHidden: [], density: "comfortable", radius: "soft", motion: "on",
+    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "progress", "journal", "calendar", "aa"], dockHidden: ["journal", "calendar"], density: "comfortable", radius: "soft", motion: "on",
     today: ["votd", "widgets", "wisdom", "continue", "focus", "plan", "recap", "links", "memory"], todayHidden: [], tts: 0.95,
     mode: "", modeBackup: null, modeOpts: {}, night: { on: false, type: "time", start: "21:30", end: "06:30" }, widgetCardHidden: false };
   const S = () => { const s = Object.assign({}, DEF, load(K_SET, {})); s.night = Object.assign({}, DEF.night, s.night || {}); s.modeOpts = s.modeOpts || {}; return s; };
@@ -147,19 +147,23 @@
   if (mq && mq.addEventListener) mq.addEventListener("change", () => { syncSystemTheme(); });
 
   /* ---------- bottom bar ---------- */
-  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", aa: "Settings" };
+  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", journal: "Journal", calendar: "Calendar", aa: "Settings" };
+  // 10.0: Progress joins the bar; Journal and Calendar can be added from Settings > Home & navigation (they start hidden, once)
+  const NEW_HIDDEN_10 = ["journal", "calendar"];
   // a tab added in a later version (7.7: Writings) joins a saved order just before Settings; Scroll keeps its 6.0 spot
   const addMissingTab = (order, k) => { if (k === "scroll") order.splice(Math.min(1, order.length), 0, k); else if (k !== "aa" && order.includes("aa")) order.splice(order.indexOf("aa"), 0, k); else order.push(k); };
   function applyDock(s) {
     const dock = document.querySelector(".fx-dock"); if (!dock) return;
     const order = (s.dock || DEF.dock).filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!order.includes(k)) addMissingTab(order, k); });
+    if (!s.dock10) { const cur = load(K_SET, {}); cur.dock10 = 1; cur.dockHidden = (cur.dockHidden || DEF.dockHidden).filter(k => !NEW_HIDDEN_10.includes(k)).concat(NEW_HIDDEN_10); save(K_SET, cur); s = Object.assign({}, s, cur); }
     let hidden = s.dockHidden || [];
     if (s.mode === "kids" && modeOpts("kids").simple) hidden = hidden.concat(["plans"]);
     order.forEach(k => { const b = dock.querySelector('[data-a="' + k + '"]'); if (b) { dock.appendChild(b); b.hidden = k !== "aa" && hidden.includes(k); b.classList.toggle("bs-off", b.hidden); } });
   }
 
   /* ---------- Today cards ---------- */
-  const TODAY_NAMES = { votd: "Verse of the day", widgets: "Add widgets card", wisdom: "Daily dose of wisdom", continue: "Continue reading", focus: "Time with God", plan: "Streak & reading plan", recap: "Recap", links: "Shortcuts (My Bible, Plans, Settings)", memory: "Memory verses" };
+  const TODAY_BASE = { votd: "Verse of the day", widgets: "Add widgets card", wisdom: "Daily dose of wisdom", continue: "Continue reading", focus: "Time with God", plan: "Streak & reading plan", recap: "Recap", links: "Shortcuts (My Bible, Plans, Settings)", memory: "Memory verses" };
+  const TN = () => Object.assign({}, TODAY_BASE, window.BibleyTen ? window.BibleyTen.todayNames() : {});   // 10.0 cards register in bibley-ten.js
   function todayParts(body) {
     const m = {};
     const kids = [...body.children];
@@ -173,6 +177,7 @@
       else if (el.classList.contains("fx-today-links")) m.links = [el];
       else if (el.matches('[data-a="memlist"]')) m.memory = [el];
       else if (el.classList.contains("bs-wcard")) m.widgets = [el];
+      else if (el.dataset && el.dataset.tcard) m[el.dataset.tcard] = [el];   // 10.0
     });
     return m;
   }
@@ -182,7 +187,7 @@
     const s = S();
     if (!body.querySelector(".bs-wcard") && NAT && !s.widgetCardHidden && !(s.todayHidden || []).includes("widgets")) body.appendChild(widgetCard());
     const parts = todayParts(body);
-    const order = (s.today || DEF.today).slice(); Object.keys(TODAY_NAMES).forEach(k => { if (!order.includes(k)) order.push(k); });
+    const order = (s.today || DEF.today).slice(); Object.keys(TN()).forEach(k => { if (!order.includes(k)) order.push(k); });
     const hidden = s.todayHidden || [];
     const focusFirst = s.mode === "prayer";
     const ord = focusFirst ? ["focus"].concat(order.filter(k => k !== "focus")) : order;
@@ -607,7 +612,7 @@
   PAGES.layout = { title: "Home & navigation", render(el) {
     const s = S();
     const dock = s.dock.filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!dock.includes(k)) addMissingTab(dock, k); });
-    const today = s.today.filter(k => TODAY_NAMES[k]); Object.keys(TODAY_NAMES).forEach(k => { if (!today.includes(k)) today.push(k); });
+    const TODAY_NAMES = TN(); const today = s.today.filter(k => TODAY_NAMES[k]); Object.keys(TODAY_NAMES).forEach(k => { if (!today.includes(k)) today.push(k); });
     if (!NAT) today.splice(0, today.length, ...today.filter(k => k !== "widgets"));
     el.innerHTML = '<div class="bs-dockpv" data-anchor="dock">' + dock.filter(k => k === "aa" || !s.dockHidden.includes(k)).map(k => "<span>" + esc(DOCK_NAMES[k]) + "</span>").join("") + "</div>" +
       group("Bottom bar", orderList("dock", DOCK_NAMES, dock, s.dockHidden, "aa")) +
@@ -627,7 +632,7 @@
         const patch = { [field]: h }; if (kind === "today" && key === "widgets" && on) patch.widgetCardHidden = false;
         setS(patch); rerender();
       },
-      act: a => { if (a === "resetlayout") { setS({ dock: DEF.dock, dockHidden: [], today: DEF.today, todayHidden: [], labels: true, widgetCardHidden: false }); rerender(); toast("Layout reset"); } }
+      act: a => { if (a === "resetlayout") { setS({ dock: DEF.dock, dockHidden: DEF.dockHidden.slice(), today: DEF.today, todayHidden: [], labels: true, widgetCardHidden: false }); rerender(); toast("Layout reset"); } }
     });
   } };
   // the Settings home row "Home & navigation" opens the layout page
