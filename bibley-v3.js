@@ -501,6 +501,8 @@
         try { if (window.caches) { var c = await caches.open(DATA_CACHE); await c.delete(base() + "b3-people.json"); } } catch (e) {}
         d = await getJSON("b3-people.json");
       }
+      var yieldNow = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+      await yieldNow();   // parse, index and the answer run as separate short tasks (no long task on the first people question)
       var byId = {}, names = {}, core = {};
       var add = function (k, id, isCore) { k = String(k || "").toLowerCase().trim(); if (!k) return; (names[k] = names[k] || []).indexOf(id) < 0 && names[k].push(id); if (isCore) core[k] = 1; };
       d.people.forEach(function (p) {
@@ -511,8 +513,10 @@
         if (p.t && p.t !== p.n && !/[()]/.test(p.t) && !/ the (son|daughter|wife|husband|father|mother) of /.test(p.t)) add(p.t, p.id, isCore);
         p.aka.concat(p.kjv).forEach(function (a) { add(a, p.id, isCore); });
       });
+      await yieldNow();
       var keys = Object.keys(names).sort(function (a, b) { return b.length - a.length; });
       PEO = { byId: byId, names: names, core: core, keys: keys, amb: d.amb || {}, bp: d.bookperson || {}, list: d.people, src: d.src, sha: d.sha };
+      await yieldNow();
       return PEO;
     })();
     PEO_P.catch(function () { PEO_P = null; });
