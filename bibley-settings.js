@@ -226,6 +226,7 @@
   }
   function pushPlanToWidgets() {
     if (!NAT || !NAT.setWidgetData) return;
+    if (window.BibleyWidgetData && window.BibleyWidgetData.send(true)) return;   // 10.0: full payload incl. season, journal, fast, memory verses
     try { const pl = FX.plan(); let st = 0; try { st = FX._test.streak().n || 0; } catch {}
       const pos = load("bible_last_pos_v1", null);
       NAT.setWidgetData(JSON.stringify({ cont: pos && C.BOOKS[pos.bookIdx] ? ui.refOf(pos.bookIdx, pos.chapter) : "", streak: st, plan: pl ? pl.name : "", planDay: pl ? pl.day : 0, planTotal: pl ? pl.total : 0, planPct: pl ? pl.pct : 0 }));
