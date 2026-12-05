@@ -907,6 +907,7 @@
     backup: { exportFile: () => exportBackup(), importText: t => importBackup(t), keys: () => BACKUP_KEYS.slice() },
     plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
     readingSheet: () => readingSheet(),
+    votd: version => getVotd(version || C.panes.a.version),   // 10.0: verse wallpaper (bibley-wallpaper.js)
     // 9.6: used by bibley-planmaker.js (Make your own plan)
     advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
     plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },

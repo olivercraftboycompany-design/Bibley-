@@ -208,6 +208,19 @@
     modern: { name: "Modern", css: (px) => "700 " + px + "px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", load: null }
   };
   const SIZES = { wall: { name: "Wallpaper", w: 1080, h: 1920 }, square: { name: "Square", w: 1080, h: 1080 } };
+  // 10.0: lock-screen and home-screen wallpapers sized for this phone's screen (physical pixels), with clock-safe zones
+  function phoneSize() {
+    const dpr = Math.min(4, window.devicePixelRatio || 1), sw = (screen && screen.width) || innerWidth, sh = (screen && screen.height) || innerHeight;
+    let w = Math.round(Math.min(sw, sh) * dpr), hh = Math.round(Math.max(sw, sh) * dpr);
+    // a computer or tablet: use a common phone size (20:9, 1080 x 2400)
+    if (hh / w < 1.6 || w < 640 || Math.min(sw, sh) > 600) { w = 1080; hh = 2400; }
+    const k = Math.min(1, 3200 / hh); return { w: Math.round(w * k), h: Math.round(hh * k) };
+  }
+  SIZES.lock = { name: "Lock screen", get w() { return phoneSize().w; }, get h() { return phoneSize().h; }, phone: true };
+  SIZES.home = { name: "Home screen", get w() { return phoneSize().w; }, get h() { return phoneSize().h; }, phone: true };
+  // the text area as fractions of the height: lock keeps the clock (top) and shortcuts (bottom) clear; home keeps the status bar
+  // and the app grid / dock clear by sitting in the upper middle
+  const ZONES = { wall: [.30, .76], square: [.14, .74], lock: [.36, .80], home: [.10, .46] };
   const IMG_DEF = { bg: "midnight", font: "classic", align: "center", size: 100, format: "wall", mark: true, shadow: true, text: "auto" };
   const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; if (!/^(auto|light|dark)$/.test(p.text)) p.text = "auto"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
 
@@ -223,20 +236,23 @@
   // Renders verse d = {text, ref, version} onto canvas with options o. Returns the canvas.
   async function renderImage(canvas, d, o) {
     o = Object.assign({}, imgPrefs(), o || {});
-    const S = SIZES[o.format], W = S.w, H = S.h, font = FONTS[o.font];
+    const S = SIZES[o.format], font = FONTS[o.font];
+    // 10.0: draw on a 1080-wide layout and scale to the real size (phone wallpapers can be 1440 x 3200)
+    const scale = (o.scale || 1) * S.w / 1080, W = 1080, H = S.h * 1080 / S.w;
     // 8.1: Text colour Auto (the background's own) / Light / Dark; the readability panel follows the text colour
     const bg0 = BGS[o.bg], tc = o.text === "light" || o.text === "dark" ? o.text : "auto";
     const bg = tc === "auto" ? bg0 : Object.assign({}, bg0, tc === "dark" ? { light: true, ink: "#1f1a14", accent: "#7a5418" } : { light: false, ink: "#fffaf2", accent: "#f3d8a0" });
     if (tc !== "auto" && !!bg0.light !== !!bg.light) bg.scrim = Math.max(bg0.scrim != null ? bg0.scrim : .5, .55);
-    canvas.width = W; canvas.height = H;
+    canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
     await fontsReady(o.font);
     const ctx = canvas.getContext("2d");
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.save(); bg0.draw(ctx, W, H); ctx.restore(); ctx.globalAlpha = 1;
     // text box: on a wallpaper keep clear of the lock-screen clock (top) and the home bar (bottom)
-    const padX = 110, top = o.format === "wall" ? H * .30 : H * .14, bottom = o.format === "wall" ? H * .76 : H * .74;
+    const Z = ZONES[o.format] || ZONES.wall, padX = 110, top = H * Z[0], bottom = H * Z[1];
     const maxW = W - padX * 2;
     const text = LQ + String(d.text || "").trim().replace(/^["\u201C]+|["\u201D]+$/g, "") + RQ;
-    const maxPx = Math.round((o.format === "wall" ? 84 : 70) * o.size / 100), minPx = 26;
+    const maxPx = Math.round((o.format === "square" ? 70 : o.format === "home" ? 74 : 84) * o.size / 100), minPx = 26;
     let px = maxPx, lines = [], lh = 0;
     for (; px >= minPx; px -= 2) { ctx.font = font.css(px); lines = wrapLines(ctx, text, maxW); lh = px * 1.38; if (lines.length * lh <= bottom - top) break; }
     const blockH = lines.length * lh;
@@ -261,25 +277,34 @@
     ctx.font = "600 " + Math.round(Math.max(40, px * .62)) + "px Fraunces, Georgia, serif";
     ctx.fillText(String(d.ref || ""), x, refY + 12);
     if (d.version) { ctx.globalAlpha = .82; ctx.fillStyle = bg.ink; ctx.font = "400 " + Math.round(Math.max(28, px * .4)) + "px 'Source Serif 4', Georgia, serif"; ctx.fillText(vname(d.version), x, refY + 12 + Math.max(50, px * .62)); ctx.globalAlpha = 1; }
-    if (o.mark && !bg.classic) { ctx.shadowBlur = 0; ctx.globalAlpha = .6; ctx.fillStyle = bg.accent; ctx.textAlign = "center"; ctx.font = "600 28px Fraunces, Georgia, serif"; ctx.fillText("B I B L E Y", W / 2, H - (o.format === "wall" ? 150 : 70)); ctx.globalAlpha = 1; }
+    if (o.mark && !bg.classic) { ctx.shadowBlur = 0; ctx.globalAlpha = .6; ctx.fillStyle = bg.accent; ctx.textAlign = "center"; ctx.font = "600 28px Fraunces, Georgia, serif"; ctx.fillText("B I B L E Y", W / 2, o.format === "home" ? H * .52 : H - (o.format === "square" ? 70 : o.format === "lock" ? H * .14 : 150)); ctx.globalAlpha = 1; }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    // 10.0: preview only, the areas the phone covers (clock, status bar, app icons and dock), never in the saved picture
+    if (o.zones && SIZES[o.format].phone) {
+      ctx.save(); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3; ctx.setLineDash([14, 12]);
+      const box = (y, hh, label) => { ctx.fillRect(0, y, W, hh); ctx.strokeRect(24, y + 12, W - 48, hh - 24); ctx.setLineDash([]); ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "500 34px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(label, W / 2, y + hh / 2 + 12); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.setLineDash([14, 12]); };
+      if (o.format === "lock") { box(H * .06, H * .24, "Clock"); box(H * .86, H * .12, "Shortcuts"); }
+      else { box(0, H * .07, "Status bar"); box(H * .54, H * .30, "App icons"); box(H * .86, H * .14, "Dock"); }
+      ctx.restore();
+    }
     return canvas;
   }
-  const fileName = (d, o) => (String(d.ref || "verse").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "verse") + "-" + (o.format === "wall" ? "wallpaper" : "square") + ".png";
+  const fileName = (d, o) => (String(d.ref || "verse").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "verse") + "-" + ({ wall: "wallpaper", lock: "lock-screen", home: "home-screen" }[o.format] || "square") + ".png";
   const toBlob = cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("no-blob")), "image/png"));
   async function downloadBlob(b, name) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
 
-  function imageMaker(d) {
+  function imageMaker(d, init) {
     if (!d || !d.text) { toast("Pick a verse first"); return; }
-    let o = imgPrefs();
+    let o = Object.assign(imgPrefs(), init || {});   // 10.0: init.format opens on Lock screen / Home screen
     openSheet("image", "Make a verse image", body => {
       const seg = (k, opts) => '<div class="fx-seg st-seg" data-k="' + k + '">' + opts.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (String(o[k]) === String(v) ? "on" : "") + '">' + l + "</button>").join("") + "</div>";
       const el = h('<div class="st-maker">' +
         '<div class="st-preview" data-format="' + o.format + '"><canvas aria-label="Verse image preview"></canvas></div>' +
-        '<div class="fx-set"><label class="h">Size</label>' + seg("format", [["wall", "Wallpaper 9:16"], ["square", "Square 1:1"]]) + "</div>" +
+        '<div class="fx-set"><label class="h">Size</label>' + seg("format", [["lock", "Lock screen"], ["home", "Home screen"], ["wall", "9:16"], ["square", "Square"]]) + "</div>" +
+        '<label class="st-check st-zones"' + (SIZES[o.format].phone ? "" : " hidden") + '><input type="checkbox" data-z="1" checked> Show where the clock and icons go</label>' +
         '<div class="fx-set"><label class="h">Background</label><div class="st-bgs" role="group" aria-label="Background">' + Object.keys(BGS).map(k => '<button type="button" class="st-bg ' + (k === o.bg ? "on" : "") + '" data-bg="' + k + '" aria-label="' + BGS[k].name + '" title="' + BGS[k].name + '"><canvas width="90" height="120"></canvas>' + (BGS[k].isNew ? '<i class="st-new">NEW</i>' : "") + "<span>" + BGS[k].name + "</span></button>").join("") + "</div></div>" +
         '<div class="fx-set"><label class="h">Font</label>' + seg("font", Object.keys(FONTS).map(k => [k, FONTS[k].name])) + "</div>" +
         '<div class="fx-set"><label class="h">Align</label>' + seg("align", [["left", "Left"], ["center", "Center"], ["right", "Right"]]) + "</div>" +
@@ -287,32 +312,42 @@
         '<div class="fx-set"><label class="h"><span>Text size</span><span class="st-sz">' + o.size + '%</span></label><input class="fx-range" type="range" min="70" max="140" step="5" value="' + o.size + '" aria-label="Text size"></div>' +
         '<label class="st-check"><input type="checkbox" data-o="mark" ' + (o.mark ? "checked" : "") + '> Show the Bibley mark</label>' +
         '<label class="st-check"><input type="checkbox" data-o="shadow" ' + (o.shadow !== false ? "checked" : "") + '> Text shadow</label>' +
+        '<p class="st-wphow" ' + (SIZES[o.format].phone ? "" : "hidden ") + 'style="margin:4px 2px 10px"><button type="button" data-a="how" style="border:0;background:none;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;padding:0">How to set it as your wallpaper</button></p>' +
         '<div class="fx-row st-actions"><button class="fx-btn primary" data-a="share" type="button" style="flex:1">' + ICON.share + " Share</button>" +
         '<button class="fx-btn" data-a="dl" type="button" style="flex:1">' + ICON.download + " Download</button></div></div>");
       body.append(el);
       const cv = el.querySelector(".st-preview canvas"), pv = el.querySelector(".st-preview");
       // thumbnails
-      el.querySelectorAll(".st-bg canvas").forEach(t => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); });
-      let busy = null, again = false;
-      const redraw = async () => { if (busy) { again = true; return busy; } busy = renderImage(cv, d, o).catch(e => console.warn(e)); await busy; busy = null; if (again) { again = false; redraw(); } };
+      el.querySelectorAll(".st-bg canvas").forEach((t, n) => setTimeout(() => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); }, 40 + n * 12));   // 10.0: one thumbnail per task, so opening Image Maker never blocks
+      let busy = null, again = false, zones = true;
+      // 10.0: the preview draws at half size (fast); Share / Download draw the full-size picture without the zone guides
+      const redraw = async () => { if (busy) { again = true; return busy; } busy = renderImage(cv, d, Object.assign({}, o, { scale: .5, zones })).catch(e => console.warn(e)); await busy; busy = null; if (again) { again = false; redraw(); } };
+      const full = async () => { const c = document.createElement("canvas"); await renderImage(c, d, Object.assign({}, o, { scale: 1, zones: false })); return c; };
+      const zi = el.querySelector("[data-z]"); zi.onchange = () => { zones = zi.checked; redraw(); };
       const persist = () => save(K_IMG, o);
       let made = false; const madeOne = () => { if (made) return; made = true; try { document.dispatchEvent(new CustomEvent("bibley:image-made", { detail: { ref: d.ref } })); } catch (e) {} };   // 8.6: counted in the Recap
       el.querySelectorAll(".st-seg").forEach(s => s.querySelectorAll("button").forEach(b => b.onclick = () => {
         o[s.dataset.k] = b.dataset.v; s.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-        if (s.dataset.k === "format") pv.dataset.format = o.format; persist(); redraw();
+        if (s.dataset.k === "format") { pv.dataset.format = o.format; el.querySelector(".st-zones").hidden = !SIZES[o.format].phone; } persist(); redraw();
       }));
       el.querySelectorAll(".st-bg").forEach(b => b.onclick = () => { o.bg = b.dataset.bg; el.querySelectorAll(".st-bg").forEach(x => x.classList.toggle("on", x === b)); persist(); redraw(); });
       const r = el.querySelector(".fx-range"); r.oninput = () => { o.size = +r.value; el.querySelector(".st-sz").textContent = r.value + "%"; persist(); redraw(); };
       el.querySelectorAll(".st-check input[data-o]").forEach(i => i.onchange = e => { o[i.dataset.o] = e.target.checked; persist(); redraw(); });
-      el.querySelector('[data-a="dl"]').onclick = async () => { await redraw(); const b = await toBlob(cv); api._lastBlob = b; madeOne(); await downloadBlob(b, fileName(d, o)); toast("Image saved to Downloads"); };
+      el.querySelector('[data-a="dl"]').onclick = async () => { const b = await toBlob(await full()); api._lastBlob = b; madeOne(); await downloadBlob(b, fileName(d, o)); toast("Image saved to Downloads"); };
       el.querySelector('[data-a="share"]').onclick = async () => {
-        await redraw(); const b = await toBlob(cv); api._lastBlob = b; madeOne(); const name = fileName(d, o);
+        const b = await toBlob(await full()); api._lastBlob = b; madeOne(); const name = fileName(d, o);
         const file = new File([b], name, { type: "image/png" });
         if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file], title: d.ref, text: d.ref + (d.version ? " (" + vname(d.version) + ")" : "") }); }
           catch (e) { if (e && e.name !== "AbortError") { await downloadBlob(b, name); toast("Sharing isn't available, so it was downloaded"); } }
         } else { await downloadBlob(b, name); toast("Sharing isn't available here, so it was downloaded"); }
       };
+      el.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Verse wallpapers"); };
+      el.querySelectorAll(".st-seg[data-k=format] button").forEach(b => b.addEventListener("click", () => { el.querySelector(".st-wphow").hidden = !SIZES[o.format].phone; }));
+      // the Android app (a future build) can set the wallpaper directly; the website saves or shares the picture
+      const NATW = window.BibleyDeviceNative && typeof window.BibleyDeviceNative.setWallpaper === "function" ? window.BibleyDeviceNative : null;
+      if (NATW) { const sb = h('<button class="fx-btn" data-a="setwp" type="button" style="flex:1">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
+        sb.onclick = async () => { const c = await full(); madeOne(); let r = ""; try { r = NATW.setWallpaper(c.toDataURL("image/png"), o.format === "home" ? "home" : o.format === "lock" ? "lock" : "both"); } catch (e) { r = "error"; } toast(r === "ok" ? "Wallpaper set" : "Couldn't set it here; use Download instead"); }; }
       redraw();
     });
   }
