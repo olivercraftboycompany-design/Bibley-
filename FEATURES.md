@@ -171,3 +171,7 @@ Bible dictionary, full interlinear/morphology, book intros/profiles, multi-langu
   - **Bible text never sits on glass**: the chapter is on a near-solid "paper" card (93% of the theme background; 100% with Reduce transparency). Measured contrast of the reader text: Dark 12.2:1, Light 15.2:1, Sepia 10.9:1, True black 15.8:1; top bar title on glass 8.7–11.6:1.
   - **Fallbacks & accessibility**: no WebGL (or a lost context) → the same scene as a CSS image and CSS frosted bars. Reduce transparency turns on by itself with the device's prefers-reduced-transparency or Accessibility mode's high contrast; prefers-reduced-motion / Animations off stop the scene fade and the squish. Simple (kids) mode, every theme and accent, Focus/Night modes, Compare and DeX/wide layouts keep working.
   - Files: new `bibley-glass.js`, `bibley-glass.css`; `index.html` (loads them), `bibley-settings.js` (the Glass switches + search entries), `sw.js` (precache, bibley-v66). Tests: /workspace/work/bib-98-test/ui.py (36 checks, headless Chromium 390x844 + 1280x800, SwiftShader WebGL and WebGL disabled), screenshots in the same folder.
+
+## 9.9 — Liquid glass look removed (2026-12-05)
+
+- Oliver asked for the 9.8 glass UI to be taken out. `bibley-glass.js` and `bibley-glass.css` are deleted; `index.html` and `bibley-settings.js` are back to their 9.7 versions (no Glass switches in Settings > Appearance). Saved `glass` / `glassSolid` values in `bibley_settings_v2` are ignored. sw cache bibley-v67.

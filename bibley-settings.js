@@ -380,7 +380,7 @@
     ["Font", "font family typeface serif sans", "appearance", "font"], ["Text size", "font size bigger smaller large", "appearance", "size"],
     ["Line spacing", "line height spacing", "appearance", "lh"], ["Text width", "width column measure", "appearance", "width"], ["Margins", "margin padding edges", "appearance", "margin"],
     ["Card density", "compact comfortable density", "appearance", "density"], ["Corner roundness", "corners round radius square", "appearance", "radius"],
-    ["Animations", "motion animation reduce", "appearance", "motion"], ["Liquid glass", "liquid glass frosted glass blur transparent translucent backdrop sky background look ios", "appearance", "glass"], ["Reduce transparency", "reduce transparency solid opaque glass blur contrast legibility", "appearance", "glasssolid"], ["Reset appearance", "reset default", "appearance", "reset"],
+    ["Animations", "motion animation reduce", "appearance", "motion"], ["Reset appearance", "reset default", "appearance", "reset"],
     ["Verse numbers", "verse number style superscript inline hidden", "reading", "vnum"], ["Paragraph or verse per line", "layout paragraph lines", "reading", "layout"],
     ["Section headings", "sections headings titles chapter split", "reading", "sections"], ["Section context", "section context background notes headings", "reading", "sectionctx"],
     ["Bible version", "translation version kjv web esv", "reading", "version"], ["ESV key", "esv api key crossway", "reading", "esv"],
@@ -479,9 +479,6 @@
       field("Card density", seg("density", s.density, [["comfortable", "Comfortable"], ["compact", "Compact"]]), "density") +
       field("Corners", seg("radius", s.radius, [["square", "Square"], ["soft", "Soft"], ["round", "Round"]]), "radius") +
       field("Animations", seg("motion", s.motion, [["on", "On"], ["reduced", "Reduced"], ["off", "Off"]]), "motion") +
-      (window.BibleyGlass ? (() => { const g = window.BibleyGlass.prefs(), sys = window.BibleyGlass.systemSolid();   /* 9.8 Liquid glass look (bibley-glass.js) */
-        return group("Glass", swRow("lgOn", "Liquid glass", "Frosted glass bars and sheets over a soft sky backdrop. The Bible text always stays on a solid page", g.on, "glass", IC.sun) +
-          (g.on ? '<div class="bs-row bs-static" data-anchor="glasssolid"><span class="bs-ic">' + IC.eye + '</span><span class="bs-t">Reduce transparency<small>' + (sys ? "On because your device or Accessibility mode asks for less transparency" : "Make the glass nearly solid") + "</small></span>" + sw("lgSolid", g.solid || sys, sys) + "</div>" : ""), "glassgrp"); })() : "") +
       '<button type="button" class="fx-btn block bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset appearance</button>";
     el.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
       const t = b.dataset.theme;
@@ -494,12 +491,11 @@
     el.querySelectorAll("[data-face]").forEach(b => b.onclick = () => { const f = FACES.find(x => x[0] === b.dataset.face); setS({ face: f[0] }); FX.prefs.set("font", f[3]); rerender(); });
     const r = el.querySelector('[data-range="size"]'); r.oninput = () => { FX.prefs.set("size", +r.value); el.querySelector(".v-size").textContent = r.value + "px"; };
     wire(el, {
-      sw: (k, v) => { if (!window.BibleyGlass) return; if (k === "lgOn") { window.BibleyGlass.set({ on: v }); rerender(); } else if (k === "lgSolid") window.BibleyGlass.set({ solid: v }); },
       seg: (k, v) => { if (k === "lh") FX.prefs.set("lh", +v); else setS({ [k]: v }); },
       act: a => { if (a === "reset") { if (!confirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.")) return;
         if (S().mode) setMode("");
-        const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels", "glass", "glassSolid"].forEach(k => delete cur[k]); save(K_SET, cur);
-        de.style.removeProperty("--fx-verse-font"); if (window.BibleyGlass) window.BibleyGlass.apply();
+        const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels"].forEach(k => delete cur[k]); save(K_SET, cur);
+        de.style.removeProperty("--fx-verse-font");
         ["size", "font", "lh", "theme"].forEach(k => FX.prefs.set(k, FX.prefs.defaults[k]));
         applyAll(); rerender(); toast("Appearance reset"); } }
     });
