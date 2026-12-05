@@ -5,7 +5,7 @@
      - Old Hundredth (Genevan Psalter, Louis Bourgeois, 1551) - "Praise God, from whom all blessings flow"
      - New Britain (American folk tune, 1829) - "Amazing Grace"
      - Hymn to Joy (Ludwig van Beethoven, 1824) - "Joyful, Joyful, We Adore Thee"
-   Play / pause and next on the Recap sheet; the music stops when Recap closes. Nothing is stored. ASCII only. */
+   Play / pause and next on the Recap sheet (and on the lock screen, 10.0: bibley-media.js); the music stops when Recap closes. Nothing is stored. ASCII only. */
 (() => {
   "use strict";
   const T = window.BibleyTen;
@@ -70,7 +70,16 @@
     paint();
   }
   function next() { const was = playing; stop(false); idx = (idx + 1) % TRACKS.length; if (was) setTimeout(play, 320); else paint(); }
+  function prev() { const was = playing; stop(false); idx = (idx + TRACKS.length - 1) % TRACKS.length; if (was) setTimeout(play, 320); else paint(); }
+  // 10.0: lock-screen controls (bibley-media.js) follow the music
+  let lastSig = "";
+  function emit() {
+    const tr = TRACKS[idx], open = [...ui].some(el => el.isConnected && el.closest(".fx-sheet.open")), sig = playing + "|" + idx + "|" + open;
+    if (sig === lastSig) return; lastSig = sig;
+    try { document.dispatchEvent(new CustomEvent("bibley:hymn", { detail: { playing, open, title: tr.title, sub: tr.sub + " \u00b7 " + tr.composer, idx } })); } catch (e) {}
+  }
   function paint() {
+    emit();
     ui.forEach(el => { if (!el.isConnected) { ui.delete(el); return; } const tr = TRACKS[idx];
       el.querySelector(".bt-mu-t b").textContent = tr.title; el.querySelector(".bt-mu-t small").textContent = tr.sub;
       const p = el.querySelector('[data-a="pp"]'); p.innerHTML = playing ? T.IC.pause : T.IC.play; p.setAttribute("aria-label", playing ? "Pause music" : "Play music"); el.classList.toggle("on", playing); });
@@ -85,7 +94,9 @@
   }
   // stop when the Recap sheet closes (or its music bar leaves the page)
   setInterval(() => { if (!playing) return; const live = [...ui].some(el => el.isConnected && el.closest(".fx-sheet.open")); if (!live) stop(true); }, 800);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && playing) stop(false); });
+  // 10.0: the music keeps playing with the screen locked where the browser has lock-screen controls (Media Session);
+  // elsewhere it stops when Bibley goes to the background, as before
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && playing && !("mediaSession" in navigator)) stop(false); });
 
-  window.BibleyHymns = { TRACKS: TRACKS.map(t => ({ id: t.id, title: t.title, sub: t.sub, composer: t.composer, license: t.license })), mount, play, stop, next, isPlaying: () => playing, _test: { parse, freq } };
+  window.BibleyHymns = { TRACKS: TRACKS.map(t => ({ id: t.id, title: t.title, sub: t.sub, composer: t.composer, license: t.license })), mount, play, stop, next, prev, isPlaying: () => playing, _test: { parse, freq } };
 })();
