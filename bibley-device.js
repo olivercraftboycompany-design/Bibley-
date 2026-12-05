@@ -404,7 +404,8 @@
   /* ---------------- widgets: data + launch actions ---------------- */
   function lastPosLabel() { const p = load(K_POS, null); try { return p && C.BOOKS[p.bookIdx] ? FX.ui.refOf(p.bookIdx, p.chapter) : ""; } catch { return ""; } }
   function streakN() { try { return FX._test.streak().n || 0; } catch { return 0; } }
-  function pushWidgetData() { if (!NAT) return; try { NAT.setWidgetData(JSON.stringify({ cont: lastPosLabel(), streak: streakN() })); } catch {} }
+  // 10.0: one full payload for every widget (bibley-tenwidgets.js), so this no longer drops the plan Settings sent
+  function pushWidgetData() { if (!NAT) return; try { if (window.BibleyWidgetData && window.BibleyWidgetData.send(true)) return; NAT.setWidgetData(JSON.stringify({ cont: lastPosLabel(), streak: streakN() })); } catch {} }
   function pullAction() {
     if (!NAT) return;
     let a = ""; try { a = NAT.takeAction(); } catch {}

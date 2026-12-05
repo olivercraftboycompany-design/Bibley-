@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "9.9.2";
+  const APP_VER = "1.9", WEB_VER = "10.0";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -78,7 +78,7 @@
 
   /* ---------- state ---------- */
   const DEF = { themeMode: "", accent: "gold", face: "", width: "normal", margin: "m", vnum: "sup", layout: "paragraph",
-    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "aa"], dockHidden: [], density: "comfortable", radius: "soft", motion: "on",
+    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "progress", "journal", "calendar", "aa"], dockHidden: ["journal", "calendar"], density: "comfortable", radius: "soft", motion: "on",
     today: ["votd", "widgets", "wisdom", "continue", "focus", "plan", "recap", "links", "memory"], todayHidden: [], tts: 0.95,
     mode: "", modeBackup: null, modeOpts: {}, night: { on: false, type: "time", start: "21:30", end: "06:30" }, widgetCardHidden: false };
   const S = () => { const s = Object.assign({}, DEF, load(K_SET, {})); s.night = Object.assign({}, DEF.night, s.night || {}); s.modeOpts = s.modeOpts || {}; return s; };
@@ -147,19 +147,23 @@
   if (mq && mq.addEventListener) mq.addEventListener("change", () => { syncSystemTheme(); });
 
   /* ---------- bottom bar ---------- */
-  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", aa: "Settings" };
+  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", journal: "Journal", calendar: "Calendar", aa: "Settings" };
+  // 10.0: Progress joins the bar; Journal and Calendar can be added from Settings > Home & navigation (they start hidden, once)
+  const NEW_HIDDEN_10 = ["journal", "calendar"];
   // a tab added in a later version (7.7: Writings) joins a saved order just before Settings; Scroll keeps its 6.0 spot
   const addMissingTab = (order, k) => { if (k === "scroll") order.splice(Math.min(1, order.length), 0, k); else if (k !== "aa" && order.includes("aa")) order.splice(order.indexOf("aa"), 0, k); else order.push(k); };
   function applyDock(s) {
     const dock = document.querySelector(".fx-dock"); if (!dock) return;
     const order = (s.dock || DEF.dock).filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!order.includes(k)) addMissingTab(order, k); });
+    if (!s.dock10) { const cur = load(K_SET, {}); cur.dock10 = 1; cur.dockHidden = (cur.dockHidden || DEF.dockHidden).filter(k => !NEW_HIDDEN_10.includes(k)).concat(NEW_HIDDEN_10); save(K_SET, cur); s = Object.assign({}, s, cur); }
     let hidden = s.dockHidden || [];
     if (s.mode === "kids" && modeOpts("kids").simple) hidden = hidden.concat(["plans"]);
     order.forEach(k => { const b = dock.querySelector('[data-a="' + k + '"]'); if (b) { dock.appendChild(b); b.hidden = k !== "aa" && hidden.includes(k); b.classList.toggle("bs-off", b.hidden); } });
   }
 
   /* ---------- Today cards ---------- */
-  const TODAY_NAMES = { votd: "Verse of the day", widgets: "Add widgets card", wisdom: "Daily dose of wisdom", continue: "Continue reading", focus: "Time with God", plan: "Streak & reading plan", recap: "Recap", links: "Shortcuts (My Bible, Plans, Settings)", memory: "Memory verses" };
+  const TODAY_BASE = { votd: "Verse of the day", widgets: "Add widgets card", wisdom: "Daily dose of wisdom", continue: "Continue reading", focus: "Time with God", plan: "Streak & reading plan", recap: "Recap", links: "Shortcuts (My Bible, Plans, Settings)", memory: "Memory verses" };
+  const TN = () => Object.assign({}, TODAY_BASE, window.BibleyTen ? window.BibleyTen.todayNames() : {});   // 10.0 cards register in bibley-ten.js
   function todayParts(body) {
     const m = {};
     const kids = [...body.children];
@@ -173,6 +177,7 @@
       else if (el.classList.contains("fx-today-links")) m.links = [el];
       else if (el.matches('[data-a="memlist"]')) m.memory = [el];
       else if (el.classList.contains("bs-wcard")) m.widgets = [el];
+      else if (el.dataset && el.dataset.tcard) m[el.dataset.tcard] = [el];   // 10.0
     });
     return m;
   }
@@ -182,7 +187,7 @@
     const s = S();
     if (!body.querySelector(".bs-wcard") && NAT && !s.widgetCardHidden && !(s.todayHidden || []).includes("widgets")) body.appendChild(widgetCard());
     const parts = todayParts(body);
-    const order = (s.today || DEF.today).slice(); Object.keys(TODAY_NAMES).forEach(k => { if (!order.includes(k)) order.push(k); });
+    const order = (s.today || DEF.today).slice(); Object.keys(TN()).forEach(k => { if (!order.includes(k)) order.push(k); });
     const hidden = s.todayHidden || [];
     const focusFirst = s.mode === "prayer";
     const ord = focusFirst ? ["focus"].concat(order.filter(k => k !== "focus")) : order;
@@ -221,6 +226,7 @@
   }
   function pushPlanToWidgets() {
     if (!NAT || !NAT.setWidgetData) return;
+    if (window.BibleyWidgetData && window.BibleyWidgetData.send(true)) return;   // 10.0: full payload incl. season, journal, fast, memory verses
     try { const pl = FX.plan(); let st = 0; try { st = FX._test.streak().n || 0; } catch {}
       const pos = load("bible_last_pos_v1", null);
       NAT.setWidgetData(JSON.stringify({ cont: pos && C.BOOKS[pos.bookIdx] ? ui.refOf(pos.bookIdx, pos.chapter) : "", streak: st, plan: pl ? pl.name : "", planDay: pl ? pl.day : 0, planTotal: pl ? pl.total : 0, planPct: pl ? pl.pct : 0 }));
@@ -607,7 +613,7 @@
   PAGES.layout = { title: "Home & navigation", render(el) {
     const s = S();
     const dock = s.dock.filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!dock.includes(k)) addMissingTab(dock, k); });
-    const today = s.today.filter(k => TODAY_NAMES[k]); Object.keys(TODAY_NAMES).forEach(k => { if (!today.includes(k)) today.push(k); });
+    const TODAY_NAMES = TN(); const today = s.today.filter(k => TODAY_NAMES[k]); Object.keys(TODAY_NAMES).forEach(k => { if (!today.includes(k)) today.push(k); });
     if (!NAT) today.splice(0, today.length, ...today.filter(k => k !== "widgets"));
     el.innerHTML = '<div class="bs-dockpv" data-anchor="dock">' + dock.filter(k => k === "aa" || !s.dockHidden.includes(k)).map(k => "<span>" + esc(DOCK_NAMES[k]) + "</span>").join("") + "</div>" +
       group("Bottom bar", orderList("dock", DOCK_NAMES, dock, s.dockHidden, "aa")) +
@@ -627,7 +633,7 @@
         const patch = { [field]: h }; if (kind === "today" && key === "widgets" && on) patch.widgetCardHidden = false;
         setS(patch); rerender();
       },
-      act: a => { if (a === "resetlayout") { setS({ dock: DEF.dock, dockHidden: [], today: DEF.today, todayHidden: [], labels: true, widgetCardHidden: false }); rerender(); toast("Layout reset"); } }
+      act: a => { if (a === "resetlayout") { setS({ dock: DEF.dock, dockHidden: DEF.dockHidden.slice(), today: DEF.today, todayHidden: [], labels: true, widgetCardHidden: false }); rerender(); toast("Layout reset"); } }
     });
   } };
   // the Settings home row "Home & navigation" opens the layout page
@@ -893,7 +899,7 @@
   } };
 
   /* ---------- v7.1: Tips (searchable guide; replaces the long help text that sat at the bottom of pages) ---------- */
-  const TIP_CATS = [["all", "All"], ["nb", "Notebook"], ["ai", "AI & Models"], ["read", "Reading & Study"], ["lb", "Lost Books"], ["acct", "Accounts & Sync"], ["look", "Appearance & Offline"]];
+  const TIP_CATS = [["all", "All"], ["nb", "Notebook"], ["ai", "AI & Models"], ["read", "Reading & Study"], ["lb", "Lost Books"], ["acct", "Accounts & Sync"], ["look", "Appearance & Offline"], ["ten", "Journal, calendar & more"]];
   // [category, title, text, extra search words, settings page to open]
   const TIPS = [
     ["ai", "Bibley 4.0 or Bibley 3.0", "Bibley 4.0 is the smarter Bibley Agent: a bigger language model with fuller answers, about a 1 GB download, best on newer phones and computers. It only downloads when you pick it. Bibley 3.0 is lighter and runs on any phone. Both share the same look-ups. Pick either in the engine pill or Settings > AI Engine.", "bibley 4.0 smarter bigger model download 1 gb", "aiengine"],
@@ -910,7 +916,7 @@
     ["ai", "What Bibley remembers", "Bibley keeps a few short lines from your chats (like your name) to pick up where you left off. On a call, say \u201cforget that\u201d or \u201cforget everything\u201d. Edit it any time.", "memory remember forget call chat history", "memory"],
     ["nb", "Full-page Study Notebook", "Tap Notes in the bottom bar or Notebook on any verse. On a phone, switch notebooks with the pills under the header; on a computer use the sidebar.", "notebook notes open full page pills sidebar", ""],
     ["nb", "AI Grammar Fix", "In a note, tap Grammar to fix spelling, punctuation and grammar. Select text first to check just that part. Your voice, Markdown and quoted Bible verses are kept, and you review the changes before applying. Undo reverts them.", "grammar spelling punctuation ai fix correct proofread", ""],
-    ["nb", "Insert Verse", "Tap Verse and type a reference (John 3:16, Ps 23:1-3, Rom 8:28) or keywords to drop the real KJV text at your cursor.", "insert verse scripture reference kjv quote", ""],
+    ["nb", "Insert Verse", "Tap Verse and type a reference (John 3:16, Ps 23:1-3, Rom 8:28) or keywords to drop the real text at your cursor. Pick KJV or ASV above the results.", "insert verse scripture reference kjv asv american standard quote", ""],
     ["nb", "Verse preview", "Any reference in a note (like John 3:16) becomes a link: tap it to read the verse, copy it or jump to the chapter.", "verse preview popover link reference tap", ""],
     ["nb", "Write, Split and Preview", "Write to type, Preview to see formatting with tappable checklists. Split shows both side by side on wider screens.", "write split preview mode markdown", ""],
     ["nb", "Formatting & checklists", "Use the toolbar for headings, bold, italic, quotes, callout boxes, lists and checklists (- [ ]). Tick boxes in Preview.", "format toolbar heading bold italic quote callout list checklist", ""],
@@ -946,6 +952,22 @@
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
     ["look", "Offline Bibles", "Translations download the first time you open them and then work offline. On-device AI models work offline once downloaded too.", "offline download bible translations no internet", ""],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
+    ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
+    ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
+    ["ten", "The Progress tab", "Progress in the bottom bar shows your week, month, year or all time: time in Bibley, chapters and verses read, active days, streaks, books finished, a 12-month heatmap (tap a day for its recap) and how much of each kind of book you've read.", "progress stats statistics heatmap streak time chapters books genre testament", "layout"],
+    ["ten", "Name your highlight colours", "Tap a verse: the names under the colour dots are yours to change. Tap them (or More > Highlight colours) to rename the colours, like Promise or Prayer. In My Bible > Highlights tap a colour to see only those verses.", "highlight colours colors legend label name filter", ""],
+    ["ten", "Read with your notes beside you", "More > Split screen notes puts your notes for the chapter next to the reader on a wide screen or in landscape, and under it on a phone held upright (drag the bar to resize). It follows the chapter you're reading.", "split screen notes side by side landscape tablet", ""],
+    ["ten", "Journal", "More > Journal (or the card on Today) keeps prayers and reflections with a date and any verses you link. Tap verses and choose Journal to start an entry about them. Signed in, the journal syncs to your other devices; offline, it saves on the device and syncs later. If you edit the same entry on two devices, the newest edit wins.", "journal diary prayer reflection sync offline verses", ""],
+    ["ten", "Calendar and church seasons", "More > Calendar shows the church year (Advent, Christmas, Lent, Holy Week, Easter, Pentecost and the seasons between, with their colours), your reading plan's reading for each date and your own events. Tap a day for its season, feast and readings.", "calendar church year seasons advent lent easter pentecost feast plan events", ""],
+    ["ten", "Getting reminders on time", "Calendar reminders show as notifications when you allow them. A web app can't wake itself at an exact time, so reminders come while Bibley is open or running in the background; one missed while it was closed shows the next time you open Bibley. For the most reliable reminders, install Bibley to your home screen and keep notifications allowed.", "reminders notifications alarm calendar on time install", "device"],
+    ["ten", "Fasting", "More > Fasting starts a timer with a goal and what you're praying about. End it with a note and it joins your history. A card on Today shows a fast while it runs, and Bibley tells you when you reach your goal.", "fasting fast timer prayer goal history", ""],
+    ["ten", "Bible dictionary", "More > Bible dictionary has about 4,000 entries on the people, places and customs of the Bible. Type in Search and matching entries show above the verses. Every reference in an entry opens the verse.", "dictionary eastons people places words meaning", ""],
+    ["ten", "Hebrew & Greek", "More > Hebrew & Greek finds the original word behind an English one (love, shepherd), a Hebrew or Greek word, or a Strong's number like H7462. The Alphabet tab teaches the Hebrew and Greek letters with a quiz that brings each letter back just before you'd forget it.", "hebrew greek strongs lexicon original word alphabet letters quiz", ""],
+    ["ten", "Family tree", "More > Family tree goes from Adam to Jesus through Genesis, Ruth, Matthew 1 and Luke 3. Drag and pinch to explore, tap a person for their verses and dictionary entry.", "family tree genealogy adam jesus lineage", ""],
+    ["ten", "Verse wallpapers", "More > Verse wallpaper (or Wallpaper in Image Maker) makes a picture sized for your screen, with room left for the clock. Choose Lock screen or Home screen, then Save or Share. To use it: Android, open the picture in Photos or Gallery, tap the menu and Set as wallpaper; iPhone, open it in Photos, tap Share, then Use as Wallpaper. A web app can't set the wallpaper itself.", "wallpaper lock screen home screen background phone verse image", ""],
+    ["ten", "Read aloud on the lock screen", "While a chapter is read aloud, your phone's lock screen and notification area show it with play, pause and next or previous chapter, where your browser supports it. Some browsers pause speech when the screen locks; Bibley Voice keeps going longer than the device voice.", "lock screen media controls background audio read aloud", "audio"],
+    ["ten", "Music on Recap", "Open Recap and tap play for calm hymn music while you look back. The hymn tunes are hundreds of years old (public domain) and played by Bibley itself, so nothing downloads.", "music hymns recap play", ""],
+    ["ten", "More cards on Today", "Today can show Church season, This week, Journal and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in Settings > Home & navigation > Today cards.", "today cards widgets dashboard reorder", "layout"],
     ["look", "Time with God", "A calm screen with today's verse and a prayer timer. In the Android app your phone's Do Not Disturb can switch on for the session.", "time with god prayer timer do not disturb focus", "device"]
   ];
   let tipCat = "all", tipQ = "";
@@ -1059,9 +1081,10 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 9.9.2: Bibley 3.0 talks with you", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.0: Progress, Calendar, Journal and a smarter Bibley 3.0 chat", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
+      '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
       '<p class="bs-note">Bible people data: Theographic (viz.bible), CC BY-SA 4.0</p>' +
@@ -1155,6 +1178,8 @@
     applyAll();
   }
   const isOpen = () => !!(root && root.classList.contains("open"));
-  window.BibleySettings = { open, close, isOpen, setTheme, currentTheme, afterPrefs, apply: applyAll, setMode, ttsRate: () => S().tts || 0.95, modes: MODES.map(m => m.id), _test: { S, flagsState, setFlag, exportLog, buildInfo, storageRows, sunsetMin, nightWindow, pages: () => Object.keys(PAGES).filter(k => PAGES[k]) } };
+  // 10.0: open Settings > Tips searched for a phrase (used by the short "How ... counts" links that replaced long help text)
+  function openTip(qs) { tipQ = String(qs || ""); tipCat = "all"; open("tips"); }
+  window.BibleySettings = { open, close, isOpen, openTip, setTheme, currentTheme, afterPrefs, apply: applyAll, setMode, ttsRate: () => S().tts || 0.95, modes: MODES.map(m => m.id), _test: { S, flagsState, setFlag, exportLog, buildInfo, storageRows, sunsetMin, nightWindow, pages: () => Object.keys(PAGES).filter(k => PAGES[k]) } };
   logp("info", "ready");
 })();

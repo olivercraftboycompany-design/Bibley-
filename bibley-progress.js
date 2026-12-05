@@ -245,8 +245,9 @@
     if (opened.length) h += '<div class="bpg-opened"><span>You opened ' + opened.length + (opened.length === 1 ? " chapter" : " chapters") + " you haven't marked read.</span>" +
       '<button type="button" class="fx-btn small" data-a="opened">' + IC.check + "Mark read</button></div>";
     h += '<div class="bpg-sec bpg-sec-top">Books</div>' + bookList(st, false);
-    h += '<p class="fx-muted bpg-foot">Counted by verses in the 66 books (KJV verse numbers). Counts chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in ' + MARK_T + ".</p>";
+    h += '<button type="button" class="fx-muted bpg-foot" data-a="howpg" style="border:0;background:none;cursor:pointer;text-decoration:underline;font:inherit;padding:0">How progress is counted</button>';   // 10.0: explanation moved to Settings > Tips
     root.innerHTML = h;
+    { const hb = root.querySelector('[data-a="howpg"]'); if (hb) hb.onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("progress is counted"); }; }
     wireList(st, drawHome);
     root.querySelector('[data-a="mark"]').onclick = () => go("mark");
     const ob = root.querySelector('[data-a="opened"]');

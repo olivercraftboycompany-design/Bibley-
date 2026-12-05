@@ -470,7 +470,7 @@
   }
 
   /* ================= My Bible ================= */
-  let mbFilter = "all", mbQuery = "";
+  let mbFilter = "all", mbQuery = "", mbColor = "";   // 10.0: mbColor = highlight colour filter (bibley-legend.js)
   function myBibleItems() {
     const out = [];
     const hls = C.getHighlights(), ns = notes(), bms = vbms();
@@ -486,12 +486,14 @@
     (C.getBookmarks() || []).forEach(x => { if (BOOKS[x.bookIdx]) out.push({ type: "chapter", b: x.bookIdx, c: x.chapter, ref: refOf(x.bookIdx, x.chapter), text: "Bookmarked chapter", bm: true, t: x.added || 0, order: x.bookIdx * 1e6 + x.chapter * 1e3 }); });
     return out;
   }
-  function myBible() {
+  function myBible(o) {
+    if (o && o.filter) { mbFilter = o.filter; mbColor = o.color || ""; mbQuery = ""; }
     openSheet("mybible", "My Bible", body => {
       const all = myBibleItems();
       const cnt = { all: all.length, hl: all.filter(i => i.color).length, notes: all.filter(i => i.note).length, bm: all.filter(i => i.bm).length };
       const top = h(`<div><input class="fx-input" type="search" placeholder="Search highlights, notes, bookmarks… or type a reference" aria-label="Search My Bible" value="${esc(mbQuery)}">
         <div class="fx-tabs">${[["all", "All"], ["hl", "Highlights"], ["notes", "Notes"], ["bm", "Bookmarks"]].map(([k, l]) => `<button class="fx-tab ${mbFilter === k ? "on" : ""}" data-f="${k}">${l} ${cnt[k]}</button>`).join("")}</div>
+        <div class="fx-mb-legend"></div>
         <div class="fx-list"></div>
         <div class="fx-card" style="margin-top:14px"><div class="fx-eyebrow">Backup</div><p class="fx-muted" style="margin:6px 0 10px">Save or restore a backup file.</p>
           <div class="fx-row"><button class="fx-btn small" data-a="export">${IC.download}Export backup</button><button class="fx-btn small" data-a="import">${IC.upload}Import backup</button><input type="file" accept="application/json,.json" hidden></div></div></div>`);
@@ -499,7 +501,11 @@
       const input = top.querySelector("input[type=search]"), list = top.querySelector(".fx-list");
       const draw = () => {
         const q = mbQuery.trim().toLowerCase();
-        let items = all.filter(i => mbFilter === "all" || (mbFilter === "hl" && i.color) || (mbFilter === "notes" && i.note) || (mbFilter === "bm" && i.bm));
+        let items = all.filter(i => mbFilter === "all" || (mbFilter === "hl" && i.color && (!mbColor || i.color === mbColor)) || (mbFilter === "notes" && i.note) || (mbFilter === "bm" && i.bm));
+        // 10.0 highlight legend: the colour names, tap one to show only that colour
+        const lg = top.querySelector(".fx-mb-legend"), LG = window.BibleyLegend;
+        if (lg) { lg.innerHTML = LG && mbFilter === "hl" ? LG.legendHtml(mbColor) : "";
+          lg.querySelectorAll("[data-lc]").forEach(b => b.onclick = () => { if (b.dataset.lc === "edit") { LG.open(); return; } mbColor = mbColor === b.dataset.lc ? "" : b.dataset.lc; draw(); }); }
         if (q) items = items.filter(i => (i.ref + " " + i.text + " " + (i.note || "")).toLowerCase().includes(q));
         items.sort((a, b) => b.t - a.t);
         let html = "";
@@ -508,7 +514,7 @@
         if (jr) html += `<div class="fx-item" data-jb="${jr.b}" data-jc="${jr.c}" data-jv="${jr.v || ""}"><div class="k chap"></div><div class="b"><div class="r">↪ Go to ${esc(refOf(jr.b, jr.c, jr.v))}</div></div></div>`;
         if (!items.length) html += all.length ? `<div class="fx-empty">Nothing matches "${esc(mbQuery)}".</div>` : `<div class="fx-empty">Nothing saved yet.<br>Tap any verse while you read to highlight it, add a note, or bookmark it.</div>`;
         html += items.map((i, n) => `<div class="fx-item" data-i="${n}"><div class="k ${i.type === "chapter" ? "chap" : i.color || (i.note ? "note" : "")}"></div><div class="b">
-            <div class="r">${esc(i.ref)}${i.bm ? ` <span class="ui-mini">${IC.bookmark}</span>` : ""}${i.note ? " <span>✎</span>" : ""}</div>
+            <div class="r">${esc(i.ref)}${i.color && window.BibleyLegend ? ` <span class="bt-pill" style="padding:1px 7px;font-size:11px">${esc(window.BibleyLegend.label(i.color))}</span>` : ""}${i.bm ? ` <span class="ui-mini">${IC.bookmark}</span>` : ""}${i.note ? " <span>✎</span>" : ""}</div>
             ${i.text ? `<div class="s">${esc(i.text)}</div>` : ""}${i.note ? `<div class="n">${esc(i.note)}</div>` : ""}</div>
             <button class="x" data-del="${n}" aria-label="Remove">×</button></div>`).join("");
         list.innerHTML = html;
@@ -520,7 +526,7 @@
         });
       };
       input.oninput = () => { mbQuery = input.value; draw(); };
-      top.querySelectorAll(".fx-tab").forEach(b => b.onclick = () => { mbFilter = b.dataset.f; top.querySelectorAll(".fx-tab").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+      top.querySelectorAll(".fx-tab").forEach(b => b.onclick = () => { mbFilter = b.dataset.f; mbColor = ""; top.querySelectorAll(".fx-tab").forEach(x => x.classList.toggle("on", x === b)); draw(); });
       top.querySelector('[data-a="export"]').onclick = exportBackup;
       const file = top.querySelector("input[type=file]");
       top.querySelector('[data-a="import"]').onclick = () => file.click();
@@ -714,6 +720,7 @@
         const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin-top:8px">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
         memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
       }
+      if (window.BibleyTen) window.BibleyTen.renderToday(body);   // 10.0 Today cards: church season, fasting, journal, progress
       links.querySelector('[data-a="mb"]').onclick = myBible; links.querySelector('[data-a="pl"]').onclick = plansSheet; links.querySelector('[data-a="aa"]').onclick = settingsSheet;
     });
     try { localStorage.setItem(K.SEEN, dayStr()); } catch {}
@@ -805,12 +812,17 @@
   let dock;
   function buildDock() {
     const pager = document.querySelector('.pane[data-pane="a"] .pager'); if (!pager || pager.querySelector(".fx-dock")) return;
-    dock = h(`<div class="fx-dock"><button type="button" data-a="today" aria-label="Today" title="Today">${IC.sun}<span>Today</span></button><button type="button" data-a="scroll" aria-label="Scroll verses" title="Scroll">${IC_EXTRA.scrollfeed}<span>Scroll</span></button><button type="button" data-a="mb" aria-label="My Bible" title="My Bible">${IC.bookmark}<span>My Bible</span></button><button type="button" data-a="plans" class="fx-streak-b" aria-label="Reading plans and streak" title="Reading plans">${IC.flame}<b>0</b><span>Plans</span></button><button type="button" data-a="notes" class="fx-notes-b" aria-label="Notes notebook" title="Notes">${IC.notes}<span>Notes</span></button><button type="button" data-a="writings" class="fx-wr-b" aria-label="Writings" title="Writings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/><path d="M13 19.5h6.5"/></svg><span>Writings</span></button><button type="button" data-a="aa" aria-label="Settings" title="Settings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button></div>`);
+    dock = h(`<div class="fx-dock"><button type="button" data-a="today" aria-label="Today" title="Today">${IC.sun}<span>Today</span></button><button type="button" data-a="scroll" aria-label="Scroll verses" title="Scroll">${IC_EXTRA.scrollfeed}<span>Scroll</span></button><button type="button" data-a="mb" aria-label="My Bible" title="My Bible">${IC.bookmark}<span>My Bible</span></button><button type="button" data-a="plans" class="fx-streak-b" aria-label="Reading plans and streak" title="Reading plans">${IC.flame}<b>0</b><span>Plans</span></button><button type="button" data-a="notes" class="fx-notes-b" aria-label="Notes notebook" title="Notes">${IC.notes}<span>Notes</span></button><button type="button" data-a="writings" class="fx-wr-b" aria-label="Writings" title="Writings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/><path d="M13 19.5h6.5"/></svg><span>Writings</span></button><button type="button" data-a="progress" aria-label="Progress" title="Progress"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="3.5" width="3" height="14.5" rx=".8"/></svg><span>Progress</span></button><button type="button" data-a="journal" aria-label="Journal" title="Journal" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6M9.5 15h3.5"/></svg><span>Journal</span></button><button type="button" data-a="calendar" aria-label="Calendar" title="Calendar" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button><button type="button" data-a="aa" aria-label="Settings" title="Settings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button></div>`);
     const label = pager.querySelector(".pager-label"); pager.insertBefore(dock, label.nextSibling); pager.classList.add("fx-has-dock");
     dock.querySelector('[data-a="today"]').onclick = todaySheet; dock.querySelector('[data-a="scroll"]').onclick = () => { if (window.BibleyScroll) window.BibleyScroll.open(); else toast("Scroll is still loading"); }; dock.querySelector('[data-a="mb"]').onclick = myBible;
     dock.querySelector('[data-a="plans"]').onclick = plansSheet; dock.querySelector('[data-a="aa"]').onclick = settingsSheet;
     // 7.7: Writings (bibley-writings.js) - posts from the notebook, comments, friends who can edit
     dock.querySelector('[data-a="writings"]').onclick = () => { if (window.BibleyWritings) window.BibleyWritings.open(); else toast("Writings is still loading"); };
+    // 10.0: Progress (full screen stats, bibley-stats.js); Journal and Calendar (shown when added in Settings > Home & navigation)
+    const ten = (k, name) => () => { const M = window[name]; if (M) M.open(); else toast("Still loading"); };
+    dock.querySelector('[data-a="progress"]').onclick = ten("progress", "BibleyStats");
+    dock.querySelector('[data-a="journal"]').onclick = ten("journal", "BibleyJournal");
+    dock.querySelector('[data-a="calendar"]').onclick = ten("calendar", "BibleyCalendar");
     dock.querySelector('[data-a="notes"]').onclick = () => { if (window.BibleyStudyNB) window.BibleyStudyNB.open(); else if (window.BibleyNotes) window.BibleyNotes.open(); else toast("Notes are still loading"); };
     updateDock();
   }
@@ -895,6 +907,7 @@
     backup: { exportFile: () => exportBackup(), importText: t => importBackup(t), keys: () => BACKUP_KEYS.slice() },
     plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
     readingSheet: () => readingSheet(),
+    votd: version => getVotd(version || C.panes.a.version),   // 10.0: verse wallpaper (bibley-wallpaper.js)
     // 9.6: used by bibley-planmaker.js (Make your own plan)
     advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
     plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },
