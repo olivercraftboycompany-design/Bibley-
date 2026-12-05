@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "9.1";
+  const APP_VER = "1.9", WEB_VER = "10.0";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -395,7 +395,7 @@
     ["Reading plans", "plans streak", "study", "plans"],
     ["Memory verses", "memory verses memorize memorise memorization flashcards flash cards spaced repetition review due scripture memory learn by heart", "study", "mvon"],
     ["Memory verse daily goal", "memory verses daily goal reviews per day target", "study", "mvgoal"],
-    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"],
+    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"], ["Read aloud voice", "bibley voice natural human voice reader read aloud audio narrator", "audio", "voice"],
     ["Export backup", "backup export save", "data", "export"], ["Import backup", "backup import restore", "data", "import"], ["Storage used", "storage space", "data", "usage"],
     ["AI Engine", "ai engine bibley agents agent bibley 3.0 on-device on device local ai offline ai webllm webgpu cpu wasm model verse lookup teachings augustine calvin", "aiengine", "aimode"], ["Bibley Agents", "bibley agents agent on-device model local offline ai", "aiengine", "aiagents"], ["Bibley 3.0 (Hebrew & Greek)", "bibley 3.0 hebrew greek strong's dictionary define word original language recommended lite mode full model download", "aiengine", "aimodel1"], ["Use full model / Lite mode", "lite mode full model look-ups only download language model lag slow phone", "aiengine", "aimodel1"], ["Teachings in on-device answers", "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources", "aiengine", "aidl"], ["Clear local model cache", "clear delete local model cache bibley 2.1 storage", "aiengine", "aidl"],
     ["Chat history", "chat history calls conversations past delete", "history", ""], ["What Bibley remembers", "memory remember forget facts ai", "memory", ""],
@@ -438,7 +438,7 @@
       group("Device", (window.BibleyFocusUI ? (() => { const f = window.BibleyFocusUI.get(); return swRow("focus", "Focus mode", "", f.on, "focus", window.BibleyFocusUI.icon) + (f.needsAccess ? '<div class="bs-bf-ask"><span>' + esc(window.BibleyFocusUI.ask) + '</span><button type="button" class="fx-btn small primary" data-act="focusallow">Allow</button></div>' : ""); })() : "") + (NAT ? row({ ic: IC.grid, t: "Widgets", s: "Add widgets to your home screen", go: "widgets" }) : "") +
         row({ ic: IC.phone, t: "Notifications & device", s: "Quiet hours, pause, Time with God", go: "device" })) +
       group("Study", row({ ic: IC.notes, t: "Study & notes", s: "Notebook, AI depth, plans, memory verses", go: "study" }) +
-        row({ ic: IC.audio, t: "Audio", s: "Read aloud speed", go: "audio" })) +
+        row({ ic: IC.audio, t: "Audio", s: "Voice and read aloud speed", go: "audio" })) +
       group("Bibley AI", row({ ic: IC.chip, t: "AI Engine", s: window.BibleyLocalAI && window.BibleyLocalAI.label ? window.BibleyLocalAI.label() : "Bibley 3.0", go: "aiengine" }) + row({ ic: IC.chat, t: "Chat history", s: "Open or delete past chats and calls", go: "history" }) +
         row({ ic: IC.mem, t: "What Bibley remembers", s: memSub(), go: "memory" })) +
       group("Explore & share", row({ ic: BX_IC.map, t: "Maps, images & friends", s: "Bible maps, timelines, verse images, friends & groups", go: "explore" })) +
@@ -690,9 +690,36 @@
   } };
 
   PAGES.audio = { title: "Audio", render(el) {
-    const s = S();
-    el.innerHTML = field("Read aloud speed", seg("tts", s.tts, [[0.75, "Slow"], [0.95, "Normal"], [1.15, "Fast"], [1.35, "Faster"]]), "tts");
-    wire(el, { seg: (k, v) => setS({ tts: +v }) });
+    const s = S(), BV = window.BibleyVoice;
+    let html = "";
+    // 10.0 Bibley Voice: natural voice made on the phone, or the device's own text-to-speech
+    if (BV && BV.supported()) {
+      const p = BV.prefs(), vs = BV.state();
+      const status = vs.state === "ready" || vs.cached ? "Downloaded. Works offline." : vs.state === "downloading" ? "Downloading " + (vs.pct || 0) + "%" : vs.state === "loading" ? "Getting ready…" : vs.state === "error" ? "Couldn't load Bibley Voice. Reading uses your device voice." : "Not downloaded yet (about 92 MB, one time).";
+      html += field("Voice", seg("bvmode", p.mode, [["natural", "Bibley Voice"], ["device", "Device voice"]]) +
+        `<div class="bv-status" data-bv-status>${esc(p.mode === "natural" ? status : "Uses your phone's text-to-speech, picking its most natural voice.")}</div>`, "voice");
+      if (p.mode === "natural") {
+        html += field("Reader", `<div class="bv-voices">${BV.VOICES.map(v => `<div class="bv-voice${v[0] === p.voice ? " on" : ""}" role="button" tabindex="0" data-bv="${v[0]}"><span class="bv-vn"><b>${esc(v[1])}</b><small>${esc(v[2])}</small></span><button type="button" class="bv-play" data-bvplay="${v[0]}">Play</button></div>`).join("")}</div>` +
+          (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="fx-btn primary block" data-bvdl style="margin-top:12px">Download Bibley Voice</button>`), "reader");
+      }
+    }
+    html += field("Read aloud speed", seg("tts", s.tts, [[0.75, "Slow"], [0.95, "Normal"], [1.15, "Fast"], [1.35, "Faster"]]), "tts");
+    el.innerHTML = html;
+    wire(el, { seg: (k, v) => { if (k === "bvmode") { BV.setPrefs({ mode: v, asked: true }); PAGES.audio.render(el); } else setS({ tts: +v }); } });
+    if (!BV || !BV.supported()) return;
+    el.querySelectorAll("[data-bv]").forEach(row => { const pick = () => { BV.setPrefs({ voice: row.dataset.bv, asked: true }); el.querySelectorAll("[data-bv]").forEach(r => r.classList.toggle("on", r === row)); }; row.onclick = e => { if (!e.target.closest("[data-bvplay]")) pick(); }; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }; });
+    el.querySelectorAll("[data-bvplay]").forEach(b => b.onclick = () => {
+      if (b.dataset.playing) { BV.stop(); return; }
+      el.querySelectorAll("[data-bvplay]").forEach(x => { x.textContent = "Play"; delete x.dataset.playing; });
+      BV.setPrefs({ asked: true }); b.dataset.playing = "1"; b.textContent = BV.state().state === "ready" ? "Playing…" : "Loading…";
+      BV.preview(b.dataset.bvplay, () => { b.textContent = "Play"; delete b.dataset.playing; });
+    });
+    const dl = el.querySelector("[data-bvdl]"); if (dl) dl.onclick = () => { BV.setPrefs({ asked: true }); dl.disabled = true; BV.download().then(() => PAGES.audio.render(el), () => PAGES.audio.render(el)); };
+    const stEl = el.querySelector("[data-bv-status]");
+    if (stEl && BV.prefs().mode === "natural") { const off = BV.on(vs => { if (!stEl.isConnected) { off(); return; }
+      stEl.textContent = vs.state === "ready" ? "Downloaded. Works offline." : vs.state === "downloading" ? "Downloading " + (vs.pct || 0) + "%" : vs.state === "loading" ? "Getting ready…" : vs.state === "error" ? "Couldn't load Bibley Voice. Reading uses your device voice." : stEl.textContent;
+      el.querySelectorAll("[data-bvplay][data-playing]").forEach(x => { if (vs.state === "ready") x.textContent = "Playing…"; });
+      if (vs.state === "ready" && el.querySelector("[data-bvdl]")) el.querySelector("[data-bvdl]").remove(); }); }
   } };
 
   function storageRows() {
@@ -897,7 +924,7 @@
     ["read", "Memory verses", "Tap a verse (or several), then Memorize in the verse bar. More (\u22ee) > Memory verses, or the card on Today, shows what's due: say the verse from memory, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back. Switch between Flashcard, First letters, Fill in and Type it at the top. Settings > Study & notes has the switch, a daily goal and which translation to show.", "memory verses memorize memorise flashcards spaced repetition review due first letters fill in the blank type it", "study"],
     ["read", "Your recap", "More (\u22ee) > Recap shows your day, week, month or year: chapters and verses read, time in Bibley, active days, your best streak, most-read books, notes, highlights and saved verses. Use the arrows (or swipe) to look back, tap the date to pick a day, month or year, and tap a day to open it. Play shows it as full-screen cards; Share image makes a picture of it. It only counts what Bibley recorded; time in Bibley is recorded from 7.4 on, Church Fathers time and verse images from 8.6 on. The Recap card on Today has shortcuts too.", "recap daily weekly monthly yearly summary stats history progress time streak share copy week month year wrapped story image", "study"],
     ["read", "Tap any verse", "Tap a verse to highlight it, bookmark it, add a note, ask the AI or send it to the Notebook.", "verse tap highlight bookmark note ai", ""],
-    ["read", "Listen to a chapter", "Tap the speaker on a chapter to hear it read aloud. The voice comes from your device's text-to-speech; change the speed in Audio.", "audio listen read aloud tts speaker voice speed", "audio"],
+    ["read", "Listen to a chapter", "Tap the speaker on a chapter to hear it read aloud in Bibley Voice, a natural voice made on your phone (one-time download), or your device's voice. Pick the reader and speed in Audio.", "audio listen read aloud tts speaker voice speed", "audio"],
     ["read", "Reading plans & streaks", "Pick a plan, then tap \u201cMark chapter read\u201d at the end of a chapter. When every chapter for the day is read, the day checks itself off and your streak grows.", "plans streak mark read daily", "study"],
     ["read", "Verse feed", "Scroll the verse feed for one verse at a time, like a stream. Like and save the ones that speak to you.", "scroll feed verses like", ""],
     ["read", "Compare translations", "Open two panes on the same chapter to compare Bible versions side by side. Red letters aren't offered: the texts Bibley uses don't mark the words of Jesus.", "compare translations versions parallel kjv web esv red letter", "reading"],

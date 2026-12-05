@@ -101,6 +101,7 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-friends.css" data-bfr="1" />
 <link rel="stylesheet" href="bibley-share.css" />
 <link rel="stylesheet" href="bibley-desk.css" />
+<link rel="stylesheet" href="bibley-voice.css" />
 <script>/* 8.4.1: a ?w= share link opens the read-only shared writing (bibley-share.js); cover the app until it draws */try{if(/[?&]w=/.test(location.search))document.documentElement.classList.add("bsh-pub-on");}catch(e){}</script>
 <script>/* v5.9 early appearance (bibley_settings_v2 / bibley_flags_v1), applied before first paint */try{var bs=JSON.parse(localStorage.getItem("bibley_settings_v2")||"{}"),de=document.documentElement,bc=[];if(bs.themeMode==="black")bc.push("theme-black");if(bs.mode)bc.push("mode-"+bs.mode);if(bs.density==="compact")bc.push("bs-compact");if(bs.radius)bc.push("bs-r-"+bs.radius);if(bs.motion&&bs.motion!=="on")bc.push("bs-motion-"+bs.motion);if(bs.accent&&bs.accent!=="gold")de.setAttribute("data-accent",bs.accent);var bf=JSON.parse(localStorage.getItem("bibley_flags_v1")||"{}").flags||{};for(var k in bf)if(bf[k])bc.push("flag-"+k);bc.forEach(function(c){de.classList.add(c)});}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1126,12 +1127,21 @@ api.state="off";check();
   function ttsSupported(){ return "speechSynthesis" in window; }
   function ttsStop(){
     if(ttsSupported()) window.speechSynthesis.cancel();
-    ttsState.playing=false; ttsState.paneKey=null; ttsState.utterances=[]; ttsState.idx=0;
+    if(window.BibleyVoice) window.BibleyVoice.stop();   // 10.0 Bibley Voice
+    ttsState.playing=false; ttsState.paneKey=null; ttsState.utterances=[]; ttsState.idx=0; ttsState.run=null;
+    if(window.BibleyVoice) window.BibleyVoice.hidePill();
     document.querySelectorAll(".tts-btn").forEach(b=> b.classList.remove("active"));
     document.querySelectorAll(".verses-text span.tts-current").forEach(s=> s.classList.remove("tts-current"));
   }
+  function ttsMark(paneKey, verse){
+    document.querySelectorAll(`.pane[data-pane="${paneKey}"] .verses-text span.tts-current`).forEach(s=> s.classList.remove("tts-current"));
+    const span=document.querySelector(`.pane[data-pane="${paneKey}"] .verses-text span[data-verse="${verse}"]`);
+    if(span) span.scrollIntoView({block:"center", behavior:"smooth"});
+    if(span) span.classList.add("tts-current");
+  }
   function ttsSpeakPane(paneKey){
-    if(!ttsSupported()){ alert("Read-aloud isn't supported in this browser."); return; }
+    const BV=window.BibleyVoice;
+    if(!ttsSupported() && !(BV && BV.supported())){ alert("Read-aloud isn't supported in this browser."); return; }
     if(ttsState.playing && ttsState.paneKey===paneKey){ ttsStop(); return; }
     ttsStop();
     const p=panes[paneKey]; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter;
@@ -1139,17 +1149,31 @@ api.state="off";check();
     if(!verses.length) return;
     ttsState.paneKey=paneKey; ttsState.idx=0; ttsState.playing=true;
     document.querySelector(`.tts-btn[data-pane="${paneKey}"]`).classList.add("active");
+    // 10.0 Bibley Voice: a natural voice made on the phone; falls back to the device voice from the verse it stopped at
+    if(BV && BV.useNatural()){
+      const run=ttsState.run={};
+      if(BV.state().state!=="ready") BV.showPill(BV.state().cached?"Getting Bibley Voice ready\u2026":"Downloading Bibley Voice 0%", ()=>{ if(ttsState.run!==run) return; BV.stop(); BV.hidePill(); ttsDevice(paneKey, verses, 0); });
+      BV.read(verses.map(v=>({text:v.text, verse:v.verse})), {
+        onItem:(it)=>{ if(ttsState.run===run) ttsMark(paneKey, it.verse); },
+        onEnd:()=>{ if(ttsState.run===run) ttsStop(); },
+        onFail:(e,i)=>{ if(ttsState.run!==run) return; BV.hidePill(); console.warn("Bibley Voice:", e && e.message); if(ttsSupported()) ttsDevice(paneKey, verses, i||0); else ttsStop(); }
+      });
+      return;
+    }
+    ttsDevice(paneKey, verses, 0);
+  }
+  function ttsDevice(paneKey, verses, from){
+    if(!ttsSupported()){ ttsStop(); return; }
+    ttsState.run=null; verses=verses.slice(from||0);
+    const dv=window.BibleyVoice && window.BibleyVoice.bestDeviceVoice();
     ttsState.utterances = verses.map(v=>{
       const u=new SpeechSynthesisUtterance(v.text);
       u.rate=(window.BibleySettings&&window.BibleySettings.ttsRate&&window.BibleySettings.ttsRate())||0.95; u.pitch=1;
-      u.onstart=()=>{
-        document.querySelectorAll(`.pane[data-pane="${paneKey}"] .verses-text span.tts-current`).forEach(s=> s.classList.remove("tts-current"));
-        const span=document.querySelector(`.pane[data-pane="${paneKey}"] .verses-text span[data-verse="${v.verse}"]`);
-        if(span) span.scrollIntoView({block:"center", behavior:"smooth"});
-        if(span) span.classList.add("tts-current");
-      };
+      if(dv){ try{ u.voice=dv; u.lang=dv.lang||"en-US"; }catch(e){} }
+      u.onstart=()=> ttsMark(paneKey, v.verse);
       return u;
     });
+    if(!ttsState.utterances.length){ ttsStop(); return; }
     const last=ttsState.utterances[ttsState.utterances.length-1];
     last.onend=()=> ttsStop();
     ttsState.utterances.forEach(u=> window.speechSynthesis.speak(u));
@@ -2890,5 +2914,6 @@ Ground every point in the actual chapter text provided. Be specific and concrete
 <script src="bibley-friends.js" defer></script>
 <script src="bibley-explore.js" defer></script>
 <script src="bibley-desk.js" defer></script>
+<script src="bibley-voice.js" defer></script>
 </body>
 </html>

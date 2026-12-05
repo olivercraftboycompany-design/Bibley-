@@ -101,7 +101,49 @@
   /* ================= reading plans ================= */
   const range = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= BOOKS[b][2]; c++) out.push([b, c]); return out; };
   const split = (list, days) => Array.from({ length: days }, (_, d) => list.slice(Math.floor(d * list.length / days), Math.floor((d + 1) * list.length / days)));
+  // 10.0 Advent: Road to Christmas. 27 days from the First Sunday of Advent to Christmas Day (the 2026 season is
+  // exactly 27 days, Sun Nov 29 - Fri Dec 25). Each day: [title, label, [book, chapter, part?]...]; part=1 = only part of the chapter.
+  const bix = n => BOOKS.findIndex(b => b[0] === n);
+  const ADVENT = [
+    ["First Sunday of Advent: Hope", "Isaiah 2:1-5 · Romans 13:11-14", [["Isaiah", 2, 1], ["Romans", 13, 1]]],
+    ["The first promise", "Genesis 3:8-15", [["Genesis", 3, 1]]],
+    ["The promise to Abraham", "Genesis 12:1-3 · 22:15-18", [["Genesis", 12, 1], ["Genesis", 22, 1]]],
+    ["A star out of Jacob", "Numbers 24:15-19", [["Numbers", 24, 1]]],
+    ["A king forever", "2 Samuel 7:1-17", [["2 Samuel", 7, 1]]],
+    ["Immanuel", "Isaiah 7:10-14 · 9:1-7", [["Isaiah", 7, 1], ["Isaiah", 9, 1]]],
+    ["A branch from Jesse", "Isaiah 11:1-10", [["Isaiah", 11, 1]]],
+    ["Second Sunday of Advent: Peace", "Isaiah 40:1-11 · Mark 1:1-8", [["Isaiah", 40, 1], ["Mark", 1, 1]]],
+    ["The desert shall rejoice", "Isaiah 35", [["Isaiah", 35]]],
+    ["The Lord our righteousness", "Jeremiah 23:1-8 · 33:14-16", [["Jeremiah", 23, 1], ["Jeremiah", 33, 1]]],
+    ["Out of Bethlehem", "Micah 5:2-5", [["Micah", 5, 1]]],
+    ["Your king is coming", "Zechariah 9:9-10", [["Zechariah", 9, 1]]],
+    ["My messenger", "Malachi 3:1-4 · 4:1-6", [["Malachi", 3, 1], ["Malachi", 4]]],
+    ["The suffering servant", "Isaiah 52:7-10 · 53", [["Isaiah", 52, 1], ["Isaiah", 53]]],
+    ["Third Sunday of Advent: Joy", "Isaiah 61 · John 1:6-8, 19-28", [["Isaiah", 61], ["John", 1, 1]]],
+    ["Zechariah and Elizabeth", "Luke 1:5-25", [["Luke", 1, 1]]],
+    ["The angel comes to Mary", "Luke 1:26-38", [["Luke", 1, 1]]],
+    ["Mary's song", "Luke 1:39-56", [["Luke", 1, 1]]],
+    ["John is born", "Luke 1:57-80", [["Luke", 1, 1]]],
+    ["The family line of Jesus", "Matthew 1:1-17", [["Matthew", 1, 1]]],
+    ["Joseph's dream", "Matthew 1:18-25", [["Matthew", 1, 1]]],
+    ["Fourth Sunday of Advent: Love", "John 3:16-21 · 1 John 4:7-16", [["John", 3, 1], ["1 John", 4, 1]]],
+    ["The Lord's anointed", "Psalm 2 · Psalm 98", [["Psalms", 2], ["Psalms", 98]]],
+    ["The Word became flesh", "John 1:1-18", [["John", 1, 1]]],
+    ["In the fullness of time", "Philippians 2:5-11 · Galatians 4:4-7", [["Philippians", 2, 1], ["Galatians", 4, 1]]],
+    ["Christmas Eve: born in Bethlehem", "Luke 2:1-20", [["Luke", 2, 1]]],
+    ["Christmas Day: the Light has come", "Isaiah 9:2-7 · Matthew 2:1-12 · Titus 2:11-14", [["Isaiah", 9, 1], ["Matthew", 2, 1], ["Titus", 2, 1]]]
+  ];
+  // First Sunday of Advent = the 4th Sunday before Christmas. Returns "YYYY-MM-DD" for the season around `d`.
+  function adventStart(d) {
+    d = d || dayStr(); let y = +d.slice(0, 4); if (d.slice(5) <= "01-06") y -= 1;
+    const xmas = new Date(y, 11, 25), w = xmas.getDay(), sun = new Date(y, 11, 25 - (w === 0 ? 7 : w) - 21);
+    return sun.getFullYear() + "-" + String(sun.getMonth() + 1).padStart(2, "0") + "-" + String(sun.getDate()).padStart(2, "0");
+  }
+  const adventDayIdx = (d) => { d = d || dayStr(); const st = adventStart(d); const n = Math.round((new Date(d + "T12:00") - new Date(st + "T12:00")) / 86400000); return n >= 0 && n < ADVENT.length ? n : -1; };
+  const CANDLE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.4 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .6-2.1 2-3.6z"/><path d="M12 8.5v2"/><rect x="8" y="10.5" width="8" height="10" rx="1.2"/><path d="M5.5 20.5h13"/></svg>';
   const PLANS = {
+    advent: { name: "Advent: Road to Christmas", svg: CANDLE_IC, ico: "🕯️", icon: "candle", advent: true, blurb: "27 days to Christmas · the promises, the prophets, the manger",
+      days: () => ADVENT.map(d => d[2].map(([n, c, part]) => part ? [bix(n), c, 1] : [bix(n), c])), titles: ADVENT.map(d => d[0]), labels: ADVENT.map(d => d[1]) },
     gospels30: { name: "Gospels in 30 days", ico: "✝️", icon: "cross", blurb: "Matthew, Mark, Luke & John · ~3 chapters a day", days: () => split(range(39, 42), 30) },
     pp31: { name: "Psalms & Proverbs in 31 days", ico: "🎵", icon: "music", blurb: "~5 psalms + 1 proverb a day", days: () => { const ps = split(range(18, 18), 31); return ps.map((d, i) => d.concat([[19, i + 1]])); } },
     nt90: { name: "New Testament in 90 days", ico: "📜", icon: "scroll", blurb: "Matthew → Revelation · ~3 chapters a day", days: () => split(range(39, 65), 90) },
@@ -142,6 +184,16 @@
     const s = stash(), saved = s[id]; if (saved) { delete s[id]; save(K.STASH, s); }
     if (opts.resume && saved) { save(K.PLAN, { id, started: saved.started || dayStr(), done: saved.done || {} }); toast("Resumed " + def.name); }
     else { const st = def.start && def.start > dayStr() ? def.start : dayStr(); save(K.PLAN, { id, started: st, done: {} }); toast(def.name + " started"); }
+    updateDock(); refreshDoneButton();
+  }
+  // 10.0: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
+  // the days skipped are kept as "skip" (not counted as chapters read).
+  function adventCatchUp() {
+    const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
+    const i = adventDayIdx(); if (i <= 0) return;
+    const when = new Date(adventStart() + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    if (!confirm(`Advent began ${when}. Start at today's reading (Day ${i + 1}) and skip the days before?\n\nCancel starts at Day 1.`)) return;
+    p.done = p.done || {}; for (let k = 0; k < i; k++) if (!p.done[k]) p.done[k] = "skip"; save(K.PLAN, p);
     updateDock(); refreshDoneButton();
   }
   function completeDay(silent) {
@@ -572,12 +624,12 @@
         const cur = st && st.p.id === id, res = !cur && saved[id] && Object.keys(saved[id].done || {}).length;
         const n = custom ? pl.src.days.length : 0;
         const blurb = custom ? (pl.blurb || n + " days") + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "") : pl.blurb + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "");
-        const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}"><div class="fx-plan"><div class="ico">${IC[pl.icon] || (pl.custom ? PEN_IC : pl.ico)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
+        const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}"><div class="fx-plan"><div class="ico">${IC[pl.icon] || pl.svg || (pl.custom ? PEN_IC : pl.ico)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
           <div class="pm-acts">${custom && PM ? `<button class="fx-btn small" data-a="edit" aria-label="Edit ${esc(pl.name)}">Edit</button>` : ""}${res ? `<button class="fx-btn small primary" data-a="resume">Resume</button>` : ""}<button class="fx-btn small ${cur || res ? "" : "primary"}" data-a="start">${cur || res ? "Restart" : "Start"}</button></div></div></div>`);
         if (row.querySelectorAll(".pm-acts .fx-btn").length > 1) row.querySelector(".fx-plan").classList.add("pm-many");
         row.querySelector('[data-a="start"]').onclick = () => {
           if ((st || res) && !confirm(cur || res ? "Restart this plan from Day 1?" : `Switch to "${pl.name}"? Your progress on the current plan is kept, so you can resume it later (your streak stays).`)) return;
-          startPlan(id); plansSheet();
+          startPlan(id); if (pl.advent) adventCatchUp(); plansSheet();
         };
         const rb = row.querySelector('[data-a="resume"]'); if (rb) rb.onclick = () => { startPlan(id, { resume: true }); plansSheet(); };
         const eb = row.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => PM.manage(id);
@@ -844,6 +896,7 @@
     plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
     readingSheet: () => readingSheet(),
     // 9.6: used by bibley-planmaker.js (Make your own plan)
+    advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
     plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },
     _test: { votdRef, planDays, streak, importBackup, exportData: () => { const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
   };
