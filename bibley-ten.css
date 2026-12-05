@@ -91,3 +91,46 @@ html.bt-split-wide .bt-split > .bt-split-h, html.bt-split-wide .bt-split > .bt-s
 html.bt-split-wide .bt-split { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto 1fr; }
 html.bt-split-wide .bt-split-grip { grid-row: 1 / span 2; }
 html.bt-split-on.bd-dock body #panes { margin-left: 0; }
+
+/* dictionary (bibley-dict.js) */
+.bt-dtext p { line-height: 1.7; margin: 0 0 12px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16.5px; }
+.bt-dhint { margin-bottom: 6px; }
+/* Hebrew & Greek (bibley-lexicon.js) */
+.bt-lemma { font-size: 1.15em; font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; }
+.bt-alpha { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 4px; }
+.bt-alpha.he { direction: rtl; }
+.bt-letter { direction: ltr; border: 1px solid var(--panel-border); background: var(--ui-surface, #c9a8670a); color: var(--ink); border-radius: 14px; padding: 10px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; }
+.bt-letter .ch { font-size: 30px; line-height: 1.2; color: var(--gold-soft); font-family: 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; }
+.bt-letter .ch small { font-size: 18px; opacity: .7; }
+.bt-letter b { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 14px; }
+.bt-letter i { font-style: normal; font-size: 11.5px; color: var(--ink-dim); text-align: center; }
+.bt-letter.learned, .bt-letter.learning { border-color: var(--gold); }
+.bt-letter.mastered { border-color: var(--gold); background: #c9a86726; }
+.bt-letterbig { text-align: center; font-size: 84px; line-height: 1.15; color: var(--gold-soft); margin: 10px 0 16px; font-family: 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; }
+.bt-letterbig small { font-size: 46px; opacity: .7; }
+.bt-qopts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bt-qopts .fx-btn { min-height: 54px; font-size: 16px; }
+.bt-qfb { margin-top: 14px; text-align: center; }
+/* family tree (bibley-family.js) */
+.bt-fam .bt-body { padding: 0; overflow: hidden; position: relative; }
+.bt-fview { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: radial-gradient(circle at 50% 0, #c9a86710, transparent 60%); }
+.bt-fview:active { cursor: grabbing; }
+.bt-fcanvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.bt-ftree { display: block; overflow: visible; }
+.bt-ftree .e { fill: none; stroke: var(--gold); stroke-opacity: .55; stroke-width: 2; }
+.bt-ftree .e.b { stroke-opacity: .25; }
+.bt-ftree .e.d { stroke-dasharray: 6 6; stroke-opacity: .5; }
+.bt-ftree .e.w { stroke-dasharray: 2 5; stroke-opacity: .5; }
+.bt-ftree g.n { cursor: pointer; outline: none; }
+.bt-ftree g.n rect { fill: var(--bg-header); stroke: var(--gold); stroke-opacity: .6; stroke-width: 1.4; }
+.bt-ftree g.n text { fill: var(--ink); font-family: 'Fraunces', Georgia, serif; font-size: 14px; }
+.bt-ftree g.k-b rect { stroke-opacity: .25; } .bt-ftree g.k-b text { fill: var(--ink-dim); font-size: 13px; }
+.bt-ftree g.k-l rect { stroke: #93abd0; stroke-opacity: .7; }
+.bt-ftree g.k-w rect { stroke-dasharray: 3 3; }
+.bt-ftree g.k-j rect { fill: var(--gold); stroke: var(--gold); } .bt-ftree g.k-j text { fill: var(--bg); font-weight: 600; }
+.bt-ftree g.n:focus rect, .bt-ftree g.n.hit rect { stroke-width: 3; stroke-opacity: 1; filter: drop-shadow(0 0 8px #c9a867aa); }
+.bt-fctl { position: absolute; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+.bt-fctl .bt-hb { background: var(--bg-header); border: 1px solid var(--panel-border); font-family: 'Fraunces', Georgia, serif; font-size: 13px; }
+.bt-flegend { position: absolute; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--ink-dim); background: var(--bg-header); border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 9px; pointer-events: none; }
+.bt-flegend i { display: inline-block; width: 14px; height: 9px; border-radius: 3px; border: 1.5px solid var(--gold); margin-right: 6px; vertical-align: -1px; }
+.bt-flegend i.l { border-color: #93abd0; } .bt-flegend i.b { opacity: .4; }

@@ -195,10 +195,11 @@
 
   /* ---------- full-screen screens ---------- */
   const stack = [];
-  function closeOverlays(then) {
+  function closeOverlays(then, keepSearch) {
     // a bottom sheet or Settings may hold a history entry: let it go first
     const sh = document.querySelector(".fx-sheet.open");
     if (sh) { let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); setTimeout(then, 20); }; window.addEventListener("popstate", fin); setTimeout(fin, 420); try { ui.closeSheet(); } catch (e) { fin(); } return; }
+    if (!keepSearch && document.querySelector(".bn-search.open")) { let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); const x = document.querySelector(".bn-search.open"); if (x) x.classList.remove("open"); setTimeout(() => closeOverlays(then), 20); }; window.addEventListener("popstate", fin); setTimeout(fin, 420); try { history.back(); } catch (e) { fin(); } return; }
     const st = document.querySelector(".bs-root.open");
     if (st && window.BibleySettings && window.BibleySettings.close) { window.BibleySettings.close(then); return; }
     try { C.closeDrawer(); C.closeAi(); } catch (e) {}
@@ -225,7 +226,7 @@
       if (o.after) o.after(scr);
       return scr;
     };
-    if (!stack.length) { let s = null; closeOverlays(() => { s = open(); }); return s; }
+    if (!stack.length) { let s = null; closeOverlays(() => { s = open(); }, true); return s; }
     return open();
   }
   function dropTop() {
