@@ -467,9 +467,16 @@
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
     { v: "10.0", date: "December 2026", items: [
+      ["A smarter Bibley 3.0 chat", "Bibley 3.0 now talks with you: it remembers the conversation and understands follow-ups (\u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cexplain it simpler\u201d), and it knows about 3,000 people in the Bible \u2013 their families, where they appear and whether the Bible records their death, always with the verse."],
       ["Progress, Calendar and Journal", "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. The Journal keeps prayers and reflections with linked verses and syncs with your account. Add Journal or Calendar to the bottom bar in Settings > Home & navigation."],
       ["Study deeper", "Name your highlight colours, read with your notes side by side (More > Split screen notes), look things up in the Bible dictionary, browse Hebrew and Greek words, learn the Hebrew and Greek alphabets, and explore the family tree from Adam to Jesus. In the Notebook, insert verses from the KJV or the ASV."],
       ["Fasting, wallpapers and more", "Track a fast with a timer, history and prayer focus. Make a phone wallpaper from any verse, sized for your screen with room for the clock. Your Recap now shows top verses, themes and time, with calm hymn music to play. Read aloud shows its controls on the lock screen where your browser allows."]
+    ] },
+    { v: "9.9.2", date: "December 2026", items: [
+      ["Bibley 3.0 talks with you", "The Study Assistant now remembers what you said earlier and understands follow-ups: ask \u201cwho was Ruth?\u201d, then \u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cwhat does it mean?\u201d, \u201cexplain it simpler\u201d, \u201cthe Greek?\u201d or just \u201ctell me more\u201d."],
+      ["Friendlier answers", "Replies read like a friend talking, not a printout, and often end with a suggestion you can tap. Say \u201cyes\u201d to take it. If a name could mean more than one thing (\u201cJohn\u201d), Bibley asks which you mean."],
+      ["Gets people right", "Questions about people in the Bible (who someone was, who they married, their parents, brothers and sisters) are answered from notes checked against the King James text, with the verse. Conversations work in Lite mode too, and + New chat starts fresh."],
+      ["Knows 3,000 Bible people", "Bibley 3.0 now knows about 3,000 people in the Bible: their families (in-laws and grandchildren too), where they're first and last mentioned, and whether the Bible records their death. Ask “who was Ruth’s mother-in-law?”, “did Naomi die?” or “how many sons did Jacob have?”. If a name belongs to several people (Mary, Judas, Saul), Bibley uses your conversation or asks which one."]
     ] },
     { v: "9.9.1", date: "December 2026", items: [
       ["Advent: Road to Christmas", "A 27-day reading plan from the First Sunday of Advent to Christmas Day: the first promise, the prophets, John the Baptist, Mary, Joseph and the manger. Each Sunday has its theme: Hope, Peace, Joy and Love. Find it first in Reading plans. Starting late? It can jump you to today's reading."],

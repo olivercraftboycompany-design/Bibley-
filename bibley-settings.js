@@ -1081,12 +1081,13 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 9.0: Smart verse search", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.0: Progress, Calendar, Journal and a smarter Bibley 3.0 chat", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
+      '<p class="bs-note">Bible people data: Theographic (viz.bible), CC BY-SA 4.0</p>' +
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {
       if (a === "wn") { close(() => { if (window.BibleyStudio) window.BibleyStudio.whatsNew(); }, 150); }

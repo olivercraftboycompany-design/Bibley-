@@ -409,9 +409,8 @@
   // Gemma (and any noSystem model) has no system role: its profile folds SYSTEM into the first user turn (same words, same example).
   // Small models get the 5 best verses instead of 8, so the prompt stays short.
   function buildMessages(q, picked, modelId, teach, ctx, weak) {
-    var mi = modelInfo(modelId), msgs = mi.noSystem ? [] : [{ role: "system", content: SYSTEM }], ex = refVerse("Luke 6:36");
-    if (ex) msgs.push({ role: "user", content: userPrompt("what does mercy mean?", [ex]) },
-      { role: "assistant", content: "Mercy means kindness and compassion shown to someone who does not deserve it, like holding back a punishment they have earned or helping someone who cannot repay you. In the Bible, God shows us mercy by forgiving us, and He asks us to show the same mercy to others.\n" + ex.ref + ": \"" + ex.text + "\"" });
+    // v9.0: no worked example any more - small models copied its words ("Mercy means kindness ...") into unrelated answers
+    var mi = modelInfo(modelId), msgs = mi.noSystem ? [] : [{ role: "system", content: SYSTEM }];
     historyTurns(ctx && ctx.history, q, mi.small).forEach(function (m) { msgs.push(m); });
     msgs.push({ role: "user", content: userPrompt(q, (picked || []).slice(0, mi.small ? 5 : 8), teach, ctx, weak, mi.small) });
     if (mi.noSystem) msgs[0] = { role: "user", content: SYSTEM + "\n\n" + msgs[0].content };
@@ -883,7 +882,10 @@
     getConfig: getConfig, setConfig: setConfig, cloudName: cloudName, backupName: backupName, isLocal: function () { return getConfig().mode === "local"; }, detectCapabilities: detectCapabilities,
     loadModel: loadModel, busy: function () { return !!loadP || pending.length > 0; }, generate: generate, abort: abort, stoppedAt: function () { return stoppedAt; }, isLite: isLite, RETIRED: RETIRED_MODELS.map(function (m) { return m.id; }), ask: generate, retrieve: retrieve, clearCache: clearCache, isCached: isCached, status: status, unload: unload,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
-    ensureKJV: ensureKJV, kjvReady: function () { return !!KJV; }, passage: passage, findByReference: findByReference, searchKJV: searchKJV, search: searchKJV, isOffTopic: isOffTopic, offTopicReply: offTopicReply,
+    ensureKJV: ensureKJV, kjvReady: function () { return !!KJV; }, passage: passage,
+    // v9.0 (Bibley 3.0 conversation): direct verse access for follow-ups ("verse 17", "the next verse"), chapter counts and name scans
+    verseAt: function (b, c, v) { return verse(b, c, v); }, chapters: function (b) { return KJV && KJV.b[b] ? KJV.b[b].length : 0; },
+    chapterLen: function (b, c) { var ch = KJV && KJV.b[b] && KJV.b[b][c - 1]; return ch ? ch.length : 0; }, allVerses: function () { return V; }, findByReference: findByReference, searchKJV: searchKJV, search: searchKJV, isOffTopic: isOffTopic, offTopicReply: offTopicReply,
     buildMessages: buildMessages, buildPrompt: buildMessages, historyTurns: historyTurns, STOPWORDS: STOP, tokens: function (q) { return toks(q); }, repairQuotes: repairQuotes, dropExampleCopies: dropExampleCopies, citedVerses: citedVerses, chipsHtml: chipsHtml, stripThink: stripThink, SYSTEM: SYSTEM, INSTRUCTIONS: INSTRUCTIONS, TOPICS: Object.keys(TOPICS), lastRepair: null,
     theologyTry: theologyTry, theologyHtml: theologyHtml,
     openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); } };
@@ -914,7 +916,8 @@
       var av = await LA.availability(cid()).catch(function () { return { ok: false, note: "" }; });
       if (!av.ok) throw e3(cnm() + "'s language model can't run on this device" + (av.note ? " (" + av.note + ")" : "") + ". Its look-ups still work in the Study Assistant.", "device");
       var e = await LA.loadModel(opts.onProgress || null, cid()), raw = "";
-      await e.gen(msgs, function (d) { raw += d; if (onText) { try { onText(tidy(LA.stripThink(raw))); } catch (x) {} } }, { max: Math.min(CAP, max || 320) });
+      var gr = await e.gen(msgs, function (d) { raw += d; if (onText) { try { onText(tidy(LA.stripThink(raw))); } catch (x) {} } }, { max: Math.min(CAP, max || 320) });
+      if (gr && gr.aborted && opts.background) throw e3("Stopped so a question could be answered first.", "aborted");   // v9.0: no half-written memory
       var t = LA.stripThink(raw).trim();
       if (!t) throw e3(cnm() + " didn't write anything. Try again.", "empty");
       api.last = { provider: cnm(), model: e.modelId, at: new Date().toISOString(), local: true };

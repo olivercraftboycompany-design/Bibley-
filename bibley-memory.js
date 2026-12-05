@@ -50,7 +50,7 @@
   // v8.7.1: Bibley 3.0 only (no cloud). Runs only when its language model is already loaded, so it never starts a download.
   async function ask(sys, user) {
     if (!window.BibleyAI || !window.BibleyAI.generate) throw new Error("noai");
-    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [] }) || "");
+    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [], background: true }) || "");
   }
   // fold a finished conversation into the memory: one small AI call
   function update(id, msgs, kind) {

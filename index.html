@@ -365,6 +365,12 @@ api.state="off";check();
   .convo-item .convo-item-actions button:hover { color:var(--gold); border-color:#c9a86777; }
   #convoNewBtn { flex-shrink:0; background:var(--gold); color:var(--bg-header); border:none; border-radius:8px; padding:8px 12px; font-family:'Fraunces'; font-weight:600; font-size:13px; cursor:pointer; }
   #convoNewBtn:hover { filter:brightness(1.06); }
+  /* v9.0 follow-up chips under the newest Bibley 3.0 answer */
+  .b3-sugg { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .b3-chip { border:1px solid #c9a86766; background:transparent; color:var(--gold-soft,#e3c98d); border-radius:999px; padding:6px 12px; font:500 13px/1.2 system-ui,-apple-system,sans-serif; cursor:pointer; min-height:32px; }
+  .b3-chip:hover, .b3-chip:active { background:#c9a86726; }
+  #aiChatLog .msg.ai:not(:last-child) .b3-sugg { display:none; }
+  html.theme-light .b3-chip, html.theme-sepia .b3-chip { color:#7a5a12; border-color:#7a5a1255; }
   .convo-rename-input { width:100%; background:var(--bg); border:1px solid var(--gold); border-radius:6px; padding:5px 7px; font-size:13px; color:var(--ink); font-family:'Source Serif 4'; }
   .thinking-dots { display:inline-flex; align-items:center; gap:3px; color:var(--ink-dim); font-style:italic; }
   .thinking-dots i { width:4px; height:4px; border-radius:50%; background:var(--gold); display:inline-block; animation:tdot 1.1s infinite ease-in-out; }
@@ -2468,7 +2474,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
           <button id="convoSelectBtn" type="button"><span class="convo-name">${escapeHtml(activeConvo ? activeConvo.title : "Conversation")}</span><span class="caret">\u25be</span></button>
           <div class="convo-dropdown" id="convoDropdown"></div>
         </div>
-        <button id="convoNewBtn" type="button" title="Start a new conversation">+ New</button>
+        <button id="convoNewBtn" type="button" title="Start a new conversation">+ New chat</button>
       </div>
       ${memoryNote}<div id="aiChatLog"></div><div class="ai-empty" id="chatEmpty"><p>Ask a question and get answers grounded in scripture with references.</p></div>
     `;
@@ -2708,8 +2714,17 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   // 5.4: one place that asks the AI for a chat answer, so a failed answer gets a Try again button
   // that re-asks the same question (without adding it to the chat twice).
   // v7.8: what the on-device AI is told about the screen and the chat so far (the cloud path builds the same into its prompt)
+  // v9.0: each Bibley 3.0 answer keeps its conversation state in a hidden .b3-st element (saved with the message), so
+  // follow-ups ("what about verse 17", "who was her husband?") work after the panel is closed and reopened. The text the
+  // model sees leaves out the verse chips, the engine note and buttons.
+  function chatTurn(m){
+    const d=document.createElement("div"); d.innerHTML=m.text||""; let st=null;
+    const se=d.querySelector(".b3-st"); if(se){ try{ st=JSON.parse(se.getAttribute("data-st")||"null"); }catch(e){} }
+    d.querySelectorAll(".b3-st,.b3-sugg,.lai-refs,.lai-theo,.ai-engine-note,button:not(.vref),.sources,.scripture-source").forEach(x=>x.remove());
+    const o={ role: m.role==="user" ? "user" : "assistant", content: (d.textContent||"").replace(/[ \t]+/g," ").trim().slice(0,700) }; if(st) o.st=st; return o;
+  }
   function chatContext(){
-    const ctx={ history: chatHistory.slice(-11, -1).map(m=> ({ role: m.role==="user" ? "user" : "assistant", content: stripHtml(m.text).slice(0,700) })) };
+    const ctx={ history: chatHistory.slice(-13, -1).map(chatTurn) };
     try {
       const p=panes.a, book=BOOKS[p.bookIdx], vs=cache[p.version+"/"+book[0]+"/"+p.chapter]||[];
       ctx.chapterRef=book[1]+" "+p.chapter; ctx.version=String(p.version||"").toUpperCase();
@@ -2718,6 +2733,18 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     } catch(e){}
     return ctx;
   }
+  // v9.0: the conversation state (hidden) and up to three tap-to-ask follow-ups under the newest answer
+  function b3Extras(ans){
+    const at=v=> String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+    let h=ans && ans.state ? '<span class="b3-st" hidden data-st="'+at(JSON.stringify(ans.state))+'"></span>' : "";
+    if(ans && ans.suggest && ans.suggest.length) h+='<div class="b3-sugg">'+ans.suggest.map(x=> '<button type="button" class="b3-chip" data-q="'+at(x)+'">'+escapeHtml(x)+'</button>').join("")+'</div>';
+    return h;
+  }
+  document.addEventListener("click", e=>{
+    const b=e.target && e.target.closest && e.target.closest(".b3-chip"); if(!b || !b.closest("#aiChatLog")) return;
+    e.preventDefault(); if(aiChatInput.disabled) return;
+    aiChatInput.value=b.dataset.q||""; if(aiChatForm.requestSubmit) aiChatForm.requestSubmit(); else aiChatForm.dispatchEvent(new Event("submit",{cancelable:true}));
+  });
   async function runChatQuestion(q){
     const sendBtn=document.getElementById("aiChatSend");
     aiChatInput.disabled=true; if(sendBtn) sendBtn.disabled=true;
@@ -2736,7 +2763,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         });
         clearTimeout(pendTm); pendTm=0;
         thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : ''), ans.sources);
+        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
