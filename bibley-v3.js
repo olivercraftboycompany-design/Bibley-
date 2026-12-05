@@ -20,6 +20,11 @@
    v9.0: conversation (see "9.0: conversation" below): memory of the chat, follow-ups, question types, people notes
    (b3-people.json), clarifying questions, friendlier look-up answers and tap-to-ask follow-ups; router retrained with a
    7th label "follow" (b3-router-v9.json).
+   v9.0 build 2 (sw bibley-v58): b3-people.json is now built from Theographic Bible Metadata (viz.bible, CC BY-SA 4.0; pinned
+   commit and licence in the file's header, built by tools/b3-people-build.py) - about 3,060 people, family ties by name with a
+   verse, in-laws, first / last mention and recorded deaths - merged with the 91 hand-checked notes. Family and "did X die"
+   questions are answered from it; the language model gets the person's facts (and the deaths in the family) in its notes;
+   names shared by several people use the conversation, or ask. Loaded only on the first question about a person.
    Stored: localStorage "bibley_v3_v1" = { lite: boolean } (unchanged; conversation state lives in the saved chat messages). */
 (function () {
   "use strict";
@@ -33,7 +38,7 @@
   };
   var ALL_FILES = ["b3-router-v9.json", "b3-people.json", "b3-tr.json", "b3-fh.json", "b3-fg.json"].concat(IDX.heb.map(function (x) { return x[2]; }), IDX.grk.map(function (x) { return x[2]; }), IDX.web.map(function (x) { return x[1]; }),
     ["sx-index.json", "wl-h-1.json", "wl-h-2.json", "wl-g-1.json", "wc-h-1.json", "wc-g-1.json", "wd-1.json", "wd-2.json", "wd-3.json", "wd-4.json", "wd-5.json", "wd-6.json", "wd-7.json", "wd-8.json", "wd-9.json", "wd-10.json", "wd-11.json"]);
-  var SIZE_MB = 31;   // all of the above, uncompressed (GitHub Pages sends them gzipped, about 9 MB)
+  var SIZE_MB = 32;   // all of the above, uncompressed (GitHub Pages sends them gzipped, about 9 MB)
   function L() { return window.BibleyLocalAI; }
   function prefs() { var p = {}; try { p = JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) {} return { lite: p.lite === true || (p.lite == null && autoLite()) }; }
   function setPrefs(p) { var c = Object.assign(prefs(), p || {}); try { localStorage.setItem(PREF, JSON.stringify(c)); } catch (e) {} return c; }
@@ -481,23 +486,69 @@
      (91 people, every relation with a KJV verse that names it) and the same facts guard the language model's answers. */
   var LAST = null;   // { st, head }: the state of the last answer given on this page (when the history has no saved state)
   function hkey(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 60); }
-  var PEO = null;
+  var PEO = null, PEO_P = null;
+  // v9.0 build 2: b3-people.json is Theographic Bible Metadata (viz.bible, CC BY-SA 4.0) - about 3,060 people with family ties,
+  // key KJV verses, first / last mention and recorded deaths - merged with the 91 hand-checked notes (which win where both
+  // speak). 1.2 MB (about 260 KB gzipped), so it is only fetched when a message is about a person (peopleHint) and kept in
+  // Cache Storage "b3-data-v1" like the other data files. An old 91-person copy (v1) left in that cache is replaced.
   async function people() {
     if (PEO) return PEO;
-    var d = await getJSON("b3-people.json"), byId = {}, names = {};
-    var add = function (k, id) { k = String(k || "").toLowerCase().trim(); if (!k) return; (names[k] = names[k] || []).indexOf(id) < 0 && names[k].push(id); };
-    d.people.forEach(function (p) { byId[p.id] = p; add(p.n, p.id); if (!/ /.test(p.n)) add(p.n, p.id); else if (!/ the /.test(p.n)) add(p.n.split(" ").pop(), p.id); p.aka.concat(p.kjv).forEach(function (a) { add(a, p.id); }); });
-    PEO = { byId: byId, names: names, amb: d.amb || {}, bp: d.bookperson || {}, list: d.people };
-    return PEO;
+    if (PEO_P) return PEO_P;
+    PEO_P = (async function () {
+      var d = await getJSON("b3-people.json");
+      if (!d || !(d.v >= 2)) {   // a 9.0 test build's copy: drop it and fetch the new file
+        delete files["b3-people.json"];
+        try { if (window.caches) { var c = await caches.open(DATA_CACHE); await c.delete(base() + "b3-people.json"); } } catch (e) {}
+        d = await getJSON("b3-people.json");
+      }
+      var byId = {}, names = {}, core = {};
+      var add = function (k, id, isCore) { k = String(k || "").toLowerCase().trim(); if (!k) return; (names[k] = names[k] || []).indexOf(id) < 0 && names[k].push(id); if (isCore) core[k] = 1; };
+      d.people.forEach(function (p) {
+        p.aka = p.aka || []; p.kjv = p.kjv || []; p.rel = p.rel || {}; p.refs = p.refs || [];
+        var isCore = !/_\d+$/.test(p.id);   // the 91 hand-written notes keep their short ids ("ruth", "saul-king")
+        byId[p.id] = p; add(p.n, p.id, isCore);
+        if (/ /.test(p.n) && isCore && !/ the /.test(p.n)) add(p.n.split(" ").pop(), p.id, true);
+        if (p.t && p.t !== p.n && !/[()]/.test(p.t) && !/ the (son|daughter|wife|husband|father|mother) of /.test(p.t)) add(p.t, p.id, isCore);
+        p.aka.concat(p.kjv).forEach(function (a) { add(a, p.id, isCore); });
+      });
+      var keys = Object.keys(names).sort(function (a, b) { return b.length - a.length; });
+      PEO = { byId: byId, names: names, core: core, keys: keys, amb: d.amb || {}, bp: d.bookperson || {}, list: d.people, src: d.src, sha: d.sha };
+      return PEO;
+    })();
+    PEO_P.catch(function () { PEO_P = null; });
+    return PEO_P;
+  }
+  // Does this message need the people file? (so a verse look-up or a word question never waits for it)
+  var CORE_NAMES = /\b(adam|eve|cain|abel|seth|enoch|methuselah|noah|abraham|abram|sarah|sarai|hagar|ishmael|lot|melchizedek|isaac|rebekah|rebecca|esau|jacob|israel|rachel|leah|joseph|moses|aaron|miriam|joshua|caleb|rahab|deborah|gideon|samson|delilah|ruth|naomi|boaz|obed|hannah|samuel|eli|saul|jonathan|david|goliath|bathsheba|absalom|solomon|elijah|elisha|ahab|jezebel|isaiah|jeremiah|daniel|nebuchadnezzar|esther|mordecai|job|jonah|nehemiah|ezra|jesus|christ|mary|elisabeth|elizabeth|zacharias|peter|simon|andrew|james|john|matthew|thomas|judas|magdalene|martha|lazarus|nicodemus|zacchaeus|pilate|paul|barnabas|timothy|stephen|luke|mark|herod|lydia|cornelius|gabriel|elimelech|mahlon|chilion|orpah|jesse|laban|judah|benjamin|reuben|levi|dinah|cephas)\b/i;
+  var PEOPLE_HINT = /\b(who|whom|whose|wife|wives|husband|married|marry|father|mother|dad|mom|mum|sons?|daughters?|brothers?|sisters?|siblings|parents|children|kids|family|grand\w*|uncle|aunt|nephew|niece|cousin|in[- ]law|die|died|dead|death|killed|born|tribe|descendants?|ancestors?|lineage|genealogy)\b/i;
+  var NOT_NAMES = /^(?:I|God|Lord|LORD|Bible|Holy|Spirit|Ghost|Christian|Christians|Jews?|Gentiles?|Old|New|Testament|Gospel|KJV|Greek|Hebrew|English|Amen|OK|Okay|Hi|Hello|Thanks|Please|Yes|No|What|Who|How|Why|When|Where|Which|Is|Was|Are|Did|Do|Does|Can|Tell|Explain|Show|Read|Give|The|A|An|And|But|So|In|On|Of|My|Me)$/;
+  function peopleHint(q, st) {
+    if (PEO) return true;
+    if (st && (st.person || st.person2 || (st.pending && st.pending.opts))) return true;
+    var s = String(q || "").replace(/\b(?:[1-3]\s?)?[A-Za-z]+\.?\s+\d{1,3}(?:\s*:\s*\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?)?\b/g, " ");   // "John 3:16" is a verse, not John
+    if (PEOPLE_HINT.test(s) || CORE_NAMES.test(s)) return true;
+    var caps = s.replace(/^\W*\w+/, "").match(/\b[A-Z][a-z]{2,}\b/g) || [];
+    bookName(0);
+    return caps.some(function (w) { return !NOT_NAMES.test(w) && !BOOKNAMES.some(function (b) { return b.split(" ").pop() === w; }); });
   }
   var RISKY = { job: 1, mark: 1, lot: 1, eve: 1, luke: 1, will: 1, israel: 1, simon: 1, christ: 1, levi: 1, john: 1, james: 1, mary: 1, joseph: 1, herod: 1, saul: 1, judas: 1, god: 1, edom: 1, jesus: 0 };
-  // names of people in a message: [{ key, ids }] (longest match first; "Job", "Mark", "Lot" only when capitalised)
-  function namesIn(q, P) {
+  // ordinary English words that are also the names of minor Bible people: only a capitalised use in the middle of a sentence counts
+  var COMMON = { so: 1, on: 1, er: 1, ono: 1, hur: 1, ham: 1, ram: 1, dan: 1, gad: 1, asa: 1, uz: 1, pul: 1, lud: 1, iru: 1, ard: 1, ner: 1, hod: 1, rose: 1, hope: 1, amen: 1, bani: 1, put: 1, tola: 1, shua: 1, base: 1, nob: 1, rei: 1, reu: 1, ira: 1, eden: 1, pua: 1, ulla: 1, ammi: 1, mesha: 1, ezer: 1, eder: 1, beri: 1, ebed: 1, mash: 1, gog: 1, cush: 1, arab: 1, anath: 1, hen: 1, ebal: 1, sheba: 1, love: 1, joy: 1, grace: 1, faith: 1, peace: 1, mercy: 1 };
+  // names of people in a message: [{ key, ids }] (longest match first; "Job", "Mark", "Lot" only when capitalised; names only in
+  // the Theographic data only when capitalised, unless loose (an extracted name like "who was mahlon"))
+  function namesIn(q, P, loose) {
     if (!P) return []; var out = [], low = " " + String(q).toLowerCase().replace(/[^a-z' -]/g, " ").replace(/'s\b/g, "") + " ";
-    Object.keys(P.names).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) {
+    (P.keys || Object.keys(P.names)).forEach(function (k) {
       var i = low.indexOf(" " + k + " "); if (i < 0) return;
       if (out.some(function (o) { return o.at <= i && i < o.at + o.key.length + 1; })) return;
       if (RISKY[k] === 1 && !/ /.test(k)) { var cap = new RegExp("\\b" + k.charAt(0).toUpperCase() + k.slice(1) + "\\b"); if (k === "job" || k === "mark" || k === "lot" || k === "eve" || k === "luke" || k === "will" || k === "israel" || k === "god" || k === "christ" || k === "edom" || k === "levi") { if (!cap.test(q)) return; } }
+      if (P.core && !P.core[k]) {
+        if (k.length < 3) return;
+        var capRe = new RegExp("(^|[^A-Za-z])" + k.split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join(" ") + "(?![a-z])");
+        var m = capRe.exec(String(q));
+        var midSentence = m && /[a-z,]\s*$/.test(String(q).slice(0, m.index + m[1].length));
+        if (COMMON[k] ? !midSentence : !(m || loose)) return;
+      }
       out.push({ key: k, ids: P.names[k], at: i });
     });
     return out.sort(function (a, b) { return a.at - b.at; });
@@ -596,13 +647,13 @@
   }
   // Resolves a follow-up into a route ({ intent, ... }) or a rewritten question ({ rewrite }); null = not a follow-up
   async function followUp(msg, st, ctx) {
-    var s = String(msg || "").trim(), low = s.toLowerCase(), P = await people().catch(function () { return null; });
+    var s = String(msg || "").trim(), low = s.toLowerCase(), P = PEO;
     if (st.pending && st.pending.opts) {
       var o = pendingPick(s, st.pending);
       if (o) {
         var a = o[1].split(":");
         if (a[0] === "book") return { intent: "book", b: +a[1], why: "clarified" };
-        if (a[0] === "person") return { intent: "person", id: a[1], mode: st.pending.rel ? "rel" : "who", rel: st.pending.rel || "", why: "clarified" };
+        if (a[0] === "person") return { intent: "person", id: a[1], mode: st.pending.mode || (st.pending.rel ? "rel" : "who"), rel: st.pending.rel || "", count: !!st.pending.count, why: "clarified" };
       }
     }
     if (YES_RE.test(s) && st.offer && st.offer.q) return { rewrite: st.offer.q, why: "yes" };
@@ -672,8 +723,8 @@
   }
 
   // ---- people ----
-  var RELW = { husband: "husband", hubby: "husband", wife: "wife", wives: "wife", spouse: "spouse", married: "spouse", marry: "spouse", father: "father", dad: "father", daddy: "father", mother: "mother", mom: "mother", mum: "mother", parents: "parents", parent: "parents", son: "son", sons: "son", daughter: "daughter", daughters: "daughter", children: "children", kids: "children", child: "children", brother: "brother", brothers: "brother", brethren: "brother", sister: "sister", sisters: "sister", siblings: "siblings", grandfather: "grandfather", grandmother: "grandmother", grandson: "grandson", cousin: "cousin", uncle: "uncle", nephew: "nephew", family: "family", "mother-in-law": "mother-in-law", "father-in-law": "father-in-law", "daughter-in-law": "daughter-in-law", "sister-in-law": "sister-in-law", "great-grandson": "great-grandson", "great-grandmother": "great-grandmother", "great-grandfather": "great-grandfather" };
-  var REL_ALT = "husband|hubby|wife|wives|spouse|father|dad|daddy|mother|mom|mum|parents?|sons?|daughters?|children|kids|child|brothers?|brethren|sisters?|siblings|grandfather|grandmother|grandson|cousin|uncle|nephew|family|mother-in-law|father-in-law|daughter-in-law|sister-in-law|great-grandson|great-grandmother|great-grandfather";
+  var RELW = { husband: "husband", hubby: "husband", wife: "wife", wives: "wife", spouse: "spouse", married: "spouse", marry: "spouse", father: "father", dad: "father", daddy: "father", mother: "mother", mom: "mother", mum: "mother", parents: "parents", parent: "parents", son: "son", sons: "son", daughter: "daughter", daughters: "daughter", children: "children", kids: "children", child: "children", brother: "brother", brothers: "brother", brethren: "brother", sister: "sister", sisters: "sister", siblings: "siblings", grandfather: "grandfather", grandmother: "grandmother", grandson: "grandson", cousin: "cousin", uncle: "uncle", nephew: "nephew", family: "family", "mother-in-law": "mother-in-law", "father-in-law": "father-in-law", "daughter-in-law": "daughter-in-law", "sister-in-law": "sister-in-law", "great-grandson": "great-grandson", "great-grandmother": "great-grandmother", "great-grandfather": "great-grandfather", granddaughter: "granddaughter", grandsons: "grandson", granddaughters: "granddaughter", grandchildren: "grandchildren", grandkids: "grandchildren", grandparents: "grandparents", aunt: "aunt", niece: "niece", nephews: "nephew", nieces: "niece", uncles: "uncle", aunts: "aunt", "son-in-law": "son-in-law", "brother-in-law": "brother-in-law", "in-laws": "in-laws", husbands: "husband" };
+  var REL_ALT = "great-grandmother|great-grandfather|daughter-in-law|great-grandson|granddaughters?|brother-in-law|mother-in-law|father-in-law|sister-in-law|grandchildren|grandparents|grandfather|grandmother|son-in-law|daughters?|grandsons|grandkids|children|brothers?|brethren|siblings|grandson|husbands|husband|parents?|sisters?|nephews|in-laws|spouse|father|mother|cousin|nephew|family|nieces?|uncles|hubby|wives|daddy|child|uncle|aunts?|wife|sons?|kids|dad|mom|mum";
   function relQuestion(q) {
     var s = " " + String(q || "").toLowerCase().replace(/[?!.]+/g, " ").replace(/\b(mother|father|daughter|sister|son|brother) in law\b/g, "$1-in-law").replace(/\bgreat grand/g, "great-grand").replace(/\u2019/g, "'") + " ", m;
     if ((m = new RegExp("\\b([a-z][a-z -]*?)'s?\\s+(" + REL_ALT + ")\\b").exec(s))) return { name: m[1].replace(/^.*\b(?:was|is|were|are|who|what|did|does|named|called|of|about)\s+/, "").trim(), rel: RELW[m[2]] };
@@ -682,32 +733,117 @@
     if ((m = /\bdid ([a-z][a-z -]*?) have (?:any )?(kids|children|sons|daughters|brothers|sisters|a wife|a husband)\b/.exec(s))) return { name: m[1].trim(), rel: RELW[m[2].replace(/^a /, "")] };
     return null;
   }
+  var DEATH_Q = /^(?:(?:and|so|but|ok|okay|wait)[,\s]+)?(?:did|does|has|had|was|is)\s+([a-z][a-z' .-]{1,40}?)\s+(?:ever\s+|also\s+|really\s+|actually\s+)?(?:die|died|dies|dead|pass away|passed away|get killed|killed)\b|^(?:(?:and|so|but)[,\s]+)?(?:how|when|where|why)\s+(?:did|does)\s+([a-z][a-z' .-]{1,40}?)\s+die\b|^what happened to\s+([a-z][a-z' .-]{1,30}?)\s+in the end\b/i;
+  var COUNT_Q = /^(?:(?:and|so|ok|okay)[,\s]+)?how many\s+(sons|daughters|children|kids|brothers|sisters|wives|husbands|grandsons|grandchildren|siblings)\s+(?:did|does|had|has|do)\s+([a-z][a-z' .-]{1,40}?)\s*(?:have|had|has|got)?(?: in the bible)?[\s?!.]*$/i;
   var WHO_RE = /^(?:(?:and|so|ok|okay)[,\s]+)?(?:who (?:was|is|were)|tell me (?:about|who)|tell me who (?:was|is)|what do you know about|what can you tell me about|who's|whos|info on|about|teach me about)\s+(?:the\s+)?([a-z][a-z' -]{1,40}?)(?:\s+in the bible)?[\s?!.]*$/i;
-  function pickPerson(P, ids, rel) {   // several people share a name: the one with that relation, else null (ask)
+  // several people share a name: the one with that relation; the one the conversation is about (or a relative of them); the one
+  // whose label, family or book the question mentions; one far better known than the rest (only when the name has no clarifying
+  // question of its own, e.g. "Jacob" the patriarch vs the Jacob of Matthew 1:15); else null (ask)
+  var PICKED_OTHERS = 0;   // how many other people share the name of the one pickPerson just chose for being far better known
+  function pickPerson(P, ids, rel, ctxq, st, key) {
+    PICKED_OTHERS = 0;
+    if (!ids || !ids.length) return null;
     if (ids.length === 1) return P.byId[ids[0]];
-    if (rel) { var w = ids.map(function (id) { return P.byId[id]; }).filter(function (p) { return relItems(p, rel).length; }); if (w.length === 1) return w[0]; }
+    var cands = ids.map(function (id) { return P.byId[id]; }).filter(Boolean);
+    if (rel) { var w = cands.filter(function (p) { return relItems(p, rel).length; }); if (w.length === 1) return w[0]; if (w.length > 1) { cands = w; var wc = w.filter(function (p) { return !/_\d+$/.test(p.id); }); if (wc.length === 1 && !(st && (st.person || st.person2) && cands.some(function (p) { return p.id === st.person || p.id === st.person2; }))) return wc[0]; } }
+    if (st) {
+      var cur = [st.person, st.person2].filter(Boolean);
+      var hit = cands.filter(function (p) { return cur.indexOf(p.id) >= 0; }); if (hit.length === 1) return hit[0];
+      var kin = cands.filter(function (p) { return cur.some(function (c) { var o = P.byId[c]; return o && Object.keys(o.rel || {}).some(function (k) { return o.rel[k].some(function (x) { return x[2] === p.id; }); }); }); });
+      if (kin.length === 1) return kin[0];
+    }
+    if (ctxq) {
+      var words = String(ctxq).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(function (x) { return x.length > 3 && x !== key && !RELW[x] && !/^(what|when|where|which|about|tell|there|their|they|this|that|with|from|have|were|does|bible|person|people|many|much|happened|alive|dead|died|born|whose|grandparents|grandchildren)$/.test(x); });
+      if (words.length) {
+        var scored = cands.map(function (p) {
+          var hay = [p.t || "", p.who || "", p.e || "", p.book || ""].concat(Object.keys(p.rel || {}).map(function (k) { return p.rel[k].map(function (x) { return x[0]; }).join(" "); })).join(" ").toLowerCase();
+          return { p: p, s: words.filter(function (x) { return new RegExp("\\b" + x).test(hay); }).length };
+        }).sort(function (a, b) { return b.s - a.s; });
+        if (scored[0].s > 0 && scored[0].s > scored[1].s) return scored[0].p;
+      }
+    }
+    if (key && P.amb[key]) return null;
+    var core = cands.filter(function (p) { return !/_\d+$/.test(p.id); });   // one of the 91 well-known people (Obed the son of Boaz, Enoch who walked with God)
+    if (core.length === 1) { PICKED_OTHERS = cands.length - 1; return core[0]; }
+    var byVc = cands.slice().sort(function (a, b) { return (b.vc || 0) - (a.vc || 0); });
+    if ((byVc[0].vc || 0) >= 20 && (byVc[0].vc || 0) >= 8 * Math.max(1, byVc[1].vc || 0)) { PICKED_OTHERS = cands.length - 1; return byVc[0]; }
     return null;
   }
+  // relations: stored ones first; grandparents, grandchildren, uncles, aunts, nephews and nieces are worked out from the ids
+  var DERIVED = { grandfather: [["father", "mother"], ["father"]], grandmother: [["father", "mother"], ["mother"]], grandparents: [["father", "mother"], ["father", "mother"]],
+    grandson: [["son", "daughter"], ["son"]], granddaughter: [["son", "daughter"], ["daughter"]], grandchildren: [["son", "daughter"], ["son", "daughter"]],
+    uncle: [["father", "mother"], ["brother"]], aunt: [["father", "mother"], ["sister"]], nephew: [["brother", "sister"], ["son"]], niece: [["brother", "sister"], ["daughter"]] };
   function relItems(p, rel) {
-    var R = p.rel || {}, keys = { spouse: ["husband", "wife"], parents: ["father", "mother"], children: ["son", "daughter"], siblings: ["brother", "sister"], family: ["husband", "wife", "father", "mother", "son", "daughter", "brother", "sister"], father: ["father", "earthly father"] }[rel] || [rel], out = [];
-    keys.forEach(function (k) { (R[k] || []).forEach(function (x) { out.push({ kind: k, name: x[0], ref: x[1] }); }); });
+    var R = p.rel || {}, keys = { spouse: ["husband", "wife"], parents: ["father", "earthly father", "mother"], children: ["son", "daughter"], siblings: ["brother", "sister"], family: ["husband", "wife", "father", "earthly father", "mother", "son", "daughter", "brother", "sister"], father: ["father", "earthly father"], "in-laws": ["father-in-law", "mother-in-law", "brother-in-law", "sister-in-law", "son-in-law", "daughter-in-law"], grandparents: ["grandfather", "grandmother"], grandchildren: ["grandson", "granddaughter"] }[rel] || [rel], out = [], seen = {};
+    keys.forEach(function (k) { (R[k] || []).forEach(function (x) { if (seen[x[0]]) return; seen[x[0]] = 1; out.push({ kind: k, name: x[0], ref: x[1], id: x[2] || "" }); }); });
+    var dv = DERIVED[rel] || (rel === "grandparents" ? DERIVED.grandparents : null);
+    if (!out.length && dv && PEO) {
+      keys = dv[1];
+      dv[0].forEach(function (k1) { (R[k1] || []).forEach(function (x) { var mid = x[2] && PEO.byId[x[2]]; if (!mid) return;
+        dv[1].forEach(function (k2) { (mid.rel[k2] || []).forEach(function (y) { if (y[2] === p.id || seen[y[0]]) return; seen[y[0]] = 1;
+          var kind = { grandparents: k2 === "father" ? "grandfather" : "grandmother", grandchildren: k2 === "son" ? "grandson" : "granddaughter" }[rel] || rel;
+          out.push({ kind: kind, name: y[0], ref: y[1] || x[1], id: y[2] || "", via: mid.n }); }); }); }); });
+    }
     return out;
   }
-  function personFacts(p) {
-    var t = shortName(p) + ": " + p.who + "." + (p.book ? " Main story: the book of " + p.book + "." : "");
-    Object.keys(p.rel || {}).forEach(function (k) { t += " " + cap(k) + ": " + p.rel[k].map(function (x) { return x[0] + " (" + niceRef(x[1]) + ")"; }).join(", ") + "."; });
+  function describe(p) { return p.who || (p.e ? p.e.replace(/\.$/, "") : "") || "a person named in " + (p.book ? "the book of " + p.book : "the Bible"); }
+  function deathLine(p, quiet) {   // what the KJV says about this person's death, in a few words
+    if (p.dn) return p.dn;
+    if (p.d) return "The Bible records " + poss(shortName(p)) + " death (" + niceRef(p.d) + ").";
+    if (quiet) return "";
+    return "The Bible does not record " + poss(shortName(p)) + " death" + (p.l ? "; the last verse that names " + pr(p, "obj") + " is " + niceRef(p.l) : "") + ".";
+  }
+  var DEATHQ_RE = /\b(die|died|dies|dying|dead|death|alive|live|lived|living|kill|killed|happened|survive|survived|widow|end)\b/i;
+  function personFacts(p, q) {   // deaths only when the question is about them (a small model repeats whatever it is given)
+    var dq = DEATHQ_RE.test(q || "");
+    var t = shortName(p) + (p.t && p.t !== p.n ? " (" + p.t + ")" : "") + ": " + describe(p) + ". " + (dq ? deathLine(p, true) : "") + (p.book ? " Main story: the book of " + p.book + "." : "");
+    var order = ["father", "earthly father", "mother", "husband", "wife", "son", "daughter", "brother", "sister", "mother-in-law", "father-in-law", "daughter-in-law", "son-in-law"];
+    Object.keys(p.rel || {}).sort(function (a, b) { var x = order.indexOf(a), y = order.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).slice(0, 7).forEach(function (k) {
+      var xs = p.rel[k].slice(0, 6);
+      t += " " + cap(k) + ": " + xs.map(function (x) { var o = x[2] && PEO && PEO.byId[x[2]]; return x[0] + " (" + niceRef(x[1]) + (dq && o && o.d ? "; died, " + niceRef(o.d) : "") + ")"; }).join(", ") + (p.rel[k].length > 6 ? " and " + (p.rel[k].length - 6) + " more" : "") + ".";
+    });
     return t;
   }
   function quoteShort(v, max) { var t = v.text; if (t.length <= (max || 220)) return q(t); var cut = t.slice(0, max || 220).replace(/[,;:]?\s+\S*$/, ""); return q(cut + "\u2026"); }
   async function answerPerson(r, st) {
-    var P = await people(), p = r.id ? P.byId[r.id] : pickPerson(P, r.ids || [], r.rel), mode = r.mode || "who";
+    var P = await people(), p = r.id ? P.byId[r.id] : pickPerson(P, r.ids || [], r.rel, r.q || r.orig, st, r.key), mode = r.mode || "who", others = r.id ? 0 : PICKED_OTHERS;
     if (!p && r.ids && r.ids.length > 1) {
-      var am = P.amb[r.key] || null, opts = r.ids.map(function (id) { var x = P.byId[id]; return [x.n, "person:" + id, [x.n.toLowerCase().split(" ").pop()]]; });
+      var am = P.amb[r.key] || null, top = r.ids.map(function (id) { return P.byId[id]; }).filter(Boolean).sort(function (a, b) { return (b.vc || 0) - (a.vc || 0); });
+      var STOPW = /^(the|of|son|daughter|wife|husband|father|mother|and)$/;
+      var opts = top.slice(0, 4).map(function (x) { var lab = x.t || x.n; return [lab, "person:" + x.id, lab.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w && w !== r.key && !STOPW.test(w); }).concat(x.book ? [x.book.toLowerCase()] : [])]; });
       if (am) opts = am.opts.filter(function (o) { return /^person:/.test(o[1]); });
-      return { text: am && !/book/.test(am.opts.map(function (o) { return o[1]; }).join(" ")) ? am.q : "Which " + cap(r.key) + " do you mean: " + joinOr(opts.map(function (o) { return o[0]; })) + "?", refs: [], pending: { opts: opts, rel: mode === "rel" ? r.rel : "" }, suggest: opts.map(function (o) { return o[0]; }), focus: {} };
+      var more = !am && top.length > 4 ? " (There are " + top.length + " people named " + cap(r.key) + " in the Bible; these are the best known.)" : "";
+      return { text: (am && !/book/.test(am.opts.map(function (o) { return o[1]; }).join(" ")) ? am.q : "Which " + cap(r.key) + " do you mean: " + joinOr(opts.map(function (o) { return o[0]; })) + "?") + more, refs: [], pending: { opts: opts, rel: mode === "rel" ? r.rel : "", mode: mode, count: !!r.count }, suggest: opts.slice(0, 3).map(function (o) { return o[0]; }), focus: {} };
     }
     if (!p) return null;
     var N = shortName(p), refs = [], t = "", offer = null, sug = [], focus = { kind: "person", person: p.id };
+    var alsoNote = others ? " (There " + (others === 1 ? "is one other person" : "are " + numWord(others) + " other people") + " named " + N + " in the Bible, if you meant someone else.)" : "";
+    if (mode === "death" && r.relOf) {   // "did Ruth's mother-in-law die?" -> the death of Naomi
+      var ri = relItems(p, r.relOf), rp = ri[0] && ri[0].id && P.byId[ri[0].id];
+      if (rp) { p = rp; N = shortName(p); focus = { kind: "person", person: p.id }; others = 0; alsoNote = ""; }
+    }
+    if (mode === "death") {
+      var dv = p.d ? verseObj(p.d) : null, ask = String(r.q || "").toLowerCase(), how = /^how\b/.test(ask), when = /^when\b/.test(ask), where = /^where\b/.test(ask);
+      if (p.d || (p.dn && !/^(The Bible does not|He did not|She did not|Her death is not|His death is not)/.test(p.dn))) {
+        t = (how || when || where ? "" : "Yes. ") + (p.dn && !/^Her death is not|^His death is not/.test(p.dn) ? p.dn : "The Bible records " + poss(N) + " death in " + niceRef(p.d) + ".");
+        if (dv) { t += " " + niceRef(dv.ref) + " says, " + quoteShort(dv, 220); refs.push(dv); }
+        if (when && !/year|old|age/i.test(t)) t += "\n\nThe Bible doesn't give a calendar date for it.";
+      } else {
+        t = (p.dn ? (/^(He|She) did not/.test(p.dn) ? "No. " : "") + p.dn : (how || when || where ? "The Bible doesn't say " + (how ? "how" : when ? "when" : "where") + " " + N + " died; it doesn't record " + pr(p, "pos") + " death." : "The Bible doesn't record " + poss(N) + " death, so it never says " + pr(p, "sub") + " died."));
+        var gone = [];
+        Object.keys(p.rel || {}).forEach(function (k) { if (!/^(husband|wife|son|daughter|father|mother|brother|sister)$/.test(k)) return; p.rel[k].forEach(function (x) { var o = x[2] && P.byId[x[2]]; if (o && o.d && gone.length < 4) gone.push({ k: k, n: x[0], d: o.d }); }); });
+        if (gone.length && !p.dn) {
+          var byRef = {}; gone.forEach(function (g) { (byRef[g.d] = byRef[g.d] || []).push(g); });
+          t += " What it does record: " + Object.keys(byRef).map(function (d) { var gs = byRef[d], k = gs[0].k; return pr(p, "pos") + " " + (gs.length > 1 ? (k === "son" ? "sons" : k === "daughter" ? "daughters" : k + "s") : k) + " " + joinAnd(gs.map(function (g) { return g.n; })) + " died (" + niceRef(d) + ")"; }).join(", and ") + ".";
+          var dv2 = verseObj(gone[0].d); if (dv2) refs.push(dv2);
+        }
+        var lv = p.l ? verseObj(p.l) : null;
+        if (lv && !p.dn) { t += " The last time the Bible mentions " + pr(p, "obj") + " is " + niceRef(lv.ref) + ": " + quoteShort(lv, 200); refs.push(lv); }
+        else if (p.dn) { var m3 = /\(([1-3]?\s?[A-Z][a-z]+ \d+:\d+)/.exec(p.dn), v3 = m3 ? verseObj(m3[1]) : null; if (v3) refs.push(v3); }
+      }
+      focus.cites = refs.map(function (v) { return v.ref; });
+      return { text: t + alsoNote, refs: refs.slice(0, 2), focus: focus, suggest: ["Who was " + pr(p, "sub") + "?", "Where is " + pr(p, "pos") + " story?"] };
+    }
     if (mode === "rel") {
       var items = relItems(p, r.rel);
       if (!items.length) {
@@ -721,17 +857,29 @@
       var parts = [];
       Object.keys(byKind).forEach(function (k, ki) {
         var xs = byKind[k], label = k.replace("earthly father", "earthly father");
-        if (xs.length === 1 || k === "husband" || k === "wife") {
-          var main = xs[0], mv = verseObj(main.ref);
-          if (ki === 0) { parts.push(poss(N) + " " + label + " was " + main.name + (mv ? ". " + niceRef(mv.ref) + " says, " + quoteShort(mv, 180) : " (" + niceRef(main.ref) + ").")); if (mv) refs.push(mv); }
-          else parts.push(cap(pr(p, "pos")) + " " + label + " was " + main.name + " (" + niceRef(main.ref) + ").");
-          if (xs.length > 1) parts.push(cap(pr(p, "sub")) + " was also married to " + joinAnd(xs.slice(1).map(function (x) { return x.name + " (" + niceRef(x.ref) + ")"; })) + ".");
+        var inlaw = /-in-law$/.test(k);
+        if (xs.length === 1 || ((k === "husband" || k === "wife") && !r.count) || inlaw) {
+          var main = xs[0], mv = verseObj(main.ref), via = main.via ? " (through " + main.via + ")" : "";
+          if (ki === 0) { parts.push(poss(N) + " " + label + " was " + main.name + via + (mv ? ". " + niceRef(mv.ref) + " says, " + quoteShort(mv, 180) : " (" + niceRef(main.ref) + ").")); if (mv) refs.push(mv); }
+          else parts.push(cap(pr(p, "pos")) + " " + label + " was " + main.name + via + " (" + niceRef(main.ref) + ").");
+          if (xs.length > 1) parts.push(inlaw ? joinAnd(xs.slice(1).map(function (x) { return x.name + " (" + niceRef(x.ref) + ")"; })) + (xs.length > 2 ? " were also " : " was also ") + pr(p, "pos") + " " + label + (xs.length > 2 ? "s" : "") + ", through another marriage."
+            : cap(pr(p, "sub")) + " was also married to " + joinAnd(xs.slice(1).map(function (x) { return x.name + " (" + niceRef(x.ref) + ")"; })) + ".");
         } else {
           var rs = xs.map(function (x) { return x.ref; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-          parts.push((ki === 0 ? N : cap(pr(p, "sub"))) + " had " + numWord(xs.length) + " " + label + (xs.length === 1 ? "" : "s") + " named in my notes: " + joinAnd(xs.map(function (x) { return x.name; })) + " (" + rs.map(niceRef).join("; ") + ").");
+          var vias = xs.filter(function (x) { return x.via; }).map(function (x) { return x.via; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+          parts.push((ki === 0 ? N : cap(pr(p, "sub"))) + " had " + numWord(xs.length) + " " + (xs.length === 1 ? label : label === "wife" ? "wives" : /-in-law$/.test(label) ? label.replace(/^(\w+)/, "$1s") : label + "s") + (r.count ? ": " : " named in my notes: ") + joinAnd(xs.map(function (x) { return x.name; })) + (vias.length ? " (through " + joinAnd(vias) + ")" : "") + " (" + rs.slice(0, 4).map(niceRef).join("; ") + (rs.length > 4 ? " \u2026" : "") + ").");
           if (ki === 0) { var fv = verseObj(rs[0]); if (fv) refs.push(fv); }
         }
       });
+      if (r.rel === "parents") {
+        if (!byKind.mother) parts.push("The Bible doesn't name " + pr(p, "pos") + " mother.");
+        if (!byKind.father && !byKind["earthly father"]) parts.push("The Bible doesn't name " + pr(p, "pos") + " father.");
+      }
+      if (/\b(die|died|dead|happened|death)\b/i.test(r.q || "")) {
+        var gone2 = items.filter(function (x) { var o = x.id && P.byId[x.id]; return o && o.d; }).map(function (x) { return x.name + " died (" + niceRef(P.byId[x.id].d) + ")"; });
+        var alive = items.filter(function (x) { var o = x.id && P.byId[x.id]; return o && !o.d; }).map(function (x) { return x.name; });
+        if (gone2.length) parts.push("What happened to them: " + joinAnd(gone2) + "." + (alive.length ? " The Bible doesn't record the death of " + joinAnd(alive) + "." : ""));
+      }
       t = parts.join(" ");
       var other = items[0] && P.names[items[0].name.toLowerCase()];
       if (other && other.length === 1 && P.byId[other[0]]) { focus.person = p.id; focus.person2 = other[0]; var o2 = P.byId[other[0]]; sug.push("Who was " + shortName(o2) + "?"); offer = { q: "who was " + shortName(o2), text: "Want to know more about " + shortName(o2) + "?" }; }
@@ -757,7 +905,10 @@
     }
     // who
     var kv = verseObj(p.refs[0]);
-    t = N + " was " + p.who + "." + (p.book ? " " + cap(pr(p, "pos")) + " story is told in the book of " + p.book + "." : "");
+    t = N + " was " + describe(p) + "." + (p.book ? " " + cap(pr(p, "pos")) + ((p.vc || 9) < 5 ? " name appears in the book of " : " story is told in the book of ") + p.book + "." : "");
+    if (p.e && p.who) t += " Easton's Bible Dictionary (1897) says: " + q(p.e);
+    if (p.d && (p.vc || 0) >= 5) { var dl = verseObj(p.d); if (dl && dl.ref !== (kv && kv.ref)) t += " The Bible records " + pr(p, "pos") + " death in " + niceRef(dl.ref) + "."; }
+    t += alsoNote;
     if (kv) { t += "\n\nA verse to know: " + niceRef(kv.ref) + ", " + quoteShort(kv, 240); refs.push(kv); }
     var firstRel = ["husband", "wife", "father", "mother", "son"].filter(function (k) { return p.rel && p.rel[k]; })[0];
     if (firstRel) { var rq = "who was " + poss(N) + " " + firstRel; offer = { q: rq, text: { husband: "Want to hear who " + pr(p, "sub") + " married?", wife: "Want to know who " + pr(p, "sub") + " married?", father: "Want to know who " + pr(p, "pos") + " father was?", mother: "Want to know who " + pr(p, "pos") + " mother was?", son: "Want to know about " + pr(p, "pos") + " children?" }[firstRel] }; sug.push("Who was " + pr(p, "pos") + " " + firstRel + "?"); }
@@ -767,29 +918,34 @@
   }
   // fact guard: a sentence that names two or more people from my notes together with a family word ("husband", "father of",
   // "mother-in-law" ...) is kept only if my notes support that relation for at least one pair of them; otherwise it is dropped.
-  var RINV = { husband: ["wife"], wife: ["husband"], father: ["son", "daughter"], mother: ["son", "daughter"], son: ["father", "mother"], daughter: ["father", "mother"], brother: ["brother", "sister"], sister: ["brother", "sister"], "mother-in-law": ["daughter-in-law"], "daughter-in-law": ["mother-in-law"], grandmother: ["grandson"], grandfather: ["grandson"], grandson: ["grandmother", "grandfather"], cousin: ["cousin"] };
+  var RINV = { husband: ["wife"], wife: ["husband"], father: ["son", "daughter"], mother: ["son", "daughter"], son: ["father", "mother"], daughter: ["father", "mother"], brother: ["brother", "sister"], sister: ["brother", "sister"], "mother-in-law": ["daughter-in-law", "son-in-law"], "daughter-in-law": ["mother-in-law", "father-in-law"], "father-in-law": ["son-in-law", "daughter-in-law"], "son-in-law": ["father-in-law", "mother-in-law"], "brother-in-law": ["brother-in-law", "sister-in-law"], "sister-in-law": ["sister-in-law", "brother-in-law"], grandmother: ["grandson", "granddaughter"], grandfather: ["grandson", "granddaughter"], grandson: ["grandmother", "grandfather"], granddaughter: ["grandmother", "grandfather"], "great-grandmother": ["great-grandson", "great-granddaughter"], "great-grandfather": ["great-grandson", "great-granddaughter"], "great-grandson": ["great-grandmother", "great-grandfather"], "great-granddaughter": ["great-grandmother", "great-grandfather"], cousin: ["cousin"] };
   var EDGES = null;
-  function edges(P) {
-    if (EDGES) return EDGES; var E = [], nm = {};
-    P.list.forEach(function (p) { var subj = [p.n].concat(p.aka, p.kjv).map(function (x) { return x.toLowerCase().split(" ")[0]; }); subj.forEach(function (x) { nm[x] = 1; });
-      Object.keys(p.rel || {}).forEach(function (k) { p.rel[k].forEach(function (x) { var o = x[0].toLowerCase().split(" ")[0]; nm[o] = 1; subj.forEach(function (sj) { E.push([o, k.replace(/^earthly /, ""), sj]); }); }); }); });   // [a, rel, b] = a is b's rel
-    EDGES = { E: E, names: nm }; return EDGES;
+  function edges(P) {   // "a|rel|b" = a is b's rel (first names, lower case), with grandparents worked out from the ids
+    if (EDGES) return EDGES; var E = new Set(), inv = new Set(), nm = {}, kinds = {};
+    var first = function (x) { return String(x || "").toLowerCase().split(" ")[0]; };
+    var put = function (o, k, sj) { E.add(o + "|" + k + "|" + sj); inv.add(o); inv.add(sj); kinds[k] = 1; };
+    P.list.forEach(function (p) { var subj = [p.n].concat(p.aka, p.kjv).map(first); subj.forEach(function (x) { nm[x] = 1; });
+      Object.keys(p.rel || {}).forEach(function (k) { var kk = k.replace(/^earthly /, ""); p.rel[k].forEach(function (x) { var o = first(x[0]); nm[o] = 1; subj.forEach(function (sj) { put(o, kk, sj); });
+        if (x[2] && (kk === "father" || kk === "mother")) { var par = P.byId[x[2]]; if (par) ["father", "mother"].forEach(function (k2) { (par.rel[k2] || []).forEach(function (y) { subj.forEach(function (sj) { put(first(y[0]), k2 === "father" ? "grandfather" : "grandmother", sj); });
+          var gp = y[2] && P.byId[y[2]]; if (gp) ["father", "mother"].forEach(function (k3) { (gp.rel[k3] || []).forEach(function (z) { subj.forEach(function (sj) { put(first(z[0]), k3 === "father" ? "great-grandfather" : "great-grandmother", sj); }); }); }); }); }); }
+      }); }); });
+    EDGES = { E: E, inv: inv, names: nm, kinds: kinds }; return EDGES;
   }
-  function supported(P, a, r, b) { var E = edges(P).E; return E.some(function (e) { return (e[0] === a && e[1] === r && e[2] === b) || (e[0] === b && (RINV[r] || []).indexOf(e[1]) >= 0 && e[2] === a) || (e[0] === a && e[2] === b && r === "spouse" && (e[1] === "husband" || e[1] === "wife")); }); }
+  function supported(P, a, r, b) { var X = edges(P), E = X.E; if (E.has(a + "|" + r + "|" + b)) return true; if ((RINV[r] || []).some(function (k) { return E.has(b + "|" + k + "|" + a); })) return true; return r === "spouse" && (E.has(a + "|husband|" + b) || E.has(a + "|wife|" + b) || E.has(b + "|husband|" + a) || E.has(b + "|wife|" + a)); }
   function genderOk(P, a, r) { var ids = P.names[a] || []; if (ids.length !== 1) return true; var g = P.byId[ids[0]].g; return !(g === "f" && /^(father|husband|son|brother|grandfather|grandson)$/.test(r)) && !(g === "m" && /^(mother|wife|daughter|sister|grandmother|mother-in-law|daughter-in-law)$/.test(r)); }
-  function involved(P, a) { return edges(P).E.some(function (e) { return e[0] === a || e[2] === a; }); }
+  function involved(P, a) { return edges(P).inv.has(a); }
   function factGuard(text, P) {
     if (!P) return { text: text, dropped: 0 };
-    var EN = edges(P).names, dropped = 0, RW = /\b(mother-in-law|daughter-in-law|son-in-law|father-in-law|sister-in-law|brother-in-law|husband|wife|father|mother|son|daughter|brother|sister|grandmother|grandfather|grandson|cousin|married|marry|marries)\b/gi;
+    var EN = edges(P).names, dropped = 0, RW = /\b(great-grandmother|great-grandfather|great-grandson|great-granddaughter|mother-in-law|daughter-in-law|son-in-law|father-in-law|sister-in-law|brother-in-law|husband|wife|father|mother|son|daughter|brother|sister|grandmother|grandfather|grandson|cousin|married|marry|marries)\b/gi;
     var sents = String(text).match(/[^.!?\n]+(?:[.!?]+["\u201d\u2019)]*|$)\s*|\n+/g) || [String(text)];
     var keep = sents.filter(function (sn) {
-      var low = sn.replace(/\b(mother|daughter|father|son|sister|brother) in law\b/gi, "$1-in-law"), rels = [], m; RW.lastIndex = 0;
+      var low = sn.replace(/\b(mother|daughter|father|son|sister|brother) in law\b/gi, "$1-in-law").replace(/\bgreat[ -]grand/gi, "great-grand"), rels = [], m; RW.lastIndex = 0;
       while ((m = RW.exec(low))) { var w = m[1].toLowerCase(); rels.push(/^marr/.test(w) ? "spouse" : w); }
       if (!rels.length) return true;
       var names = (low.match(/\b[A-Z][a-z]+\b/g) || []).map(function (x) { return x.toLowerCase(); }).filter(function (x, i, a) { return EN[x] && a.indexOf(x) === i; });
       if (names.length < 2) return true;
       var bad = rels.filter(function (r) { return r !== "spouse" || true; }).some(function (r) {
-        var anyKnown = false, ok = false; if (r !== "spouse" && !edges(P).E.some(function (e) { return e[1] === r || (RINV[r] || []).indexOf(e[1]) >= 0; })) return false;
+        var anyKnown = false, ok = false; if (r !== "spouse" && !edges(P).kinds[r] && !(RINV[r] || []).some(function (k) { return edges(P).kinds[k]; })) return false;
         names.forEach(function (a) { names.forEach(function (b) { if (a === b) return; if (involved(P, a) && involved(P, b)) anyKnown = true; if (supported(P, a, r, b) && genderOk(P, a, r)) ok = true; }); });
         return anyKnown && !ok;
       });
@@ -889,10 +1045,11 @@
   }
 
   // ---- ambiguity: ask before guessing ----
-  async function ambiguity(qs, st) {
-    var P = await people().catch(function () { return null; }); if (!P) return null;
+  async function ambiguity(qs, st, P) {
+    P = P || PEO; if (!P) return null;
     var s = String(qs || "").toLowerCase().replace(/[?!.]+$/, "").trim(), m = /^(?:who (?:was|is)|tell me about|what about|about)?\s*([a-z]+)$/.exec(s);
     if (!m) return null; var name = m[1], who = /^(who|tell me about)/.test(s);
+    if (P.names[name] && P.names[name].length > 1 && st && (st.person || st.person2)) { var ctxp = pickPerson(P, P.names[name], null, "", st, ""); if (ctxp && (ctxp.id === st.person || ctxp.id === st.person2 || !PICKED_OTHERS)) return null; }
     if (P.amb[name]) { var am = P.amb[name], opts = who ? am.opts.filter(function (o) { return /^person:/.test(o[1]); }) : am.opts;
       var qq = who && opts.length !== am.opts.length ? "Which " + cap(name) + " do you mean: " + joinOr(opts.map(function (o) { return o[0]; })) + "?" : am.q;
       return { intent: "clarify", text: qq, pending: { opts: opts }, suggest: opts.map(function (o) { return cap(o[0]); }), why: "ambiguous-name" }; }
@@ -930,7 +1087,8 @@
   // understand(q, ctx) -> { r: route, st: state before this message, qtype, resolved }: follow-ups, pronouns, ambiguity,
   // people, comparisons and facts first, then the router (rules + classifier) on the resolved question.
   async function understand(question, ctx) {
-    var qs = String(question || "").trim(), st = convState(ctx), P = await people().catch(function () { return null; }), r = null, why = [];
+    var qs = String(question || "").trim(), st = convState(ctx), r = null, why = [];
+    var P = peopleHint(qs, st) ? await people().catch(function () { return null; }) : PEO;   // the people file loads on the first question about a person
     await router();
     var hard = /\b[HhGg]\s?\d{1,4}\b|[\u0590-\u05ff\u0370-\u03ff\u1f00-\u1fff]/.test(qs) || (L().findByReference(qs).length > 0 && !/^(?:and |what about |how about )?(?:verse|vs\.?|v\.?)\s*\d/i.test(qs));
     var fu = hard ? null : await followUp(qs, st, ctx), res = qs;
@@ -938,12 +1096,15 @@
     if (fu) { r = fu; }
     if (!r) {
       var rp = resolvePronouns(res, st, P); if (rp !== res) { why.push("pronoun"); res = rp; }
-      var amb = await ambiguity(res, st); if (amb) r = amb;
+      if (!P && res !== qs && peopleHint(res, st)) P = await people().catch(function () { return null; });
+      var amb = await ambiguity(res, st, P); if (amb) r = amb;
     }
     if (!r && !hard) {
-      var rq = relQuestion(res), wm = WHO_RE.exec(res), nm;
-      if (rq && P && (nm = namesIn(rq.name, P)).length) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "rel", rel: rq.rel, why: "relation" };
-      else if (wm && P && (nm = namesIn(wm[1], P)).length && nm[0].key.length >= wm[1].replace(/'s$/, "").trim().length - 2) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "who", why: "who" };
+      var resA = res.replace(/[\u2018\u2019]/g, "'"), rq = relQuestion(res), wm = WHO_RE.exec(res), dq = DEATH_Q.exec(resA), cq = COUNT_Q.exec(resA), nm;
+      if (dq && P && (nm = namesIn(dq[1] || dq[2] || dq[3], P, true)).length) { var drq = relQuestion(dq[1] || dq[2] || dq[3]); r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "death", relOf: drq ? drq.rel : "", rel: drq ? drq.rel : "", why: "death" }; }
+      else if (cq && P && (nm = namesIn(cq[2], P, true)).length) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "rel", rel: RELW[cq[1].toLowerCase()] || "children", count: true, why: "count-relation" };
+      else if (rq && P && (nm = namesIn(rq.name, P, true)).length) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "rel", rel: rq.rel, why: "relation" };
+      else if (wm && P && (nm = namesIn(wm[1], P, true)).length && nm[0].key.length >= wm[1].replace(/'s$/, "").trim().length - 2) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "who", why: "who" };
     }
     if (!r) { var xr = L().findByReference(res); if (xr.length && !LANG_RE.test(res) && /^(?:(?:yes|yeah|sure|ok|okay|so|and|please)[,\s]+)?(?:explain|what does .{0,40}\bmean|what is the meaning of|what's the meaning of|meaning of|help me understand|what is .{0,30} about|interpret)\b/i.test(res) && !targetWord(res) && !/\bmean\s+in\b/i.test(res)) r = { intent: "explain", ref: xr[0], end: xr[xr.length - 1].c === xr[0].c ? xr[xr.length - 1].v : xr[0].v, why: "explain-ref" }; }
     if (!r && !hard) { var ct = compareTerms(res); if (ct) r = { intent: "compare", terms: ct, why: "compare" }; }
@@ -955,7 +1116,7 @@
       if (r.intent === "follow") { var fk = st.kind || ""; r = fk === "verse" && st.ref ? { intent: "explain", ref: verseObj(st.ref), why: "classifier-follow" } : fk ? { intent: "more", kind: fk, why: "classifier-follow" } : { intent: "ask", why: "classifier-follow" }; }
       if (r.intent === "define" && /^(it|that|this|those|these|him|her|them)$/i.test(r.term || "")) r = st.kind === "word" && st.word ? { intent: "simple", why: "it-word" } : (st.ref || (ctx && ctx.ref)) ? { intent: "explain", ref: verseObj(st.ref || ctx.ref), why: "it-verse" } : { intent: "clarify", text: "What would you like me to explain? Tap a verse in the reader, or tell me the word or reference.", why: "it-unknown" };
     }
-    if (P && !r.persons) { var pn = namesIn(res, P).filter(function (x) { return x.ids.length === 1; }).map(function (x) { return x.ids[0]; }); if (pn.length) r.persons = pn.slice(0, 2); else if (st.person && r.intent === "ask" && (r.fu || why.indexOf("pronoun") >= 0)) r.persons = [st.person]; }
+    if (P && !r.persons) { var pn = namesIn(res, P).map(function (x) { var pp = pickPerson(P, x.ids, null, res, st, x.key); return pp ? pp.id : null; }).filter(Boolean); if (pn.length) r.persons = pn.slice(0, 2); else if (st.person && r.intent === "ask" && (r.fu || why.indexOf("pronoun") >= 0)) r.persons = [st.person]; }
     r.q = res; r.orig = qs; r.qtype = qType(res); r.resolvedBy = why.concat(r.why ? [r.why] : []);
     return { r: r, st: st, qtype: r.qtype, resolved: res };
   }
@@ -1050,7 +1211,7 @@
     var vs = adviceVerses(r.q).concat(extra.verses || []);
     if (r.persons && r.persons.length && PEO) {
       g.people = true;
-      for (var i = 0; i < r.persons.length; i++) { var p = PEO.byId[r.persons[i]]; if (!p) continue; g.facts.push(clip(personFacts(p), 360)); p.refs.slice(0, 2).forEach(function (x) { var v = verseObj(x); if (v) vs.push(v); }); Object.keys(p.rel).forEach(function (k) { p.rel[k].slice(0, 1).forEach(function (x) { var v = verseObj(x[1]); if (v && vs.length < 6) vs.push(v); }); }); }
+      for (var i = 0; i < r.persons.length; i++) { var p = PEO.byId[r.persons[i]]; if (!p) continue; g.facts.push(clip(personFacts(p, r.q), 480)); p.refs.slice(0, 2).forEach(function (x) { var v = verseObj(x); if (v) vs.push(v); }); Object.keys(p.rel).forEach(function (k) { p.rel[k].slice(0, 1).forEach(function (x) { var v = verseObj(x[1]); if (v && vs.length < 6) vs.push(v); }); }); }
       g.facts.push("Use only these facts about people. If the notes don't say something, say you're not sure.");
     }
     if (st.ref && (r.fu || /\b(it|that|this) verse\b|\bit\b/i.test(r.orig || "")) && st.kind === "verse") { var fv = verseObj(st.ref); if (fv) vs.unshift(fv); }
@@ -1218,7 +1379,7 @@
     b.disabled = true; b.textContent = "\u2713 Full model on";
     var t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (t) t("Full model on. It downloads once, the first time a question needs it.");
   });
-  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
+  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", _guard: function (t) { return people().then(function (P) { return factGuard(t, P); }); }, generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
     prefs: prefs, setPrefs: setPrefs, downloadAll: downloadAll, cachedCount: cachedCount, clearData: clearData, files: ALL_FILES, sizeMB: SIZE_MB,
     _t: { targetWord: targetWord, defineTerm: defineTerm, tnorm: tnorm, hcons: hcons, gnorm: gnorm, modernize: modernize, factGuard: function (t) { return factGuard(t, PEO); }, qType: qType, relQuestion: relQuestion, convMessages: convMessages, repairInline: repairInline } };
 })();
