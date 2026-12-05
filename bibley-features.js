@@ -13,7 +13,8 @@
   const K = {
     HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", NOTES: "bibley_notes_v1", VBM: "bibley_vbm_v1",
     PLAN: "bibley_plan_v1", READ: "bibley_read_v1", ACT: "bibley_activity_v1", PREFS: "bibley_prefs_v1",
-    SEEN: "bibley_today_seen_v1", VOTD: "bibley_votd_v1", POS: "bible_last_pos_v1", NB: "bibley_notebook_v1"
+    SEEN: "bibley_today_seen_v1", VOTD: "bibley_votd_v1", POS: "bible_last_pos_v1", NB: "bibley_notebook_v1",
+    MY: "bibley_myplans_v1", STASH: "bibley_plan_stash_v1"   // 9.6 Make your own plan (bibley-planmaker.js) + saved progress of plans you switched away from
   };
   const COLORS = ["yellow", "green", "blue", "pink", "purple"];
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -80,9 +81,18 @@
   function markActive(day = dayStr()) { const a = load(K.ACT, []); if (!a.includes(day)) { a.push(day); a.sort(); save(K.ACT, a.slice(-800)); } }
   function streak() {
     const set = new Set(load(K.ACT, [])); const today = dayStr();
-    let d = set.has(today) ? today : addDays(today, -1), n = 0;
-    while (set.has(d)) { n++; d = addDays(d, -1); }
+    // 9.6: a rest day of the active custom plan (a weekday it skips, on or after its start) doesn't break the streak
+    const rest = restTest();
+    let d = set.has(today) || rest(today) ? today : addDays(today, -1), n = 0, guard = 0;
+    while ((set.has(d) || rest(d)) && guard++ < 1200) { if (set.has(d)) n++; d = addDays(d, -1); }
     return { n, today: set.has(today) };
+  }
+  function restTest() {
+    let p = null; try { p = load(K.PLAN, null); } catch {}
+    const def = p && planDef(p.id); const wd = def && def.weekdays;
+    if (!wd || !wd.length || wd.length >= 7) return () => false;
+    const from = p.started || "0000";
+    return s => { if (s < from) return false; const [y, m, d] = s.split("-").map(Number); return !wd.includes(new Date(y, m - 1, d).getDay()); };
   }
   const readMap = () => load(K.READ, {});
   const PG = () => window.BibleyProgress || null;   // 8.5 Reading progress
@@ -91,21 +101,73 @@
   /* ================= reading plans ================= */
   const range = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= BOOKS[b][2]; c++) out.push([b, c]); return out; };
   const split = (list, days) => Array.from({ length: days }, (_, d) => list.slice(Math.floor(d * list.length / days), Math.floor((d + 1) * list.length / days)));
+  // 9.9.1 Advent: Road to Christmas. 27 days from the First Sunday of Advent to Christmas Day (the 2026 season is
+  // exactly 27 days, Sun Nov 29 - Fri Dec 25). Each day: [title, label, [book, chapter, part?]...]; part=1 = only part of the chapter.
+  const bix = n => BOOKS.findIndex(b => b[0] === n);
+  const ADVENT = [
+    ["First Sunday of Advent: Hope", "Isaiah 2:1-5 · Romans 13:11-14", [["Isaiah", 2, 1], ["Romans", 13, 1]]],
+    ["The first promise", "Genesis 3:8-15", [["Genesis", 3, 1]]],
+    ["The promise to Abraham", "Genesis 12:1-3 · 22:15-18", [["Genesis", 12, 1], ["Genesis", 22, 1]]],
+    ["A star out of Jacob", "Numbers 24:15-19", [["Numbers", 24, 1]]],
+    ["A king forever", "2 Samuel 7:1-17", [["2 Samuel", 7, 1]]],
+    ["Immanuel", "Isaiah 7:10-14 · 9:1-7", [["Isaiah", 7, 1], ["Isaiah", 9, 1]]],
+    ["A branch from Jesse", "Isaiah 11:1-10", [["Isaiah", 11, 1]]],
+    ["Second Sunday of Advent: Peace", "Isaiah 40:1-11 · Mark 1:1-8", [["Isaiah", 40, 1], ["Mark", 1, 1]]],
+    ["The desert shall rejoice", "Isaiah 35", [["Isaiah", 35]]],
+    ["The Lord our righteousness", "Jeremiah 23:1-8 · 33:14-16", [["Jeremiah", 23, 1], ["Jeremiah", 33, 1]]],
+    ["Out of Bethlehem", "Micah 5:2-5", [["Micah", 5, 1]]],
+    ["Your king is coming", "Zechariah 9:9-10", [["Zechariah", 9, 1]]],
+    ["My messenger", "Malachi 3:1-4 · 4:1-6", [["Malachi", 3, 1], ["Malachi", 4]]],
+    ["The suffering servant", "Isaiah 52:7-10 · 53", [["Isaiah", 52, 1], ["Isaiah", 53]]],
+    ["Third Sunday of Advent: Joy", "Isaiah 61 · John 1:6-8, 19-28", [["Isaiah", 61], ["John", 1, 1]]],
+    ["Zechariah and Elizabeth", "Luke 1:5-25", [["Luke", 1, 1]]],
+    ["The angel comes to Mary", "Luke 1:26-38", [["Luke", 1, 1]]],
+    ["Mary's song", "Luke 1:39-56", [["Luke", 1, 1]]],
+    ["John is born", "Luke 1:57-80", [["Luke", 1, 1]]],
+    ["The family line of Jesus", "Matthew 1:1-17", [["Matthew", 1, 1]]],
+    ["Joseph's dream", "Matthew 1:18-25", [["Matthew", 1, 1]]],
+    ["Fourth Sunday of Advent: Love", "John 3:16-21 · 1 John 4:7-16", [["John", 3, 1], ["1 John", 4, 1]]],
+    ["The Lord's anointed", "Psalm 2 · Psalm 98", [["Psalms", 2], ["Psalms", 98]]],
+    ["The Word became flesh", "John 1:1-18", [["John", 1, 1]]],
+    ["In the fullness of time", "Philippians 2:5-11 · Galatians 4:4-7", [["Philippians", 2, 1], ["Galatians", 4, 1]]],
+    ["Christmas Eve: born in Bethlehem", "Luke 2:1-20", [["Luke", 2, 1]]],
+    ["Christmas Day: the Light has come", "Isaiah 9:2-7 · Matthew 2:1-12 · Titus 2:11-14", [["Isaiah", 9, 1], ["Matthew", 2, 1], ["Titus", 2, 1]]]
+  ];
+  // First Sunday of Advent = the 4th Sunday before Christmas. Returns "YYYY-MM-DD" for the season around `d`.
+  function adventStart(d) {
+    d = d || dayStr(); let y = +d.slice(0, 4); if (d.slice(5) <= "01-06") y -= 1;
+    const xmas = new Date(y, 11, 25), w = xmas.getDay(), sun = new Date(y, 11, 25 - (w === 0 ? 7 : w) - 21);
+    return sun.getFullYear() + "-" + String(sun.getMonth() + 1).padStart(2, "0") + "-" + String(sun.getDate()).padStart(2, "0");
+  }
+  const adventDayIdx = (d) => { d = d || dayStr(); const st = adventStart(d); const n = Math.round((new Date(d + "T12:00") - new Date(st + "T12:00")) / 86400000); return n >= 0 && n < ADVENT.length ? n : -1; };
+  const CANDLE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.4 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .6-2.1 2-3.6z"/><path d="M12 8.5v2"/><rect x="8" y="10.5" width="8" height="10" rx="1.2"/><path d="M5.5 20.5h13"/></svg>';
   const PLANS = {
+    advent: { name: "Advent: Road to Christmas", svg: CANDLE_IC, ico: "🕯️", icon: "candle", advent: true, blurb: "27 days to Christmas · the promises, the prophets, the manger",
+      days: () => ADVENT.map(d => d[2].map(([n, c, part]) => part ? [bix(n), c, 1] : [bix(n), c])), titles: ADVENT.map(d => d[0]), labels: ADVENT.map(d => d[1]) },
     gospels30: { name: "Gospels in 30 days", ico: "✝️", icon: "cross", blurb: "Matthew, Mark, Luke & John · ~3 chapters a day", days: () => split(range(39, 42), 30) },
     pp31: { name: "Psalms & Proverbs in 31 days", ico: "🎵", icon: "music", blurb: "~5 psalms + 1 proverb a day", days: () => { const ps = split(range(18, 18), 31); return ps.map((d, i) => d.concat([[19, i + 1]])); } },
     nt90: { name: "New Testament in 90 days", ico: "📜", icon: "scroll", blurb: "Matthew → Revelation · ~3 chapters a day", days: () => split(range(39, 65), 90) },
     year365: { name: "Bible in a year", ico: "📖", icon: "book", blurb: "Genesis → Revelation · ~3–4 chapters a day", days: () => split(range(0, 65), 365) }
   };
+  // 9.6: plans you made (bibley-planmaker.js) live in "bibley_myplans_v1" as [{ id: "my-...", name, days: [[[b,c(,1 = part of the chapter)],...],...],
+  // labels?: [text per day], titles?: [text per day], weekdays?: [0-6], start?: "YYYY-MM-DD", blurb, created, updated }] and act like the built-in ones.
+  const PEN_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/></svg>';
+  const myPlans = () => { const a = load(K.MY, []); return Array.isArray(a) ? a.filter(x => x && x.id && Array.isArray(x.days) && x.days.length) : []; };
+  function planDef(id) {
+    if (PLANS[id]) return PLANS[id];
+    const m = myPlans().find(x => x.id === id); if (!m) return null;
+    return { name: m.name || "My plan", icon: "pen", ico: "✍️", blurb: m.blurb || "", custom: true, days: () => m.days, labels: m.labels || null, titles: m.titles || null, weekdays: Array.isArray(m.weekdays) ? m.weekdays : null, start: m.start || null, src: m };
+  }
   const planDaysCache = {};
-  const planDays = id => planDaysCache[id] || (planDaysCache[id] = PLANS[id].days());
-  const getPlan = () => { const p = load(K.PLAN, null); return p && PLANS[p.id] ? p : null; };
+  const planDays = id => PLANS[id] ? (planDaysCache[id] || (planDaysCache[id] = PLANS[id].days())) : ((planDef(id) || { days: () => [] }).days());
+  const getPlan = () => { const p = load(K.PLAN, null); return p && planDef(p.id) ? p : null; };
   function planState() {
     const p = getPlan(); if (!p) return null;
-    const days = planDays(p.id), done = p.done || {};
+    const days = planDays(p.id), done = p.done || {}; if (!days.length) return null;
     let idx = days.findIndex((_, i) => !done[i]); const finished = idx < 0; if (finished) idx = days.length - 1;
-    const doneCount = Object.keys(done).length;
-    return { p, days, idx, today: days[idx], finished, doneCount, total: days.length, pct: Math.round(doneCount / days.length * 100) };
+    const doneCount = Object.keys(done).filter(i => +i < days.length).length;
+    const def = planDef(p.id);
+    return { p, def, days, idx, today: days[idx], finished, doneCount, total: days.length, pct: Math.round(doneCount / days.length * 100) };
   }
   function summarize(chs) {
     const parts = []; let i = 0;
@@ -113,14 +175,34 @@
       parts.push(BOOKS[b][1] + " " + chs[i][1] + (j > i ? "–" + chs[j][1] : "")); i = j + 1; }
     return parts.join(" · ");
   }
-  function startPlan(id) { save(K.PLAN, { id, started: dayStr(), done: {} }); toast(PLANS[id].name + " started"); }
+  // 9.6: switching plans keeps the old plan's progress (resume it later); restart starts from Day 1.
+  const stash = () => { const s = load(K.STASH, {}); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; };
+  function stashCurrent() { const cur = load(K.PLAN, null); if (!cur || !cur.id || !Object.keys(cur.done || {}).length) return; const s = stash(); s[cur.id] = { started: cur.started, done: cur.done, at: dayStr() }; save(K.STASH, s); }
+  function startPlan(id, opts) {
+    opts = opts || {}; const def = planDef(id); if (!def) return;
+    const cur = load(K.PLAN, null); if (cur && cur.id !== id) stashCurrent();
+    const s = stash(), saved = s[id]; if (saved) { delete s[id]; save(K.STASH, s); }
+    if (opts.resume && saved) { save(K.PLAN, { id, started: saved.started || dayStr(), done: saved.done || {} }); toast("Resumed " + def.name); }
+    else { const st = def.start && def.start > dayStr() ? def.start : dayStr(); save(K.PLAN, { id, started: st, done: {} }); toast(def.name + " started"); }
+    updateDock(); refreshDoneButton();
+  }
+  // 9.9.1: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
+  // the days skipped are kept as "skip" (not counted as chapters read).
+  function adventCatchUp() {
+    const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
+    const i = adventDayIdx(); if (i <= 0) return;
+    const when = new Date(adventStart() + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    if (!confirm(`Advent began ${when}. Start at today's reading (Day ${i + 1}) and skip the days before?\n\nCancel starts at Day 1.`)) return;
+    p.done = p.done || {}; for (let k = 0; k < i; k++) if (!p.done[k]) p.done[k] = "skip"; save(K.PLAN, p);
+    updateDock(); refreshDoneButton();
+  }
   function completeDay(silent) {
     const st = planState(); if (!st || st.finished && st.p.done[st.idx]) return;
     const p = st.p; p.done = p.done || {}; p.done[st.idx] = dayStr(); save(K.PLAN, p);
-    const rm = readMap(); st.today.forEach(([b, c]) => { if (!rm[chKey(b, c)]) rm[chKey(b, c)] = dayStr(); }); save(K.READ, rm);
+    const rm = readMap(); st.today.forEach(([b, c, part]) => { if (!part && !rm[chKey(b, c)]) rm[chKey(b, c)] = dayStr(); }); save(K.READ, rm);   // 9.6: a passage that is only part of a chapter doesn't mark the chapter read
     markActive();
     const s = streak().n; const after = planState();
-    if (!silent) toast(after.finished ? "Plan complete: " + PLANS[p.id].name : `Day ${st.idx + 1} done ✓ · ${s}-day streak`, 3200);
+    if (!silent) toast(after.finished ? "Plan complete: " + st.def.name : `Day ${st.idx + 1} done ✓ · ${s}-day streak`, 3200);
     updateDock(); refreshDoneButton();
   }
   // A chapter checked as read: count it toward today's plan reading; finish the day when all are read.
@@ -470,7 +552,7 @@
   const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta"];
   // 7.4: the recap day log (time in Bibley, chapters opened) rides along too.
   const K_DAYLOG = "bibley_daylog_v1";
-  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1"]);
+  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1", K.MY, K.STASH]);
   function exportBackup() {
     const data = {}; BACKUP_KEYS.forEach(k => { const v = load(k, null); if (v != null) data[k] = v; });
     const blob = new Blob([JSON.stringify({ app: "Bibley", kind: "backup", v: 1, exported: new Date().toISOString(), data }, null, 1)], { type: "application/json" });
@@ -487,6 +569,8 @@
     };
     merge(K.HL, "obj"); merge(K.NOTES, "obj"); merge(K.VBM, "obj"); merge(K.READ, "obj"); merge(K.ACT, "set");
     if (Array.isArray(d[K.BM])) { const cur = load(K.BM, []); d[K.BM].forEach(x => { if (!cur.some(y => y.bookIdx === x.bookIdx && y.chapter === x.chapter)) cur.push(x); }); save(K.BM, cur); }
+    if (Array.isArray(d[K.MY])) { const cur = myPlans(); d[K.MY].forEach(x => { if (x && x.id && !cur.some(y => y.id === x.id)) cur.push(x); }); save(K.MY, cur); }   // 9.6
+    if (d[K.STASH] && typeof d[K.STASH] === "object") save(K.STASH, Object.assign({}, d[K.STASH], stash()));
     if (d[K.PLAN]) { const cur = getPlan(); if (!cur || Object.keys(d[K.PLAN].done || {}).length > Object.keys(cur.done || {}).length) save(K.PLAN, d[K.PLAN]); }
     if (d[K.PREFS] && !localStorage.getItem(K.PREFS)) { save(K.PREFS, d[K.PREFS]); applyPrefs(); }
     if (d[K.NB] && window.BibleyNotes && window.BibleyNotes.importData) window.BibleyNotes.importData(d[K.NB]);
@@ -503,10 +587,17 @@
     return `<div class="fx-streak"><span class="fire ${s.n ? "" : "off"}">${IC.flame}</span><div><div class="n">${s.n} day${s.n === 1 ? "" : "s"}</div><div class="fx-muted">${s.n ? (s.today ? "You read today. Keep it going!" : "Read today to keep your streak") : "Read a chapter to start a streak"}</div></div></div>`;
   }
   function todayPlanHtml(st) {
-    const rm = readMap();
-    if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(PLANS[st.p.id].name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
-    return `<div class="fx-eyebrow">${esc(PLANS[st.p.id].name)} · Day ${st.idx + 1} of ${st.total}</div>
-      <div style="font-family:Fraunces,Georgia,serif;font-size:17px;margin-top:6px;color:var(--gold-soft)">${esc(summarize(st.today))}</div>
+    const rm = readMap(), def = st.def || planDef(st.p.id);
+    if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(def.name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
+    // 9.6: custom plans can carry a label (verse ranges) and a title per day, rest days and a later start date
+    const label = def.labels && def.labels[st.idx], title = def.titles && def.titles[st.idx];
+    let note = "";
+    if (st.p.started && st.p.started > dayStr()) note = `Starts ${new Date(st.p.started + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}. You can read ahead.`;
+    else if (restTest()(dayStr())) note = "Rest day today. Nothing scheduled; read ahead if you like.";
+    return `<div class="fx-eyebrow">${esc(def.name)} · Day ${st.idx + 1} of ${st.total}</div>
+      ${title ? `<div class="fx-muted" style="margin-top:4px">${esc(title)}</div>` : ""}
+      <div style="font-family:Fraunces,Georgia,serif;font-size:17px;margin-top:6px;color:var(--gold-soft)">${esc(label || summarize(st.today))}</div>
+      ${note ? `<div class="fx-muted pm-restnote" style="margin-top:4px">${esc(note)}</div>` : ""}
       <div class="fx-chips">${st.today.map(([b, c]) => `<button class="fx-chip ${rm[chKey(b, c)] ? "done" : ""}" data-b="${b}" data-c="${c}">${esc(refOf(b, c))}</button>`).join("")}</div>
       <div class="fx-bar" aria-label="Plan progress"><i style="width:${st.pct}%"></i></div><div class="fx-muted">${st.doneCount} of ${st.total} days · ${st.pct}%</div>
       <button class="fx-btn primary block" data-a="markday" style="margin-top:12px">${IC.check}Mark today's reading done</button>`;
@@ -524,16 +615,28 @@
       const st = planState();
       if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
       body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">${st ? "Switch plan" : "Pick a plan"}</div>`));
-      Object.entries(PLANS).forEach(([id, pl]) => {
-        const cur = st && st.p.id === id;
-        const row = h(`<div class="fx-card"><div class="fx-plan"><div class="ico">${IC[pl.icon] || pl.ico}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(pl.blurb)}</div></div>
-          <button class="fx-btn small ${cur ? "" : "primary"}" data-id="${id}">${cur ? "Restart" : "Start"}</button></div></div>`);
-        row.querySelector("button").onclick = () => {
-          if (st && !confirm(cur ? "Restart this plan from Day 1?" : `Switch to "${pl.name}"? Your progress on the current plan resets (your streak stays).`)) return;
-          startPlan(id); updateDock(); refreshDoneButton(); plansSheet();
+      // 9.6 Make your own plan (bibley-planmaker.js): the buttons sit at the top of the list, your plans first
+      const PM = window.BibleyPlanMaker;
+      if (PM) { const mk = h(`<div class="fx-row pm-entry"><button class="fx-btn primary" data-a="pmnew" style="flex:1">+ Make your own plan</button><button class="fx-btn" data-a="pmhelp" style="flex:1">Help me build a plan</button></div>`); body.append(mk);
+        mk.querySelector('[data-a="pmnew"]').onclick = () => PM.open(); mk.querySelector('[data-a="pmhelp"]').onclick = () => PM.quiz(); }
+      const saved = stash();
+      const planRow = (id, pl, custom) => {
+        const cur = st && st.p.id === id, res = !cur && saved[id] && Object.keys(saved[id].done || {}).length;
+        const n = custom ? pl.src.days.length : 0;
+        const blurb = custom ? (pl.blurb || n + " days") + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "") : pl.blurb + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "");
+        const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}"><div class="fx-plan"><div class="ico">${IC[pl.icon] || pl.svg || (pl.custom ? PEN_IC : pl.ico)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
+          <div class="pm-acts">${custom && PM ? `<button class="fx-btn small" data-a="edit" aria-label="Edit ${esc(pl.name)}">Edit</button>` : ""}${res ? `<button class="fx-btn small primary" data-a="resume">Resume</button>` : ""}<button class="fx-btn small ${cur || res ? "" : "primary"}" data-a="start">${cur || res ? "Restart" : "Start"}</button></div></div></div>`);
+        if (row.querySelectorAll(".pm-acts .fx-btn").length > 1) row.querySelector(".fx-plan").classList.add("pm-many");
+        row.querySelector('[data-a="start"]').onclick = () => {
+          if ((st || res) && !confirm(cur || res ? "Restart this plan from Day 1?" : `Switch to "${pl.name}"? Your progress on the current plan is kept, so you can resume it later (your streak stays).`)) return;
+          startPlan(id); if (pl.advent) adventCatchUp(); plansSheet();
         };
+        const rb = row.querySelector('[data-a="resume"]'); if (rb) rb.onclick = () => { startPlan(id, { resume: true }); plansSheet(); };
+        const eb = row.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => PM.manage(id);
         body.append(row);
-      });
+      };
+      const mine = myPlans(); if (mine.length) { body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">My plans</div>`)); mine.forEach(m => planRow(m.id, planDef(m.id), true)); body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">Bibley plans</div>`)); }
+      Object.entries(PLANS).forEach(([id, pl]) => planRow(id, pl, false));
     });
   }
 
@@ -779,7 +882,7 @@
     voice: { notes: () => notes(), vbms: () => vbms(), toggleVbm: v => { const on = toggleVbm(v); decorateAll(); C.refreshLists(); return on; }, setNote: (v, t) => { setNote(v, t); decorateAll(); C.refreshLists(); }, setHighlight: (v, c) => { setHighlight(v, c); C.rerender && C.rerender(); C.refreshLists(); }, colors: COLORS.slice(), vKey: (b, c, v) => vKey(b, c, v), refOf: (b, c, v) => refOf(b, c, v), prefs: () => prefs(), setPref: (k, v) => setPref(k, v), closeSheet: () => closeSheet(), sheetOpen: () => !!sheetView },
     selection: () => selTarget(),
     onChapter,
-    open: { today: todaySheet, myBible, plans: plansSheet, settings: settingsSheet, share: shareSheet },
+    open: { today: todaySheet, myBible, plans: plansSheet, settings: settingsSheet, share: shareSheet, makePlan: o => window.BibleyPlanMaker && window.BibleyPlanMaker.open(o), planQuiz: o => window.BibleyPlanMaker && window.BibleyPlanMaker.quiz(o) },
     // used by bibley-notes.js (the paged Notes notebook)
     ui: { openSheet, closeSheet, toast, jumpTo, copyText, h, esc, refOf, vname, isOpen: view => sheetView === view, onClose: fn => { onSheetClose = fn; } },
     legacyNotes: {
@@ -790,8 +893,11 @@
     // v5.9: used by bibley-settings.js (the Settings screen); same keys, same functions as the classic sheet
     prefs: { get: () => prefs(), set: (k, v) => setPref(k, v), apply: () => applyPrefs(), key: K.PREFS, defaults: PREF_DEF },
     backup: { exportFile: () => exportBackup(), importText: t => importBackup(t), keys: () => BACKUP_KEYS.slice() },
-    plan: () => { const s = planState(); return s ? { name: PLANS[s.p.id].name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
+    plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
     readingSheet: () => readingSheet(),
+    // 9.6: used by bibley-planmaker.js (Make your own plan)
+    advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
+    plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },
     _test: { votdRef, planDays, streak, importBackup, exportData: () => { const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
   };
   buildDock(); wireSwipe();

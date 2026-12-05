@@ -13,6 +13,9 @@
         If the AI's quoted first words clearly belong to a verse next to the one it named (off-by-one
         numbering), the reference is moved to that verse. The verse text shown is always the KJV
         text from the app's data, never text written by the AI.
+     3b. Bibley 9.0: with Smart verse search on (Settings > AI Engine, bibley-vsearch.js), Bibley Search answers instead of
+        the language model: it finds verses by meaning blended with the keyword search, on this device and offline. When it is
+        off or can't start, steps 2-4 run exactly as before.
      4. If the AI can't be reached (offline, every provider busy) the on-device keyword + topic search
         (BibleyLocalAI.searchKJV) fills in, clearly labelled as keyword matches, with "Try again".
    Public: window.BibleyVerseFind = { open(query, opts), find(query), icon, version }.
@@ -35,6 +38,7 @@
     "If no verse fits the description, reply with exactly: NONE";
 
   function FX() { return window.BibleyFX; }
+  function smartOn() { var S = window.BibleySmartSearch; return !!(S && S.isOn()); }
   function C() { return window.BibleyCore; }
   function L() { return window.BibleyLocalAI; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -128,6 +132,13 @@
     if (!q) return { results: [], source: "none", keyword: [] };
     if (memo[q.toLowerCase()]) return memo[q.toLowerCase()];
     var Lx = L(); if (!Lx || !Lx.ensureKJV) throw err("no-bible");
+    // 9.0: Bibley Search (meaning + keywords) when Smart verse search is on and the text isn't a reference. It runs before the
+    // Bible is opened on this page (its worker has its own copy of the text); null = not available, carry on exactly as before.
+    var SS = window.BibleySmartSearch;
+    if (SS && SS.isOn() && !directRef(q)) {
+      var sm = null; try { sm = await SS.search(q, { k: MAX }); } catch (e) { sm = null; }
+      if (sm && sm.length) return { results: sm.map(function (h) { var r = { b: h.b, c: h.c, v1: h.v, v2: h.v, text: h.text }; r.ref = label(r); return r; }), source: "smart", keyword: [], weak: sm.weak };
+    }
     await Lx.ensureKJV();
     var d = directRef(q);
     if (d) { var dr = await resolve(d); if (dr) return (memo[q.toLowerCase()] = { results: [dr], source: "reference", keyword: [] }); }
@@ -206,7 +217,7 @@
       });
       function run() {
         var my = ++runId;
-        outEl.innerHTML = '<p class="bvf-status"><span class="bvf-spin" aria-hidden="true"></span>' + (L() && L().kjvReady && !L().kjvReady() ? "Opening the King James Bible\u2026" : "Searching Scripture with AI\u2026") + '</p>' + skeleton();
+        outEl.innerHTML = '<p class="bvf-status"><span class="bvf-spin" aria-hidden="true"></span>' + (L() && L().kjvReady && !L().kjvReady() ? "Opening the King James Bible\u2026" : smartOn() ? (window.BibleySmartSearch.isReady() ? "Searching with Bibley Search\u2026" : "Opening Bibley Search\u2026") : "Searching Scripture with AI\u2026") + '</p>' + skeleton();
         find(state.q).then(function (o) {
           if (my !== runId || !f.ui.isOpen(VIEW)) return;
           state.res = o.results; state.kw = o.keyword || [];
@@ -214,7 +225,7 @@
           if (o.results.length) {
             html += '<p class="bvf-note">' + (o.source === "reference" ? "Verse found by reference" : "Matches for \u201c" + esc(state.q) + "\u201d, best first") + '</p>';
             html += o.results.map(function (r, i) { return rowHtml(r, i, canAdd, "ai"); }).join("");
-            html += '<p class="bvf-foot">' + (o.source === "ai" ? "Found by AI" + (o.provider ? " (" + esc(o.provider) + ")" : "") + ". Every reference is checked against the Bible text; " : "") + "verse text from the King James Version.</p>";
+            html += '<p class="bvf-foot">' + (o.source === "smart" ? "Found by Bibley Search by meaning and keywords" + (o.weak ? " (only loosely related matches)" : "") + "; " : "") + (o.source === "ai" ? "Found by AI" + (o.provider ? " (" + esc(o.provider) + ")" : "") + ". Every reference is checked against the Bible text; " : "") + "verse text from the King James Version.</p>";
           } else if (o.error) {
             html += '<div class="fx-empty bvf-empty"><b>' + esc(errText(o.error)) + '</b><button type="button" class="fx-btn small primary" data-a="retry">Try again</button></div>';
           } else {

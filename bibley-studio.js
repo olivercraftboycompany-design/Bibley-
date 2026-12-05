@@ -428,14 +428,27 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "9.0";
+  const APP_VERSION = "9.9.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "9.0", date: "December 2026", items: [
+    { v: "9.9.2", date: "December 2026", items: [
       ["Bibley 3.0 talks with you", "The Study Assistant now remembers what you said earlier and understands follow-ups: ask \u201cwho was Ruth?\u201d, then \u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cwhat does it mean?\u201d, \u201cexplain it simpler\u201d, \u201cthe Greek?\u201d or just \u201ctell me more\u201d."],
       ["Friendlier answers", "Replies read like a friend talking, not a printout, and often end with a suggestion you can tap. Say \u201cyes\u201d to take it. If a name could mean more than one thing (\u201cJohn\u201d), Bibley asks which you mean."],
       ["Gets people right", "Questions about people in the Bible (who someone was, who they married, their parents, brothers and sisters) are answered from notes checked against the King James text, with the verse. Conversations work in Lite mode too, and + New chat starts fresh."],
       ["Knows 3,000 Bible people", "Bibley 3.0 now knows about 3,000 people in the Bible: their families (in-laws and grandchildren too), where they're first and last mentioned, and whether the Bible records their death. Ask “who was Ruth’s mother-in-law?”, “did Naomi die?” or “how many sons did Jacob have?”. If a name belongs to several people (Mary, Judas, Saul), Bibley uses your conversation or asks which one."]
+    ] },
+    { v: "9.9.1", date: "December 2026", items: [
+      ["Advent: Road to Christmas", "A 27-day reading plan from the First Sunday of Advent to Christmas Day: the first promise, the prophets, John the Baptist, Mary, Joseph and the manger. Each Sunday has its theme: Hope, Peace, Joy and Love. Find it first in Reading plans. Starting late? It can jump you to today's reading."],
+      ["Bibley Voice", "Read aloud now sounds like a real person. Bibley Voice is made right on your phone, so it needs no account and works offline after a one-time download (about 92 MB). Pick your reader (Grace, Michael, Emma, George, Bella or Caleb) and the speed in Settings > Audio."]
+    ] },
+    { v: "9.1", date: "December 2026", items: [
+      ["Bibley 4.0", "A smarter Bibley Agent with a bigger language model. It gives fuller, more accurate answers to open questions like \u201cWho was Moses?\u201d or \u201cWhat is grace?\u201d and keeps everything Bibley 3.0 knows: verse look-ups, Hebrew, Greek and English word meanings and Bibley Search."],
+      ["Your choice", "Pick Bibley 4.0 in the Bibley Agents menu (tap the engine button in the Study Assistant) or in Settings > AI Engine. It downloads about 1.1 GB once, shows its progress, then works offline. Nothing changes until you pick it: Bibley 3.0 stays the lighter choice that runs on any phone, and you can switch back any time."],
+      ["Talks like a normal AI", "Ask Bibley anything and it answers you directly and honestly, and says when it isn't sure. Ask about the Bible and it finds the verse, quotes it, tells you who said it, when and what was happening around it, and breaks it down in plain words. \u201cFind me a verse about\u2026\u201d still lists verses with their references. Works with Bibley 3.0 and Bibley 4.0."]
+    ] },
+    { v: "9.0", date: "December 2026", items: [
+      ["Smart verse search", "Find a verse by what it means, not only by its words. Describe it your own way, like \u201cverse about not worrying\u201d or \u201cDavid kills the giant\u201d, and Bibley Search finds Matthew 6 and 1 Samuel 17, blending meaning with Bibley's keyword search."],
+      ["Off until you turn it on", "Turn it on in Settings > AI Engine > Bibley Search. It downloads about 38 MB once, shows its progress, then works offline. It runs in the background so Bibley stays smooth, and it's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0. Turn it off and the download is removed; keyword search works just as before."]
     ] },
     { v: "8.9.1", date: "December 2026", items: [
       ["Bibley 3.0 uses all its speed from the start", "On your first visit and right after an update, Bibley now gets ready to use several cores by itself while it loads, so there's no need to close and reopen it for full speed."]
@@ -736,7 +749,8 @@
   function maybeWhatsNew() {
     let seen = null; try { seen = localStorage.getItem(K_SEEN_VER); } catch {}
     if (seen === APP_VERSION) return;
-    setTimeout(whatsNew, 900);
+    // 9.6: a brand-new install gets the "Help me build a plan" welcome (bibley-planmaker.js) instead of the updates log
+    setTimeout(() => { const PM = window.BibleyPlanMaker; if (PM && PM.firstRun && PM.firstRun()) { try { localStorage.setItem(K_SEEN_VER, APP_VERSION); } catch {} return; } whatsNew(); }, 900);
   }
 
   /* ===================================================================

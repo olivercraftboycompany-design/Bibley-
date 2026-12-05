@@ -17,6 +17,10 @@
    8.4.1: Share link (bibley-share.js): authors and editors make a public read-only link (Share in the reader header,
    More > Share link, and Share link after Post in the notebook); every successful save of a shared writing refreshes the
    shared copy; deleting a writing turns its link off.
+   9.7 (2026-12-04): every signed-in reader gets Share (reader header + More > Share link), not only authors/editors;
+   bibley-share.js decides between a public link and the in-app link. In-app links ?wr=<writing_id> open Bibley straight to
+   that writing in Writings. Signed out: the reader shows Sign in; the id waits in sessionStorage "bibley_wr_pending"
+   (30 minutes, survives the reload after sign-in) and the writing opens once the account is signed in.
    Public: window.BibleyWritings = { open(opts), close(), isOpen(), postFromNote(note), postedFor(noteId), icon } */
 (() => {
   "use strict";
@@ -141,7 +145,7 @@
       if (r && root.contains(r)) { e.preventDefault(); e.stopPropagation(); const [b, c, v, ve] = r.dataset.ref.split(",").map(Number); const verses = v && ve ? Array.from({ length: Math.min(ve - v + 1, 60) }, (_, i) => v + i) : null; close(); setTimeout(() => { try { FX.jumpToVerse(b, c, v || null, verses); } catch {} }, 120); return; }
       const cb = e.target.closest(".bwr-body .snb-cb"); if (cb) { e.preventDefault(); }
     }, true);
-    if (window.BibleySync && !unsub) unsub = window.BibleySync.on(s => { const u = s.signedIn && s.user ? s.user.username : null; if (u !== lastUser) { lastUser = u; ready = null; if (isOpen()) { cache.clear(); resetList(); } } });
+    if (window.BibleySync && !unsub) unsub = window.BibleySync.on(s => { const u = s.signedIn && s.user ? s.user.username : null; if (u !== lastUser) { lastUser = u; ready = null; if (isOpen()) { cache.clear(); resetList(); const t = top(); if (t && t.v === "read") fetchWriting(t.id); } if (u) setTimeout(openPending, 0); } });
   }
   const isOpen = () => !!(root && root.classList.contains("open"));
   const top = () => stack[stack.length - 1];
@@ -299,7 +303,7 @@
     const auth = !!w.is_author || isMe(w.author), edited = w.updated_at && w.created_at && w.updated_at - w.created_at > 60000;
     const ub = w.updated_by && w.updated_by.username !== (w.author && w.author.username) ? w.updated_by : null;
     const coms = Array.isArray(w.comments) ? w.comments : [], eds = Array.isArray(w.editors) ? w.editors : [];
-    el.innerHTML = hd((w.can_edit && SH() ? '<button type="button" class="bwr-hb" data-a="share" aria-label="Share link" title="Share link">' + I.link + "</button>" : "") + (w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
+    el.innerHTML = hd((SH() ? '<button type="button" class="bwr-hb" data-a="share" aria-label="Share" title="Share">' + I.link + "</button>" : "") + (w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
       '<div class="bwr-scroll"><article class="bwr-art"><h1 class="bwr-title">' + esc(w.title || "Untitled") + "</h1>" +
       '<div class="bwr-by">' + avatar(w.author) + '<span class="bwr-byt"><b>' + esc(nameOf(w.author)) + (auth ? ' <em class="bwr-you">You</em>' : "") + "</b><small>@" + esc(w.author ? w.author.username : "") + " \u00b7 " + esc(fullDate(w.created_at)) + "</small></span></div>" +
       (edited || ub ? '<div class="bwr-edited">Edited ' + esc(fmtDate(w.updated_at)) + (ub ? " by " + esc(nameOf(ub)) + " (@" + esc(ub.username) + ")" : "") + "</div>" : "") +
@@ -342,7 +346,7 @@
   }
   function readerMenu(w, auth) {
     const B = (a, ic, t, cls) => '<button type="button" class="bwr-mi' + (cls ? " " + cls : "") + '" data-m="' + a + '">' + ic + "<span>" + t + "</span></button>";
-    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit") : "") + (w.can_edit && SH() ? B("share", I.link, "Share link") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
+    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit") : "") + (SH() ? B("share", I.link, "Share link") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
       $$("[data-m]", box).forEach(b => b.onclick = () => { const m = b.dataset.m; closeModal();
         if (m === "edit") openEditor(w);
         if (m === "share") SH().sheet(w);
@@ -603,6 +607,36 @@
     }
   }
 
-  window.BibleyWritings = { version: "8.4.1", open, close, isOpen, postFromNote, postedFor, icon: I.pen, KEY: K_MAP,
-    _test: { api, probe, ready: () => ready, renderMd, plain, state: () => L, stack: () => stack.slice(), editDirty } };
+  /* ================= 9.7: ?wr=<writing_id> opens a writing (shared by a reader) ================= */
+  const K_PEND = "bibley_wr_pending", PEND_MS = 30 * 60 * 1000;
+  const okId = id => typeof id === "string" && /^[A-Za-z0-9_.:-]{1,100}$/.test(id);
+  function pendGet() { try { const p = JSON.parse(sessionStorage.getItem(K_PEND)); return p && okId(p.id) && Date.now() - p.at < PEND_MS ? p.id : null; } catch { return null; } }
+  function pendSet(id) { try { if (id) sessionStorage.setItem(K_PEND, JSON.stringify({ id, at: Date.now() })); else sessionStorage.removeItem(K_PEND); } catch {} }
+  function openPending() {
+    const id = pendGet(); if (!id || !signedIn()) return;
+    pendSet(null);
+    if (isOpen() && top() && top().v === "read" && top().id === id) return;   // already on it (the account change refetches it)
+    open({ id });
+  }
+  function bootLink() {
+    let id = null;
+    try { const u = new URL(location.href), q = u.searchParams.get("wr"); if (q != null) { u.searchParams.delete("wr"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); if (okId(q)) id = q; } } catch {}
+    if (id) pendSet(id); else id = pendGet();
+    if (!id) return;
+    if (/[?&]w=/.test(location.search)) return;         // a public ?w= page is showing; keep the writing for later
+    const go = () => {
+      try { if (window.BibleyShare && document.querySelector(".bsh-pv-root")) return; } catch {}
+      if (signedIn()) pendSet(null);                       // signed out: shows Sign in; the id stays pending until the account signs in
+      // a sheet already up at launch (e.g. What's new) closes with history.back(); wait for that pop so it can't close Writings
+      if (document.querySelector(".fx-sheet.open") && FX && FX.ui && FX.ui.closeSheet) {
+        let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); setTimeout(() => open({ id }), 30); };
+        window.addEventListener("popstate", fin); try { FX.ui.closeSheet(); } catch {} setTimeout(fin, 700);
+      } else open({ id });
+    };
+    if (document.readyState === "complete") setTimeout(go, 400); else window.addEventListener("load", () => setTimeout(go, 400), { once: true });
+  }
+  bootLink();
+
+  window.BibleyWritings = { version: "9.7", open, close, isOpen, postFromNote, postedFor, icon: I.pen, KEY: K_MAP,
+    _test: { api, probe, pendGet, openPending, ready: () => ready, renderMd, plain, state: () => L, stack: () => stack.slice(), editDirty } };
 })();

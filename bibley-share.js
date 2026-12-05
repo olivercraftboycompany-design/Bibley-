@@ -11,7 +11,12 @@
    Opening a ?w= link shows a clean read-only page (no sign-in): title, author, date and the body drawn by the Study
    Notebook's renderer (everything escaped first), with an Open Bibley button.
    Stored: "bibley_writing_shares_v1" {writingId: {s: shareId, u: username, at}} (which writings have a link, on this device).
-   Public: window.BibleyShare = { sheet(w), afterSave(writingId), dropWriting(writingId), link(shareId), shareFor(writingId), showPublic(id) } */
+   9.7 (2026-12-04): readers can share too. For a writing they can't edit, the sheet first asks the server (GET, then the
+   same Create link step as authors, POST); if a public link exists or can be made it shows exactly like the author's,
+   minus Turn off link. If the server refuses (401/403/404) or can't be reached, it offers the in-app link
+   PAGES?wr=<writing_id> instead ("Anyone with Bibley can open this"), which bibley-writings.js opens straight to the
+   writing (signed-out visitors sign in first, then land on it). Refusals are remembered for the session.
+   Public: window.BibleyShare = { sheet(w), afterSave(writingId), dropWriting(writingId), link(shareId), appLink(writingId), shareFor(writingId), showPublic(id) } */
 (() => {
   "use strict";
   if (window.BibleyShare) return;
@@ -30,6 +35,7 @@
     globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>', 18)
   };
   const link = id => PAGES + "?w=" + encodeURIComponent(id);
+  const appLink = wid => PAGES + "?wr=" + encodeURIComponent(wid);     // 9.7: opens the writing inside Bibley
 
   /* ---------- account + API ---------- */
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
@@ -93,11 +99,15 @@
     m.hidden = false; m.querySelector('[data-a="x"]').onclick = closeSheet; if (wire) wire(m.querySelector(".bsh-b"));
   }
   const isAuthor = w => !!(w && (w.is_author || (w.author && w.author.username === uname())));
+  const isEditor = w => !!(w && (w.can_edit || isAuthor(w)));
+  const refused = new Set();              // 9.7: writings whose public link the server refused this reader (this session)
+  const refusal = e => e && (e.kind === "signedout" || e.kind === "forbidden" || e.kind === "notfound" || e.status === 405);
   async function sheet(w) {
     if (!w || !w.id) return;
     document.addEventListener("keydown", onKey, true);
     const title = w.title || "Untitled";
     if (!acc()) { paint("Share link", '<p class="bsh-p">Sign in to your Bibley account to share a link to this writing.</p>'); return; }
+    if (!isEditor(w)) return readerSheet(w);
     paint("Share link", '<div class="bsh-sk"><i></i><i></i></div>');
     let sid = null;
     try { sid = await lookup(w.id); }
@@ -116,13 +126,61 @@
       };
     });
   }
+  /* ---------- 9.7: a reader (can't edit) shares ---------- */
+  async function readerSheet(w) {
+    const title = w.title || "Untitled";
+    if (refused.has(w.id)) return appSheet(w);
+    paint("Share", '<div class="bsh-sk"><i></i><i></i></div>');
+    let sid = null;
+    try { sid = await lookup(w.id); }
+    catch (e) { if (refusal(e)) refused.add(w.id); return appSheet(w); }      // refused or unreachable: the in-app link still works
+    if (!sh || sh.hidden) return;
+    if (sid) return showLink(w, sid);
+    paint("Share", '<div class="bsh-pv"><b>' + esc(title) + "</b></div>" +
+      '<p class="bsh-pub">' + I.globe + "<span>Make a public link: anyone with the link can read this writing, even without Bibley. They can't edit it or see its comments. Only the author can turn the link off.</span></p>" +
+      '<p class="bsh-err" role="alert" hidden></p><div class="bsh-col"><button type="button" class="fx-btn primary" data-a="make">' + I.link + "<span>Create public link</span></button>" +
+      '<button type="button" class="fx-btn" data-a="app">' + I.book + "<span>Share a Bibley link instead</span></button>" +
+      '<button type="button" class="fx-btn" data-a="no">Cancel</button></div>', b => {
+      b.querySelector('[data-a="no"]').onclick = closeSheet;
+      b.querySelector('[data-a="app"]').onclick = () => appSheet(w);
+      const go = b.querySelector('[data-a="make"]'), err = b.querySelector(".bsh-err");
+      go.onclick = async () => {
+        go.disabled = true; go.lastChild.textContent = "Creating\u2026"; err.hidden = true;
+        try { const j = await call("/api/shares", { method: "POST", body: { writing_id: w.id } }); const s = j && j.share && j.share.share_id; if (!s) throw mkErr("server", 0, "No link came back"); mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
+        catch (e) {
+          if (refusal(e)) { refused.add(w.id); return appSheet(w, true); }
+          go.disabled = false; go.lastChild.textContent = "Create public link"; err.textContent = errText(e) + " You can share a Bibley link instead."; err.hidden = false;
+        }
+      };
+    });
+  }
+  // the in-app link: opens Bibley straight to this writing in the Writings tab
+  function appSheet(w, noPublic) {
+    const url = appLink(w.id), title = w.title || "Untitled";
+    paint("Share", '<div class="bsh-pv"><b>' + esc(title) + "</b>" + (w.author ? "<span>by " + esc(w.author.display_name || w.author.username || "") + "</span>" : "") + "</div>" +
+      '<label class="bsh-url"><input readonly value="' + esc(url) + '" aria-label="Bibley link"></label>' +
+      '<div class="bsh-row"><button type="button" class="fx-btn primary" data-a="copy">' + I.copy + "<span>Copy link</span></button>" + '<button type="button" class="fx-btn" data-a="share">' + I.share + "<span>Share\u2026</span></button></div>" +
+      '<p class="bsh-pub bsh-app">' + I.book + "<span><b>Anyone with Bibley can open this.</b> The link opens this writing in Bibley's Writings tab. People who aren't signed in are asked to sign in first, then it opens.</span></p>" +
+      '<p class="bsh-note">' + (noPublic ? "Only the author and their editors can make a public link that works without Bibley." : "A public link that works without Bibley can only be made by the author or their editors.") + "</p>", b => {
+      const inp = b.querySelector("input"); inp.onfocus = () => inp.select();
+      b.querySelector('[data-a="copy"]').onclick = () => copy(url);
+      b.querySelector('[data-a="share"]').onclick = () => shareOut(title, url);
+    });
+  }
+  async function shareOut(title, url) {
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: title || "A writing on Bibley", text: (title || "A writing") + " \u2014 on Bibley", url }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    copy((title ? title + " \u2014 on Bibley\n" : "") + url, "Title and link copied");
+  }
   function showLink(w, sid, fresh) {
-    const url = link(sid), canShare = typeof navigator.share === "function", author = isAuthor(w);
+    const url = link(sid), canShare = typeof navigator.share === "function", author = isAuthor(w), editor = isEditor(w);
     paint("Share link", (fresh ? '<p class="bsh-ok">Link created \u2713</p>' : "") +
       '<div class="bsh-pv"><b>' + esc(w.title || "Untitled") + "</b></div>" +
       '<label class="bsh-url"><input readonly value="' + esc(url) + '" aria-label="Share link"></label>' +
       '<div class="bsh-row"><button type="button" class="fx-btn primary" data-a="copy">' + I.copy + "<span>Copy link</span></button>" + (canShare ? '<button type="button" class="fx-btn" data-a="share">' + I.share + "<span>Share\u2026</span></button>" : "") + "</div>" +
-      '<p class="bsh-note">Anyone with the link can read it without signing in. It shows your latest version each time you save.</p>' +
+      '<p class="bsh-note">Anyone with the link can read it without signing in. ' + (editor ? "It shows your latest version each time you save." : "It shows the author\u2019s latest saved version.") + "</p>" +
       (author ? '<button type="button" class="fx-btn small bsh-off" data-a="off">' + I.off + "<span>Turn off link</span></button>" : '<p class="bsh-note">Only the author can turn this link off.</p>'), b => {
       const inp = b.querySelector("input"); inp.onfocus = () => inp.select();
       b.querySelector('[data-a="copy"]').onclick = () => copy(url);
@@ -143,11 +201,11 @@
       };
     });
   }
-  async function copy(t) {
+  async function copy(t, okMsg) {
     let ok = false;
     try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.copyText) ok = await FX.ui.copyText(t); else { await navigator.clipboard.writeText(t); ok = true; } } catch {}
     if (!ok) try { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {}
-    toast(ok ? "Link copied" : "Couldn't copy. Press and hold the link to copy it.");
+    toast(ok ? (okMsg || "Link copied") : "Couldn't copy. Press and hold the link to copy it.");
   }
 
   /* ---------- public read-only view (?w=<share_id>) ---------- */
@@ -204,5 +262,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-  window.BibleyShare = { version: "8.4.1", sheet, afterSave, dropWriting, link, shareFor, showPublic, closePublic, KEY: K_MAP, API: SHARE_API, PAGES, _test: { call, lookup, mapGet } };
+  window.BibleyShare = { version: "9.7", sheet, afterSave, dropWriting, link, appLink, shareFor, showPublic, closePublic, KEY: K_MAP, API: SHARE_API, PAGES, _test: { call, lookup, mapGet, refused } };
 })();

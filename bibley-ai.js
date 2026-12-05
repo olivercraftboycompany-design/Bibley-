@@ -34,7 +34,7 @@
 (function () {
   "use strict";
   var KEY = "pk_wLLzLQrHReXH2Gqc";
-  var PROXY = "https://bibley-ai.sites.tab.bot/";
+  var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var LS_PAUSE = "bibley_ai_pause_v1", LS_LAST = "bibley_ai_last_v1", SS_KEYPAUSE = "bibley_ai_keypause";
   var lastKeylessAt = 0;
 
@@ -43,6 +43,8 @@
     "- Do not invent historical facts, dates, names or quotes. If unsure, say less.\n" +
     "- Finish every section with a complete sentence. Keep each section short (under 70 words) so the whole answer fits.";
 
+  // v9.3: which cloud is main (the proxy uses the other as backup)
+  function cloudPref() { try { return window.BibleyLocalAI.getConfig().cloud || "groq"; } catch (e) { return "groq"; } }
   function now() { return Date.now(); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function readJSON(store, k, d) { try { var v = JSON.parse(store.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -79,10 +81,10 @@
   /* ---------------- providers ---------------- */
   var PROVIDERS = [
     {
-      name: "Groq", timeout: 25000, attempts: 1,
+      name: "Groq", timeout: 45000, attempts: 1,
       call: async function (msgs, maxTokens) {
         var r = await post(PROXY, { "Content-Type": "application/json" },
-          { messages: msgs, mode: "text", stream: false, max_tokens: Math.min(1200, maxTokens * 2 + 200) }, this.timeout);
+          { messages: msgs, mode: "text", stream: false, provider: cloudPref(), max_tokens: Math.min(1200, maxTokens * 2 + 200) }, this.timeout);
         if (r.status === 429) { var ra = Number(r.data && r.data.error && r.data.error.retry_after) || 60; pause(this.name, Math.min(Math.max(ra, 10), 300) * 1000); throw err("api-429", { noRetry: true }); }
         if (!r.ok) throw err("api-" + r.status, { noRetry: true });
         var c = choice(r.data), content = c && c.message && c.message.content;
@@ -286,7 +288,7 @@
     return finish;
   }
   var STREAMERS = [
-    { name: "Groq", url: PROXY, body: function (msgs, max, mode) { return { messages: msgs, mode: mode || "chat", max_tokens: Math.min(1200, max + 300) }; } },
+    { name: "Groq", url: PROXY, body: function (msgs, max, mode) { return { messages: msgs, mode: mode || "chat", provider: cloudPref(), max_tokens: Math.min(1200, max + 300) }; } },
     { name: "LLM7", url: "https://api.llm7.io/v1/chat/completions", body: function (msgs, max) { return { model: "gpt-oss:20b", messages: msgs, stream: true, temperature: 0.4, max_tokens: max }; } },
     { name: "Pollinations", url: "https://text.pollinations.ai/openai", body: function (msgs) { return { model: "openai-fast", messages: msgs, stream: true, seed: Math.floor(Math.random() * 1e9) }; }, gap: true }
   ];
@@ -324,7 +326,7 @@
       if (pausedUntil(S.name) > now()) continue;
       if (S.gap && now() - lastKeylessAt < 20000) await sleep(20000 - (now() - lastKeylessAt));
       var ctl = new AbortController(), raw = "", first = 0;
-      var kill = setTimeout(function () { ctl.abort(); }, 9000);
+      var kill = setTimeout(function () { ctl.abort(); }, S.name === "Groq" ? 20000 : 9000);
       if (opts.signal) opts.signal.addEventListener("abort", function () { ctl.abort(); });
       try {
         var res = await fetch(S.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(S.body(msgs, max, opts.mode)), signal: ctl.signal, cache: "no-store" });

@@ -1,0 +1,82 @@
+/* bibley-planmaker.css - Bibley 9.6 Make your own plan (builder, plan page, Help me build a plan). Uses the app's fx- tokens. */
+.pm { padding-bottom: 6px; }
+.pm-entry { margin: 0 0 12px; }
+.pm-entry .fx-btn { min-height: 44px; }
+.pm-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+.pm-lab { display: block; font-family: 'Fraunces', Georgia, serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); opacity: .9; margin: 14px 0 6px; }
+.pm-lab .fx-input { margin-top: 6px; text-transform: none; letter-spacing: 0; }
+.pm-ai { margin-bottom: 4px; }
+.pm-airow { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
+.pm-airow .fx-input { flex: 1; min-width: 0; margin-top: 0; }
+.pm-airow .fx-btn { flex-shrink: 0; }
+.pm-aimsg { margin-top: 8px; }
+.pm-err, .pm-errs { color: #e7a07a; }
+.pm-errs { font-size: 13px; margin-top: 10px; line-height: 1.5; }
+.pm-warn { margin-top: 8px; color: var(--gold-soft); }
+.pm-quizbtn { margin-top: 10px; }
+.pm-src { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-srcpanel { margin-top: 10px; }
+.pm-srcpanel:empty { display: none; }
+.pm-ta { min-height: 96px; font-size: 15px; }
+.pm-tall { min-height: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.55; }
+.pm-srcpanel code { font-size: 12px; background: #c9a86714; padding: 1px 4px; border-radius: 4px; }
+.pm-bgrp { margin-bottom: 10px; }
+.pm-bhead { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.pm-bhead b { flex: 1; font-family: 'Fraunces', Georgia, serif; font-weight: 500; color: var(--gold-soft); }
+.pm-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px; max-height: 260px; overflow-y: auto; padding: 2px; border: 1px solid var(--panel-border); border-radius: 12px; }
+.pm-book { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 14px; min-height: 36px; }
+.pm-book:active { background: #c9a86714; }
+.pm-book input { accent-color: var(--gold); width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+.pm-book span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-book small { color: var(--ink-faint); font-size: 11px; }
+.pm-tracks { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-chip.pm-track.on { background: var(--gold); color: var(--bg); border-color: var(--gold); }
+.fx-chip.pm-track.on::before { content: "✓ "; }
+.pm-paceval { margin-top: 10px; }
+.pm-inline { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); flex-wrap: wrap; }
+.pm-inline .fx-input { width: auto; flex: 0 1 140px; }
+.pm-inline input[type=number] { flex-basis: 96px; }
+.pm-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.pm-quick .fx-chip { min-width: 44px; }
+.pm-two { display: flex; gap: 10px; }
+.pm-two > * { flex: 1; }
+.pm-wd { display: flex; gap: 6px; }
+.pm-wdb { flex: 1; aspect-ratio: 1; max-width: 46px; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--ink-dim); font-family: 'Fraunces', Georgia, serif; font-size: 14px; cursor: pointer; }
+.pm-wdb.on { background: var(--gold); color: var(--bg); border-color: var(--gold); font-weight: 600; }
+.pm-wdnote { margin-top: 6px; }
+.pm-preview { margin-top: 16px; }
+.pm-sum { font-family: 'Fraunces', Georgia, serif; font-size: 17px; color: var(--gold-soft); margin-top: 6px; line-height: 1.35; }
+.pm-days { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 8px; }
+.pm-days li { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; background: #c9a86710; }
+.pm-days li.done { opacity: .6; }
+.pm-days li.done .pm-dn::after { content: " ✓"; color: #a8e0b4; }
+.pm-dn { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+.pm-dt { font-size: 13px; color: var(--gold); font-style: italic; }
+.pm-dr { font-size: 15px; color: var(--ink); }
+.pm-alldays .pm-days { max-height: 50vh; overflow-y: auto; }
+.pm-save { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 10px 0 2px; background: linear-gradient(transparent, var(--bg) 30%); }
+.pm-save .fx-btn { flex: 1; min-height: 46px; }
+.pm-acts2 { display: grid; gap: 8px; margin-bottom: 12px; }
+.pm-acts2 .fx-btn { min-height: 44px; }
+/* questionnaire */
+.pm-quiz h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; color: var(--gold-soft); margin: 8px 0 14px; font-size: 21px; line-height: 1.3; }
+.pm-qtop { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.pm-dots { flex: 1; display: flex; gap: 5px; justify-content: center; }
+.pm-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--panel-border); }
+.pm-dots i.on { background: var(--gold); }
+.pm-qopts { display: grid; gap: 8px; margin-bottom: 12px; }
+.pm-qopt { text-align: left; border: 1px solid var(--border); background: #c9a8670d; color: var(--ink); border-radius: 14px; padding: 14px 16px; font-size: 16px; font-family: 'Source Serif 4', Georgia, serif; cursor: pointer; min-height: 50px; }
+.pm-qopt:active { transform: scale(.985); }
+.pm-qopt.on { border-color: var(--gold); background: #c9a86726; color: var(--gold-soft); }
+.pm-qhi { text-align: center; padding: 18px 6px 10px; }
+.pm-qhi p { max-width: 380px; margin: 0 auto 14px; }
+.pm-qic { font-size: 38px; }
+.pm-spin { animation: pm-pulse 1.4s ease-in-out infinite; }
+@keyframes pm-pulse { 50% { opacity: .35; transform: scale(.9); } }
+.pm-quiz .fx-btn.block { margin-top: 8px; min-height: 46px; }
+.pm-skip { color: var(--ink-dim); }
+.pm-custom { margin-top: 4px; }
+html.theme-sepia .pm-qopt, html.theme-light .pm-qopt, html.theme-sepia .pm-days li, html.theme-light .pm-days li { background: #00000008; }
+@media (prefers-reduced-motion: reduce) { .pm-spin { animation: none; } }
+/* plan rows with several buttons (Edit / Resume / Restart): buttons go under the name on phones */
+@media (max-width: 520px) { .fx-plan.pm-many { flex-wrap: wrap; } .fx-plan.pm-many .info { flex-basis: calc(100% - 60px); } .fx-plan.pm-many .pm-acts { width: 100%; } }
