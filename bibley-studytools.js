@@ -141,7 +141,7 @@
     const tr = pre === "G" ? greekXlit(xl) : xl;
     const cnt = x.conc ? x.conc[0] : 0, verses = x.conc ? x.conc[1].split(",").length : 0;
     return '<div class="fx-card st8-word" data-word="' + esc(id) + '"><div class="st8-wtop"><span class="st8-lemma' + (pre === "H" ? " heb" : "") + '" lang="' + (pre === "H" ? "he" : "grc") + '"' + (pre === "H" ? ' dir="rtl"' : "") + ">" + esc(lemma) + '</span><span class="st8-num">' + esc(id) + "</span></div>" +
-      '<div class="st8-xl"><b>' + esc(tr) + "</b>" + (pron ? ' <span class="fx-muted">(' + esc(pron) + ")</span>" : "") + '<span class="fx-muted"> \u00b7 ' + (pre === "H" ? "Hebrew" : "Greek") + " for \u201c" + esc(word) + "\u201d</span></div>" +
+      '<div class="st8-xl"><b>' + esc(tr) + "</b>" + (pron ? ' <span class="fx-muted">(' + esc(pron) + ")</span>" : "") + '<span class="fx-muted"> \u00b7 ' + (pre === "H" ? "Hebrew" : "Greek") + (word ? " for \u201c" + esc(word) + "\u201d" : "") + "</span></div>" +
       (def ? '<p class="st8-def">' + esc(def.replace(/^[\s;,:]+/, "")) + "</p>" : "") +
       (kjv ? '<p class="st8-kv"><span>KJV renders it</span> ' + esc(kjv) + "</p>" : "") +
       (der ? '<p class="st8-der fx-muted">' + esc(der) + "</p>" : "") +
@@ -429,6 +429,8 @@
   window.BibleyStudyTools = {
     prefs, setPrefs, defaults: Object.assign({}, DEF), key: K, icon: IC.study, icons: IC,
     openWords, openXref, openFathers, openCommentary,
+    // 10.0: the Hebrew & Greek screen (bibley-lexicon.js) shows the same word card for a Strong's number
+    wordCard: (el, pre, n, word) => showWord(el, pre, [n], word || "", { bookIdx: -1, chapter: 0, verseNum: 0 }),
     openChapterCommentary: () => { const p = C.panes.a; openCommentary(p.bookIdx, p.chapter, 0); },
     credits: () => sheet("Study tools \u00b7 Sources", body => {
       body.innerHTML = '<div class="fx-card st8-c st8-src">' +
