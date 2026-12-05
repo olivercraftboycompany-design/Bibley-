@@ -593,7 +593,22 @@
 
   /* Insert Verse: a reference ("John 3:16", "Ps 23:1-3", "Rom 8:28") or keywords ("peace", "love one another") */
   const groupVerses = vs => { const g = []; vs.forEach(v => { const l = g[g.length - 1]; if (l && l[0].b === v.b && l[0].c === v.c && l[l.length - 1].v === v.v - 1) l.push(v); else g.push([v]); }); return g; };
-  const quoteOf = vs => { const ref = vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref; return `> "${vs.map(v => v.text).join(" ")}" \u2014 ${ref} (KJV)`; };
+  const quoteOf = (vs, tr) => { const ref = vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref; return `> "${vs.map(v => v.text).join(" ")}" \u2014 ${ref} (${(tr || "kjv").toUpperCase()})`; };
+  // 10.0: Insert Verse in the ASV too (American Standard Version 1901, public domain, bibles/asv.json.gz), searched in a worker
+  const insTr = () => (rd(KM, {}).insTr === "asv" ? "asv" : "kjv");
+  const setInsTr = t => { const m = rd(KM, {}); m.insTr = t; wr(KM, m); };
+  async function lookupVersesIn(q, tr) {
+    if (tr !== "asv" || !window.BibleyTen) return lookupVerses(q);
+    const T = window.BibleyTen; q = String(q || "").trim(); if (!q) return [];
+    const r = T.parseRef(q);
+    if (r) { const v1 = r.v || 1, v2 = r.v ? Math.min(r.v2 || r.v, v1 + 40) : v1 + 2;
+      const refs = []; for (let v = v1; v <= v2; v++) refs.push([r.b, r.c, v]);
+      const got = (await T.work("bible.verses", { tr, refs })).filter(x => x.t).map(x => ({ b: x.b, c: x.c, v: x.v, ref: T.refOf(x.b, x.c, x.v), text: x.t }));
+      return got.length ? [got] : []; }
+    if (q.length < 3) return [];
+    const res = await T.work("bible.search", { tr, q, limit: 8 });
+    return res.hits.map(x => [{ b: x.b, c: x.c, v: x.v, ref: T.refOf(x.b, x.c, x.v), text: x.t }]);
+  }
   async function lookupVerses(q) {
     const L = LAI(); if (!L || !L.ensureKJV) throw new Error("The Bible text isn't available here");
     await L.ensureKJV(); q = String(q || "").trim(); if (!q) return [];
@@ -607,13 +622,15 @@
     const fromWys = wysToTa();
     let sel = [ta.selectionStart, ta.selectionEnd];
     if (document.activeElement !== ta && !fromWys && sel[0] === 0 && ta.value) { const k = ta.value.indexOf("## Scripture"), at = k >= 0 ? ta.value.indexOf("\n", k) + 1 : ta.value.length; sel = [at, at]; }
-    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords. Results come from the King James Bible.</p></div></div>`);
+    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="fx-seg snbx-ins-tr" role="group" aria-label="Translation" style="margin:6px 0 4px"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
     $(".snbx-tools", ed).after(box);
-    const q = $(".snbx-ins-q", box), res = $(".snbx-ins-res", box); let found = [], tk = 0;
-    const put = vs => { box.remove(); ta.focus(); ta.setSelectionRange(sel[0], sel[1]); insertAt(quoteOf(vs), true); toast("Inserted " + (vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref)); };
+    const q = $(".snbx-ins-q", box), res = $(".snbx-ins-res", box); let found = [], tk = 0, tr = insTr();
+    const trBtns = box.querySelectorAll("[data-tr]"), paintTr = () => trBtns.forEach(b => b.classList.toggle("on", b.dataset.tr === tr));
+    paintTr(); trBtns.forEach(b => b.onclick = () => { tr = b.dataset.tr; setInsTr(tr); paintTr(); run(); q.focus(); });
+    const put = vs => { box.remove(); ta.focus(); ta.setSelectionRange(sel[0], sel[1]); insertAt(quoteOf(vs, tr), true); toast("Inserted " + (vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref)); };
     const run = async () => { const my = ++tk, v = q.value; if (!v.trim()) { res.innerHTML = '<p class="snb-hint">Type a reference or keywords.</p>'; found = []; return; }
-      if (!(LAI() && LAI().kjvReady && LAI().kjvReady())) res.innerHTML = '<p class="snb-hint">Opening the King James Bible\u2026</p>';
-      try { const g = await lookupVerses(v); if (my !== tk) return; found = g;
+      if (tr === "asv" || !(LAI() && LAI().kjvReady && LAI().kjvReady())) res.innerHTML = '<p class="snb-hint">Opening the ' + (tr === "asv" ? "American Standard Version" : "King James Bible") + '\u2026</p>';
+      try { const g = await lookupVersesIn(v, tr); if (my !== tk) return; found = g;
         res.innerHTML = g.length ? g.map((vs, i) => `<button type="button" class="snbx-ins-r" data-i="${i}"><b>${esc(vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref)}</b><span>${esc(vs.map(x => x.text).join(" ").slice(0, 220))}</span></button>`).join("") : '<p class="snb-hint">No verses found. Try "John 3:16" or a word like "shepherd".</p>';
         res.querySelectorAll("[data-i]").forEach(b => b.onclick = () => put(found[+b.dataset.i]));
       } catch (e) { if (my === tk) res.innerHTML = `<p class="snb-hint">Couldn't open the Bible text (${esc(String(e && e.message || e).slice(0, 80))}).</p>`; } };
