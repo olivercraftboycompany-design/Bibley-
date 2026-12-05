@@ -134,3 +134,48 @@ html.bt-split-on.bd-dock body #panes { margin-left: 0; }
 .bt-flegend { position: absolute; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--ink-dim); background: var(--bg-header); border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 9px; pointer-events: none; }
 .bt-flegend i { display: inline-block; width: 14px; height: 9px; border-radius: 3px; border: 1.5px solid var(--gold); margin-right: 6px; vertical-align: -1px; }
 .bt-flegend i.l { border-color: #93abd0; } .bt-flegend i.b { opacity: .4; }
+
+/* Progress (bibley-stats.js) */
+.bt-pbar { margin: 10px 0 2px; font-size: 14px; }
+.bt-pbar .bt-bar { margin-top: 6px; }
+.bt-heatcard { overflow-x: auto; }
+.bt-heat { display: grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; grid-auto-columns: 11px; gap: 3px; direction: ltr; width: max-content; margin-left: auto; }
+.bt-hc { width: 11px; height: 11px; border-radius: 3px; border: 0; padding: 0; background: var(--ui-press, #c9a8671a); cursor: pointer; }
+.bt-hc.empty { background: transparent; cursor: default; }
+.bt-hc.l1, .bt-heatkey .l1 { background: #c9a86755; } .bt-hc.l2, .bt-heatkey .l2 { background: #c9a86788; } .bt-hc.l3, .bt-heatkey .l3 { background: #c9a867bb; } .bt-hc.l4, .bt-heatkey .l4 { background: #e8c977; }
+.bt-heatkey { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 11.5px; color: var(--ink-dim); margin-top: 8px; }
+.bt-heatkey i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; background: var(--ui-press, #c9a8671a); }
+.bt-wdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.bt-wd { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: var(--ink-dim); }
+.bt-wd b { color: var(--ink); font-weight: 500; }
+.bt-wdbar { height: 70px; width: 100%; max-width: 30px; background: var(--ui-press, #c9a8671a); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+.bt-wdbar i { display: block; width: 100%; background: var(--gold); border-radius: 6px; }
+
+/* Calendar (bibley-calendar.js) */
+.bt-calh { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.bt-calt { flex: 1; text-align: center; }
+.bt-calt b { display: block; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 19px; }
+.bt-calt span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-dim); }
+.bt-calg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.bt-cw { text-align: center; font-size: 11.5px; color: var(--ink-faint); padding: 2px 0 4px; }
+.bt-cd { position: relative; aspect-ratio: 1 / 1.05; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--ui-surface, #c9a86708); color: var(--ink); padding: 6px 0 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; overflow: hidden; }
+.bt-cd::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--sc); opacity: .9; }
+.bt-cd.empty { border: 0; background: none; cursor: default; }
+.bt-cd b { font-weight: 500; font-size: 14px; }
+.bt-cd.today b { color: var(--bg); background: var(--gold); border-radius: 50%; width: 24px; height: 24px; line-height: 24px; display: inline-block; }
+.bt-cd.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.bt-cdots { display: flex; gap: 3px; }
+.bt-cdots i, .bt-calkey i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.bt-cdots .f, .bt-calkey .f { background: #e9cf7a; } .bt-cdots .p, .bt-calkey .p { background: #93abd0; } .bt-cdots .p.done { background: #6fa577; } .bt-cdots .e, .bt-calkey .e { background: #e3a9c3; }
+.bt-calkey { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-dim); margin: 10px 2px 0; }
+.bt-calkey span { display: inline-flex; align-items: center; gap: 5px; }
+.bt-calkey .fx-btn { margin-left: auto; }
+.bt-season { border-left: 4px solid var(--sc); }
+/* Fasting (bibley-fasting.js) */
+.bt-ring { position: relative; width: 190px; height: 190px; margin: 12px auto 6px; }
+.bt-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.bt-ring circle { fill: none; stroke-width: 8; }
+.bt-ring .bg { stroke: var(--ui-press, #c9a8671f); } .bt-ring .fg { stroke: var(--gold); stroke-linecap: round; transition: stroke-dashoffset .6s; }
+.bt-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.bt-ftime { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 32px; font-variant-numeric: tabular-nums; }
+.bt-fgoal { font-size: 13px; color: var(--ink-dim); }
