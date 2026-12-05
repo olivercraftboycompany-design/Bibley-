@@ -87,5 +87,41 @@
     el.querySelector('[data-a="o"]').onclick = open;
   } });
 
-  window.BibleyStats = { open };
+  /* ---------- 10.0: more in Recap (bibley-recap.js calls window.BibleyRecapMore(a) under each period) ---------- */
+  const THEMES = [["Love", /\b(love[sd]?|loving|beloved|charity)\b/g], ["Faith", /\b(faith|believ\w*|trust\w*)\b/g], ["Hope", /\bhope\w*\b/g], ["Prayer", /\b(pray\w*|supplication)\b/g],
+    ["Grace and mercy", /\b(grace|merc\w*|compassion)\b/g], ["Peace", /\bpeace\w*\b/g], ["Salvation", /\b(sav(e|ed|es|iour|ior)|salvation|redeem\w*|redemption)\b/g], ["Praise", /\b(prais\w*|worship\w*|glor\w*)\b/g],
+    ["Wisdom", /\b(wis(e|dom)|understanding|knowledge)\b/g], ["Strength", /\b(strength\w*|strong|courage\w*|fear not)\b/g], ["Forgiveness", /\b(forgiv\w*|pardon\w*)\b/g], ["Holy Spirit", /\bspirit\b/g], ["The kingdom", /\bkingdom\b/g], ["Joy", /\b(joy\w*|rejoic\w*|glad\w*)\b/g]];
+  function recapMore(a, tab) {
+    if (!a || !a.any) return null;
+    const el = document.createElement("div"); el.className = "bt-rcmore";
+    // top verses: the verses you came back to most (highlights, notes, saves, likes, memory)
+    const score = new Map();
+    const add = (x, w) => { if (!x || x.b == null || !x.ref) return; const k = x.ref; const o = score.get(k) || { x, n: 0 }; o.n += w; if (!o.x.q && x.q) o.x = x; score.set(k, o); };
+    a.hls.forEach(x => add(x, 2)); a.notes.forEach(x => { if (x.kind === "verse") add(x, 3); }); a.saved.forEach(x => add(x, 2)); a.likes.forEach(x => add(x, 1)); a.memAdded.forEach(x => add(x, 3)); a.memPr.forEach(x => add(x, 1));
+    const top = [...score.values()].sort((p, q) => q.n - p.n).slice(0, 5);
+    // themes in the words you marked and wrote
+    const text = [].concat(a.hls, a.notes, a.saved, a.likes, a.memAdded).map(x => (x.q || "") + " " + (x.body || "")).join(" ").toLowerCase();
+    const themes = THEMES.map(([n, rx]) => [n, (text.match(rx) || []).length]).filter(t => t[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 4);
+    const gcount = {}; a.read.forEach(([b]) => { const g = (GROUPS.find(x => x[0] === BOOKS[b][3]) || [0, "Other"])[1]; gcount[g] = (gcount[g] || 0) + 1; });
+    const genres = Object.keys(gcount).sort((p, q) => gcount[q] - gcount[p]).slice(0, 3);
+    // highlights by colour, with your colour names
+    const L = window.BibleyLegend, byC = {}; a.hls.forEach(x => { if (x.color) byC[x.color] = (byC[x.color] || 0) + 1; });
+    // 10.0 records in the period
+    const inP = d => d >= a.from && d <= a.to;
+    const jn = window.BibleyJournal ? window.BibleyJournal.list().filter(e => inP(e.date || "")).length : 0;
+    const fasts = window.BibleyFasting ? window.BibleyFasting.history().filter(f => inP(D.dayStr(new Date(f.start)))) : [];
+    let h = '<div class="bt-gl">More from this ' + ({ day: "day", week: "week", month: "month", year: "year" }[tab] || "period") + "</div>" + '<div class="bt-tiles">' +
+      '<div class="bt-tile"><b>' + D.dur(a.secs) + "</b><span>time in Bibley" + (a.active ? " \u00b7 " + D.dur(a.secs / a.active) + " a day" : "") + "</span></div>" +
+      '<div class="bt-tile"><b>' + a.notes.length + "</b><span>note" + (a.notes.length === 1 ? "" : "s") + " written</span></div>" +
+      '<div class="bt-tile"><b>' + a.hls.length + "</b><span>highlight" + (a.hls.length === 1 ? "" : "s") + "</span></div>" +
+      '<div class="bt-tile"><b>' + (jn + fasts.length) + "</b><span>" + jn + " journal entr" + (jn === 1 ? "y" : "ies") + " \u00b7 " + fasts.length + " fast" + (fasts.length === 1 ? "" : "s") + "</span></div></div>";
+    if (Object.keys(byC).length && L) h += '<div class="bt-legend" style="margin-top:10px">' + Object.keys(byC).map(c => '<button type="button" tabindex="-1" style="cursor:default"><span class="bt-dot" style="background:' + L.HEX[c] + '"></span>' + esc(L.label(c)) + " <small>" + byC[c] + "</small></button>").join("") + "</div>";
+    if (top.length) h += '<div class="bt-gl">Top verses</div><div class="bt-list">' + top.map(({ x }) => '<button type="button" class="bt-item" data-b="' + x.b + '" data-c="' + x.c + '"' + (x.v ? ' data-v="' + x.v + '"' : "") + '><div class="bt-it-b"><b>' + esc(x.ref) + "</b>" + (x.q ? "<small>" + esc(x.q) + "</small>" : "") + "</div></button>").join("") + "</div>";
+    if (themes.length || genres.length) h += '<div class="bt-gl">Themes</div><div class="bt-chips" style="flex-wrap:wrap">' + themes.map(t => '<span class="bt-chip" style="cursor:default">' + esc(t[0]) + "</span>").join("") + genres.map(g => '<span class="bt-chip" style="cursor:default">Read most: ' + esc(g) + "</span>").join("") + "</div>";
+    el.innerHTML = h;
+    return el;
+  }
+  window.BibleyRecapMore = recapMore;
+
+  window.BibleyStats = { open, recapMore };
 })();

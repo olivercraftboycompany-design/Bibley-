@@ -94,6 +94,7 @@
     "Nothing recorded for today yet": "Todav\u00eda no hay nada registrado hoy", "Nothing recorded for this day": "No hay nada registrado este d\u00eda",
     "Nothing recorded this week": "No hay nada registrado esta semana", "Nothing recorded this month": "No hay nada registrado este mes",
     "Mark a chapter read, highlight a verse or write a note and it shows up here.": "Marca un cap\u00edtulo como le\u00eddo, resalta un vers\u00edculo o escribe una nota y aparecer\u00e1 aqu\u00ed.",
+    "How Recap counts": "C\u00f3mo cuenta el resumen",
     "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on.": "Los res\u00famenes cuentan lo que Bibley registr\u00f3 en tus dispositivos: cap\u00edtulos marcados como le\u00eddos, d\u00edas de racha, d\u00edas del plan y cu\u00e1ndo guardaste notas, resaltados y vers\u00edculos. El tiempo en Bibley se registra desde la versi\u00f3n 7.4.",
     "{n} chapter": "{n} cap\u00edtulo", "{n} chapters": "{n} cap\u00edtulos", "{n} day": "{n} d\u00eda", "{n} days": "{n} d\u00edas",
     "{n} note": "{n} nota", "{n} notes": "{n} notas", "{n} highlight": "{n} resaltado", "{n} highlights": "{n} resaltados",
@@ -359,11 +360,14 @@
         '<div class="rc-nav"><button type="button" class="rc-arrow" data-nav="-1">' + IC.prev + '</button><button type="button" class="rc-label" data-a="pick" aria-expanded="false" aria-live="polite"><b></b><small></small></button><button type="button" class="rc-arrow" data-nav="1">' + IC.next + "</button></div>" +
         '<div class="rc-picker" hidden></div>' +
         '<button type="button" class="fx-btn primary block rc-play" data-a="play">' + IC.play + "<span></span></button>" +
+        '<div class="rc-music"></div>' +
         '<div class="rc-view"></div>' +
         '<div class="rc-actions"><button type="button" class="fx-btn" data-a="copy">' + IC.copy + "<span>" + esc(T("Copy")) + "</span></button>" +
         '<button type="button" class="fx-btn" data-a="share">' + IC.img + "<span>" + esc(T("Share image")) + "</span></button></div>" +
-        '<p class="fx-muted rc-foot">' + esc(T("Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on.")) + "</p></div>");
+        '<button type="button" class="fx-muted rc-foot rc-howlink" data-a="how" style="border:0;background:none;cursor:pointer;text-decoration:underline;font:inherit;padding:0">' + esc(T("How Recap counts")) + "</button></div>");   // 10.0: the long explanation moved to Settings > Tips
       body.append(root);
+      if (window.BibleyHymns) window.BibleyHymns.mount(root.querySelector(".rc-music"));   // 10.0: music to play on Recap
+      root.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Recap counts"); };
       root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.pick = false; draw(); });
       root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => move(+b.dataset.nav));
       root.querySelector('[data-a="copy"]').onclick = async () => { const ok = await copy(recapText()); toast(ok ? T("Recap copied") : T("Couldn't copy")); };
@@ -502,6 +506,7 @@
     const [from, to] = period();
     const a = aggregate(idx, from, to);
     view.append(state.tab === "day" ? dayView(idx, a) : state.tab === "week" ? weekView(idx, a) : state.tab === "year" ? yearView(idx, a) : monthView(idx, a));
+    try { const more = window.BibleyRecapMore && window.BibleyRecapMore(a, state.tab); if (more) view.append(more); } catch (e) { console.warn("Recap more", e); }   // 10.0: top verses, themes, notes, highlights, time
     const pl = root.querySelector(".rc-play"); pl.hidden = !a.any || !window.BibleyRecapStory;
     pl.querySelector("span").textContent = T("Play") + " \u00b7 " + (state.tab === "day" ? main : state.tab === "week" ? T("Week") : state.tab === "year" ? state.year : main);
     root.querySelector('[data-a="share"]').hidden = !a.any;
