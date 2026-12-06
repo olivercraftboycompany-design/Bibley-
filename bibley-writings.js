@@ -21,6 +21,7 @@
    bibley-share.js decides between a public link and the in-app link. In-app links ?wr=<writing_id> open Bibley straight to
    that writing in Writings. Signed out: the reader shows Sign in; the id waits in sessionStorage "bibley_wr_pending"
    (30 minutes, survives the reload after sign-in) and the writing opens once the account is signed in.
+   10.1 (2026-12-06): Writings follow the account to Bibley's own server on Cloudflare (bibley-server.js); same API.
    Public: window.BibleyWritings = { open(opts), close(), isOpen(), postFromNote(note), postedFor(noteId), icon } */
 (() => {
   "use strict";
@@ -56,8 +57,9 @@
   const me = () => { const a = acc(); return a ? a.user : null; };
   const signedIn = () => !!acc() && (!window.BibleySync || window.BibleySync.isSignedIn());
   // 7.8: Writings lives in Bibley's own SQLite database next to accounts and sync (same base as bibley-sync.js).
+  // 10.1: the account's own server (bibley-server.js): Bibley's new server on Cloudflare once moved, Tab before that
   const WRITINGS_API = location.origin === HOME ? "" : HOME;
-  const apiBase = () => WRITINGS_API;
+  const apiBase = () => window.BibleyServer ? window.BibleyServer.base(acc()) : WRITINGS_API;
   let ready = null;                       // null = not known yet, true = the server has Writings, false = not yet (404)
   function mkErr(kind, status, msg, data) { const e = new Error(msg); e.kind = kind; e.status = status; e.data = data; return e; }
   async function rawCall(path, opts) {

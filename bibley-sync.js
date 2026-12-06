@@ -9,17 +9,23 @@
    (sync bookkeeping: a hash + cloud time per key, and when each key last changed on this device).
    Merge: signing in on a device that already has notes/highlights merges both sides (lists and
    collections are unioned, settings take the newest side), so signing in never wipes local data.
-   Offline: a failed request changes nothing; the next sync (focus, coming online, 5 s timer) retries. */
+   Offline: a failed request changes nothing; the next sync (focus, coming online, 5 s timer) retries.
+   10.1 (2026-12-06): accounts live on Bibley's own server on Cloudflare (bibley-server.js). New accounts are created
+   there; an account from before 10.1 (bibley_account_v1 without srv:"cf") keeps using the Tab server until its owner
+   taps Move my account (bibley-move.js). Signing in tries the new server first; if the name or password isn't there
+   but works on the Tab server, the account is moved right then (same username and password) and signed in on the new
+   server. adopt() switches this device to the moved account without a full re-merge (same user id, same cloud times). */
 (() => {
   "use strict";
   if (window.BibleySync) return;
   const K_ACC = "bibley_account_v1", K_META = "bibley_sync_meta_v1";
   const HOME = "https://bibley.sites.tab.bot";
-  const API = location.origin === HOME ? "" : HOME;   // the github.io copy syncs to the same database
+  const SRV = window.BibleyServer;                   // 10.1: which server this account lives on
+  const apiBase = () => SRV ? SRV.base(acc) : (location.origin === HOME ? "" : HOME);
   const SKIP = new Set([K_ACC, K_META, "bible_search_index_v1", "bible_esv_api_key_v1", "bible_chat_history_v1", "bible_chat_summary_v1",
     "bibley_ai6_cache_v1", "bibley_ai_pause_v1", "bibley_ai_last_v1", "bibley_scroll_prefetch", "bibley_seen_version",
     "bibley_install_dismissed_v1", "bibley_apk_pill_dismissed", "bibley_push_v1", "bibley_focus_v1", "bibley_page_anim", "bibley_today_seen_v1", "bibley_recap_device_v1",
-    "bibley_split_v1", "bibley_cal_fired_v1", "bibley_ten_device_v1"]);   // 10.0: this device's split layout, reminders already shown, device-only 10.0 prefs
+    "bibley_split_v1", "bibley_cal_fired_v1", "bibley_ten_device_v1", "bibley_move_banner_v1", "bibley_cloud_ai_pause_v1"]);   // 10.0: this device's split layout, reminders already shown, device-only 10.0 prefs
   const RELOAD_KEYS = /^(bibley_prefs_v1|bibley_settings_v2|bibley_flags_v1|bibley_nb_v1_|bibley_notebook_v1|bibley_ai_engine_v1|bibley_device_v1|bible_version_)/;
   const MAX_VALUE = 900 * 1024;
   const isSyncKey = k => typeof k === "string" && /^bibley?_/.test(k) && !SKIP.has(k) && k.indexOf("bibley_lostbooks_") !== 0 && /^[A-Za-z0-9_.:-]{1,80}$/.test(k);
@@ -52,7 +58,7 @@
   const emit = () => { const s = status(); subs.forEach(f => { try { f(s); } catch {} }); try { window.dispatchEvent(new CustomEvent("bibley-sync-status", { detail: s })); } catch {} };
   const set = patch => { Object.assign(st, patch); emit(); };
   function status() {
-    return { signedIn: !!acc, user: acc ? acc.user : null, auto: !!(acc && acc.auto !== false), state: st.state, error: st.error,
+    return { signedIn: !!acc, server: acc ? (acc.srv === "cf" ? "new" : "tab") : null, user: acc ? acc.user : null, auto: !!(acc && acc.auto !== false), state: st.state, error: st.error,
       lastSync: st.lastSync || meta.last || 0, keys: st.keys || Object.keys(meta.keys).filter(k => meta.keys[k].h !== "-").length, online: navigator.onLine !== false };
   }
 
@@ -75,10 +81,10 @@
     const headers = { "Content-Type": "application/json" };
     if (opts.auth !== false && acc) headers.Authorization = "Bearer " + acc.token;
     let r;
-    try { r = await fetch(API + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined, keepalive: !!opts.keepalive, cache: "no-store" }); }
+    try { r = await fetch((opts.base != null ? opts.base : apiBase()) + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined, keepalive: !!opts.keepalive, cache: "no-store" }); }
     catch (e) { const err = new Error("You're offline. Bibley will sync when you're back online."); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
-    if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; throw err; }
+    if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; throw err; }
     return j;
   }
 
@@ -192,16 +198,47 @@
   }
 
   /* ---------- account ---------- */
-  async function signIn(path, body) {
-    const r = await call(path, { method: "POST", auth: false, body });
-    acc = { token: r.token, user: r.user, auto: true, since: Date.now() }; saveAcc();
+  async function begin(r, srv) {
+    acc = { token: r.token, user: r.user, auto: true, since: Date.now(), srv }; saveAcc();
     meta.user = null; saveMeta(true);                   // first sync on this device = full merge
     set({ state: "idle", error: "" });
     await sync({ reason: "signin", reload: true, throws: false });
     return status();
   }
-  const register = (username, password, display_name) => signIn("/api/auth/register", { username: String(username || "").trim(), password, display_name });
-  const login = (username, password) => signIn("/api/auth/login", { username: String(username || "").trim(), password });
+  const NEWB = () => SRV ? SRV.NEW : "", TABB = () => SRV ? SRV.TAB_BASE : (location.origin === HOME ? "" : HOME);
+  // 10.1: new accounts are made on the new server
+  async function register(username, password, display_name) {
+    const r = await call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: { username: String(username || "").trim(), password, display_name } });
+    return begin(r, SRV ? "cf" : undefined);
+  }
+  // 10.1: the new server first; an account still on Tab is moved on the spot (bibley-move.js), else signed in on Tab
+  async function login(username, password) {
+    username = String(username || "").trim();
+    if (!SRV) return begin(await call("/api/auth/login", { method: "POST", auth: false, body: { username, password } }));
+    let first;
+    try { return begin(await call("/api/auth/login", { method: "POST", auth: false, base: NEWB(), body: { username, password } }), "cf"); }
+    catch (e) { first = e; if (e.status !== 401 && !e.offline && !(e.status >= 500)) throw e; }
+    let t;
+    try { t = await call("/api/auth/login", { method: "POST", auth: false, base: TABB(), body: { username, password } }); }
+    catch (e) { throw (first && first.status === 401) ? first : e; }
+    if (window.BibleyMove && window.BibleyMove.moveFromTab) {
+      try {
+        set({ state: "syncing", error: "" });
+        const moved = await window.BibleyMove.moveFromTab({ username, password, tabToken: t.token, tabUser: t.user, quiet: true });
+        if (moved && moved.token) return begin(moved, "cf");
+      } catch (e) { try { console.warn("[Bibley] couldn't move the account yet, signed in on the old server", e); } catch (x) {} }
+    }
+    return begin(t, "tab");
+  }
+  // 10.1: this device now uses the moved account (same user id: the meta stays, so nothing is merged twice)
+  function adopt(next) {
+    if (!next || !next.token || !next.user) return status();
+    const same = acc && acc.user && acc.user.id === next.user.id;
+    acc = { token: next.token, user: next.user, auto: acc ? acc.auto !== false : true, since: Date.now(), srv: next.srv || "cf" }; saveAcc();
+    if (!same) { meta.user = null; saveMeta(true); }
+    set({ state: "idle", error: "" }); sync({ reason: "moved" });
+    return status();
+  }
   async function logout() {
     const had = acc; if (!had) return status();
     try { await sync({ reason: "signout" }); } catch {}
@@ -238,12 +275,12 @@
     const items = {}, now = Date.now(); let size = 0;
     d.forEach(k => { const v = get(k); if (v && v.length > MAX_VALUE) return; size += (v || "").length; if (size < 60000) items[k] = { value: v, updated_at: now }; });
     if (!Object.keys(items).length) return;
-    try { fetch(API + "/api/sync", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: "Bearer " + acc.token }, body: JSON.stringify({ items }) }); } catch {}
+    try { fetch(apiBase() + "/api/sync", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: "Bearer " + acc.token }, body: JSON.stringify({ items }) }); } catch {}
   }
   if (acc && auto()) setTimeout(() => sync({ reason: "load" }), 1200);
   try { if (sessionStorage.getItem("bibley_sync_reloaded")) { sessionStorage.removeItem("bibley_sync_reloaded"); setTimeout(() => { if (typeof window.bibleyToast === "function") window.bibleyToast("Synced from your Bibley account \u2713"); }, 1500); } } catch {}
 
-  window.BibleySync = { api: API, status, on: f => { subs.add(f); return () => subs.delete(f); }, isSignedIn: () => !!acc, account: () => acc ? acc.user : null,
+  window.BibleySync = { get api() { return apiBase(); }, server: () => (acc && acc.srv === "cf") ? "new" : acc ? "tab" : null, adopt, token: () => acc ? acc.token : null, status, on: f => { subs.add(f); return () => subs.delete(f); }, isSignedIn: () => !!acc, account: () => acc ? acc.user : null,
     register, login, logout, me, changePassword, deleteAccount, sync: o => sync(Object.assign({ reason: "manual", throws: true }, o || {})), setAuto,
     _test: { isSyncKey, localKeys, dirtyKeys, mergeRaw, hash, meta: () => meta } };
 })();
