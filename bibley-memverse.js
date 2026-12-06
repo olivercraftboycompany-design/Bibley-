@@ -489,8 +489,8 @@
       el.querySelector('[data-a="rev"]').onclick = function () { startReview({ ids: [c.id], practice: !due }); };
       el.querySelector('[data-a="open"]').onclick = function () { var u = ui(); if (u && u.jumpTo) u.jumpTo(c.b, c.c, c.vs[0], c.vs); };
       el.querySelector('[data-a="all"]').onclick = openList;
-      el.querySelector('[data-a="reset"]').onclick = function () { if (confirm("Start " + c.ref + " over as a new verse? Its review history is cleared.")) { reset(c.id); toast("Starting " + c.ref + " over"); openCard(c.id); } };
-      el.querySelector('[data-a="del"]').onclick = function () { if (confirm("Remove " + c.ref + " from your memory verses?")) { remove(c.id); toast("Removed " + c.ref); syncSelbar(); openList(); } };
+      el.querySelector('[data-a="reset"]').onclick = async function () { if (await bConfirm("Start " + c.ref + " over as a new verse? Its review history is cleared.", { title: "Start over?", okLabel: "Start over" })) { reset(c.id); toast("Starting " + c.ref + " over"); openCard(c.id); } };
+      el.querySelector('[data-a="del"]').onclick = async function () { if (await bConfirm("Remove " + c.ref + " from your memory verses?", { title: "Remove verse?", okLabel: "Remove", danger: true })) { remove(c.id); toast("Removed " + c.ref); syncSelbar(); openList(); } };
     });
   }
 

@@ -835,7 +835,7 @@
       ${cur.imp ? "" : `<div class="snbx-mt"></div>${B("del", I.trash, "Delete note")}`}</div>`, b => {
       b.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); b.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
       b.querySelectorAll("[data-mv]").forEach(x => x.onclick = () => { const s = $(".snb-nbsel"); if (s) { s.value = x.dataset.mv; dirty(); } closeModal(); toast("Moved to " + bookName(x.dataset.mv)); });
-      b.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { const a = x.dataset.m; closeModal();
+      b.querySelectorAll("[data-m]").forEach(x => x.onclick = async () => { const a = x.dataset.m; closeModal();
         if (a === "pin") { const p = $('[data-a="pin"]'); if (p) p.click(); }
         if (a === "focus") toggleFocus(true);
         if (a === "mic") dictate($('.snbx-tools [data-f="mic"]'));
@@ -851,7 +851,7 @@
         if (a === "nbmd") listNow.length ? download(fileName(lt, "md"), nbMd(), "text/markdown") : toast("No notes to export");
         if (a === "nbtxt") listNow.length ? download(fileName(lt, "txt"), [lt.toUpperCase(), ""].concat(listNow.map(noteText).join("\n\n\u2014\u2014\u2014\n\n")).join("\n"), "text/plain") : toast("No notes to export");
         if (a === "nbprint") listNow.length ? printHtml(lt, listNow.map(x => `<h2>${esc(x.title || "Untitled")}</h2>` + noteHtml(x)).join("<hr>")) : toast("No notes to print");
-        if (a === "del") { if (!confirm("Delete this note? This can't be undone.")) return; cur.gone = true; if (it.id) wr(KT, own().filter(y => y.id !== it.id)); cur = null; toast("Note deleted"); drawSide(); drawItems(); drawEmpty(); setView("list"); }
+        if (a === "del") { if (!(await bConfirm("This can't be undone.", { title: "Delete this note?", okLabel: "Delete", danger: true }))) return; cur.gone = true; if (it.id) wr(KT, own().filter(y => y.id !== it.id)); cur = null; toast("Note deleted"); drawSide(); drawItems(); drawEmpty(); setView("list"); }
       }); });
   }
 
@@ -879,9 +879,9 @@
         const txt = () => [b.name.toUpperCase(), ""].concat(items.map(noteText).join("\n\n\u2014\u2014\u2014\n\n")).join("\n");
         el.querySelector('[data-a="share"]').onclick = () => items.length ? shareText(b.name, txt()) : toast("This notebook is empty");
         el.querySelector('[data-a="copy"]').onclick = () => items.length ? copy(txt()) : toast("This notebook is empty");
-        el.querySelector('[data-a="del"]').onclick = () => {
+        el.querySelector('[data-a="del"]').onclick = async () => {
           const n = items.filter(i => i.src === "new").length;
-          if (!confirm(`Delete the notebook "${b.name}"?` + (n ? ` Its ${n} note${n > 1 ? "s" : ""} will be kept under All notes.` : ""))) return;
+          if (!(await bConfirm(`Delete the notebook "${b.name}"?` + (n ? ` Its ${n} note${n > 1 ? "s" : ""} will be kept under All notes.` : ""), { title: "Delete notebook?", okLabel: "Delete", danger: true }))) return;
           commit(); wr(KN, books().filter(x => x.id !== b.id));
           if (n) { const all = own(); all.forEach(x => { if (x.nb === b.id) x.nb = ""; }); wr(KT, all); }
           if (cur && cur.n.nb === b.id) cur.n.nb = "";

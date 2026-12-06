@@ -498,7 +498,7 @@
     const r = el.querySelector('[data-range="size"]'); r.oninput = () => { FX.prefs.set("size", +r.value); el.querySelector(".v-size").textContent = r.value + "px"; };
     wire(el, {
       seg: (k, v) => { if (k === "lh") FX.prefs.set("lh", +v); else setS({ [k]: v }); },
-      act: a => { if (a === "reset") { if (!confirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.")) return;
+      act: async a => { if (a === "reset") { if (!(await bConfirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.", { title: "Reset appearance?", okLabel: "Reset" }))) return;
         if (S().mode) setMode("");
         const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels"].forEach(k => delete cur[k]); save(K_SET, cur);
         de.style.removeProperty("--fx-verse-font");
@@ -538,8 +538,8 @@
       const stKey = { stWords: "words", stXref: "xref", stFathers: "fathers", stRed: "red", stComm: "comm" }[k];
       if (stKey) { if (window.BibleyStudyTools) window.BibleyStudyTools.setPrefs({ [stKey]: on }); else { const cur = load("bibley_study_v1", {}) || {}; cur[stKey] = on; save("bibley_study_v1", cur); } }
       if (k === "cfaFathers" || k === "cfaSumma") { const patch = k === "cfaFathers" ? { fathers: on } : { summa: on }; if (window.BibleyFathers) window.BibleyFathers.setPrefs(patch); else { try { localStorage.setItem("bibley_fathers_v1", JSON.stringify(Object.assign(CFA(), patch))); } catch {} } rerender(); }
-    }, act: a => {
-      if (a === "esv") { const cur = (() => { try { return localStorage.getItem("bible_esv_api_key_v1") || ""; } catch { return ""; } })(); const k = prompt("Paste your free ESV API key from api.esv.org. It is stored only on this phone.", cur); if (k != null && k.trim()) { try { localStorage.setItem("bible_esv_api_key_v1", k.trim()); } catch {} toast("ESV key saved"); rerender(); } }
+    }, act: async a => {
+      if (a === "esv") { const cur = (() => { try { return localStorage.getItem("bible_esv_api_key_v1") || ""; } catch { return ""; } })(); const k = await bPrompt("Paste your free ESV API key from api.esv.org. It is stored only on this phone.", cur, { title: "ESV API key", okLabel: "Save" }); if (k != null && k.trim()) { try { localStorage.setItem("bible_esv_api_key_v1", k.trim()); } catch {} toast("ESV key saved"); rerender(); } }
       if (a === "classic") { close(() => FX.readingSheet(), 120); }
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
       if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
@@ -682,8 +682,8 @@
         '<p class="bs-note">Automatic follows your device\u2019s region (' + (window.BibleyRecap.weekStartResolved() === 0 ? "Sunday" : "Monday") + ").</p>" : "");
     wire(el, { sw: (k, on) => { if (k === "mvOn") { const M = window.BibleyMemVerse; if (M) M.setPrefs({ on }); else { const p = load("bibley_memverses_prefs_v1", {}) || {}; p.on = on; save("bibley_memverses_prefs_v1", p); } toast(on ? "Memory verses are on" : "Memory verses are off"); rerender(); return; } if (k === "rcToday") { if (window.BibleyRecapStory) window.BibleyRecapStory.setPrefs({ today: on }); else { const p = load("bibley_recap_v1", {}) || {}; p.today = on; save("bibley_recap_v1", p); } toast(on ? "Recap cards on Today are on" : "Recap cards on Today are off"); return; } if (k === "pgOn") { if (window.BibleyProgress) window.BibleyProgress.setPrefs({ on }); else save("bibley_progress_prefs_v1", { on }); toast(on ? "Reading progress is on" : "Reading progress is off"); rerender(); return; } const key = { whHelper: "helper", whProverb: "proverb" }[k]; if (!key) return; if (window.BibleyWriteHelp) window.BibleyWriteHelp.setPrefs({ [key]: on }); else { const cur = load("bibley_write_v1", {}) || {}; cur[key] = on; save("bibley_write_v1", cur); } toast((key === "helper" ? "Writing helper " : "Proverb maker ") + (on ? "on" : "off")); },
       seg: (k, v) => { if (k === "mvGoal" || k === "mvTr") { const M = window.BibleyMemVerse, patch = k === "mvGoal" ? { goal: +v } : { tr: v }; if (M) M.setPrefs(patch); else { const p = Object.assign(load("bibley_memverses_prefs_v1", {}) || {}, patch); save("bibley_memverses_prefs_v1", p); } if (k === "mvGoal") toast(+v ? "Daily goal: " + v + " reviews" : "Daily goal off"); return; } if (k === "recapWeek") { if (window.BibleyRecap) window.BibleyRecap.setWeekStart(v); return; } try { if (v) localStorage.setItem("bibley_ai_depth_v1", v); else localStorage.removeItem("bibley_ai_depth_v1"); } catch {} toast("Study AI: " + (v || "normal")); },
-      act: a => {
-        if (a === "pgreset") { if (!confirm("Reset reading progress? Every chapter and verse marked read is cleared, including chapters marked in the reader. Your streak and reading plan stay.")) return; if (window.BibleyProgress) window.BibleyProgress.reset(); else { try { localStorage.removeItem("bibley_progress_v1"); localStorage.removeItem("bibley_read_v1"); } catch {} } toast("Reading progress reset"); rerender(); return; }
+      act: async a => {
+        if (a === "pgreset") { if (!(await bConfirm("Every chapter and verse marked read is cleared, including chapters marked in the reader. Your streak and reading plan stay.", { title: "Reset reading progress?", okLabel: "Reset", danger: true }))) return; if (window.BibleyProgress) window.BibleyProgress.reset(); else { try { localStorage.removeItem("bibley_progress_v1"); localStorage.removeItem("bibley_read_v1"); } catch {} } toast("Reading progress reset"); rerender(); return; }
         close(() => {
         if (a === "pgopen" && window.BibleyProgress) window.BibleyProgress.open();
         if (a === "pgmark" && window.BibleyProgress) window.BibleyProgress.openMark();
@@ -801,13 +801,13 @@
     };
     wire(el, {
       sw: (k, v) => { if (k === "autosync") { B.setAuto(v); toast(v ? "Auto-sync is on" : "Auto-sync is off"); } },
-      act: a => {
+      act: async a => {
         if (a === "syncnow") B.sync().then(x => toast(x.state === "ok" ? "Synced \u2713" : "Couldn't sync")).catch(x => toast("Couldn't sync: " + String(x && x.message || x).slice(0, 80), 4000));
         if (a === "pw") { acctPw = !acctPw; rerender(); }
-        if (a === "out" && confirm("Sign out of @" + u.username + "? Everything stays on this device.")) B.logout().then(() => { toast("Signed out"); rerender(); });
+        if (a === "out" && await bConfirm("Sign out of @" + u.username + "? Everything stays on this device.", { title: "Sign out?", okLabel: "Sign out" })) B.logout().then(() => { toast("Signed out"); rerender(); });
         if (a === "del") {
-          if (!confirm("Delete the account @" + u.username + " and all of its cloud data? Your data on this device stays.")) return;
-          const pw = prompt("Type your password to delete @" + u.username + ":"); if (!pw) return;
+          if (!(await bConfirm("Delete the account @" + u.username + " and all of its cloud data? Your data on this device stays.", { title: "Delete account?", okLabel: "Delete account", danger: true }))) return;
+          const pw = await bPrompt("Type your password to delete @" + u.username + ":", "", { title: "Confirm with password", okLabel: "Delete account", danger: true, type: "password" }); if (!pw) return;
           B.deleteAccount(pw).then(() => { toast("Account deleted"); rerender(); }).catch(x => toast("Couldn't delete: " + String(x && x.message || x).slice(0, 80), 4000));
         }
       }
@@ -878,7 +878,7 @@
     wire(el, {
       seg: (k, v) => { if (k === "cloud") { L.setConfig({ mode: "cloud", cloud: v }); toast(L.cloudName(v) + " is main, " + L.backupName(v) + " is the backup"); rerender(); return; } if (k === "mode") { L.setConfig({ mode: v }); toast(v === "local" ? L.label() + " is on" : "Cloud AI is on"); rerender(); } },
       sw: (k, on) => { if (k === "vsOn" && window.BibleySmartSearch) { window.BibleySmartSearch.setOn(on).then(ok => { if (on && ok) toast("Bibley Search is ready: verse search now finds verses by meaning"); }); toast(on ? "Smart verse search is on. Downloading about " + window.BibleySmartSearch.sizeMB + " MB\u2026" : "Smart verse search is off. Its download was removed from this device"); } },
-      act: a => {
+      act: async a => {
         if (a === "vsretry" && window.BibleySmartSearch) { window.BibleySmartSearch.start().then(() => toast("Bibley Search is ready"), () => {}); return; }
         if (a.indexOf("be-") === 0) { L.setConfig({ backend: a.slice(3) }); rerender(); return; }
         if (a === "v3full" && window.BibleyV3) { window.BibleyV3.setPrefs({ lite: false }); L.setConfig({}); toast("Full model on. It downloads once, the first time a question needs it."); rerender(); return; }
@@ -893,7 +893,7 @@
           run.catch(e => toast("Couldn't load " + nm(id) + ": " + String(e && e.message || e).slice(0, 80), 4000));
           return;
         }
-        if (op === "clear" && confirm("Remove " + nm(id) + " from this device? You can download it again any time.")) L.clearCache(id).then(() => { toast(nm(id) + " removed"); rerender(); });
+        if (op === "clear" && await bConfirm("Remove " + nm(id) + " from this device? You can download it again any time.", { title: "Remove model?", okLabel: "Remove", danger: true })) L.clearCache(id).then(() => { toast(nm(id) + " removed"); rerender(); });
       }
     });
   } };
@@ -1026,7 +1026,7 @@
       box.innerHTML = rows.length ? '<div class="bs-group"><div class="bs-card">' + rows.join("") + "</div></div>" : group("", '<div class="bs-row bs-static"><span class="bs-t">No chats yet<small>Ask the Study Assistant something or tap Call.</small></span></div>');
       box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { viewId = b.dataset.open; nav("chatview"); });
       box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-        if (!confirm("Delete this chat? This can't be undone.")) return;
+        if (!(await bConfirm("This can't be undone.", { title: "Delete this chat?", okLabel: "Delete", danger: true }))) return;
         await D.deleteConversation(b.dataset.del);
         if (window.BibleyCore.resetChats) await window.BibleyCore.resetChats();
         rerender();
@@ -1046,7 +1046,7 @@
         '<button type="button" class="fx-btn danger block" data-act="del">' + IC.trash + "Delete this chat</button>";
       wire(box, { act: async a => {
         if (a === "cont") { const id = viewId; close(() => window.BibleyCore.openConvo(id)); }
-        if (a === "del") { if (!confirm("Delete this chat? This can't be undone.")) return; await D.deleteConversation(viewId); if (window.BibleyCore.resetChats) await window.BibleyCore.resetChats(); history.back(); }
+        if (a === "del") { if (!(await bConfirm("This can't be undone.", { title: "Delete this chat?", okLabel: "Delete", danger: true }))) return; await D.deleteConversation(viewId); if (window.BibleyCore.resetChats) await window.BibleyCore.resetChats(); history.back(); }
       } });
     });
   } };
@@ -1059,10 +1059,10 @@
       '<button type="button" class="fx-btn primary block" data-act="save">Save</button>' +
       '<button type="button" class="fx-btn danger block" data-act="clear"' + (l.length ? "" : " disabled") + ">" + IC.trash + "Clear memory</button>";
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const cur = m.lines(); cur.splice(Number(b.dataset.rm), 1); m.set(cur.join("\n")); rerender(); });
-    wire(el, { act: a => {
+    wire(el, { act: async a => {
       if (!m) return;
       if (a === "save") { m.set(el.querySelector(".bs-memedit").value); rerender(); toast("Saved"); }
-      if (a === "clear") { if (confirm("Clear everything Bibley remembers about you? Your chat history stays.")) { m.clear(); rerender(); toast("Memory cleared"); } }
+      if (a === "clear") { if (await bConfirm("Clear everything Bibley remembers about you? Your chat history stays.", { title: "Clear memory?", okLabel: "Clear", danger: true })) { m.clear(); rerender(); toast("Memory cleared"); } }
     } });
   } };
 
@@ -1139,7 +1139,7 @@
     return txt;
   }
   async function clearCache() {
-    if (!confirm("Clear Bibley's cached app files and reload? Your notes, highlights, plans, settings and saved offline chapters stay.")) return;
+    if (!(await bConfirm("Clear Bibley's cached app files and reload? Your notes, highlights, plans, settings and saved offline chapters stay.", { title: "Clear cache?", okLabel: "Clear and reload" }))) return;
     let n = 0;
     try { if (window.caches) { const ks = await caches.keys(); for (const k of ks) { if (/^bibley-shell-/.test(k)) { await caches.delete(k); n++; } } } } catch {}
     toast("Cleared " + n + " cache" + (n === 1 ? "" : "s") + ". Reloading");

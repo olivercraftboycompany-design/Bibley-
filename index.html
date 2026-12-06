@@ -842,10 +842,10 @@ api.state="off";check();
   const STORAGE_ESV_KEY = "bible_esv_api_key_v1";
   const ESV_COPYRIGHT = "ESV\u00ae Bible \u00a9 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission via the ESV API.";
   function getEsvKey(){ try { return localStorage.getItem(STORAGE_ESV_KEY) || ""; } catch { return ""; } }
-  function ensureEsvKey(force){
+  async function ensureEsvKey(force){
     let key = force ? "" : getEsvKey();
     if(!key){
-      key = (prompt("To read the ESV, paste your free ESV API key (get one at api.esv.org). It is stored only in this browser:") || "").trim();
+      key = ((await bPrompt("To read the ESV, paste your free ESV API key (get one at api.esv.org). It is stored only in this browser.", "", { title: "ESV API key", okLabel: "Save" })) || "").trim();
       if(key) { try { localStorage.setItem(STORAGE_ESV_KEY, key); } catch {} }
     }
     if(!key) throw new Error("ESV API key needed -- re-select ESV to enter it");
@@ -861,11 +861,11 @@ api.state="off";check();
       "indent-paragraphs":"0", "indent-poetry":"false", "indent-declares":"0",
       "indent-psalm-doxology":"0", "line-length":"0"
     });
-    let key = ensureEsvKey(false);
+    let key = await ensureEsvKey(false);
     let res = await fetchWithTimeout("https://api.esv.org/v3/passage/text/?"+params, { headers:{ Authorization:"Token "+key } }, 10000);
     if(res.status===401 || res.status===403){
       try { localStorage.removeItem(STORAGE_ESV_KEY); } catch {}
-      key = ensureEsvKey(true);
+      key = await ensureEsvKey(true);
       res = await fetchWithTimeout("https://api.esv.org/v3/passage/text/?"+params, { headers:{ Authorization:"Token "+key } }, 10000);
     }
     if(!res.ok) throw new Error("esv-"+res.status);
@@ -1173,9 +1173,11 @@ api.state="off";check();
   }
   function ttsSpeakPane(paneKey, from){
     const BV=window.BibleyVoice;
-    if(!ttsSupported() && !(BV && BV.supported())){ alert("Read-aloud isn't supported in this browser."); return; }
+    if(!ttsSupported() && !(BV && BV.supported())){ bAlert("Read-aloud isn't supported in this browser.", { title: "Read-aloud unavailable" }); return; }
     if(from==null && ttsState.playing && ttsState.paneKey===paneKey){ ttsStop(); return; }
     ttsStop(true); ttsState.paused=null;
+    // 10.0.2: the first-time Bibley Voice question is an in-app dialog; ask it first, then start reading
+    if(BV && BV.needsAsk && BV.needsAsk()){ BV.askNatural().then(()=> ttsSpeakPane(paneKey, from)); return; }
     const p=panes[paneKey]; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter;
     const all=cache[key]||[];
     if(!all.length){ ttsEmit("stopped"); return; }
@@ -1270,7 +1272,7 @@ api.state="off";check();
   async function buildWholeBibleIndex(){
     if(searchIndexBuild) return; // already running
     const version = panes.a.version;
-    if(noBulkDownload(version)){ alert("The "+versionName(version)+" terms don't allow bulk downloading, so whole-Bible search isn't available for it. Chapters you've opened are still searchable."); return; }
+    if(noBulkDownload(version)){ bAlert("The "+versionName(version)+" terms don't allow bulk downloading, so whole-Bible search isn't available for it. Chapters you've opened are still searchable.", { title: "Whole-Bible search unavailable" }); return; }
     let idx = getSearchIndex();
     if(idx.version !== version) idx = { version, chapters:{} }; // switched translations -- start fresh for this version
     const jobs=[];
@@ -2485,7 +2487,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     if(chatHistory.length>0){ const e=document.getElementById("chatEmpty"); if(e) e.style.display="none"; }
     const clearBtn=document.getElementById("clearChatMemBtn");
     if(clearBtn) clearBtn.addEventListener("click", async ()=>{
-      if(confirm("Forget this conversation's memory summary? Recent messages are kept, but older context folded into the summary will be forgotten.")){
+      if(await bConfirm("Recent messages are kept, but older context folded into the summary will be forgotten.", { title: "Forget memory summary?", okLabel: "Forget", danger: true })){
         chatSummary=""; await ChatDB.saveSummary(activeConvoId, ""); renderChat();
       }
     });
@@ -2536,7 +2538,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         btn.addEventListener("click", async (e)=>{
           e.stopPropagation();
           const id=btn.dataset.id; const convo=conversations.find(c=> c.id===id); if(!convo) return;
-          if(!confirm(`Delete "${convo.title}"? This can't be undone.`)) return;
+          if(!(await bConfirm(`Delete "${convo.title}"? This can't be undone.`, { title: "Delete chat?", okLabel: "Delete", danger: true }))) return;
           await ChatDB.deleteConversation(id);
           conversations = await ChatDB.listConversations();
           if(!conversations.length){ const fresh=await ChatDB.createConversation("Study Chat"); conversations=[fresh]; }
@@ -2702,10 +2704,10 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     if(fm && window.BibleyMemory){
       aiChatInput.value="";
       if(/^(everything|all)/i.test(fm[1])){
-        if(confirm("Forget everything? This clears what Bibley remembers about you and deletes all saved chats and calls.")){ await window.BibleyMemory.forgetAll(); addMsg("ai", "Done. I've forgotten everything.", null, false); }
+        if(await bConfirm("This clears what Bibley remembers about you and deletes all saved chats and calls.", { title: "Forget everything?", okLabel: "Forget everything", danger: true })){ await window.BibleyMemory.forgetAll(); addMsg("ai", "Done. I've forgotten everything.", null, false); }
       } else {
         const what=fm[2].trim() || (chatHistory.filter(m=> m.role==="user").slice(-1)[0]||{}).text || "";
-        if(confirm("Forget that? Bibley removes it from what it remembers about you.")){ const n=window.BibleyMemory.forget(what); addMsg("ai", n ? "Okay, I've forgotten that." : "Okay. I didn't have that saved in what I remember, so nothing to remove.", null, false); }
+        if(await bConfirm("Bibley removes it from what it remembers about you.", { title: "Forget that?", okLabel: "Forget", danger: true })){ const n=window.BibleyMemory.forget(what); addMsg("ai", n ? "Okay, I've forgotten that." : "Okay. I didn't have that saved in what I remember, so nothing to remove.", null, false); }
       }
       return;
     }
@@ -2889,8 +2891,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       });
     });
     const clearBtn=document.getElementById("clearAllMarks");
-    if(clearBtn) clearBtn.addEventListener("click", ()=>{
-      if(confirm("Clear all bookmarks and highlights?")){ localStorage.removeItem(STORAGE_BM); localStorage.removeItem(STORAGE_HL); renderBookmarkList(); renderChapterGrid(); renderBookList(""); updateBookmarkUI(); const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const verses=cache[key]; if(verses) renderVerses("a", verses); renderMarks(); }
+    if(clearBtn) clearBtn.addEventListener("click", async ()=>{
+      if(await bConfirm("Clear all bookmarks and highlights?", { title: "Clear bookmarks and highlights?", okLabel: "Clear all", danger: true })){ localStorage.removeItem(STORAGE_BM); localStorage.removeItem(STORAGE_HL); renderBookmarkList(); renderChapterGrid(); renderBookList(""); updateBookmarkUI(); const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const verses=cache[key]; if(verses) renderVerses("a", verses); renderMarks(); }
     });
   }
 

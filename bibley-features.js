@@ -188,11 +188,11 @@
   }
   // 9.9.1: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
   // the days skipped are kept as "skip" (not counted as chapters read).
-  function adventCatchUp() {
+  async function adventCatchUp() {
     const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
     const i = adventDayIdx(); if (i <= 0) return;
     const when = new Date(adventStart() + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    if (!confirm(`Advent began ${when}. Start at today's reading (Day ${i + 1}) and skip the days before?\n\nCancel starts at Day 1.`)) return;
+    if (!(await bConfirm(`Advent began ${when}. Start at today's reading (Day ${i + 1}) and skip the days before?\n\n"Start at Day 1" reads from the beginning.`, { title: "Catch up on Advent?", okLabel: "Start at Day " + (i + 1), cancelLabel: "Start at Day 1" }))) return;
     p.done = p.done || {}; for (let k = 0; k < i; k++) if (!p.done[k]) p.done[k] = "skip"; save(K.PLAN, p);
     updateDock(); refreshDoneButton();
   }
@@ -521,7 +521,7 @@
         list.querySelectorAll("[data-jb]").forEach(el => el.onclick = () => jumpTo(+el.dataset.jb, +el.dataset.jc, +el.dataset.jv || null));
         list.querySelectorAll("[data-i]").forEach(el => el.onclick = e => {
           const it = items[+el.dataset.i];
-          if (e.target.closest("[data-del]")) { removeItem(it); myBible(); return; }
+          if (e.target.closest("[data-del]")) { removeItem(it).then(() => myBible()); return; }
           jumpTo(it.b, it.c, it.v || null, it.verses);
         });
       };
@@ -534,12 +534,12 @@
       draw();
     });
   }
-  function removeItem(it) {
+  async function removeItem(it) {
     if (it.type === "chapter") {
       const arr = (C.getBookmarks() || []).filter(x => !(x.bookIdx === it.b && x.chapter === it.c)); save(K.BM, arr);
     } else {
       const label = [it.color && "highlight", it.note && "note", it.bm && "bookmark"].filter(Boolean).join(" + ");
-      if (!confirm(`Remove the ${label} on ${it.ref}?`)) return;
+      if (!(await bConfirm(`Remove the ${label} on ${it.ref}?`, { title: "Remove " + label + "?", okLabel: "Remove", danger: true }))) return;
       C.removeHighlight(it.key); const n = notes(); delete n[it.key]; save(K.NOTES, n); const m = vbms(); delete m[it.key]; save(K.VBM, m);
     }
     C.rerender(); C.refreshLists(); toast("Removed");
@@ -633,9 +633,9 @@
         const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}"><div class="fx-plan"><div class="ico">${IC[pl.icon] || pl.svg || (pl.custom ? PEN_IC : pl.ico)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
           <div class="pm-acts">${custom && PM ? `<button class="fx-btn small" data-a="edit" aria-label="Edit ${esc(pl.name)}">Edit</button>` : ""}${res ? `<button class="fx-btn small primary" data-a="resume">Resume</button>` : ""}<button class="fx-btn small ${cur || res ? "" : "primary"}" data-a="start">${cur || res ? "Restart" : "Start"}</button></div></div></div>`);
         if (row.querySelectorAll(".pm-acts .fx-btn").length > 1) row.querySelector(".fx-plan").classList.add("pm-many");
-        row.querySelector('[data-a="start"]').onclick = () => {
-          if ((st || res) && !confirm(cur || res ? "Restart this plan from Day 1?" : `Switch to "${pl.name}"? Your progress on the current plan is kept, so you can resume it later (your streak stays).`)) return;
-          startPlan(id); if (pl.advent) adventCatchUp(); plansSheet();
+        row.querySelector('[data-a="start"]').onclick = async () => {
+          if ((st || res) && !(await (cur || res ? bConfirm("Restart this plan from Day 1?", { title: "Restart plan?", okLabel: "Restart" }) : bConfirm(`Switch to "${pl.name}"? Your progress on the current plan is kept, so you can resume it later (your streak stays).`, { title: "Switch reading plan?", okLabel: "Switch plan" })))) return;
+          startPlan(id); if (pl.advent) await adventCatchUp(); plansSheet();
         };
         const rb = row.querySelector('[data-a="resume"]'); if (rb) rb.onclick = () => { startPlan(id, { resume: true }); plansSheet(); };
         const eb = row.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => PM.manage(id);

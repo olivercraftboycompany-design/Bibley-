@@ -59,7 +59,7 @@
       if (!e.title.trim() && !e.body.trim() && !e.verses.length) { if (e.id) { S.del(e.id); e.id = null; } return; }
       e = S.put(e); const s = document.querySelector(".bt-jsaved"); if (s) s.textContent = "Saved \u2713"; };
     T.screen({ id: "journal-entry", title: entry ? "Journal entry" : "New entry", cls: "bt-jed",
-      actions: [{ ic: T.IC.trash, label: "Delete entry", act: () => { if (!e.id) { T.back(); return; } if (!confirm("Delete this journal entry? This removes it from all your devices.")) return; S.del(e.id); e.id = null; dirty = false; T.back(); T.toast("Entry deleted"); } }],
+      actions: [{ ic: T.IC.trash, label: "Delete entry", act: async () => { if (!e.id) { T.back(); return; } if (!(await bConfirm("This removes it from all your devices.", { title: "Delete journal entry?", okLabel: "Delete", danger: true }))) return; S.del(e.id); e.id = null; dirty = false; T.back(); T.toast("Entry deleted"); } }],
       onClose: () => persist(),
       render(body) {
         body.innerHTML = '<div class="bt-wrap">' + (o.prompt && !entry ? '<p class="bt-muted" style="margin:0 2px 10px">' + esc(o.prompt) + "</p>" : "") +

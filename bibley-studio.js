@@ -448,7 +448,7 @@
         const r = all[k], pct = Math.round(((r.level || 0) / 5) * 100);
         const row = h('<div class="st-mrow"><button type="button" class="st-mopen"><div class="r">' + esc(r.ref) + ((r.best || 0) >= 90 ? ' <span class="st-badge">' + ICON.check + "</span>" : "") + '</div><div class="t">' + esc(r.text) + '</div><div class="st-bar"><i style="width:' + pct + '%"></i></div><div class="fx-muted st-msub">Step ' + ((r.level || 0) + 1) + "/6" + (r.best ? " " + DOT + " best " + r.best + "%" : "") + '</div></button><button type="button" class="st-mdel" aria-label="Remove ' + esc(r.ref) + '">&times;</button></div>');
         row.querySelector(".st-mopen").onclick = () => memorize(Object.assign({ key: k }, r));
-        row.querySelector(".st-mdel").onclick = () => { if (confirm("Remove " + r.ref + " from your memory verses?")) { memDel(k); memoryList(); } };
+        row.querySelector(".st-mdel").onclick = async () => { if (await bConfirm("Remove " + r.ref + " from your memory verses?", { title: "Remove verse?", okLabel: "Remove", danger: true })) { memDel(k); memoryList(); } };
         list.append(row);
       });
     });

@@ -226,9 +226,9 @@
   function wireList(st, redraw) {
     root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { view.tab = b.dataset.tab; redraw(); });
     root.querySelectorAll("[data-open]").forEach(b => b.onclick = () => go("book", { b: +b.dataset.open, from: view.name === "home" ? "home" : "mark" }));
-    root.querySelectorAll("[data-chk]").forEach(b => b.onclick = () => {
+    root.querySelectorAll("[data-chk]").forEach(b => b.onclick = async () => {
       const bi = +b.dataset.chk, x = st.books[bi];
-      if (x.v >= x.of) { if (x.chs > 1 && !confirm("Mark " + bname(bi) + " as not read?")) return; setBook(bi, false); toast(bname(bi) + " marked not read"); }
+      if (x.v >= x.of) { if (x.chs > 1 && !(await bConfirm("Mark " + bname(bi) + " as not read?", { title: "Mark as not read?", okLabel: "Mark not read" }))) return; setBook(bi, false); toast(bname(bi) + " marked not read"); }
       else { setBook(bi, true); toast(bname(bi) + " marked read \u2713"); }
       const sb = root.closest(".fx-sheet-body"), y = sb ? sb.scrollTop : 0; redraw(); if (sb) sb.scrollTop = y;
     });
@@ -251,10 +251,10 @@
     wireList(st, drawHome);
     root.querySelector('[data-a="mark"]').onclick = () => go("mark");
     const ob = root.querySelector('[data-a="opened"]');
-    if (ob) ob.onclick = () => {
+    if (ob) ob.onclick = async () => {
       const list = openedNotRead(); if (!list.length) return;
       const names = list.slice(0, 8).map(k => { const [b, c] = KEYS.get(k); return chName(b, c); }).join(", ") + (list.length > 8 ? " and " + (list.length - 8) + " more" : "");
-      if (!confirm("Mark these as read? " + names)) return;
+      if (!(await bConfirm(names, { title: "Mark these as read?", okLabel: "Mark read" }))) return;
       const s = snap(); list.forEach(k => { const [b, c] = KEYS.get(k); applyChapter(s, b, c, true); }); put(s.d);
       toast(list.length + (list.length === 1 ? " chapter" : " chapters") + " marked read \u2713"); drawHome();
     };
@@ -289,7 +289,7 @@
     h += '<div class="bpg-legend"><span><i class="st-full"></i>Read</span><span><i class="st-part"></i>Part read</span><span><i></i>Not yet</span></div>';
     root.innerHTML = h; wireBack();
     root.querySelector('[data-a="all"]').onclick = () => { setBook(b, true); toast(bname(b) + " marked read \u2713"); drawBook(); };
-    root.querySelector('[data-a="clear"]').onclick = () => { if (bv && !confirm("Clear every mark in " + bname(b) + "?")) return; setBook(b, false); drawBook(); };
+    root.querySelector('[data-a="clear"]').onclick = async () => { if (bv && !(await bConfirm("Clear every mark in " + bname(b) + "?", { title: "Clear marks?", okLabel: "Clear", danger: true }))) return; setBook(b, false); drawBook(); };
     root.querySelectorAll("[data-mode]").forEach(x => x.onclick = () => { view.mode = x.dataset.mode; drawBook(); });
     root.querySelectorAll("[data-c]").forEach(el => {
       const c = +el.dataset.c;

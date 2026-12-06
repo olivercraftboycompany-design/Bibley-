@@ -416,13 +416,13 @@
       root.querySelectorAll('[data-a="save"],[data-a="savestart"]').forEach(x => x.disabled = !b.days.length);
       return b;
     }
-    const doSave = startIt => {
+    const doSave = async startIt => {
       const b = build(cfg); if (!b.days.length) { toast("Nothing to read yet"); return; }
       if (!cfg.name.trim()) cfg.name = defaultName(cfg, b);
       const rec = savePlan(toRecord(cfg, b, editing));
       const act = P.state(); const isActive = act && act.p.id === rec.id;
-      if (editing) { toast(isActive ? "Plan saved. Your progress is kept." : "Plan saved"); editing = rec; if (!isActive && startIt && confirm("Start this plan now?")) P.start(rec.id); P.open(); return; }
-      if (startIt) { const cur = P.state(); if (cur && cur.p.id !== rec.id && !confirm('Start "' + rec.name + '" now? Your current plan\'s progress is kept so you can resume it later.')) { toast("Saved to My plans"); P.open(); return; } P.start(rec.id); }
+      if (editing) { toast(isActive ? "Plan saved. Your progress is kept." : "Plan saved"); editing = rec; if (!isActive && startIt && await bConfirm("Start this plan now?", { title: "Start plan?", okLabel: "Start", cancelLabel: "Not now" })) P.start(rec.id); P.open(); return; }
+      if (startIt) { const cur = P.state(); if (cur && cur.p.id !== rec.id && !(await bConfirm('Start "' + rec.name + '" now? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan", cancelLabel: "Just save" }))) { toast("Saved to My plans"); P.open(); return; } P.start(rec.id); }
       else toast("Saved to My plans");
       P.open();
     };
@@ -459,16 +459,16 @@
       body.append(el);
       const q = s => el.querySelector(s);
       q('[data-a="rename"]').onclick = () => { const v = clip(q('[data-k="name"]').value, 60); if (!v) return; const x = get(id); x.name = v; x.updated = Date.now(); savePlan(x); toast("Renamed"); manage(id); };
-      const sb = q('[data-a="start"]'); if (sb) sb.onclick = () => { if (st && !confirm('Start "' + r.name + '"? Your current plan\'s progress is kept so you can resume it later.')) return; P.start(id); P.open(); };
+      const sb = q('[data-a="start"]'); if (sb) sb.onclick = async () => { if (st && !(await bConfirm('Start "' + r.name + '"? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan" }))) return; P.start(id); P.open(); };
       const rb = q('[data-a="resume"]'); if (rb) rb.onclick = () => { P.start(id, { resume: true }); P.open(); };
-      const rs = q('[data-a="restart"]'); if (rs) rs.onclick = () => { if (!confirm("Restart this plan from Day 1? Your streak stays.")) return; P.start(id); P.open(); };
+      const rs = q('[data-a="restart"]'); if (rs) rs.onclick = async () => { if (!(await bConfirm("Restart this plan from Day 1? Your streak stays.", { title: "Restart plan?", okLabel: "Restart" }))) return; P.start(id); P.open(); };
       q('[data-a="edit"]').onclick = () => open(id);
       q('[data-a="share"]').onclick = async () => {
         const t = exportText(id);
         if (navigator.share) { try { await navigator.share({ title: r.name, text: t }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
         toast(await ui.copyText(t) ? "Plan copied. Paste it anywhere; paste it into Day by day to import it." : "Couldn't copy");
       };
-      q('[data-a="del"]').onclick = () => { if (!confirm('Delete "' + r.name + '"?' + (active ? " It's your current plan; its progress goes too (your streak stays)." : ""))) return; remove(id); toast("Plan deleted"); P.open(); };
+      q('[data-a="del"]').onclick = async () => { if (!(await bConfirm('Delete "' + r.name + '"?' + (active ? " It's your current plan; its progress goes too (your streak stays)." : ""), { title: "Delete plan?", okLabel: "Delete", danger: true }))) return; remove(id); toast("Plan deleted"); P.open(); };
     });
   }
 
@@ -581,9 +581,9 @@
           <button class="fx-btn block pm-skip" data-a="skip">Skip</button>
         </div>`);
         body.append(el);
-        el.querySelector('[data-a="start"]').onclick = () => {
+        el.querySelector('[data-a="start"]').onclick = async () => {
           if (!b.days.length) { toast("Nothing to read yet"); return; }
-          const cur = P.state(); if (cur && !confirm('Start "' + c.name + '"? Your current plan\'s progress is kept so you can resume it later.')) return;
+          const cur = P.state(); if (cur && !(await bConfirm('Start "' + c.name + '"? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan" }))) return;
           const rec = savePlan(toRecord(c, b, null)); P.start(rec.id); P.open();
         };
         el.querySelector('[data-a="edit"]').onclick = () => open(c);

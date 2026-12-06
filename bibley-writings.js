@@ -165,14 +165,21 @@
   }
   function hide() { if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("bwr-on"); closeModal(); stack = []; wysEd = null; }
   function close() { if (!isOpen()) return; const n = stack.length; hide(); if (n) try { history.go(-n); } catch {} }
+  let discardOk = false;
   function onPop(e) {
-    if (!isOpen()) return;
+    if (!isOpen()) { discardOk = false; return; }
     const s = e.state || {};
     if (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc) return;      // another screen above ours moved
     const d = s.bwr || 0;
     if (d >= stack.length) return;
     const leaving = top();
-    if (leaving && leaving.v === "edit" && editDirty() && !confirm("Discard your changes to this writing?")) { try { history.pushState({ bwr: stack.length }, ""); } catch {} return; }
+    if (leaving && leaving.v === "edit" && editDirty() && !discardOk) {
+      // 10.0.2: in-app dialog (can't block), so stay put first, then go back again if they choose Discard
+      try { history.pushState({ bwr: stack.length }, ""); } catch {}
+      bConfirm("Discard your changes to this writing?", { title: "Discard changes?", okLabel: "Discard", cancelLabel: "Keep editing", danger: true }).then(ok => { if (!ok) return; discardOk = true; try { history.back(); } catch { discardOk = false; } });
+      return;
+    }
+    discardOk = false;
     if (!d) { hide(); return; }
     stack = stack.slice(0, d); closeModal(); show();
     const t = top(); if (t.v === "read") paintReader(t.id); if (t.v === "list") paintList();
@@ -339,7 +346,7 @@
     };
   }
   async function delComment(w, cid, btn) {
-    if (!confirm("Delete this comment?")) return;
+    if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return;
     btn.disabled = true;
     try { await api("/api/writings/" + encodeURIComponent(w.id) + "/comments/" + encodeURIComponent(cid), { method: "DELETE" }); w.comments = (w.comments || []).filter(c => String(c.id) !== String(cid)); syncListItem(w); paintReader(w.id); toast("Comment deleted"); }
     catch (e) { btn.disabled = false; toast("Couldn't delete: " + errText(e), 3500); }
@@ -397,7 +404,7 @@
         } catch (e) { go.disabled = false; go.textContent = "Add"; fail(e.kind === "notfound" ? "No Bibley user called @" + u + "." : errText(e)); }
       };
       $$("[data-rm]", box).forEach(b => b.onclick = async () => {
-        const u = b.dataset.rm; if (!confirm("Stop @" + u + " from editing this?")) return; b.disabled = true;
+        const u = b.dataset.rm; if (!(await bConfirm("Stop @" + u + " from editing this?", { title: "Remove editor?", okLabel: "Remove", danger: true }))) return; b.disabled = true;
         try {
           const j = await api("/api/writings/" + encodeURIComponent(w.id) + "/editors/" + encodeURIComponent(u), { method: "DELETE" });
           w.editors = Array.isArray(j.editors) ? j.editors : (w.editors || []).filter(x => x.username !== u);

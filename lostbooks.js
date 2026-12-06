@@ -172,8 +172,8 @@
       if (tries >= 5) { waitUntil = Date.now() + 30000; tries = 0; err.textContent = "Wrong passkey. Wait 30 seconds and try again."; }
       else err.textContent = "Wrong passkey. Try again.";
     };
-    b.querySelector("#lbForgot").onclick = () => {
-      if (confirm("Reset your passkey?\n\nYour old passkey will be erased and you will make a new one. (The books are the same for everyone, so nothing is lost.)")) {
+    b.querySelector("#lbForgot").onclick = async () => {
+      if (await bConfirm("Your old passkey will be erased and you will make a new one. (The books are the same for everyone, so nothing is lost.)", { title: "Reset your passkey?", okLabel: "Reset passkey" })) {
         ls.del(K_HASH); ls.del(K_SALT); unlocked = false; show("create");
       }
     };
@@ -311,7 +311,7 @@
       '<div class="lb-card"><h3>About the lock</h3><p>The passkey is a privacy lock for this app on this phone, not encryption. It is saved only as a scrambled code (salted SHA-256 hash). Lost Books locks again when you leave the app or after 5 minutes without using it. If you forget the passkey, tap "Forgot passkey?" to make a new one.</p>' +
       '<button type="button" class="lb-btn" id="lbLockNow">Lock now</button> <button type="button" class="lb-btn" id="lbChange">Change passkey</button></div>';
     b.querySelector("#lbLockNow").onclick = () => { unlocked = false; close(); };
-    b.querySelector("#lbChange").onclick = () => { if (confirm("Make a new passkey now?")) { ls.del(K_HASH); ls.del(K_SALT); unlocked = false; stack = []; show("create"); } };
+    b.querySelector("#lbChange").onclick = async () => { if (await bConfirm("Make a new passkey now?", { title: "New passkey?", okLabel: "Make new passkey" })) { ls.del(K_HASH); ls.del(K_SALT); unlocked = false; stack = []; show("create"); } };
   }
 
   /* ---------- entry point: its own button in the drawer, apart from the Bible books ---------- */
