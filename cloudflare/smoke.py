@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Smoke test for bibley-api (Bibley 10.1). Usage: python3 smoke.py [base]  (needs ADMIN_USERS to include smoke_admin)"""
+import json, sys, time, random, urllib.request, urllib.error
+A = sys.argv[1] if len(sys.argv) > 1 else "https://bibley-api.bibley.workers.dev"
+TAB = "https://bibley.sites.tab.bot"
+ORIGIN = "https://olivercraftboycompany-design.github.io"
+RES = []
+def call(base, path, method="GET", body=None, tok=None, origin=ORIGIN):
+    h = {"Content-Type": "application/json", "Origin": origin, "User-Agent": "Mozilla/5.0 (bibley-smoke)"}
+    if tok: h["Authorization"] = "Bearer " + tok
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r: return r.status, json.loads(r.read() or b"null"), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try: j = json.loads(raw)
+        except Exception: j = {"raw": raw[:200].decode("utf8", "replace")}
+        return e.code, j, dict(e.headers)
+def check(name, ok, info=""):
+    RES.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name + (("  -> " + str(info)[:300]) if not ok or info else ""))
+sfx = str(random.randint(1000, 9999))
+UA, UB, ADM = "smoke_u" + sfx, "smoke_v" + sfx, "smoke_admin"
+
+s, j, h = call(A, "/api/health"); check("health", s == 200 and j["db"] == "ok", j)
+s, j, h = call(A, "/api/auth/register", "POST", {"username": UA, "password": "Smoke-pass-1", "display_name": "Smoke U"})
+check("signup", s == 200 and j.get("token") and j["user"]["username"] == UA, j); TA = j.get("token")
+check("CORS allows the github.io app", h.get("Access-Control-Allow-Origin") == ORIGIN, h.get("Access-Control-Allow-Origin"))
+s, j, h = call(A, "/api/health", origin="https://evil.example"); check("CORS refuses other sites", "Access-Control-Allow-Origin" not in h)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": UA, "password": "Smoke-pass-1"}); check("duplicate signup refused (409)", s == 409, j)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": "x", "password": "Smoke-pass-1"}); check("bad username refused (400)", s == 400, j)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": "smoke_pw" + sfx, "password": "abc"}); check("short password refused (400)", s == 400, j)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": "bibley_server", "password": "Smoke-pass-1"}); check("username still on Tab is protected (409 on_tab)", s == 409 and j.get("code") == "on_tab", j)
+s, j, _ = call(A, "/api/auth/login", "POST", {"username": UA.upper(), "password": "Smoke-pass-1"}); check("login (case-insensitive)", s == 200 and j.get("token"), j); TA2 = j.get("token")
+s, j, _ = call(A, "/api/auth/login", "POST", {"username": UA, "password": "nope-nope"}); check("wrong password -> 401", s == 401 and j["error"] == "Wrong username or password", j)
+s, j, _ = call(A, "/api/auth/me", tok=TA); check("me", s == 200 and j["user"]["username"] == UA and j["is_admin"] is False, j)
+s, j, _ = call(A, "/api/sync"); check("sync without token -> 401", s == 401, j)
+items = {"bibley_prefs_v1": {"value": json.dumps({"theme": "sepia"}), "updated_at": 1700000000000}, "bible_highlights_v1": {"value": json.dumps({"1/1/1": {"color": "y"}}), "updated_at": 1700000000001}}
+s, j, _ = call(A, "/api/sync", "POST", {"items": items}, TA); check("sync push", s == 200 and set(j["accepted"]) == set(items) and j["items"]["bibley_prefs_v1"]["updated_at"] == 1700000000000, j)
+s, j, _ = call(A, "/api/sync", tok=TA2); check("sync pull from a 2nd session", s == 200 and j["items"]["bibley_prefs_v1"]["value"] == items["bibley_prefs_v1"]["value"], j)
+s, j, _ = call(A, "/api/sync", "POST", {"items": {"bibley_prefs_v1": {"value": "old", "updated_at": 5}}}, TA); check("older push gets a newer server time", s == 200 and j["items"]["bibley_prefs_v1"]["updated_at"] > 1700000000000, j)
+s, j, _ = call(A, "/api/sync", "POST", {"items": {"bad key!": {"value": "1", "updated_at": 1}}}, TA); check("bad key refused", s == 400 and j["error"].startswith("Bad key"), j)
+# writings
+s, j, _ = call(A, "/api/writings", "POST", {"title": "Smoke post", "body": "Hello **world** John 3:16"}, TA); W = (j or {}).get("writing") or {}
+check("writing create", s == 200 and W.get("id") and W["is_author"] and W["version"] == 1, j)
+s, j, _ = call(A, "/api/writings?scope=mine&limit=5", tok=TA); check("writings list mine", s == 200 and any(x["id"] == W.get("id") for x in j["items"]), j)
+s, j, _ = call(A, "/api/writings?scope=all&limit=1", tok=TA); check("writings list all + paging cursor", s == 200 and "next_before" in j, j)
+s, j, _ = call(A, "/api/writings?scope=all&q=Smoke%20post", tok=TA); check("writings search", s == 200 and any(x["id"] == W.get("id") for x in j["items"]), j)
+s, j, _ = call(A, "/api/writings/" + W["id"], "PATCH", {"title": "Smoke post 2", "body": "b2", "version": 1}, TA); check("writing edit", s == 200 and j["writing"]["version"] == 2, j)
+s, j, _ = call(A, "/api/writings/" + W["id"], "PATCH", {"title": "x", "body": "x", "version": 1}, TA); check("stale edit -> 409 with theirs", s == 409 and j["writing"]["version"] == 2, j)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": UB, "password": "Smoke-pass-2"}); TB = j.get("token")
+s, j, _ = call(A, "/api/writings/" + W["id"] + "/comments", "POST", {"body": "Amen"}, TB); C = (j or {}).get("comment") or {}; check("comment by another user", s == 200 and C.get("id"), j)
+s, j, _ = call(A, "/api/writings/" + W["id"], "PATCH", {"title": "hack", "body": "x", "version": 2}, TB); check("non-editor edit -> 403", s == 403, j)
+s, j, _ = call(A, "/api/users/lookup?username=" + UB, tok=TA); check("user lookup", s == 200 and j["user"]["username"] == UB, j)
+s, j, _ = call(A, "/api/writings/" + W["id"] + "/editors", "POST", {"username": UB}, TA); check("add editor", s == 200 and any(e["username"] == UB for e in j["writing"]["editors"]), j)
+s, j, _ = call(A, "/api/writings?scope=shared", tok=TB); check("shared-with-me list", s == 200 and any(x["id"] == W["id"] for x in j["items"]), j)
+s, j, _ = call(A, "/api/writings/" + W["id"], "PATCH", {"title": "by editor", "body": "e", "version": 2}, TB); check("editor can edit", s == 200 and j["writing"]["updated_by"]["username"] == UB, j)
+s, j, _ = call(A, "/api/writings/" + W["id"], tok=TA); check("full writing has comments + editors", s == 200 and len(j["writing"]["comments"]) == 1 and len(j["writing"]["editors"]) == 1, j)
+s, j, _ = call(A, "/api/writings/" + W["id"] + "/comments/" + C["id"], "DELETE", tok=TA); check("author deletes a comment", s == 200, j)
+s, j, _ = call(A, "/api/writings/" + W["id"] + "/editors/" + UB, "DELETE", tok=TA); check("remove editor", s == 200 and not j["writing"]["editors"], j)
+s, j, _ = call(A, "/api/backup", tok=TA); check("backup export", s == 200 and j["kind"] == "bibley-backup" and len(j["writings"]) == 1 and "bibley_prefs_v1" in j["sync"], (s, str(j)[:200]))
+BK = j
+s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TB); check("non-author delete -> 403", s == 403, j)
+s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TA); check("author deletes writing", s == 200, j)
+s, j, _ = call(A, "/api/migrate/writings", "POST", {"restore": True, "writings": BK["writings"]}, TA); check("restore writings from backup", s == 200 and len(j["imported"]) == 1, j)
+# AI
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI quota", s == 200 and j["limit"] == 50 and j["used"] == 0, j)
+t0 = time.time()
+s, j, _ = call(A, "/api/ai/chat", "POST", {"messages": [{"role": "user", "content": "What does John 3:16 mean?"}], "chips": True}, TA)
+check("AI reply (Qwen3 30B) in %.1fs" % (time.time() - t0), s == 200 and len(j.get("text", "")) > 40 and "<think>" not in j.get("text", ""), j)
+check("AI follow-up chips (Granite) 2-3", s == 200 and 2 <= len(j.get("suggest", [])) <= 3, j.get("suggest") if s == 200 else j)
+if s == 200: print("   answer words:", len(j["text"].split()), "| chips:", j["suggest"]); AIJ = j
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI usage counted", s == 200 and j["used"] == 1 and j["remaining"] == 49, j)
+s, j, _ = call(A, "/api/ai/unlimited", "POST", {"reason": "I lead a youth Bible study"}, TA); check("request unlimited", s == 200 and j["status"] == "pending", j)
+# admin
+s, j, _ = call(A, "/api/admin/stats", tok=TA); check("admin stats refused for normal users (403)", s == 403, j)
+s, j, _ = call(A, "/api/auth/register", "POST", {"username": ADM, "password": "Smoke-admin-1"})
+if s != 200: s, j, _ = call(A, "/api/auth/login", "POST", {"username": ADM, "password": "Smoke-admin-1"})
+TADM = j.get("token")
+s, j, _ = call(A, "/api/auth/me", tok=TADM); check("admin account sees is_admin", s == 200 and j["is_admin"] is True, j)
+s, j, _ = call(A, "/api/admin/stats", tok=TADM); check("admin stats", s == 200 and j["total_users"] >= 3 and j["ai_today"]["replies"] >= 1 and j["pending_requests"] >= 1, j)
+print("   stats:", json.dumps(j)[:400])
+s, j, _ = call(A, "/api/admin/requests", tok=TADM); uid = next((r["user_id"] for r in j.get("items", []) if r["username"] == UA), None); check("pending requests list", s == 200 and uid, j)
+s, j, _ = call(A, "/api/admin/requests/" + str(uid), "POST", {"decision": "approve"}, TADM); check("approve unlimited", s == 200 and j["status"] == "approved", j)
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("approved user is unlimited", s == 200 and j["unlimited"] is True, j)
+# cap: user B, fake 50 uses straight in D1 is not possible from here, so the cap test runs with AI_DAILY_LIMIT via wrangler (see cap.sh)
+for tok in (TA, TA2, TB):
+    call(A, "/api/auth/logout", "POST", tok=tok)
+s, j, _ = call(A, "/api/sync", tok=TA); check("logout ends the session", s == 401, j)
+print("\n%d/%d passed" % (sum(1 for _, o in RES if o), len(RES)))
+json.dump({"users": [UA, UB], "ai": AIJ if "AIJ" in dir() else None}, open("/tmp/smoke_last.json", "w"))

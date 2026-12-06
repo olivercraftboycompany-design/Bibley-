@@ -1,0 +1,24 @@
+# bibley-api - Bibley's own backend (Bibley 10.1). Free Workers plan only.
+name = "bibley-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# keep variables/secrets set in the Cloudflare dashboard (ADMIN_USERS, TAB_LOOKUP_TOKEN) on every deploy
+keep_vars = true
+
+[vars]
+AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"   # Qwen3-30B-A3B was deprecated by Cloudflare on 2026-11-20
+AI_DAILY_LIMIT = "50"        # Cloud AI replies per person per day (resets 00:00 UTC)
+AI_DAILY_NEURONS = "9500"    # stop Cloud AI a little under Workers AI's free 10,000 neurons/day
+TAB_CHECK_UNTIL = "2026-12-21"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bibley"
+database_id = "d1e4a81e-242a-4d65-ab03-697186bd72bb"
+
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true

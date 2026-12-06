@@ -1,0 +1,43 @@
+# bibley-api: Bibley's own server (Cloudflare Workers + D1, free plan)
+
+Live at **https://bibley-api.bibley.workers.dev** (Worker `bibley-api`, D1 database `bibley`,
+id `d1e4a81e-242a-4d65-ab03-697186bd72bb`, account `41522ed27183a43c57b5155c44b64116`). It replaces the Tab server
+(https://bibley.sites.tab.bot) for accounts, Cloud Sync and Writings, with the same API, plus moving from Tab, Cloud AI
+limits, unlimited requests and the admin dashboard. Friends and share links stay on Supabase.
+
+| File | What it is |
+|---|---|
+| `worker.js` | the Worker (all routes are listed at the top of the file) |
+| `schema.sql` | D1 tables: the same tables as the Tab `schema.sql` in the repo root, plus the 10.1 tables |
+| `wrangler.toml` | Worker config: D1 + Workers AI bindings, variables |
+| `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`) |
+
+## Deploy
+
+```bash
+cd cloudflare
+export CLOUDFLARE_ACCOUNT_ID=41522ed27183a43c57b5155c44b64116   # CLOUDFLARE_API_TOKEN = a token with Workers Scripts, D1, Workers AI edit
+npx wrangler d1 execute bibley --remote --file=schema.sql   # safe to re-run (CREATE ... IF NOT EXISTS)
+npx wrangler deploy
+```
+
+## Settings (Cloudflare dashboard > Workers > bibley-api > Settings > Variables, or `wrangler secret put`)
+
+| Name | Default | Meaning |
+|---|---|---|
+| `ADMIN_USERS` | *(empty: nobody)* | comma-separated Bibley usernames that see the Admin dashboard. Set it to your own username: `echo -n "yourname" \| npx wrangler secret put ADMIN_USERS` |
+| `AI_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | the Cloud AI model. The plan named `@cf/qwen/qwen3-30b-a3b-fp8`, but Cloudflare deprecated it on 2026-11-20 (it answers error 5028). Gemma 4 26B-A4B is the closest model at the same price. `@cf/qwen/qwen3.8-27b` works too but costs about 8x the neurons per reply. |
+| `AI_DAILY_LIMIT` | `50` | Cloud AI replies per person per day (resets 00:00 UTC) |
+| `AI_DAILY_NEURONS` | `9500` | Cloud AI stops a little under Workers AI's free 10,000 neurons a day; the app then answers with Bibley 3.0 on the device |
+| `TAB_LOOKUP_TOKEN` | *(secret)* | a Tab session (account `bibley_server` on Tab) used only to stop new sign-ups from taking a username that is still on Tab. Expires around March 2027; not needed after the move. |
+| `TAB_CHECK_UNTIL` | `2026-12-21` | after this date the Worker never contacts Tab for sign-ups |
+| `ALLOWED_ORIGINS` | *(empty)* | extra web origins allowed by CORS (github.io, the Android app and localhost are built in) |
+
+`keep_vars = true` keeps dashboard-set variables on each deploy.
+
+## Free-plan budget
+
+* Cloud AI: about 6 neurons per reply with Gemma 4 (prompt ~500 tokens, answer up to 220 tokens) + well under 1 for the
+  Granite 4.0 Micro follow-up chips, so the 9,500-neuron daily budget is roughly 1,400 replies a day across everyone.
+* D1 free: 5 GB, 5M rows read / 100k rows written a day. Cloud Sync writes one row per changed setting.
+* Passwords: PBKDF2-SHA256, 100,000 rounds, 16-byte salt (WebCrypto). Sessions: random 32-byte tokens, only their SHA-256 is stored, 90 days.
