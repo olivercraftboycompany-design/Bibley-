@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.0.1";
+  const APP_VERSION = "10.0.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.0.2", date: "December 2026", items: [
+      ["Bibley-styled pop-ups", "Questions like \u201cSwitch reading plan?\u201d or \u201cDelete this note?\u201d now open in Bibley's own dialog, with your theme's colours, a clear title and gold buttons, instead of the plain gray browser box that showed a web address. Back, Esc or tapping outside cancels, the same as before."]
+    ] },
     { v: "10.0.1", date: "December 2026", items: [
       ["Everything fits on your phone", "The bottom bar shows only the tabs that fit with their names on one line; the rest are under a new More tab (the ones you use most stay in the bar). The verse bar lays out its buttons so every name shows in full (Commentary, Cross-refs...), never scrolls sideways, and no longer covers the verses you picked. The chapter arrows are easier to tap when there's room, and the translation name in the top bar no longer gets cut off with large text."]
     ] },
