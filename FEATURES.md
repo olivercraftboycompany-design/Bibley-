@@ -218,3 +218,14 @@ Oliver's 18-item wishlist. Builds on 9.9.1 (sw cache bibley-v69 → bibley-v70 o
 
 - Files (new): `bibley-ten.js/.css`, `bibley-ten-worker.js`, `bibley-legend.js`, `bibley-split.js`, `bibley-journal.js`, `bibley-dict.js`, `bibley-lexicon.js`, `bibley-family.js`, `bibley-stats.js`, `bibley-calendar.js`, `bibley-fasting.js`, `bibley-hymns.js`, `bibley-wallpaper.js`, `bibley-media.js`, `bibley-tenwidgets.js`, `ed-*.json`. Changed: `index.html`, `bibley-features.js`, `bibley-studio.js`, `bibley-settings.js`, `bibley-device.js`, `bibley-sync.js` (device-only keys skipped), `sw.js` (precache the new small files, bibley-v70).
 - Data licenses: Easton's Bible Dictionary (public domain); Theographic Bible Metadata verse links (CC BY-SA 4.0, credited in Settings > About); Strong's (public domain) via openscriptures (CC BY-SA); KJV / ASV (public domain); hymn tunes (public domain), arrangements CC0; family tree written from the Bible text.
+
+## 10.0.1 — Fit on screen (2026-12-05)
+
+Fixes for small phones and large text (Android font size), `bibley-dockfit.js/.css`, sw cache bibley-v71 → bibley-v72.
+
+- ✅ **Bottom bar fits** — only the tabs that fit at 44px or wider, with their label on one line, stay in the bar; the rest move under a new **More** tab that opens a sheet (icon + name; the Plans streak badge shows on More and in the sheet when Plans is under it). The tabs you tap most (counted on this device, `bibley_dock_use_v1`) stay in the bar first, then your order; tabs are always drawn in your order. Settings > Home & navigation (reorder / hide tabs) still decides which tabs exist; the More sheet links there.
+- ✅ **Chapter arrows** — 44px wide when that doesn't cost a tab slot (e.g. 360px phones at normal text size), otherwise 32px so a tab isn't lost.
+- ✅ **Verse selection bar** — tiles are laid out in as many columns as fit with every label whole ("Commentary" was clipped), never scrolling sideways; colour names under the swatches are never cut off; the reader gets bottom padding the height of the bar and the selected verses are scrolled clear of it.
+- ✅ **Version pill in the top bar** — keeps the translation code whole with large text (it was a fixed 66px, so "WEB" showed as "WEI" at 130%).
+- Tested: overflow/overlap/tap-size audit of 35 screens at 360x740, 384x854 and 412x915, text at 100% and 130%: 0 issues (before: dock labels overlapped and tabs were 34–36px wide at 360px; Commentary clipped with large text).
+
