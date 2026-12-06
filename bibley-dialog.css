@@ -23,5 +23,7 @@
 html body .bdlg-actions .fx-btn.primary { font-weight: 600; }
 .bdlg .fx-btn:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
 html.theme-sepia .bdlg, html.theme-light .bdlg { box-shadow: 0 14px 40px rgba(60, 40, 10, .25); }
+/* the app's .fx-btn.danger red (#e78a8a) is too faint on the light papers; a deeper red of the same hue, dialog only */
+html.theme-sepia .bdlg .fx-btn.danger, html.theme-light .bdlg .fx-btn.danger { color: #a63d3d; border-color: #a63d3d66; }
 html.theme-sepia .bdlg-scrim, html.theme-light .bdlg-scrim { background: rgba(40, 28, 8, .35); }
 @media (prefers-reduced-motion: reduce) { .bdlg-scrim, .bdlg { transition: none; } .bdlg { transform: none; } }
