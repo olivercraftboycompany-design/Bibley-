@@ -467,7 +467,8 @@
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
     { v: "10.1", date: "December 2026", items: [
-      ["Bibley has its own server", "Accounts, Cloud Sync and Writings now live on Bibley's own server. If you already have an account, tap Move my account (in the banner or in Settings > Account & Cloud Sync) before Sunday, December 20. Type your password once and Bibley copies everything over, checks it all arrived, then switches. It takes about a minute and nothing is lost. Signing in on another device moves it too."],
+      ["Bibley has its own server", "Accounts, Cloud Sync and Writings now live on Bibley's own server. If you already have an account, tap Move my account (in the banner or in Settings > Account & Cloud Sync) before Sunday, December 20. Type your password once and Bibley copies everything over, checks it all arrived, then switches. It takes about a minute and nothing is lost. Your other phones and tablets switch by themselves the next time Bibley opens on them, with no password to type."],
+      ["A welcome on the new server", "After the move, Bibley says hello: a short welcome in navy and gold with a soft chime. Tap to skip it, or use the speaker button to turn the sound off. It shows once on each device, and with Reduce motion on it's a simple fade."],
       ["Download my backup", "Settings > Account & Cloud Sync > Download my backup saves a file with your synced data and Writings. Restore from a backup puts it back into your account."],
       ["Cloud AI with follow-up questions", "Signed in on the new server, the Study Assistant answers with Bibley Cloud and suggests 2-3 follow-up questions you can tap. Everyone gets 50 Cloud AI replies a day; after that Bibley 3.0 on your device answers until the count resets. Need more? Settings > Account & Cloud Sync > Request unlimited."]
     ] },
