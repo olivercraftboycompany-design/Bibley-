@@ -14,7 +14,10 @@
    there; an account from before 10.1 (bibley_account_v1 without srv:"cf") keeps using the Tab server until its owner
    taps Move my account (bibley-move.js). Signing in tries the new server first; if the name or password isn't there
    but works on the Tab server, the account is moved right then (same username and password) and signed in on the new
-   server. adopt() switches this device to the moved account without a full re-merge (same user id, same cloud times). */
+   server. adopt() switches this device to the moved account without a full re-merge (same user id, same cloud times).
+   10.1: a device still signed in to an account on Tab that has already moved switches by itself (bibley-move.js asks the
+   new server's /api/migrate/adopt with this device's Tab sign-in); the first sync after a switch re-sends keys the new
+   server holds an older copy of (meta.rebase). */
 (() => {
   "use strict";
   if (window.BibleySync) return;
@@ -25,7 +28,7 @@
   const SKIP = new Set([K_ACC, K_META, "bible_search_index_v1", "bible_esv_api_key_v1", "bible_chat_history_v1", "bible_chat_summary_v1",
     "bibley_ai6_cache_v1", "bibley_ai_pause_v1", "bibley_ai_last_v1", "bibley_scroll_prefetch", "bibley_seen_version",
     "bibley_install_dismissed_v1", "bibley_apk_pill_dismissed", "bibley_push_v1", "bibley_focus_v1", "bibley_page_anim", "bibley_today_seen_v1", "bibley_recap_device_v1",
-    "bibley_split_v1", "bibley_cal_fired_v1", "bibley_ten_device_v1", "bibley_move_banner_v1", "bibley_cloud_ai_pause_v1"]);   // 10.0: this device's split layout, reminders already shown, device-only 10.0 prefs
+    "bibley_split_v1", "bibley_cal_fired_v1", "bibley_ten_device_v1", "bibley_move_banner_v1", "bibley_cloud_ai_pause_v1", "bibley_welcome_v1"]);   // 10.0: this device's split layout, reminders already shown, device-only 10.0 prefs
   const RELOAD_KEYS = /^(bibley_prefs_v1|bibley_settings_v2|bibley_flags_v1|bibley_nb_v1_|bibley_notebook_v1|bibley_ai_engine_v1|bibley_device_v1|bible_version_)/;
   const MAX_VALUE = 900 * 1024;
   const isSyncKey = k => typeof k === "string" && /^bibley?_/.test(k) && !SKIP.has(k) && k.indexOf("bibley_lostbooks_") !== 0 && /^[A-Za-z0-9_.:-]{1,80}$/.test(k);
@@ -145,6 +148,10 @@
       const pull = await call("/api/sync");
       if (acc !== me) return status();
       const cloud = pull.items || {}, now = Date.now(), applied = [], push = {};
+      // 10.1: right after this device switched servers (same account, adopt()), anything it synced to the old server
+      // after the move copied its data (or never copied) is older or missing on the new one: mark those keys changed
+      // here so they are sent again. No merge, no duplicates: only keys the new server holds an older copy of.
+      if (meta.rebase && !first) Object.keys(meta.keys).forEach(k => { const m = meta.keys[k], c = cloud[k]; if (m && (!c ? m.h !== "-" : c.updated_at < m.u)) m.h = "re:" + m.h; });
       const ks = new Set(localKeys().concat(Object.keys(meta.keys), Object.keys(cloud)).filter(isSyncKey));
       ks.forEach(k => {
         const L = get(k), hL = hash(L), m = meta.keys[k], c = cloud[k];
@@ -175,7 +182,7 @@
           Object.keys(part).forEach(k => { const it = items[k]; if (it) meta.keys[k] = { h: hash(part[k].value), u: it.updated_at }; });
         }
       }
-      meta.user = me.user.id; meta.last = Date.now(); saveMeta(true);
+      meta.user = me.user.id; meta.last = Date.now(); delete meta.rebase; saveMeta(true);
       set({ state: "ok", lastSync: meta.last, keys: Object.keys(meta.keys).filter(k => meta.keys[k].h !== "-").length });
       if (applied.length) refreshUI(applied, opts);
       return status();
@@ -225,7 +232,7 @@
       try {
         set({ state: "syncing", error: "" });
         const moved = await window.BibleyMove.moveFromTab({ username, password, tabToken: t.token, tabUser: t.user, quiet: true });
-        if (moved && moved.token) return begin(moved, "cf");
+        if (moved && moved.token) { try { const W = window.BibleyWelcome; if (W && W.show) W.show({ user: moved.user, how: "signin" }); } catch (x) {} return begin(moved, "cf"); }
       } catch (e) { try { console.warn("[Bibley] couldn't move the account yet, signed in on the old server", e); } catch (x) {} }
     }
     return begin(t, "tab");
@@ -233,9 +240,10 @@
   // 10.1: this device now uses the moved account (same user id: the meta stays, so nothing is merged twice)
   function adopt(next) {
     if (!next || !next.token || !next.user) return status();
-    const same = acc && acc.user && acc.user.id === next.user.id;
+    const same = acc && acc.user && acc.user.id === next.user.id, moved = same && (acc.srv || "tab") !== (next.srv || "cf");
     acc = { token: next.token, user: next.user, auto: acc ? acc.auto !== false : true, since: Date.now(), srv: next.srv || "cf" }; saveAcc();
     if (!same) { meta.user = null; saveMeta(true); }
+    else if (moved) { meta.rebase = 1; saveMeta(true); }   // 10.1: the next sync re-sends what the new server has older (see doSync)
     set({ state: "idle", error: "" }); sync({ reason: "moved" });
     return status();
   }

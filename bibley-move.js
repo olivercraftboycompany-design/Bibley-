@@ -12,8 +12,13 @@
    banner with the countdown that shows while this device is signed in to an account still on Tab.
    Stored: "bibley_move_banner_v1" (when the banner was last closed; device-only, not synced). No native pop-ups:
    bConfirm/bAlert (bibley-dialog.js) and this file's own full-screen sheet (bibley-move.css).
+   10.1: other devices switch by themselves. A device still signed in to an account on Tab asks the new server
+   (POST /api/migrate/adopt with its Tab sign-in) on startup, when it comes back online and every 30 minutes; once that
+   account has moved, the server answers with a new-server sign-in and the device adopts it (same user id, no second merge)
+   and shows the welcome screen once (bibley-welcome.js). Not moved yet: the banner stays. Old server down: the banner
+   stays and it asks again later. The old server refused the sign-in: it stops asking until the app is opened again.
    Public: window.BibleyMove = { open(), close(), moveFromTab(opts), downloadBackup(), pickRestore(), restoreText(text),
-   needsMove(), banner: { refresh() } } */
+   needsMove(), autoSwitch(), banner: { refresh() } } */
 (() => {
   "use strict";
   if (window.BibleyMove) return;
@@ -250,7 +255,7 @@
     let h = "";
     if (view.result) {
       const c = view.result.counts;
-      h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + '</span><b>All moved</b><p>' + c.sync + " synced item" + (c.sync === 1 ? "" : "s") + " and " + c.writings + " writing" + (c.writings === 1 ? "" : "s") + " are on Bibley's new server, and this device is signed in as @" + esc(view.result.user.username) + ". Your other devices switch the next time you sign in on them.</p>" +
+      h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + '</span><b>All moved</b><p>' + c.sync + " synced item" + (c.sync === 1 ? "" : "s") + " and " + c.writings + " writing" + (c.writings === 1 ? "" : "s") + " are on Bibley's new server, and this device is signed in as @" + esc(view.result.user.username) + ". Your other devices switch by themselves the next time Bibley opens on them.</p>" +
         '<div class="bmv-row"><button type="button" class="fx-btn" data-a="savecopy">' + I.down + 'Save a backup copy</button><button type="button" class="fx-btn primary" data-x2>Done</button></div></div>' + stepsHtml();
     } else if (moved && !running) {
       h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + '</span><b>Your account is on the new server</b><p>@' + esc(a.user.username) + " already uses Bibley's own server. There's nothing left to move.</p></div>";
@@ -277,6 +282,7 @@
     if (!/^[A-Za-z0-9_-]{3,24}$/.test(username)) { view.error = { kind: "other", message: "Type your Bibley username (3-24 letters, numbers, _ or -)." }; paint(); return; }
     if (password.length < 6) { view.error = { kind: "tab-password" }; paint(); return; }
     running = true; view = { steps: {}, result: null, error: null }; paint();
+    try { const W = window.BibleyWelcome; if (W && W.prime) W.prime(); } catch {}   // this tap lets the welcome music play later
     const a = acc(), useTok = null;   // always sign in fresh to Tab: it checks the password before the new server gets it
     try {
       const r = await moveFromTab({ username, password, tabToken: useTok, onStep: (k, st, info) => {
@@ -291,7 +297,8 @@
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
       try { if (a && a.token && !S.onNew(a)) tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
       view.steps.switch = { st: "ok" }; view.result = r; running = false; paint();
-      toast("Your account moved to Bibley's new server \u2713", 4000);
+      const W = window.BibleyWelcome;
+      if (W && W.show && W.show({ user: r.user, how: "move" })) {} else toast("Your account moved to Bibley's new server \u2713", 4000);
     } catch (e) { running = false; view.error = e; paint(); }
   }
 
@@ -299,7 +306,7 @@
   const banner = {
     el: null,
     refresh() {
-      const show = needsMove() && !isOpen() && !(Number(localStorage.getItem(K_BAN) || 0) > Date.now() - 20 * 3600e3) && !document.querySelector(".bwr.open, .snb.open");
+      const show = !holdBanner && needsMove() && !isOpen() && !(Number(localStorage.getItem(K_BAN) || 0) > Date.now() - 20 * 3600e3) && !document.querySelector(".bwr.open, .snb.open");
       if (!show) { if (this.el) { this.el.remove(); this.el = null; } return; }
       if (this.el && this.el.isConnected) { const p = this.el.querySelector(".bmv-bd"); if (p) p.textContent = daysTxt(); return; }
       const el = this.el = document.createElement("div"); el.className = "bmv-ban"; el.setAttribute("role", "status");
@@ -310,13 +317,40 @@
       document.body.appendChild(el);
     }
   };
+  /* ---------- other devices switch by themselves (10.1) ---------- */
+  let auto = { busy: false, last: 0, stop: false }, holdBanner = true;   // at startup: ask the server first (up to 4 s), then show the banner
+  async function autoSwitch(force) {
+    const a = acc();
+    if (!a || S.onNew(a) || auto.busy || auto.stop || running) return { state: a && S.onNew(a) ? "moved" : "idle" };
+    if (!force && Date.now() - auto.last < 5 * 60e3) return { state: "wait" };
+    if (navigator.onLine === false) return { state: "offline" };
+    auto.busy = true; auto.last = Date.now();
+    try {
+      const r = await neu("/api/migrate/adopt", { method: "POST", body: { tab_token: a.token } });
+      if (!r.moved || !r.token || !r.user) return { state: "not-moved" };          // not moved yet: the banner stays
+      const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };   // signed out / in meanwhile
+      const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
+      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      banner.refresh(); if (isOpen()) paint();
+      const W = window.BibleyWelcome;
+      if (!(W && W.show && W.show({ user: r.user, how: "auto" }))) toast("Your account is on Bibley's new server now. This device switched by itself \u2713", 4500);
+      return { state: "switched" };
+    } catch (e) {
+      if (e.status === 401 || e.status === 400) auto.stop = true;                   // the old server refused this sign-in: Move my account (password) is the way
+      return { state: e.offline || e.code === "tab_unreachable" || e.status >= 500 ? "retry" : "error", error: e.message };   // Tab or the network is down: ask again later
+    } finally { auto.busy = false; }
+  }
   function boot() {
+    Promise.race([autoSwitch(true), new Promise(r => setTimeout(r, 4000))]).then(() => { holdBanner = false; banner.refresh(); });
+    window.addEventListener("online", () => autoSwitch(true));
+    setInterval(() => autoSwitch(true), 30 * 60e3);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoSwitch(false); });
     banner.refresh();
-    const B = SY(); if (B && B.on) B.on(() => banner.refresh());
+    const B = SY(); if (B && B.on) B.on(() => { banner.refresh(); autoSwitch(false); });
     setInterval(() => banner.refresh(), 60000);
     try { const u = new URLSearchParams(location.search); if (u.get("move") === "1") open(); } catch {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 1200)); else setTimeout(boot, 1200);
 
-  window.BibleyMove = { open, close, isOpen, moveFromTab, downloadBackup, pickRestore, restoreText, needsMove, banner, _test: { buildBackup, localBackup, readTab } };
+  window.BibleyMove = { open, close, isOpen, moveFromTab, downloadBackup, pickRestore, restoreText, needsMove, autoSwitch, banner, _test: { buildBackup, localBackup, readTab } };
 })();
