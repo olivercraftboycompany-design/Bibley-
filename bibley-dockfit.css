@@ -1,0 +1,59 @@
+/* bibley-dockfit.css - Bibley 10.0.1: the bottom bar and the verse selection bar fit on the phone (bibley-dockfit.js). */
+
+/* ---------- bottom bar ---------- */
+/* tabs that don't fit at 44px with their label move to More; labels never wrap or overlap */
+html body .pager .fx-dock button.dkf-over { display: none !important; }
+html body .pager .fx-dock .dkf-more[hidden] { display: none !important; }
+html body .fx-dock button, html body .fx-dock .fx-notes-b { min-width: 44px; overflow: hidden; }
+html body .pager .fx-dock { min-width: 0; overflow: hidden; }   /* its width comes from the pager, never from its tabs */
+html body .pager.dkf-ready .fx-dock button { flex: 1 0 var(--dkf-w, 44px); }
+@media (max-width: 480px) { html body .pager.dkf-ready .fx-dock button { max-width: none; } }
+html body .fx-dock button span, html body .fx-dock .fx-notes-b span { max-width: 100%; overflow: hidden; text-overflow: clip; }
+/* one label size on phones (was 9.2px under 375px wide; with fewer tabs the 10px labels fit) */
+@media (max-width: 480px) {
+  html body .fx-dock button span, html body .fx-dock .fx-notes-b span { font-size: 10px; letter-spacing: 0; }
+}
+/* the streak badge stays inside its tab */
+html body .fx-dock .fx-streak-b b, html body .fx-dock .dkf-more .dkf-badge { left: auto; right: calc(50% - 22px); }
+html body .fx-dock .dkf-more .dkf-badge {
+  position: absolute; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--gold); color: var(--bg); font: 600 10px/16px 'Source Serif 4', Georgia, serif; text-align: center;
+}
+/* chapter arrows: a 44px tap area when it leaves room for as many tabs (set by bibley-dockfit.js) */
+@media (max-width: 480px) {
+  html body .pager.fx-has-dock { padding-left: 0; padding-right: 0; gap: 0; }
+  html body .pager.fx-has-dock .prev-btn, html body .pager.fx-has-dock .next-btn { width: 32px; min-width: 32px; }
+  html body .pager.fx-has-dock.dkf-wide .prev-btn, html body .pager.fx-has-dock.dkf-wide .next-btn { width: 44px; min-width: 44px; }
+}
+html body .pager.fx-has-dock.dkf-wide .prev-btn, html body .pager.fx-has-dock.dkf-wide .next-btn { min-width: 44px; }
+
+/* More sheet */
+.dkf-list { display: flex; flex-direction: column; padding: 2px 0 6px; }
+.dkf-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 6px; border: 0; border-radius: 12px; background: transparent;
+  color: var(--ink); font: inherit; font-size: 16px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dkf-row + .dkf-row { border-top: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 0; }
+.dkf-row:active { background: var(--ui-press, rgba(255,255,255,.05)); }
+.dkf-row .dkf-ic { width: 24px; height: 24px; flex: none; color: var(--gold); display: flex; align-items: center; justify-content: center; }
+.dkf-row .dkf-ic svg { width: 22px; height: 22px; }
+.dkf-row .dkf-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dkf-row .dkf-rb { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--bg); font: 600 12px/22px 'Source Serif 4', Georgia, serif; text-align: center; }
+.dkf-edit { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: transparent; color: var(--gold); font: inherit; font-size: 14px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- verse selection bar ---------- */
+/* columns chosen by bibley-dockfit.js so every label is whole; never scrolls sideways */
+html body .fx-selbar.dkf-sel .fx-selbar-acts,
+html body .fx-selbar.dkf-sel .fx-selbar-acts:has(.st8-act) { grid-template-columns: repeat(var(--dkf-cols, 7), minmax(0, 1fr)); gap: 4px; overflow: hidden; }
+html body .fx-selbar.dkf-sel .fx-selbar-acts .fx-act { min-height: 44px; min-width: 44px; }
+html body .fx-selbar.dkf-sel .fx-selbar-acts .fx-act i,
+html body .fx-selbar.dkf-sel .fx-selbar-acts:has(.st8-act) .fx-act i,
+html body .fx-selbar.dkf-sel .fx-selbar-acts .fx-act.st8-act[data-st="comm"] i { font-size: 9.5px; letter-spacing: 0; text-overflow: clip; }
+html body .fx-selbar { overflow-x: hidden; max-height: calc(100% - 64px); overflow-y: auto; overscroll-behavior: contain; }
+/* the reader scrolls far enough that the last verse clears the bar */
+body.fx-selecting .reader-main { padding-bottom: var(--dkf-selpad, 236px); }
+/* colour names under the swatches: each word whole (was cut to "Teachi..." with large text); they wrap to a second row before they would clip */
+html body .fx-selbar .bt-sw-lab { flex-wrap: wrap; row-gap: 2px; }
+html body .fx-selbar .bt-sw-lab span { flex: 1 1 0; min-width: min-content; overflow: visible; text-overflow: clip; }
+
+/* ---------- top bar ---------- */
+/* the version pill keeps the translation code whole with large text (was a fixed 66px: "WEB" showed as "WEI" at 130%) */
+html body #versionSelect { max-width: 5.3em; }

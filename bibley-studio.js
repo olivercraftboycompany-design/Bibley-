@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.0";
+  const APP_VERSION = "10.0.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.0.1", date: "December 2026", items: [
+      ["Everything fits on your phone", "The bottom bar shows only the tabs that fit with their names on one line; the rest are under a new More tab (the ones you use most stay in the bar). The verse bar lays out its buttons so every name shows in full (Commentary, Cross-refs...), never scrolls sideways, and no longer covers the verses you picked. The chapter arrows are easier to tap when there's room, and the translation name in the top bar no longer gets cut off with large text."]
+    ] },
     { v: "10.0", date: "December 2026", items: [
       ["A smarter Bibley 3.0 chat", "Bibley 3.0 now talks with you: it remembers the conversation and understands follow-ups (\u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cexplain it simpler\u201d), and it knows about 3,000 people in the Bible \u2013 their families, where they appear and whether the Bible records their death, always with the verse."],
       ["Progress, Calendar and Journal", "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. The Journal keeps prayers and reflections with linked verses and syncs with your account. Add Journal or Calendar to the bottom bar in Settings > Home & navigation."],
