@@ -1,5 +1,7 @@
 # bibley-api: Bibley's own server (Cloudflare Workers + D1, free plan)
 
+The Worker **bibley-api** behind the Bibley app (this repo; the app calls it from `bibley-server.js`, `bibley-sync.js`, `bibley-move.js`, `bibley-writings.js` and `bibley-cloud.js`).
+
 Live at **https://bibley-api.bibley.workers.dev** (Worker `bibley-api`, D1 database `bibley`,
 id `d1e4a81e-242a-4d65-ab03-697186bd72bb`, account `41522ed27183a43c57b5155c44b64116`). It replaces the Tab server
 (https://bibley.sites.tab.bot) for accounts, Cloud Sync and Writings, with the same API, plus moving from Tab, Cloud AI
@@ -10,7 +12,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `worker.js` | the Worker (all routes are listed at the top of the file) |
 | `schema.sql` | D1 tables: the same tables as the Tab `schema.sql` in the repo root, plus the 10.1 tables |
 | `wrangler.toml` | Worker config: D1 + Workers AI bindings, variables |
-| `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`) |
+| `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`). The admin checks need `smoke_admin` in `ADMIN_USERS` while it runs; the moving checks make a throwaway account on the Tab server and delete it afterwards. |
 
 ## Deploy
 
@@ -41,3 +43,10 @@ npx wrangler deploy
   Granite 4.0 Micro follow-up chips, so the 9,500-neuron daily budget is roughly 1,400 replies a day across everyone.
 * D1 free: 5 GB, 5M rows read / 100k rows written a day. Cloud Sync writes one row per changed setting.
 * Passwords: PBKDF2-SHA256, 100,000 rounds, 16-byte salt (WebCrypto). Sessions: random 32-byte tokens, only their SHA-256 is stored, 90 days.
+
+## Moving from the Tab server (until December 20, 2026)
+
+* `POST /api/migrate/account` - Move my account: the app signs in to Tab with the password, then sets up the same user id, username and password here (checked against Tab's `/api/auth/me`).
+* `POST /api/migrate/writings` - the Worker reads each writing from Tab itself with the person's Tab sign-in, so nothing can be forged.
+* `POST /api/migrate/adopt {tab_token}` - **other devices switch by themselves**: a device that is still signed in to Tab sends its Tab sign-in; the Worker checks it with Tab's `/api/auth/me`, and if that account has a row in `migrations` (it moved) and the same user id here, it answers `{moved:true, user, token}` with a new session. Not moved yet: `{moved:false}`. Tab down: 503 `tab_unreachable` (the app keeps the banner and asks again later). Tab refused the sign-in: 401 `tab_refused`.
+* `POST /api/migrate/done` - records the counts once the app checked everything arrived.

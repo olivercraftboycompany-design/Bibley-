@@ -15,6 +15,8 @@
      POST /api/migrate/account {username,password,tab_token,display_name}  (Tab token checked against Tab's /api/auth/me)
      POST /api/migrate/writings {tab_token, ids:[...]}   (the Worker reads each writing from Tab itself: nothing forged)
      POST /api/migrate/writings {restore:true, writings:[...]}  (from a backup file: only the person's own words are kept)
+     POST /api/migrate/adopt {tab_token}  (a device still signed in to Tab switches without the password once its account
+       has moved: the Worker checks the token with Tab's /api/auth/me and the migrations table, then gives a new-server session)
      POST /api/migrate/done {sync_keys, writings}   GET /api/backup   (everything the account holds, as JSON)
      POST /api/ai/chat {system, messages, chips}  (AI_MODEL, default Gemma 4 26B-A4B; Granite 4.0 Micro writes chips)   GET /api/ai/quota   POST /api/ai/unlimited {reason}
      GET  /api/admin/stats   GET /api/admin/requests   POST /api/admin/requests/:user_id {decision:"approve"|"deny"}
@@ -416,6 +418,22 @@ async function route(req, env, ctx) {
     await claimPlaceholders(env, u);
     await env.DB.prepare("INSERT INTO migrations (user_id,moved_at,last_at,runs) VALUES (?,?,?,1) ON CONFLICT(user_id) DO UPDATE SET last_at=excluded.last_at, runs=runs+1").bind(u.id, t, t).run();
     return { ok: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")), tab_synced_keys: tr.j.synced_keys };
+  }
+
+  if (p === "/api/migrate/adopt" && M === "POST") {
+    // 10.1: another device of someone who already moved. It is still signed in to Tab, so its Tab session proves who it is
+    // (Tab answers /api/auth/me for it); if that account moved (a migrations row and the same user id here), the device gets
+    // a session on this server without retyping the password. Not moved yet: {moved:false}. Tab down: 503, try again later.
+    if (await limited(env, "adopt:" + ip, 120, 3600e3)) fail(429, "Too many tries. Try again later.");
+    const b = await body(req), tk = String(b.tab_token || "");
+    if (!/^[a-f0-9]{64}$/i.test(tk)) fail(400, "Sign in to the old server first");
+    const tr = await tabFetch("/api/auth/me", tk);
+    if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
+    if (tr.status !== 200 || !tr.j || !tr.j.user || !tr.j.user.id) fail(401, "The old server didn't accept that sign-in", { code: "tab_refused" });
+    const tu = tr.j.user;
+    const u = await env.DB.prepare("SELECT u.* FROM users u JOIN migrations m ON m.user_id=u.id WHERE u.id=?").bind(String(tu.id)).first();
+    if (!u || u.username_lower !== String(tu.username || "").toLowerCase()) return { ok: true, moved: false };
+    return { ok: true, moved: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")) };
   }
 
   // everything below needs a session

@@ -83,6 +83,28 @@ s, j, _ = call(A, "/api/admin/requests", tok=TADM); uid = next((r["user_id"] for
 s, j, _ = call(A, "/api/admin/requests/" + str(uid), "POST", {"decision": "approve"}, TADM); check("approve unlimited", s == 200 and j["status"] == "approved", j)
 s, j, _ = call(A, "/api/ai/quota", tok=TA); check("approved user is unlimited", s == 200 and j["unlimited"] is True, j)
 # cap: user B, fake 50 uses straight in D1 is not possible from here, so the cap test runs with AI_DAILY_LIMIT via wrangler (see cap.sh)
+# other devices switch by themselves (POST /api/migrate/adopt): a Tab account, two Tab sessions (two devices)
+TU, TPW = "smoke_ad" + sfx, "Smoke-adopt-1"
+s, j, _ = call(TAB, "/api/auth/register", "POST", {"username": TU, "password": TPW, "display_name": "Smoke Adopt"})
+if s == 200:
+    TK1, TUID = j["token"], j["user"]["id"]
+    s, j, _ = call(TAB, "/api/auth/login", "POST", {"username": TU, "password": TPW}); TK2 = j.get("token")
+    s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": "zz"}); check("adopt: bad token refused (400)", s == 400, j)
+    s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": "0" * 64}); check("adopt: token Tab doesn't know -> 401 tab_refused", s == 401 and j.get("code") == "tab_refused", j)
+    s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": TK2}); check("adopt before the account moved -> moved:false (banner stays)", s == 200 and j.get("moved") is False and not j.get("token"), j)
+    s, j, _ = call(A, "/api/migrate/account", "POST", {"username": TU, "password": TPW, "tab_token": TK1}); check("move the account (device 1)", s == 200 and j["user"]["id"] == TUID, j)
+    TN1 = j.get("token"); call(A, "/api/migrate/done", "POST", {"sync_keys": 0, "writings": 0}, TN1)
+    s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": TK2}); check("adopt after the move -> new-server session, same user id (device 2)", s == 200 and j.get("moved") is True and j["user"]["id"] == TUID and len(j.get("token", "")) == 64, j)
+    TN2 = j.get("token")
+    s, j, _ = call(A, "/api/auth/me", tok=TN2); check("adopted session works (me)", s == 200 and j["user"]["username"] == TU and j["server"] == "cloudflare", j)
+    s, j, _ = call(A, "/api/sync", "POST", {"items": {"bibley_prefs_v1": {"value": "{\"from\":\"device2\"}", "updated_at": int(time.time() * 1000)}}}, TN2); check("adopted device syncs to the new server", s == 200, j)
+    s, j, _ = call(A, "/api/sync", tok=TN1); check("device 1 sees device 2's change", s == 200 and "device2" in (j["items"].get("bibley_prefs_v1") or {}).get("value", ""), j)
+    # clean up: the Tab test account and the new-server copy
+    s, j, _ = call(TAB, "/api/auth/account", "DELETE", {"password": TPW}, TK1); check("clean up: Tab test account deleted", s == 200, j)
+    s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": TK2}); check("adopt with a Tab session that no longer exists -> 401", s == 401, j)
+    s, j, _ = call(A, "/api/auth/account", "DELETE", {"password": TPW}, TN1); check("clean up: new-server test account deleted", s == 200, j)
+else:
+    check("adopt: could make a Tab test account", False, j)
 for tok in (TA, TA2, TB):
     call(A, "/api/auth/logout", "POST", tok=tok)
 s, j, _ = call(A, "/api/sync", tok=TA); check("logout ends the session", s == 401, j)
