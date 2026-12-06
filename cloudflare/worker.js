@@ -1,0 +1,630 @@
+/* bibley-api - Bibley's own backend on Cloudflare (Bibley 10.1, 2026-12-06).
+   Worker + D1 (database "bibley"), Workers AI binding. Free plan only.
+
+   Same API as the Tab server (https://bibley.sites.tab.bot), so bibley-sync.js / bibley-writings.js only switch base URL:
+     GET  /api/health
+     POST /api/auth/register {username,password,display_name}   POST /api/auth/login {username,password}
+     POST /api/auth/logout   GET /api/auth/me   POST /api/auth/password {current_password,new_password}
+     DELETE /api/auth/account {password}
+     GET  /api/sync   POST /api/sync {items:{key:{value,updated_at}}}
+     GET  /api/writings?scope=all|mine|shared&q=&before=&limit=   POST /api/writings {title,body}
+     GET|PATCH|DELETE /api/writings/:id   POST /api/writings/:id/comments   DELETE /api/writings/:id/comments/:cid
+     POST /api/writings/:id/editors {username}   DELETE /api/writings/:id/editors/:username
+     GET  /api/users/lookup?username=
+   New in 10.1:
+     POST /api/migrate/account {username,password,tab_token,display_name}  (Tab token checked against Tab's /api/auth/me)
+     POST /api/migrate/writings {tab_token, ids:[...]}   (the Worker reads each writing from Tab itself: nothing forged)
+     POST /api/migrate/writings {restore:true, writings:[...]}  (from a backup file: only the person's own words are kept)
+     POST /api/migrate/adopt {tab_token}  (a device still signed in to Tab switches without the password once its account
+       has moved: the Worker checks the token with Tab's /api/auth/me and the migrations table, then gives a new-server session)
+     POST /api/migrate/done {sync_keys, writings}   GET /api/backup   (everything the account holds, as JSON)
+     POST /api/ai/chat {system, messages, chips}  (AI_MODEL, default Gemma 4 26B-A4B; Granite 4.0 Micro writes chips)   GET /api/ai/quota   POST /api/ai/unlimited {reason}
+     GET  /api/admin/stats   GET /api/admin/requests   POST /api/admin/requests/:user_id {decision:"approve"|"deny"}
+   Env: DB (D1), AI (Workers AI), ADMIN_USERS (comma-separated usernames, secret or var; empty = no admins),
+   TAB_LOOKUP_TOKEN (secret, optional: a Tab session used to stop new sign-ups taking a username that still lives on Tab),
+   TAB_CHECK_UNTIL (YYYY-MM-DD; after it Tab is never contacted for sign-ups), AI_DAILY_LIMIT (50), AI_DAILY_NEURONS (9500),
+   ALLOWED_ORIGINS (extra comma-separated origins). */
+
+const TAB = "https://bibley.sites.tab.bot";
+const SESSION_MS = 90 * 864e5;
+const PBKDF2_ROUNDS = 100000;
+const MAX_VALUE = 1024 * 1024, MAX_BODY = 100 * 1024, MAX_TITLE = 200, MAX_COMMENT = 4000;
+const KEY_RE = /^[A-Za-z0-9_.:-]{1,80}$/, USER_RE = /^[A-Za-z0-9_-]{3,24}$/;
+// The brief asked for @cf/qwen/qwen3-30b-a3b-fp8, but Cloudflare deprecated it on 2026-11-20 (calls answer error 5028).
+// Default is the closest model at the same price: Gemma 4 26B-A4B (a mixture-of-experts model like Qwen3-30B-A3B).
+// Change it without code: set the AI_MODEL variable (e.g. @cf/qwen/qwen3.8-27b - about 8x the neurons per reply).
+const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it", GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
+// neurons per token (Workers AI pricing page, Nov 2026)
+const RATES = { "@cf/google/gemma-4-26b-a4b-it": [9091 / 1e6, 27273 / 1e6], "@cf/qwen/qwen3-30b-a3b-fp8": [4625 / 1e6, 30475 / 1e6],
+  "@cf/qwen/qwen3.8-27b": [40909 / 1e6, 290909 / 1e6], "@cf/zai-org/glm-4.7-flash": [5500 / 1e6, 36400 / 1e6], "@cf/openai/gpt-oss-20b": [18182 / 1e6, 27273 / 1e6],
+  [GRANITE]: [1542 / 1e6, 10158 / 1e6] };
+const ORIGINS = ["https://olivercraftboycompany-design.github.io", "https://bibley.sites.tab.bot", "https://appassets.androidplatform.net",
+  "capacitor://localhost", "https://localhost", "null"];
+
+/* ---------------- helpers ---------------- */
+const now = () => Date.now();
+const today = (t) => new Date(t || now()).toISOString().slice(0, 10);
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
+const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+const uuid = () => crypto.randomUUID();
+class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
+const fail = (status, msg, extra) => { throw new HttpError(status, msg, extra); };
+
+function corsHeaders(req, env) {
+  const o = req.headers.get("Origin");
+  const extra = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const ok = !o || ORIGINS.includes(o) || extra.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  const h = { "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+  if (o && ok) h["Access-Control-Allow-Origin"] = o;
+  return h;
+}
+function json(obj, status, req, env) {
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, corsHeaders(req, env)) });
+}
+async function body(req) { try { const j = await req.json(); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+
+async function hashPassword(pw, saltHex) {
+  const salt = saltHex ? unhex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ROUNDS }, key, 256);
+  return { salt: hex(salt), hash: hex(bits) };
+}
+function sameHex(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function checkPassword(user, pw) { const h = await hashPassword(String(pw || ""), user.password_salt); return sameHex(h.hash, user.password_hash); }
+
+const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, created_at: u.created_at });
+const isAdmin = (env, u) => !!u && String(env.ADMIN_USERS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).includes(u.username_lower);
+
+/* ---------------- rate limits ---------------- */
+async function limited(env, k, max, windowMs) {
+  const t = now(), r = await env.DB.prepare("SELECT count, window_start FROM rate_limits WHERE k=?").bind(k).first();
+  if (!r || t - r.window_start > windowMs) { await env.DB.prepare("INSERT OR REPLACE INTO rate_limits (k,count,window_start) VALUES (?,1,?)").bind(k, t).run(); return false; }
+  if (r.count >= max) return true;
+  await env.DB.prepare("UPDATE rate_limits SET count=count+1 WHERE k=?").bind(k).run(); return false;
+}
+async function authBlocked(env, k) {
+  const r = await env.DB.prepare("SELECT count, window_start FROM auth_failures WHERE k=?").bind(k).first();
+  return !!r && now() - r.window_start < 15 * 60e3 && r.count >= (k.startsWith("ip:") ? 40 : 10);   // per username 10, per address 40 (shared school wifi)
+}
+async function authFailed(env, k) {
+  const t = now(), r = await env.DB.prepare("SELECT count, window_start FROM auth_failures WHERE k=?").bind(k).first();
+  if (!r || t - r.window_start > 15 * 60e3) await env.DB.prepare("INSERT OR REPLACE INTO auth_failures (k,count,window_start) VALUES (?,1,?)").bind(k, t).run();
+  else await env.DB.prepare("UPDATE auth_failures SET count=count+1 WHERE k=?").bind(k).run();
+}
+
+/* ---------------- sessions ---------------- */
+async function newSession(env, userId, label) {
+  const token = rand(32), t = now();
+  await env.DB.prepare("INSERT INTO sessions (token_hash,user_id,device_label,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?)")
+    .bind(await sha256(token), userId, String(label || "").slice(0, 120) || null, t, t + SESSION_MS, t).run();
+  return token;
+}
+const seenToday = new Set();
+async function auth(req, env, ctx, optional) {
+  const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+([a-f0-9]{64})$/i);
+  if (!m) { if (optional) return null; fail(401, "Not signed in"); }
+  const th = await sha256(m[1].toLowerCase());
+  const row = await env.DB.prepare("SELECT s.token_hash, s.expires_at, s.last_seen_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=?").bind(th).first();
+  if (!row) { if (optional) return null; fail(401, "Not signed in"); }
+  const t = now();
+  if (row.expires_at < t) { ctx.waitUntil(env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(th).run()); fail(401, "Session expired, please sign in again"); }
+  const day = today(t), k = day + ":" + row.id;
+  if (t - row.last_seen_at > 3600e3) ctx.waitUntil(env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE token_hash=?").bind(t, th).run());
+  if (!seenToday.has(k)) { seenToday.add(k); if (seenToday.size > 5000) seenToday.clear(); ctx.waitUntil(env.DB.prepare("INSERT OR IGNORE INTO daily_active (day,user_id) VALUES (?,?)").bind(day, row.id).run()); }
+  row.token_hash = th;
+  return row;
+}
+
+/* ---------------- people (real users and not-yet-moved Tab users) ---------------- */
+async function people(env, ids) {
+  const out = new Map(), real = [], tab = [];
+  [...new Set(ids.filter(Boolean))].forEach((id) => (id.startsWith("tab:") ? tab : real).push(id));
+  for (let i = 0; i < real.length; i += 90) {
+    const part = real.slice(i, i + 90);
+    const r = await env.DB.prepare("SELECT id, username, display_name FROM users WHERE id IN (" + part.map(() => "?").join(",") + ")").bind(...part).all();
+    r.results.forEach((u) => out.set(u.id, { username: u.username, display_name: u.display_name }));
+  }
+  for (let i = 0; i < tab.length; i += 90) {
+    const part = tab.slice(i, i + 90).map((x) => x.slice(4));
+    const r = await env.DB.prepare("SELECT username_lower, username, display_name FROM tab_people WHERE username_lower IN (" + part.map(() => "?").join(",") + ")").bind(...part).all();
+    r.results.forEach((u) => out.set("tab:" + u.username_lower, { username: u.username, display_name: u.display_name }));
+  }
+  return (id) => out.get(id) || { username: "someone", display_name: "Someone" };
+}
+// resolve a username to a user id on this server, else a 'tab:' placeholder (and remember their display name)
+async function idForTabUser(env, u) {
+  if (!u || !u.username) return null;
+  const lower = String(u.username).toLowerCase();
+  const r = await env.DB.prepare("SELECT id FROM users WHERE username_lower=?").bind(lower).first();
+  if (r) return r.id;
+  await env.DB.prepare("INSERT OR REPLACE INTO tab_people (username_lower, username, display_name) VALUES (?,?,?)").bind(lower, String(u.username).slice(0, 24), String(u.display_name || u.username).slice(0, 60)).run();
+  return "tab:" + lower;
+}
+
+/* ---------------- writings ---------------- */
+async function canEdit(env, w, me) {
+  if (w.author_id === me.id) return true;
+  return !!(await env.DB.prepare("SELECT 1 FROM writing_editors WHERE writing_id=? AND user_id=?").bind(w.id, me.id).first());
+}
+async function fullWriting(env, id, me) {
+  const w = await env.DB.prepare("SELECT * FROM writings WHERE id=?").bind(id).first();
+  if (!w) fail(404, "This writing is not here anymore");
+  const eds = (await env.DB.prepare("SELECT user_id FROM writing_editors WHERE writing_id=? ORDER BY added_at").bind(id).all()).results;
+  const cs = (await env.DB.prepare("SELECT * FROM writing_comments WHERE writing_id=? ORDER BY created_at").bind(id).all()).results;
+  const P = await people(env, [w.author_id, w.updated_by_id].concat(eds.map((e) => e.user_id), cs.map((c) => c.author_id)));
+  const isAuthor = w.author_id === me.id, editor = eds.some((e) => e.user_id === me.id);
+  return { id: w.id, title: w.title, body: w.body, version: w.version, author: P(w.author_id), created_at: w.created_at, updated_at: w.updated_at,
+    updated_by: P(w.updated_by_id || w.author_id), can_edit: isAuthor || editor, is_author: isAuthor, editors: eds.map((e) => P(e.user_id)),
+    comments: cs.map((c) => ({ id: c.id, body: c.body, author: P(c.author_id), created_at: c.created_at, can_delete: c.author_id === me.id || isAuthor })) };
+}
+async function listWritings(env, url, me) {
+  const scope = url.searchParams.get("scope") || "all", q = (url.searchParams.get("q") || "").trim().slice(0, 100);
+  const limit = Math.max(1, Math.min(50, parseInt(url.searchParams.get("limit") || "20", 10) || 20));
+  const before = url.searchParams.get("before") || "";
+  const where = [], args = [];
+  if (scope === "mine") { where.push("w.author_id=?"); args.push(me.id); }
+  else if (scope === "shared") { where.push("w.id IN (SELECT writing_id FROM writing_editors WHERE user_id=?)"); args.push(me.id); }
+  if (q) { where.push("(w.title LIKE ? ESCAPE '\\' OR w.body LIKE ? ESCAPE '\\')"); const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%"; args.push(like, like); }
+  const bm = before.match(/^(\d+):(.+)$/);
+  if (bm) { where.push("(w.updated_at < ? OR (w.updated_at = ? AND w.id < ?))"); args.push(+bm[1], +bm[1], bm[2]); }
+  const sql = "SELECT w.id, w.title, substr(w.body,1,240) AS excerpt, w.version, w.author_id, w.created_at, w.updated_at, " +
+    "(SELECT COUNT(*) FROM writing_comments c WHERE c.writing_id=w.id) AS comment_count, " +
+    "(SELECT COUNT(*) FROM writing_editors e WHERE e.writing_id=w.id AND e.user_id=?) AS is_editor FROM writings w" +
+    (where.length ? " WHERE " + where.join(" AND ") : "") + " ORDER BY w.updated_at DESC, w.id DESC LIMIT ?";
+  const rows = (await env.DB.prepare(sql).bind(me.id, ...args, limit + 1).all()).results;
+  const more = rows.length > limit, page = rows.slice(0, limit);
+  const P = await people(env, page.map((r) => r.author_id));
+  const items = page.map((r) => ({ id: r.id, title: r.title, excerpt: r.excerpt, version: r.version, author: P(r.author_id), created_at: r.created_at,
+    updated_at: r.updated_at, comment_count: r.comment_count, can_edit: r.author_id === me.id || r.is_editor > 0, is_author: r.author_id === me.id }));
+  const last = page[page.length - 1];
+  return { ok: true, items, has_more: more, next_before: more && last ? last.updated_at + ":" + last.id : null, next_offset: null };
+}
+const cleanTitle = (t) => String(t == null ? "" : t).replace(/\s+/g, " ").trim().slice(0, MAX_TITLE) || "Untitled";
+function cleanBody(b) { const s = String(b == null ? "" : b); if (enc.encode(s).length > MAX_BODY) fail(400, "That writing is too long (100 KB at most)"); return s; }
+
+/* ---------------- sync ---------------- */
+async function pullSync(env, me) {
+  const rows = (await env.DB.prepare("SELECT key, value_json, updated_at FROM user_sync_state WHERE user_id=?").bind(me.id).all()).results;
+  const items = {}; rows.forEach((r) => { let v = null; try { v = JSON.parse(r.value_json); } catch {} items[r.key] = { value: v, updated_at: r.updated_at }; });
+  return items;
+}
+async function pushSync(env, me, itemsIn) {
+  const keys = Object.keys(itemsIn || {});
+  if (keys.length > 200) fail(400, "Too many items at once");
+  for (const k of keys) if (!KEY_RE.test(k)) fail(400, "Bad key: " + k);
+  const t = now(), out = {}, stmts = [];
+  const existing = new Map();
+  for (let i = 0; i < keys.length; i += 90) {
+    const part = keys.slice(i, i + 90);
+    const r = await env.DB.prepare("SELECT key, updated_at FROM user_sync_state WHERE user_id=? AND key IN (" + part.map(() => "?").join(",") + ")").bind(me.id, ...part).all();
+    r.results.forEach((x) => existing.set(x.key, x.updated_at));
+  }
+  for (const k of keys) {
+    const it = itemsIn[k] || {}, v = it.value === undefined ? null : it.value;
+    const vj = JSON.stringify(v);
+    if (vj.length > MAX_VALUE) fail(400, "Too big: " + k);
+    const cu = Math.min(Number(it.updated_at) || 0, t + 864e5), ex = existing.get(k);
+    const ua = ex == null ? (cu > 0 ? cu : t) : (cu > ex ? cu : Math.max(t, ex + 1));
+    stmts.push(env.DB.prepare("INSERT INTO user_sync_state (user_id,key,value_json,updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at").bind(me.id, k, vj, ua));
+    out[k] = { value: v, updated_at: ua };
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return { ok: true, accepted: keys, items: out, synced_at: t };
+}
+const syncedKeys = async (env, id) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM user_sync_state WHERE user_id=? AND value_json!='null'").bind(id).first()).n;
+
+/* ---------------- moving from Tab ---------------- */
+async function tabFetch(path, token, opts) {
+  opts = opts || {};
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opts.timeout || 12000);
+  try {
+    const r = await fetch(TAB + path, { method: opts.method || "GET", headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}), body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal });
+    let j = null; try { j = await r.json(); } catch {}
+    return { status: r.status, j };
+  } catch (e) { return { status: 0, j: null }; } finally { clearTimeout(tm); }
+}
+// does this username still live on Tab (and hasn't moved)? Only while TAB_CHECK_UNTIL is in the future and a lookup token is set.
+async function onTab(env, username) {
+  if (!env.TAB_LOOKUP_TOKEN || today() > String(env.TAB_CHECK_UNTIL || "2026-12-21")) return false;
+  const r = await tabFetch("/api/users/lookup?username=" + encodeURIComponent(username), env.TAB_LOOKUP_TOKEN, { timeout: 5000 });
+  return r.status === 200 && r.j && r.j.ok !== false && r.j.user && String(r.j.user.username).toLowerCase() === username.toLowerCase();
+}
+// swap 'tab:<name>' placeholders for the real id once that person has moved (verified against Tab)
+async function claimPlaceholders(env, user) {
+  const ph = "tab:" + user.username_lower;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE writing_comments SET author_id=? WHERE author_id=?").bind(user.id, ph),
+    env.DB.prepare("UPDATE OR IGNORE writing_editors SET user_id=? WHERE user_id=?").bind(user.id, ph),
+    env.DB.prepare("DELETE FROM writing_editors WHERE user_id=?").bind(ph),
+    env.DB.prepare("UPDATE writings SET updated_by_id=? WHERE updated_by_id=?").bind(user.id, ph),
+    env.DB.prepare("DELETE FROM tab_people WHERE username_lower=?").bind(user.username_lower)
+  ]);
+}
+async function importWriting(env, me, w, trusted) {
+  if (!w || typeof w !== "object" || !w.id) return null;
+  const t = now(), title = cleanTitle(w.title), bodyS = String(w.body == null ? "" : w.body).slice(0, MAX_BODY);
+  const created = Number(w.created_at) || t, updated = Number(w.updated_at) || created, version = Math.max(1, parseInt(w.version, 10) || 1);
+  let id = String(w.id).slice(0, 80);
+  const ex = await env.DB.prepare("SELECT author_id, version, updated_at FROM writings WHERE id=?").bind(id).first();
+  if (ex && ex.author_id !== me.id) { if (trusted) return null; id = uuid(); }
+  const updBy = trusted && w.updated_by ? await idForTabUser(env, w.updated_by) : me.id;
+  const st = [];
+  if (!ex || ex.author_id !== me.id) st.push(env.DB.prepare("INSERT INTO writings (id,author_id,title,body,version,created_at,updated_at,updated_by_id) VALUES (?,?,?,?,?,?,?,?)").bind(id, me.id, title, bodyS, version, created, updated, updBy));
+  else if (version > ex.version || (version === ex.version && updated > ex.updated_at)) st.push(env.DB.prepare("UPDATE writings SET title=?, body=?, version=?, updated_at=?, updated_by_id=? WHERE id=?").bind(title, bodyS, version, updated, updBy, id));
+  for (const e of (Array.isArray(w.editors) ? w.editors : []).slice(0, 50)) {
+    const eid = await idForTabUser(env, typeof e === "string" ? { username: e } : e);
+    if (eid && eid !== me.id) st.push(env.DB.prepare("INSERT OR IGNORE INTO writing_editors (writing_id,user_id,added_at) VALUES (?,?,?)").bind(id, eid, t));
+  }
+  for (const c of (Array.isArray(w.comments) ? w.comments : []).slice(0, 500)) {
+    if (!c || !c.body) continue;
+    const mine = c.author && String(c.author.username || "").toLowerCase() === me.username_lower;
+    if (!trusted && !mine) continue;               // a backup file can't speak for other people
+    const aid = mine ? me.id : await idForTabUser(env, c.author);
+    if (!aid) continue;
+    st.push(env.DB.prepare("INSERT OR IGNORE INTO writing_comments (id,writing_id,author_id,body,created_at) VALUES (?,?,?,?,?)").bind(String(c.id || uuid()).slice(0, 80), id, aid, String(c.body).slice(0, MAX_COMMENT), Number(c.created_at) || t));
+  }
+  if (st.length) await env.DB.batch(st);
+  return id;
+}
+
+/* ---------------- Cloud AI ---------------- */
+const AI_SYSTEM = "You are Bibley, a warm, careful Bible study helper. Ground every answer in Scripture and cite references (Book chapter:verse). " +
+  "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings.";
+function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
+// ~500 tokens in: a short system prompt, the newest question, and as much recent history as still fits (newest first)
+function leanMessages(sys, msgs, model) {
+  const BUDGET = 2000;                                       // characters (~4 per token)
+  const system = clip(sys || AI_SYSTEM, 700) + " Answer in at most 160 words.";
+  const list = (Array.isArray(msgs) ? msgs : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content);
+  const last = list.pop(); if (!last || last.role !== "user") fail(400, "Ask a question");
+  const q = clip(last.content, 700);
+  let room = BUDGET - system.length - q.length; const hist = [];
+  for (let i = list.length - 1; i >= 0 && hist.length < 6 && room > 120; i--) { const c = clip(list[i].content, Math.min(280, room)); room -= c.length; hist.unshift({ role: list[i].role, content: c }); }
+  return [{ role: "system", content: system }].concat(hist, [{ role: "user", content: /qwen3/.test(model) ? q + " /no_think" : q }]);
+}
+const stripThink = (t) => String(t || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").replace(/<\/?think>/g, "").trim();
+function neurons(model, usage, inChars, outChars) {
+  if (usage && typeof usage.neurons === "number") return usage.neurons;   // Workers AI reports the exact figure
+  const r = RATES[model] || [40000 / 1e6, 300000 / 1e6];   // unknown model: count it as an expensive one
+  const pin = usage && usage.prompt_tokens != null ? usage.prompt_tokens : Math.ceil(inChars / 4);
+  const pout = usage && usage.completion_tokens != null ? usage.completion_tokens : Math.ceil(outChars / 4);
+  return pin * r[0] + pout * r[1];
+}
+const outOfNeurons = (e) => /4006|daily free allocation|neurons|exceeded.*(quota|allocation)/i.test(String(e && (e.message || e)));
+function aiText(r) {
+  if (!r) return "";
+  if (typeof r.response === "string") return r.response;
+  if (r.response && typeof r.response === "object") return JSON.stringify(r.response);
+  const c = r.choices && r.choices[0]; if (c) return (c.message && c.message.content) || c.text || "";
+  return "";
+}
+async function quota(env, me) {
+  const day = today(), lim = parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50, budget = parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500;
+  const u = await env.DB.prepare("SELECT count FROM ai_usage WHERE user_id=? AND day=?").bind(me.id, day).first();
+  const b = await env.DB.prepare("SELECT neurons, exhausted FROM ai_budget WHERE day=?").bind(day).first();
+  const req = await env.DB.prepare("SELECT status, reason, created_at, decided_at FROM ai_unlimited WHERE user_id=?").bind(me.id).first();
+  const used = u ? u.count : 0, unlimited = !!(req && req.status === "approved");
+  const budgetLeft = !(b && (b.exhausted || b.neurons >= budget));
+  const reset = Date.parse(day + "T00:00:00Z") + 864e5;
+  return { ok: true, day, used, limit: lim, unlimited, remaining: unlimited ? null : Math.max(0, lim - used), budget_left: budgetLeft, reset_at: reset,
+    request: req ? { status: req.status, reason: req.reason, created_at: req.created_at, decided_at: req.decided_at } : null };
+}
+async function aiChat(env, me, b) {
+  const q = await quota(env, me), day = q.day;
+  if (!q.unlimited && q.used >= q.limit) return [429, { ok: false, code: "cap", fallback: "local", error: "You've used today's " + q.limit + " Cloud AI replies.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
+  if (!q.budget_left) return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
+  if (!env.AI) fail(503, "Cloud AI isn't set up on this server");
+  const MODEL = env.AI_MODEL || DEFAULT_MODEL, msgs = leanMessages(b.system, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
+  let r;
+  try { r = await env.AI.run(MODEL, { messages: msgs, max_tokens: 220, temperature: 0.5, chat_template_kwargs: { enable_thinking: false } }); /* answer straight away: no hidden reasoning tokens */ }
+  catch (e) {
+    if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
+    return [502, { ok: false, code: "ai_error", error: "Cloud AI didn't answer", detail: clip(e && e.message, 160) }];
+  }
+  const text = stripThink(aiText(r));
+  if (!text) return [502, { ok: false, code: "ai_error", error: "Cloud AI sent an empty answer" }];
+  let n = neurons(MODEL, r.usage, inChars, text.length), suggest = [];
+  if (b.chips !== false) {
+    try {
+      const cm = [{ role: "system", content: "You suggest follow-up questions for a Bible study app." },
+        { role: "user", content: "A reader asked: " + clip(msgs[msgs.length - 1].content.replace(/ \/no_think$/, ""), 300) + "\nThe app answered: " + clip(text, 600) +
+          "\n\nWrite 3 different short follow-up questions the reader could ask next (under 10 words each). Output them as 3 lines, each ending with a question mark. No numbering, no extra text." }];
+      const g = await env.AI.run(GRANITE, { messages: cm, max_tokens: 70, temperature: 0.4 });
+      const gt = aiText(g);
+      suggest = gt.split(/\n+/).map((s) => s.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, "").replace(/^["']|["']$/g, "").trim()).filter((s) => s.length > 6 && s.length < 90 && /\?$/.test(s)).slice(0, 3);
+      n += neurons(GRANITE, g.usage, cm[0].content.length + cm[1].content.length, gt.length);
+    } catch (e) { if (outOfNeurons(e)) suggest = []; }
+  }
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,?) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1, neurons=neurons+excluded.neurons").bind(me.id, day, n),
+    env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons, calls=calls+1").bind(day, n)
+  ]);
+  return [200, { ok: true, text, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: "Bibley Cloud" }];
+}
+
+/* ---------------- admin ---------------- */
+async function adminStats(env) {
+  const day = today(), since = now() - 14 * 864e5, dsince = today(since);
+  const one = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).first()) || {};
+  const all = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
+  const [users, writings, comments, moved, aiT, budget, pending, signups, actives] = await Promise.all([
+    one("SELECT COUNT(*) AS n FROM users"), one("SELECT COUNT(*) AS n FROM writings"), one("SELECT COUNT(*) AS n FROM writing_comments"),
+    one("SELECT COUNT(*) AS n FROM migrations"), one("SELECT COALESCE(SUM(count),0) AS replies, COUNT(*) AS people FROM ai_usage WHERE day=?", day),
+    one("SELECT neurons, calls, exhausted FROM ai_budget WHERE day=?", day), one("SELECT COUNT(*) AS n FROM ai_unlimited WHERE status='pending'"),
+    all("SELECT strftime('%Y-%m-%d', created_at/1000, 'unixepoch') AS day, COUNT(*) AS n FROM users WHERE created_at>=? GROUP BY day ORDER BY day", since),
+    all("SELECT day, COUNT(*) AS n FROM daily_active WHERE day>=? GROUP BY day ORDER BY day", dsince)
+  ]);
+  return { ok: true, day, total_users: users.n || 0, moved_from_tab: moved.n || 0, writings: writings.n || 0, comments: comments.n || 0,
+    signups_per_day: signups, daily_actives: actives, active_today: (actives.find((a) => a.day === day) || {}).n || 0,
+    ai_today: { replies: aiT.replies || 0, people: aiT.people || 0, neurons: Math.round((budget.neurons || 0) * 10) / 10, budget: parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500, exhausted: !!budget.exhausted, limit_per_person: parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50 },
+    pending_requests: pending.n || 0 };
+}
+
+/* ---------------- router ---------------- */
+async function route(req, env, ctx) {
+  const url = new URL(req.url), p = url.pathname.replace(/\/+$/, "") || "/", M = req.method;
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (p === "/" || p === "/api/health") {
+    let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
+    return { ok: true, db, version: "10.1", server: "cloudflare" };
+  }
+  if (p === "/api/auth/register" && M === "POST") {
+    if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");
+    const b = await body(req), username = String(b.username || "").trim(), pw = String(b.password || "");
+    if (!USER_RE.test(username)) fail(400, "Username must be 3-24 letters, numbers, _ or -");
+    if (pw.length < 6) fail(400, "Password must be at least 6 characters");
+    if (pw.length > 200) fail(400, "That password is too long");
+    const lower = username.toLowerCase();
+    if (await env.DB.prepare("SELECT 1 FROM users WHERE username_lower=?").bind(lower).first()) fail(409, "That username is taken");
+    if (await onTab(env, username)) fail(409, "That username is still on Bibley's old server. If it's yours, sign in with your password and Bibley moves it for you.", { code: "on_tab" });
+    const t = now(), h = await hashPassword(pw), id = uuid(), dn = clip(b.display_name || username, 60) || username;
+    try { await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id, username, lower, dn, h.salt, h.hash, t, t).run(); }
+    catch { fail(409, "That username is taken"); }
+    const token = await newSession(env, id, req.headers.get("User-Agent"));
+    return { ok: true, user: { id, username, display_name: dn, created_at: t }, token };
+  }
+  if (p === "/api/auth/login" && M === "POST") {
+    const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase();
+    if (await authBlocked(env, "u:" + lower) || await authBlocked(env, "ip:" + ip)) fail(429, "Too many tries. Wait 15 minutes and try again.");
+    const u = await env.DB.prepare("SELECT * FROM users WHERE username_lower=?").bind(lower).first();
+    if (!u || !(await checkPassword(u, b.password))) { await authFailed(env, "u:" + lower); await authFailed(env, "ip:" + ip); fail(401, "Wrong username or password", { code: u ? "wrong_password" : "no_user" }); }
+    return { ok: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")) };
+  }
+  if (p === "/api/migrate/account" && M === "POST") {
+    const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase(), pw = String(b.password || "");
+    if (await authBlocked(env, "u:" + lower) || await authBlocked(env, "ip:" + ip)) fail(429, "Too many tries. Wait 15 minutes and try again.");
+    if (!/^[a-f0-9]{64}$/i.test(String(b.tab_token || ""))) fail(400, "Sign in to the old server first");
+    if (pw.length < 6) fail(400, "Password must be at least 6 characters");
+    const tr = await tabFetch("/api/auth/me", b.tab_token);
+    if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
+    if (tr.status !== 200 || !tr.j || !tr.j.user) fail(401, "The old server didn't accept that sign-in", { code: "tab_refused" });
+    const tu = tr.j.user;
+    if (String(tu.username).toLowerCase() !== lower) fail(403, "That old-server sign-in belongs to a different username");
+    let u = await env.DB.prepare("SELECT * FROM users WHERE username_lower=?").bind(lower).first();
+    const t = now();
+    if (u) {
+      if (u.id !== tu.id) fail(409, "Someone already uses that username on the new server. Contact Bibley support.", { code: "taken" });
+      if (!(await checkPassword(u, pw))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
+    } else {
+      const h = await hashPassword(pw);
+      await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)")
+        .bind(tu.id, tu.username, lower, clip(tu.display_name || tu.username, 60), h.salt, h.hash, Number(tu.created_at) || t, t).run();
+      u = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(tu.id).first();
+    }
+    await claimPlaceholders(env, u);
+    await env.DB.prepare("INSERT INTO migrations (user_id,moved_at,last_at,runs) VALUES (?,?,?,1) ON CONFLICT(user_id) DO UPDATE SET last_at=excluded.last_at, runs=runs+1").bind(u.id, t, t).run();
+    return { ok: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")), tab_synced_keys: tr.j.synced_keys };
+  }
+
+  if (p === "/api/migrate/adopt" && M === "POST") {
+    // 10.1: another device of someone who already moved. It is still signed in to Tab, so its Tab session proves who it is
+    // (Tab answers /api/auth/me for it); if that account moved (a migrations row and the same user id here), the device gets
+    // a session on this server without retyping the password. Not moved yet: {moved:false}. Tab down: 503, try again later.
+    if (await limited(env, "adopt:" + ip, 120, 3600e3)) fail(429, "Too many tries. Try again later.");
+    const b = await body(req), tk = String(b.tab_token || "");
+    if (!/^[a-f0-9]{64}$/i.test(tk)) fail(400, "Sign in to the old server first");
+    const tr = await tabFetch("/api/auth/me", tk);
+    if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
+    if (tr.status !== 200 || !tr.j || !tr.j.user || !tr.j.user.id) fail(401, "The old server didn't accept that sign-in", { code: "tab_refused" });
+    const tu = tr.j.user;
+    const u = await env.DB.prepare("SELECT u.* FROM users u JOIN migrations m ON m.user_id=u.id WHERE u.id=?").bind(String(tu.id)).first();
+    if (!u || u.username_lower !== String(tu.username || "").toLowerCase()) return { ok: true, moved: false };
+    return { ok: true, moved: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")) };
+  }
+
+  // everything below needs a session
+  const me = await auth(req, env, ctx);
+  if (p === "/api/auth/logout" && M === "POST") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(me.token_hash).run(); return { ok: true }; }
+  if (p === "/api/auth/me" && M === "GET") {
+    const last = await env.DB.prepare("SELECT MAX(updated_at) AS t FROM user_sync_state WHERE user_id=?").bind(me.id).first();
+    return { ok: true, user: publicUser(me), synced_keys: await syncedKeys(env, me.id), last_sync_at: last.t || null, is_admin: isAdmin(env, me), server: "cloudflare" };
+  }
+  if (p === "/api/auth/password" && M === "POST") {
+    const b = await body(req);
+    if (!(await checkPassword(me, b.current_password))) fail(401, "Wrong username or password");
+    const pw = String(b.new_password || ""); if (pw.length < 6) fail(400, "Password must be at least 6 characters");
+    const h = await hashPassword(pw);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), me.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").bind(me.id, me.token_hash)]);
+    return { ok: true };
+  }
+  if (p === "/api/auth/account" && M === "DELETE") {
+    const b = await body(req);
+    if (!(await checkPassword(me, b.password))) fail(401, "Wrong username or password");
+    const id = me.id;
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM writing_comments WHERE writing_id IN (SELECT id FROM writings WHERE author_id=?)").bind(id),
+      env.DB.prepare("DELETE FROM writing_editors WHERE writing_id IN (SELECT id FROM writings WHERE author_id=?)").bind(id),
+      env.DB.prepare("DELETE FROM writings WHERE author_id=?").bind(id),
+      env.DB.prepare("DELETE FROM writing_comments WHERE author_id=?").bind(id),
+      env.DB.prepare("DELETE FROM writing_editors WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM user_sync_state WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM ai_usage WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM ai_unlimited WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM daily_active WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM migrations WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM users WHERE id=?").bind(id)
+    ]);
+    return { ok: true, deleted: true };
+  }
+  if (p === "/api/sync" && M === "GET") return { ok: true, items: await pullSync(env, me), server_time: now() };
+  if (p === "/api/sync" && M === "POST") { const b = await body(req); return pushSync(env, me, b.items); }
+
+  if (p === "/api/users/lookup" && M === "GET") {
+    const u = await env.DB.prepare("SELECT username, display_name FROM users WHERE username_lower=?").bind(String(url.searchParams.get("username") || "").trim().toLowerCase()).first();
+    if (!u) fail(404, "No Bibley user with that username");
+    return { ok: true, user: u };
+  }
+  if (p === "/api/writings" && M === "GET") return listWritings(env, url, me);
+  if (p === "/api/writings" && M === "POST") {
+    if (await limited(env, "wpost:" + me.id, 30, 3600e3)) fail(429, "That's a lot of posts for one hour. Try again in a little while.");
+    const b = await body(req), t = now(), id = uuid();
+    await env.DB.prepare("INSERT INTO writings (id,author_id,title,body,version,created_at,updated_at,updated_by_id) VALUES (?,?,?,?,1,?,?,?)").bind(id, me.id, cleanTitle(b.title), cleanBody(b.body), t, t, me.id).run();
+    return { ok: true, writing: await fullWriting(env, id, me) };
+  }
+  let m = p.match(/^\/api\/writings\/([^/]+)$/);
+  if (m) {
+    const id = decodeURIComponent(m[1]);
+    if (M === "GET") return { ok: true, writing: await fullWriting(env, id, me) };
+    const w = await env.DB.prepare("SELECT * FROM writings WHERE id=?").bind(id).first();
+    if (!w) fail(404, "This writing is not here anymore");
+    if (M === "PATCH") {
+      if (!(await canEdit(env, w, me))) fail(403, "Only the author and the friends they added can edit this writing");
+      const b = await body(req);
+      if (b.version != null && Number(b.version) !== w.version) fail(409, "Someone saved this writing after you started editing", { writing: await fullWriting(env, id, me) });
+      const t = Math.max(now(), w.updated_at + 1);
+      const r = await env.DB.prepare("UPDATE writings SET title=?, body=?, version=version+1, updated_at=?, updated_by_id=? WHERE id=? AND version=?")
+        .bind(b.title === undefined ? w.title : cleanTitle(b.title), b.body === undefined ? w.body : cleanBody(b.body), t, me.id, id, w.version).run();
+      if (!r.meta.changes) fail(409, "Someone saved this writing after you started editing", { writing: await fullWriting(env, id, me) });
+      return { ok: true, writing: await fullWriting(env, id, me) };
+    }
+    if (M === "DELETE") {
+      if (w.author_id !== me.id) fail(403, "Only the author can delete this writing");
+      await env.DB.batch([env.DB.prepare("DELETE FROM writing_comments WHERE writing_id=?").bind(id), env.DB.prepare("DELETE FROM writing_editors WHERE writing_id=?").bind(id), env.DB.prepare("DELETE FROM writings WHERE id=?").bind(id)]);
+      return { ok: true, deleted: true };
+    }
+  }
+  m = p.match(/^\/api\/writings\/([^/]+)\/comments(?:\/([^/]+))?$/);
+  if (m) {
+    const id = decodeURIComponent(m[1]), w = await env.DB.prepare("SELECT id, author_id FROM writings WHERE id=?").bind(id).first();
+    if (!w) fail(404, "This writing is not here anymore");
+    if (!m[2] && M === "POST") {
+      if (await limited(env, "cpost:" + me.id, 60, 3600e3)) fail(429, "That's a lot of comments for one hour. Try again in a little while.");
+      const b = await body(req), text = String(b.body || "").trim();
+      if (!text) fail(400, "Write a comment first"); if (text.length > MAX_COMMENT) fail(400, "That comment is too long");
+      const c = { id: uuid(), t: now() };
+      await env.DB.prepare("INSERT INTO writing_comments (id,writing_id,author_id,body,created_at) VALUES (?,?,?,?,?)").bind(c.id, id, me.id, text, c.t).run();
+      return { ok: true, comment: { id: c.id, body: text, author: { username: me.username, display_name: me.display_name }, created_at: c.t, can_delete: true } };
+    }
+    if (m[2] && M === "DELETE") {
+      const cid = decodeURIComponent(m[2]), c = await env.DB.prepare("SELECT author_id FROM writing_comments WHERE id=? AND writing_id=?").bind(cid, id).first();
+      if (!c) fail(404, "That comment is not here anymore");
+      if (c.author_id !== me.id && w.author_id !== me.id) fail(403, "You can only delete your own comments");
+      await env.DB.prepare("DELETE FROM writing_comments WHERE id=?").bind(cid).run();
+      return { ok: true, deleted: true };
+    }
+  }
+  m = p.match(/^\/api\/writings\/([^/]+)\/editors(?:\/([^/]+))?$/);
+  if (m) {
+    const id = decodeURIComponent(m[1]), w = await env.DB.prepare("SELECT id, author_id FROM writings WHERE id=?").bind(id).first();
+    if (!w) fail(404, "This writing is not here anymore");
+    if (w.author_id !== me.id) fail(403, "Only the author can change who edits this writing");
+    const name = m[2] ? decodeURIComponent(m[2]) : String((await body(req)).username || "");
+    const u = await env.DB.prepare("SELECT id, username, display_name FROM users WHERE username_lower=?").bind(name.trim().toLowerCase()).first();
+    if (M === "POST" && !m[2]) {
+      if (!u) fail(404, "No Bibley user with that username");
+      if (u.id === me.id) fail(400, "That is you. You can always edit your own writing.");
+      await env.DB.prepare("INSERT OR IGNORE INTO writing_editors (writing_id,user_id,added_at) VALUES (?,?,?)").bind(id, u.id, now()).run();
+      return { ok: true, writing: await fullWriting(env, id, me) };
+    }
+    if (M === "DELETE" && m[2]) {
+      const uid = u ? u.id : "tab:" + name.trim().toLowerCase();
+      await env.DB.prepare("DELETE FROM writing_editors WHERE writing_id=? AND user_id=?").bind(id, uid).run();
+      return { ok: true, writing: await fullWriting(env, id, me) };
+    }
+  }
+
+  if (p === "/api/migrate/writings" && M === "POST") {
+    const b = await body(req), done = [], skipped = [];
+    if (b.restore) {
+      const list = (Array.isArray(b.writings) ? b.writings : []).slice(0, 25);
+      for (const w of list) { const id = await importWriting(env, me, w, false); (id ? done : skipped).push(id || (w && w.id)); }
+      return { ok: true, imported: done, skipped };
+    }
+    if (!/^[a-f0-9]{64}$/i.test(String(b.tab_token || ""))) fail(400, "Sign in to the old server first");
+    const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 20);
+    let unreachable = 0;
+    for (const wid of ids) {
+      const r = await tabFetch("/api/writings/" + encodeURIComponent(wid), b.tab_token);
+      if (r.status === 0 || r.status >= 500) { unreachable++; skipped.push(wid); continue; }
+      const w = r.j && (r.j.writing || r.j);
+      if (r.status !== 200 || !w || !w.id || !w.author || String(w.author.username).toLowerCase() !== me.username_lower) { skipped.push(wid); continue; }
+      const id = await importWriting(env, me, w, true); (id ? done : skipped).push(id || wid);
+    }
+    if (unreachable && !done.length) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
+    return { ok: true, imported: done, skipped };
+  }
+  if (p === "/api/migrate/done" && M === "POST") {
+    const b = await body(req), t = now();
+    await env.DB.prepare("INSERT INTO migrations (user_id,moved_at,last_at,runs,sync_keys,writings) VALUES (?,?,?,1,?,?) ON CONFLICT(user_id) DO UPDATE SET last_at=excluded.last_at, sync_keys=excluded.sync_keys, writings=excluded.writings")
+      .bind(me.id, t, t, parseInt(b.sync_keys, 10) || 0, parseInt(b.writings, 10) || 0).run();
+    const wn = await env.DB.prepare("SELECT COUNT(*) AS n FROM writings WHERE author_id=?").bind(me.id).first();
+    return { ok: true, synced_keys: await syncedKeys(env, me.id), writings: wn.n };
+  }
+  if (p === "/api/backup" && M === "GET") {
+    const ids = (await env.DB.prepare("SELECT id FROM writings WHERE author_id=? ORDER BY created_at").bind(me.id).all()).results;
+    const writings = []; for (const r of ids) writings.push(await fullWriting(env, r.id, me));
+    return { ok: true, kind: "bibley-backup", format: 1, made_at: now(), server: "cloudflare", user: publicUser(me), sync: await pullSync(env, me), writings };
+  }
+
+  if (p === "/api/ai/quota" && M === "GET") return quota(env, me);
+  if (p === "/api/ai/chat" && M === "POST") {
+    if (await limited(env, "aimin:" + me.id, 8, 60e3)) fail(429, "One moment - that's a lot of questions in a minute.", { code: "slow" });
+    const [st, out] = await aiChat(env, me, await body(req));
+    if (st !== 200) throw new HttpError(st, out.error, out);
+    return out;
+  }
+  if (p === "/api/ai/unlimited" && M === "POST") {
+    const reason = clip((await body(req)).reason, 500);
+    if (reason.length < 5) fail(400, "Write a short reason first");
+    const cur = await env.DB.prepare("SELECT status FROM ai_unlimited WHERE user_id=?").bind(me.id).first();
+    if (cur && cur.status === "approved") return { ok: true, status: "approved" };
+    await env.DB.prepare("INSERT INTO ai_unlimited (user_id,reason,status,created_at) VALUES (?,?,'pending',?) ON CONFLICT(user_id) DO UPDATE SET reason=excluded.reason, status='pending', created_at=excluded.created_at, decided_at=NULL, decided_by=NULL").bind(me.id, reason, now()).run();
+    return { ok: true, status: "pending" };
+  }
+
+  if (p.startsWith("/api/admin/")) {
+    if (!isAdmin(env, me)) fail(403, "Admins only");
+    if (p === "/api/admin/stats" && M === "GET") return adminStats(env);
+    if (p === "/api/admin/requests" && M === "GET") {
+      const st = url.searchParams.get("status") || "pending";
+      const rows = (await env.DB.prepare("SELECT r.user_id, r.reason, r.status, r.created_at, r.decided_at, r.decided_by, u.username, u.display_name FROM ai_unlimited r JOIN users u ON u.id=r.user_id " + (st === "all" ? "" : "WHERE r.status=? ") + "ORDER BY r.created_at DESC LIMIT 100").bind(...(st === "all" ? [] : [st])).all()).results;
+      return { ok: true, items: rows };
+    }
+    m = p.match(/^\/api\/admin\/requests\/([^/]+)$/);
+    if (m && M === "POST") {
+      const d = String((await body(req)).decision || ""); if (d !== "approve" && d !== "deny") fail(400, "decision must be approve or deny");
+      const r = await env.DB.prepare("UPDATE ai_unlimited SET status=?, decided_at=?, decided_by=? WHERE user_id=?").bind(d === "approve" ? "approved" : "denied", now(), me.username, decodeURIComponent(m[1])).run();
+      if (!r.meta.changes) fail(404, "That request is not here anymore");
+      return { ok: true, status: d === "approve" ? "approved" : "denied" };
+    }
+  }
+  fail(404, "Not found");
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+    try { return json(await route(req, env, ctx), 200, req, env); }
+    catch (e) {
+      if (e instanceof HttpError) return json(Object.assign({ ok: false, error: e.message }, e.extra || {}), e.status, req, env);
+      console.error(e && e.stack || e);
+      return json({ ok: false, error: "Server error" }, 500, req, env);
+    }
+  }
+};

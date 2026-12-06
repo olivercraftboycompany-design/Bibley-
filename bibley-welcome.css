@@ -1,0 +1,45 @@
+/* bibley-welcome.css - Bibley 10.1: the welcome screen after moving to Bibley's new server (bibley-welcome.js).
+   Deep navy + gold, a soft drifting gradient, "hello" written in gold, then "Welcome to Bibley". Above everything (z 9000). */
+html.bwl-on, html.bwl-on body { overflow: hidden; }
+.bwl { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: #f1e7cc;
+  background: #0b1120; animation: bwl-in .45s ease-out both; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.bwl.out { animation: bwl-out .8s ease-in forwards; }
+.bwl.out.fast { animation-duration: .34s; }
+@keyframes bwl-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bwl-out { from { opacity: 1; } to { opacity: 0; transform: scale(1.015); } }
+
+/* the soft moving gradient: three blurred glows drifting over deep navy */
+.bwl-bg { position: absolute; inset: -20%; background: radial-gradient(120% 90% at 50% 110%, #1d2a4d 0%, #121a31 45%, #0a0f1d 100%); }
+.bwl-bg i { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; will-change: transform; }
+.bwl-g1 { width: 70vmax; height: 70vmax; left: -10%; top: -15%; background: radial-gradient(circle, #2b3d70 0%, transparent 65%); animation: bwl-d1 9s ease-in-out infinite alternate; }
+.bwl-g2 { width: 55vmax; height: 55vmax; right: -12%; bottom: -8%; background: radial-gradient(circle, #c9a86770 0%, transparent 62%); animation: bwl-d2 7s ease-in-out infinite alternate; }
+.bwl-g3 { width: 45vmax; height: 45vmax; left: 25%; top: 35%; background: radial-gradient(circle, #e8d9a833 0%, transparent 60%); animation: bwl-d3 8s ease-in-out infinite alternate; }
+@keyframes bwl-d1 { to { transform: translate(12%, 10%) scale(1.1); } }
+@keyframes bwl-d2 { to { transform: translate(-14%, -12%) scale(1.15); } }
+@keyframes bwl-d3 { 0% { transform: translate(-8%, 6%); opacity: .35; } 100% { transform: translate(10%, -8%); opacity: .7; } }
+
+.bwl-c { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 28px; width: min(92vw, 520px); }
+.bwl-hello { width: min(78vw, 380px); height: auto; overflow: visible; filter: drop-shadow(0 0 14px #c9a86755); }
+.bwl-pen { fill: none; stroke: url(#bwlGold); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: bwl-write 1.8s cubic-bezier(.45, .05, .35, 1) .3s forwards; }
+@keyframes bwl-write { to { stroke-dashoffset: 0; } }
+.bwl-t { margin: 18px 0 0; font: 400 clamp(26px, 7.4vw, 38px)/1.15 'Fraunces', Georgia, serif; letter-spacing: .01em; color: #f6eedb;
+  opacity: 0; transform: translateY(10px); animation: bwl-rise .9s ease-out 2.05s forwards; }
+.bwl-t::after { content: ""; display: block; width: 56px; height: 2px; margin: 14px auto 0; border-radius: 2px; background: linear-gradient(90deg, transparent, #c9a867, transparent);
+  transform: scaleX(0); animation: bwl-line .9s ease-out 2.5s forwards; }
+.bwl-s { margin: 12px 0 0; font: 400 15px/1.45 'Source Serif 4', Georgia, serif; color: #cdbf9c; opacity: 0; animation: bwl-rise .8s ease-out 2.6s forwards; }
+@keyframes bwl-rise { to { opacity: 1; transform: none; } }
+@keyframes bwl-line { to { transform: scaleX(1); } }
+.bwl-mute { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #c9a86744;
+  background: #ffffff0d; color: #e8d9a8; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.bwl-mute:active { background: #c9a86726; }
+.bwl-skip { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; font: 500 12.5px/1 'Source Serif 4', Georgia, serif;
+  letter-spacing: .08em; text-transform: uppercase; color: #c9a86799; opacity: 0; animation: bwl-rise .6s ease-out 1s forwards; }
+
+/* reduced motion: no drawing, no drifting, a short fade */
+.bwl.rm .bwl-bg i { animation: none; }
+.bwl.rm .bwl-pen { animation: none; stroke-dashoffset: 0; }
+.bwl.rm .bwl-t, .bwl.rm .bwl-s, .bwl.rm .bwl-skip { animation: none; opacity: 1; transform: none; }
+.bwl.rm .bwl-t::after { animation: none; transform: none; }
+.bwl.rm.out { animation: bwl-in .5s ease-in reverse forwards; }
+@media (prefers-reduced-motion: reduce) { .bwl-bg i, .bwl-pen, .bwl-t, .bwl-s, .bwl-skip, .bwl-t::after { animation: none !important; opacity: 1; transform: none; stroke-dashoffset: 0; } }

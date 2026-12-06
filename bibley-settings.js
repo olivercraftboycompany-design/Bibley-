@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.0.2";
+  const APP_VER = "1.9", WEB_VER = "10.1";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -380,6 +380,8 @@
   const INDEX = [
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
+    ["Move my account", "move my account new server moving migrate migration transfer tab cloudflare deadline december 20 backup download restore", "account", "acctmove"],
+    ["Request unlimited Cloud AI", "request unlimited cloud ai limit 50 replies per day quota daily ai budget", "account", "acctai"],
     ["Sync now", "sync now cloud backup database refresh", "account", "acct"], ["Auto-sync", "auto sync automatic cloud", "account", "acct"],
     ["Change password", "change password account login", "account", "acct"], ["Sign out", "sign out log out logout account", "account", "acct"], ["Delete account", "delete account remove cloud data database privacy", "account", "acct"],
     ["Theme", "dark light sepia black system colour color", "appearance", "theme"], ["Accent colour", "accent color gold sage blue rose lavender", "appearance", "accent"],
@@ -434,6 +436,7 @@
     const s = S(), fl = flagsState(), p = prefs();
     const th = (THEMES.find(t => t[0] === currentTheme()) || THEMES[0])[1];
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search settings" aria-label="Search settings"></div><div class="bs-results" hidden></div><div class="bs-groups">' +
+      (window.BibleyMove && window.BibleyMove.needsMove() ? '<div class="bs-banner bs-movebn">' + IC.sync + "<span>Bibley is moving to a new server \u00b7 " + esc(moveDays()) + '</span><button type="button" class="fx-btn small primary" data-act="movenow">Move</button></div>' : "") +
       (s.mode ? '<div class="bs-banner">' + (MODES.find(m => m.id === s.mode) || {}).ic + "<span>" + esc(modeName()) + '</span><button type="button" class="fx-btn small" data-act="modeoff">Turn off</button></div>' : "") +
       group("Account", row({ ic: IC.user, t: "Account & Cloud Sync", s: acctSub(), go: "account", right: acctBadge() + IC.chev })) +
       group("Help", row({ ic: IC.bulb, t: "Tips", s: "Search features, guides & shortcuts", go: "tips" })) +
@@ -465,7 +468,7 @@
       res.querySelectorAll(".bs-hit").forEach(b => b.onclick = () => { const h = all[+b.dataset.i]; if (h[4]) { tipQ = h[0]; tipCat = "all"; } nav(h[2], h[3]); });
       res.hidden = false; grp.hidden = true;
     };
-    wire(el, { act: a => { if (a === "modeoff") { setMode(""); rerender(); } if (a === "focusallow" && window.BibleyFocusUI) window.BibleyFocusUI.requestAccess(); },
+    wire(el, { act: a => { if (a === "movenow" && window.BibleyMove) window.BibleyMove.open(); if (a === "modeoff") { setMode(""); rerender(); } if (a === "focusallow" && window.BibleyFocusUI) window.BibleyFocusUI.requestAccess(); },
       sw: (k, v) => { if (k === "focus" && window.BibleyFocusUI) { window.BibleyFocusUI.set(v, { quiet: true }); rerender(); } } });
     if (window.BibleySync) { const unS = window.BibleySync.on(() => { if (!el.isConnected) { unS(); return; } const r = el.querySelector('[data-go="account"]'); if (r) { const sm = r.querySelector("small"); if (sm) sm.textContent = acctSub(); const b = r.querySelector(".bs-acb"); if (b) b.outerHTML = acctBadge(); } }); }
     if (window.BibleyFocusUI) { const un = window.BibleyFocusUI.subscribe(f => { if (!el.isConnected) { un(); return; } const i = el.querySelector('[data-sw="focus"]'); if (!i || i.checked !== f.on || !!el.querySelector(".bs-bf-ask") !== f.needsAccess) rerender(); }); }
@@ -747,6 +750,29 @@
     const B = window.BibleySync, s = B ? B.status() : null;
     return '<span class="bs-tag bs-acb' + (s && s.signedIn ? " on" : "") + '">' + (s && s.signedIn ? esc(syncWord(s)) : "Sign in") + "</span>";
   }
+  // 10.1: moving to Bibley's own server (bibley-move.js), backups, Cloud AI limits and the admin dashboard (bibley-cloud.js)
+  const moveDays = () => { const d = window.BibleyServer ? window.BibleyServer.daysLeft() : 0; return d > 1 ? d + " days left" : d === 1 ? "1 day left" : "last day"; };
+  function acctExtras(s) {
+    const MV = window.BibleyMove, CA = window.BibleyCloudAI, onTab = s.signedIn && s.server === "tab";
+    let h = "";
+    if (onTab && MV) h += group("Moving to the new server", row({ ic: IC.sync, t: "Move my account", s: "Before " + (window.BibleyServer ? window.BibleyServer.deadlineText() : "December 20") + " \u00b7 takes about a minute, nothing is lost", act: "move", anchor: "acctmove", right: '<span class="bs-tag on">' + esc(moveDays()) + "</span>" + IC.chev }));
+    if (MV) h += group("Backup", row({ ic: IC.data, t: "Download my backup", s: "A file with your synced data and Writings", act: "bkdown" }) + row({ ic: IC.refresh, t: "Restore from a backup", s: "Put a backup file into your account on the new server", act: "bkup" }));
+    if (s.signedIn && !onTab && CA) h += group("Cloud AI", row({ ic: IC.chip, t: "Request unlimited", s: "50 Cloud AI replies a day \u00b7 checking\u2026", act: "unl", anchor: "acctai" }) + '<div class="bs-acadm" hidden>' + row({ ic: IC.shield, t: "Admin dashboard", s: "Users, sign-ups, activity, AI use, requests", act: "adm" }) + "</div>");
+    return h;
+  }
+  function acctExtrasWire(el) {
+    const CA = window.BibleyCloudAI;
+    if (CA) {
+      const r = el.querySelector('[data-act="unl"] small');
+      if (r) CA.quota(true).then(q => { if (r.isConnected) r.textContent = q.unlimited ? "You have unlimited Cloud AI" : q.remaining + " of " + q.limit + " Cloud AI replies left today" + (q.request && q.request.status === "pending" ? " \u00b7 request sent" : ""); }).catch(() => { if (r.isConnected) r.textContent = "50 Cloud AI replies a day"; });
+      CA.isAdmin().then(v => { const a = el.querySelector(".bs-acadm"); if (a && v) a.hidden = false; });
+    }
+    el.querySelectorAll('[data-act="move"],[data-act="bkdown"],[data-act="bkup"],[data-act="unl"],[data-act="adm"]').forEach(b => b.addEventListener("click", e => {
+      e.stopPropagation(); const a = b.dataset.act, MV = window.BibleyMove;
+      if (a === "move" && MV) MV.open(); if (a === "bkdown" && MV) MV.downloadBackup(b); if (a === "bkup" && MV) MV.pickRestore();
+      if (a === "unl" && CA) CA.openUnlimited(); if (a === "adm" && CA) CA.openAdmin();
+    }, true));
+  }
   PAGES.account = { title: "Account & Cloud Sync", render(el) {
     const B = window.BibleySync;
     if (!B) { el.innerHTML = '<p class="bs-note">Account & Cloud Sync is still loading.</p>'; return; }
@@ -762,7 +788,9 @@
           '<p class="bs-acct-err" role="alert" hidden></p>' +
           '<button type="submit" class="fx-btn primary block bs-acct-go">' + (up ? "Create Account" : "Sign In") + "</button>" +
         "</form>" +
-        (s.error ? '<p class="bs-note">' + esc(s.error) + "</p>" : "");
+        (s.error ? '<p class="bs-note">' + esc(s.error) + "</p>" : "") +
+        (up ? "" : '<p class="bs-note">Had a Bibley account before? Sign in with the same username and password: Bibley moves it to its new server for you.</p>') + acctExtras(s);
+      acctExtrasWire(el);
       const f = el.querySelector("form"), err = el.querySelector(".bs-acct-err"), go = el.querySelector(".bs-acct-go");
       f.onsubmit = e => {
         e.preventDefault(); if (acctBusy) return;
@@ -783,11 +811,12 @@
     el.innerHTML = group("", '<div class="bs-row bs-static" data-anchor="acct"><span class="bs-ic">' + IC.user + '</span><span class="bs-t">' + esc(u.display_name || u.username) + "<small>@" + esc(u.username) + "</small></span>" + acctBadge() + "</div>" +
         '<div class="bs-row bs-static"><span class="bs-ic">' + IC.sync + '</span><span class="bs-t">Cloud Sync<small class="acct-st"></small></span></div>' +
         '<div class="ai-btns"><button type="button" class="fx-btn small primary" data-act="syncnow">Sync Now</button></div>') +
-      group("", swRow("autosync", "Auto-sync", "Sync when Bibley opens and as you study", s.auto, "autosync")) +
+      group("", swRow("autosync", "Auto-sync", "Sync when Bibley opens and as you study", s.auto, "autosync")) + acctExtras(s) +
       group("Account", row({ ic: IC.lock, t: "Change Password", s: "Signs out your other devices", act: "pw" }) +
         (acctPw ? '<form class="bs-acct-form bs-acct-pw" novalidate><label class="bs-acct-l">Current password<input class="fx-input" name="cur" type="password" autocomplete="current-password" maxlength="200"></label><label class="bs-acct-l">New password<input class="fx-input" name="nw" type="password" autocomplete="new-password" maxlength="200" placeholder="At least 6 characters"></label><p class="bs-acct-err" role="alert" hidden></p><button type="submit" class="fx-btn small primary">Save new password</button></form>' : "") +
         row({ ic: IC.back, t: "Sign Out", s: "Your data stays on this device", act: "out" }) +
         row({ ic: IC.trash, t: "Delete Account", s: "Removes your account and its cloud data", act: "del" }));
+    acctExtrasWire(el);
     const stEl = el.querySelector(".acct-st");
     const paint = x => { if (!stEl.isConnected) return; stEl.textContent = (x.state === "syncing" ? "Syncing\u2026" : x.state === "offline" ? "Offline \u00b7 will sync when you're back online" : x.state === "error" ? "Couldn't sync: " + x.error : (x.keys || 0) + " items synced \u00b7 last synced " + ago(x.lastSync)); const b = el.querySelector(".bs-acb"); if (b) b.outerHTML = acctBadge(); };
     paint(s);
@@ -1081,7 +1110,7 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 10.0.2: pop-ups match the rest of Bibley", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.1: Bibley's own server \u00b7 Move my account before December 20", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +

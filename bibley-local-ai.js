@@ -789,15 +789,17 @@
   /* ---------------- quick switcher in the AI panel (Cloud AI / Model 1 ... Model 12) ---------------- */
   function isLite() { var V = window.BibleyV3; return !!(V && V.prefs && V.prefs().lite); }
   function curName() { return modelInfo(getConfig().modelId).name; }
-  function label() { if (getConfig().mode === "cloud") return "Cloud AI \u00b7 " + cloudName(); return curName() + (isLite() ? " \u00b7 Lite" : " \u00b7 Hebrew & Greek"); }
+  // 10.1: accounts on Bibley's new server answer with Bibley Cloud (bibley-cloud.js) until its daily limit, then the picked cloud's name shows again
+  function liveCloud() { return window.BibleyCloudAI && window.BibleyCloudAI.available() ? "Bibley Cloud" : cloudName(); }
+  function label() { if (getConfig().mode === "cloud") return "Cloud AI \u00b7 " + liveCloud(); return curName() + (isLite() ? " \u00b7 Lite" : " \u00b7 Hebrew & Greek"); }
   function pill() {
     var b = document.getElementById("aiEnginePill"); if (!b) return;
     var cfg = getConfig(), local = cfg.mode === "local";
     b.textContent = (local && st.state === "loading" && st.model === cfg.modelId ? curName() + " \u00b7 " + (st.percent || 0) + "%" : label(cfg)) + " \u25be";
     b.classList.toggle("local", local); b.classList.toggle("loading", local && st.state === "loading");
-    b.title = cfg.mode === "cloud" ? "Cloud AI: " + cloudName() + " (backup: " + backupName(cfg.cloud) + "). Tap to switch" : st.state === "loading" ? st.text : curName() + " on this device. Tap to switch Bibley Agents, Lite mode and settings";
+    b.title = cfg.mode === "cloud" ? "Cloud AI: " + liveCloud() + " (backup: " + backupName(cfg.cloud) + "). Tap to switch" : st.state === "loading" ? st.text : curName() + " on this device. Tap to switch Bibley Agents, Lite mode and settings";
     b.setAttribute("aria-haspopup", "menu");
-    var bd = document.querySelector(".ai-head .model-badge"); if (bd) bd.textContent = cfg.mode === "cloud" ? "Cloud AI \u2014 " + cloudName() : curName() + " \u2014 on this device";   // v9.1
+    var bd = document.querySelector(".ai-head .model-badge"); if (bd) bd.textContent = cfg.mode === "cloud" ? "Cloud AI \u2014 " + liveCloud() : curName() + " \u2014 on this device";   // v9.1
   }
   function closeMenu() { var m = document.getElementById("laiMenu"); if (m) m.remove(); document.removeEventListener("click", outside, true); }
   function outside(e) { var m = document.getElementById("laiMenu"); if (m && !m.contains(e.target) && e.target.id !== "aiEnginePill") closeMenu(); }
@@ -888,6 +890,7 @@
     chapterLen: function (b, c) { var ch = KJV && KJV.b[b] && KJV.b[b][c - 1]; return ch ? ch.length : 0; }, allVerses: function () { return V; }, findByReference: findByReference, searchKJV: searchKJV, search: searchKJV, isOffTopic: isOffTopic, offTopicReply: offTopicReply,
     buildMessages: buildMessages, buildPrompt: buildMessages, historyTurns: historyTurns, STOPWORDS: STOP, tokens: function (q) { return toks(q); }, repairQuotes: repairQuotes, dropExampleCopies: dropExampleCopies, citedVerses: citedVerses, chipsHtml: chipsHtml, stripThink: stripThink, SYSTEM: SYSTEM, INSTRUCTIONS: INSTRUCTIONS, TOPICS: Object.keys(TOPICS), lastRepair: null,
     theologyTry: theologyTry, theologyHtml: theologyHtml,
+    refreshPill: function () { try { pill(); } catch (e) {} },
     openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); } };
   window.BibleyLocalAI = api;
 })();

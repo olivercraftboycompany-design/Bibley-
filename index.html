@@ -106,6 +106,8 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-ten.css" />
 <link rel="stylesheet" href="bibley-dockfit.css" />
 <link rel="stylesheet" href="bibley-dialog.css" />
+<link rel="stylesheet" href="bibley-move.css" />
+<link rel="stylesheet" href="bibley-welcome.css" />
 <script>/* 8.4.1: a ?w= share link opens the read-only shared writing (bibley-share.js); cover the app until it draws */try{if(/[?&]w=/.test(location.search))document.documentElement.classList.add("bsh-pub-on");}catch(e){}</script>
 <script>/* v5.9 early appearance (bibley_settings_v2 / bibley_flags_v1), applied before first paint */try{var bs=JSON.parse(localStorage.getItem("bibley_settings_v2")||"{}"),de=document.documentElement,bc=[];if(bs.themeMode==="black")bc.push("theme-black");if(bs.mode)bc.push("mode-"+bs.mode);if(bs.density==="compact")bc.push("bs-compact");if(bs.radius)bc.push("bs-r-"+bs.radius);if(bs.motion&&bs.motion!=="on")bc.push("bs-motion-"+bs.motion);if(bs.accent&&bs.accent!=="gold")de.setAttribute("data-accent",bs.accent);var bf=JSON.parse(localStorage.getItem("bibley_flags_v1")||"{}").flags||{};for(var k in bf)if(bf[k])bc.push("flag-"+k);bc.forEach(function(c){de.classList.add(c)});}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -504,6 +506,7 @@ api.state="off";check();
 <script src="bibley-local-ai.js"></script>
 <script src="bibley-v3.js"></script>
 <script src="bibley-theology.js"></script>
+<script src="bibley-server.js"></script>
 <script src="bibley-sync.js"></script>
 <script>
 (() => {
@@ -2750,6 +2753,15 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     e.preventDefault(); if(aiChatInput.disabled) return;
     aiChatInput.value=b.dataset.q||""; if(aiChatForm.requestSubmit) aiChatForm.requestSubmit(); else aiChatForm.dispatchEvent(new Event("submit",{cancelable:true}));
   });
+  // 10.1: the short instructions Bibley's own Cloud AI gets (its server keeps each request near 500 tokens)
+  function cloudSystem(){
+    let ctx="";
+    try { const p=panes.a, book=BOOKS[p.bookIdx]; ctx=" The reader has "+book[1]+" "+p.chapter+" ("+String(p.version||"").toUpperCase()+") open.";
+      if(selectedVerse && selectedVerse.bookIdx===p.bookIdx && selectedVerse.chapter===p.chapter) ctx+=" Selected verse "+selectedVerse.bookName+" "+selectedVerse.chapter+":"+selectedVerse.verseNum+": "+String(selectedVerse.text||"").slice(0,220); } catch(e){}
+    let d=""; try { d=localStorage.getItem("bibley_ai_depth_v1")||""; } catch(e){}
+    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs."+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
+  }
+  document.addEventListener("click", e=>{ const b=e.target && e.target.closest && e.target.closest(".bcl-capbtn"); if(b && window.BibleyCloudAI) window.BibleyCloudAI.openUnlimited(); });
   async function runChatQuestion(q){
     const sendBtn=document.getElementById("aiChatSend");
     aiChatInput.disabled=true; if(sendBtn) sendBtn.disabled=true;
@@ -2757,7 +2769,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const t0=Date.now(); const tick=setInterval(()=>{ const s2=Math.round((Date.now()-t0)/1000); const el=thinkingDiv.querySelector(".thinking-dots"); if(el && s2>=6) el.firstChild.textContent="Thinking ("+s2+"s)"; }, 1000);
     // v6.7: On-Device AI (Bibley 2.1) when it is switched on in Settings > AI Engine
     const LAI=window.BibleyLocalAI;
-    if(LAI && LAI.isLocal()){
+    // 10.1: the on-device answer, used when On-Device AI is picked and when Cloud AI's daily limit is reached (extra = why)
+    const runLocal=async(extra)=>{
       clearInterval(tick);
       try {
         let pendTxt="", pendTm=0;
@@ -2768,14 +2781,31 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         });
         clearTimeout(pendTm); pendTm=0;
         thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
+        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div><button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
         const d=addMsg("ai", ((window.BibleyLocalAI && BibleyLocalAI.currentName && BibleyLocalAI.currentName()) || "Bibley")+" couldn't answer that"+(err && err.message ? " ("+escapeHtml(String(err.message).slice(0,140))+")" : "")+'.<br><button type="button" class="ai-action-btn chat-retry" style="margin-top:8px">Try again</button>', null, false);
         d.querySelector(".chat-retry").addEventListener("click", ()=>{ d.remove(); runChatQuestion(q); });
       } finally { aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false; }
-      return;
+    };
+    if(LAI && LAI.isLocal()){ await runLocal(""); return; }
+    // 10.1: Bibley's own Cloud AI (accounts on Bibley's new server, bibley-cloud.js): 50 replies a day with 2-3 follow-up
+    // chips. When the day's replies (or the server's free AI budget) run out, Bibley 3.0 on this device answers; any other
+    // problem falls through to the Groq/Gemini Cloud AI below.
+    const CA=window.BibleyCloudAI;
+    if(CA && CA.available()){
+      try {
+        const r=await CA.ask(cloudSystem(), chatHistory.slice(-7, -1).map(chatTurn).map(m=> ({ role: m.role, content: m.content })).concat([{ role: "user", content: q }]));
+        let sources=[]; try { const p=panes.a, book=BOOKS[p.bookIdx]; sources=await findRelatedVerses(q, cache[p.version+"/"+book[0]+"/"+p.chapter]||[], book, p.chapter, p.version); } catch(e){}
+        clearInterval(tick); thinkingDiv.remove();
+        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
+        memSoon(); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false;
+        return;
+      } catch(e){
+        if(e && e.fallback==="local" && LAI){ await runLocal(CA.capNote(e)); return; }
+        console.warn("[Bibley Cloud] using the other Cloud AI", e);
+      }
     }
     try {
       const ans=await answerWithScripture(q);
@@ -2966,6 +2996,9 @@ Ground every point in the actual chapter text provided. Be specific and concrete
 <script src="bibley-prophecy.js" defer></script>
 <script src="bibley-share.js" defer></script>
 <script src="bibley-writings.js" defer></script>
+<script src="bibley-welcome.js" defer></script>
+<script src="bibley-move.js" defer></script>
+<script src="bibley-cloud.js" defer></script>
 <script src="bibley-writehelp.js" defer></script>
 <script src="bibley-fathers.js" defer></script>
 <script src="bibley-studytools.js" defer></script>
