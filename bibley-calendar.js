@@ -112,7 +112,7 @@
         const scr = T.top(); if (scr && scr.id === "calendar") { sel = e.date; month = e.date.slice(0, 7); scr.rerender(); }
         tick();
       };
-      const del = body.querySelector('[data-a="del"]'); if (del) del.onclick = () => { if (!confirm("Delete this event from all your devices?")) return; S.del(e.id); FX.ui.closeSheet(); };
+      const del = body.querySelector('[data-a="del"]'); if (del) del.onclick = async () => { if (!(await bConfirm("Delete this event from all your devices?", { title: "Delete event?", okLabel: "Delete", danger: true }))) return; S.del(e.id); FX.ui.closeSheet(); };
     });
   }
 

@@ -187,7 +187,7 @@
     act('[data-a="sharenote"]', () => shareNoteSheet({}));
     act('[data-a="shareset"]', () => { const on = !xp().share; if (window.BibleyExplore) window.BibleyExplore.setPrefs({ share: on }); else pushShare(on); toast(on ? "Your reading is shared with friends" : "Your reading is no longer shared"); paintTab("feed"); });
     act('[data-a="more"]', () => loadFeed(false));
-    act("[data-delev]", async b => { if (!confirm("Remove this from your friends' feed?")) return; try { await api("/api/social/events/" + encodeURIComponent(b.dataset.delev), { method: "DELETE" }); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
+    act("[data-delev]", async b => { if (!(await bConfirm("Remove this from your friends' feed?", { title: "Remove from feed?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/events/" + encodeURIComponent(b.dataset.delev), { method: "DELETE" }); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
     act("[data-delenc]", async b => { try { await api("/api/social/encourage/" + encodeURIComponent(b.dataset.delenc), { method: "DELETE" }); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
     act("[data-enc]", b => encourageSheet({ to: b.dataset.enc }));
     act('[data-a="encourage"]', () => encourageSheet({}));
@@ -204,7 +204,7 @@
     act("[data-accept]", async b => { b.disabled = true; try { const j = await api("/api/social/friends/requests/" + b.dataset.accept + "/accept", { method: "POST" }); toast("You and " + nameOf(j.user) + " are now friends"); bump("requests", -1); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); b.disabled = false; } });
     act("[data-decline]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.decline + "/decline", { method: "POST" }); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
     act("[data-cancel]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.cancel, { method: "DELETE" }); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-remove]", async b => { const u = b.dataset.remove; if (!confirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.")) return; try { await api("/api/social/friends/" + encodeURIComponent(u), { method: "DELETE" }); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
+    act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/friends/" + encodeURIComponent(u), { method: "DELETE" }); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
     // groups
     act('[data-a="newgroup"]', () => newGroup());
     act("[data-group]", b => openGroup(b.dataset.group));
@@ -435,8 +435,8 @@
     const done = pane.querySelector('[data-a="done"]');
     if (done) done.onclick = async () => { done.disabled = true; try { const j = await api("/api/social/groups/" + g.id + "/days/" + d + "/done", { method: "PUT", body: { done: !(D && D.i_done) } }); G.dayData = j.day; if (j.day.i_done) toast("Day " + d + " done \u2713"); paintGroup(); } catch (e) { toast(errText(e)); done.disabled = false; } };
     const inv = pane.querySelector('[data-a="invite"]'); if (inv) inv.onclick = () => inviteSheet(g);
-    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!confirm("Remove @" + b.dataset.kick + " from " + g.name + "?")) return; try { await api("/api/social/groups/" + g.id + "/members/" + encodeURIComponent(b.dataset.kick), { method: "DELETE" }); loadDay(d); } catch (e) { toast(errText(e)); } });
-    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!confirm("Delete this comment?")) return; try { await api("/api/social/groups/" + g.id + "/comments/" + b.dataset.delc, { method: "DELETE" }); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Remove @" + b.dataset.kick + " from " + g.name + "?", { title: "Remove member?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/members/" + encodeURIComponent(b.dataset.kick), { method: "DELETE" }); loadDay(d); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/comments/" + b.dataset.delc, { method: "DELETE" }); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
     const cf = pane.querySelector(".bfr-cform");
     if (cf) cf.onsubmit = async e => {
       e.preventDefault(); const ta = cf.querySelector("textarea"), t = ta.value.trim(); if (!t) return;
@@ -467,15 +467,15 @@
       (g.is_owner ? '<button type="button" class="bfr-choice danger" data-a="del">' + I.trash + "<span><b>Delete group</b><small>Removes it for everyone, with its discussion</small></span></button>" : ""));
     const on = (a, fn) => { const b = body.querySelector('[data-a="' + a + '"]'); if (b) b.onclick = fn; };
     on("invite", () => { closeModal(); inviteSheet(g); });
-    on("rename", async () => { const n = prompt("Group name", g.name); if (n == null || !n.trim()) return; try { const j = await api("/api/social/groups/" + g.id, { method: "PATCH", body: { name: n.trim().slice(0, LIM.GNAME) } }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
+    on("rename", async () => { const n = await bPrompt("Group name", g.name, { title: "Rename group", okLabel: "Save" }); if (n == null || !n.trim()) return; try { const j = await api("/api/social/groups/" + g.id, { method: "PATCH", body: { name: n.trim().slice(0, LIM.GNAME) } }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
     on("plan", () => {
       const mine = new Set(g.my_done || []);
       const b2 = modal("The plan", '<ol class="bfr-plan">' + g.plan.map(p => '<li><button type="button" data-pday="' + p.day + '"' + (p.day === G.day ? ' class="on"' : "") + '><span>Day ' + p.day + "</span><b>" + esc(p.label) + "</b>" + (mine.has(p.day) ? I.check : "") + "</button></li>").join("") + "</ol>");
       b2.querySelectorAll("[data-pday]").forEach(x => x.onclick = () => { closeModal(); loadDay(+x.dataset.pday); });
       const cur = b2.querySelector(".on"); if (cur) setTimeout(() => cur.scrollIntoView({ block: "center" }), 30);
     });
-    on("leave", async () => { if (!confirm("Leave " + g.name + "?")) return; try { await api("/api/social/groups/" + g.id + "/leave", { method: "POST" }); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
-    on("del", async () => { if (!confirm("Delete " + g.name + " for everyone? Its discussion is deleted too.")) return; try { await api("/api/social/groups/" + g.id, { method: "DELETE" }); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("leave", async () => { if (!(await bConfirm("Leave " + g.name + "?", { title: "Leave group?", okLabel: "Leave", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/leave", { method: "POST" }); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id, { method: "DELETE" }); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
   }
 
   /* ---------- share my reading ---------- */

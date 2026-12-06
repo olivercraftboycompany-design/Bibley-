@@ -165,15 +165,26 @@
   });
 
   /* useNatural(): should read-aloud use Bibley Voice? The first time, ask before the ~92 MB download. */
+  /* 10.0.2: the first-time question is an in-app dialog now, so it can't block: needsAsk() says whether to ask,
+     askNatural() asks (Promise<boolean>) and saves the answer; useNatural() then answers straight away. */
+  function needsAsk() {
+    var p = prefs(); if (!supported || p.mode !== "natural") return false;
+    return !(st.state === "ready" || cached === true || p.asked);
+  }
+  function askNatural() {
+    if (!needsAsk()) return Promise.resolve(useNatural());
+    return window.bConfirm("It reads in a natural, human-sounding voice and runs on your phone.\n\nIt's a one-time download of about 92 MB. \"Use device voice\" keeps your phone's own voice (you can switch in Settings > Audio).", { title: "Use Bibley Voice?", okLabel: "Download Bibley Voice", cancelLabel: "Use device voice" }).then(function (ok) {
+      setPrefs(ok ? { asked: true } : { asked: true, mode: "device" });
+      return ok;
+    });
+  }
   function useNatural() {
     var p = prefs(); if (!supported || p.mode !== "natural") return false;
     if (st.state === "ready" || cached === true || p.asked) return true;
-    var ok = confirm("Use Bibley Voice? It reads in a natural, human-sounding voice and runs on your phone.\n\nIt's a one-time download of about 92 MB. Cancel uses your device's voice (you can switch in Settings > Audio).");
-    setPrefs(ok ? { asked: true } : { asked: true, mode: "device" });
-    return ok;
+    return false;   // not asked yet: callers ask first with askNatural()
   }
   isCached();
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, read: read, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural,
+    isCached: isCached, download: ensure, read: read, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
     bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice } };
 })();

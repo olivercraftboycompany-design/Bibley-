@@ -63,8 +63,8 @@
     name = String(name || "").trim().slice(0, 60); if (!name) return null;
     const p = { id: uid("p_"), name, created: Date.now() }; d.pages.push(p); return p;
   }
-  function promptNewPage(d) {
-    const name = prompt("Name the new page (e.g. Romans study, Youth group)", "");
+  async function promptNewPage(d) {
+    const name = await bPrompt("Name the new page (e.g. Romans study, Youth group)", "", { title: "New page", okLabel: "Create" });
     if (name == null) return null;
     const p = addPage(d, name); if (!p) { toast("Page needs a name"); return null; }
     return p;
@@ -109,9 +109,9 @@
     let lastSel = sel.value, addedId = existing ? existing.id : null;
     const markAdded = () => { btn.classList.add("added"); btn.innerHTML = `<span>Added ${CHECK}</span><small>View</small>`; btn.setAttribute("aria-label", "Added to notes. Open notes"); };
     if (existing) markAdded();
-    sel.addEventListener("change", () => {
+    sel.addEventListener("change", async () => {
       if (sel.value !== "__new") { lastSel = sel.value; return; }
-      const dd = load(); const p = promptNewPage(dd);
+      const dd = load(); const p = await promptNewPage(dd);
       if (!p) { sel.value = lastSel; return; }
       save(dd); sel.innerHTML = pageOptions(dd, p.id); lastSel = p.id; toast("Page \u201c" + p.name + "\u201d created");
     });
@@ -202,20 +202,20 @@
     q("next").forEach(b => b.onclick = () => go(1));
     wrap.querySelectorAll(".nb-dot").forEach(b => b.onclick = () => { const dd = load(); const k = +b.dataset.k; const cur = dd.pages.findIndex(p => p.id === dd.viewPage); if (k === cur) return; dd.viewPage = dd.pages[k].id; save(dd); flipDir = k > cur ? 1 : -1; openSheet("notes", "Notes", renderNotebook); });
     q("newnote").forEach(b => b.onclick = () => openNote({ id: null, kind: "free", pageId: page.id, title: "", thoughts: "", summary: "", created: Date.now() }));
-    q("newpage").forEach(b => b.onclick = () => { const dd = load(); const p = promptNewPage(dd); if (!p) return; dd.viewPage = p.id; dd.lastPage = p.id; save(dd); flipDir = 1; toast("Page \u201c" + p.name + "\u201d created"); openSheet("notes", "Notes", renderNotebook); });
+    q("newpage").forEach(b => b.onclick = async () => { const dd = load(); const p = await promptNewPage(dd); if (!p) return; dd.viewPage = p.id; dd.lastPage = p.id; save(dd); flipDir = 1; toast("Page \u201c" + p.name + "\u201d created"); openSheet("notes", "Notes", renderNotebook); });
     q("more").forEach(b => b.onclick = () => { const m = wrap.querySelector(".nb-menu"); m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); });
-    q("rename").forEach(b => b.onclick = () => {
-      const name = prompt("Rename this page", page.name); if (name == null) return;
+    q("rename").forEach(b => b.onclick = async () => {
+      const name = await bPrompt("Page name", page.name, { title: "Rename page", okLabel: "Save" }); if (name == null) return;
       const nm = name.trim().slice(0, 60); if (!nm) { toast("Page needs a name"); return; }
       const dd = load(); const p = pageOf(dd, page.id); if (!p) return; p.name = nm; save(dd); toast("Page renamed"); openSheet("notes", "Notes", renderNotebook);
     });
-    q("delpage").forEach(b => b.onclick = () => {
+    q("delpage").forEach(b => b.onclick = async () => {
       const dd = load();
       if (dd.pages.length <= 1) { toast("You need at least one page. Rename this one instead."); return; }
       const own = dd.notes.filter(n => n.pageId === page.id).length;
       const leg = items.filter(x => x.legacy).length;
       const msg = `Delete the page \u201c${page.name}\u201d` + (own ? ` and its ${own} note${own === 1 ? "" : "s"}` : "") + "? This can't be undone." + (leg ? `\n\n${leg} verse note${leg === 1 ? "" : "s"} from the reader will move to another page, not be deleted.` : "");
-      if (!confirm(msg)) return;
+      if (!(await bConfirm(msg, { title: "Delete page?", okLabel: "Delete", danger: true }))) return;
       const idx = dd.pages.findIndex(p => p.id === page.id);
       dd.pages.splice(idx, 1); dd.notes = dd.notes.filter(n => n.pageId !== page.id);
       Object.keys(dd.legacyPage).forEach(k => { if (dd.legacyPage[k] === page.id) delete dd.legacyPage[k]; });
@@ -274,9 +274,9 @@
       const tEl = box.querySelector(".nb-title"), sEl = box.querySelector(".nb-sum"), mEl = box.querySelector(".nb-mine"), mv = box.querySelector(".nb-move");
       if (!it.id) setTimeout(() => { try { (tEl || mEl).focus(); } catch {} }, 280);
       let lastMv = mv.value, discard = false;
-      mv.addEventListener("change", () => {
+      mv.addEventListener("change", async () => {
         if (mv.value !== "__new") { lastMv = mv.value; return; }
-        const dd = load(); const p = promptNewPage(dd); if (!p) { mv.value = lastMv; return; }
+        const dd = load(); const p = await promptNewPage(dd); if (!p) { mv.value = lastMv; return; }
         save(dd); mv.innerHTML = pageOptions(dd, p.id); lastMv = p.id;
       });
       const commit = (quiet) => {
@@ -308,8 +308,8 @@
       box.querySelector('[data-a="done"]').onclick = () => { FX.ui.onClose(null); const pid = commit(false); toast(pid !== pageId0 && it.id ? "Saved and moved to " + (pageOf(load(), pid) || {}).name : "Saved " + "\u2713"); backTo(pid); };
       box.querySelector('[data-a="back"]').onclick = () => { FX.ui.onClose(null); const pid = commit(true); backTo(pid); };
       const del = box.querySelector('[data-a="del"]');
-      if (del) del.onclick = () => {
-        if (!confirm(it.legacy ? "Delete this note? It's your verse note from the reader, so it will be removed there too." : "Delete this note? This can't be undone.")) return;
+      if (del) del.onclick = async () => {
+        if (!(await bConfirm(it.legacy ? "It's your verse note from the reader, so it will be removed there too." : "This can't be undone.", { title: "Delete this note?", okLabel: "Delete", danger: true }))) return;
         discard = true; FX.ui.onClose(null);
         if (it.legacy) { LEG.set(it.key, ""); const dd = load(); delete dd.legacyPage[it.key]; save(dd); }
         else { const dd = load(); dd.notes = dd.notes.filter(x => x.id !== it.id); save(dd); }

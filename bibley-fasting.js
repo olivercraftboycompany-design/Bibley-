@@ -54,7 +54,7 @@
         const fg = body.querySelector(".bt-ring .fg"); if (fg) fg.setAttribute("stroke-dashoffset", String(326.7 * (1 - (a.goal ? Math.min(1, ms / (a.goal * 3600e3)) : 0)))); };
       paint(); timer = setInterval(paint, 1000);
       body.querySelector('[data-a="end"]').onclick = () => { S.put(Object.assign(active() || a, { notes: ta.value, end: Date.now() })); T.toast("Fast ended \u00b7 " + hrs(Date.now() - a.start)); scr.rerender(); };
-      body.querySelector('[data-a="cancel"]').onclick = () => { if (!confirm("Cancel this fast? It won't be kept in your history.")) return; S.del(a.id); scr.rerender(); };
+      body.querySelector('[data-a="cancel"]').onclick = async () => { if (!(await bConfirm("It won't be kept in your history.", { title: "Cancel this fast?", okLabel: "Cancel fast", cancelLabel: "Keep fasting", danger: true }))) return; S.del(a.id); scr.rerender(); };
     } else {
       let goal = 16;
       body.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { goal = +b.dataset.g; body.querySelectorAll("[data-g]").forEach(x => x.classList.toggle("on", x === b)); });
@@ -71,7 +71,7 @@
       body.innerHTML = '<p class="bt-big" style="font-size:18px">' + hrs(f.end - f.start) + (f.goal ? " (goal " + f.goal + " h)" : "") + '</p><p class="bt-muted">' + esc(D.fmtDay(D.dayStr(new Date(f.start)), { wd: true, year: true })) + ", " + esc(D.fmtTime(f.start)) + " to " + esc(D.fmtTime(f.end)) + "</p>" +
         (f.focus ? "<p><b>Praying for:</b> " + esc(f.focus) + "</p>" : "") + (f.notes ? '<p style="white-space:pre-wrap;line-height:1.6">' + esc(f.notes) + "</p>" : "") +
         '<div class="bt-row"><button type="button" class="fx-btn" data-a="del">' + T.IC.trash + "Delete</button></div>";
-      body.querySelector('[data-a="del"]').onclick = () => { if (!confirm("Delete this fast from your history?")) return; S.del(f.id); FX.ui.closeSheet(); setTimeout(() => scr.rerender(), 300); };
+      body.querySelector('[data-a="del"]').onclick = async () => { if (!(await bConfirm("Delete this fast from your history?", { title: "Delete fast?", okLabel: "Delete", danger: true }))) return; S.del(f.id); FX.ui.closeSheet(); setTimeout(() => scr.rerender(), 300); };
     });
   }
   // goal reached: tell once (a notification when allowed)

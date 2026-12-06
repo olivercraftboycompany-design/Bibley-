@@ -134,8 +134,8 @@
     } });
   }
   function flash(id) { const g = document.querySelector('.bt-ftree g[data-id="' + id + '"]'); if (!g) return; g.classList.remove("hit"); void g.getBoundingClientRect(); g.classList.add("hit"); setTimeout(() => g.classList.remove("hit"), 1800); }
-  function find() {
-    const name = prompt("Find a person in the tree (for example Boaz, Josiah or Enoch):"); if (!name) return;
+  async function find() {
+    const name = await bPrompt("Type a name, for example Boaz, Josiah or Enoch.", "", { title: "Find a person", okLabel: "Find" }); if (!name) return;
     const n = findPerson(name); const scr = T.top();
     if (!n) { T.toast("\u201c" + name + "\u201d isn't in this tree"); return; }
     if (scr && scr.center) scr.center(n.id);
