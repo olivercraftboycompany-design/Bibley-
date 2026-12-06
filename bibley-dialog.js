@@ -91,9 +91,11 @@
           if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
           else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
         }
-        e.stopPropagation();
+        // keys typed in the dialog still reach it (Enter in the text field); the page behind never sees them (wrap listener below)
+        if (!wrap.contains(e.target)) e.stopPropagation();
       }
       document.addEventListener("keydown", onKey, true);
+      wrap.addEventListener("keydown", e => e.stopPropagation());
       // focusin trap (screen readers / taps moving focus behind the dialog)
       wrap.addEventListener("focusout", () => setTimeout(() => { if (!done && !box.contains(document.activeElement)) (input || box.querySelector('[data-b="ok"]')).focus(); }, 0));
 
