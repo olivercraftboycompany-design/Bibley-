@@ -2,7 +2,7 @@
    window.BibleyCloudAI answers Study Assistant questions through Bibley's server on Cloudflare (bibley-server.js,
    POST /api/ai/chat: Workers AI, kept lean: ~500 tokens in, up to 220 out, answers of about 160 words, recent history
    trimmed by the server) and returns 2-3 follow-up question chips written by a second small model. Each person gets
-   50 Cloud AI replies a day (counted on the server, resets 00:00 UTC). When their 50 are used, or the server's free
+   50 Cloud AI replies a day (10.2: 100 Bibley Cloud replies; counted on the server, resets 00:00 UTC). When they are used, or the server's free
    daily AI budget runs out, the Study Assistant answers with Bibley 3.0 on this device instead (index.html), and Cloud AI
    comes back after the reset. Any other server problem falls back to the existing Groq/Gemini proxy (bibley-ai.js).
    Only accounts on the new server use it (the count needs an account); everyone else keeps the existing Cloud AI.
@@ -10,7 +10,13 @@
    pool until it runs out, then Bibley 3.0 on this device.
    Admin dashboard: only for usernames in the server's ADMIN_USERS setting (the server checks; /api/auth/me says is_admin).
    Stored: "bibley_cloud_ai_pause_v1" {until, code} (device-only, not synced): Cloud AI is resting until the reset.
-   Public: window.BibleyCloudAI = { available(), ask(system, messages), quota(force), openUnlimited(), openAdmin(), isAdmin(), resetText(t) } */
+   10.2 (2026-12-06): Bibley Cloud. The Study Assistant picks "Bibley Cloud 3.0" (lighter, faster) or "Bibley Cloud 4.0"
+   (fuller answers) in the AI picker (bibley-local-ai.js). ask(.., {model:"bc3"|"bc4", context}) sends only the reading
+   context; the server writes the Bibley persona (the same voice as on-device Bibley 3.0 / 4.0). Everyone gets 100 Bibley
+   Cloud replies a day shared by both models (the server's AI_DAILY_LIMIT); the old Gemma "Cloud AI" is now only what 10.1
+   apps still get, so in 10.2 Bibley Cloud is the one cloud on Bibley's own server. Request unlimited and the admin
+   dashboard are unchanged (the dashboard now also shows replies per model).
+   Public: window.BibleyCloudAI = { available(), ask(system, messages, {model, context}), quota(force), openUnlimited(), openAdmin(), isAdmin(), resetText(t), MODELS, modelName(id), status() } */
 (() => {
   "use strict";
   if (window.BibleyCloudAI) return;
@@ -42,9 +48,15 @@
   async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api("/api/ai/quota"); qAt = Date.now(); return q; }
   function resetText(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return "midnight UTC"; } }
   // messages: [{role, content}], newest last (the question). Resolves {text, suggest, remaining, limit, unlimited}.
+  const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }];
+  const modelName = id => (MODELS.find(m => m.id === id) || MODELS[0]).name;
+  // where Bibley Cloud stands for this person: "ok" | "signedout" | "tab" (not moved yet) | "offline" | "paused"
+  function status() { const a = acc(); if (!a) return "signedout"; if (!S.onNew(a)) return "tab"; if (navigator.onLine === false) return "offline"; if (pause()) return "paused"; return "ok"; }
   async function ask(system, messages, opts) {
+    opts = opts || {};
+    const body = opts.model ? { model: opts.model, context: opts.context || "", messages: messages.slice(-9), chips: true } : { system, messages: messages.slice(-9), chips: true };
     try {
-      const r = await api("/api/ai/chat", { method: "POST", body: { system, messages: messages.slice(-9), chips: true }, signal: opts && opts.signal });
+      const r = await api("/api/ai/chat", { method: "POST", body, signal: opts.signal });
       q = Object.assign({}, q || {}, { used: r.used, limit: r.limit, remaining: r.remaining, unlimited: r.unlimited, reset_at: r.reset_at }); qAt = Date.now();
       return r;
     } catch (e) {
@@ -52,11 +64,11 @@
       throw e;
     }
   }
-  function note(r) { return r.unlimited ? "Bibley Cloud \u00b7 unlimited" : "Bibley Cloud \u00b7 " + r.remaining + " of " + r.limit + " left today"; }
+  function note(r) { const n = r.model && r.model !== "Bibley Cloud" ? r.model : "Bibley Cloud"; return r.unlimited ? n + " \u00b7 unlimited" : n + " \u00b7 " + r.remaining + " of " + r.limit + " left today"; }
   function capNote(e) {
     const t = resetText(e && e.data && e.data.reset_at || (pause() || {}).until);
-    if (e && e.code === "budget") return "Cloud AI has used today's free budget, so Bibley 3.0 on this device answered. Cloud AI is back at " + t + ".";
-    return "You've used today's " + ((e && e.data && e.data.limit) || 50) + " Cloud AI replies, so Bibley 3.0 on this device answered. Cloud AI is back at " + t + ".";
+    if (e && e.code === "budget") return "Bibley Cloud has used today's free budget, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
+    return "You've used today's " + ((e && e.data && e.data.limit) || 100) + " Bibley Cloud replies, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
   }
 
   /* ---------- a full-screen sheet (same look as Move my account, bibley-move.css) ---------- */
@@ -76,21 +88,21 @@
   /* ---------- Request unlimited ---------- */
   async function openUnlimited() {
     const a = acc();
-    if (!a || !S.onNew(a)) { await bAlert(a ? "Move your account to Bibley's new server first (Settings > Account & Cloud Sync > Move my account). Then you can ask for unlimited Cloud AI." : "Sign in first in Settings > Account & Cloud Sync.", { title: "Request unlimited" }); return; }
+    if (!a || !S.onNew(a)) { await bAlert(a ? "Move your account to Bibley's new server first (Settings > Account & Cloud Sync > Move my account). Then you can ask for unlimited Bibley Cloud." : "Sign in first in Settings > Account & Cloud Sync.", { title: "Request unlimited" }); return; }
     const sh = sheet("Request unlimited", "bcl-unl");
     const paint = (qq, err) => {
       const prevTa = sh.body.querySelector("textarea"), typed = prevTa ? prevTa.value : null;   // a repaint never loses what they typed
       const r = qq && qq.request, st = r && r.status;
       const used = qq ? (qq.unlimited ? "Unlimited" : qq.used + " of " + qq.limit + " used today") : "Checking\u2026";
       const pct = qq && !qq.unlimited ? Math.min(100, Math.round(qq.used / qq.limit * 100)) : qq && qq.unlimited ? 100 : 0;
-      let h = '<div class="bmv-hero"><span class="bmv-hic">' + I.spark + '</span><h2>Cloud AI</h2><p>Every account gets <b>' + (qq ? qq.limit : 50) + " Cloud AI replies a day</b>. After that, Bibley 3.0 answers on your device until the count resets" + (qq ? " at " + esc(resetText(qq.reset_at)) : "") + ".</p></div>" +
+      let h = '<div class="bmv-hero"><span class="bmv-hic">' + I.spark + '</span><h2>Bibley Cloud</h2><p>Every account gets <b>' + (qq ? qq.limit : 100) + " Bibley Cloud replies a day</b> (Bibley Cloud 3.0 and 4.0 together). After that, Bibley 3.0 answers on your device until the count resets" + (qq ? " at " + esc(resetText(qq.reset_at)) : "") + ".</p></div>" +
         '<div class="bmv-card bcl-q"><div class="bcl-qh"><b>Today</b><span>' + esc(used) + '</span></div><div class="bcl-bar"><i style="width:' + pct + '%"></i></div></div>';
-      if (st === "approved") h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + "</span><b>You have unlimited Cloud AI</b><p>You share Bibley's daily pool with everyone. If the pool runs out for the day, Bibley 3.0 on your device answers until it resets.</p></div>";
+      if (st === "approved") h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + "</span><b>You have unlimited Bibley Cloud</b><p>You share Bibley's daily pool with everyone. If the pool runs out for the day, Bibley 3.0 on your device answers until it resets.</p></div>";
       else if (st === "pending") h += '<div class="bmv-card bcl-pend"><b>Request sent</b><p>\u201c' + esc(r.reason) + "\u201d</p><p class=\"bmv-fine\"><span>You'll see the answer here. You can change your reason and send it again.</span></p></div>";
-      else if (st === "denied") h += '<div class="bmv-card bmv-err"><b>Not this time</b><p>Your last request wasn\'t approved. You can still use ' + (qq ? qq.limit : 50) + " replies a day, and send a new request below.</p></div>";
+      else if (st === "denied") h += '<div class="bmv-card bmv-err"><b>Not this time</b><p>Your last request wasn\'t approved. You can still use ' + (qq ? qq.limit : 100) + " replies a day, and send a new request below.</p></div>";
       if (st !== "approved") h += '<form class="bmv-form bcl-form"><label class="bmv-l">Why would unlimited help you?<textarea class="fx-input bcl-ta" name="reason" maxlength="500" rows="4" placeholder="e.g. I lead a weekly youth Bible study and prepare with Bibley">' + esc(st === "pending" ? r.reason : "") + '</textarea></label><div class="bcl-count"><span>0</span>/500</div>' +
         (err ? '<p class="bmv-ferr" role="alert">' + esc(err) + "</p>" : "") + '<button type="submit" class="fx-btn primary block">' + (st === "pending" ? "Update my request" : "Request unlimited") + "</button></form>" +
-        '<p class="bmv-fine"><span>Unlimited means your replies come from Bibley\'s shared daily pool instead of your own 50. When the pool is used up for the day, Bibley 3.0 on your device answers.</span></p>';
+        '<p class="bmv-fine"><span>Unlimited means your replies come from Bibley\'s shared daily pool instead of your own ' + (qq ? qq.limit : 100) + '. When the pool is used up for the day, Bibley 3.0 on your device answers.</span></p>';
       sh.body.innerHTML = h;
       const f = sh.body.querySelector(".bcl-form");
       if (f) {
@@ -133,7 +145,8 @@
         const tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
         let h = '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
           tile(s.writings, "Writings", s.comments + (s.comments === 1 ? " comment" : " comments")) + tile(ai.replies, "AI replies today", ai.people + " people") + "</div>";
-        h += '<div class="bmv-gl">Cloud AI budget today</div><div class="bmv-card bcl-q"><div class="bcl-qh"><b>' + ai.neurons + " of " + ai.budget + " neurons</b><span>" + (ai.exhausted ? "Used up" : pct + "%") + '</span></div><div class="bcl-bar' + (pct > 85 ? " hot" : "") + '"><i style="width:' + pct + '%"></i></div><p class="bmv-fine"><span>' + ai.limit_per_person + " replies per person per day \u00b7 resets 00:00 UTC (" + esc(resetText(Date.parse(s.day + "T00:00:00Z") + 864e5)) + " here)</span></p></div>";
+        if (s.ai_models_today && s.ai_models_today.length) h += '<div class="bmv-gl">Replies by model today</div><div class="bmv-card bcl-models">' + s.ai_models_today.map(m => '<div class="bcl-qh"><b>' + esc(m.name) + "</b><span>" + m.replies + (m.replies === 1 ? " reply" : " replies") + " \u00b7 " + m.neurons + " neurons</span></div>").join("") + "</div>";
+        h += '<div class="bmv-gl">Bibley Cloud budget today</div><div class="bmv-card bcl-q"><div class="bcl-qh"><b>' + ai.neurons + " of " + ai.budget + " neurons</b><span>" + (ai.exhausted ? "Used up" : pct + "%") + '</span></div><div class="bcl-bar' + (pct > 85 ? " hot" : "") + '"><i style="width:' + pct + '%"></i></div><p class="bmv-fine"><span>' + ai.limit_per_person + " replies per person per day \u00b7 resets 00:00 UTC (" + esc(resetText(Date.parse(s.day + "T00:00:00Z") + 864e5)) + " here)</span></p></div>";
         h += '<div class="bmv-gl">Sign-ups per day</div><div class="bmv-card">' + bars(s.signups_per_day, 14) + "</div>";
         h += '<div class="bmv-gl">Daily actives</div><div class="bmv-card">' + bars(s.daily_actives, 14) + "</div>";
         h += '<div class="bmv-gl">Unlimited requests \u00b7 ' + rq.items.length + " waiting</div>";
@@ -142,9 +155,9 @@
         sh.body.innerHTML = h;
         sh.body.querySelectorAll(".bcl-req [data-d]").forEach(b => b.onclick = async () => {
           const card = b.closest(".bcl-req"), d = b.dataset.d, name = card.querySelector("small").textContent.split(" ")[0];
-          if (d === "deny" && !(await bConfirm("Deny unlimited Cloud AI for " + name + "? They keep their 50 replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;
+          if (d === "deny" && !(await bConfirm("Deny unlimited Bibley Cloud for " + name + "? They keep their " + (s.ai_today.limit_per_person || 100) + " replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;
           card.querySelectorAll("button").forEach(x => x.disabled = true);
-          try { await api("/api/admin/requests/" + encodeURIComponent(card.dataset.u), { method: "POST", body: { decision: d } }); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Cloud AI" : "Denied"); load(); }
+          try { await api("/api/admin/requests/" + encodeURIComponent(card.dataset.u), { method: "POST", body: { decision: d } }); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Bibley Cloud" : "Denied"); load(); }
           catch (e) { toast("Couldn't save: " + String(e.message || e).slice(0, 80)); card.querySelectorAll("button").forEach(x => x.disabled = false); }
         });
       } catch (e) { sh.body.innerHTML = '<div class="bmv-card bmv-err"><b>Couldn\'t load the dashboard</b><p>' + esc(e.offline ? "You're offline." : e.message) + "</p></div>"; }
@@ -156,5 +169,5 @@
   // the AI panel's engine pill says "Bibley Cloud" while it answers (bibley-local-ai.js)
   const pillSoon = () => setTimeout(() => { try { window.BibleyLocalAI && window.BibleyLocalAI.refreshPill && window.BibleyLocalAI.refreshPill(); } catch {} }, 0);
   window.addEventListener("bibley-sync-status", pillSoon); pillSoon();
-  window.BibleyCloudAI = { available, ask, quota, note, capNote, openUnlimited, openAdmin, isAdmin, resetText, paused: pause };
+  window.BibleyCloudAI = { available, ask, quota, note, capNote, openUnlimited, openAdmin, isAdmin, resetText, paused: pause, MODELS, modelName, status };
 })();

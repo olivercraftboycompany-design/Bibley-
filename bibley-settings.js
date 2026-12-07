@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.1";
+  const APP_VER = "1.9", WEB_VER = "10.2";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -381,7 +381,7 @@
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
     ["Move my account", "move my account new server moving migrate migration transfer tab cloudflare deadline december 20 backup download restore", "account", "acctmove"],
-    ["Request unlimited Cloud AI", "request unlimited cloud ai limit 50 replies per day quota daily ai budget", "account", "acctai"],
+    ["Request unlimited Bibley Cloud", "request unlimited bibley cloud ai limit 100 replies per day quota daily ai budget", "account", "acctai"],
     ["Sync now", "sync now cloud backup database refresh", "account", "acct"], ["Auto-sync", "auto sync automatic cloud", "account", "acct"],
     ["Change password", "change password account login", "account", "acct"], ["Sign out", "sign out log out logout account", "account", "acct"], ["Delete account", "delete account remove cloud data database privacy", "account", "acct"],
     ["Theme", "dark light sepia black system colour color", "appearance", "theme"], ["Accent colour", "accent color gold sage blue rose lavender", "appearance", "accent"],
@@ -425,9 +425,14 @@
     ["Friends & groups", "friends friend requests feed activity encourage encouragement reading groups group plan discussion social community turn off hide", "explore", "bxfriends"],
     ["Share my reading with friends", "share my reading friends activity privacy feed read chapters", "explore", "bxshare"],
     ["Smart verse search", "smart verse search bibley search find verses by meaning semantic search describe a verse download offline", "aiengine", "vsearch"],
-    ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"]
+    ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"],
+    ["Welcome screen", "welcome screen hello greeting start opening splash intro turn off show every time", "welcome", "wlon"], ["Welcome greeting", "welcome greeting hello text word custom", "welcome", "wltext"],
+    ["Welcome colours", "welcome colours colors gradient sunrise ocean forest royal purple rose midnight navy gold", "welcome", "wlgrad"], ["Welcome length", "welcome how long short normal long duration", "welcome", "wldur"],
+    ["Welcome music", "welcome music sound chime mute audio", "welcome", "wlsound"], ["Quick tour", "quick tour guide tutorial intro walkthrough help new user", "welcome", "wltour"],
+    ["Bibley Cloud", "bibley cloud 3.0 4.0 server ai model 100 replies per day limit online", "aiengine", "aiswitch"], ["Bibley API", "bibley api pro flash plus cloud model online", "aiengine", "aiswitch"],
+    ["Offline AI", "offline ai on device bibley 3.0 4.0 no internet", "aiengine", "aiagents"]
   ];
-  const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends" };
+  const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background" };
 
   /* ---------- pages ---------- */
   const modeName = () => { const s = S(); const m = MODES.find(x => x.id === s.mode); return m ? m.name + " mode is on" : "Focus, Night, Simple, Study and more"; };
@@ -443,7 +448,8 @@
       group("Look & feel", row({ ic: IC.palette, t: "Appearance", s: th + " \u00b7 " + p.size + "px \u00b7 " + ((FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1]), go: "appearance" }) +
         row({ ic: IC.book, t: "Reading", s: "Verse numbers, layout, sections, Bible version", go: "reading" }) +
         row({ ic: IC.modes, t: "Modes", s: modeName(), go: "modes" }) +
-        row({ ic: IC.layout, t: "Home & navigation", s: "Bottom bar, Today cards", go: "layout" })) +
+        row({ ic: IC.layout, t: "Home & navigation", s: "Bottom bar, Today cards", go: "layout" }) +
+        row({ ic: IC.star, t: "Welcome screen", s: welcomeSub(), go: "welcome" })) +
       group("Device", (window.BibleyFocusUI ? (() => { const f = window.BibleyFocusUI.get(); return swRow("focus", "Focus mode", "", f.on, "focus", window.BibleyFocusUI.icon) + (f.needsAccess ? '<div class="bs-bf-ask"><span>' + esc(window.BibleyFocusUI.ask) + '</span><button type="button" class="fx-btn small primary" data-act="focusallow">Allow</button></div>' : ""); })() : "") + (NAT ? row({ ic: IC.grid, t: "Widgets", s: "Add widgets to your home screen", go: "widgets" }) : "") +
         row({ ic: IC.phone, t: "Notifications & device", s: "Quiet hours, pause, Time with God", go: "device" })) +
       group("Study", row({ ic: IC.notes, t: "Study & notes", s: "Notebook, AI depth, plans, memory verses", go: "study" }) +
@@ -460,7 +466,7 @@
     inp.oninput = () => {
       const q = inp.value.trim().toLowerCase();
       if (!q) { res.hidden = true; grp.hidden = false; return; }
-      const idx = INDEX.filter(r => NAT || r[2] !== "widgets").concat(fl.unlocked ? [["Tester", "tester labs experimental flags playground debug", "tester", ""]] : []);
+      const idx = INDEX.filter(r => NAT || r[2] !== "widgets").concat(fl.unlocked ? [["Tester", "tester labs experimental flags playground debug", "tester", ""], ["App background", "app background wallpaper photo picture image backdrop tester", "appbg", ""]] : []);
       const hits = idx.filter(([t, k]) => (t + " " + k).toLowerCase().includes(q));
       const tw = q.split(/\s+/), th = TIPS.filter(t => tw.every(w => (t[1] + " " + t[2] + " " + t[3]).toLowerCase().includes(w))).slice(0, 6);
       const all = hits.concat(th.map(t => [t[1], "", "tips", "", t]));
@@ -757,14 +763,14 @@
     let h = "";
     if (onTab && MV) h += group("Moving to the new server", row({ ic: IC.sync, t: "Move my account", s: "Before " + (window.BibleyServer ? window.BibleyServer.deadlineText() : "December 20") + " \u00b7 takes about a minute, nothing is lost", act: "move", anchor: "acctmove", right: '<span class="bs-tag on">' + esc(moveDays()) + "</span>" + IC.chev }));
     if (MV) h += group("Backup", row({ ic: IC.data, t: "Download my backup", s: "A file with your synced data and Writings", act: "bkdown" }) + row({ ic: IC.refresh, t: "Restore from a backup", s: "Put a backup file into your account on the new server", act: "bkup" }));
-    if (s.signedIn && !onTab && CA) h += group("Cloud AI", row({ ic: IC.chip, t: "Request unlimited", s: "50 Cloud AI replies a day \u00b7 checking\u2026", act: "unl", anchor: "acctai" }) + '<div class="bs-acadm" hidden>' + row({ ic: IC.shield, t: "Admin dashboard", s: "Users, sign-ups, activity, AI use, requests", act: "adm" }) + "</div>");
+    if (s.signedIn && !onTab && CA) h += group("Bibley Cloud", row({ ic: IC.chip, t: "Request unlimited", s: "100 Bibley Cloud replies a day \u00b7 checking\u2026", act: "unl", anchor: "acctai" }) + '<div class="bs-acadm" hidden>' + row({ ic: IC.shield, t: "Admin dashboard", s: "Users, sign-ups, activity, AI use, requests", act: "adm" }) + "</div>");
     return h;
   }
   function acctExtrasWire(el) {
     const CA = window.BibleyCloudAI;
     if (CA) {
       const r = el.querySelector('[data-act="unl"] small');
-      if (r) CA.quota(true).then(q => { if (r.isConnected) r.textContent = q.unlimited ? "You have unlimited Cloud AI" : q.remaining + " of " + q.limit + " Cloud AI replies left today" + (q.request && q.request.status === "pending" ? " \u00b7 request sent" : ""); }).catch(() => { if (r.isConnected) r.textContent = "50 Cloud AI replies a day"; });
+      if (r) CA.quota(true).then(q => { if (r.isConnected) r.textContent = q.unlimited ? "You have unlimited Bibley Cloud" : q.remaining + " of " + q.limit + " Bibley Cloud replies left today" + (q.request && q.request.status === "pending" ? " \u00b7 request sent" : ""); }).catch(() => { if (r.isConnected) r.textContent = "100 Bibley Cloud replies a day"; });
       CA.isAdmin().then(v => { const a = el.querySelector(".bs-acadm"); if (a && v) a.hidden = false; });
     }
     el.querySelectorAll('[data-act="move"],[data-act="bkdown"],[data-act="bkup"],[data-act="unl"],[data-act="adm"]').forEach(b => b.addEventListener("click", e => {
@@ -860,12 +866,22 @@
         (on ? "" : '<button type="button" class="fx-btn small primary" data-act="use-' + m.id + '">Use this model</button>') +
         '<button type="button" class="fx-btn small' + (on ? " primary" : "") + '" data-act="dl-' + m.id + '">Download &amp; Load</button><button type="button" class="fx-btn small" data-act="test-' + m.id + '">Test</button><button type="button" class="fx-btn small" data-act="clear-' + m.id + '">Clear</button></div></div>'; };
         // v9.2: pick Cloud AI (Groq, online) or Bibley Agents (on this device)
-    el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud AI"], ["local", "Bibley Agents"]]) + (local ? "" : '<div class="bs-gl" style="margin:10px 4px 4px">Main cloud model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Groq"], ["gemini", "Gemini"], ["qwen", "Qwen"]])) + '<p class="bs-note" style="margin:8px 4px 4px">' + (local ? "Runs on this phone and works offline." : (c.cloud === "gemini" ? "Gemini 3 Flash is main and Groq (GPT-OSS 120B) is the backup." : c.cloud === "qwen" ? "Qwen 3.8 27B (on Groq) is main; GPT-OSS 120B, then Gemini, back it up." : "Groq (GPT-OSS 120B) is main and Gemini 3 Flash is the backup.") + " Every AI feature uses it, Study Assistant and voice calls included. If both are unreachable, Bibley Agents answer.") + "</p>", "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="bs-card" data-anchor="aimode" style="padding:12px 14px;margin:6px 0 4px"><b>Lite mode is on</b><p class="bs-note" style="margin:4px 0 10px">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
-      (local ? '<div class="bs-gl ai-agents-h" data-anchor="aiagents">Bibley Agents</div><p class="bs-note ai-agents-sub">On-device AI that runs on this phone and works offline once downloaded.</p><div class="ai-models" data-anchor="aidl">' + MS.map(card).join("") + "</div>" +
+    // 10.2: three kinds of AI, Bibley names only: Offline (Bibley 4.0 / 3.0 on this phone), Bibley Cloud (3.0 / 4.0 on Bibley's own
+    // server, 100 replies a day) and Bibley API (Bibley Pro / Flash / Plus). Offline is used by itself when there's no connection.
+    const tier = L.cloudTier ? L.cloudTier(c) : "api", pickTier = c.tier === "auto" ? tier : c.tier, bst = L.bcStatus ? L.bcStatus() : "signedout";
+    const bcNote = bst === "tab" ? '<div class="bs-banner bs-movebn" style="margin:8px 0 2px">' + IC.sync + '<span>Move your account to Bibley\'s new server to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-act="movenow">Move</button></div>'
+      : bst === "signedout" ? '<div class="bs-banner" style="margin:8px 0 2px">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
+    const cloudHtml = local ? "" : '<div class="bs-gl" style="margin:10px 4px 4px">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
+      (pickTier === "bcloud" ? '<div class="bs-gl" style="margin:10px 4px 4px">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"]]) + bcNote +
+          '<p class="bs-note" style="margin:8px 4px 4px">' + (c.bc === "bc3" ? "Bibley Cloud 3.0: quick, lighter answers." : "Bibley Cloud 4.0: fuller answers with verses.") + " Runs on Bibley's own server. Everyone gets 100 Bibley Cloud replies a day (3.0 and 4.0 together); after that, or when you're offline, Bibley 3.0 on this device answers. Other AI features (writing helper, verse finder, calls) use Bibley API.</p>"
+        : '<div class="bs-gl" style="margin:10px 4px 4px">Bibley API model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Bibley Pro"], ["gemini", "Bibley Flash"], ["qwen", "Bibley Plus"]]) +
+          '<p class="bs-note" style="margin:8px 4px 4px">' + esc(L.cloudName(c.cloud)) + " is main and " + esc(L.backupName(c.cloud)) + " backs it up. Every AI feature uses it, Study Assistant and voice calls included. If Bibley API can't be reached, or you're offline, Bibley 3.0 on this device answers.</p>");
+    el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud"], ["local", "Offline"]]) + cloudHtml + (local ? '<p class="bs-note" style="margin:8px 4px 4px">Runs on this phone and works offline. When you pick a cloud, Bibley still answers here by itself whenever you\'re offline.</p>' : ""), "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="bs-card" data-anchor="aimode" style="padding:12px 14px;margin:6px 0 4px"><b>Lite mode is on</b><p class="bs-note" style="margin:4px 0 10px">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
+      (local ? '<div class="bs-gl ai-agents-h" data-anchor="aiagents">Offline \u00b7 Bibley Agents</div><p class="bs-note ai-agents-sub">On-device AI that runs on this phone and works offline once downloaded.</p><div class="ai-models" data-anchor="aidl">' + MS.map(card).join("") + "</div>" +
         group("Device backend", be("auto", "Auto (fast CPU engine, else WebGPU)", "Recommended") + be("webgpu", "WebGPU", "Uses the graphics chip, on devices with WebGPU") + be("cpu", "CPU (WASM)", "Uses several cores when the browser allows it"), "aibackend") +
         '<p class="bs-note ai-caps">Detected: checking this device\u2026</p>'
       : 
-        group("Bibley Agents", MS.map((m, i) => row({ ic: IC.chip, t: "Model " + (i + 1) + ": " + m.name, s: m.about + " \u00b7 " + m.params + " \u00b7 " + m.size, act: "use-" + m.id })).join(""), "aiagents"));
+        group("Offline \u00b7 used when you're offline", MS.map((m, i) => row({ ic: IC.chip, t: m.name, s: m.about + " \u00b7 " + m.params + " \u00b7 " + m.size, act: "use-" + m.id })).join(""), "aiagents"));
     // 9.0: Smart verse search (Bibley Search, bibley-vsearch.js). Off by default; nothing downloads until it is turned on.
     const VS = window.BibleySmartSearch;
     if (VS) el.insertAdjacentHTML("beforeend", group("Bibley Search", swRow("vsOn", "Smart verse search", "Find verses by what they mean, like \u201cverse about not worrying\u201d or \u201cDavid kills the giant\u201d. A one-time download of about " + VS.sizeMB + " MB, then it works offline", VS.isOn(), "vsearch", IC.search) +
@@ -905,9 +921,14 @@
     const v3s = el.querySelector(".ai-v3s"); if (v3s && window.BibleyV3) window.BibleyV3.cachedCount().then(n => { if (el.isConnected) v3s.textContent = "Word brain: " + (n >= window.BibleyV3.files.length ? "\u2713 saved for offline" : n ? n + " of " + window.BibleyV3.files.length + " files saved" : "loads as you ask (about " + window.BibleyV3.sizeMB + " MB in all)"); });
     const nm = id => (L.modelInfo(id) || {}).name || "the model";
     wire(el, {
-      seg: (k, v) => { if (k === "cloud") { L.setConfig({ mode: "cloud", cloud: v }); toast(L.cloudName(v) + " is main, " + L.backupName(v) + " is the backup"); rerender(); return; } if (k === "mode") { L.setConfig({ mode: v }); toast(v === "local" ? L.label() + " is on" : "Cloud AI is on"); rerender(); } },
+      seg: (k, v) => {
+        if (k === "cloud") { L.setConfig({ mode: "cloud", tier: "api", cloud: v }); toast(L.cloudName(v) + " is main, " + L.backupName(v) + " backs it up"); rerender(); return; }
+        if (k === "tier") { L.setConfig({ mode: "cloud", tier: v }); toast(v === "bcloud" ? (L.bcStatus() === "ok" || L.bcStatus() === "paused" ? L.bcName(L.getConfig().bc) + " is on" : "Bibley Cloud needs an account on Bibley's new server") : L.cloudName() + " is on"); rerender(); return; }
+        if (k === "bc") { L.setConfig({ mode: "cloud", tier: "bcloud", bc: v }); toast(L.bcName(v) + " is on"); rerender(); return; }
+        if (k === "mode") { L.setConfig({ mode: v }); toast(v === "local" ? L.label() + " is on" : L.label() + " is on"); rerender(); } },
       sw: (k, on) => { if (k === "vsOn" && window.BibleySmartSearch) { window.BibleySmartSearch.setOn(on).then(ok => { if (on && ok) toast("Bibley Search is ready: verse search now finds verses by meaning"); }); toast(on ? "Smart verse search is on. Downloading about " + window.BibleySmartSearch.sizeMB + " MB\u2026" : "Smart verse search is off. Its download was removed from this device"); } },
       act: async a => {
+        if (a === "movenow" && window.BibleyMove) { window.BibleyMove.open(); return; }
         if (a === "vsretry" && window.BibleySmartSearch) { window.BibleySmartSearch.start().then(() => toast("Bibley Search is ready"), () => {}); return; }
         if (a.indexOf("be-") === 0) { L.setConfig({ backend: a.slice(3) }); rerender(); return; }
         if (a === "v3full" && window.BibleyV3) { window.BibleyV3.setPrefs({ lite: false }); L.setConfig({}); toast("Full model on. It downloads once, the first time a question needs it."); rerender(); return; }
@@ -1110,12 +1131,13 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 10.1: Bibley's own server \u00b7 Move my account before December 20", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.2: your welcome screen, a quick tour and Bibley Cloud", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
+      '<p class="bs-note bs-credits" data-anchor="creditscloud"><b>Bibley Cloud and Bibley API are built on these models:</b> Bibley Cloud 4.0 is built on Llama 3.2 3B Instruct by Meta (Llama 3.2 Community License; Built with Llama) and Bibley Cloud 3.0 on Granite 4.0 H Micro by IBM (Apache License 2.0), both running on Cloudflare Workers AI; their follow-up questions are written by Granite 4.0 H Micro. Bibley API: Bibley Pro is GPT-OSS 120B by OpenAI (Apache License 2.0) on Groq, Bibley Flash is Gemini 3 Flash by Google, and Bibley Plus is Qwen 3.8 27B by Alibaba Qwen on Groq. Phones on Bibley 10.1 still get Gemma 4 26B by Google (Apache License 2.0) until they update. The welcome music is made in the app by Bibley (CC0).</p>' +
       '<p class="bs-note">Bible people data: Theographic (viz.bible), CC BY-SA 4.0</p>' +
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {
@@ -1123,9 +1145,74 @@
       if (a === "ver") {
         const now = Date.now(); if (now - tapT > 2500) taps = 0; tapT = now; taps++;
         if (flagsState().unlocked) { if (taps === 1) toast("Tester menu is already on"); return; }
-        if (taps >= 7) { const f = flagsState(); f.unlocked = true; save(K_FLAGS, f); toast("Tester menu unlocked"); logp("info", "tester unlocked"); taps = 0; rerender(); }
+        if (taps >= 7) { const f = flagsState(); f.unlocked = true; save(K_FLAGS, f); toast("Tester menu unlocked"); logp("info", "tester unlocked"); taps = 0; if (window.BibleyAppBg) window.BibleyAppBg.apply(); rerender(); }
         else if (taps >= 3) toast((7 - taps) + (7 - taps === 1 ? " more tap" : " more taps") + " to unlock the Tester menu", 1200);
       }
+    } });
+  } };
+
+
+  /* ---------- 10.2: Welcome screen (bibley-welcome.js) and the quick tour (bibley-tour.js) ---------- */
+  function welcomeSub() { const W = window.BibleyWelcome; if (!W) return "Shows when you open Bibley"; const p = W.prefs(), g = W.GRADS.find(x => x.id === p.grad) || W.GRADS[0]; return p.on ? "On \u00b7 " + g.name + " \u00b7 \u201c" + p.text + "\u201d" : "Off"; }
+  PAGES.welcome = { title: "Welcome screen", render(el) {
+    const W = window.BibleyWelcome;
+    if (!W) { el.innerHTML = '<p class="bs-note">The welcome screen is still loading.</p>'; return; }
+    const p = W.prefs();
+    el.innerHTML = '<div class="bs-wlpv" data-anchor="wlpreview">' + W.previewHtml(p) + "</div>" +
+      group("", swRow("wlOn", "Welcome screen", p.on ? "Shows each time you open Bibley" : "Off: Bibley opens straight to your reading", p.on, "wlon", IC.star)) +
+      field("Greeting", '<div class="bwl-txt"><input class="fx-input" data-wl="text" maxlength="24" value="' + esc(p.text) + '" placeholder="hello" aria-label="Greeting"><button type="button" class="fx-btn small" data-act="wltextreset">hello</button></div><p class="bs-note" style="margin:6px 2px 0">\u201chello\u201d is written by hand in gold. Any other word (up to 24 letters) is written in, in the same gold.</p>', "wltext") +
+      field("Colours", '<div class="bwl-grads">' + W.GRADS.map(g => '<button type="button" class="bwl-gb' + (g.id === p.grad ? " on" : "") + '" data-grad="' + g.id + '" aria-pressed="' + (g.id === p.grad) + '"><i style="background:radial-gradient(120% 120% at 70% 100%,' + g.g[1].slice(0, 7) + " 0%," + g.b[0] + " 40%," + g.b[2] + ' 100%)"></i><span>' + esc(g.name) + "</span></button>").join("") + "</div>", "wlgrad") +
+      field("How long", seg("wldur", p.dur, Object.keys(W.DURS).map(k => [k, W.DURS[k].name])), "wldur") +
+      group("", swRow("wlSound", "Music", "A soft tune made on your phone. It starts as soon as your browser allows: right away in the installed app on many phones, otherwise with your first tap", !W.muted(), "wlsound", IC.audio)) +
+      '<button type="button" class="fx-btn primary block" data-act="wlplay">' + IC.star + "Preview welcome</button>" +
+      (window.BibleyTour ? '<button type="button" class="fx-btn block" data-act="wltour" data-anchor="wltour">' + IC.bulb + "Take the quick tour</button>" : "") +
+      '<button type="button" class="fx-btn block bs-quiet" data-act="wlreset">' + IC.refresh + "Reset welcome screen</button>";
+    const pv = el.querySelector(".bs-wlpv");
+    const repaint = () => { pv.innerHTML = W.previewHtml(W.prefs()); const n = pv.firstChild; if (n) { n.classList.add("replay"); } };
+    const inp = el.querySelector('[data-wl="text"]'); let tT = 0;
+    inp.oninput = () => { clearTimeout(tT); tT = setTimeout(() => { W.setPrefs({ text: inp.value }); repaint(); }, 250); };
+    inp.onchange = () => { W.setPrefs({ text: inp.value }); inp.value = W.prefs().text; repaint(); };
+    el.querySelectorAll("[data-grad]").forEach(b => b.onclick = () => { W.setPrefs({ grad: b.dataset.grad }); el.querySelectorAll("[data-grad]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); repaint(); });
+    wire(el, {
+      sw: (k, on) => { if (k === "wlOn") { W.setPrefs({ on }); toast(on ? "The welcome screen shows each time you open Bibley" : "Welcome screen off"); rerender(); } if (k === "wlSound") { W.mute(!on); toast(on ? "Welcome music on" : "Welcome music off"); } },
+      seg: (k, v) => { if (k === "wldur") { W.setPrefs({ dur: v }); repaint(); } },
+      act: async a => {
+        if (a === "wltextreset") { W.setPrefs({ text: "hello" }); inp.value = "hello"; repaint(); }
+        if (a === "wlplay") { W.prime(); W.show({ force: true, preview: true }); }
+        if (a === "wltour" && window.BibleyTour) close(() => window.BibleyTour.start(), 150);
+        if (a === "wlreset") { if (!(await bConfirm("Put the welcome screen back to Navy & gold, \u201chello\u201d and Normal, and turn it on?", { title: "Reset welcome screen?", okLabel: "Reset" }))) return; W.setPrefs({ on: true, text: "hello", grad: "navy", dur: "normal" }); W.mute(false); rerender(); toast("Welcome screen reset"); }
+      }
+    });
+  } };
+
+  /* ---------- 10.2 Tester: App background (bibley-appbg.js) ---------- */
+  function appbgSub() { const A = window.BibleyAppBg; if (!A) return ""; const v = A.get(); return v.id === "none" ? "Off \u00b7 gradients, colours or your own photo" : (A.PRESETS.find(p => p.id === v.id) || {}).name + " \u00b7 " + Math.round(v.dim * 100) + "% overlay"; }
+  PAGES.appbg = { title: "App background", render(el) {
+    const A = window.BibleyAppBg;
+    if (!A || !flagsState().unlocked) { el.innerHTML = '<p class="bs-note">App backgrounds are a Tester experiment. Turn on the Tester menu first (About > tap the version 7 times).</p>'; return; }
+    const v = A.get();
+    el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> A background behind the whole app. A see-through layer in your theme's colour keeps text readable. Your photo stays on this phone and is never uploaded.</span></div>" +
+      field("Background", '<div class="bwl-grads bs-bgs">' + A.PRESETS.map(p => '<button type="button" class="bwl-gb' + (p.id === v.id ? " on" : "") + '" data-bg="' + p.id + '" aria-pressed="' + (p.id === v.id) + '"><i class="bs-bgth" data-th="' + p.id + '" style="' + (p.css ? "background:" + p.css.replace(/"/g, "'") : p.id === "none" ? "background:repeating-linear-gradient(45deg,#ffffff10 0 6px,transparent 6px 12px)" : "background:#ffffff10") + '"></i><span>' + esc(p.name) + "</span></button>").join("") + "</div>", "bgpick") +
+      '<input type="file" accept="image/*" hidden data-bgfile>' +
+      '<button type="button" class="fx-btn block" data-act="bgphoto">' + IC.palette + "Choose a photo from this device</button>" +
+      '<button type="button" class="fx-btn block bs-quiet" data-act="bgrm" hidden>' + IC.trash + "Remove my photo</button>" +
+      field("Overlay", '<input class="fx-range bs-range" data-bgdim type="range" min="40" max="92" step="2" value="' + Math.round(v.dim * 100) + '" aria-label="Overlay strength">', "bgdim", '<span class="v-bgdim">' + Math.round(v.dim * 100) + "%</span>") +
+      '<p class="bs-note bs-bgst" aria-live="polite"></p>';
+    const file = el.querySelector("[data-bgfile]"), stEl = el.querySelector(".bs-bgst"), rm = el.querySelector('[data-act="bgrm"]');
+    const custTh = () => A.hasPhoto().then(h => { if (!el.isConnected) return; rm.hidden = !h; const th = el.querySelector('[data-th="custom"]'); if (th) { if (h && A.get().id === "custom" && A.photoUrl()) th.style.background = 'center/cover url("' + A.photoUrl() + '")'; } stEl.textContent = h ? "Your photo is saved on this phone." : ""; });
+    custTh();
+    el.querySelectorAll("[data-bg]").forEach(b => b.onclick = async () => {
+      const id = b.dataset.bg;
+      if (id === "custom" && !(await A.hasPhoto())) { file.click(); return; }
+      A.set({ id }); await A.apply(); el.querySelectorAll("[data-bg]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); custTh();
+    });
+    file.onchange = async () => { const f = file.files && file.files[0]; if (!f) return; stEl.textContent = "Shrinking your photo\u2026";
+      try { const i = await A.setPhoto(f); await A.apply(); toast("Background set"); rerender(); setTimeout(() => { const s2 = root && root.querySelector(".bs-bgst"); if (s2) s2.textContent = "Your photo is saved on this phone (" + i.w + "\u00d7" + i.h + ", " + Math.round(i.bytes / 1024) + " KB)."; }, 60); }
+      catch (e) { stEl.textContent = ""; await bAlert(String(e && e.message || e), { title: "Couldn't use that picture" }); } };
+    const r = el.querySelector("[data-bgdim]"); r.oninput = () => { el.querySelector(".v-bgdim").textContent = r.value + "%"; A.set({ dim: +r.value / 100 }); };
+    wire(el, { act: async a => {
+      if (a === "bgphoto") file.click();
+      if (a === "bgrm") { if (!(await bConfirm("Remove your photo from this phone? The background goes back to none.", { title: "Remove photo?", okLabel: "Remove", danger: true }))) return; await A.removePhoto(); toast("Photo removed"); rerender(); }
     } });
   } };
 
@@ -1133,6 +1220,7 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> These are test versions of new designs and tools. Each switch can be turned back off, and none of them touch your notes or highlights.</span></div>" +
       group("Test UI updates", FLAGS.map(f => swRow("flag:" + f[0], f[1], f[2], !!fl.flags[f[0]])).join("")) +
+      (window.BibleyAppBg ? group("Backgrounds", row({ ic: IC.palette, t: "App background", s: appbgSub(), go: "appbg", right: '<span class="bs-tag">10.2</span>' + IC.chev })) : "") +
       group("Tools", row({ ic: IC.palette, t: "UI playground", s: "Every component in the current theme", go: "playground" }) +
         row({ ic: IC.star, t: "Show What's new again", act: "wn" }) +
         row({ ic: IC.data, t: "Storage keys", s: "Read-only list with sizes", go: "keys" }) +
@@ -1146,8 +1234,8 @@
         if (a === "wn") { close(() => { if (window.BibleyStudio) window.BibleyStudio.whatsNew(); }, 150); }
         if (a === "log") exportLog();
         if (a === "cache") clearCache();
-        if (a === "resetflags") { const f = flagsState(); f.flags = {}; save(K_FLAGS, f); applyAll(); rerender(); toast("All tester flags reset"); }
-        if (a === "hide") { const f = flagsState(); f.flags = {}; f.unlocked = false; save(K_FLAGS, f); applyAll(); toast("Tester menu hidden. Tap the version 7 times to bring it back"); close(); }
+        if (a === "resetflags") { const f = flagsState(); f.flags = {}; save(K_FLAGS, f); if (window.BibleyAppBg) window.BibleyAppBg.set({ id: "none" }); applyAll(); rerender(); toast("All tester flags reset"); }
+        if (a === "hide") { const f = flagsState(); f.flags = {}; f.unlocked = false; save(K_FLAGS, f); applyAll(); if (window.BibleyAppBg) window.BibleyAppBg.apply(); toast("Tester menu hidden. Tap the version 7 times to bring it back"); close(); }
       }
     });
   } };
