@@ -13,6 +13,9 @@ BC3_MODEL = "@cf/ibm-granite/granite-4.0-h-micro"   # 10.2 Bibley Cloud 3.0 (Lla
 BC4_MODEL = "@cf/meta/llama-3.2-3b-instruct"   # 10.2 Bibley Cloud 4.0
 AI_DAILY_NEURONS = "9500"    # stop Cloud AI a little under Workers AI's free 10,000 neurons/day
 TAB_CHECK_UNTIL = "2026-12-21"
+LOGIN_USER_MAX = "30"        # 10.2.1: sign-in attempts per username per 10 minutes (successful ones count too)
+LOGIN_IP_MAX = "600"         # 10.2.1: sign-in attempts per address per 10 minutes (schools share one address)
+KDF_IP_MAX = "30"            # 10.2.1: password checks that still need PBKDF2 here (apps older than 10.2.1, one-time upgrades) per address per 10 minutes
 
 [[d1_databases]]
 binding = "DB"

@@ -30,7 +30,12 @@
    TAB_LOOKUP_TOKEN (secret, optional: a Tab session used to stop new sign-ups taking a username that still lives on Tab),
    TAB_CHECK_UNTIL (YYYY-MM-DD; after it Tab is never contacted for sign-ups), AI_DAILY_LIMIT (100 since 10.2), AI_DAILY_NEURONS (9500),
    BC3_MODEL / BC4_MODEL (10.2: the Workers AI models behind Bibley Cloud 3.0 / 4.0),
-   ALLOWED_ORIGINS (extra comma-separated origins). */
+   ALLOWED_ORIGINS (extra comma-separated origins).
+   10.2.1: passwords are stretched on the phone (PBKDF2 on the device); every route that takes a password also takes the key
+   made from it: register/login/delete {key, kv:2}, password {current_key, new_key, kv:2}, migrate/account {key, kv:2}. A legacy
+   row answers 409 {code:"upgrade_needed"} once and the app resends with the password too. Older apps' {password} still works.
+   Login attempts are limited per username and address (LOGIN_USER_MAX 30 / LOGIN_IP_MAX 600 per 10 minutes, D1 rate_limits);
+   the remaining server-side PBKDF2 paths per address (KDF_IP_MAX 30 per 10 minutes). D1: migrate-10.2.1.sql (users.pw_v). */
 
 const TAB = "https://bibley.sites.tab.bot";
 const SESSION_MS = 90 * 864e5;
@@ -82,14 +87,75 @@ function json(obj, status, req, env) {
 }
 async function body(req) { try { const j = await req.json(); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
 
-async function hashPassword(pw, saltHex) {
+/* ---------------- passwords ----------------
+   10.2.1 (Dec 2026): the free plan gives a request about 10 ms of CPU, and PBKDF2 100k rounds here cost several times that,
+   so steady sign-ins got blocked (error 1102). The heavy part now runs on the phone:
+     clientKey = base64( PBKDF2-SHA256(password, salt "bibley-v2:" + lowercased username, KDF_ROUNDS, 32 bytes) )
+   and this server stores/checks only SHA-256(per-user random salt || clientKey) (pw_v = 2, cheap, constant-time compare).
+   pw_v = 1 (legacy) rows hold PBKDF2(password) made here. A 10.2.1 app sends {key, kv:2}; a legacy row answers 409
+   "upgrade_needed" once, the app sends {key, kv:2, password} again, the password is checked the old way one last time and
+   the row is rewritten as v2. Apps older than 10.2.1 still send {password}: that works (legacy rows are checked as before;
+   v2 rows are checked by deriving the client key here). Those costly paths are rare and limited per address (KDF_IP_MAX). */
+const KDF_ROUNDS = 100000;               // must match bibley-server.js (the app)
+const CKEY_RE = /^[A-Za-z0-9+/]{43}=$/;  // 32 bytes, base64
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function hashPassword(pw, saltHex) {   // legacy (pw_v 1): only to check old rows
   const salt = saltHex ? unhex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ROUNDS }, key, 256);
   return { salt: hex(salt), hash: hex(bits) };
 }
-function sameHex(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
-async function checkPassword(user, pw) { const h = await hashPassword(String(pw || ""), user.password_salt); return sameHex(h.hash, user.password_hash); }
+// the same key a 10.2.1 app makes on the phone (used only for apps older than 10.2.1, which send the password itself)
+async function clientKeyFor(lower, pw) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(String(pw)), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("bibley-v2:" + lower), iterations: KDF_ROUNDS }, key, 256));
+}
+async function v2Hash(ckey, saltHex) {
+  const s = unhex(saltHex), k = unb64(ckey), buf = new Uint8Array(s.length + k.length); buf.set(s); buf.set(k, s.length);
+  return hex(await crypto.subtle.digest("SHA-256", buf));
+}
+async function makeV2(ckey) { const salt = rand(16); return { salt, hash: await v2Hash(ckey, salt), v: 2 }; }
+function sameHex(a, b) { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+// what the request sent: {key} (10.2.1 app, field names vary per route) and/or {password}
+function creds(b, keyF, pwF) {
+  const key = b[keyF] == null ? null : String(b[keyF]), pw = b[pwF] == null ? null : String(b[pwF]);
+  if (key != null && !CKEY_RE.test(key)) fail(400, "Please update Bibley and try again", { code: "bad_key" });
+  return { key, pw: pw != null && pw !== "" ? pw : null };
+}
+// the costly paths (PBKDF2 here) are limited per address so they can't use up the free plan's CPU
+async function kdfGate(env, ip) { if (await limited(env, "kdf:" + ip, parseInt(env.KDF_IP_MAX || "30", 10) || 30, 600e3)) fail(429, "Too many tries. Wait 10 minutes and try again.", { code: "slow" }); }
+async function setV2(env, id, ckey) { const h = await makeV2(ckey); await env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=2, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), id).run(); }
+// true / false, or throws 409 upgrade_needed (a legacy row and only a key: the app sends the password once more)
+async function checkCred(env, u, c, ip) {
+  if ((u.pw_v || 1) >= 2) {
+    if (c.key) return sameHex(await v2Hash(c.key, u.password_salt), u.password_hash);
+    if (!c.pw) return false;
+    await kdfGate(env, ip);                                     // an app older than 10.2.1
+    return sameHex(await v2Hash(await clientKeyFor(u.username_lower, c.pw), u.password_salt), u.password_hash);
+  }
+  if (!c.pw) { if (c.key) fail(409, "One moment - Bibley is updating your sign-in", { code: "upgrade_needed" }); return false; }
+  await kdfGate(env, ip);
+  const ok = sameHex((await hashPassword(c.pw, u.password_salt)).hash, u.password_hash);
+  if (ok && c.key) { await setV2(env, u.id, c.key); u.pw_v = 2; }   // one-time upgrade (the 10.2.1 app sent both)
+  return ok;                                                     // an older app (password only): the row stays legacy
+}
+// a new password: from a 10.2.1 app the key is stored as it is; from an older app the key is made here once
+async function newCred(env, lower, c, ip) {
+  if (c.key) return makeV2(c.key);
+  if (!c.pw || c.pw.length < 6) fail(400, "Password must be at least 6 characters");
+  if (c.pw.length > 200) fail(400, "That password is too long");
+  await kdfGate(env, ip);
+  return makeV2(await clientKeyFor(lower, c.pw));
+}
+/* sign-in attempts (successful ones too) per username and per address, one D1 statement each */
+async function tooManyAttempts(env, ip, lower) {
+  const t = now(), W = 600e3, sql = "INSERT INTO rate_limits (k,count,window_start) VALUES (?1,1,?2) ON CONFLICT(k) DO UPDATE SET " +
+    "count = CASE WHEN ?2 - window_start > ?3 THEN 1 ELSE count + 1 END, window_start = CASE WHEN ?2 - window_start > ?3 THEN ?2 ELSE window_start END RETURNING count";
+  const lim = [["la:u:" + lower, parseInt(env.LOGIN_USER_MAX || "30", 10) || 30], ["la:ip:" + ip, parseInt(env.LOGIN_IP_MAX || "600", 10) || 600]];
+  const rs = await env.DB.batch(lim.map(([k]) => env.DB.prepare(sql).bind(k, t, W)));
+  return lim.some(([, max], i) => ((rs[i].results || [])[0] || {}).count > max);
+}
 
 const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, created_at: u.created_at });
 const isAdmin = (env, u) => !!u && String(env.ADMIN_USERS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).includes(u.username_lower);
@@ -409,19 +475,19 @@ async function route(req, env, ctx) {
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (p === "/" || p === "/api/health") {
     let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
-    return { ok: true, db, version: "10.2", server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
+    return { ok: true, db, version: "10.2.1", auth: 2, server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
   }
   if (p === "/api/auth/register" && M === "POST") {
     if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");
-    const b = await body(req), username = String(b.username || "").trim(), pw = String(b.password || "");
+    const b = await body(req), username = String(b.username || "").trim(), c = creds(b, "key", "password");
     if (!USER_RE.test(username)) fail(400, "Username must be 3-24 letters, numbers, _ or -");
-    if (pw.length < 6) fail(400, "Password must be at least 6 characters");
-    if (pw.length > 200) fail(400, "That password is too long");
+    if (!c.key && (!c.pw || c.pw.length < 6)) fail(400, "Password must be at least 6 characters");
+    if (!c.key && c.pw.length > 200) fail(400, "That password is too long");
     const lower = username.toLowerCase();
     if (await env.DB.prepare("SELECT 1 FROM users WHERE username_lower=?").bind(lower).first()) fail(409, "That username is taken");
     if (await onTab(env, username)) fail(409, "That username is still on Bibley's old server. If it's yours, sign in with your password and Bibley moves it for you.", { code: "on_tab" });
-    const t = now(), h = await hashPassword(pw), id = uuid(), dn = clip(b.display_name || username, 60) || username;
-    try { await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id, username, lower, dn, h.salt, h.hash, t, t).run(); }
+    const t = now(), h = await newCred(env, lower, c, ip), id = uuid(), dn = clip(b.display_name || username, 60) || username;
+    try { await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,2,?,?)").bind(id, username, lower, dn, h.salt, h.hash, t, t).run(); }
     catch { fail(409, "That username is taken"); }
     const token = await newSession(env, id, req.headers.get("User-Agent"));
     return { ok: true, user: { id, username, display_name: dn, created_at: t }, token };
@@ -429,15 +495,18 @@ async function route(req, env, ctx) {
   if (p === "/api/auth/login" && M === "POST") {
     const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase();
     if (await authBlocked(env, "u:" + lower) || await authBlocked(env, "ip:" + ip)) fail(429, "Too many tries. Wait 15 minutes and try again.");
+    if (await tooManyAttempts(env, ip, lower)) fail(429, "Too many sign-ins. Wait 10 minutes and try again.", { code: "slow" });   // 10.2.1
+    if (Math.random() < 0.01) ctx.waitUntil(env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(now() - 864e5).run().catch(() => {}));
+    const c = creds(b, "key", "password");
     const u = await env.DB.prepare("SELECT * FROM users WHERE username_lower=?").bind(lower).first();
-    if (!u || !(await checkPassword(u, b.password))) { await authFailed(env, "u:" + lower); await authFailed(env, "ip:" + ip); fail(401, "Wrong username or password", { code: u ? "wrong_password" : "no_user" }); }
+    if (!u || !(await checkCred(env, u, c, ip))) { await authFailed(env, "u:" + lower); await authFailed(env, "ip:" + ip); fail(401, "Wrong username or password", { code: u ? "wrong_password" : "no_user" }); }
     return { ok: true, user: publicUser(u), token: await newSession(env, u.id, req.headers.get("User-Agent")) };
   }
   if (p === "/api/migrate/account" && M === "POST") {
-    const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase(), pw = String(b.password || "");
+    const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase(), c = creds(b, "key", "password");
     if (await authBlocked(env, "u:" + lower) || await authBlocked(env, "ip:" + ip)) fail(429, "Too many tries. Wait 15 minutes and try again.");
     if (!/^[a-f0-9]{64}$/i.test(String(b.tab_token || ""))) fail(400, "Sign in to the old server first");
-    if (pw.length < 6) fail(400, "Password must be at least 6 characters");
+    if (!c.key && (!c.pw || c.pw.length < 6)) fail(400, "Password must be at least 6 characters");
     const tr = await tabFetch("/api/auth/me", b.tab_token);
     if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
     if (tr.status !== 200 || !tr.j || !tr.j.user) fail(401, "The old server didn't accept that sign-in", { code: "tab_refused" });
@@ -447,10 +516,10 @@ async function route(req, env, ctx) {
     const t = now();
     if (u) {
       if (u.id !== tu.id) fail(409, "Someone already uses that username on the new server. Contact Bibley support.", { code: "taken" });
-      if (!(await checkPassword(u, pw))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
+      if (!(await checkCred(env, u, c, ip))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
     } else {
-      const h = await hashPassword(pw);
-      await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)")
+      const h = await newCred(env, lower, c, ip);   // 10.2.1: the key made on the phone, no PBKDF2 here
+      await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,2,?,?)")
         .bind(tu.id, tu.username, lower, clip(tu.display_name || tu.username, 60), h.salt, h.hash, Number(tu.created_at) || t, t).run();
       u = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(tu.id).first();
     }
@@ -484,16 +553,20 @@ async function route(req, env, ctx) {
   }
   if (p === "/api/auth/password" && M === "POST") {
     const b = await body(req);
-    if (!(await checkPassword(me, b.current_password))) fail(401, "Wrong username or password");
-    const pw = String(b.new_password || ""); if (pw.length < 6) fail(400, "Password must be at least 6 characters");
-    const h = await hashPassword(pw);
-    await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), me.id),
+    // 10.2.1 app: {current_key, new_key, kv:2} (+ current_password once for a legacy row); older apps: {current_password, new_password}
+    const cur = creds(b, "current_key", "current_password"), nw = creds(b, "new_key", "new_password");
+    if (!nw.key && (!nw.pw || nw.pw.length < 6)) fail(400, "Password must be at least 6 characters");
+    if (await authBlocked(env, "u:" + me.username_lower)) fail(429, "Too many tries. Wait 15 minutes and try again.");
+    if (!(await checkCred(env, me, cur, ip))) { await authFailed(env, "u:" + me.username_lower); fail(401, "Wrong username or password"); }
+    const h = await newCred(env, me.username_lower, nw, ip);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=2, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), me.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").bind(me.id, me.token_hash)]);
     return { ok: true };
   }
   if (p === "/api/auth/account" && M === "DELETE") {
     const b = await body(req);
-    if (!(await checkPassword(me, b.password))) fail(401, "Wrong username or password");
+    if (await authBlocked(env, "u:" + me.username_lower)) fail(429, "Too many tries. Wait 15 minutes and try again.");
+    if (!(await checkCred(env, me, creds(b, "key", "password"), ip))) { await authFailed(env, "u:" + me.username_lower); fail(401, "Wrong username or password"); }
     const id = me.id;
     await env.DB.batch([
       env.DB.prepare("DELETE FROM writing_comments WHERE writing_id IN (SELECT id FROM writings WHERE author_id=?)").bind(id),

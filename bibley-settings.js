@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.2";
+  const APP_VER = "1.9", WEB_VER = "10.2.1";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -803,12 +803,12 @@
         const u = f.username.value.trim(), pw = f.password.value, dn = f.display_name ? f.display_name.value.trim() : "";
         const bad = !/^[A-Za-z0-9_-]{3,24}$/.test(u) ? "Username must be 3-24 letters, numbers, _ or -" : pw.length < 6 ? "Password must be at least 6 characters" : "";
         if (bad) { err.textContent = bad; err.hidden = false; return; }
-        acctBusy = true; go.disabled = true; go.textContent = up ? "Creating account\u2026" : "Signing in\u2026"; err.hidden = true;
+        acctBusy = true; go.disabled = true; go.classList.add("bs-busy"); go.setAttribute("aria-busy", "true"); go.textContent = up ? "Creating account\u2026" : "Signing in\u2026"; err.hidden = true;
         (up ? B.register(u, pw, dn) : B.login(u, pw)).then(st2 => {
           acctBusy = false; acctPw = false;
           toast((up ? "Account created" : "Signed in") + " \u00b7 " + (st2.state === "ok" ? "Synced \u2713" : "will sync when online"));
           if (el.isConnected) rerender();
-        }).catch(x => { acctBusy = false; if (!el.isConnected) return; go.disabled = false; go.textContent = up ? "Create Account" : "Sign In"; err.textContent = String(x && x.message || x); err.hidden = false; });
+        }).catch(x => { acctBusy = false; if (!el.isConnected) return; go.disabled = false; go.classList.remove("bs-busy"); go.removeAttribute("aria-busy"); go.textContent = up ? "Create Account" : "Sign In"; err.textContent = String(x && x.message || x); err.hidden = false; });
       };
       wire(el, { seg: (k, v) => { if (k === "acctab") { acctTab = v; rerender(); } } });
       return;
@@ -832,7 +832,9 @@
     if (pwf) pwf.onsubmit = e => {
       e.preventDefault(); const er = pwf.querySelector(".bs-acct-err");
       if (pwf.nw.value.length < 6) { er.textContent = "New password must be at least 6 characters"; er.hidden = false; return; }
-      B.changePassword(pwf.cur.value, pwf.nw.value).then(() => { acctPw = false; toast("Password changed"); rerender(); }).catch(x => { er.textContent = String(x && x.message || x); er.hidden = false; });
+      const sb = pwf.querySelector('button[type="submit"]'); if (sb.disabled) return;
+      sb.disabled = true; sb.classList.add("bs-busy"); sb.textContent = "Saving\u2026"; er.hidden = true;   // 10.2.1: keys are made on this phone first
+      B.changePassword(pwf.cur.value, pwf.nw.value).then(() => { acctPw = false; toast("Password changed"); rerender(); }).catch(x => { sb.disabled = false; sb.classList.remove("bs-busy"); sb.textContent = "Save new password"; er.textContent = String(x && x.message || x); er.hidden = false; });
     };
     wire(el, {
       sw: (k, v) => { if (k === "autosync") { B.setAuto(v); toast(v ? "Auto-sync is on" : "Auto-sync is off"); } },
@@ -843,7 +845,7 @@
         if (a === "del") {
           if (!(await bConfirm("Delete the account @" + u.username + " and all of its cloud data? Your data on this device stays.", { title: "Delete account?", okLabel: "Delete account", danger: true }))) return;
           const pw = await bPrompt("Type your password to delete @" + u.username + ":", "", { title: "Confirm with password", okLabel: "Delete account", danger: true, type: "password" }); if (!pw) return;
-          B.deleteAccount(pw).then(() => { toast("Account deleted"); rerender(); }).catch(x => toast("Couldn't delete: " + String(x && x.message || x).slice(0, 80), 4000));
+          toast("Deleting\u2026"); B.deleteAccount(pw).then(() => { toast("Account deleted"); rerender(); }).catch(x => toast("Couldn't delete: " + String(x && x.message || x).slice(0, 80), 4000));
         }
       }
     });
@@ -996,7 +998,7 @@
     ["lb", "Find a book fast", "Use the shelf filters and search inside Lost Books to find any title, group or translator.", "shelf filter search lost books", ""],
     ["lb", "Passkey lock", "Lost Books opens with a passkey you set, so only you can open it on this device.", "passkey lock password lost books", ""],
     ["acct", "Sync across devices", "Sign in with a username and password to sync highlights, notes, bookmarks, the Study Notebook, plans, streaks, memory verses and settings across the web and the Android app. Chats stay on the device.", "account sync cloud sign in login android web devices", "account"],
-    ["acct", "Signing in is safe", "Notes already on your device are merged into your account, never wiped. Passwords are stored only as salted hashes. Usernames are 3-24 letters, numbers, _ or -.", "merge safe password hash username", "account"],
+    ["acct", "Signing in is safe", "Notes already on your device are merged into your account, never wiped. Your password is scrambled on your device before it is sent (10.2.1), and the server keeps only a salted hash of that. Usernames are 3-24 letters, numbers, _ or -.", "merge safe password hash username", "account"],
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "Appearance has themes, accent colours, fonts, text size, spacing and corner roundness, with a live preview.", "theme dark light sepia font size accent appearance", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
@@ -1131,7 +1133,7 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 10.2: your welcome screen, a quick tour and Bibley Cloud", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.2.1: faster, safer sign-in", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +

@@ -96,7 +96,10 @@
     step("writings", "ok", { n: data.ids.length });
     step("account", "run");
     let moved;
-    try { moved = await neu("/api/migrate/account", { method: "POST", body: { username, password, tab_token: token, display_name: user && user.display_name } }); }
+    // 10.2.1: the password only signed in to Tab (above); the new server gets the key made on this device (and the password
+    // once more only if the account is already there with its old kind of hash: see BibleyServer.withKey)
+    const mv = f => neu("/api/migrate/account", { method: "POST", body: Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f) });
+    try { moved = S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
     catch (e) { step("account", "fail"); throw kind(e, "new-account"); }
     step("account", "ok");
     step("copy", "run");

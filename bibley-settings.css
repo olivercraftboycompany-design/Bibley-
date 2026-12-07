@@ -274,6 +274,11 @@ html body .fx-dock button.bs-off, html body .fx-sheet-body > .bs-off { display: 
 .bs-acct-l { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-dim); }
 .bs-acct-l i { font-style: normal; opacity: .7; }
 .bs-acct-err { margin: 0; font-size: 13px; color: #e2867a; }
+/* 10.2.1: "Signing in…" while the password is stretched on this phone (about 0.2-1 s) and the server answers */
+.bs-busy { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.bs-busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; opacity: .85; animation: bsSpin .8s linear infinite; }
+@keyframes bsSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bs-busy::before { animation-duration: 2.4s; } }
 .bs-acb.on { color: var(--ink-dim); }
 .bs-root .fx-seg.bs-seg[data-seg="acctab"] { margin: 0 4px; }
 
