@@ -12,6 +12,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `worker.js` | the Worker (all routes are listed at the top of the file) |
 | `schema.sql` | D1 tables: the same tables as the Tab `schema.sql` in the repo root, plus the 10.1 tables |
 | `wrangler.toml` | Worker config: D1 + Workers AI bindings, variables |
+| `migrate-10.2.sql` | the 10.2 D1 change (Bibley Cloud replies per model per day), run once: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.sql` (also in `schema.sql`; safe to re-run) |
 | `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`). The admin checks need `smoke_admin` in `ADMIN_USERS` while it runs; the moving checks make a throwaway account on the Tab server and delete it afterwards. |
 
 ## Deploy
@@ -29,13 +30,21 @@ npx wrangler deploy
 |---|---|---|
 | `ADMIN_USERS` | *(empty: nobody)* | comma-separated Bibley usernames that see the Admin dashboard. Set it to your own username: `echo -n "yourname" \| npx wrangler secret put ADMIN_USERS` |
 | `AI_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | the Cloud AI model. The plan named `@cf/qwen/qwen3-30b-a3b-fp8`, but Cloudflare deprecated it on 2026-11-20 (it answers error 5028). Gemma 4 26B-A4B is the closest model at the same price. `@cf/qwen/qwen3.8-27b` works too but costs about 8x the neurons per reply. |
-| `AI_DAILY_LIMIT` | `50` | Cloud AI replies per person per day (resets 00:00 UTC) |
+| `AI_DAILY_LIMIT` | `100` (10.2; was 50) | Bibley Cloud replies per person per day, one count shared by Bibley Cloud 3.0, 4.0 and the 10.1 apps' Cloud AI (resets 00:00 UTC) |
+| `BC3_MODEL` | `@cf/ibm-granite/granite-4.0-h-micro` | the model behind **Bibley Cloud 3.0** (10.2). The plan named `@cf/meta/llama-3.2-1b-instruct`, but Cloudflare deprecated it on 2026-11-20 (error 5028). If the model in use fails, the Worker tries `@cf/meta/llama-3.2-3b-instruct` once. |
+| `BC4_MODEL` | `@cf/meta/llama-3.2-3b-instruct` | the model behind **Bibley Cloud 4.0** (10.2). Fallback: `@cf/meta/llama-3.1-8b-instruct-fp8-fast`. |
 | `AI_DAILY_NEURONS` | `9500` | Cloud AI stops a little under Workers AI's free 10,000 neurons a day; the app then answers with Bibley 3.0 on the device |
 | `TAB_LOOKUP_TOKEN` | *(secret)* | a Tab session (account `bibley_server` on Tab) used only to stop new sign-ups from taking a username that is still on Tab. Expires around March 2027; not needed after the move. |
 | `TAB_CHECK_UNTIL` | `2026-12-21` | after this date the Worker never contacts Tab for sign-ups |
 | `ALLOWED_ORIGINS` | *(empty)* | extra web origins allowed by CORS (github.io, the Android app and localhost are built in) |
 
 `keep_vars = true` keeps dashboard-set variables on each deploy.
+
+## Bibley Cloud (10.2)
+
+* `POST /api/ai/chat {model:"bc3"|"bc4", context, messages, chips}`: the Worker writes the Bibley persona itself (the same voice as the app's on-device Bibley 3.0 / 4.0) and adds the reading context the app sends. A request without `model` is a 10.1 app and still gets `AI_MODEL` (Gemma 4 26B) exactly as before, so live 10.1 phones keep working.
+* The reply says `model` ("Bibley Cloud 3.0" / "Bibley Cloud 4.0") and `model_id`. `GET /api/ai/quota` lists the models; `GET /api/admin/stats` adds `ai_models_today` (replies and neurons per model).
+* Cost per reply (prompt ~500 tokens, answer up to 230-260 tokens): Cloud 3.0 about 2-3 neurons, Cloud 4.0 about 6-10, chips well under 1, so the 9,500-neuron daily budget covers roughly 1,000-3,000 replies a day across everyone.
 
 ## Free-plan budget
 
