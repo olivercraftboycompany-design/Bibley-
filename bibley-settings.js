@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.2.1";
+  const APP_VER = "1.9", WEB_VER = "10.3";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -229,7 +229,7 @@
     if (window.BibleyWidgetData && window.BibleyWidgetData.send(true)) return;   // 10.0: full payload incl. season, journal, fast, memory verses
     try { const pl = FX.plan(); let st = 0; try { st = FX._test.streak().n || 0; } catch {}
       const pos = load("bible_last_pos_v1", null);
-      NAT.setWidgetData(JSON.stringify({ cont: pos && C.BOOKS[pos.bookIdx] ? ui.refOf(pos.bookIdx, pos.chapter) : "", streak: st, plan: pl ? pl.name : "", planDay: pl ? pl.day : 0, planTotal: pl ? pl.total : 0, planPct: pl ? pl.pct : 0 }));
+      NAT.setWidgetData(JSON.stringify({ cont: pos && C.BOOKS[pos.bookIdx] ? ui.refOf(pos.bookIdx, pos.chapter) : "", streak: st, plan: pl ? pl.name : "", planDay: pl ? pl.day : 0, planTotal: pl ? pl.total : 0, planPct: pl ? pl.pct : 0, planCount: pl ? pl.count || 1 : 0 }));
     } catch (e) { logp("warn", "widget data " + e.message); }
   }
 
@@ -667,7 +667,7 @@
     el.innerHTML = field("Study AI answers", seg("depth", d, [["simple", "Simple"], ["", "Normal"], ["deep", "Deep"]]), "depth") +
       group("", row({ ic: IC.notes, t: "Study Notebook", s: "Notebooks, templates, highlights", act: "nb", anchor: "nb" }) +
         row({ ic: IC.star, t: "My Bible", s: "Highlights, notes and bookmarks", act: "mb" }) +
-        row({ ic: IC.flame, t: "Reading plans", s: (FX.plan() ? FX.plan().name + " \u00b7 day " + FX.plan().day : "Pick a plan"), act: "plans", anchor: "plans" }) +
+        row({ ic: IC.flame, t: "Reading plans", s: (FX.plan() ? (FX.plan().count > 1 ? FX.plan().count + " plans \u00b7 " + FX.plan().name + " day " + FX.plan().day : FX.plan().name + " \u00b7 day " + FX.plan().day) : "Pick a plan"), act: "plans", anchor: "plans" }) +
         (window.BibleyRecap ? row({ ic: window.BibleyRecap.icon, t: "Recap", s: "Your day, week, month and year in Bibley", act: "recap", anchor: "recap" }) + row({ ic: window.BibleyRecap.icon, t: "Your year", s: "Your " + new Date().getFullYear() + " in Bibley", act: "recapyear", anchor: "recapyear" }) : "") +
         row({ ic: IC.study, t: "Memory verses", s: mvSub(), act: "mem", anchor: "mem" })) +
       // 8.9: Memory verses (bibley-memverse.js owns "bibley_memverses_prefs_v1" {on (default on), goal, mode, tr}; the deck is "bibley_memverses_v1")
@@ -1133,7 +1133,7 @@
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
-        row({ ic: IC.star, t: "What's new", s: "Bibley 10.2.1: faster, safer sign-in", act: "wn", anchor: "wn" }) +
+        row({ ic: IC.star, t: "What's new", s: "Bibley 10.3: follow several plans at once", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +

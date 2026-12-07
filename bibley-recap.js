@@ -113,7 +113,7 @@
     "Nothing recorded this year": "No hay nada registrado este a\u00f1o", "Pick a day": "Elige un d\u00eda", "Pick a month": "Elige un mes", "Pick a year": "Elige un a\u00f1o",
     "Also": "Adem\u00e1s", "Church Fathers & Summa": "Padres de la Iglesia y Suma", "{n} section read": "{n} secci\u00f3n le\u00edda", "{n} sections read": "{n} secciones le\u00eddas",
     "{n} verse image made": "{n} imagen de vers\u00edculo", "{n} verse images made": "{n} im\u00e1genes de vers\u00edculos", "{n} writing posted": "{n} escrito publicado", "{n} writings posted": "{n} escritos publicados",
-    "Plan finished": "Plan terminado", "Best month": "Mejor mes", "Best day": "Mejor d\u00eda", "Verses read": "Vers\u00edculos le\u00eddos"
+    "Plan finished": "Plan terminado", "+{n} more": "+{n} m\u00e1s", "{n} plan": "{n} plan", "{n} plans": "{n} planes", "Best month": "Mejor mes", "Best day": "Mejor d\u00eda", "Verses read": "Vers\u00edculos le\u00eddos"
   };
   const isEs = () => /^es\b/i.test(document.documentElement.lang || "");
   const T = (s, vars) => { let out = (isEs() && ES[s]) || s; if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m); return out; };
@@ -191,13 +191,27 @@
     if (++planCheck % 12 === 1) notePlanDone();
   }
   // 8.6: a reading plan that is finished is written into the day it was finished, so it still counts after a switch.
-  function notePlanDone() {
-    const p = load(K.PLAN, null); if (!p || !PLAN_LEN[p.id] || !p.done || typeof p.done !== "object") return;
+  // 10.3: every plan you follow, paused or stopped is checked (custom plans too, when their length is known).
+  function notePlanDone() { planRecs().forEach(notePlanDoneOne); }
+  function notePlanDoneOne(p) {
+    const len = PLAN_LEN[p.id] || +p.total || 0; if (!p || !len || !p.done || typeof p.done !== "object") return;
     const ds = Object.keys(p.done).map(i => p.done[i]).filter(isDay);
-    if (ds.length < PLAN_LEN[p.id] || Object.keys(p.done).filter(i => +i >= 0 && +i < PLAN_LEN[p.id]).length < PLAN_LEN[p.id]) return;
+    if (!ds.length || Object.keys(p.done).filter(i => +i >= 0 && +i < len).length < len) return;
     const day = ds.sort().pop(), tag = p.id + "@" + (isDay(p.started) ? p.started : "");
     const l = readLog(); if (Object.keys(l.d).some(d => { const dd = l.d[d]; return dd && typeof dd === "object" && Object.keys(dd).some(dev => dd[dev] && Array.isArray(dd[dev].pf) && dd[dev].pf.includes(tag)); })) return;
     writeDev(day, r => { r.pf = Array.isArray(r.pf) ? r.pf : []; r.pf.push(tag); });
+  }
+  // 10.3: the plans with progress (followed, paused and stopped) from Bibley's plans; before that bridge loads, the one 10.2.1 plan
+  function planRecs() {
+    try { const F = FX(); if (F && F.plans && F.plans.all) return F.plans.all(); } catch (e) {}
+    const p = load(K.PLAN, null); return p && p.id ? [{ id: p.id, st: "on", started: p.started, done: p.done && typeof p.done === "object" ? p.done : {}, past: [], name: PLAN_NAMES[p.id] || "", total: PLAN_LEN[p.id] || 0 }] : [];
+  }
+  const planName = id => { try { const F = FX(), d = F && F.plans && F.plans.def && F.plans.def(id); if (d && d.name) return d.name; } catch (e) {} return PLAN_NAMES[id] || T("Reading plan"); };
+  // "Day 3 completed", or "Gospels in 30 days: Day 3 completed" when the days come from more than one plan
+  function planDayText(nums, ids) {
+    const multi = new Set(ids || []).size > 1;
+    return nums.map((n, i) => ({ n, id: (ids || [])[i] })).sort((a, b) => multi ? String(a.id).localeCompare(String(b.id)) || a.n - b.n : a.n - b.n)
+      .map(o => (multi ? planName(o.id) + ": " : "") + T("Day {n} completed", { n: o.n })).join(", ");
   }
   // 8.6: verse images (bibley-studio.js fires this once per Image Maker that was downloaded or shared)
   document.addEventListener("bibley:image-made", () => { writeDev(dayStr(), r => { r.im = Math.max(0, +r.im || 0) + 1; }); });
@@ -237,13 +251,17 @@
      ===================================================================== */
   function buildIndex() {
     const days = new Map();
-    const D = day => { let x = days.get(day); if (!x) { x = { read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], act: false, fs: 0, fo: new Set(), im: 0, pf: new Set(), wr: [] }; days.set(day, x); } return x; };
+    const D = day => { let x = days.get(day); if (!x) { x = { read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], planN: [], act: false, fs: 0, fo: new Set(), im: 0, pf: new Set(), wr: [] }; days.set(day, x); } return x; };
     const obj = k => { const v = load(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
     const readMap = obj(K.READ);
     Object.keys(readMap).forEach(k => { const day = readMap[k], ch = parseCh(k); if (isDay(day) && ch) D(day).read.push(ch); });
     const act = load(K.ACT, []); (Array.isArray(act) ? act : []).forEach(d => { if (isDay(d)) D(d).act = true; });
-    const plan = load(K.PLAN, null);
-    if (plan && plan.done && typeof plan.done === "object") Object.keys(plan.done).forEach(i => { const d = plan.done[i]; if (isDay(d)) D(d).plan.push(+i + 1); });
+    // 10.3: plan days from every plan (followed, paused, stopped), plus the days finished before a restart
+    const plans = planRecs(), plan = plans.find(r => r.st === "on") || null;
+    plans.forEach(r => {
+      Object.keys(r.done || {}).forEach(i => { const d = r.done[i]; if (isDay(d)) { D(d).plan.push(+i + 1); D(d).planN.push(r.id); } });
+      (Array.isArray(r.past) ? r.past : []).forEach(x => { if (Array.isArray(x) && isDay(x[0])) { D(x[0]).plan.push(+x[1] || 0); D(x[0]).planN.push(r.id); } });
+    });
     const log = readLog();
     Object.keys(log.d).filter(isDay).forEach(day => {
       const dd = log.d[day]; if (!dd || typeof dd !== "object") return;
@@ -268,7 +286,7 @@
     const wr = obj(K.WR); Object.keys(wr).forEach(k => { const x = wr[k]; if (!x || !x.id) return; const d = tsDay(x.first || x.at); if (d) D(d).wr.push({ id: x.id, t: x.first || x.at }); });
     days.forEach(x => ["notes", "hls", "saved", "likes", "memAdded", "memPr"].forEach(f => x[f].sort((a, b) => (a.t || 0) - (b.t || 0))));
     const keys = [...days.keys()].sort();
-    return { days, readMap, first: keys[0] || null, planId: plan && PLAN_NAMES[plan.id] ? plan.id : null };
+    return { days, readMap, first: keys[0] || null, planId: plan ? plan.id : null };
   }
   const isActive = x => !!x && (x.act || x.read.length > 0 || x.secs >= 60 || x.opened.size > 0 || x.fs >= 60 || x.fo.size > 0 || x.im > 0 || x.wr.length > 0 || x.pf.size > 0 || x.notes.length + x.hls.length + x.saved.length + x.likes.length + x.memAdded.length + x.memPr.length + x.plan.length > 0);
   function currentStreak(idx) {
@@ -280,7 +298,7 @@
   // Everything recorded from `from` to `to` (inclusive; days after today are left out).
   function aggregate(idx, from, to) {
     const today = dayStr(), last = to < today ? to : today;
-    const out = { from, to, list: [], read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], active: 0, best: 0, total: 0, fs: 0, fo: 0, im: 0, pf: [], wr: 0, months: {}, wdays: [0, 0, 0, 0, 0, 0, 0], wact: [0, 0, 0, 0, 0, 0, 0], bestDay: null };
+    const out = { from, to, list: [], read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], planN: [], active: 0, best: 0, total: 0, fs: 0, fo: 0, im: 0, pf: [], wr: 0, months: {}, wdays: [0, 0, 0, 0, 0, 0, 0], wact: [0, 0, 0, 0, 0, 0, 0], bestDay: null };
     let run = 0;
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const x = idx.days.get(d), future = d > last, on = !future && isActive(x);
@@ -296,7 +314,7 @@
       const mo = d.slice(0, 7), wd = toDate(d).getDay(), n = x.read.length;
       out.months[mo] = (out.months[mo] || 0) + n; out.wdays[wd] += n; if (on) out.wact[wd]++;
       if (n && (!out.bestDay || n > out.bestDay[1])) out.bestDay = [d, n];
-      ["notes", "hls", "saved", "likes", "memAdded", "memPr", "plan"].forEach(f => { out[f] = out[f].concat(x[f]); });
+      ["notes", "hls", "saved", "likes", "memAdded", "memPr", "plan", "planN"].forEach(f => { out[f] = out[f].concat(x[f]); });
     }
     const readSet = new Set(out.read.map(r => chKey(r[0], r[1])));
     out.openedOnly = [...out.opened].filter(k => !readSet.has(k)).map(parseCh).filter(Boolean);
@@ -608,7 +626,7 @@
     if (x.saved.length) bits.push(P(x.saved.length, "{n} saved verse", "{n} saved verses"));
     if (x.likes.length) bits.push(P(x.likes.length, "{n} liked verse", "{n} liked verses"));
     if (x.memAdded.length) bits.push(P(x.memAdded.length, "{n} memory verse added", "{n} memory verses added"));
-    if (x.plan.length) bits.push(x.plan.map(n => T("Day {n} completed", { n })).join(", "));
+    if (x.plan.length) bits.push(planDayText(x.plan, x.planN));
     if (x.secs >= 60) bits.push(dur(x.secs));
     if (bits.length) html += '<p class="rj-meta">' + esc(bits.join(" \u00b7 ")) + "</p>";
     if (!html) html = '<p class="rj-meta">' + esc(T("Active")) + "</p>";
@@ -676,8 +694,8 @@
   }
   function periodRings(idx, a, p, kind) {
     const pl = a.to >= dayStr() && FX() && FX().plan ? FX().plan() : null;
-    const r2 = pl ? ring(pl.pct, esc(pl.pct) + "<small>%</small>", T("Reading plan"), T("Day {a} of {b}", { a: pl.day, b: pl.total })) :
-      a.plan.length ? ring(a.total ? a.plan.length / a.total * 100 : 0, esc(a.plan.length), T("Plan days"), idx.planId ? PLAN_NAMES[idx.planId] : "") : "";
+    const r2 = pl ? ring(pl.pct, esc(pl.pct) + "<small>%</small>", T("Reading plan"), T("Day {a} of {b}", { a: pl.day, b: pl.total }) + (pl.count > 1 ? " \u00b7 " + T("+{n} more", { n: pl.count - 1 }) : "")) :
+      a.plan.length ? ring(a.total ? a.plan.length / a.total * 100 : 0, esc(a.plan.length), T("Plan days"), new Set(a.planN).size > 1 ? P(new Set(a.planN).size, "{n} plan", "{n} plans") : idx.planId ? planName(idx.planId) : "") : "";
     return '<div class="rd-rings' + (r2 ? " two" : "") + '">' + ring(a.total ? a.active / a.total * 100 : 0, esc(a.active) + "<small>/" + esc(a.total) + "</small>", T("Active days"),
       p ? T(kind === "week" ? "Last week: {s}" : "Last month: {s}", { s: T("{a} of {b}", { a: p.active, b: p.total }) }) : "") + r2 + "</div>";
   }
@@ -688,7 +706,7 @@
     if (a.fo || a.fs >= 60) L.push([IC.book, T("Church Fathers & Summa"), [a.fo ? P(a.fo, "{n} section read", "{n} sections read") : "", a.fs >= 60 ? dur(a.fs) : ""].filter(Boolean).join(" \u00b7 ")]);
     if (a.wr) L.push([IC.note, P(a.wr, "{n} writing posted", "{n} writings posted"), ""]);
     if (a.im) L.push([IC.img, P(a.im, "{n} verse image made", "{n} verse images made"), ""]);
-    a.pf.forEach(t => { const id = t.split("@")[0]; L.push([IC.plan, T("Plan finished"), PLAN_NAMES[id] || id]); });
+    a.pf.forEach(t => { const id = t.split("@")[0]; L.push([IC.plan, T("Plan finished"), planName(id)]); });
     if (!L.length) return "";
     return '<div class="rj-sec"><h4 class="rj-h">' + esc(T("Also")) + '</h4><div class="rc-extras">' + L.map(([ic, t, s2]) => '<div class="rc-ex">' + ic + "<span><b>" + esc(t) + "</b>" + (s2 ? "<small>" + esc(s2) + "</small>" : "") + "</span></div>").join("") + "</div></div>";
   }
@@ -727,8 +745,8 @@
     // the plan ring and this week's squares, the selected day outlined
     const pl = isToday && FX() && FX().plan ? FX().plan() : null, wk = weekOf(state.day);
     html += '<div class="fx-card rc-card rb-glance">';
-    if (pl || a.plan.length) html += '<div class="rd-rings">' + ring(pl ? pl.pct : 0, pl ? esc(pl.pct) + "<small>%</small>" : esc(a.plan.length), pl ? pl.name : PLAN_NAMES[idx.planId] || T("Reading plan"),
-      [pl ? T("Day {a} of {b}", { a: pl.day, b: pl.total }) : "", a.plan.length ? a.plan.slice().sort((p, q) => p - q).map(n => T("Day {n} completed", { n })).join(", ") : ""].filter(Boolean).join(" \u00b7 ")) + "</div>";
+    if (pl || a.plan.length) html += '<div class="rd-rings">' + ring(pl ? pl.pct : 0, pl ? esc(pl.pct) + "<small>%</small>" : esc(a.plan.length), pl ? pl.name : idx.planId ? planName(idx.planId) : T("Reading plan"),
+      [pl ? T("Day {a} of {b}", { a: pl.day, b: pl.total }) + (pl.count > 1 ? " \u00b7 " + T("+{n} more", { n: pl.count - 1 }) : "") : "", a.plan.length ? planDayText(a.plan, a.planN) : ""].filter(Boolean).join(" \u00b7 ")) + "</div>";
     html += '<div class="rb-wk"><div class="rd-h"><span class="fx-eyebrow">' + esc(T("This week")) + "</span></div>" + weekSquares(aggregate(idx, wk, addDays(wk, 6)), state.day) + "</div></div>";
     // through the day: everything with a time stamp, in order, with the verse itself
     const ev = [];
@@ -816,7 +834,7 @@
     if (a.wr) bits.push(P(a.wr, "{n} writing posted", "{n} writings posted"));
     if (a.im) bits.push(P(a.im, "{n} verse image made", "{n} verse images made"));
     if (a.fo) bits.push(T("Church Fathers & Summa") + ": " + P(a.fo, "{n} section read", "{n} sections read"));
-    if (a.pf.length) bits.push(T("Plan finished") + ": " + a.pf.map(t => PLAN_NAMES[t.split("@")[0]] || t).join(", "));
+    if (a.pf.length) bits.push(T("Plan finished") + ": " + a.pf.map(t => planName(t.split("@")[0])).join(", "));
     if (bits.length) L.push(bits.join(" \u00b7 "));
     if (state.tab === "week") L.push("", a.list.map(d => fmt(toDate(d.day), { weekday: "short" }) + " " + (d.future ? "\u00b7" : d.n ? String(d.n) : d.active ? "\u2713" : "\u2013")).join("  "));
     return L.join("\n");

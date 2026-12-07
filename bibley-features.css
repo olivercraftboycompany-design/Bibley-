@@ -176,3 +176,30 @@ body.fx-selecting .reader-main { padding-bottom: 190px; }
 body.fx-selecting .fx-toast, body.fx-selecting .pwa-toast { bottom: 200px; }
 @media (min-width: 900px) { .fx-selbar { bottom: 12px; border-radius: 20px; border-bottom: 1px solid var(--panel-border); } }
 html.theme-sepia .fx-selbar, html.theme-light .fx-selbar { box-shadow: 0 -10px 30px rgba(60,40,10,.22); }
+
+/* 10.3: several reading plans at once (Today cards, the stacked card for more than three, Reading plans actions) */
+.fx-mp-list { display: grid; gap: 10px; margin-top: 12px; }
+.fx-mp-card { border: 1px solid #c9a86744; border-radius: 14px; padding: 12px; background: linear-gradient(160deg, #c9a8671a, #c9a86705); min-width: 0; }
+.fx-mp-stack { margin-top: 12px; border: 1px solid #c9a86744; border-radius: 14px; background: linear-gradient(160deg, #c9a8671a, #c9a86705); overflow: hidden; }
+.fx-mp-stackh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px 6px; }
+.fx-mp-row { padding: 10px 12px 12px; border-top: 1px solid #c9a86726; min-width: 0; }
+.fx-mp-rowh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fx-mp-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #c9a8671a; color: var(--gold-soft); flex-shrink: 0; font-size: 16px; }
+.fx-mp-ic .ui-ic { width: 17px; height: 17px; }
+.fx-mp-rowt { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.fx-mp-rowt b { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 14.5px; color: var(--gold-soft); overflow-wrap: anywhere; }
+.fx-mp-rowt .fx-muted { font-size: 12px; }
+.fx-mp-label { font-family: 'Fraunces', Georgia, serif; font-size: 15px; color: var(--gold-soft); margin-top: 6px; overflow-wrap: anywhere; }
+.fx-mp-row .fx-chips { margin: 8px 0 4px; }
+.fx-mp-row .fx-chip { padding: 5px 10px; font-size: 12.5px; }
+.fx-mp-bar { height: 5px; margin: 6px 0 2px; }
+.fx-mp-donetoday { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: #a8e0b4; }
+.fx-mp-donetoday .ui-ic { width: 15px; height: 15px; }
+.fx-mp-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #c9a86726; }
+.fx-mp-main { font-size: 12px; color: var(--ink-dim); }
+.fx-mp-hint { margin: -4px 0 10px; }
+.fx-mp-paused .info .fx-bar { margin: 6px 0 0; }
+html.theme-sepia .fx-mp-donetoday, html.theme-light .fx-mp-donetoday { color: #2f6b3c; }
+.fx-mp-rowa { display: flex; justify-content: flex-end; margin-top: 8px; }
+.fx-mp-rowa .fx-btn { min-height: 36px; }
+.fx-mp-row .fx-chip.done { opacity: .9; }

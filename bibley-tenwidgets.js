@@ -8,6 +8,7 @@
      season: church season today {name, color, feast, next, nextDay, nextIn}
      journal: {count, today, last}       fast: running fast {kind, start, goal, hours} or null
      memDue / mem: memory verses due today {due, total}
+     planCount (10.3): how many reading plans you follow; "plan", "planDay"... stay the main plan (the first one you follow)
    plus flat copies (seasonName, seasonColor, journalCount, fastRunning, fastHours, memDue) for a simple native reader.
    A future app build can show them as widgets; until then the four Today cards show the same things in the app.
    Sent when Bibley goes to the background (the usual moment), when a journal entry, fast, calendar event or memory
@@ -19,10 +20,10 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 
   function base() {
-    const FX = window.BibleyFX, C = window.BibleyCore, o = { cont: "", streak: 0, plan: "", planDay: 0, planTotal: 0, planPct: 0 };
+    const FX = window.BibleyFX, C = window.BibleyCore, o = { cont: "", streak: 0, plan: "", planDay: 0, planTotal: 0, planPct: 0, planCount: 0 };
     try { const p = load("bible_last_pos_v1", null); if (p && C && C.BOOKS[p.bookIdx]) o.cont = FX.ui.refOf(p.bookIdx, p.chapter); } catch (e) {}
     try { o.streak = FX._test.streak().n || 0; } catch (e) {}
-    try { const pl = FX.plan(); if (pl) { o.plan = pl.name; o.planDay = pl.day; o.planTotal = pl.total; o.planPct = pl.pct; } } catch (e) {}
+    try { const pl = FX.plan(); if (pl) { o.plan = pl.name; o.planDay = pl.day; o.planTotal = pl.total; o.planPct = pl.pct; o.planCount = pl.count || 1; } } catch (e) {}   // 10.3: the main plan (first one you follow) + how many plans you follow
     return o;
   }
   function extras() {
@@ -55,6 +56,7 @@
     const hook = () => {
       try { ["BibleyJournal", "BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
       window.addEventListener("bibley-memverses", () => send());
+      window.addEventListener("bibley:plans", () => send());   // 10.3: a plan started, paused, stopped or a day done
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send(true); });
       setInterval(() => send(), 15 * 60e3);
       send();

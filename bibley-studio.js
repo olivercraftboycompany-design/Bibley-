@@ -463,9 +463,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.2.1";
+  const APP_VERSION = "10.3";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.3", date: "December 2026", items: [
+      ["Follow several reading plans at once", "Start a new plan without leaving the one you're on. Reading plans now lists every plan you follow, each with its day, progress and today's reading, plus your paused plans. Pause a plan to pick it up later with Resume, or Stop it when you're done with it. Today shows a card for each plan (a neat stacked card when you follow more than three), and \u201cMark today's reading done\u201d counts for that plan only."],
+      ["Your streak with more than one plan", "Finishing any plan's day keeps your streak going, like reading a chapter does. A rest day in a plan you made only protects your streak when every plan you follow rests that day."],
+      ["Everything else keeps up", "Recap counts the days of every plan, the Calendar shows each plan's reading, and the Streak & plan widget shows your main plan (the first in your list; tap Show first to change it). Your plans sync with your Bibley account and go into your backup, and the plan you were following carries over by itself."]
+    ] },
     { v: "10.2.1", date: "December 2026", items: [
       ["Faster, safer sign-in", "Your password is now scrambled on your phone before it is sent, so Bibley's server does far less work and keeps answering when lots of people sign in at once. Signing in takes a moment longer on the phone (you'll see Signing in\u2026). Nothing changes for you: same username, same password. The first time you sign in after updating, Bibley quietly switches your account to the new kind of sign-in."]
     ] },

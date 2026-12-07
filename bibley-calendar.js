@@ -29,10 +29,15 @@
       if (e.repeat === "yearly") return e.date.slice(5) === day.slice(5);
       return false; }).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
   }
-  /* ---------- the reading plan's reading for a date ---------- */
-  function planOn(day) {
-    const P = FX.plans; if (!P || !P.state) return null;
-    const st = P.state(); if (!st || !st.p || !st.p.started) return null;
+  /* ---------- the reading plans' readings for a date (10.3: every plan you follow, main plan first) ---------- */
+  function plansOn(day) {
+    const P = FX.plans; if (!P || !P.state) return [];
+    const sts = P.states ? P.states() : [P.state()].filter(Boolean);
+    return sts.map(st => planOnFor(st, day)).filter(Boolean);
+  }
+  function planOn(day) { return plansOn(day)[0] || null; }
+  function planOnFor(st, day) {
+    const P = FX.plans; if (!st || !st.p || !st.p.started) return null;
     const start = st.p.started; if (day < start) return null;
     const wd = st.def && st.def.weekdays && st.def.weekdays.length && st.def.weekdays.length < 7 ? st.def.weekdays : null;
     let idx;
@@ -40,7 +45,7 @@
     else { if (!wd.includes(D.toDate(day).getDay())) return { rest: true, name: st.def.name }; idx = 0; for (let d = start; d < day; d = D.addDays(d, 1)) if (wd.includes(D.toDate(d).getDay())) idx++; }
     if (idx >= st.days.length) return null;
     const chs = st.days[idx] || [];
-    return { name: st.def.name, day: idx + 1, total: st.days.length, chs, label: (st.def.labels && st.def.labels[idx]) || P.summarize(chs), done: !!(st.p.done && st.p.done[idx]) };
+    return { id: st.p.id, name: st.def.name, day: idx + 1, total: st.days.length, chs, label: (st.def.labels && st.def.labels[idx]) || P.summarize(chs), done: !!(st.p.done && st.p.done[idx]) };
   }
 
   function open(day) {
@@ -52,7 +57,7 @@
     const [y, m] = month.split("-").map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay(), today = D.dayStr(), orth = PR.get().orthodox;
     let cells = ""; for (let i = 0; i < lead; i++) cells += '<span class="bt-cd empty"></span>';
     for (let d = 1; d <= days; d++) {
-      const ds = month + "-" + D.pad(d), se = CH.seasonOn(ds), fe = CH.feastsOn(ds, { orthodox: orth }), ev = eventsOn(ds), pl = planOn(ds);
+      const ds = month + "-" + D.pad(d), se = CH.seasonOn(ds), fe = CH.feastsOn(ds, { orthodox: orth }), ev = eventsOn(ds), pls = plansOn(ds), pr = pls.filter(x => !x.rest), pl = pr.length ? { done: pr.every(x => x.done) } : null;
       cells += '<button type="button" class="bt-cd' + (ds === today ? " today" : "") + (ds === sel ? " sel" : "") + (fe.length ? " feast" : "") + '" data-d="' + ds + '" style="--sc:' + (se ? se.color : "transparent") + '" aria-label="' + esc(D.fmtDay(ds, { wd: true }) + (fe.length ? ", " + fe.join(", ") : "") + (ev.length ? ", " + ev.length + " event" + (ev.length > 1 ? "s" : "") : "")) + '"><b>' + d + "</b><span class=\"bt-cdots\">" + (fe.length ? '<i class="f"></i>' : "") + (pl && !pl.rest ? '<i class="p' + (pl.done ? " done" : "") + '"></i>' : "") + (ev.length ? '<i class="e"></i>' : "") + "</span></button>";
     }
     const seNow = CH.seasonOn(sel);
@@ -74,11 +79,11 @@
     if (!un) un = S.on(() => { if (T.top() === scr) scr.rerender(); });
   }
   function dayPanel(box) {
-    const se = CH.seasonOn(sel), fe = CH.feastsOn(sel, { orthodox: PR.get().orthodox }), ev = eventsOn(sel), pl = planOn(sel);
+    const se = CH.seasonOn(sel), fe = CH.feastsOn(sel, { orthodox: PR.get().orthodox }), ev = eventsOn(sel), pls = plansOn(sel);
     let h = '<div class="bt-gl">' + esc(D.fmtDay(sel, { wd: true, year: true })) + "</div>";
     if (se) h += '<div class="fx-card bt-season" style="--sc:' + se.color + '"><div class="bt-card-h"><div class="fx-eyebrow">' + esc(se.name) + "</div>" + (fe.length ? '<span class="bt-pill">' + esc(fe.join(" \u00b7 ")) + "</span>" : "") + '</div><p class="bt-muted" style="margin:6px 0 8px">' + esc(se.about) + "</p>" +
       (se.read ? '<button type="button" class="fx-btn small" data-read="' + se.read[0] + "," + se.read[1] + '">' + T.IC.book + "Read " + esc(T.refOf(se.read[0], se.read[1])) + "</button>" : "") + "</div>";
-    if (pl) h += '<div class="fx-card"><div class="fx-eyebrow">' + esc(pl.name) + "</div>" + (pl.rest ? '<p class="bt-muted">A rest day in your plan.</p>' : '<p class="bt-big" style="font-size:17px">Day ' + pl.day + ": " + esc(pl.label) + (pl.done ? " \u2713" : "") + "</p>" + (pl.chs.length ? '<button type="button" class="fx-btn small" data-read="' + pl.chs[0][0] + "," + pl.chs[0][1] + '">' + T.IC.book + "Start reading</button>" : "")) + "</div>";
+    pls.forEach(pl => { h += '<div class="fx-card"><div class="fx-eyebrow">' + esc(pl.name) + "</div>" + (pl.rest ? '<p class="bt-muted">A rest day in this plan.</p>' : '<p class="bt-big" style="font-size:17px">Day ' + pl.day + ": " + esc(pl.label) + (pl.done ? " \u2713" : "") + "</p>" + (pl.chs.length ? '<button type="button" class="fx-btn small" data-read="' + pl.chs[0][0] + "," + pl.chs[0][1] + '">' + T.IC.book + "Start reading</button>" : "")) + "</div>"; });
     h += ev.length ? '<div class="bt-list">' + ev.map(e => '<button type="button" class="bt-item" data-ev="' + esc(e.id) + '"><div class="bt-it-b"><b>' + esc(e.title || "Event") + "</b><small>" + esc([e.time ? fmtHM(e.time) : "All day", e.repeat === "weekly" ? "every week" : e.repeat === "yearly" ? "every year" : "", e.remind != null && e.remind !== "" ? "reminder " + remindLabel(+e.remind) : "", e.note || ""].filter(Boolean).join(" \u00b7 ")) + "</small>" + (e.ref ? '<small style="color:var(--gold)">' + esc(e.ref) + "</small>" : "") + "</div></button>").join("") + "</div>" : "";
     h += '<div class="bt-row" style="margin-top:10px"><button type="button" class="fx-btn small" data-a="add">' + T.IC.plus + "Add an event or reminder</button></div>";
     box.innerHTML = h;
@@ -151,5 +156,5 @@
     el.querySelector('[data-a="o"]').onclick = () => open();
   } });
 
-  window.BibleyCalendar = { open, eventsOn, planOn, store: S, editEvent, _test: { tick, fireAt } };
+  window.BibleyCalendar = { open, eventsOn, planOn, plansOn, store: S, editEvent, _test: { tick, fireAt } };
 })();
