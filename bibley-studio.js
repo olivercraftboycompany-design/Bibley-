@@ -463,9 +463,14 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.1";
+  const APP_VERSION = "10.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.2", date: "December 2026", items: [
+      ["Your welcome screen", "Bibley now says hello each time you open it, with soft music made right on your phone. Make it yours in Settings > Welcome screen: write your own greeting, pick the colours (Navy & gold, Sunrise, Ocean, Forest, Royal purple, Rose or Midnight) with a live preview, and choose how long it shows. Tap anywhere for music, or turn the sound or the whole screen off there."],
+      ["A quick tour", "New to Bibley? The welcome offers a short tour of Read, the Study Assistant, Today, Writings, Friends and Settings. Take it again any time from Settings > Welcome screen."],
+      ["Bibley Cloud", "The AI picker in the Study Assistant now has three parts. Offline: Bibley 4.0 and 3.0 on your phone, used by themselves whenever you're offline. Bibley Cloud: Bibley Cloud 4.0 (fuller answers) and 3.0 (quick answers) on Bibley's own server, 100 replies a day for everyone with an account on the new server. Bibley API: Bibley Pro, Bibley Flash and Bibley Plus. Need more Bibley Cloud? Settings > Account & Cloud Sync > Request unlimited."]
+    ] },
     { v: "10.1", date: "December 2026", items: [
       ["Bibley has its own server", "Accounts, Cloud Sync and Writings now live on Bibley's own server. If you already have an account, tap Move my account (in the banner or in Settings > Account & Cloud Sync) before Sunday, December 20. Type your password once and Bibley copies everything over, checks it all arrived, then switches. It takes about a minute and nothing is lost. Your other phones and tablets switch by themselves the next time Bibley opens on them, with no password to type."],
       ["A welcome on the new server", "After the move, Bibley says hello: a short welcome in navy and gold with a soft chime. Tap to skip it, or use the speaker button to turn the sound off. It shows once on each device, and with Reduce motion on it's a simple fade."],
@@ -803,7 +808,9 @@
     let seen = null; try { seen = localStorage.getItem(K_SEEN_VER); } catch {}
     if (seen === APP_VERSION) return;
     // 9.6: a brand-new install gets the "Help me build a plan" welcome (bibley-planmaker.js) instead of the updates log
-    setTimeout(() => { const PM = window.BibleyPlanMaker; if (PM && PM.firstRun && PM.firstRun()) { try { localStorage.setItem(K_SEEN_VER, APP_VERSION); } catch {} return; } whatsNew(); }, 900);
+    const go = () => { const PM = window.BibleyPlanMaker; if (PM && PM.firstRun && PM.firstRun()) { try { localStorage.setItem(K_SEEN_VER, APP_VERSION); } catch {} return; } whatsNew(); };
+    // 10.2: What's new waits until the welcome screen (and a new user's tour) is done (bibley-welcome.js)
+    setTimeout(() => { const W = window.BibleyWelcome; if (W && W.busy && W.busy()) W.after(() => setTimeout(go, 300)); else go(); }, 900);
   }
 
   /* ===================================================================

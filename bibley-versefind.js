@@ -154,7 +154,7 @@
       for (var i = 0; i < parsed.length; i++) { try { resolved.push(await resolve(parsed[i])); } catch (e) {} }
       out.results = dedupe(resolved).slice(0, MAX);
       out.dropped = parsed.length - out.results.length;
-      out.provider = AI.last && AI.last.provider;
+      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }   // 10.2: Bibley names only
       try { console.info("[Bibley Find] AI gave " + parsed.length + " reference(s), " + out.results.length + " verified"); } catch (e) {}
     } catch (e) {
       out.error = (e && e.message) || "error";

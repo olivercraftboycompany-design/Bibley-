@@ -216,6 +216,8 @@
   // 10.1: new accounts are made on the new server
   async function register(username, password, display_name) {
     const r = await call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: { username: String(username || "").trim(), password, display_name } });
+    // 10.2: the first account made on a device that never had the new-user welcome gets it, with the quick tour (bibley-welcome.js)
+    try { const W = window.BibleyWelcome; if (W && W.signedUp) W.signedUp(r.user); } catch (x) {}
     return begin(r, SRV ? "cf" : undefined);
   }
   // 10.1: the new server first; an account still on Tab is moved on the spot (bibley-move.js), else signed in on Tab

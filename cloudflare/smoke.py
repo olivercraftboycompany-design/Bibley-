@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test for bibley-api (Bibley 10.1). Usage: python3 smoke.py [base]  (needs ADMIN_USERS to include smoke_admin)"""
+"""Smoke test for bibley-api (Bibley 10.1 + 10.2 Bibley Cloud). Usage: python3 smoke.py [base]  (needs ADMIN_USERS to include smoke_admin)"""
 import json, sys, time, random, urllib.request, urllib.error
 A = sys.argv[1] if len(sys.argv) > 1 else "https://bibley-api.bibley.workers.dev"
 TAB = "https://bibley.sites.tab.bot"
@@ -21,7 +21,7 @@ def check(name, ok, info=""):
 sfx = str(random.randint(1000, 9999))
 UA, UB, ADM = "smoke_u" + sfx, "smoke_v" + sfx, "smoke_admin"
 
-s, j, h = call(A, "/api/health"); check("health", s == 200 and j["db"] == "ok", j)
+s, j, h = call(A, "/api/health"); check("health (10.2, Bibley Cloud listed)", s == 200 and j["db"] == "ok" and j.get("version") == "10.2" and len(j.get("ai", [])) == 2, j)
 s, j, h = call(A, "/api/auth/register", "POST", {"username": UA, "password": "Smoke-pass-1", "display_name": "Smoke U"})
 check("signup", s == 200 and j.get("token") and j["user"]["username"] == UA, j); TA = j.get("token")
 check("CORS allows the github.io app", h.get("Access-Control-Allow-Origin") == ORIGIN, h.get("Access-Control-Allow-Origin"))
@@ -63,13 +63,21 @@ s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TB); check("non-auth
 s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TA); check("author deletes writing", s == 200, j)
 s, j, _ = call(A, "/api/migrate/writings", "POST", {"restore": True, "writings": BK["writings"]}, TA); check("restore writings from backup", s == 200 and len(j["imported"]) == 1, j)
 # AI
-s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI quota", s == 200 and j["limit"] == 50 and j["used"] == 0, j)
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI quota (10.2: 100 a day, Bibley Cloud models listed)", s == 200 and j["limit"] == 100 and j["used"] == 0 and [m["id"] for m in j.get("models", [])] == ["bc3", "bc4"], j)
 t0 = time.time()
 s, j, _ = call(A, "/api/ai/chat", "POST", {"messages": [{"role": "user", "content": "What does John 3:16 mean?"}], "chips": True}, TA)
-check("AI reply (Qwen3 30B) in %.1fs" % (time.time() - t0), s == 200 and len(j.get("text", "")) > 40 and "<think>" not in j.get("text", ""), j)
+check("AI reply, 10.1 app request (AI_MODEL) in %.1fs" % (time.time() - t0), s == 200 and len(j.get("text", "")) > 40 and "<think>" not in j.get("text", ""), j)
 check("AI follow-up chips (Granite) 2-3", s == 200 and 2 <= len(j.get("suggest", [])) <= 3, j.get("suggest") if s == 200 else j)
 if s == 200: print("   answer words:", len(j["text"].split()), "| chips:", j["suggest"]); AIJ = j
-s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI usage counted", s == 200 and j["used"] == 1 and j["remaining"] == 49, j)
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI usage counted", s == 200 and j["used"] == 1 and j["remaining"] == 99, j)
+# 10.2 Bibley Cloud 3.0 / 4.0: persona on the server, the same daily count for every model
+for mid, nm in (("bc3", "Bibley Cloud 3.0"), ("bc4", "Bibley Cloud 4.0")):
+    t0 = time.time()
+    s, j, _ = call(A, "/api/ai/chat", "POST", {"model": mid, "context": "The reader has John 3 (KJV) open.", "messages": [{"role": "user", "content": "What does John 3:16 mean?"}], "chips": True}, TA)
+    check("%s reply in %.1fs" % (nm, time.time() - t0), s == 200 and j.get("model") == nm and j.get("model_id") == mid and len(j.get("text", "")) > 40, j)
+    if s == 200: print("   %s words: %d | chips: %s" % (nm, len(j["text"].split()), j.get("suggest")))
+s, j, _ = call(A, "/api/ai/chat", "POST", {"model": "gpt-9", "messages": [{"role": "user", "content": "hi"}]}, TA); check("unknown Bibley Cloud model refused (400)", s == 400, j)
+s, j, _ = call(A, "/api/ai/quota", tok=TA); check("one shared count across models (3 used, 97 left)", s == 200 and j["used"] == 3 and j["remaining"] == 97, j)
 s, j, _ = call(A, "/api/ai/unlimited", "POST", {"reason": "I lead a youth Bible study"}, TA); check("request unlimited", s == 200 and j["status"] == "pending", j)
 # admin
 s, j, _ = call(A, "/api/admin/stats", tok=TA); check("admin stats refused for normal users (403)", s == 403, j)
@@ -78,6 +86,7 @@ if s != 200: s, j, _ = call(A, "/api/auth/login", "POST", {"username": ADM, "pas
 TADM = j.get("token")
 s, j, _ = call(A, "/api/auth/me", tok=TADM); check("admin account sees is_admin", s == 200 and j["is_admin"] is True, j)
 s, j, _ = call(A, "/api/admin/stats", tok=TADM); check("admin stats", s == 200 and j["total_users"] >= 3 and j["ai_today"]["replies"] >= 1 and j["pending_requests"] >= 1, j)
+check("admin stats: replies per Bibley Cloud model today", s == 200 and {"bc3", "bc4"} <= {m["id"] for m in j.get("ai_models_today", [])}, j.get("ai_models_today"))
 print("   stats:", json.dumps(j)[:400])
 s, j, _ = call(A, "/api/admin/requests", tok=TADM); uid = next((r["user_id"] for r in j.get("items", []) if r["username"] == UA), None); check("pending requests list", s == 200 and uid, j)
 s, j, _ = call(A, "/api/admin/requests/" + str(uid), "POST", {"decision": "approve"}, TADM); check("approve unlimited", s == 200 and j["status"] == "approved", j)

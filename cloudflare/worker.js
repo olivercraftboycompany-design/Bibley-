@@ -19,10 +19,17 @@
        has moved: the Worker checks the token with Tab's /api/auth/me and the migrations table, then gives a new-server session)
      POST /api/migrate/done {sync_keys, writings}   GET /api/backup   (everything the account holds, as JSON)
      POST /api/ai/chat {system, messages, chips}  (AI_MODEL, default Gemma 4 26B-A4B; Granite 4.0 Micro writes chips)   GET /api/ai/quota   POST /api/ai/unlimited {reason}
+   New in 10.2 (Bibley Cloud):
+     POST /api/ai/chat {model:"bc3"|"bc4", context, messages, chips}  Bibley Cloud 3.0 (BC3_MODEL, default Llama 3.2 1B) or
+       Bibley Cloud 4.0 (BC4_MODEL, default Llama 3.2 3B) with the Bibley persona written here, the same voice as the app's
+       on-device Bibley 3.0 / 4.0. A request without "model" is a 10.1 app and still gets AI_MODEL (Gemma) exactly as before.
+       Every model shares one count per person per day (AI_DAILY_LIMIT, 100) and the server's daily neuron budget.
+     GET /api/ai/quota also lists the Bibley Cloud models; GET /api/admin/stats adds replies per model today.
      GET  /api/admin/stats   GET /api/admin/requests   POST /api/admin/requests/:user_id {decision:"approve"|"deny"}
    Env: DB (D1), AI (Workers AI), ADMIN_USERS (comma-separated usernames, secret or var; empty = no admins),
    TAB_LOOKUP_TOKEN (secret, optional: a Tab session used to stop new sign-ups taking a username that still lives on Tab),
-   TAB_CHECK_UNTIL (YYYY-MM-DD; after it Tab is never contacted for sign-ups), AI_DAILY_LIMIT (50), AI_DAILY_NEURONS (9500),
+   TAB_CHECK_UNTIL (YYYY-MM-DD; after it Tab is never contacted for sign-ups), AI_DAILY_LIMIT (100 since 10.2), AI_DAILY_NEURONS (9500),
+   BC3_MODEL / BC4_MODEL (10.2: the Workers AI models behind Bibley Cloud 3.0 / 4.0),
    ALLOWED_ORIGINS (extra comma-separated origins). */
 
 const TAB = "https://bibley.sites.tab.bot";
@@ -34,10 +41,18 @@ const KEY_RE = /^[A-Za-z0-9_.:-]{1,80}$/, USER_RE = /^[A-Za-z0-9_-]{3,24}$/;
 // Default is the closest model at the same price: Gemma 4 26B-A4B (a mixture-of-experts model like Qwen3-30B-A3B).
 // Change it without code: set the AI_MODEL variable (e.g. @cf/qwen/qwen3.8-27b - about 8x the neurons per reply).
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it", GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
+// 10.2 Bibley Cloud: the names people see, and the Workers AI models underneath (change them with the BC3_MODEL / BC4_MODEL vars)
+// The plan named @cf/meta/llama-3.2-1b-instruct for Cloud 3.0, but Cloudflare deprecated it on 2026-11-20 (error 5028), so
+// Cloud 3.0 runs on IBM Granite 4.0 H Micro (Apache 2.0; the cheapest small chat model left, ~1-2 neurons a reply).
+// alt: tried once if the model in use is deprecated or fails, so a retired model never takes Bibley Cloud down.
+const BC = { bc3: { name: "Bibley Cloud 3.0", model: "@cf/ibm-granite/granite-4.0-h-micro", alt: "@cf/meta/llama-3.2-3b-instruct", v: "BC3_MODEL", max: 230 },
+  bc4: { name: "Bibley Cloud 4.0", model: "@cf/meta/llama-3.2-3b-instruct", alt: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", v: "BC4_MODEL", max: 260 } };
+const bcModel = (env, id) => String(env[BC[id].v] || "").trim() || BC[id].model;
 // neurons per token (Workers AI pricing page, Nov 2026)
 const RATES = { "@cf/google/gemma-4-26b-a4b-it": [9091 / 1e6, 27273 / 1e6], "@cf/qwen/qwen3-30b-a3b-fp8": [4625 / 1e6, 30475 / 1e6],
   "@cf/qwen/qwen3.8-27b": [40909 / 1e6, 290909 / 1e6], "@cf/zai-org/glm-4.7-flash": [5500 / 1e6, 36400 / 1e6], "@cf/openai/gpt-oss-20b": [18182 / 1e6, 27273 / 1e6],
-  [GRANITE]: [1542 / 1e6, 10158 / 1e6] };
+  [GRANITE]: [1542 / 1e6, 10158 / 1e6], "@cf/meta/llama-3.2-1b-instruct": [2457 / 1e6, 18252 / 1e6], "@cf/meta/llama-3.2-3b-instruct": [4625 / 1e6, 30475 / 1e6],
+  "@cf/meta/llama-3.1-8b-instruct-fp8-fast": [4119 / 1e6, 34868 / 1e6] };
 const ORIGINS = ["https://olivercraftboycompany-design.github.io", "https://bibley.sites.tab.bot", "https://appassets.androidplatform.net",
   "capacitor://localhost", "https://localhost", "null"];
 
@@ -274,11 +289,20 @@ async function importWriting(env, me, w, trusted) {
 /* ---------------- Cloud AI ---------------- */
 const AI_SYSTEM = "You are Bibley, a warm, careful Bible study helper. Ground every answer in Scripture and cite references (Book chapter:verse). " +
   "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings.";
+// 10.2: Bibley Cloud speaks with the same voice as the app's on-device Bibley 3.0 (short, friendly) and Bibley 4.0 (fuller)
+const BC_PERSONA = {
+  bc3: "You are Bibley, a warm friend who knows the Bible well, chatting in a Bible app. Talk naturally and kindly in plain words, two to four sentences unless asked for more. " +
+    "Use the conversation to understand follow-ups (he, she, it, that verse, why?). Only state facts you are sure of; never invent a verse, quote, name or family relationship, and say so if you are unsure. " +
+    "When a verse helps, give its reference (Book Chapter:Verse); quote it word for word only if you know it exactly (King James Version). Say so when Christians disagree. Plain text, no lists or headings.",
+  bc4: "You are Bibley, a warm, knowledgeable, context-aware assistant inside a Bible app. You can define words, explain passages in context, answer follow-up questions and general questions clearly in plain language. " +
+    "Answer the question first, directly, in two to five plain sentences, then add one or two verses that really help, each as the reference (Book Chapter:Verse) and, only if you know it exactly, the King James words in quote marks. " +
+    "Use the earlier conversation to understand follow-ups. Never invent a verse, quote, Hebrew or Greek word, name or history; say so if you are unsure, and say so when Christians disagree. Plain text, no Markdown headings."
+};
 function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
 // ~500 tokens in: a short system prompt, the newest question, and as much recent history as still fits (newest first)
-function leanMessages(sys, msgs, model) {
+function leanMessages(sys, msgs, model, persona) {
   const BUDGET = 2000;                                       // characters (~4 per token)
-  const system = clip(sys || AI_SYSTEM, 700) + " Answer in at most 160 words.";
+  const system = persona ? persona + (sys ? " " + clip(sys, 420) : "") + " Answer in at most 160 words." : clip(sys || AI_SYSTEM, 700) + " Answer in at most 160 words.";
   const list = (Array.isArray(msgs) ? msgs : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content);
   const last = list.pop(); if (!last || last.role !== "user") fail(400, "Ask a question");
   const q = clip(last.content, 700);
@@ -311,6 +335,7 @@ async function quota(env, me) {
   const budgetLeft = !(b && (b.exhausted || b.neurons >= budget));
   const reset = Date.parse(day + "T00:00:00Z") + 864e5;
   return { ok: true, day, used, limit: lim, unlimited, remaining: unlimited ? null : Math.max(0, lim - used), budget_left: budgetLeft, reset_at: reset,
+    models: Object.keys(BC).map((id) => ({ id, name: BC[id].name })),
     request: req ? { status: req.status, reason: req.reason, created_at: req.created_at, decided_at: req.decided_at } : null };
 }
 async function aiChat(env, me, b) {
@@ -318,9 +343,17 @@ async function aiChat(env, me, b) {
   if (!q.unlimited && q.used >= q.limit) return [429, { ok: false, code: "cap", fallback: "local", error: "You've used today's " + q.limit + " Cloud AI replies.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
   if (!q.budget_left) return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   if (!env.AI) fail(503, "Cloud AI isn't set up on this server");
-  const MODEL = env.AI_MODEL || DEFAULT_MODEL, msgs = leanMessages(b.system, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
+  // 10.2: "bc3" / "bc4" = Bibley Cloud 3.0 / 4.0 (persona written here, the app sends only its reading context). No model = a 10.1 app (Gemma, as before).
+  const bc = b.model == null || b.model === "" ? null : BC[b.model] ? String(b.model) : fail(400, "Unknown model");
+  let MODEL = bc ? bcModel(env, bc) : (env.AI_MODEL || DEFAULT_MODEL);
+  const msgs = bc ? leanMessages(b.context, b.messages, MODEL, BC_PERSONA[bc]) : leanMessages(b.system, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
   let r;
-  try { r = await env.AI.run(MODEL, { messages: msgs, max_tokens: 220, temperature: 0.5, chat_template_kwargs: { enable_thinking: false } }); /* answer straight away: no hidden reasoning tokens */ }
+  try {
+    const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 220, temperature: bc ? 0.4 : 0.5 };
+    if (!bc) opts.chat_template_kwargs = { enable_thinking: false };   // Gemma / Qwen: answer straight away, no hidden reasoning tokens
+    try { r = await env.AI.run(MODEL, opts); }
+    catch (e1) { if (!bc || outOfNeurons(e1) || BC[bc].alt === MODEL) throw e1; console.warn("Bibley Cloud: " + MODEL + " failed, trying " + BC[bc].alt, e1 && e1.message); MODEL = BC[bc].alt; r = await env.AI.run(MODEL, opts); }
+  }
   catch (e) {
     if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
     return [502, { ok: false, code: "ai_error", error: "Cloud AI didn't answer", detail: clip(e && e.message, 160) }];
@@ -343,10 +376,16 @@ async function aiChat(env, me, b) {
     env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,?) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1, neurons=neurons+excluded.neurons").bind(me.id, day, n),
     env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons, calls=calls+1").bind(day, n)
   ]);
-  return [200, { ok: true, text, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: "Bibley Cloud" }];
+  // 10.2: replies per model per day for the admin dashboard (migrate-10.2.sql; a missing table never stops an answer)
+  try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,?) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1, neurons=neurons+excluded.neurons").bind(day, bc || "legacy", n).run(); } catch (e) {}
+  return [200, { ok: true, text, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy" }];
 }
 
 /* ---------------- admin ---------------- */
+async function modelsToday(env, day) {
+  try { const rows = (await env.DB.prepare("SELECT model, replies, neurons FROM ai_model_day WHERE day=?").bind(day).all()).results;
+    return rows.map((r) => ({ id: r.model, name: BC[r.model] ? BC[r.model].name : "Cloud AI (10.1 app)", replies: r.replies, neurons: Math.round(r.neurons * 10) / 10 })); } catch (e) { return []; }
+}
 async function adminStats(env) {
   const day = today(), since = now() - 14 * 864e5, dsince = today(since);
   const one = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).first()) || {};
@@ -361,7 +400,7 @@ async function adminStats(env) {
   return { ok: true, day, total_users: users.n || 0, moved_from_tab: moved.n || 0, writings: writings.n || 0, comments: comments.n || 0,
     signups_per_day: signups, daily_actives: actives, active_today: (actives.find((a) => a.day === day) || {}).n || 0,
     ai_today: { replies: aiT.replies || 0, people: aiT.people || 0, neurons: Math.round((budget.neurons || 0) * 10) / 10, budget: parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500, exhausted: !!budget.exhausted, limit_per_person: parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50 },
-    pending_requests: pending.n || 0 };
+    pending_requests: pending.n || 0, ai_models_today: await modelsToday(env, day) };
 }
 
 /* ---------------- router ---------------- */
@@ -370,7 +409,7 @@ async function route(req, env, ctx) {
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (p === "/" || p === "/api/health") {
     let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
-    return { ok: true, db, version: "10.1", server: "cloudflare" };
+    return { ok: true, db, version: "10.2", server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
   }
   if (p === "/api/auth/register" && M === "POST") {
     if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");

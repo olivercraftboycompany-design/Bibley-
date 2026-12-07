@@ -280,7 +280,7 @@
       out.none = !parsed.length;
       out.results = mergeAI(dedupe(res));
       out.dropped = parsed.length - out.results.length;
-      out.provider = AI.last && AI.last.provider;
+      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }   // 10.2: Bibley names only
       try { console.info("[Bibley Prophecy] AI gave " + parsed.length + " prophecy line(s), " + out.results.length + " verified"); } catch (e) {}
     } catch (e) {
       out.error = (e && e.message) || "error";
