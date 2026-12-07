@@ -14,7 +14,8 @@
     HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", NOTES: "bibley_notes_v1", VBM: "bibley_vbm_v1",
     PLAN: "bibley_plan_v1", READ: "bibley_read_v1", ACT: "bibley_activity_v1", PREFS: "bibley_prefs_v1",
     SEEN: "bibley_today_seen_v1", VOTD: "bibley_votd_v1", POS: "bible_last_pos_v1", NB: "bibley_notebook_v1",
-    MY: "bibley_myplans_v1", STASH: "bibley_plan_stash_v1"   // 9.6 Make your own plan (bibley-planmaker.js) + saved progress of plans you switched away from
+    MY: "bibley_myplans_v1", STASH: "bibley_plan_stash_v1",   // 9.6 Make your own plan (bibley-planmaker.js) + saved progress of plans you switched away from
+    MULTI: "bibley_plans_multi_v1"                               // 10.3 several reading plans at once (see "several reading plans" below)
   };
   const COLORS = ["yellow", "green", "blue", "pink", "purple"];
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -81,18 +82,11 @@
   function markActive(day = dayStr()) { const a = load(K.ACT, []); if (!a.includes(day)) { a.push(day); a.sort(); save(K.ACT, a.slice(-800)); } }
   function streak() {
     const set = new Set(load(K.ACT, [])); const today = dayStr();
-    // 9.6: a rest day of the active custom plan (a weekday it skips, on or after its start) doesn't break the streak
+    // 9.6: a rest day (a weekday a custom plan skips, on or after its start) doesn't break the streak; 10.3: only when every plan you follow rests that day
     const rest = restTest();
     let d = set.has(today) || rest(today) ? today : addDays(today, -1), n = 0, guard = 0;
     while ((set.has(d) || rest(d)) && guard++ < 1200) { if (set.has(d)) n++; d = addDays(d, -1); }
     return { n, today: set.has(today) };
-  }
-  function restTest() {
-    let p = null; try { p = load(K.PLAN, null); } catch {}
-    const def = p && planDef(p.id); const wd = def && def.weekdays;
-    if (!wd || !wd.length || wd.length >= 7) return () => false;
-    const from = p.started || "0000";
-    return s => { if (s < from) return false; const [y, m, d] = s.split("-").map(Number); return !wd.includes(new Date(y, m - 1, d).getDay()); };
   }
   const readMap = () => load(K.READ, {});
   const PG = () => window.BibleyProgress || null;   // 8.5 Reading progress
@@ -160,59 +154,158 @@
   }
   const planDaysCache = {};
   const planDays = id => PLANS[id] ? (planDaysCache[id] || (planDaysCache[id] = PLANS[id].days())) : ((planDef(id) || { days: () => [] }).days());
-  const getPlan = () => { const p = load(K.PLAN, null); return p && planDef(p.id) ? p : null; };
-  function planState() {
-    const p = getPlan(); if (!p) return null;
-    const days = planDays(p.id), done = p.done || {}; if (!days.length) return null;
+  /* ================= 10.3: several reading plans at once =================
+     "bibley_plans_multi_v1" { v: 1, plans: { [id]: { id, st, started, done: { dayIdx: "YYYY-MM-DD" | "skip" }, order, updated, pausedAt?, past? } }, legacy }
+       st: "on" = following (its own Today card), "paused" = progress kept (Resume), "off" = stopped. A stopped plan stays as a small
+       record so a sync from another device doesn't bring it back, and so its finished days still count in Recap. Each record carries
+       "updated" (ms), so Cloud Sync keeps the newest copy of each plan. "past" keeps the days finished before a restart (for Recap).
+     Older Bibley versions keep working: "bibley_plan_v1" always holds the first plan you follow (the main plan, also on the widget) and
+     "bibley_plan_stash_v1" the paused ones. "legacy" remembers what was last written there, so a day an older version marked done
+     (or a plan it switched to) is folded back in. */
+  const MAX_ON = 8;
+  const isObjX = x => !!x && typeof x === "object" && !Array.isArray(x);
+  const isDayS = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const doneObj = d => isObjX(d) ? d : {};
+  const sortObj = o => { const r = {}; Object.keys(doneObj(o)).sort((a, b) => a - b).forEach(k => r[k] = o[k]); return r; };
+  const normLegacy = p => isObjX(p) && p.id ? JSON.stringify({ id: p.id, started: p.started || "", done: sortObj(p.done) }) : "";
+  const unionDone = (a, b) => { const o = Object.assign({}, doneObj(b)); Object.keys(doneObj(a)).forEach(k => { if (!o[k] || (o[k] === "skip" && a[k] !== "skip")) o[k] = a[k]; }); return o; };
+  const recs = m => Object.keys(m.plans).map(k => m.plans[k]).filter(r => isObjX(r) && r.id);
+  const byOrder = (a, b) => (+a.order || 0) - (+b.order || 0) || String(a.id).localeCompare(String(b.id));
+  const onRecs = m => recs(m).filter(r => r.st === "on" && planDef(r.id)).sort(byOrder);
+  const pausedRecs = m => recs(m).filter(r => r.st === "paused" && planDef(r.id)).sort((a, b) => String(b.pausedAt || "").localeCompare(String(a.pausedAt || "")) || byOrder(a, b));
+  const nextOrder = m => recs(m).reduce((x, r) => Math.max(x, +r.order || 0), 0) + 1;
+  const stash = () => { const s = load(K.STASH, {}); return isObjX(s) ? s : {}; };
+  // keep the days finished before a restart, so Recap still counts them
+  function keepPast(r) { const past = Array.isArray(r.past) ? r.past : []; Object.keys(doneObj(r.done)).forEach(i => { const d = r.done[i]; if (isDayS(d)) past.push([d, +i + 1]); }); r.past = past.slice(-1500); }
+  function writeMulti(m) {
+    const on = onRecs(m), first = on[0];
+    const legacy = first ? { id: first.id, started: first.started || dayStr(), done: doneObj(first.done) } : null;
+    if (legacy) { if (normLegacy(load(K.PLAN, null)) !== normLegacy(legacy)) save(K.PLAN, legacy); }
+    else if (localStorage.getItem(K.PLAN) != null) { try { localStorage.removeItem(K.PLAN); } catch {} }
+    const s = {}; pausedRecs(m).forEach(r => { s[r.id] = { started: r.started, done: doneObj(r.done), at: r.pausedAt || dayStr() }; });
+    if (JSON.stringify(stash()) !== JSON.stringify(s)) save(K.STASH, s);
+    m.legacy = legacy ? normLegacy(legacy) : ""; m.v = 1;
+    save(K.MULTI, m);
+  }
+  // read the plans, moving a 10.2.1 single plan (and its paused plans) over the first time, and folding in what an older version changed
+  function multi() {
+    let m = load(K.MULTI, null), dirty = false; const now = Date.now();
+    if (!isObjX(m) || !isObjX(m.plans)) { m = { v: 1, plans: {}, legacy: "" }; dirty = true; }
+    const L = load(K.PLAN, null), nl = normLegacy(L);
+    if (nl && nl !== m.legacy && planDef(L.id)) {
+      const r = m.plans[L.id], ls = L.started || dayStr();
+      // days another plan has on the same date are left out: a Cloud Sync merge of two devices' main plans can mix their days
+      const foreign = new Set(); recs(m).forEach(x => { if (x.id !== L.id) Object.keys(doneObj(x.done)).forEach(i => foreign.add(i + "|" + x.done[i])); });
+      const ld = {}; Object.keys(doneObj(L.done)).forEach(i => { if (!foreign.has(i + "|" + L.done[i]) || (r && r.done && r.done[i])) ld[i] = L.done[i]; });
+      if (r && r.st === "on") {
+        if ((r.started || "") === ls) r.done = unionDone(ld, r.done);
+        else { keepPast(r); r.started = ls; r.done = doneObj(L.done); }
+      } else {
+        // an older version started, resumed or switched to this plan: follow it as the main plan, keep the others
+        const nr = { id: L.id, st: "on", started: ls, done: r && (r.started || "") === ls ? unionDone(ld, r.done) : doneObj(L.done), order: Math.min(0, ...recs(m).map(x => +x.order || 0)) - 1, updated: now };
+        if (r && (r.started || "") !== ls) { keepPast(r); nr.past = r.past; }
+        m.plans[L.id] = nr;
+      }
+      m.plans[L.id].updated = now; dirty = true;
+    }
+    const s = stash(); Object.keys(s).forEach(id => { const x = s[id]; if (!m.plans[id] && isObjX(x) && planDef(id)) { m.plans[id] = { id, st: "paused", started: x.started || dayStr(), done: doneObj(x.done), pausedAt: x.at || dayStr(), order: nextOrder(m), updated: now }; dirty = true; } });
+    if (dirty) writeMulti(m);
+    return m;
+  }
+  function stateOf(r) {
+    if (!r) return null; const def = planDef(r.id); if (!def) return null;
+    const days = planDays(r.id), done = doneObj(r.done); if (!days.length) return null;
+    r.done = done;
     let idx = days.findIndex((_, i) => !done[i]); const finished = idx < 0; if (finished) idx = days.length - 1;
     const doneCount = Object.keys(done).filter(i => +i < days.length).length;
-    const def = planDef(p.id);
-    return { p, def, days, idx, today: days[idx], finished, doneCount, total: days.length, pct: Math.round(doneCount / days.length * 100) };
+    const today = dayStr(), doneToday = Object.keys(done).filter(i => done[i] === today).map(Number).sort((a, b) => a - b);
+    return { p: r, id: r.id, def, days, idx, today: days[idx], finished, doneCount, total: days.length, pct: Math.round(doneCount / days.length * 100), doneToday, complete: finished && !!done[idx] };
   }
+  const planStates = () => onRecs(multi()).map(stateOf).filter(Boolean);
+  const planState = () => planStates()[0] || null;          // the main plan (first one you follow): widget, Recap ring, older callers
+  const getPlan = () => { const st = planState(); return st ? st.p : null; };
   function summarize(chs) {
     const parts = []; let i = 0;
     while (i < chs.length) { const b = chs[i][0]; let j = i; while (j + 1 < chs.length && chs[j + 1][0] === b && chs[j + 1][1] === chs[j][1] + 1) j++;
       parts.push(BOOKS[b][1] + " " + chs[i][1] + (j > i ? "–" + chs[j][1] : "")); i = j + 1; }
     return parts.join(" · ");
   }
-  // 9.6: switching plans keeps the old plan's progress (resume it later); restart starts from Day 1.
-  const stash = () => { const s = load(K.STASH, {}); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; };
-  function stashCurrent() { const cur = load(K.PLAN, null); if (!cur || !cur.id || !Object.keys(cur.done || {}).length) return; const s = stash(); s[cur.id] = { started: cur.started, done: cur.done, at: dayStr() }; save(K.STASH, s); }
+  function planChanged() { updateDock(); refreshDoneButton(); try { window.dispatchEvent(new CustomEvent("bibley:plans")); } catch {} }
+  // Start a plan alongside the ones you follow (or restart it from Day 1); resume picks a paused plan up where it stopped.
   function startPlan(id, opts) {
-    opts = opts || {}; const def = planDef(id); if (!def) return;
-    const cur = load(K.PLAN, null); if (cur && cur.id !== id) stashCurrent();
-    const s = stash(), saved = s[id]; if (saved) { delete s[id]; save(K.STASH, s); }
-    if (opts.resume && saved) { save(K.PLAN, { id, started: saved.started || dayStr(), done: saved.done || {} }); toast("Resumed " + def.name); }
-    else { const st = def.start && def.start > dayStr() ? def.start : dayStr(); save(K.PLAN, { id, started: st, done: {} }); toast(def.name + " started"); }
-    updateDock(); refreshDoneButton();
+    opts = opts || {}; const def = planDef(id); if (!def) return false;
+    const m = multi(), r = m.plans[id], now = Date.now();
+    if (opts.resume && r && r.st === "paused") {
+      if (onRecs(m).length >= MAX_ON) { toast(`You can follow up to ${MAX_ON} plans at once. Pause or stop one first.`, 3600); return false; }
+      r.st = "on"; r.order = nextOrder(m); r.updated = now; delete r.pausedAt; writeMulti(m); toast("Resumed " + def.name); planChanged(); return true;
+    }
+    if (!(r && r.st === "on") && onRecs(m).length >= MAX_ON) { toast(`You can follow up to ${MAX_ON} plans at once. Pause or stop one first.`, 3600); return false; }
+    const nr = { id, st: "on", started: def.start && def.start > dayStr() ? def.start : dayStr(), done: {}, order: r && r.st === "on" ? r.order : nextOrder(m), updated: now };
+    if (r) { keepPast(r); if (r.past && r.past.length) nr.past = r.past; }
+    m.plans[id] = nr; writeMulti(m);
+    toast(r && (r.st === "on" || r.st === "paused") && !opts.quiet ? def.name + " restarted from Day 1" : def.name + " started"); planChanged(); return true;
+  }
+  function pausePlan(id) {
+    const m = multi(), r = m.plans[id]; if (!r || r.st !== "on") return false;
+    r.st = "paused"; r.pausedAt = dayStr(); r.updated = Date.now(); writeMulti(m);
+    const d = planDef(id); toast(`Paused ${d ? d.name : "plan"}. Resume it any time from Reading plans.`, 3200); planChanged(); return true;
+  }
+  function stopPlan(id, quiet) {
+    const m = multi(), r = m.plans[id]; if (!r || r.st === "off") return false;
+    r.st = "off"; r.updated = Date.now(); delete r.pausedAt; writeMulti(m);
+    const d = planDef(id); if (!quiet) toast("Stopped " + (d ? d.name : "plan")); planChanged(); return true;
+  }
+  function movePlanUp(id) {
+    const m = multi(), on = onRecs(m), i = on.findIndex(r => r.id === id); if (i <= 0) return false;
+    const a = on[i - 1], b = on[i], t = +a.order || 0; a.order = +b.order || 0; b.order = t; if (a.order === b.order) b.order = a.order - 1;
+    a.updated = b.updated = Date.now(); writeMulti(m); planChanged(); return true;
   }
   // 9.9.1: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
   // the days skipped are kept as "skip" (not counted as chapters read).
   async function adventCatchUp() {
-    const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
+    const m = multi(), p = m.plans.advent; if (!p || p.st !== "on") return;
     const i = adventDayIdx(); if (i <= 0) return;
     const when = new Date(adventStart() + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
     if (!(await bConfirm(`Advent began ${when}. Start at today's reading (Day ${i + 1}) and skip the days before?\n\n"Start at Day 1" reads from the beginning.`, { title: "Catch up on Advent?", okLabel: "Start at Day " + (i + 1), cancelLabel: "Start at Day 1" }))) return;
-    p.done = p.done || {}; for (let k = 0; k < i; k++) if (!p.done[k]) p.done[k] = "skip"; save(K.PLAN, p);
-    updateDock(); refreshDoneButton();
+    const m2 = multi(), q = m2.plans.advent; if (!q || q.st !== "on") return;
+    q.done = doneObj(q.done); for (let k = 0; k < i; k++) if (!q.done[k]) q.done[k] = "skip"; q.updated = Date.now(); writeMulti(m2);
+    planChanged();
   }
-  function completeDay(silent) {
-    const st = planState(); if (!st || st.finished && st.p.done[st.idx]) return;
-    const p = st.p; p.done = p.done || {}; p.done[st.idx] = dayStr(); save(K.PLAN, p);
+  // Mark the current day of one plan done (the first plan you follow when no id is given).
+  function completeDay(id, silent) {
+    const m = multi(), r = id ? m.plans[id] : onRecs(m)[0]; if (!r || r.st !== "on") return null;
+    const st = stateOf(r); if (!st || st.complete) return null;
+    r.done = doneObj(r.done); r.done[st.idx] = dayStr(); r.updated = Date.now(); writeMulti(m);
     const rm = readMap(); st.today.forEach(([b, c, part]) => { if (!part && !rm[chKey(b, c)]) rm[chKey(b, c)] = dayStr(); }); save(K.READ, rm);   // 9.6: a passage that is only part of a chapter doesn't mark the chapter read
     markActive();
-    const s = streak().n; const after = planState();
-    if (!silent) toast(after.finished ? "Plan complete: " + st.def.name : `Day ${st.idx + 1} done ✓ · ${s}-day streak`, 3200);
-    updateDock(); refreshDoneButton();
+    const after = stateOf(r), res = { name: st.def.name, day: st.idx + 1, finished: !!(after && after.complete) };
+    if (!silent) { const s = streak().n; toast(res.finished ? "Plan complete: " + st.def.name : `Day ${st.idx + 1} done ✓ · ${st.def.name} · ${s}-day streak`, 3200); }
+    planChanged(); return res;
   }
-  // A chapter checked as read: count it toward today's plan reading; finish the day when all are read.
+  // A chapter checked as read: it counts toward today's reading of every plan you follow that has it; a plan's day is done when all its chapters are read.
   function onChapterRead(b, c) {
     markActive();
-    const st = planState(); if (!st || st.finished && st.p.done[st.idx]) return false;
-    const inToday = st.today.some(([x, y]) => x === b && y === c); if (!inToday) return false;
-    const rm = readMap();
-    if (st.today.every(([x, y]) => rm[chKey(x, y)])) { completeDay(); return true; }
-    return true;
+    let counted = false; const finished = [];
+    planStates().forEach(st => {
+      if (st.complete || !st.today.some(([x, y]) => x === b && y === c)) return;
+      counted = true; const rm = readMap();
+      if (st.today.every(([x, y]) => rm[chKey(x, y)])) { const r = completeDay(st.id, true); if (r) finished.push(r); }
+    });
+    if (finished.length) { const s = streak().n; toast(finished.length === 1 ? (finished[0].finished ? "Plan complete: " + finished[0].name : `Day ${finished[0].day} done ✓ · ${finished[0].name} · ${s}-day streak`) : `${finished.length} plan days done ✓ · ${s}-day streak`, 3200); onChapterRead.toasted = Date.now(); }
+    return counted;
+  }
+  // 9.6 rest days: a weekday a custom plan skips (on or after its start). 10.3: a day only rests the streak when every plan you follow rests.
+  function planRestTest(r) {
+    const def = r && planDef(r.id), wd = def && def.weekdays;
+    if (!wd || !wd.length || wd.length >= 7) return () => false;
+    const from = r.started || "0000";
+    return s => { if (s < from) return false; const [y, m, d] = s.split("-").map(Number); return !wd.includes(new Date(y, m - 1, d).getDay()); };
+  }
+  function restTest() {
+    let on = []; try { on = onRecs(multi()); } catch {}
+    if (!on.length) return () => false;
+    const tests = on.map(planRestTest);
+    return s => tests.every(t => t(s));
   }
 
   /* ================= sheet ================= */
@@ -558,13 +651,38 @@
   const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta"];
   // 7.4: the recap day log (time in Bibley, chapters opened) rides along too.
   const K_DAYLOG = "bibley_daylog_v1";
-  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1", K.MY, K.STASH]);
+  const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1", K.MY, K.STASH, K.MULTI]);
   function exportBackup() {
+    try { multi(); } catch {}   // 10.3: a 10.2.1 plan is moved over before the backup is made
     const data = {}; BACKUP_KEYS.forEach(k => { const v = load(k, null); if (v != null) data[k] = v; });
     const blob = new Blob([JSON.stringify({ app: "Bibley", kind: "backup", v: 1, exported: new Date().toISOString(), data }, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "bibley-backup-" + dayStr() + ".json";
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast("Backup saved to Downloads");
+  }
+  // 10.3: a backup's plans join the ones on this device (the newer copy of each plan wins). A backup from before 10.3 adds its plan
+  // (more days done than here wins, as before) and its paused plans.
+  function importPlans(d) {
+    const m = multi(), now = Date.now(); let ch = false;
+    const bm = d[K.MULTI];
+    if (isObjX(bm) && isObjX(bm.plans)) {
+      Object.keys(bm.plans).forEach(id => { const x = bm.plans[id]; if (!isObjX(x) || !x.id || x.id !== id) return; const cur = m.plans[id];
+        if (!cur || (+x.updated || 0) > (+cur.updated || 0)) { m.plans[id] = Object.assign({}, x, { done: doneObj(x.done) }); ch = true; } });
+    } else {
+      const L = d[K.PLAN];
+      if (isObjX(L) && L.id && planDef(L.id)) {
+        const cur = m.plans[L.id], ls = L.started || dayStr();
+        if (cur && cur.st !== "off" && (cur.started || "") === ls) { cur.done = unionDone(L.done, cur.done); cur.updated = now; ch = true; }
+        else if (!cur || cur.st === "off" || Object.keys(doneObj(L.done)).length > Object.keys(doneObj(cur.done)).length) {
+          const nr = { id: L.id, st: cur && cur.st === "paused" ? "paused" : "on", started: ls, done: doneObj(L.done), order: cur && cur.st !== "off" ? cur.order : nextOrder(m), updated: now };
+          if (cur) { keepPast(cur); if (cur.past && cur.past.length) nr.past = cur.past; } if (nr.st === "paused") nr.pausedAt = cur.pausedAt || dayStr();
+          m.plans[L.id] = nr; ch = true;
+        }
+      }
+      const S = d[K.STASH];
+      if (isObjX(S)) Object.keys(S).forEach(id => { const x = S[id]; if (!m.plans[id] && isObjX(x) && planDef(id)) { m.plans[id] = { id, st: "paused", started: x.started || dayStr(), done: doneObj(x.done), pausedAt: x.at || dayStr(), order: nextOrder(m), updated: now }; ch = true; } });
+    }
+    if (ch) { writeMulti(m); planChanged(); }
   }
   function importBackup(text) {
     let j; try { j = JSON.parse(text); } catch { toast("That file isn't a Bibley backup"); return false; }
@@ -576,8 +694,7 @@
     merge(K.HL, "obj"); merge(K.NOTES, "obj"); merge(K.VBM, "obj"); merge(K.READ, "obj"); merge(K.ACT, "set");
     if (Array.isArray(d[K.BM])) { const cur = load(K.BM, []); d[K.BM].forEach(x => { if (!cur.some(y => y.bookIdx === x.bookIdx && y.chapter === x.chapter)) cur.push(x); }); save(K.BM, cur); }
     if (Array.isArray(d[K.MY])) { const cur = myPlans(); d[K.MY].forEach(x => { if (x && x.id && !cur.some(y => y.id === x.id)) cur.push(x); }); save(K.MY, cur); }   // 9.6
-    if (d[K.STASH] && typeof d[K.STASH] === "object") save(K.STASH, Object.assign({}, d[K.STASH], stash()));
-    if (d[K.PLAN]) { const cur = getPlan(); if (!cur || Object.keys(d[K.PLAN].done || {}).length > Object.keys(cur.done || {}).length) save(K.PLAN, d[K.PLAN]); }
+    importPlans(d);   // 10.3 (the plans you follow, paused plans; backups from before 10.3 too)
     if (d[K.PREFS] && !localStorage.getItem(K.PREFS)) { save(K.PREFS, d[K.PREFS]); applyPrefs(); }
     if (d[K.NB] && window.BibleyNotes && window.BibleyNotes.importData) window.BibleyNotes.importData(d[K.NB]);
     if (d[K_DAYLOG]) { if (window.BibleyRecap) window.BibleyRecap.importLog(d[K_DAYLOG]); else if (!localStorage.getItem(K_DAYLOG)) save(K_DAYLOG, d[K_DAYLOG]); }
@@ -592,58 +709,107 @@
     const s = streak();
     return `<div class="fx-streak"><span class="fire ${s.n ? "" : "off"}">${IC.flame}</span><div><div class="n">${s.n} day${s.n === 1 ? "" : "s"}</div><div class="fx-muted">${s.n ? (s.today ? "You read today. Keep it going!" : "Read today to keep your streak") : "Read a chapter to start a streak"}</div></div></div>`;
   }
-  function todayPlanHtml(st) {
-    const rm = readMap(), def = st.def || planDef(st.p.id);
-    if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(def.name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
+  function planIcon(pl) { return IC[pl.icon] || pl.svg || (pl.custom ? PEN_IC : pl.ico || ""); }
+  // One plan's reading for today. opts.compact: the slimmer row used when you follow more than three plans.
+  function todayPlanHtml(st, opts) {
+    opts = opts || {};
+    const rm = readMap(), def = st.def || planDef(st.p.id), id = esc(st.p.id);
+    if (st.complete) return `<div class="fx-eyebrow">${esc(def.name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
     // 9.6: custom plans can carry a label (verse ranges) and a title per day, rest days and a later start date
     const label = def.labels && def.labels[st.idx], title = def.titles && def.titles[st.idx];
     let note = "";
     if (st.p.started && st.p.started > dayStr()) note = `Starts ${new Date(st.p.started + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}. You can read ahead.`;
-    else if (restTest()(dayStr())) note = "Rest day today. Nothing scheduled; read ahead if you like.";
+    else if (planRestTest(st.p)(dayStr())) note = "Rest day today. Nothing scheduled; read ahead if you like.";
+    const doneNote = st.doneToday.length ? `<div class="fx-mp-donetoday">${IC.check}${st.doneToday.length === 1 ? "Day " + (st.doneToday[0] + 1) : "Days " + st.doneToday.map(i => i + 1).join(", ")} done today</div>` : "";
+    const chips = `<div class="fx-chips">${st.today.map(([b, c]) => `<button class="fx-chip ${rm[chKey(b, c)] ? "done" : ""}" data-b="${b}" data-c="${c}">${esc(refOf(b, c))}</button>`).join("")}</div>`;
+    const btn = opts.compact ? `<div class="fx-mp-rowa"><button class="fx-btn primary small" data-a="markday" data-id="${id}">${IC.check}Mark today's reading done</button></div>`
+      : `<button class="fx-btn primary block" data-a="markday" data-id="${id}" style="margin-top:12px">${IC.check}Mark today's reading done</button>`;
+    if (opts.compact) return `<div class="fx-mp-rowh"><span class="fx-mp-ic">${planIcon(def)}</span><div class="fx-mp-rowt"><b>${esc(def.name)}</b><span class="fx-muted">Day ${st.idx + 1} of ${st.total} · ${st.pct}%</span></div></div>
+      <div class="fx-mp-label">${esc(label || summarize(st.today))}</div>${note ? `<div class="fx-muted pm-restnote">${esc(note)}</div>` : ""}${doneNote}
+      ${chips}<div class="fx-bar fx-mp-bar" aria-label="${esc(def.name)} progress"><i style="width:${st.pct}%"></i></div>${btn}`;
     return `<div class="fx-eyebrow">${esc(def.name)} · Day ${st.idx + 1} of ${st.total}</div>
       ${title ? `<div class="fx-muted" style="margin-top:4px">${esc(title)}</div>` : ""}
       <div style="font-family:Fraunces,Georgia,serif;font-size:17px;margin-top:6px;color:var(--gold-soft)">${esc(label || summarize(st.today))}</div>
-      ${note ? `<div class="fx-muted pm-restnote" style="margin-top:4px">${esc(note)}</div>` : ""}
-      <div class="fx-chips">${st.today.map(([b, c]) => `<button class="fx-chip ${rm[chKey(b, c)] ? "done" : ""}" data-b="${b}" data-c="${c}">${esc(refOf(b, c))}</button>`).join("")}</div>
+      ${note ? `<div class="fx-muted pm-restnote" style="margin-top:4px">${esc(note)}</div>` : ""}${doneNote}
+      ${chips}
       <div class="fx-bar" aria-label="Plan progress"><i style="width:${st.pct}%"></i></div><div class="fx-muted">${st.doneCount} of ${st.total} days · ${st.pct}%</div>
-      <button class="fx-btn primary block" data-a="markday" style="margin-top:12px">${IC.check}Mark today's reading done</button>`;
+      ${btn}`;
   }
+  function rerenderPlanViews() { if (sheetView === "plans") plansSheet(true); else if (sheetView === "today") todaySheet(true); }
   function wirePlanCard(el) {
     el.querySelectorAll(".fx-chip[data-b]").forEach(b => b.onclick = () => jumpTo(+b.dataset.b, +b.dataset.c));
-    const md = el.querySelector('[data-a="markday"]'); if (md) md.onclick = () => { completeDay(); if (sheetView === "plans") plansSheet(); else if (sheetView === "today") todaySheet(); };
+    el.querySelectorAll('[data-a="markday"]').forEach(md => md.onclick = () => { completeDay(md.dataset.id || null); rerenderPlanViews(); });
   }
-  function plansSheet() {
+  // The plans you follow on Today: one card each (inside the streak card), or one stacked card with a row each when there are more than three.
+  function todayPlansHtml(sts) {
+    if (sts.length === 1) return `<div style="height:12px"></div>${todayPlanHtml(sts[0])}`;
+    if (sts.length <= 3) return `<div class="fx-mp-list">${sts.map(st => `<div class="fx-mp-card" data-plan="${esc(st.p.id)}">${todayPlanHtml(st)}</div>`).join("")}</div>`;
+    const left = sts.filter(st => !st.complete && !st.doneToday.length).length;
+    return `<div class="fx-mp-stack"><div class="fx-mp-stackh"><span class="fx-eyebrow">Your ${sts.length} plans</span><span class="fx-muted">${left ? left + " still to read today" : "All read today ✓"}</span></div>
+      ${sts.map(st => `<div class="fx-mp-row" data-plan="${esc(st.p.id)}">${todayPlanHtml(st, { compact: true })}</div>`).join("")}</div>`;
+  }
+  function plansSheet(keepScroll) {
+    const y = keepScroll && sheetBody ? sheetBody.scrollTop : 0;
     openSheet("plans", "Reading plans", body => {
       const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div><div class="pg-slot"></div><div class="mv-slot mv-plans"></div></div>`); body.append(sc);
       if (PG()) PG().renderCard(sc.querySelector(".pg-slot")); else sc.querySelector(".pg-slot").remove();
       if (window.BibleyMemVerse) window.BibleyMemVerse.renderToday(sc.querySelector(".mv-plans"), { plans: true }); else sc.querySelector(".mv-plans").remove();   // 8.9 Memory verses due
       if (window.BibleyRecap) window.BibleyRecap.renderToday(sc.querySelector(".rc-slot")); else sc.querySelector(".rc-slot").remove();
-      const st = planState();
-      if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
-      body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">${st ? "Switch plan" : "Pick a plan"}</div>`));
+      const m = multi(), sts = onRecs(m).map(stateOf).filter(Boolean), paused = pausedRecs(m);
+      // 10.3: every plan you follow, each with today's reading, Pause and Stop
+      if (sts.length) {
+        body.append(h(`<div class="fx-eyebrow fx-mp-sec" style="margin:6px 0 10px">${sts.length === 1 ? "Your plan" : "Your plans · " + sts.length}</div>`));
+        sts.forEach((st, i) => {
+          const c = h(`<div class="fx-card gold fx-mp-active" data-plan="${esc(st.p.id)}">${todayPlanHtml(st)}
+            <div class="fx-mp-acts">${i ? `<button class="fx-btn small" data-a="up" aria-label="Show ${esc(st.def.name)} first">Show first</button>` : sts.length > 1 ? `<span class="fx-mp-main" title="Shown first on Today and on the home-screen widget">Main plan</span>` : ""}<span style="flex:1"></span><button class="fx-btn small" data-a="pause">Pause</button><button class="fx-btn small" data-a="stop">Stop</button></div></div>`);
+          body.append(c); wirePlanCard(c);
+          c.querySelector('[data-a="pause"]').onclick = () => { pausePlan(st.p.id); plansSheet(true); };
+          c.querySelector('[data-a="stop"]').onclick = () => confirmStop(st.p.id);
+          const up = c.querySelector('[data-a="up"]'); if (up) up.onclick = () => { movePlanUp(st.p.id); plansSheet(true); };
+        });
+      }
+      if (paused.length) {
+        body.append(h(`<div class="fx-eyebrow fx-mp-sec" style="margin:6px 0 10px">Paused</div>`));
+        paused.forEach(r => {
+          const def = planDef(r.id), st = stateOf(r); if (!st) return;
+          const row = h(`<div class="fx-card fx-mp-paused" data-plan="${esc(r.id)}"><div class="fx-plan pm-many"><div class="ico">${planIcon(def)}</div><div class="info"><b>${esc(def.name)}</b><div class="fx-muted">${st.complete ? "Finished" : "Paused at day " + (st.idx + 1) + " of " + st.total} · ${st.pct}%</div><div class="fx-bar fx-mp-bar"><i style="width:${st.pct}%"></i></div></div>
+            <div class="pm-acts"><button class="fx-btn small primary" data-a="resume">Resume</button><button class="fx-btn small" data-a="stop">Stop</button></div></div></div>`);
+          row.querySelector('[data-a="resume"]').onclick = () => { if (startPlan(r.id, { resume: true })) plansSheet(true); };
+          row.querySelector('[data-a="stop"]').onclick = () => confirmStop(r.id);
+          body.append(row);
+        });
+      }
+      body.append(h(`<div class="fx-eyebrow fx-mp-sec" style="margin:6px 0 10px">${sts.length ? "Add another plan" : "Pick a plan"}</div>`));
+      if (sts.length) body.append(h(`<p class="fx-muted fx-mp-hint">Plans you add run alongside the ones you follow, each with its own Today card and progress.</p>`));
       // 9.6 Make your own plan (bibley-planmaker.js): the buttons sit at the top of the list, your plans first
       const PM = window.BibleyPlanMaker;
       if (PM) { const mk = h(`<div class="fx-row pm-entry"><button class="fx-btn primary" data-a="pmnew" style="flex:1">+ Make your own plan</button><button class="fx-btn" data-a="pmhelp" style="flex:1">Help me build a plan</button></div>`); body.append(mk);
         mk.querySelector('[data-a="pmnew"]').onclick = () => PM.open(); mk.querySelector('[data-a="pmhelp"]').onclick = () => PM.quiz(); }
-      const saved = stash();
       const planRow = (id, pl, custom) => {
-        const cur = st && st.p.id === id, res = !cur && saved[id] && Object.keys(saved[id].done || {}).length;
+        const r = m.plans[id], on = r && r.st === "on", res = r && r.st === "paused";
         const n = custom ? pl.src.days.length : 0;
-        const blurb = custom ? (pl.blurb || n + " days") + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "") : pl.blurb + (res ? ` · paused at day ${Object.keys(saved[id].done).length + 1}` : "");
-        const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}"><div class="fx-plan"><div class="ico">${IC[pl.icon] || pl.svg || (pl.custom ? PEN_IC : pl.ico)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
-          <div class="pm-acts">${custom && PM ? `<button class="fx-btn small" data-a="edit" aria-label="Edit ${esc(pl.name)}">Edit</button>` : ""}${res ? `<button class="fx-btn small primary" data-a="resume">Resume</button>` : ""}<button class="fx-btn small ${cur || res ? "" : "primary"}" data-a="start">${cur || res ? "Restart" : "Start"}</button></div></div></div>`);
+        const blurb = (custom ? (pl.blurb || n + " days") : pl.blurb) + (on ? " · following" : res ? " · paused" : "");
+        const row = h(`<div class="fx-card${custom ? " pm-mine" : ""}" data-plan="${esc(id)}"><div class="fx-plan"><div class="ico">${planIcon(pl)}</div><div class="info"><b>${esc(pl.name)}</b><div class="fx-muted">${esc(blurb)}</div></div>
+          <div class="pm-acts">${custom && PM ? `<button class="fx-btn small" data-a="edit" aria-label="Edit ${esc(pl.name)}">Edit</button>` : ""}${res ? `<button class="fx-btn small primary" data-a="resume">Resume</button>` : ""}<button class="fx-btn small ${on || res ? "" : "primary"}" data-a="start">${on || res ? "Restart" : "Start"}</button></div></div></div>`);
         if (row.querySelectorAll(".pm-acts .fx-btn").length > 1) row.querySelector(".fx-plan").classList.add("pm-many");
         row.querySelector('[data-a="start"]').onclick = async () => {
-          if ((st || res) && !(await (cur || res ? bConfirm("Restart this plan from Day 1?", { title: "Restart plan?", okLabel: "Restart" }) : bConfirm(`Switch to "${pl.name}"? Your progress on the current plan is kept, so you can resume it later (your streak stays).`, { title: "Switch reading plan?", okLabel: "Switch plan" })))) return;
-          startPlan(id); if (pl.advent) await adventCatchUp(); plansSheet();
+          if ((on || res) && !(await bConfirm(`Restart "${pl.name}" from Day 1? Your other plans and your streak stay as they are.`, { title: "Restart plan?", okLabel: "Restart" }))) return;
+          if (!startPlan(id)) return;
+          if (pl.advent) await adventCatchUp(); plansSheet(true);
         };
-        const rb = row.querySelector('[data-a="resume"]'); if (rb) rb.onclick = () => { startPlan(id, { resume: true }); plansSheet(); };
+        const rb = row.querySelector('[data-a="resume"]'); if (rb) rb.onclick = () => { if (startPlan(id, { resume: true })) plansSheet(true); };
         const eb = row.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => PM.manage(id);
         body.append(row);
       };
-      const mine = myPlans(); if (mine.length) { body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">My plans</div>`)); mine.forEach(m => planRow(m.id, planDef(m.id), true)); body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">Bibley plans</div>`)); }
+      const mine = myPlans(); if (mine.length) { body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">My plans</div>`)); mine.forEach(x => planRow(x.id, planDef(x.id), true)); body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">Bibley plans</div>`)); }
       Object.entries(PLANS).forEach(([id, pl]) => planRow(id, pl, false));
     });
+    if (y && sheetBody) sheetBody.scrollTop = y;
+  }
+  async function confirmStop(id) {
+    const def = planDef(id); if (!def) return;
+    if (!(await bConfirm(`Stop following "${def.name}"? It leaves Today and its progress is cleared. Chapters you read, your streak and your other plans stay.`, { title: "Stop this plan?", okLabel: "Stop plan", danger: true }))) return;
+    stopPlan(id); rerenderPlanViews();
   }
 
   /* ================= verse of the day ================= */
@@ -689,8 +855,9 @@
 
   /* ================= today (open screen) ================= */
   function lastPos() { const p = load(K.POS, null); const a = C.panes.a; return p && BOOKS[p.bookIdx] ? p : { bookIdx: a.bookIdx, chapter: a.chapter }; }
-  function todaySheet() {
+  function todaySheet(keepScroll) {
     const hr = new Date().getHours(); const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+    const y = keepScroll && sheetBody ? sheetBody.scrollTop : 0;
     openSheet("today", greet, body => {
       const v = h(`<div class="fx-card gold fx-votd"></div>`); body.append(v); votdCard(v);
       // v5.5: Daily Dose of Wisdom (bibley-wisdom.js fills this slot; if it is still loading it fills it when it arrives).
@@ -702,15 +869,15 @@
       body.append(h(`<div style="height:12px"></div>`));
       // v5.8: Time with God quick toggle (bibley-device.js).
       const tw = h(`<div class="dv-today-slot"></div>`); body.append(tw); if (window.BibleyDevice) window.BibleyDevice.renderToday(tw);
-      const st = planState();
-      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div style="height:12px"></div>${todayPlanHtml(st)}` : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
+      const sts = planStates();   // 10.3: every plan you follow gets its own card
+      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${sts.length ? todayPlansHtml(sts) : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
       body.append(pc); wirePlanCard(pc);
       // v7.4: this week at a glance + the way into the recap (bibley-recap.js)
       if (window.BibleyRecap) window.BibleyRecap.renderToday(pc.querySelector(".rc-slot")); else pc.querySelector(".rc-slot").remove();
       if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();   // 8.5 Reading progress
       // 8.6: the Recap card (Today so far / Yesterday, last month, your year; bibley-recap-story.js fills it)
       const rcs = h(`<div class="rcs-today" hidden></div>`); body.append(rcs); if (window.BibleyRecapStory) window.BibleyRecapStory.renderToday(rcs);
-      const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
+      const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = () => plansSheet();
       const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
       body.append(links);
       // 8.9: the Memory verses card ("N due today"; bibley-memverse.js). Switch off: the v4 "My memory verses" button as before.
@@ -721,8 +888,9 @@
         memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
       }
       if (window.BibleyTen) window.BibleyTen.renderToday(body);   // 10.0 Today cards: church season, fasting, journal, progress
-      links.querySelector('[data-a="mb"]').onclick = myBible; links.querySelector('[data-a="pl"]').onclick = plansSheet; links.querySelector('[data-a="aa"]').onclick = settingsSheet;
+      links.querySelector('[data-a="mb"]').onclick = myBible; links.querySelector('[data-a="pl"]').onclick = () => plansSheet(); links.querySelector('[data-a="aa"]').onclick = settingsSheet;
     });
+    if (y && sheetBody) sheetBody.scrollTop = y;
     try { localStorage.setItem(K.SEEN, dayStr()); } catch {}
   }
 
@@ -815,7 +983,7 @@
     dock = h(`<div class="fx-dock"><button type="button" data-a="today" aria-label="Today" title="Today">${IC.sun}<span>Today</span></button><button type="button" data-a="scroll" aria-label="Scroll verses" title="Scroll">${IC_EXTRA.scrollfeed}<span>Scroll</span></button><button type="button" data-a="mb" aria-label="My Bible" title="My Bible">${IC.bookmark}<span>My Bible</span></button><button type="button" data-a="plans" class="fx-streak-b" aria-label="Reading plans and streak" title="Reading plans">${IC.flame}<b>0</b><span>Plans</span></button><button type="button" data-a="notes" class="fx-notes-b" aria-label="Notes notebook" title="Notes">${IC.notes}<span>Notes</span></button><button type="button" data-a="writings" class="fx-wr-b" aria-label="Writings" title="Writings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/><path d="M13 19.5h6.5"/></svg><span>Writings</span></button><button type="button" data-a="progress" aria-label="Progress" title="Progress"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="3.5" width="3" height="14.5" rx=".8"/></svg><span>Progress</span></button><button type="button" data-a="journal" aria-label="Journal" title="Journal" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6M9.5 15h3.5"/></svg><span>Journal</span></button><button type="button" data-a="calendar" aria-label="Calendar" title="Calendar" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button><button type="button" data-a="aa" aria-label="Settings" title="Settings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button></div>`);
     const label = pager.querySelector(".pager-label"); pager.insertBefore(dock, label.nextSibling); pager.classList.add("fx-has-dock");
     dock.querySelector('[data-a="today"]').onclick = todaySheet; dock.querySelector('[data-a="scroll"]').onclick = () => { if (window.BibleyScroll) window.BibleyScroll.open(); else toast("Scroll is still loading"); }; dock.querySelector('[data-a="mb"]').onclick = myBible;
-    dock.querySelector('[data-a="plans"]').onclick = plansSheet; dock.querySelector('[data-a="aa"]').onclick = settingsSheet;
+    dock.querySelector('[data-a="plans"]').onclick = () => plansSheet(); dock.querySelector('[data-a="aa"]').onclick = settingsSheet;
     // 7.7: Writings (bibley-writings.js) - posts from the notebook, comments, friends who can edit
     dock.querySelector('[data-a="writings"]').onclick = () => { if (window.BibleyWritings) window.BibleyWritings.open(); else toast("Writings is still loading"); };
     // 10.0: Progress (full screen stats, bibley-stats.js); Journal and Calendar (shown when added in Settings > Home & navigation)
@@ -838,8 +1006,8 @@
   let cur = { a: null, b: null };
   function refreshDoneButton() {
     const info = cur.a; const box = document.querySelector('.pane[data-pane="a"] .fx-done'); if (!info || !box) return;
-    const read = isRead(info.bookIdx, info.chapter); const st = planState();
-    const inPlan = st && !(st.finished && st.p.done[st.idx]) && st.today.some(([b, c]) => b === info.bookIdx && c === info.chapter);
+    const read = isRead(info.bookIdx, info.chapter);
+    const inPlan = planStates().some(st => !st.complete && st.today.some(([b, c]) => b === info.bookIdx && c === info.chapter));   // 10.3: any plan you follow
     const btn = box.querySelector('[data-a="read"]');
     btn.classList.toggle("is-read", read); btn.innerHTML = read ? "✓ Chapter read" : "✓ Mark chapter read";
     let part = null; if (!read && PG()) { try { const x = PG().chapter(info.bookIdx, info.chapter); if (x && x.part) part = x; } catch {} }
@@ -855,13 +1023,15 @@
       if (isRead(info.bookIdx, info.chapter)) { if (rm[k]) { delete rm[k]; save(K.READ, rm); } if (PG()) PG().setChapter(info.bookIdx, info.chapter, false); refreshDoneButton(); return; }
       rm[k] = dayStr(); save(K.READ, rm);
       const counted = onChapterRead(info.bookIdx, info.chapter);
-      const s = streak().n; if (!document.querySelector(".pwa-toast.show")) toast(counted ? `Read ✓ · counted for today's plan · ${s}-day streak` : `Chapter read ✓ · ${s}-day streak`);
+      const s = streak().n; if (!document.querySelector(".pwa-toast.show") && !(onChapterRead.toasted && Date.now() - onChapterRead.toasted < 500)) toast(counted ? `Read ✓ · counted for today's plan · ${s}-day streak` : `Chapter read ✓ · ${s}-day streak`);
       updateDock(); refreshDoneButton();
     };
     const nx = box.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => C.goNext("a");
     refreshDoneButton();
   }
   window.addEventListener("bibley:progress", () => { try { refreshDoneButton(); } catch {} });   // 8.5
+  // 10.3: plans changed on another device (Cloud Sync): fold them in and refresh what shows them
+  window.addEventListener("bibley-sync-pulled", e => { const ks = (e.detail && e.detail.keys) || []; if (!ks.some(k => k === K.MULTI || k === K.PLAN || k === K.STASH || k === K.MY)) return; try { multi(); updateDock(); refreshDoneButton(); if (sheetView === "plans" || sheetView === "today") rerenderPlanViews(); } catch {} });
   let swipeDir = { a: null, b: null };
   function onChapter(k, info) {
     // the selection belongs to one chapter: a different chapter (or version) clears it, a re-render keeps it
@@ -894,7 +1064,7 @@
     voice: { notes: () => notes(), vbms: () => vbms(), toggleVbm: v => { const on = toggleVbm(v); decorateAll(); C.refreshLists(); return on; }, setNote: (v, t) => { setNote(v, t); decorateAll(); C.refreshLists(); }, setHighlight: (v, c) => { setHighlight(v, c); C.rerender && C.rerender(); C.refreshLists(); }, colors: COLORS.slice(), vKey: (b, c, v) => vKey(b, c, v), refOf: (b, c, v) => refOf(b, c, v), prefs: () => prefs(), setPref: (k, v) => setPref(k, v), closeSheet: () => closeSheet(), sheetOpen: () => !!sheetView },
     selection: () => selTarget(),
     onChapter,
-    open: { today: todaySheet, myBible, plans: plansSheet, settings: settingsSheet, share: shareSheet, makePlan: o => window.BibleyPlanMaker && window.BibleyPlanMaker.open(o), planQuiz: o => window.BibleyPlanMaker && window.BibleyPlanMaker.quiz(o) },
+    open: { today: () => todaySheet(), myBible, plans: () => plansSheet(), settings: settingsSheet, share: shareSheet, makePlan: o => window.BibleyPlanMaker && window.BibleyPlanMaker.open(o), planQuiz: o => window.BibleyPlanMaker && window.BibleyPlanMaker.quiz(o) },
     // used by bibley-notes.js (the paged Notes notebook)
     ui: { openSheet, closeSheet, toast, jumpTo, copyText, h, esc, refOf, vname, isOpen: view => sheetView === view, onClose: fn => { onSheetClose = fn; } },
     legacyNotes: {
@@ -905,13 +1075,20 @@
     // v5.9: used by bibley-settings.js (the Settings screen); same keys, same functions as the classic sheet
     prefs: { get: () => prefs(), set: (k, v) => setPref(k, v), apply: () => applyPrefs(), key: K.PREFS, defaults: PREF_DEF },
     backup: { exportFile: () => exportBackup(), importText: t => importBackup(t), keys: () => BACKUP_KEYS.slice() },
-    plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
+    // the main plan (the first one you follow); 10.3: count = how many plans you follow, all() = each of them
+    plan: () => { const a = planStates(), s = a[0]; return s ? { id: s.p.id, name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount, count: a.length } : null; },
+    planList: () => planStates().map(s => ({ id: s.p.id, name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount, complete: s.complete, label: (s.def.labels && s.def.labels[s.idx]) || summarize(s.today), doneToday: s.doneToday.length > 0 })),
     readingSheet: () => readingSheet(),
     votd: version => getVotd(version || C.panes.a.version),   // 10.0: verse wallpaper (bibley-wallpaper.js)
     // 9.6: used by bibley-planmaker.js (Make your own plan)
     advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
-    plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },
-    _test: { votdRef, planDays, streak, importBackup, exportData: () => { const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
+    plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c),
+      // 10.3: several plans at once. states() = every plan you follow (main plan first); status(id) = "on" | "paused" | "off" | null;
+      // all() = every plan with progress (followed, paused and stopped) for Recap; pause/stop/remove/resume/completeDay act on one plan.
+      multiKey: K.MULTI, max: MAX_ON, states: () => planStates(), stateOf: id => { const r = multi().plans[id]; return r && r.st !== "off" ? stateOf(r) : null; },
+      status: id => { const r = multi().plans[id]; return r ? r.st : null; }, all: () => recs(multi()).map(r => ({ id: r.id, st: r.st, started: r.started, done: doneObj(r.done), past: Array.isArray(r.past) ? r.past : [], name: (planDef(r.id) || {}).name || "", total: planDef(r.id) ? planDays(r.id).length : 0 })),
+      pause: id => pausePlan(id), stop: id => stopPlan(id), remove: id => stopPlan(id, true), resume: id => startPlan(id, { resume: true }), completeDay: id => completeDay(id), moveUp: id => movePlanUp(id), restTest: id => { const r = multi().plans[id]; return planRestTest(r); } },
+    _test: { votdRef, planDays, streak, importBackup, multi: () => multi(), onChapterRead: (b, c) => onChapterRead(b, c), exportData: () => { try { multi(); } catch {} const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
   };
   buildDock(); wireSwipe();
   // Paged Notes notebook (bibley-notes.js) loads after the core features.

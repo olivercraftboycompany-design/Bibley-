@@ -247,8 +247,11 @@
       blurb: blurbOf(cfg, b), cfg: c, created: prev ? prev.created : Date.now(), updated: Date.now()
     };
   }
+  // 10.3: "on" | "paused" | "off" | null (older bridge: the one active plan)
+  const status = id => { if (P.status) return P.status(id); const s = P.state(); return s && s.p.id === id ? "on" : P.stash()[id] ? "paused" : null; };
   function savePlan(rec) { const all = list(), i = all.findIndex(x => x.id === rec.id); if (i >= 0) all[i] = rec; else all.unshift(rec); save(P.key, all); P.refresh(); return rec; }
   function remove(id) {
+    if (P.remove) P.remove(id);   // 10.3: stop following it (the plans you follow live in P.multiKey)
     save(P.key, list().filter(x => x.id !== id));
     const act = load(P.activeKey, null); if (act && act.id === id) { try { localStorage.removeItem(P.activeKey); } catch (e) {} }
     const s = P.stash(); if (s[id]) { delete s[id]; save(P.stashKey, s); }
@@ -420,9 +423,9 @@
       const b = build(cfg); if (!b.days.length) { toast("Nothing to read yet"); return; }
       if (!cfg.name.trim()) cfg.name = defaultName(cfg, b);
       const rec = savePlan(toRecord(cfg, b, editing));
-      const act = P.state(); const isActive = act && act.p.id === rec.id;
-      if (editing) { toast(isActive ? "Plan saved. Your progress is kept." : "Plan saved"); editing = rec; if (!isActive && startIt && await bConfirm("Start this plan now?", { title: "Start plan?", okLabel: "Start", cancelLabel: "Not now" })) P.start(rec.id); P.open(); return; }
-      if (startIt) { const cur = P.state(); if (cur && cur.p.id !== rec.id && !(await bConfirm('Start "' + rec.name + '" now? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan", cancelLabel: "Just save" }))) { toast("Saved to My plans"); P.open(); return; } P.start(rec.id); }
+      const stNow = status(rec.id), isActive = stNow === "on" || stNow === "paused";
+      if (editing) { toast(isActive ? "Plan saved. Your progress is kept." : "Plan saved"); editing = rec; if (!isActive && startIt && await bConfirm("Start this plan now? It runs alongside the plans you already follow.", { title: "Start plan?", okLabel: "Start", cancelLabel: "Not now" })) P.start(rec.id); P.open(); return; }
+      if (startIt) P.start(rec.id);   // 10.3: it joins the plans you follow (nothing is switched off)
       else toast("Saved to My plans");
       P.open();
     };
@@ -440,35 +443,38 @@
   /* ================= manage one plan ================= */
   function manage(id) {
     const r = get(id); if (!r) { P.open(); return; }
-    const st = P.state(), active = st && st.p.id === id, saved = P.stash()[id];
+    // 10.3: "on" = you follow it, "paused" = progress kept (Resume)
+    const stt = status(id), active = stt === "on", paused = stt === "paused", st = active || paused ? (P.stateOf ? P.stateOf(id) : P.state()) : null, saved = paused ? { done: st ? st.p.done : (P.stash()[id] || {}).done } : null;
     ui.openSheet("planmanage", r.name, body => {
-      const done = active ? st.doneCount : saved ? Object.keys(saved.done || {}).length : 0;
+      const done = st ? st.doneCount : 0;
       const wd = r.weekdays && r.weekdays.length < 7 ? r.weekdays.map(x => WD[x]).join(" ") : "Every day";
       const el = h(`<div class="pm pm-manage">
         <div class="fx-card"><label class="pm-lab">Name<div class="pm-airow"><input class="fx-input" data-k="name" maxlength="60" value="${esc(r.name)}"><button class="fx-btn" data-a="rename">Rename</button></div></label>
-          <div class="fx-muted" style="margin-top:8px">${esc(r.blurb || r.days.length + " days")}<br>${r.days.length} days \u00b7 ${esc(wd)}${done ? " \u00b7 " + done + " done" + (active ? "" : " (paused)") : ""}${r.start && r.start > dayStr() ? " \u00b7 starts " + esc(fmtDay(r.start)) : ""}</div></div>
+          <div class="fx-muted" style="margin-top:8px">${esc(r.blurb || r.days.length + " days")}<br>${r.days.length} days \u00b7 ${esc(wd)}${active ? " \u00b7 following" + (done ? ", " + done + " done" : "") : paused ? " \u00b7 paused" + (done ? ", " + done + " done" : "") : ""}${r.start && r.start > dayStr() ? " \u00b7 starts " + esc(fmtDay(r.start)) : ""}</div></div>
         <div class="pm-acts2">
-          ${active ? "" : saved ? '<button class="fx-btn primary" data-a="resume">Resume</button>' : '<button class="fx-btn primary" data-a="start">Start</button>'}
+          ${active ? '<button class="fx-btn" data-a="pause">Pause</button>' : paused ? '<button class="fx-btn primary" data-a="resume">Resume</button>' : '<button class="fx-btn primary" data-a="start">Start</button>'}
           <button class="fx-btn" data-a="edit">Edit readings</button>
-          ${active || saved ? '<button class="fx-btn" data-a="restart">Restart from Day 1</button>' : ""}
+          ${active || paused ? '<button class="fx-btn" data-a="restart">Restart from Day 1</button><button class="fx-btn" data-a="stop">Stop this plan</button>' : ""}
           <button class="fx-btn" data-a="share">Share as text</button>
           <button class="fx-btn danger" data-a="del">Delete</button>
         </div>
-        <div class="fx-card pm-alldays"><div class="fx-eyebrow">All days</div><ol class="pm-days">${r.days.map((d, i) => `<li class="${(active && st.p.done[i]) || (!active && saved && saved.done && saved.done[i]) ? "done" : ""}"><span class="pm-dn">Day ${i + 1}</span>${r.titles && r.titles[i] ? `<span class="pm-dt">${esc(r.titles[i])}</span>` : ""}<span class="pm-dr">${esc((r.labels && r.labels[i]) || P.summarize(d))}</span></li>`).join("")}</ol></div>
+        <div class="fx-card pm-alldays"><div class="fx-eyebrow">All days</div><ol class="pm-days">${r.days.map((d, i) => `<li class="${st && st.p.done && st.p.done[i] ? "done" : ""}"><span class="pm-dn">Day ${i + 1}</span>${r.titles && r.titles[i] ? `<span class="pm-dt">${esc(r.titles[i])}</span>` : ""}<span class="pm-dr">${esc((r.labels && r.labels[i]) || P.summarize(d))}</span></li>`).join("")}</ol></div>
       </div>`);
       body.append(el);
       const q = s => el.querySelector(s);
       q('[data-a="rename"]').onclick = () => { const v = clip(q('[data-k="name"]').value, 60); if (!v) return; const x = get(id); x.name = v; x.updated = Date.now(); savePlan(x); toast("Renamed"); manage(id); };
-      const sb = q('[data-a="start"]'); if (sb) sb.onclick = async () => { if (st && !(await bConfirm('Start "' + r.name + '"? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan" }))) return; P.start(id); P.open(); };
-      const rb = q('[data-a="resume"]'); if (rb) rb.onclick = () => { P.start(id, { resume: true }); P.open(); };
-      const rs = q('[data-a="restart"]'); if (rs) rs.onclick = async () => { if (!(await bConfirm("Restart this plan from Day 1? Your streak stays.", { title: "Restart plan?", okLabel: "Restart" }))) return; P.start(id); P.open(); };
+      const sb = q('[data-a="start"]'); if (sb) sb.onclick = () => { if (P.start(id) !== false) P.open(); };   // 10.3: runs alongside your other plans
+      const rb = q('[data-a="resume"]'); if (rb) rb.onclick = () => { if (P.start(id, { resume: true }) !== false) P.open(); };
+      const pb = q('[data-a="pause"]'); if (pb) pb.onclick = () => { P.pause(id); manage(id); };
+      const xb = q('[data-a="stop"]'); if (xb) xb.onclick = async () => { if (!(await bConfirm('Stop following "' + r.name + '"? It leaves Today and its progress is cleared. Chapters you read, your streak and your other plans stay.', { title: "Stop this plan?", okLabel: "Stop plan", danger: true }))) return; P.stop(id); manage(id); };
+      const rs = q('[data-a="restart"]'); if (rs) rs.onclick = async () => { if (!(await bConfirm("Restart this plan from Day 1? Your streak and your other plans stay.", { title: "Restart plan?", okLabel: "Restart" }))) return; P.start(id); P.open(); };
       q('[data-a="edit"]').onclick = () => open(id);
       q('[data-a="share"]').onclick = async () => {
         const t = exportText(id);
         if (navigator.share) { try { await navigator.share({ title: r.name, text: t }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
         toast(await ui.copyText(t) ? "Plan copied. Paste it anywhere; paste it into Day by day to import it." : "Couldn't copy");
       };
-      q('[data-a="del"]').onclick = async () => { if (!(await bConfirm('Delete "' + r.name + '"?' + (active ? " It's your current plan; its progress goes too (your streak stays)." : ""), { title: "Delete plan?", okLabel: "Delete", danger: true }))) return; remove(id); toast("Plan deleted"); P.open(); };
+      q('[data-a="del"]').onclick = async () => { if (!(await bConfirm('Delete "' + r.name + '"?' + (active ? " You follow it now; its progress goes too (your streak stays)." : ""), { title: "Delete plan?", okLabel: "Delete", danger: true }))) return; remove(id); toast("Plan deleted"); P.open(); };
     });
   }
 
@@ -583,7 +589,6 @@
         body.append(el);
         el.querySelector('[data-a="start"]').onclick = async () => {
           if (!b.days.length) { toast("Nothing to read yet"); return; }
-          const cur = P.state(); if (cur && !(await bConfirm('Start "' + c.name + '"? Your current plan\'s progress is kept so you can resume it later.', { title: "Switch reading plan?", okLabel: "Switch plan" }))) return;
           const rec = savePlan(toRecord(c, b, null)); P.start(rec.id); P.open();
         };
         el.querySelector('[data-a="edit"]').onclick = () => open(c);
