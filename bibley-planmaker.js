@@ -606,11 +606,13 @@
       let kids = false; try { kids = (JSON.parse(localStorage.getItem("bibley_settings_v2") || "{}").mode === "kids"); } catch (e) {}
       if (!fresh || kids || /^#(search|ask)$/.test(location.hash) || /[?&]src=shortcut/.test(location.search)) { save(KQ, { seen: dayStr(), auto: "existing" }); return; }
       isFirstRun = true;
-      setTimeout(() => {
+      const go = () => {
         if (load(KQ, null) || document.querySelector("#aiPanel.open, #drawer.open")) return;
         save(KQ, { seen: dayStr(), shown: dayStr() });
         quiz({ firstRun: true });
-      }, 700);
+      };
+      // 10.2: after the new-user welcome and its quick tour (bibley-welcome.js / bibley-tour.js), never on top of them
+      setTimeout(() => { const W = window.BibleyWelcome; if (W && W.busy && W.busy()) W.after(() => setTimeout(go, 350)); else go(); }, 700);
     } catch (e) {}
   })();
 
