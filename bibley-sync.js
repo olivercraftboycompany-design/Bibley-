@@ -215,7 +215,10 @@
   const NEWB = () => SRV ? SRV.NEW : "", TABB = () => SRV ? SRV.TAB_BASE : (location.origin === HOME ? "" : HOME);
   // 10.1: new accounts are made on the new server
   async function register(username, password, display_name) {
-    const r = await call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: { username: String(username || "").trim(), password, display_name } });
+    username = String(username || "").trim();
+    // 10.2.1: the password is stretched on this device; the server gets only the key made from it
+    const r = SRV && SRV.withKey ? await SRV.withKey(username, password, f => call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: Object.assign({ username, display_name }, f) }))
+      : await call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: { username, password, display_name } });
     // 10.2: the first account made on a device that never had the new-user welcome gets it, with the quick tour (bibley-welcome.js)
     try { const W = window.BibleyWelcome; if (W && W.signedUp) W.signedUp(r.user); } catch (x) {}
     return begin(r, SRV ? "cf" : undefined);
@@ -225,7 +228,8 @@
     username = String(username || "").trim();
     if (!SRV) return begin(await call("/api/auth/login", { method: "POST", auth: false, body: { username, password } }));
     let first;
-    try { return begin(await call("/api/auth/login", { method: "POST", auth: false, base: NEWB(), body: { username, password } }), "cf"); }
+    const newLogin = f => call("/api/auth/login", { method: "POST", auth: false, base: NEWB(), body: Object.assign({ username }, f) });
+    try { return begin(SRV.withKey ? await SRV.withKey(username, password, newLogin) : await newLogin({ password }), "cf"); }   // 10.2.1: key made here
     catch (e) { first = e; if (e.status !== 401 && !e.offline && !(e.status >= 500)) throw e; }
     let t;
     try { t = await call("/api/auth/login", { method: "POST", auth: false, base: TABB(), body: { username, password } }); }
@@ -261,9 +265,17 @@
     if (acc) { acc.user = r.user; saveAcc(); }
     set({ keys: r.synced_keys }); return r;
   }
-  const changePassword = (current_password, new_password) => call("/api/auth/password", { method: "POST", body: { current_password, new_password } });
+  // 10.2.1: on the new server both passwords become keys made on this device; the Tab server still takes the passwords
+  const onCF = () => !!(SRV && SRV.withKey && acc && acc.srv === "cf");
+  async function changePassword(current_password, new_password) {
+    if (!onCF()) return call("/api/auth/password", { method: "POST", body: { current_password, new_password } });
+    const new_key = await SRV.key(acc.user.username, new_password);
+    if (!new_key) return call("/api/auth/password", { method: "POST", body: { current_password, new_password } });
+    return SRV.withKey(acc.user.username, current_password, f => call("/api/auth/password", { method: "POST", body: Object.assign({ new_key }, f) }), "current_key", "current_password");
+  }
   async function deleteAccount(password) {
-    await call("/api/auth/account", { method: "DELETE", body: { password } });
+    if (onCF()) await SRV.withKey(acc.user.username, password, f => call("/api/auth/account", { method: "DELETE", body: f }));
+    else await call("/api/auth/account", { method: "DELETE", body: { password } });
     acc = null; saveAcc(); meta.user = null; meta.keys = {}; saveMeta(true);
     set({ state: "signedout", error: "" }); return true;
   }

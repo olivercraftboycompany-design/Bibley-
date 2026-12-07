@@ -3,7 +3,13 @@
    Sunday, December 20, 2026) to Bibley's own server on Cloudflare (https://bibley-api.bibley.workers.dev, Worker + D1).
    The account record "bibley_account_v1" {token, user, auto} gets srv: "cf" once it lives on the new server; an
    account saved before 10.1 (no srv) is still on Tab until its owner taps Move my account (bibley-move.js).
-   Friends and share links stay on Supabase (bibley-friends.js, bibley-share.js). Load before bibley-sync.js. */
+   Friends and share links stay on Supabase (bibley-friends.js, bibley-share.js). Load before bibley-sync.js.
+   10.2.1 (2026-12-06): passwords are stretched on this device. key(username, password) = base64 of PBKDF2-SHA256
+   (100,000 rounds, salt "bibley-v2:" + lowercased username, 32 bytes) and the new server only stores a cheap hash of it,
+   so signing in never runs into Cloudflare's free-plan CPU limit. withKey(username, password, send) sends {key, kv:2}; if the
+   account still has its old (server-made) hash the server answers "upgrade_needed" and it is sent once more with the password,
+   so the server checks it the old way one last time and keeps only the new kind from then on. The Tab server still gets
+   the password itself (it never changes). */
 (() => {
   "use strict";
   if (window.BibleyServer) return;
@@ -15,5 +21,30 @@
   const base = a => onNew(a) ? NEW : TAB_BASE;
   function daysLeft(t) { const d = Math.ceil((DEADLINE - (t || Date.now())) / 864e5); return d < 0 ? 0 : d; }
   function deadlineText() { return "Sunday, December 20"; }
-  window.BibleyServer = { NEW, TAB, TAB_BASE, DEADLINE, base, onNew, daysLeft, deadlineText };
+  // 10.2.1: the sign-in key made on this device (kept for a minute so one sign-in/move doesn't make it twice)
+  const KDF_ROUNDS = 100000;   // must match cloudflare/worker.js
+  let memo = null;
+  function key(username, password) {
+    const lower = String(username || "").trim().toLowerCase(), pw = String(password || "");
+    if (memo && memo.u === lower && memo.p === pw) return memo.k;
+    const C = window.crypto && window.crypto.subtle;
+    if (!C) return Promise.resolve(null);                                  // no WebCrypto (not https): the password goes as before
+    const E = new TextEncoder();
+    const k = C.importKey("raw", E.encode(pw), "PBKDF2", false, ["deriveBits"])
+      .then(m => C.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: E.encode("bibley-v2:" + lower), iterations: KDF_ROUNDS }, m, 256))
+      .then(b => { const u = new Uint8Array(b); let s = ""; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); })
+      .catch(() => null);
+    memo = { u: lower, p: pw, k }; clearTimeout(key.t); key.t = setTimeout(() => { memo = null; }, 60000);
+    return k;
+  }
+  // send(fields) -> Promise; fields is {key, kv:2} (or {password} without WebCrypto), and {key, kv:2, password} on the one retry
+  async function withKey(username, password, send, keyF, pwF) {
+    keyF = keyF || "key"; pwF = pwF || "password";
+    const k = await key(username, password), f = {};
+    if (!k) { f[pwF] = password; return send(f); }
+    f[keyF] = k; f.kv = 2;
+    try { return await send(f); }
+    catch (e) { if (!e || e.code !== "upgrade_needed") throw e; f[pwF] = password; return send(f); }
+  }
+  window.BibleyServer = { NEW, TAB, TAB_BASE, DEADLINE, base, onNew, daysLeft, deadlineText, key, withKey, KDF_ROUNDS };
 })();

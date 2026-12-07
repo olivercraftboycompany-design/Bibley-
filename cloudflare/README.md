@@ -13,6 +13,9 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `schema.sql` | D1 tables: the same tables as the Tab `schema.sql` in the repo root, plus the 10.1 tables |
 | `wrangler.toml` | Worker config: D1 + Workers AI bindings, variables |
 | `migrate-10.2.sql` | the 10.2 D1 change (Bibley Cloud replies per model per day), run once: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.sql` (also in `schema.sql`; safe to re-run) |
+| `migrate-10.2.1.sql` | the 10.2.1 D1 change (`users.pw_v`), run once **before** deploying 10.2.1: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.1.sql` (a second run only says the column exists) |
+| `auth_test.py` | 10.2.1 sign-in test against the live Worker (or `wrangler dev` with `--local`): keys, the one-time legacy upgrade, older apps' passwords, change password, delete, Move my account, and with `--limits` the attempt limits. Plants throwaway legacy rows with wrangler and deletes everything it made. |
+| `loadtest.py` | steady sign-in load (default 8 a second for 4 minutes over 100 throwaway accounts planted in D1, deleted afterwards); raise `LOGIN_IP_MAX` for the run. |
 | `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`). The admin checks need `smoke_admin` in `ADMIN_USERS` while it runs; the moving checks make a throwaway account on the Tab server and delete it afterwards. |
 
 ## Deploy
@@ -51,7 +54,14 @@ npx wrangler deploy
 * Cloud AI: about 6 neurons per reply with Gemma 4 (prompt ~500 tokens, answer up to 220 tokens) + well under 1 for the
   Granite 4.0 Micro follow-up chips, so the 9,500-neuron daily budget is roughly 1,400 replies a day across everyone.
 * D1 free: 5 GB, 5M rows read / 100k rows written a day. Cloud Sync writes one row per changed setting.
-* Passwords: PBKDF2-SHA256, 100,000 rounds, 16-byte salt (WebCrypto). Sessions: random 32-byte tokens, only their SHA-256 is stored, 90 days.
+* Passwords (10.2.1): the app stretches the password on the phone (PBKDF2-SHA256, 100,000 rounds, salt `bibley-v2:` + lowercased
+  username, 32 bytes) and sends that key; the Worker stores SHA-256(16-byte random salt || key) (`users.pw_v = 2`). A request
+  costs well under 1 ms of CPU for this. Rows made before 10.2.1 (`pw_v = 1`, PBKDF2 100k made here) are rewritten the first time a
+  10.2.1 app signs in (`409 upgrade_needed`, then the app sends the password once more). Apps older than 10.2.1 still send the
+  password: the Worker then runs PBKDF2 itself, limited to `KDF_IP_MAX` (30) per address per 10 minutes.
+* Sign-in attempts: `LOGIN_USER_MAX` (30) per username and `LOGIN_IP_MAX` (600) per address per 10 minutes, plus 10 wrong
+  passwords per username / 40 per address per 15 minutes.
+* Sessions: random 32-byte tokens, only their SHA-256 is stored, 90 days.
 
 ## Moving from the Tab server (until December 20, 2026)
 

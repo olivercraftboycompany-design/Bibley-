@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.2";
+  const APP_VERSION = "10.2.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.2.1", date: "December 2026", items: [
+      ["Faster, safer sign-in", "Your password is now scrambled on your phone before it is sent, so Bibley's server does far less work and keeps answering when lots of people sign in at once. Signing in takes a moment longer on the phone (you'll see Signing in\u2026). Nothing changes for you: same username, same password. The first time you sign in after updating, Bibley quietly switches your account to the new kind of sign-in."]
+    ] },
     { v: "10.2", date: "December 2026", items: [
       ["Your welcome screen", "Bibley now says hello each time you open it, with soft music made right on your phone. Make it yours in Settings > Welcome screen: write your own greeting, pick the colours (Navy & gold, Sunrise, Ocean, Forest, Royal purple, Rose or Midnight) with a live preview, and choose how long it shows. Tap anywhere for music, or turn the sound or the whole screen off there."],
       ["A quick tour", "New to Bibley? The welcome offers a short tour of Read, the Study Assistant, Today, Writings, Friends and Settings. Take it again any time from Settings > Welcome screen."],
