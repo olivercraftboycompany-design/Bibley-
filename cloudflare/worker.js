@@ -404,15 +404,43 @@ async function quota(env, me) {
     models: Object.keys(BC).map((id) => ({ id, name: BC[id].name })),
     request: req ? { status: req.status, reason: req.reason, created_at: req.created_at, decided_at: req.decided_at } : null };
 }
+// 10.6: overflow AI when Workers AI's free budget runs out or it errors. Both are optional; each is skipped when its variable is unset.
+//  LIGHT_URL  - an Ollama server (e.g. Qwen 2.5 1.5B on a free Lightning AI Studio); tried first for Bibley Cloud 3.0, 8 s timeout
+//  GROQ_API_KEY (secret) + GROQ_MODEL - GroqCloud free tier (OpenAI-compatible), tried next
+async function overflowChat(env, msgs, max, bc) {
+  const tries = [];
+  if (env.LIGHT_URL && bc !== "bc4") tries.push(["light", String(env.LIGHT_URL).replace(/\/+$/, "") + "/v1/chat/completions", { "Content-Type": "application/json" }, String(env.LIGHT_MODEL || "qwen2.5:1.5b"), 8000]);
+  if (env.GROQ_API_KEY) tries.push(["groq", "https://api.groq.com/openai/v1/chat/completions", { "Content-Type": "application/json", Authorization: "Bearer " + env.GROQ_API_KEY }, String(env.GROQ_MODEL || "qwen/qwen3.8-27b"), 20000]);
+  for (const [name, url, headers, model, ms] of tries) {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+      const m = msgs.map((x) => ({ role: x.role, content: x.content.replace(/ \/no_think$/, "") }));
+      const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
+      clearTimeout(t);
+      if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); continue; }
+      const text = stripThink(aiText(await res.json()));
+      if (text) return { text, via: name };
+    } catch (e) { console.warn("Bibley overflow " + name + " failed", e && e.message); }
+  }
+  return null;
+}
+async function overflowReply(env, me, q, msgs, max, bc, code) {
+  const o = await overflowChat(env, msgs, max, bc);
+  if (!o) return null;
+  await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, q.day).run();
+  try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(q.day, "overflow-" + o.via).run(); } catch (e) {}
+  return [200, { ok: true, text: o.text, suggest: [], used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", via: o.via }];
+}
 async function aiChat(env, me, b) {
   const q = await quota(env, me), day = q.day;
   if (!q.unlimited && q.used >= q.limit) return [429, { ok: false, code: "cap", fallback: "local", error: "You've used today's " + q.limit + " Cloud AI replies.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
-  if (!q.budget_left) return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   if (!env.AI) fail(503, "Cloud AI isn't set up on this server");
   // 10.2: "bc3" / "bc4" = Bibley Cloud 3.0 / 4.0 (persona written here, the app sends only its reading context). No model = a 10.1 app (Gemma, as before).
   const bc = b.model == null || b.model === "" ? null : BC[b.model] ? String(b.model) : fail(400, "Unknown model");
   let MODEL = bc ? bcModel(env, bc) : (env.AI_MODEL || DEFAULT_MODEL);
   const msgs = bc ? leanMessages(b.context, b.messages, MODEL, BC_PERSONA[bc]) : leanMessages(b.system, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
+  const maxTok = bc ? BC[bc].max : 220;
+  if (!q.budget_left) return (await overflowReply(env, me, q, msgs, maxTok, bc)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   let r;
   try {
     const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 220, temperature: bc ? 0.4 : 0.5 };
@@ -421,7 +449,8 @@ async function aiChat(env, me, b) {
     catch (e1) { if (!bc || outOfNeurons(e1) || BC[bc].alt === MODEL) throw e1; console.warn("Bibley Cloud: " + MODEL + " failed, trying " + BC[bc].alt, e1 && e1.message); MODEL = BC[bc].alt; r = await env.AI.run(MODEL, opts); }
   }
   catch (e) {
-    if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
+    if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return (await overflowReply(env, me, q, msgs, maxTok, bc)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
+    { const o = await overflowReply(env, me, q, msgs, maxTok, bc); if (o) return o; }
     return [502, { ok: false, code: "ai_error", error: "Cloud AI didn't answer", detail: clip(e && e.message, 160) }];
   }
   const text = stripThink(aiText(r));

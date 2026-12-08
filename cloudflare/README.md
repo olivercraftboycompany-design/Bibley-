@@ -69,3 +69,12 @@ npx wrangler deploy
 * `POST /api/migrate/writings` - the Worker reads each writing from Tab itself with the person's Tab sign-in, so nothing can be forged.
 * `POST /api/migrate/adopt {tab_token}` - **other devices switch by themselves**: a device that is still signed in to Tab sends its Tab sign-in; the Worker checks it with Tab's `/api/auth/me`, and if that account has a row in `migrations` (it moved) and the same user id here, it answers `{moved:true, user, token}` with a new session. Not moved yet: `{moved:false}`. Tab down: 503 `tab_unreachable` (the app keeps the banner and asks again later). Tab refused the sign-in: 401 `tab_refused`.
 * `POST /api/migrate/done` - records the counts once the app checked everything arrived.
+
+## Overflow AI (10.6)
+
+When Workers AI's free daily budget runs out (or a model errors), `/api/ai/chat` now tries, in order:
+
+1. `LIGHT_URL` (optional var): an Ollama server, e.g. Qwen 2.5 1.5B on a free Lightning AI Studio (`LIGHT_MODEL`, default `qwen2.5:1.5b`). Bibley Cloud 3.0 and 10.1 apps only, 8 s timeout.
+2. GroqCloud free tier: secret `GROQ_API_KEY` (`echo -n KEY | npx wrangler secret put GROQ_API_KEY`), model `GROQ_MODEL` (default `qwen/qwen3.8-27b`).
+
+Only if both fail does the app fall back to on-device Bibley 3.0. Overflow replies still count toward `AI_DAILY_LIMIT` and show as `overflow-light` / `overflow-groq` in `ai_model_day`.
