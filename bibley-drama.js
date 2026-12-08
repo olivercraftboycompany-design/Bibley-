@@ -1,4 +1,5 @@
-/* bibley-drama.js - Bibley 10.4 (2026-12-08): Dramatized Audio Bible (window.BibleyDrama).
+/* bibley-drama.js - Bibley 10.4 (2026-12-08): Dramatized Audio Bible (window.BibleyDrama). 10.6: starts speaking at once
+   (voice loads while speakers are found; the first verses never wait more than 1.2 s on the AI).
    "Read this chapter aloud" with a cast: a narrator for the narration and a different voice for God, Jesus, Moses,
    David, Paul, Peter, the women of the Bible, crowds and everyone else who speaks.
    - Who speaks: the chapter is sent to the AI through Bibley's proxy (https://bibley-ai-proxy.vercel.app/, Gemini first,
@@ -397,6 +398,8 @@
     stop();
     var r = run = { alive: true, ctl: new AbortController() };
     var ok = function () { return r.alive && run === r && (!cb.alive || cb.alive()); };
+    // 10.6: load Bibley Voice at the same time as finding who speaks, not after
+    try { var BV0 = window.BibleyVoice; if (BV0 && engineNow() === "kokoro" && BV0.download) BV0.download().catch(function () {}); } catch (e) {}
     info = Object.assign({ vname: C.versionName ? C.versionName(info.version) : info.version }, info);
     from = Math.max(0, Math.min(all.length - 1, from | 0));
     var on = prefs().on;
@@ -415,7 +418,12 @@
         if (!ok()) return;
         if (i >= seq.length) { if (cb.onEnd) cb.onEnd(); return; }
         if (!seq[i].done) setUi({ status: "Finding who speaks\u2026" });
-        seq[i].p.then(function (parts) {
+        // 10.6: never wait on the AI to start: if the first verses' speakers aren't back in 1.2 s, read them with the quick
+        // quotation-mark split (not saved) and let the AI's answer voice the rest of the chapter
+        var pr = seq[i].p;
+        if (i === 0 && !seq[i].done) pr = Promise.race([pr, new Promise(function (res) { setTimeout(function () {
+          var lp = localParts(all.slice(Math.max(seq[i].lo, from), seq[i].hi), info.bookIdx); lp.local = true; res(lp); }, 1200); })]);
+        pr.then(function (parts) {
           if (!ok()) return;
           if (parts && parts.cached) chap.cached = true;
           var lines = addScript(chap, all.slice(Math.max(seq[i].lo, from), seq[i].hi), parts || {});

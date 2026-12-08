@@ -1,4 +1,5 @@
-/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.4: per-line voices / makers for the Dramatized Audio Bible (bibley-drama.js).
+/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.6: starts within about a second (warm-up while idle,
+   a short first phrase). 10.4: per-line voices / makers for the Dramatized Audio Bible (bibley-drama.js).
    A natural, human-sounding voice for "Read this chapter aloud", made on the phone (no account, no server):
    Kokoro-82M in bibley-voice-worker.js. The next verse is made while the current one plays, so reading flows.
    Settings > Audio > Voice: "Bibley Voice" (natural, ~92 MB one-time download) or "Device voice" (the phone's own
@@ -89,6 +90,13 @@
     return fin;
   }
 
+  function headSplit(t) {   // 10.6: "In the beginning God created the heaven and the earth." -> a short head (<= ~70 chars) + the rest
+    t = String(t || ""); if (t.length <= 80) return null;
+    var best = -1, re = /[,;:]\s/g, m; while ((m = re.exec(t)) && m.index <= 70) if (m.index >= 18) best = m.index + 1;
+    if (best < 0) { best = t.lastIndexOf(" ", 55); if (best < 20) return null; }
+    var a = t.slice(0, best).trim(), b = t.slice(best).trim(); return a && b ? [a, b] : null;
+  }
+
   /* ---------- playback ---------- */
   var ac = null, src = null, reading = null;
   function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state === "suspended") ac.resume().catch(function () {}); return ac; }
@@ -115,6 +123,9 @@
     stop(); o = o || {}; audioCtx();
     var r = { alive: true }; reading = r;
     var q = []; items.forEach(function (it, i) { if (typeof it.make === "function") q.push({ text: it.text, i: i, first: true, mk: it.make }); else chunks(it.text).forEach(function (c, k) { q.push({ text: c, i: i, first: k === 0, voice: it.voice }); }); });
+    // 10.6: speak within about a second - the very first piece is only a short phrase, the rest follows while it plays
+    if (q.length && !q[0].mk) { var hs = headSplit(q[0].text); if (hs) q.splice(0, 1, { text: hs[0], i: q[0].i, first: true, voice: q[0].voice }, { text: hs[1], i: q[0].i, first: false, voice: q[0].voice }); }
+    if (o.kokoro !== false && !load().used) setPrefs({ used: true });
     var made = {}, AHEAD = o.ahead > 0 ? o.ahead : 2;
     var want = function (k) { if (k < q.length && !made[k]) { made[k] = q[k].mk ? Promise.resolve().then(q[k].mk) : make(q[k].text, q[k].voice); made[k].catch(function () {}); } return made[k]; };
     (o.kokoro === false ? Promise.resolve() : ensure()).then(function () {
@@ -194,8 +205,17 @@
     if (st.state === "ready" || cached === true || p.asked) return true;
     return false;   // not asked yet: callers ask first with askNatural()
   }
-  isCached();
+  // 10.6: someone who has used Bibley Voice gets it loaded quietly while the app is idle, so Play starts at once
+  function warm() {
+    var p = prefs(); if (!supported || p.mode !== "natural" || st.state === "ready" || st.state === "loading" || st.state === "downloading") return Promise.resolve(false);
+    return isCached().then(function (c) { if (!c) return false; return ensure().then(function () { return true; }, function () { return false; }); });
+  }
+  isCached().then(function (c) {
+    if (!c || !load().used || prefs().mode !== "natural") return;
+    var go = function () { warm(); };
+    if (window.requestIdleCallback) setTimeout(function () { requestIdleCallback(go, { timeout: 8000 }); }, 2500); else setTimeout(go, 4000);
+  });
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
-    bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice } };
+    isCached: isCached, download: ensure, warm: warm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
+    bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice, headSplit: headSplit } };
 })();
