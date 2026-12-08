@@ -1,5 +1,6 @@
-/* bibley-deepstudy.js - Bibley 10.3 (2026-12-07): Deep study (window.BibleyDeepStudy).
-   More > Deep study compares the original-language manuscripts with the English (KJV), verse by verse:
+/* bibley-deepstudy.js - Bibley 10.3.1 (2026-12-08): Deep study (window.BibleyDeepStudy).
+   More > Deep study compares the original-language manuscripts with the English (KJV), side by side,
+   verse by verse:
    - Old Testament: the Hebrew text (Open Scriptures Hebrew Bible / Westminster Leningrad Codex, CC BY 4.0),
      shown right to left, with a word-by-word breakdown: each Hebrew word, its transliteration, Strong's
      number, the English the KJV gives it, and a short meaning. Tap a word for the full Strong's card.
@@ -24,8 +25,8 @@
     grk: [[39, 50, "b3-grk-1.json"], [51, 65, "b3-grk-2.json"]]
   };
   const SRC = {
-    H: { name: "Hebrew", text: "Westminster Leningrad Codex", note: "Read right to left." },
-    G: { name: "Greek", text: "Byzantine Textform (Robinson-Pierpont 2018)", note: "" }
+    H: { name: "Hebrew", text: "Westminster Leningrad Codex", short: "Hebrew \u00b7 WLC", note: "Read right to left." },
+    G: { name: "Greek", text: "Byzantine Textform (Robinson-Pierpont 2018)", short: "Greek \u00b7 Byzantine 2018", note: "" }
   };
 
   /* ---------- data (lazy) ---------- */
@@ -210,15 +211,16 @@
 
     const ref = refName(b, c, v);
     let html = '<div class="fx-card ds-card">' +
-      '<div class="bt-card-h"><span class="fx-eyebrow">' + T.IC.book + " English \u00b7 King James Version</span></div>" +
+      '<div class="bt-card-h ds-sbs-head">' +
+      '<span class="fx-eyebrow">' + T.IC.book + " English \u00b7 King James Version</span>" +
+      '<span class="fx-eyebrow ds-colR">' + T.IC.lang + " " + esc(SRC[P].short) + "</span></div>" +
+      '<div class="ds-sbs">' +
       '<p class="ds-kjv">' + (kline ? esc(kjvPlain(kline)) : "(not in the KJV text)") + "</p>" +
-      '<p class="ds-ref">' + esc(ref) + "</p></div>";
-
-    html += '<div class="fx-card ds-card">' +
-      '<div class="bt-card-h"><span class="fx-eyebrow">' + T.IC.lang + " " + SRC[P].name + " \u00b7 " + esc(SRC[P].text) + "</span>" + (SRC[P].note ? '<small class="bt-muted">' + SRC[P].note + "</small>" : "") + "</div>";
-    if (oline) html += '<p class="ds-manuscript"' + (P === "H" ? ' dir="rtl" lang="he"' : ' lang="grc"') + ">" + esc(words.map(x => x.w).join(" ")) + "</p>";
-    else html += '<p class="bt-muted">The ' + SRC[P].name + " text Bibley has doesn't include this verse (it may be numbered differently), so only the English is shown.</p>";
-    html += "</div>";
+      (oline
+        ? '<p class="ds-manuscript"' + (P === "H" ? ' dir="rtl" lang="he"' : ' lang="grc"') + ">" + esc(words.map(x => x.w).join(" ")) + "</p>"
+        : '<p class="bt-muted">The ' + SRC[P].name + " text Bibley has doesn't include this verse (it may be numbered differently), so only the English is shown.</p>") +
+      "</div>" +
+      '<p class="ds-ref">' + esc(ref) + " \u00b7 " + esc(SRC[P].name + ": " + SRC[P].text) + (SRC[P].note ? " \u00b7 " + esc(SRC[P].note) : "") + "</p></div>";
 
     if (words.length) {
       html += '<h3 class="ds-h">Word by word</h3><div class="bt-list">';
