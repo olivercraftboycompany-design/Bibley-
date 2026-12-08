@@ -10,10 +10,18 @@
      key stays on the server). Then the reply comes from the same proxy's chat route (short spoken answers).
    - Speaking: the Android app's native voice (window.BibleyTTS, Bibley 2.2+) when present, otherwise the
      browser's speechSynthesis with the most natural English voice it has. Tap the screen while Bibley talks to
-     cut in. Live captions show both sides. Nothing is stored. ASCII only in this file. */
+     cut in. Live captions show both sides. Nothing is stored. ASCII only in this file.
+   10.4 (call fix): the Android app (Bibley app 2.2) shows the live site from https://appassets.androidplatform.net, an
+   origin the Vercel proxy turns away (403 origin_not_allowed, so the browser sees a failed CORS preflight), which made
+   every turn end in "Didn't catch that because of a connection problem". Now every proxy request goes to the Vercel
+   proxy and, if that fails, once more to the backup proxy (bibley-ai.sites.tab.bot, which allows the app); whichever
+   answers is remembered for a day. Answers get one quiet retry too (Cloud AI, then the proxy directly, then Bibley 3.0
+   on the phone). If hearing still fails, the phone's own speech recognition listens for that turn when it has one.
+   Each error says what really went wrong and ends with a small code (stage:tries/where), e.g. T:p-net,b-502/app. */
 (function () {
   "use strict";
-  var PROXY = "https://bibley-ai-proxy.vercel.app/";
+  var PROXIES = ["https://bibley-ai-proxy.vercel.app/", "https://bibley-ai.sites.tab.bot/"], K_PROXY = "bibley_call_proxy_v1";
+  var T_HEAR_MS = 25000, T_CHAT_MS = 25000, T_CLOUD_MS = 30000, T_LOCAL_MS = 30000;
   var SILENCE_MS = 1200, MIN_SPEECH_MS = 250, MAX_TURN_MS = 25000, IDLE_RESTART_MS = 15000;
   var SYSTEM = "You are Bibley, a warm and friendly Bible study companion talking with someone on a live voice call. " +
     "Talk like a friendly person on the phone, not like a text: use contractions, short sentences and a warm, casual tone, and now and then a natural yeah, hmm or so. " +
@@ -84,11 +92,12 @@
     var bs = $("bcBarState"); if (bs) bs.textContent = label;
     var bb = $("bcBar"); if (bb) bb.setAttribute("data-state", st);
   }
-  function showMsg(text, retry) {
+  function showMsg(text, retry, code) {
     var m = $("bcMsg"); if (!m) return;
     if (!text) { m.hidden = true; m.innerHTML = ""; return; }
     m.hidden = false;
-    m.innerHTML = "<p>" + esc(text) + "</p>" + (retry ? '<button type="button" id="bcRetry">' + esc(retry) + "</button>" : "");
+    m.innerHTML = "<p>" + esc(text) + (code ? ' <span class="bc-code">' + esc(code) + "</span>" : "") + "</p>" + (retry ? '<button type="button" id="bcRetry">' + esc(retry) + "</button>" : "");
+    if (code) { try { console.warn("[Bibley call] " + code + " " + text); } catch (e) {} }
     var b = $("bcRetry"); if (b) b.addEventListener("click", function (e) { e.stopPropagation(); showMsg(""); startMic(); });
   }
   function cap(who, text, live) {
@@ -106,7 +115,9 @@
   /* ---------------- call lifecycle ---------------- */
   function open() {
     if (S) return;
-    S = { el: build(), started: Date.now(), history: [], log: [], muted: false, state: "idle", gen: 0, turnId: 0 };
+    S = { el: build(), started: Date.now(), history: [], log: [], muted: false, state: "idle", gen: 0, turnId: 0, ctls: [], emptyStreak: 0 };
+    // 10.4: make the AudioContext inside the Call tap itself, so Android (Chrome, installed app, WebView) lets it run
+    try { var AC0 = window.AudioContext || window.webkitAudioContext; if (AC0) { S.ac = new AC0(); if (S.ac.state === "suspended" && S.ac.resume) S.ac.resume().catch(function () {}); } } catch (e) { S.ac = null; }
     S.timer = setInterval(function () { var t = $("bcTimer"); if (t && S) t.textContent = fmt(Date.now() - S.started); var bt = $("bcBarTimer"); if (bt && S) bt.textContent = fmt(Date.now() - S.started); }, 500);
     S.onOff = function () { if (S) { showMsg("You're offline. The call picks back up when you're connected."); stopListening(); setState("paused", "Offline"); } };
     S.onOn = function () { if (S) { showMsg(""); if (!S.speaking) listen(); } };
@@ -124,7 +135,8 @@
     try { if (s.rec && s.rec.state !== "inactive") s.rec.stop(); } catch (e) {}
     try { if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     try { if (s.ac) s.ac.close(); } catch (e) {}
-    try { if (s.abort) s.abort.abort(); } catch (e) {}
+    (s.ctls || []).forEach(function (c) { try { c.hangup = true; c.abort(); } catch (e) {} });
+    try { if (s.sr) s.sr.abort(); } catch (e) {}
     stopSpeaking();
     window.removeEventListener("offline", s.onOff); window.removeEventListener("online", s.onOn);
     document.removeEventListener("keydown", s.onKey);
@@ -143,12 +155,19 @@
       return;
     }
     if (navigator.onLine === false) { setState("paused", "Offline"); showMsg("You're offline. Connect to the internet to call Bibley.", "Try again"); return; }
-    setState("connecting", "Connecting...");
+    if (S.acquiring) return;
+    S.acquiring = true;
+    if (!S.greeted) setState("connecting", "Connecting...");
     try {
       if (window.BibleyTTS && window.BibleyTTS.ensureMic) { try { window.BibleyTTS.ensureMic(); } catch (e) {} }
-      S.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      releaseMic();
+      var st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      if (!S) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      S.stream = st;
+      if (S.muted) st.getAudioTracks().forEach(function (t) { t.enabled = false; });
     } catch (e) {
       if (!S) return;
+      S.acquiring = false;
       var name = e && e.name;
       setState("error", "Microphone is off");
       if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError")
@@ -159,13 +178,16 @@
       return;
     }
     if (!S) return;
+    S.acquiring = false;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      S.ac = new AC();
-      if (S.ac.state === "suspended") { try { await S.ac.resume(); } catch (e) {} }
+      if (!S.ac) { var AC = window.AudioContext || window.webkitAudioContext; S.ac = new AC(); }
+      if (S.ac.state === "suspended") { try { await Promise.race([S.ac.resume(), new Promise(function (r) { setTimeout(r, 800); })]); } catch (e) {} }
+      if (!S) return;
       var src = S.ac.createMediaStreamSource(S.stream);
       S.an = S.ac.createAnalyser(); S.an.fftSize = 1024; src.connect(S.an);
       S.buf = new Float32Array(S.an.fftSize);
+      // a context that stays suspended reads silence: use fixed-length turns instead of waiting for a voice forever
+      if (S.ac.state !== "running") S.an = null;
     } catch (e) { S.an = null; }
     S.floor = 0.01;
     if (!S.greeted) { S.greeted = true; cap("bib", "Hi, I'm Bibley. Ask me anything about the Bible, or tell me what to do, like open Psalm 23."); }
@@ -185,20 +207,27 @@
 
   /* ---------------- listening + voice detection ---------------- */
   function listen() {
-    if (!S || !S.stream || S.muted || navigator.onLine === false) return;
+    if (!S || S.muted || navigator.onLine === false) return;
+    if (!S.stream) { startMic(); return; } // 10.4: the mic was handed to the phone's speech recognition for a turn
     stopListening();
-    var my = ++S.turnId, chunks = [], mime = pickMime();
-    var rec; try { rec = mime ? new MediaRecorder(S.stream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(S.stream); } catch (e) { rec = new MediaRecorder(S.stream); }
+    var my = ++S.turnId, chunks = [], mime = S.safeRec ? "" : pickMime();
+    // 10.4: some Android recorders refuse a mimeType / bitrate or a timeslice; fall back to the plainest recorder
+    var rec = null;
+    try { rec = mime ? new MediaRecorder(S.stream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(S.stream); } catch (e) { rec = null; }
+    if (!rec) { try { rec = new MediaRecorder(S.stream); mime = ""; } catch (e) { setState("error", "Can't record here"); showMsg("Your phone wouldn't start recording.", "Try again", "M:rec-" + ((e && e.name) || "error") + "/" + env()); return; } }
     S.rec = rec;
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var t0 = Date.now(), speechStart = 0, speechMs = 0, lastVoice = 0, ended = false, above = 0, calib = [];
     rec.onstop = function () {
       if (!S || my !== S.turnId) return;
       if (!ended) return;
-      var blob = new Blob(chunks, { type: (rec.mimeType || mime || "audio/webm").split(";")[0] });
+      var type = String(rec.mimeType || mime || "audio/webm").split(";")[0] || "audio/webm";
+      var blob = new Blob(chunks, { type: type });
       handleTurn(blob, speechMs);
     };
-    rec.start(250);
+    rec.onerror = function () { if (!S || my !== S.turnId) return; ended = true; clearInterval(S.vadTimer); chunks = []; try { if (rec.state !== "inactive") rec.stop(); else rec.onstop(); } catch (e) {} };
+    try { if (S.safeRec) rec.start(); else rec.start(250); }
+    catch (e) { try { rec.start(); } catch (e2) { setState("error", "Can't record here"); showMsg("Your phone wouldn't start recording.", "Try again", "M:start-" + ((e2 && e2.name) || "error") + "/" + env()); return; } }
     setState("listening", "Listening...");
     S.vadTimer = setInterval(function () {
       if (!S || my !== S.turnId) return;
@@ -267,7 +296,19 @@
   async function handleTurn(blob, speechMs) {
     if (!S) return;
     var gen = S.gen;
-    if (!blob || blob.size < 800) { listen(); return; }
+    if (!blob || blob.size < 800) {
+      // 10.4: a voice was heard but the recorder handed back (almost) nothing: a recorder problem, not silence
+      if (speechMs >= 600) {
+        S.emptyStreak++;
+        if (S.emptyStreak === 1) { S.safeRec = true; listen(); return; } // quiet retry with the plainest recorder
+        S.emptyStreak = 0;
+        var mc = coded({ code: "mic_empty", stage: "M", tries: ["empty-" + (blob ? blob.size : 0) + "-" + ((blob && blob.type) || "none").replace(/^audio\//, "")] }, "M");
+        if (srAvailable()) { await srTurn(gen, mc, "Your mic didn't record anything, so your phone's speech recognition is listening this time. Say it again."); return; }
+        showMsg("Your mic didn't record anything. Check that no other app is using the microphone, then say it again.", null, mc.shown);
+      }
+      listen(); return;
+    }
+    S.emptyStreak = 0;
     if (blob.size > 2 * 1024 * 1024) { showMsg("That was a long one. Try asking in a shorter sentence."); listen(); return; }
     S.busy = true;
     setState("thinking", "Thinking...");
@@ -278,11 +319,26 @@
     } catch (e) {
       if (!S || gen !== S.gen) return;
       if (live && live.parentNode) live.parentNode.removeChild(live);
-      S.busy = false; netError(e); return;
+      S.busy = false;
+      e = coded(e, "T");
+      // 10.4: hearing failed twice (both proxies); the phone's own speech recognition listens for this turn
+      if (!isBusy(e) && e.code !== "offline" && e.code !== "audio_too_large" && navigator.onLine !== false && srAvailable()) {
+        await srTurn(gen, e, "Couldn't reach Bibley's server, so your phone's speech recognition is listening this time. Say it again.");
+        return;
+      }
+      netError(e); return;
     }
     if (!S || gen !== S.gen) return;
+    await afterHeard(text, speechMs, gen, live);
+  }
+  // 10.4: the rest of a turn once we have the words (from the proxy or the phone's speech recognition)
+  async function afterHeard(text, speechMs, gen, live) {
+    if (!S || gen !== S.gen) return;
     if (junk(text, speechMs)) { if (live && live.parentNode) live.parentNode.removeChild(live); S.busy = false; listen(); return; }
+    if (!live) live = cap("you", text, false);
     live.classList.remove("live"); live.querySelector(".bc-txt").textContent = text;
+    S.busy = true;
+    setState("thinking", "Thinking...");
     showMsg("");
     var pre = "";
     if (S.pending) { // a removal is waiting for a spoken yes
@@ -298,13 +354,13 @@
       raw = await answer(text);
     } catch (e) {
       if (!S || gen !== S.gen) return;
-      S.busy = false; netError(e); return;
+      S.busy = false; netError(coded(e, "A")); return;
     }
     if (!S || gen !== S.gen) return;
     var parsed = parseActs(raw);
     if (!parsed.acts.length) {
       var plain = tidy(parsed.rest);
-      if (!plain) { S.busy = false; netError({ code: "empty" }); return; }
+      if (!plain) { S.busy = false; netError(coded({ code: "empty", tries: ["empty"] }, "A")); return; }
       reply_(text, pre + plain, gen);
       return;
     }
@@ -340,62 +396,201 @@
     var hist = "ACT " + JSON.stringify(acts.slice(0, 4)) + "\n" + [said.join(" "), extra].filter(Boolean).join(" ");
     reply_(userText, spoken, gen, hist.slice(0, 900));
   }
+  /* ---------------- 10.4: errors people can act on, each with a small code ---------------- */
+  function env() {
+    try {
+      if (window.AndroidApp || /OliverApp\//.test(navigator.userAgent || "") || location.hostname === "appassets.androidplatform.net") return "app";
+      if ((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone) return "pwa";
+    } catch (e) {}
+    return "web";
+  }
+  function isBusy(e) { var c = e && e.code; return c === "rate_limited" || c === "daily_cap" || c === "upstream_busy"; }
+  // give any thrown thing a stage (T hearing, A answer, S phone speech recognition) and a short code to show
+  function coded(e, stage) {
+    if (!e || typeof e !== "object") e = { code: String(e || "error") };
+    if (!e.code) e.code = e.name === "AbortError" ? "timeout" : "error";
+    e.stage = e.stage || stage;
+    var tries = (e.tries && e.tries.length) ? e.tries.join(",") : String(e.code).slice(0, 16);
+    e.shown = e.stage + ":" + tries + "/" + env();
+    return e;
+  }
   function netError(e) {
     if (!S) return;
-    var code = e && e.code;
+    e = coded(e, (e && e.stage) || "T");
+    var code = e.code, tag = e.shown;
     if (navigator.onLine === false || code === "offline") { setState("paused", "Offline"); showMsg("You're offline. The call picks back up when you're connected."); return; }
-    if (code === "rate_limited" || code === "daily_cap" || code === "upstream_busy") {
-      var wait = code === "rate_limited" && e.scope === "ip_minute" ? Math.max(5, Math.min(60, e.retry || 30)) : 30;
-      if (code === "daily_cap" || e.scope === "ip_day") { setState("paused", "Taking a break"); showMsg("Bibley has talked a lot today and needs a rest. Try calling again tomorrow, or type in the Chatbot tab."); return; }
+    if (code === "daily_cap" || e.scope === "ip_day") { setState("paused", "Taking a break"); showMsg("Bibley has talked a lot today and needs a rest. Try calling again tomorrow, or type in the Chatbot tab.", null, tag); return; }
+    if (isBusy(e)) {
+      var wait = code === "rate_limited" && e.scope === "ip_minute" ? Math.max(5, Math.min(60, e.retry || 30)) : (code === "rate_limited" ? 30 : 15);
       setState("paused", "One moment...");
-      showMsg("Lots of questions right now. Bibley will listen again in " + wait + " seconds.");
+      showMsg("Bibley's server is busy right now. Bibley will listen again in " + wait + " seconds.", null, tag);
       var gen = S.gen;
       setTimeout(function () { if (S && gen === S.gen && !S.muted) { showMsg(""); listen(); } }, wait * 1000);
       return;
     }
-    if (code === "audio_too_large") { showMsg("That was a long one. Try asking in a shorter sentence."); listen(); return; }
-    showMsg("Didn't catch that because of a connection problem. Say it again.");
+    if (code === "audio_too_large") { showMsg("That was a long one. Try asking in a shorter sentence.", null, tag); listen(); return; }
+    if (e.stage === "A") showMsg("Bibley heard you but couldn't come up with an answer just now. Ask again.", null, tag);
+    else if (e.stage === "S") showMsg((e.after === "M" ? "Your mic didn't record anything" : "Couldn't reach Bibley's server") + ", and your phone's speech recognition didn't catch it either. Say it again.", null, tag);
+    else showMsg("Couldn't reach Bibley's server to hear you. Say it again in a moment.", null, tag);
     listen();
   }
+
+  /* ---------------- 10.4: proxy requests with a backup proxy and one quiet retry ---------------- */
   function cloudPref() { try { return window.BibleyLocalAI.getConfig().cloud || "groq"; } catch (e) { return "groq"; } }
+  function proxyPref() { try { var p = JSON.parse(localStorage.getItem(K_PROXY) || "null"); if (p && p.until > Date.now() && PROXIES[p.i]) return p.i; } catch (e) {} return 0; }
+  function setProxyPref(i) { try { if (i === 0) localStorage.removeItem(K_PROXY); else localStorage.setItem(K_PROXY, JSON.stringify({ i: i, until: Date.now() + 86400000 })); } catch (e) {} }
+  function proxyBase() { return PROXIES[proxyPref()]; }
+  function trackCtl(ctl) { if (S) { S.ctls.push(ctl); if (S.ctls.length > 20) S.ctls = S.ctls.slice(-20); } }
+  function untrackCtl(ctl) { if (S) S.ctls = S.ctls.filter(function (c) { return c !== ctl; }); }
+  // one request to one proxy; throws {code, why} where why is short: net, to, 403, 502, 429, json...
+  async function postOne(base, path, body, headers, ms) {
+    if (navigator.onLine === false) throw { code: "offline", why: "off" };
+    var ctl = new AbortController(), timedOut = false; trackCtl(ctl);
+    var t = setTimeout(function () { timedOut = true; ctl.abort(); }, ms);
+    var r, data = null;
+    try {
+      try { r = await fetch(base + path, { method: "POST", headers: headers, body: body, signal: ctl.signal, cache: "no-store", credentials: "omit" }); }
+      catch (e) {
+        if (ctl.hangup) throw { code: "hangup", why: "hup" };
+        if (timedOut) throw { code: "timeout", why: "to" };
+        throw { code: navigator.onLine === false ? "offline" : "network", why: "net" };
+      }
+      var raw = "";
+      try { raw = await r.text(); } catch (e) { if (ctl.hangup) throw { code: "hangup", why: "hup" }; if (timedOut) throw { code: "timeout", why: "to" }; throw { code: "network", why: "net" }; }
+      try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+    } finally { clearTimeout(t); untrackCtl(ctl); }
+    if (!r.ok) { var er = (data && data.error) || {}; throw { code: er.code || "http_" + r.status, why: String(r.status), scope: er.scope, retry: er.retry_after, status: r.status }; }
+    if (!data) throw { code: "bad_json", why: "json" };
+    return data;
+  }
+  // the preferred proxy first, then (once) the other one; the one that answers is remembered for a day
   async function postProxy(path, body, headers, ms) {
-    if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
-    var ctl = new AbortController(); S.abort = ctl;
-    var t = setTimeout(function () { ctl.abort(); }, ms);
-    var r;
-    try { r = await fetch(PROXY + path + (path.indexOf("?") < 0 ? "?" : "&") + "provider=" + cloudPref(), { method: "POST", headers: headers, body: body, signal: ctl.signal }); }
-    catch (e) { throw Object.assign(new Error("network"), { code: navigator.onLine === false ? "offline" : "network" }); }
-    finally { clearTimeout(t); }
-    var data = null; try { data = await r.json(); } catch (e) {}
-    if (!r.ok) { var er = (data && data.error) || {}; throw Object.assign(new Error(er.code || "http_" + r.status), { code: er.code || "http_" + r.status, scope: er.scope, retry: er.retry_after, status: r.status }); }
-    return data || {};
+    var first = proxyPref(), order = [first, first === 0 ? 1 : 0], tries = [], errs = [];
+    for (var k = 0; k < order.length; k++) {
+      var i = order[k];
+      try {
+        var d = await postOne(PROXIES[i], path, body, headers, ms);
+        // remember the backup only when the main proxy turned this page away or could not be reached at all
+        if (i === 0 && first !== 0) setProxyPref(0);
+        else if (i !== 0 && (k === 0 || /^(net|403)$/.test(errs[0] && errs[0].why || ""))) setProxyPref(i);
+        if (tries.length) { try { console.warn("[Bibley call] answered by backup try: " + tries.join(",")); } catch (x) {} }
+        return d;
+      } catch (e) {
+        tries.push((i === 0 ? "p-" : "b-") + (e.why || e.code)); errs.push(e);
+        if (e.code === "hangup" || e.code === "offline" || e.code === "audio_too_large") break;
+      }
+    }
+    // prefer a "busy" answer from a proxy that was reached over a network failure from the other one
+    var best = errs.filter(isBusy)[0] || errs.filter(function (x) { return x.code === "audio_too_large" || x.code === "offline" || x.code === "hangup"; })[0] || errs[0] || { code: "network" };
+    var out = new Error(best.code); out.code = best.code; out.scope = best.scope; out.retry = best.retry; out.status = best.status; out.tries = tries;
+    throw out;
   }
   async function transcribe(blob) {
-    var d = await postProxy("transcribe", blob, { "Content-Type": blob.type || "audio/webm" }, 20000);
+    var d = await postProxy("transcribe?provider=" + cloudPref(), blob, { "Content-Type": blob.type || "audio/webm" }, T_HEAR_MS);
     return String(d.text || "").trim().replace(/\b([1-3]?\s?[A-Z][a-z]+) (\d{1,3})\.(\d{1,3})\b/g, "$1 $2:$3");
   }
   function tidy(t) {
     return String(t || "").replace(/[\u0590-\u05FF\u0370-\u03FF\u1F00-\u1FFF]+/g, "").replace(/\*\*?|__|#+ |`/g, "").replace(/^\s*[-*\u2022]\s+/gm, "").replace(/\(\s*\)/g, "")
       .replace(/\bYahweh\b/g, "the Lord").replace(/\s+/g, " ").trim();
   }
+  function withTimeout(p, ms, onTimeout) {
+    var t; return Promise.race([p, new Promise(function (res, rej) { t = setTimeout(function () { try { if (onTimeout) onTimeout(); } catch (e) {} rej({ code: "timeout", why: "to" }); }, ms); })])
+      .then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function why(e) { if (!e) return "err"; if (e.why) return e.why; if (e.code) return String(e.code).slice(0, 12); if (e.name === "AbortError") return "abort"; return String(e.message || e.name || "err").replace(/[^a-z0-9_]+/gi, "").slice(0, 12) || "err"; }
+  // 10.4: Cloud AI (what the person picked) -> the proxy directly (Vercel, then the backup) -> Bibley 3.0 on the phone
   async function answer(text) {
-    var sys = SYSTEM + (window.BibleyMemory ? window.BibleyMemory.block() : "") + "\n\n" + VC.prompt();
+    var mem = "", vc = "";
+    try { mem = window.BibleyMemory ? window.BibleyMemory.block() : ""; } catch (e) { mem = ""; }
+    try { vc = VC.prompt(); } catch (e) { vc = ""; }
+    var sys = SYSTEM + mem + "\n\n" + vc;
     var hist = S.history.slice(-10), total = sys.length + text.length;
     while (hist.length && total + hist.reduce(function (n, m) { return n + m.content.length; }, 0) > 8000) hist = hist.slice(2);
-    // v8.7.1: Bibley 3.0 answers (look-ups in Lite mode); the call service is used only to hear you and to speak.
-    var L = window.BibleyLocalAI; if (!L) throw Object.assign(new Error("noai"), { code: "noai" });
-    // v9.3: Cloud AI (Groq or Gemini, each backing up the other) answers the call when it's on; Bibley Agents if it can't be reached
-    if (L.getConfig().mode === "cloud" && window.BibleyAI && window.BibleyAI.stream) {
+    var msgs = hist.map(function (m) { return { role: m.role, content: m.content }; }).concat([{ role: "user", content: text }]);
+    var L = window.BibleyLocalAI, cloud = true, tries = [], busy = null;
+    try { cloud = !L || L.getConfig().mode === "cloud"; } catch (e) { cloud = true; }
+    if (cloud && navigator.onLine !== false) {
+      // 1) the app's Cloud AI (keeps the person's pick: Groq / Gemini / Qwen / Bibley Cloud)
+      // (skipped when this page has learned the main proxy turns it away and the pick is a proxy model: it would only fail slowly)
+      var viaProxy = true; try { viaProxy = !L || !L.cloudTier || L.cloudTier() !== "bcloud"; } catch (e) { viaProxy = true; }
+      if (window.BibleyAI && window.BibleyAI.stream && !(proxyPref() !== 0 && viaProxy)) {
+        var ctl = new AbortController(); trackCtl(ctl);
+        try {
+          var ct = tidy(await withTimeout(Promise.resolve().then(function () { return window.BibleyAI.stream(sys, msgs, { maxTokens: 300, signal: ctl.signal }); }), T_CLOUD_MS, function () { ctl.abort(); }));
+          if (ct) return ct;
+          tries.push("c-empty");
+        } catch (e) { tries.push("c-" + why(e)); try { console.warn("[Bibley call] Cloud AI failed", e); } catch (x) {} }
+        finally { untrackCtl(ctl); }
+        if (!S) throw { code: "hangup" };
+      }
+      // 2) one quiet retry: the proxy's chat route directly (Vercel, then the backup proxy)
       try {
-        var cm = hist.map(function (m) { return { role: m.role, content: m.content }; }).concat([{ role: "user", content: text }]);
-        var ct = tidy(await window.BibleyAI.stream(sys, cm, { maxTokens: 300 }));
-        if (ct) return ct;
-      } catch (e) { try { console.warn("[Bibley call] Cloud AI failed, using " + L.currentName(), e); } catch (x) {} }
+        var d = await postProxy("", JSON.stringify({ messages: [{ role: "system", content: sys }].concat(msgs), stream: false, mode: "chat", provider: cloudPref(), max_tokens: 400 }), { "Content-Type": "application/json" }, T_CHAT_MS);
+        var c = d && d.choices && d.choices[0], dt = tidy(c && c.message && c.message.content);
+        if (dt) return dt;
+        tries.push("x-empty");
+      } catch (e) { if (e.code === "hangup") throw e; if (isBusy(e)) busy = e; tries = tries.concat((e.tries || [why(e)]).map(function (s) { return "x" + s; })); }
+      if (!S) throw { code: "hangup" };
     }
-    var r = await L.generate(text, { context: { history: hist.map(function (m) { return { role: m.role, content: m.content }; }) } });
-    var out = String(r && r.text || "").replace(/\n\n\((?:Lite mode is on|The Bibley 3\.0 language model)[^)]*\)\s*$/, "").trim();
-    if (out) return out;
-    throw Object.assign(new Error("empty"), { code: "empty" });
+    // 3) Bibley 3.0 on this phone (look-ups work in Lite mode too); in Offline mode this is the first and only pick, tried twice
+    var n = (cloud && navigator.onLine !== false) ? 1 : 2;
+    for (var i = 0; i < n && L && L.generate; i++) {
+      try {
+        var r = await withTimeout(Promise.resolve().then(function () { return L.generate(text, { context: { history: hist.map(function (m) { return { role: m.role, content: m.content }; }) } }); }), T_LOCAL_MS);
+        var out = String(r && r.text || "").replace(/\n\n\((?:Lite mode is on|The Bibley 3\.0 language model)[^)]*\)\s*$/, "").trim();
+        if (out) return out;
+        tries.push("l-empty");
+      } catch (e) { tries.push("l-" + why(e)); }
+      if (!S) throw { code: "hangup" };
+    }
+    if (!L) tries.push("noai");
+    var err = new Error("answer"); err.code = busy ? busy.code : "ai_failed"; err.stage = "A"; err.tries = tries;
+    if (busy) { err.scope = busy.scope; err.retry = busy.retry; }
+    throw err;
+  }
+
+  /* ---------------- 10.4: the phone's own speech recognition, for one turn ---------------- */
+  function srCtor() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+  function srAvailable() { return !!srCtor() && !(S && S.srBroken); }
+  function releaseMic() {
+    if (!S || !S.stream) return;
+    try { S.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    S.stream = null; S.an = null;
+  }
+  function srOnce(ms) {
+    return new Promise(function (res, rej) {
+      var R = srCtor(), r, done = false, got = "";
+      try { r = new R(); } catch (e) { rej({ code: "sr_start", why: "new" }); return; }
+      S.sr = r;
+      r.lang = "en-US"; r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
+      var fin = function (ok, v) { if (done) return; done = true; clearTimeout(t); if (S && S.sr === r) S.sr = null; if (ok) res(v); else rej(v); };
+      var t = setTimeout(function () { try { r.abort(); } catch (e) {} fin(false, { code: "sr_timeout", why: "to" }); }, ms);
+      r.onresult = function (ev) { try { var a = ev.results[ev.results.length - 1][0]; got = String(a && a.transcript || "").trim(); } catch (e) {} if (got) fin(true, got); };
+      r.onerror = function (ev) { fin(false, { code: "sr_" + ((ev && ev.error) || "error"), why: (ev && ev.error) || "error" }); };
+      r.onend = function () { if (got) fin(true, got); else fin(false, { code: "sr_nomatch", why: "nomatch" }); };
+      try { r.start(); } catch (e) { fin(false, { code: "sr_start", why: "start" }); }
+    });
+  }
+  async function srTurn(gen, cause, note) {
+    if (!S || gen !== S.gen) return;
+    cause = coded(cause, (cause && cause.stage) || "T");
+    stopListening();
+    releaseMic(); // Android lets only one listener have the mic
+    showMsg(note, null, cause.shown);
+    setState("listening", "Listening (phone)...");
+    var text;
+    try { text = await srOnce(12000); }
+    catch (e) {
+      if (!S || gen !== S.gen) return;
+      if (/^sr_(not-allowed|service-not-allowed|audio-capture|start|language-not-supported)$/.test(e.code)) S.srBroken = true;
+      var tr = (cause.tries && cause.tries.length ? cause.tries : [cause.code]).concat(["s-" + why(e)]);
+      var e2 = new Error("sr"); e2.code = cause.code === "mic_empty" ? "sr_failed" : cause.code; e2.stage = "S"; e2.after = cause.stage; e2.tries = tr; e2.scope = cause.scope;
+      netError(e2);
+      return;
+    }
+    if (!S || gen !== S.gen) return;
+    showMsg("");
+    await afterHeard(text, 1500, gen, null);
   }
 
   /* ---------------- speaking ---------------- */
@@ -458,7 +653,7 @@
       if (k >= q.length) return null;
       if (jobs[k]) return jobs[k];
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 12000);
-      jobs[k] = fetch(PROXY + "speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q[k], provider: cloudPref() }), signal: ctl.signal })
+      jobs[k] = fetch(proxyBase() + "speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q[k], provider: cloudPref() }), signal: ctl.signal })
         .then(function (r) {
           clearTimeout(tm);
           if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw Object.assign(new Error("tts"), { code: d && d.error && d.error.code, status: r.status }); });

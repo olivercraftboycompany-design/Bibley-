@@ -1,4 +1,4 @@
-/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice.
+/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.4: per-line voices / makers for the Dramatized Audio Bible (bibley-drama.js).
    A natural, human-sounding voice for "Read this chapter aloud", made on the phone (no account, no server):
    Kokoro-82M in bibley-voice-worker.js. The next verse is made while the current one plays, so reading flows.
    Settings > Audio > Voice: "Bibley Voice" (natural, ~92 MB one-time download) or "Device voice" (the phone's own
@@ -12,6 +12,12 @@
     ["af_heart", "Grace", "Warm · American"], ["am_michael", "Michael", "Calm · American"], ["bf_emma", "Emma", "Gentle · British"],
     ["bm_george", "George", "Deep · British"], ["af_bella", "Bella", "Bright · American"], ["am_fenrir", "Caleb", "Strong · American"]
   ];
+  // 10.4: every Kokoro v1.0 English voice (kokoro-js 1.2.1), for the Dramatized Audio Bible cast: [id, gender, accent, quality grade from the model card]
+  var KOKORO = [["af_heart","f","US","A"],["af_bella","f","US","A-"],["af_nicole","f","US","B-"],["af_aoede","f","US","C+"],["af_kore","f","US","C+"],["af_sarah","f","US","C+"],
+    ["af_alloy","f","US","C"],["af_nova","f","US","C"],["af_sky","f","US","C-"],["af_jessica","f","US","D"],["af_river","f","US","D"],
+    ["am_fenrir","m","US","C+"],["am_michael","m","US","C+"],["am_puck","m","US","C+"],["am_echo","m","US","D"],["am_eric","m","US","D"],["am_liam","m","US","D"],["am_onyx","m","US","D"],["am_santa","m","US","D-"],["am_adam","m","US","F+"],
+    ["bf_emma","f","GB","B-"],["bf_isabella","f","GB","C"],["bf_alice","f","GB","D"],["bf_lily","f","GB","D"],
+    ["bm_george","m","GB","C"],["bm_fable","m","GB","C"],["bm_lewis","m","GB","D+"],["bm_daniel","m","GB","D"]];
   function load() { try { var v = JSON.parse(localStorage.getItem(K) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } }
   function prefs() { var p = load(); return { mode: p.mode === "device" ? "device" : "natural", voice: VOICES.some(function (v) { return v[0] === p.voice; }) ? p.voice : "af_heart", asked: !!p.asked }; }
   function setPrefs(patch) { var p = Object.assign(load(), patch); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} emit(); }
@@ -65,6 +71,8 @@
     var id = nextId++;
     return new Promise(function (res, rej) { jobs[id] = [res, rej]; getWorker().postMessage({ type: "speak", id: id, gen: gen, text: text, voice: voice || prefs().voice, speed: speed() }); });
   }
+  // 10.4 Dramatized Audio Bible: make one line in a given Kokoro voice once the model is ready (bibley-drama.js)
+  function makeReady(text, voice) { return ensure().then(function () { return make(clean(text), voice); }); }
 
   /* ---------- text ---------- */
   function clean(t) {
@@ -99,14 +107,17 @@
     Object.keys(jobs).forEach(function (k) { jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
     if (src) { try { src.stop(); } catch (e) {} src = null; }
   }
-  /* read([{text, ...}], {onItem(item, i), onEnd(), onFail(err, i)}): items play in order; the next is made while one plays */
+  /* read([{text, ...}], {onItem(item, i), onEnd(), onFail(err, i)}): items play in order; the next is made while one plays
+     10.4: an item may carry its own Kokoro voice (item.voice) or its own maker (item.make() -> Promise<{audio: Float32Array, sr}>,
+     e.g. a studio voice from the cloud); o.ahead = how many items to make ahead (default 2); o.kokoro === false skips loading
+     the Kokoro model up front (when every item brings its own maker). */
   function read(items, o) {
     stop(); o = o || {}; audioCtx();
     var r = { alive: true }; reading = r;
-    var q = []; items.forEach(function (it, i) { chunks(it.text).forEach(function (c, k) { q.push({ text: c, i: i, first: k === 0 }); }); });
-    var made = {}, AHEAD = 2;
-    var want = function (k) { if (k < q.length && !made[k]) { made[k] = make(q[k].text); made[k].catch(function () {}); } return made[k]; };
-    ensure().then(function () {
+    var q = []; items.forEach(function (it, i) { if (typeof it.make === "function") q.push({ text: it.text, i: i, first: true, mk: it.make }); else chunks(it.text).forEach(function (c, k) { q.push({ text: c, i: i, first: k === 0, voice: it.voice }); }); });
+    var made = {}, AHEAD = o.ahead > 0 ? o.ahead : 2;
+    var want = function (k) { if (k < q.length && !made[k]) { made[k] = q[k].mk ? Promise.resolve().then(q[k].mk) : make(q[k].text, q[k].voice); made[k].catch(function () {}); } return made[k]; };
+    (o.kokoro === false ? Promise.resolve() : ensure()).then(function () {
       var step = function (k) {
         if (!r.alive) return;
         if (k >= q.length) { reading = null; if (o.onEnd) o.onEnd(); return; }
@@ -185,6 +196,6 @@
   }
   isCached();
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, read: read, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
+    isCached: isCached, download: ensure, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
     bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice } };
 })();

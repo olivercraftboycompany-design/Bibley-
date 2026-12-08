@@ -103,6 +103,7 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-share.css" />
 <link rel="stylesheet" href="bibley-desk.css" />
 <link rel="stylesheet" href="bibley-voice.css" />
+<link rel="stylesheet" href="bibley-drama.css" />
 <link rel="stylesheet" href="bibley-ten.css" />
 <link rel="stylesheet" href="bibley-deepstudy.css" />
 <link rel="stylesheet" href="bibley-dockfit.css" />
@@ -150,7 +151,7 @@ api.state="off";check();
   .tts-btn:hover { border-color:#c9a86777; }
   .tts-btn.active { background:var(--gold); color:var(--bg); animation:tts-pulse 1.4s ease-in-out infinite; }
   @keyframes tts-pulse { 0%,100%{opacity:1;} 50%{opacity:.65;} }
-  .verses-text span.tts-current { background:#c9a86733; box-shadow:inset 0 0 0 1px var(--gold); }
+  .verses-text span.tts-current { background:#3a3424; box-shadow:inset 0 0 0 1px var(--gold); }
   #openNavBtn:hover, #compareBtn:hover, #openAiBtn:hover, #bookmarkBtn:hover, #fullscreenBtn:hover { border-color:#c9a86777; color:var(--gold-soft); }
   #openAiBtn { background:#1d2744; border-color:#2f3d66; }
   #openAiBtn.active { background:var(--gold); color:var(--bg); border-color:var(--gold); }
@@ -1151,6 +1152,7 @@ api.state="off";check();
     ttsState.devRun=null;
     if(ttsSupported()) window.speechSynthesis.cancel();
     if(window.BibleyVoice) window.BibleyVoice.stop();   // 9.9.1 Bibley Voice
+    if(window.BibleyDrama) window.BibleyDrama.stop();   // 10.4 Dramatized Audio Bible
     const was=ttsState.playing||!!ttsState.paused;
     ttsState.playing=false; ttsState.paneKey=null; ttsState.utterances=[]; ttsState.idx=0; ttsState.run=null;
     if(!keepPause) ttsState.paused=null;
@@ -1168,9 +1170,18 @@ api.state="off";check();
     const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||"a";
     const before=panes[k].bookIdx+":"+panes[k].chapter; (dir<0?goPrev:goNext)(k);
     if(panes[k].bookIdx+":"+panes[k].chapter===before) return;
+    ttsWaitRead(k);
+  }
+  function ttsWaitRead(k){
     const want=++ttsState.chap; let tries=0;
     const wait=()=>{ if(ttsState.chap!==want) return; const p=panes[k], v=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]; if(v&&v.length){ ttsSpeakPane(k, 0); return; } if(++tries<150) setTimeout(wait, 100); };
     setTimeout(wait, 60);
+  }
+  // 10.4: the end of a chapter. With "Keep playing" on (Settings > Audio), go on to the next reading in today's plan or the next chapter
+  function ttsDone(k){
+    const BD=window.BibleyDrama, p=panes[k];
+    if(k==="a" && !compareMode && BD && BD.continueAfter && BD.continueAfter({ bookIdx:p.bookIdx, chapter:p.chapter, version:p.version }, t=>{ ttsStop(true); window.BibleyCore.goTo(t.bookIdx, t.chapter); ttsWaitRead(k); })) return;
+    ttsStop();
   }
   ttsState.chap=0;
   function ttsMark(paneKey, verse){
@@ -1194,13 +1205,25 @@ api.state="off";check();
     ttsState.paneKey=paneKey; ttsState.idx=0; ttsState.playing=true; ttsState.cur=from; ttsState.total=all.length;
     const tb=document.querySelector(`.tts-btn[data-pane="${paneKey}"]`); if(tb) tb.classList.add("active");
     ttsEmit("playing");
+    // 10.4 Dramatized Audio Bible (bibley-drama.js): narrator + a voice per character; Studio voices -> Bibley Voice -> device voice
+    const BD=window.BibleyDrama;
+    if(BD && BD.enabled()){
+      const run=ttsState.run={};
+      BD.read(paneKey, { bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, book:book[1] }, all, from, {
+        alive:()=> ttsState.run===run,
+        onVerse:(v)=>{ if(ttsState.run===run) ttsMark(paneKey, v); },
+        onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
+        onFail:(e)=>{ if(ttsState.run!==run) return; console.warn("Dramatized reading:", e && e.message); if(ttsSupported()) ttsDevice(paneKey, verses, 0); else ttsStop(); }
+      });
+      return;
+    }
     // 9.9.1 Bibley Voice: a natural voice made on the phone; falls back to the device voice from the verse it stopped at
     if(BV && BV.useNatural()){
       const run=ttsState.run={};
       if(BV.state().state!=="ready") BV.showPill(BV.state().cached?"Getting Bibley Voice ready\u2026":"Downloading Bibley Voice 0%", ()=>{ if(ttsState.run!==run) return; BV.stop(); BV.hidePill(); ttsDevice(paneKey, verses, 0); });
       BV.read(verses.map(v=>({text:v.text, verse:v.verse})), {
         onItem:(it)=>{ if(ttsState.run===run) ttsMark(paneKey, it.verse); },
-        onEnd:()=>{ if(ttsState.run===run) ttsStop(); },
+        onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
         onFail:(e,i)=>{ if(ttsState.run!==run) return; BV.hidePill(); console.warn("Bibley Voice:", e && e.message); if(ttsSupported()) ttsDevice(paneKey, verses, i||0); else ttsStop(); }
       });
       return;
@@ -1220,7 +1243,7 @@ api.state="off";check();
     });
     if(!ttsState.utterances.length){ ttsStop(); return; }
     const last=ttsState.utterances[ttsState.utterances.length-1], tok=ttsState.devRun={};
-    last.onend=()=>{ if(ttsState.devRun===tok) ttsStop(); };   // 10.0: a pause (cancel) must not end the session
+    last.onend=()=>{ if(ttsState.devRun===tok) ttsDone(paneKey); };   // 10.0: a pause (cancel) must not end the session
     ttsState.utterances.forEach(u=> window.speechSynthesis.speak(u));
   }
   document.querySelectorAll(".tts-btn").forEach(b=> b.addEventListener("click", ()=> ttsSpeakPane(b.dataset.pane)));
@@ -3046,6 +3069,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
 <script src="bibley-tenwidgets.js" defer></script>
 <script src="bibley-hymns.js" defer></script>
 <script src="bibley-media.js" defer></script>
+<script src="bibley-drama.js" defer></script>
 <script src="bibley-wallpaper.js" defer></script>
 <script src="bibley-dockfit.js" defer></script>
 </body>

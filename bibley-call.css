@@ -31,6 +31,7 @@
 .bc-cap.live .bc-txt { color:#8f8878; }
 .bc-msg { margin:0 18px 8px; padding:12px 14px; border-radius:12px; background:#1a2440; border:1px solid #2a3658; font-size:14px; line-height:1.45; color:#e8e1d0; }
 .bc-msg p { margin:0; }
+.bc-msg .bc-code { display:inline-block; margin-left:4px; font:11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color:#8f8878; letter-spacing:.2px; white-space:nowrap; vertical-align:baseline; }   /* 10.4: small error code for screenshots */
 .bc-msg button { margin-top:10px; height:34px; padding:0 16px; border-radius:17px; border:0; background:#c9a867; color:#0b1222; font:600 13px/1 inherit; cursor:pointer; }
 .bc-ctrls { display:flex; justify-content:center; gap:56px; padding:14px 0 30px; }
 .bc-ctrl { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12.5px; color:#b9b2a3; }

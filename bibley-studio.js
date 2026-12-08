@@ -463,9 +463,15 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.2.1";
+  const APP_VERSION = "10.5";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.5", date: "December 2026", items: [
+      ["Dramatized Audio Bible", "Tap Listen on a chapter and it is read like an audio drama: a narrator for the story, and a different voice for God, Jesus, Moses, David, Paul, Peter, the women of the Bible, crowds and everyone else who speaks. Bibley works out who is speaking in each verse, and every character keeps the same voice across the whole Bible."],
+      ["A player in the reader", "Play and pause, go back or forward a verse, change the speed, switch between dramatized and one narrator, and open Voices to hear each character and pick a different voice. The verse being read is highlighted and kept on screen, and reading carries on into the next chapter (or the next reading in today's plan)."],
+      ["Voices on your phone or online", "Bibley Voice gives each character their own natural voice right on your phone. Turn on Studio voices in Settings > Audio for online voices; if they can't be reached, Bibley Voice or your device's voice carries on by itself."],
+      ["Call Bibley works in the Android app again", "Calls no longer stop at \u201cDidn't catch that because of a connection problem.\u201d If Bibley's server can't be reached, Bibley quietly tries a backup server and tries again before telling you anything, and if it still can't hear you, your phone's own speech recognition listens for that turn. When something does go wrong, the message now says what happened, with a small code you can send us."]
+    ] },
     { v: "10.2.1", date: "December 2026", items: [
       ["Faster, safer sign-in", "Your password is now scrambled on your phone before it is sent, so Bibley's server does far less work and keeps answering when lots of people sign in at once. Signing in takes a moment longer on the phone (you'll see Signing in\u2026). Nothing changes for you: same username, same password. The first time you sign in after updating, Bibley quietly switches your account to the new kind of sign-in."]
     ] },
