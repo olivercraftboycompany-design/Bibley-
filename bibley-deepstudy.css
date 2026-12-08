@@ -7,8 +7,19 @@
 .ds-ref { color: var(--ink-dim); font-size: 13px; margin: 2px 0 0; }
 .ds-manuscript { font-size: 22px; line-height: 1.7; margin: 8px 0 2px; }
 .ds-manuscript[lang="he"] { font-size: 24px; }
+/* Side by side: English next to the original language */
+.ds-sbs-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.ds-sbs-head .ds-colR { text-align: right; }
+.ds-sbs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.ds-sbs > * { min-width: 0; }
+.ds-sbs .ds-kjv { font-size: 16px; line-height: 1.5; margin-top: 6px; }
+.ds-sbs .ds-manuscript { font-size: 18px; line-height: 1.6; margin-top: 6px; overflow-wrap: break-word; }
+.ds-sbs .ds-manuscript[lang="he"] { font-size: 19px; }
 .ds-h { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 16px; margin: 16px 2px 8px; }
-.ds-vrow .ds-orig { margin-top: 4px; font-size: 14.5px; }
+/* Chapter overview: English and original side by side */
+.ds-vrow .bt-it-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.ds-vrow .bt-it-b > * { min-width: 0; }
+.ds-vrow .ds-orig { margin-top: 0; font-size: 14.5px; text-align: right; overflow-wrap: break-word; }
 .ds-vrow .ds-orig[lang="he"] { font-size: 16px; }
 .ds-oword { font-size: 18px; }
 .ds-oword[lang="he"] { font-size: 20px; }
