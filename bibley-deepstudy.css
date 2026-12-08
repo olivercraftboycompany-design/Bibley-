@@ -1,27 +1,7 @@
-/* bibley-deepstudy.css - Deep study (bibley-deepstudy.js) */
-.ds-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.ds-bar .ds-ref { flex: 1; min-width: 0; border: 1px solid var(--panel-border); background: var(--ui-surface, #c9a8670a); color: var(--ink); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 15px; text-align: center; }
-.ds-bar .ds-nav { flex: none; }
-.ds-card { margin-bottom: 12px; }
-.ds-kjv { font-family: 'Fraunces', Georgia, serif; font-size: 19px; line-height: 1.55; margin: 8px 0 2px; }
-.ds-ref { color: var(--ink-dim); font-size: 13px; margin: 2px 0 0; }
-.ds-manuscript { font-size: 22px; line-height: 1.7; margin: 8px 0 2px; }
-.ds-manuscript[lang="he"] { font-size: 24px; }
-/* Side by side: English next to the original language */
-.ds-sbs-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.ds-sbs-head .ds-colR { text-align: right; }
-.ds-sbs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-.ds-sbs > * { min-width: 0; }
-.ds-sbs .ds-kjv { font-size: 16px; line-height: 1.5; margin-top: 6px; }
-.ds-sbs .ds-manuscript { font-size: 18px; line-height: 1.6; margin-top: 6px; overflow-wrap: break-word; }
-.ds-sbs .ds-manuscript[lang="he"] { font-size: 19px; }
-.ds-h { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 16px; margin: 16px 2px 8px; }
-/* Chapter overview: English and original side by side */
-.ds-vrow .bt-it-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.ds-vrow .bt-it-b > * { min-width: 0; }
-.ds-vrow .ds-orig { margin-top: 0; font-size: 14.5px; text-align: right; overflow-wrap: break-word; }
-.ds-vrow .ds-orig[lang="he"] { font-size: 16px; }
-.ds-oword { font-size: 18px; }
-.ds-oword[lang="he"] { font-size: 20px; }
-.ds-xlit { font-weight: 400; color: var(--ink-dim); font-size: 13px; }
-.ds-word:disabled { opacity: .6; cursor: default; }
+/* bibley-deepstudy.css - Original manuscripts in Compare translations (bibley-deepstudy.js / window.BibleyMSS) */
+.mss-text { line-height: 1.85; }
+.mss-text[lang="he"] { font-size: 1.15em; }
+.mssw { appearance: none; -webkit-appearance: none; background: none; border: 0; border-radius: 4px; padding: 0 1px; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.mssw:hover, .mssw:focus-visible { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; outline: none; }
+.mssw:disabled { cursor: text; }
+.mss-hint { font-size: 12.5px; color: var(--ink-dim, var(--ink-faint)); margin: 2px 0 10px; }
