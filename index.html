@@ -712,6 +712,10 @@ api.state="off";check();
   // live (one chapter at a time) from bolls.life below; NIV is blocked by its publisher there.
   const NOT_BUNDLED_NOTE = "Not in offline JSON (copyrighted): NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP and others. ESV, NLT, NKJV, NASB, CSB, MSG and AMP still read live, one chapter at a time. NIV isn't available (its publisher blocks it).";
   const VERSION_GROUPS = [
+    ["Original manuscripts \u00b7 tap a word for its dictionary", [
+      ["hebmss","Hebrew \u2014 Westminster Leningrad Codex (Old Testament)"],
+      ["grkmss","Greek \u2014 Byzantine Textform (New Testament)"]
+    ]],
     ["Offline JSON \u00b7 modern", [
       ["bsb","BSB \u2014 Berean Standard Bible (modern)"],
       ["web","WEB \u2014 World English Bible (modern)"],
@@ -1052,6 +1056,7 @@ api.state="off";check();
     })();
   }
   function externalChapter(version, bookIdx, chapter){
+    if((version==="hebmss" || version==="grkmss") && window.BibleyMSS && window.BibleyMSS.chapter) return window.BibleyMSS.chapter(version, bookIdx, chapter);
     const jb = JSON_BIBLES[version];
     if(!jb) return legacyChapter(version, bookIdx, chapter);
     return fetchJsonChapter(version, bookIdx, chapter).catch(err=>{
@@ -2041,6 +2046,8 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   function versionName(id){ const v=VERSIONS.find(x=> x[0]===id); return v ? v[1].split(" \u2014 ")[0] : String(id).toUpperCase(); }
   function versionFullName(id){ const v=VERSIONS.find(x=> x[0]===id); return v ? (v[1].split(" \u2014 ")[1]||v[1]) : String(id).toUpperCase(); }
   function sourceLabel(v){
+    if(v==="hebmss") return "Open Scriptures Hebrew Bible / WLC \u00b7 CC BY 4.0";
+    if(v==="grkmss") return "Robinson-Pierpont Byzantine Textform 2018 \u00b7 public domain";
     if(JSON_BIBLES[v]) return JSON_BIBLES[v].lic+" \u00b7 offline JSON"+(isJsonBibleSaved(v) ? " (saved)" : "");
     if(v==="esv") return getEsvKey() ? "Crossway, via ESV API" : "Crossway \u00b7 via bolls.life";
     if(v==="ylt" || v==="gnv") return "public domain \u00b7 via bolls.life";
