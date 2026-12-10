@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.5";
+  const APP_VER = "1.9", WEB_VER = "10.7";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -403,7 +403,7 @@
     ["Reading plans", "plans streak", "study", "plans"],
     ["Memory verses", "memory verses memorize memorise memorization flashcards flash cards spaced repetition review due scripture memory learn by heart", "study", "mvon"],
     ["Memory verse daily goal", "memory verses daily goal reviews per day target", "study", "mvgoal"],
-    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"], ["Dramatized Audio Bible", "dramatized drama audio bible voices characters cast narrator god jesus moses studio voices gemini keep playing next chapter listen", "audio", "drama"], ["Read aloud voice", "bibley voice natural human voice reader read aloud audio narrator", "audio", "voice"],
+    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"], ["Recorded narration when available", "recorded narration human voice audio bible bsb web berean world english barry hays david williams mp3 listen read aloud", "audio", "narration"], ["Dramatized Audio Bible", "dramatized drama audio bible voices characters cast narrator god jesus moses studio voices gemini keep playing next chapter listen", "audio", "drama"], ["Read aloud voice", "bibley voice natural human voice reader read aloud audio narrator", "audio", "voice"],
     ["Export backup", "backup export save", "data", "export"], ["Import backup", "backup import restore", "data", "import"], ["Storage used", "storage space", "data", "usage"],
     ["AI Engine", "ai engine bibley agents agent bibley 3.0 on-device on device local ai offline ai webllm webgpu cpu wasm model verse lookup teachings augustine calvin", "aiengine", "aimode"], ["Bibley Agents", "bibley agents agent on-device model local offline ai", "aiengine", "aiagents"], ["Bibley 3.0 (Hebrew & Greek)", "bibley 3.0 hebrew greek strong's dictionary define word original language recommended lite mode full model download", "aiengine", "aimodel1"], ["Use full model / Lite mode", "lite mode full model look-ups only download language model lag slow phone", "aiengine", "aimodel1"], ["Teachings in on-device answers", "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources", "aiengine", "aidl"], ["Clear local model cache", "clear delete local model cache bibley 2.1 storage", "aiengine", "aidl"],
     ["Chat history", "chat history calls conversations past delete", "history", ""], ["What Bibley remembers", "memory remember forget facts ai", "memory", ""],
@@ -718,11 +718,15 @@
           (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="fx-btn primary block" data-bvdl style="margin-top:12px">Download Bibley Voice</button>`), "reader");
       }
     }
+    // 10.7 recorded human narration for the BSB and WEB (bibley-narration.js)
+    const BN = window.BibleyNarration;
+    if (BN) html += group("", swRow("bnOn", "Recorded narration when available", "Berean Standard Bible read by Barry Hays, World English Bible read by David Williams. Streams each chapter; offline, the voice above reads instead.", BN.enabled(), "narration"));
     html += field("Read aloud speed", seg("tts", s.tts, [[0.75, "Slow"], [0.95, "Normal"], [1.15, "Fast"], [1.35, "Faster"]]), "tts");
     if (window.BibleyDrama) html += window.BibleyDrama.settingsHtml();   // 10.4 Dramatized Audio Bible
     el.innerHTML = html;
     if (window.BibleyDrama) window.BibleyDrama.wireSettings(el, () => PAGES.audio.render(el));
-    wire(el, { seg: (k, v) => { if (k === "bvmode") { BV.setPrefs({ mode: v, asked: true }); PAGES.audio.render(el); } else setS({ tts: +v }); } });
+    wire(el, { seg: (k, v) => { if (k === "bvmode") { BV.setPrefs({ mode: v, asked: true }); PAGES.audio.render(el); } else setS({ tts: +v }); },
+      sw: (k, on) => { if (k === "bnOn" && BN) { BN.setEnabled(on); toast(on ? "Recorded narration is on" : "Recorded narration is off"); } } });
     if (!BV || !BV.supported()) return;
     el.querySelectorAll("[data-bv]").forEach(row => { const pick = () => { BV.setPrefs({ voice: row.dataset.bv, asked: true }); el.querySelectorAll("[data-bv]").forEach(r => r.classList.toggle("on", r === row)); }; row.onclick = e => { if (!e.target.closest("[data-bvplay]")) pick(); }; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }; });
     el.querySelectorAll("[data-bvplay]").forEach(b => b.onclick = () => {
@@ -1139,7 +1143,7 @@
         row({ ic: IC.star, t: "What's new", s: "Bibley 10.5: Dramatized Audio Bible", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       // v8.7.1: the open models under the Bibley Agents are credited here only (licences require attribution).
-      '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
+      '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recorded narration (Bibley 10.7): Berean Standard Bible read by Barry Hays (CC0, via openbible.com); World English Bible read by David Williams (public domain, via audiotreasure.com). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
       '<p class="bs-note">Bibley 3.0 also uses: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson\u2013Pierpont Byzantine Textform Greek New Testament 2018 with Strong\u2019s numbers (public domain); the King James Version with Strong\u2019s numbers (eBible.org KJV2006, public domain); and Webster\u2019s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).</p>' +
       '<p class="bs-note bs-credits" data-anchor="creditscloud"><b>Bibley Cloud and Bibley API are built on these models:</b> Bibley Cloud 4.0 is built on Llama 3.2 3B Instruct by Meta (Llama 3.2 Community License; Built with Llama) and Bibley Cloud 3.0 on Granite 4.0 H Micro by IBM (Apache License 2.0), both running on Cloudflare Workers AI; their follow-up questions are written by Granite 4.0 H Micro. Bibley API: Bibley Pro is GPT-OSS 120B by OpenAI (Apache License 2.0) on Groq, Bibley Flash is Gemini 3 Flash by Google, and Bibley Plus is Qwen 3.8 27B by Alibaba Qwen on Groq. Phones on Bibley 10.1 still get Gemma 4 26B by Google (Apache License 2.0) until they update. The welcome music is made in the app by Bibley (CC0).</p>' +

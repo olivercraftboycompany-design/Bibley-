@@ -1,4 +1,6 @@
-/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.6: starts within about a second (warm-up while idle,
+/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.7: prewarm() - when a chapter opens (and the voice is already
+   downloaded) the model is loaded and the first short phrase is made ahead, kept in memory for that chapter + voice + speed, so
+   read() starts playing it at once. 10.6: starts within about a second (warm-up while idle,
    a short first phrase). 10.4: per-line voices / makers for the Dramatized Audio Bible (bibley-drama.js).
    A natural, human-sounding voice for "Read this chapter aloud", made on the phone (no account, no server):
    Kokoro-82M in bibley-voice-worker.js. The next verse is made while the current one plays, so reading flows.
@@ -68,9 +70,9 @@
     });
   }
   function speed() { var r = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95; return Math.max(0.7, Math.min(1.5, r / 0.95)); }
-  function make(text, voice) {
-    var id = nextId++;
-    return new Promise(function (res, rej) { jobs[id] = [res, rej]; getWorker().postMessage({ type: "speak", id: id, gen: gen, text: text, voice: voice || prefs().voice, speed: speed() }); });
+  function make(text, voice, keep) {   // keep: a prewarm job that stop() must not cancel (10.7)
+    var id = nextId++, j;
+    return new Promise(function (res, rej) { j = jobs[id] = [res, rej]; if (keep) j.keep = true; getWorker().postMessage({ type: "speak", id: id, gen: keep ? Number.MAX_SAFE_INTEGER : gen, text: text, voice: voice || prefs().voice, speed: speed() }); });
   }
   // 10.4 Dramatized Audio Bible: make one line in a given Kokoro voice once the model is ready (bibley-drama.js)
   function makeReady(text, voice) { return ensure().then(function () { return make(clean(text), voice); }); }
@@ -112,7 +114,7 @@
   function stop() {
     if (reading) { reading.alive = false; reading = null; }
     gen++; if (worker) worker.postMessage({ type: "cancel", gen: gen - 1 });
-    Object.keys(jobs).forEach(function (k) { jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
+    Object.keys(jobs).forEach(function (k) { if (jobs[k].keep) return; jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
     if (src) { try { src.stop(); } catch (e) {} src = null; }
   }
   /* read([{text, ...}], {onItem(item, i), onEnd(), onFail(err, i)}): items play in order; the next is made while one plays
@@ -127,6 +129,8 @@
     if (q.length && !q[0].mk) { var hs = headSplit(q[0].text); if (hs) q.splice(0, 1, { text: hs[0], i: q[0].i, first: true, voice: q[0].voice }, { text: hs[1], i: q[0].i, first: false, voice: q[0].voice }); }
     if (o.kokoro !== false && !load().used) setPrefs({ used: true });
     var made = {}, AHEAD = o.ahead > 0 ? o.ahead : 2;
+    // 10.7: the first phrase was made when the chapter opened (prewarm) - play it at once
+    if (q.length && !q[0].mk && pre && pre.text === q[0].text && pre.voice === (q[0].voice || prefs().voice) && pre.speed === speed()) { made[0] = pre.p; pre.used = true; }
     var want = function (k) { if (k < q.length && !made[k]) { made[k] = q[k].mk ? Promise.resolve().then(q[k].mk) : make(q[k].text, q[k].voice); made[k].catch(function () {}); } return made[k]; };
     (o.kokoro === false ? Promise.resolve() : ensure()).then(function () {
       var step = function (k) {
@@ -144,6 +148,30 @@
     }, function (e) { if (!r.alive) return; r.alive = false; reading = null; if (o.onFail) o.onFail(e, 0); });
     return r;
   }
+  /* ---------- 10.7: pre-made first phrase for the open chapter ---------- */
+  /* prewarm(chapterKey, firstVerseText): only when Bibley Voice is the chosen voice and its model is already on the phone
+     (never starts the 92 MB download); one short phrase, made once per chapter + voice + speed. A new chapter drops the old one. */
+  var pre = null, preWant = null;
+  function firstPiece(t) { var c = chunks(t)[0]; if (!c) return ""; var hs = headSplit(c); return hs ? hs[0] : c; }
+  function prewarm(chapterKey, text) {
+    var p = prefs();
+    if (!supported || p.mode !== "natural") { pre = null; return Promise.resolve(false); }
+    var t = firstPiece(text); if (!t) { pre = null; return Promise.resolve(false); }
+    var k = chapterKey + "|" + p.voice + "|" + speed();
+    if (pre && pre.key === k && pre.text === t) return pre.p.then(function () { return true; }, function () { return false; });
+    pre = null; preWant = k;
+    return isCached().then(function (c) {
+      if (!c || preWant !== k) return false;
+      return ensure().then(function () {
+        if (preWant !== k) return false;   // the reader moved on to another chapter meanwhile
+        if (pre && pre.key === k) return pre.p;
+        var cur = { key: k, text: t, voice: p.voice, speed: speed(), p: null }; pre = cur;
+        cur.p = make(t, p.voice, true); cur.p.catch(function () { if (pre === cur) pre = null; });
+        return cur.p;
+      }).then(function () { return true; }, function () { return false; });
+    });
+  }
+  function dropPrewarm() { pre = null; preWant = null; }
   var SAMPLE = "The Lord is my shepherd; I shall not want. He maketh me to lie down in green pastures.";
   function preview(voice, done) {
     stop(); audioCtx(); var r = { alive: true }; reading = r;
@@ -216,6 +244,6 @@
     if (window.requestIdleCallback) setTimeout(function () { requestIdleCallback(go, { timeout: 8000 }); }, 2500); else setTimeout(go, 4000);
   });
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, warm: warm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
+    isCached: isCached, download: ensure, warm: warm, prewarm: prewarm, dropPrewarm: dropPrewarm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
     bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice, headSplit: headSplit } };
 })();

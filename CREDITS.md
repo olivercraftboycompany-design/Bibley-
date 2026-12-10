@@ -15,3 +15,14 @@ Settings > About.
   open problems (DQ-0014, DQ-0103, DQ-0104, DQ-0105, DQ-0106; details in the file's `note`). Built by `tools/b3-people-build.py`.
 - **`b3-people.json` is a derived work and is shared under CC BY-SA 4.0 too.** You may reuse it under the same licence,
   crediting Theographic (viz.bible).
+
+## Recorded narration (read-aloud for the BSB and WEB): `bibley-narration.js`
+
+Bibley does not ship these recordings; it streams one chapter at a time while you listen, from the public GitHub releases of
+https://github.com/cubancorona/bibletext-audio (tags `bsb-hays-ot-v1`, `bsb-hays-nt-v1`, `web-williams-ot-v1`, `web-williams-nt-v1`).
+
+- **Berean Standard Bible** audio read by **Barry Hays**, via openbible.com (https://openbible.com/audio/). Dedicated to the
+  public domain (**CC0**).
+- **World English Bible** audio read by **David Williams**, via audiotreasure.com (https://www.audiotreasure.com/). **Public domain**.
+
+Thank you to both readers for giving their recordings away freely.

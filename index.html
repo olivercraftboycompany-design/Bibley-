@@ -1152,6 +1152,7 @@ api.state="off";check();
     ttsState.devRun=null;
     if(ttsSupported()) window.speechSynthesis.cancel();
     if(window.BibleyVoice) window.BibleyVoice.stop();   // 9.9.1 Bibley Voice
+    if(window.BibleyNarration) window.BibleyNarration.stop();   // 10.7 recorded narration (BSB / WEB)
     if(window.BibleyDrama) window.BibleyDrama.stop();   // 10.4 Dramatized Audio Bible
     const was=ttsState.playing||!!ttsState.paused;
     ttsState.playing=false; ttsState.paneKey=null; ttsState.utterances=[]; ttsState.idx=0; ttsState.run=null;
@@ -1162,9 +1163,10 @@ api.state="off";check();
     if(was && !keepPause) ttsEmit("stopped");
   }
   // 10.0: pause keeps the place (verse) so play resumes there; works the same for the device voice and Bibley Voice
-  function ttsPause(){ if(!ttsState.playing) return; const k=ttsState.paneKey, at=ttsState.cur; ttsStop(true); ttsState.paused={ paneKey:k, idx:at }; ttsState.cur=at; ttsEmit("paused"); }
-  function ttsResume(){ const pz=ttsState.paused; if(!pz) return false; ttsState.paused=null; ttsSpeakPane(pz.paneKey, pz.idx); return true; }
-  function ttsSeek(i){ const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey); if(!k) return; const p=panes[k], n=(cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[]).length; i=Math.max(0, Math.min(n-1, i|0)); if(ttsState.paused){ ttsState.paused.idx=i; ttsState.cur=i; ttsEmit("paused"); return; } ttsSpeakPane(k, i); }
+  // 10.7: a recorded narration pauses at the exact second and resumes from there
+  function ttsPause(){ if(!ttsState.playing) return; const k=ttsState.paneKey, at=ttsState.cur, recAt=(ttsState.run&&ttsState.run.rec&&window.BibleyNarration)?window.BibleyNarration.pause():null; ttsStop(true); ttsState.paused={ paneKey:k, idx:at, recAt }; ttsState.cur=at; ttsEmit("paused"); }
+  function ttsResume(){ const pz=ttsState.paused; if(!pz) return false; ttsState.paused=null; ttsSpeakPane(pz.paneKey, pz.idx, pz.recAt); return true; }
+  function ttsSeek(i){ const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey); if(!k) return; const p=panes[k], n=(cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[]).length; i=Math.max(0, Math.min(n-1, i|0)); if(ttsState.paused){ ttsState.paused.idx=i; ttsState.paused.recAt=null; ttsState.cur=i; ttsEmit("paused"); return; } ttsSpeakPane(k, i); }
   // previous / next chapter keep reading once the chapter has loaded
   function ttsChapter(dir){
     const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||"a";
@@ -1191,11 +1193,50 @@ api.state="off";check();
     if(span) span.scrollIntoView({block:"center", behavior:"smooth"});
     if(span) span.classList.add("tts-current");
   }
-  function ttsSpeakPane(paneKey, from){
+  // 10.7: get read-aloud ready the moment a chapter opens, so Play starts at once.
+  // BSB / WEB with "Recorded narration" on: the chapter's recording starts loading (bibley-narration.js).
+  // Everything else: Bibley Voice (if already downloaded) loads and makes the first short phrase ahead (bibley-voice.js prewarm).
+  function ttsRecOk(p){ const BN=window.BibleyNarration, BD=window.BibleyDrama; return !!(BN && !(BD && BD.enabled()) && BN.available(p.version, p.bookIdx, p.chapter)); }
+  function ttsPrepare(k){
+    const BN=window.BibleyNarration, BV=window.BibleyVoice, p=panes[k];
+    if(k==="a" && BV && BV.dropPrewarm) BV.dropPrewarm();
+    if(BN && k==="a" && !compareMode) BN.keepOnly(p.version, p.bookIdx, p.chapter);
+    if(ttsRecOk(p)) BN.prepare(p.version, p.bookIdx, p.chapter);
+  }
+  function ttsPrewarm(k){
+    if(k!=="a") return;
+    const want=panes.a.version+"/"+panes.a.bookIdx+"/"+panes.a.chapter;
+    const go=()=>{ const p=panes.a, BV=window.BibleyVoice; if(p.version+"/"+p.bookIdx+"/"+p.chapter!==want || ttsState.playing) return;
+      if(ttsRecOk(p) || !BV || !BV.prewarm || (BV.needsAsk && BV.needsAsk()) || !BV.useNatural()) return;
+      const BD=window.BibleyDrama; if(BD && BD.enabled()) return;
+      const vs=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]; if(!vs || !vs.length) return;
+      BV.prewarm(want, vs[0].text).catch(()=>{}); };
+    if(window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 }); else setTimeout(go, 300);
+  }
+  function ttsRecorded(paneKey, all, from, recAt){
+    const BN=window.BibleyNarration, p=panes[paneKey];
+    ttsState.paneKey=paneKey; ttsState.idx=0; ttsState.playing=true; ttsState.cur=from; ttsState.total=all.length;
+    const tb=document.querySelector(`.tts-btn[data-pane="${paneKey}"]`); if(tb) tb.classList.add("active");
+    ttsEmit("playing");
+    // no verse timings come with the recordings: where verse N starts is estimated from the text length (for "play from verse N",
+    // the lock-screen position and a fallback that carries on from about the right verse); no per-verse highlight while it plays
+    const lens=all.map(v=> String(v.text||"").length+10), tot=lens.reduce((a,b)=>a+b,0)||1, starts=[]; lens.reduce((a,b,i)=>{ starts[i]=a/tot; return a+b; },0);
+    const verseAt=f=>{ let i=0; while(i+1<starts.length && starts[i+1]<=f) i++; return i; };
+    const run=ttsState.run={ rec:true };
+    BN.play(p.version, p.bookIdx, p.chapter, {
+      at: recAt!=null ? recAt : null, frac: from>0 ? starts[from] : 0,
+      onTime:f=>{ if(ttsState.run!==run) return; const i=verseAt(f); if(i!==ttsState.cur){ ttsState.cur=i; ttsEmit("playing"); } },
+      onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
+      onFail:(e,f)=>{ if(ttsState.run!==run) return; console.warn("Recorded narration:", e && e.message); ttsState.run=null; ttsSpeakPane(paneKey, f>0 ? verseAt(f) : from); }
+    });
+  }
+  function ttsSpeakPane(paneKey, from, recAt){
     const BV=window.BibleyVoice;
-    if(!ttsSupported() && !(BV && BV.supported())){ bAlert("Read-aloud isn't supported in this browser.", { title: "Read-aloud unavailable" }); return; }
+    if(!ttsSupported() && !(BV && BV.supported()) && !ttsRecOk(panes[paneKey])){ bAlert("Read-aloud isn't supported in this browser.", { title: "Read-aloud unavailable" }); return; }
     if(from==null && ttsState.playing && ttsState.paneKey===paneKey){ ttsStop(); return; }
     ttsStop(true); ttsState.paused=null;
+    // 10.7: a human-read recording (BSB, WEB) when there is one; it is already loading, so this only presses play
+    if(ttsRecOk(panes[paneKey])){ const p0=panes[paneKey], all0=cache[p0.version+"/"+BOOKS[p0.bookIdx][0]+"/"+p0.chapter]||[]; if(all0.length){ ttsRecorded(paneKey, all0, Math.max(0, Math.min(all0.length-1, from|0)), recAt); return; } }
     // 10.0.2: the first-time Bibley Voice question is an in-app dialog; ask it first, then start reading
     if(BV && BV.needsAsk && BV.needsAsk()){ BV.askNatural().then(()=> ttsSpeakPane(paneKey, from)); return; }
     const p=panes[paneKey]; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter;
@@ -2033,11 +2074,12 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   function loadPane(k){
     ttsStop();
     emitReader("navigate", k);
+    try { ttsPrepare(k); } catch(e) {}   // 10.7 instant read-aloud
     const p=panes[k]; const book=BOOKS[p.bookIdx];
     if(k==="a") rememberPosition();
     updateHeader(k); updatePager(k);
     const key=p.version+"/"+book[0]+"/"+p.chapter;
-    if(cache[key]){ renderVerses(k, cache[key]); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab(); return; }
+    if(cache[key]){ renderVerses(k, cache[key]); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab(); ttsPrewarm(k); return; }
     const req=++p.requestId; renderLoading(k);
     const ref=encodeURIComponent(book[0]+" "+p.chapter);
     const url="https://bible-api.com/"+ref+"?translation="+p.version;
@@ -2050,7 +2092,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
         });
     chapterPromise.then(verses=>{
       if(req!==p.requestId) return;
-      cache[key]=verses; renderVerses(k, verses); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab();
+      cache[key]=verses; renderVerses(k, verses); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab(); ttsPrewarm(k);
     }).catch(err=>{ if(req!==p.requestId) return; renderError(k, err.message); });
   }
   function updateHeader(k){
@@ -2983,7 +3025,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     paneVerses: (k)=>{ const p=panes[k||"a"]; if(!p || !BOOKS[p.bookIdx]) return null; return cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter] || null; },
     goPrev: (k)=> goPrev(k||"a"), goNext: (k)=> goNext(k||"a"),
     // 10.0: read-aloud controls for the lock screen / notification (bibley-media.js)
-    tts: { speak:(k,from)=> ttsSpeakPane(k||"a", from||0), stop:()=> ttsStop(), pause:()=> ttsPause(), resume:()=> ttsResume(), seek:(i)=> ttsSeek(i), chapter:(d)=> ttsChapter(d), state:()=> ({ playing:ttsState.playing, paused:!!ttsState.paused, pane:ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||null, idx:ttsState.cur }) },
+    tts: { prepare:(k)=>{ try { ttsPrepare(k||"a"); ttsPrewarm(k||"a"); } catch(e) {} }, speak:(k,from)=> ttsSpeakPane(k||"a", from||0), stop:()=> ttsStop(), pause:()=> ttsPause(), resume:()=> ttsResume(), seek:(i)=> ttsSeek(i), chapter:(d)=> ttsChapter(d), state:()=> ({ playing:ttsState.playing, paused:!!ttsState.paused, pane:ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||null, idx:ttsState.cur }) },
     goTo: (bookIdx, chapter)=>{ if(!BOOKS[bookIdx]) return; const p=panes.a; p.bookIdx=bookIdx; p.chapter=Math.max(1, Math.min(chapter, BOOKS[bookIdx][2])); renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); closeDrawer(); loadPane("a"); },
     rerender: ()=>{ ["a","b"].forEach(k=>{ if(k==="b" && !compareMode) return; const p=panes[k]; const key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; if(cache[key]){ const sc=paneEl(".reader-main", k).scrollTop; renderVerses(k, cache[key]); paneEl(".reader-main", k).scrollTop=sc; } }); if(currentTab==="marks") renderMarks(); },
     refreshLists: ()=>{ renderBookmarkList(); renderChapterGrid(); updateBookmarkUI(); if(currentTab==="marks") renderMarks(); },
@@ -3054,6 +3096,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
 <script src="bibley-friends.js" defer></script>
 <script src="bibley-explore.js" defer></script>
 <script src="bibley-desk.js" defer></script>
+<script src="bibley-narration.js" defer></script>
 <script src="bibley-voice.js" defer></script>
 <script src="bibley-ten.js" defer></script>
 <script src="bibley-legend.js" defer></script>
