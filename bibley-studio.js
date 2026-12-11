@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.5";
+  const APP_VERSION = "10.8";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.8", date: "December 2026", items: [
+      ["Questions go to the right place", "Ask \u201ccan you explain John 3:16?\u201d, \u201ctell me about Psalm 23\u201d, \u201cbreak down Romans 8\u201d or \u201cwhat does this chapter mean?\u201d and Bibley now explains the passage instead of only showing it. \u201cWhat does love mean in 1 John 4:8?\u201d opens the word in that verse, \u201cwhat does it mean to fear God?\u201d gets a real answer, and books with a number (1 John, 2 Timothy, 1 Corinthians) are found in any question, where before \u201cwhat does 1 John 4:8 say\u201d showed John 4:8."]
+    ] },
     { v: "10.5", date: "December 2026", items: [
       ["Dramatized Audio Bible", "Tap Listen on a chapter and it is read like an audio drama: a narrator for the story, and a different voice for God, Jesus, Moses, David, Paul, Peter, the women of the Bible, crowds and everyone else who speaks. Bibley works out who is speaking in each verse, and every character keeps the same voice across the whole Bible."],
       ["A player in the reader", "Play and pause, go back or forward a verse, change the speed, switch between dramatized and one narrator, and open Voices to hear each character and pick a different voice. The verse being read is highlighted and kept on screen, and reading carries on into the next chapter (or the next reading in today's plan)."],

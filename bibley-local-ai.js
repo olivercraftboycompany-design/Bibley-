@@ -197,7 +197,9 @@
     while ((m = REF_RE.exec(String(q || "")))) {
       var bi = bookIdx(m[1], m[2]);
       if (bi < 0 && m[1]) { bi = bookIdx("", m[1] + m[2]); if (bi < 0) bi = bookIdx("", m[2]); }   // v8.7: "Isaiah" was read as "I" + "saiah"
-      if (bi < 0) continue;
+      // 10.8: a word that isn't a book ("me", "does") must not swallow the number of a numbered book after it:
+      // "show me 1 Cor 13:4" was read as "me 1" + "Cor 13:4" (nothing), "what does 1 John 4:8 say" as John 4:8
+      if (bi < 0) { REF_RE.lastIndex = m.index + m[0].toLowerCase().indexOf(m[2].toLowerCase(), m[1] ? m[1].length : 0) + m[2].length; continue; }
       var c = +m[3], v1 = m[4] ? +m[4] : 1, v2 = m[5] ? +m[5] : (m[4] ? v1 : 6);
       if (!m[4] && m[2].length < 3) continue;      // "is 3" etc. is not a chapter
       if (v2 < v1) { var x = v1; v1 = v2; v2 = x; }

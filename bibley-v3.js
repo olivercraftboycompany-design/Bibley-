@@ -158,6 +158,8 @@
     var g = greetKind(q); if (g) return { intent: "chat", why: g.kind === "feel" ? "feeling" : "greeting", conf: 1, chat: g.kind, name: g.kind === "name" ? g.m[1] : "", m: g.m };
     var target = targetWord(q);
     if (refs.length && LANG_RE.test(q)) return { intent: "original", why: "ref+lang", conf: 1, ref: refs[0], lang: langOf(q) || (refs[0].b < 39 ? "H" : "G"), target: target, verseGiven: hasVerseNum(q) };
+    // 10.8: "what does love mean in 1 John 4:8" / "define faith in Hebrews 11:1" = the word in that verse (was "read the verse")
+    if (refs.length && target) return { intent: "original", why: "word-in-verse", conf: 1, ref: refs[0], lang: langOf(q) || (refs[0].b < 39 ? "H" : "G"), target: target, verseGiven: hasVerseNum(q) };
     if (refs.length && !q.replace(/\b([123]|i{1,3}|first|second|third)?\s*[a-z]+\.?\s*\d{1,3}(\s*:\s*\d{1,3}(\s*[-\u2013\u2014]\s*\d{1,3})?)?/gi, " ").replace(FILLER, " ").replace(/[^a-z]+/gi, "").length)
       return { intent: "ref", why: "reference", conf: 1, refs: refs, chapterOnly: !hasVerseNum(q) };
     if (LANG_RE.test(q) && THIS_RE.test(q) && ctx && ctx.ref) { var cr = L().findByReference(ctx.ref); if (cr.length) return { intent: "original", why: "lang+on-screen verse", conf: 0.95, ref: cr[0], lang: langOf(q) || (cr[0].b < 39 ? "H" : "G"), target: target, verseGiven: true }; }
@@ -169,6 +171,8 @@
       if (!r.ref) { if (target) { r.intent = "define"; r.term = target; r.lang = langOf(q); } else r.needRef = true; }
     }
     if (r.intent === "define") { r.term = r.term || target || defineTerm(q); r.lang = r.lang || langOf(q); if (!r.term) r.intent = "ask"; }
+    // 10.8: "what does it mean to fear God" is a question, not the word "it" (it asked "what would you like me to explain?")
+    if (r.intent === "define" && /^(it|that|this)$/i.test(r.term || "") && /\bmeans?\s+to\s+\w/i.test(q)) { r.intent = "ask"; delete r.term; }
     if (r.intent === "search" && refs.length && !LANG_RE.test(q)) { r.refs = refs; }
     // v9.9.2 (merge of 9.0 conversation + 9.1 "like a normal ai"): a question with nothing Biblical in it is answered as a
     // normal, honest AI answer (llmAnswer "general") instead of being grounded in a verse search
@@ -205,9 +209,10 @@
       /\b(?:greek|hebrew)\s+(?:word\s+)?(?:for|of)\s+["\u201c']?([a-z' -]+?)["\u201d']?$/.exec(s) ||
       /\bwhat\s+is\s+(?:the\s+)?(?:greek|hebrew)\s+(?:word\s+)?for\s+["\u201c']?([a-z' -]+?)["\u201d']?$/.exec(s) ||
       /\bwhat\s+is\s+["\u201c']?([a-z' -]+?)["\u201d']?\s+in\s+(?:greek|hebrew)$/.exec(s) ||
-      /\bhow\s+do\s+you\s+say\s+["\u201c']?([a-z' -]+?)["\u201d']?\s+in\s+(?:greek|hebrew)$/.exec(s);
+      /\bhow\s+do\s+you\s+say\s+["\u201c']?([a-z' -]+?)["\u201d']?\s+in\s+(?:greek|hebrew)$/.exec(s) ||
+      /^(?:define|meaning of)\s+(?:the\s+word\s+)?["\u201c']?([a-z' -]+?)["\u201d']?\s+(?:in|at)\s+(?:[123]\s*)?[a-z]+\.?\s*\d/.exec(s);   // 10.8
     if (!m) return "";
-    var w = m[1].replace(/^(the|a|an|word)\s+/, "").trim();
+    var w = m[1].replace(/^(?:(?:the|a|an|word)\s+)+/, "").trim();
     return w && w.split(" ").length <= 3 && !/^(this|that|it|here)$/.test(w) ? w : "";
   }
   function defineTerm(q) {
@@ -656,7 +661,7 @@
   var PREV_RE = /^(?:(?:and|ok|now|so)[,\s]+)?(?:the |read the |show me the |what'?s the )?(?:previous (?:verse|one)|verse before(?: it| that)?|one before|the verse before (?:it|that)|before that)[\s?!.]*$/i;
   var CHAP_RE = /^(?:(?:and|ok|now|so)[,\s]+)?(?:read |show me |open )?(?:the )?(?:whole|entire|rest of the|full)\s+(?:chapter|passage|thing)[\s?!.]*$|^(?:read |show me )?(?:the |this |that )chapter[\s?!.]*$/i;
   var CHAPN_RE = /^(?:(?:and|ok|now|so)[,\s]+)?(?:what about |how about |read |show me )?chapter\s+(\d{1,3})[\s?!.]*$/i;
-  var EXPLAIN_RE = /^(?:(?:ok|okay|so|and|but|hmm|um|wait|yes|yeah|sure)[,\s]+)?(?:what (?:does|do|did) (?:it|that|this|that verse|this verse|that one|that passage|this passage|that part|those words|the verse) (?:mean|say|teach|mean for me|mean for us|really mean)|what(?:'s| is) (?:it|that|this|that verse|this verse|the verse) (?:about|saying|mean|talking about)|explain(?: (?:it|that|this|that verse|this verse|that one|the verse|that to me|it to me|this to me|please))?(?: please)?|meaning|what'?s the meaning(?: of (?:it|that|this))?|what does that mean|i don'?t (?:get|understand)(?: it| that| this)?|what is (?:jesus|god|paul|he) saying(?: here)?|help me understand(?: it| that| this)?|break (?:it|that) down)[\s?!.]*$/i;
+  var EXPLAIN_RE = /^(?:(?:ok|okay|so|and|but|hmm|um|wait|yes|yeah|sure)[,\s]+)?(?:(?:can|could|would|will) you (?:please )?|please )?(?:what (?:does|do|did) (?:it|that|this|that verse|this verse|this chapter|that chapter|that one|that passage|this passage|that part|those words|the verse) (?:mean|say|teach|mean for me|mean for us|really mean)|what(?:'s| is) (?:it|that|this|that verse|this verse|the verse) (?:about|saying|mean|talking about)|explain(?: (?:it|that|this|that verse|this verse|this chapter|that chapter|this passage|that passage|that one|the verse|that to me|it to me|this to me|please))?(?: please)?|meaning|what'?s the meaning(?: of (?:it|that|this))?|what does that mean|i don'?t (?:get|understand)(?: it| that| this)?|what is (?:jesus|god|paul|he) saying(?: here)?|help me understand(?: it| that| this)?|break (?:it|that) down)[\s?!.]*$/i;
   var SIMPLE_RE = /\b(simpler|more simply|simple(?: words| terms| english| way)|easier(?: words| way| to understand)?|plain(?:er)? (?:english|words|language)|normal words|modern (?:english|words|language)|like i'?m (?:5|five|10|ten|12|twelve|a kid|a child)|eli5|dumb it down|for (?:a )?kids?|too hard|in today'?s (?:english|words|language)|easier way)\b/i;
   var MORE_RE = /^(?:(?:ok|okay|so|and|cool|wow|interesting|nice|great)[,!\s]+)?(?:tell me more|more|say more|go on|keep going|continue|and\??|what else|anything else|more please|elaborate|expand(?: on (?:that|it|this))?|tell me more about (?:it|that|this|him|her|them)|more about (?:it|that|this|him|her|them)|go deeper|deeper|more detail|more details|can you say more|what more|tell me about (?:it|that|him|her))[\s?!.]*$/i;
   var WHY_RE = /^(?:(?:but|and|so|ok|okay|hmm|wait)[,\s]+)?(?:why|how|how come|why not|why is that|why did (?:he|she|they|it|god|jesus) (?:do|say) (?:that|it)|why would (?:he|she|they|god) do that|what for|how so|really|is that true|how do (?:you|we) know(?: that)?|when|when was that|when did (?:that|it|this) happen|who said (?:it|that|this)|who wrote (?:it|that|this)|what happened (?:next|then|after that)|what does that teach us|what can i learn from (?:it|that|this))[\s?!.]*$/i;
@@ -726,6 +731,8 @@
     if (EXAMPLE_RE.test(s) && st.word) return { intent: "more", kind: "word", why: "example" };
     if (SIMPLE_RE.test(s) && s.split(/\s+/).length <= 9 && (st.q || st.ref)) return { intent: "simple", why: "simpler" };
     if (EXPLAIN_RE.test(s)) {
+      // 10.8: "explain this chapter" / "what does this chapter mean" = the chapter on screen (was read as the word "this chapter")
+      if (/\bchapter\b/i.test(s)) { var chq = (ctx && ctx.chapterRef) || st.chap || ""; if (chq) return { rewrite: "explain " + chq, why: "explain-chapter" }; }
       if (st.kind === "word" && st.word) return { intent: "simple", why: "explain-word" };
       if (st.kind === "person" && st.person) return { intent: "person", id: st.person, mode: "more", why: "explain-person" };
       if (st.kind === "topic" && st.q) return { intent: "simple", why: "explain-topic" };
@@ -1120,6 +1127,10 @@
   function pick(list, k) { return list[Math.abs(k | 0) % list.length]; }
   function langLabel(b) { return b < 39 ? "Hebrew" : "Greek"; }
 
+  // 10.8: "explain / what does .. mean / tell me about / break down / summarize / the context of <reference>" = explain that passage
+  // (before, "tell me about John 3:16", "can you explain John 3:16 to me", "break down John 3:16", "summarize Romans 8" only showed the
+  // verse, "what is the context of John 3:16" went to the Greek, and "what does John 3:16 mean in simple words" only showed the verse)
+  var EXPLAIN_REF_RE = /^(?:(?:yes|yeah|sure|ok|okay|so|and|please|hey|hi)[,\s]+)?(?:(?:can|could|would|will) you (?:please )?|please |i (?:want|would like|'d like) (?:you )?to |help me )?(?:explain|what does .{0,40}\bmean|what is the meaning of|what's the meaning of|whats the meaning of|meaning of|help me understand|understand|what is .{0,30} about|what's .{0,30} about|interpret|tell me about|talk (?:to me )?about|break down|summari[sz]e|unpack|walk me through|(?:what is|what's|whats|give me|tell me) the (?:context|background|meaning) (?:of|for|behind)|context of)\b/i;
   // understand(q, ctx) -> { r: route, st: state before this message, qtype, resolved }: follow-ups, pronouns, ambiguity,
   // people, comparisons and facts first, then the router (rules + classifier) on the resolved question.
   async function understand(question, ctx) {
@@ -1142,7 +1153,7 @@
       else if (rq && P && (nm = namesIn(rq.name, P, true)).length) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "rel", rel: rq.rel, why: "relation" };
       else if (wm && P && (nm = namesIn(wm[1], P, true)).length && nm[0].key.length >= wm[1].replace(/'s$/, "").trim().length - 2) r = { intent: "person", key: nm[0].key, ids: nm[0].ids, mode: "who", why: "who" };
     }
-    if (!r) { var xr = L().findByReference(res); if (xr.length && !LANG_RE.test(res) && /^(?:(?:yes|yeah|sure|ok|okay|so|and|please)[,\s]+)?(?:explain|what does .{0,40}\bmean|what is the meaning of|what's the meaning of|meaning of|help me understand|what is .{0,30} about|interpret)\b/i.test(res) && !targetWord(res) && !/\bmean\s+in\b/i.test(res)) r = { intent: "explain", ref: xr[0], end: xr[xr.length - 1].c === xr[0].c ? xr[xr.length - 1].v : xr[0].v, why: "explain-ref" }; }
+    if (!r) { var xr = L().findByReference(res); if (xr.length && !LANG_RE.test(res) && EXPLAIN_REF_RE.test(res) && !targetWord(res) && !/\bmean\s+in\s+(?:the\s+)?(?:greek|hebrew|aramaic|original)\b/i.test(res)) r = { intent: "explain", ref: xr[0], end: xr[xr.length - 1].c === xr[0].c ? xr[xr.length - 1].v : xr[0].v, why: "explain-ref" }; }
     if (!r && !hard) { var ct = compareTerms(res); if (ct) r = { intent: "compare", terms: ct, why: "compare" }; }
     if (!r && !hard && /^(?:how (?:many|old|long|often)|list|name|what are|who (?:are|were) the|what is the lord'?s prayer|say the lord'?s prayer|tell me the)\b/i.test(res)) { var fa = await factAnswer(res, null); if (fa) r = { intent: "fact", pre: fa, why: "fact" }; }
     if (!r) {
@@ -1150,7 +1161,7 @@
       r = await route(res, ctx2);
       if (r.intent === "follow" && (res !== qs || res.split(/\s+/).length > 5 || (P && namesIn(res, P).length))) r.intent = "ask";
       if (r.intent === "follow") { var fk = st.kind || ""; r = fk === "verse" && st.ref ? { intent: "explain", ref: verseObj(st.ref), why: "classifier-follow" } : fk ? { intent: "more", kind: fk, why: "classifier-follow" } : { intent: "ask", why: "classifier-follow" }; }
-      if (r.intent === "define" && /^(it|that|this|those|these|him|her|them)$/i.test(r.term || "")) r = st.kind === "word" && st.word ? { intent: "simple", why: "it-word" } : (st.ref || (ctx && ctx.ref)) ? { intent: "explain", ref: verseObj(st.ref || ctx.ref), why: "it-verse" } : { intent: "clarify", text: "What would you like me to explain? Tap a verse in the reader, or tell me the word or reference.", why: "it-unknown" };
+      if (r.intent === "define" && /^(it|that|this|those|these|him|her|them)(?:\s+(?:verse|passage|part|one|chapter))?$/i.test(r.term || "")) r = st.kind === "word" && st.word ? { intent: "simple", why: "it-word" } : (st.ref || (ctx && ctx.ref)) ? { intent: "explain", ref: verseObj(st.ref || ctx.ref), why: "it-verse" } : { intent: "clarify", text: "What would you like me to explain? Tap a verse in the reader, or tell me the word or reference.", why: "it-unknown" };
     }
     if (P && !r.persons) { var pn = namesIn(res, P).map(function (x) { var pp = pickPerson(P, x.ids, null, res, st, x.key); return pp ? pp.id : null; }).filter(Boolean); if (pn.length) r.persons = pn.slice(0, 2); else if (st.person && r.intent === "ask" && (r.fu || why.indexOf("pronoun") >= 0)) r.persons = [st.person]; }
     r.q = res; r.orig = qs; r.qtype = qType(res); r.resolvedBy = why.concat(r.why ? [r.why] : []);
@@ -1364,7 +1375,7 @@
             if (needModel === "compare") { var cf = await compareFacts(r.terms[0], r.terms[1]); ex.verses = cf.verse ? [cf.verse] : []; }
             g = await grounding(r, st, ctx, ex);
             if (needModel === "compare") { g.facts = cf.defs.filter(function (d) { return d.def; }).map(function (d) { return cap(d.w) + " (Webster's 1913): " + d.def; }).concat(g.facts); g.shape = SHAPE.compare; g.q = "What is the difference between " + r.terms[0] + " and " + r.terms[1] + "?"; }
-            if (needModel === "explain") { g.verses = ex.verses.concat(g.verses.filter(function (v) { return !ex.verses.some(function (x) { return x.ref === v.ref; }); })).slice(0, Math.max(ex.verses.length, 3)); g.q = "What does " + rangeLabel(ex.verses) + " mean?"; g.shape = "Explain what it means in two to four plain sentences: what is happening, and what it shows about God. Quote at most one short phrase from it."; g.weak = false; }
+            if (needModel === "explain") { g.verses = ex.verses.concat(g.verses.filter(function (v) { return !ex.verses.some(function (x) { return x.ref === v.ref; }); })).slice(0, Math.max(ex.verses.length, 3)); g.q = "What does " + rangeLabel(ex.verses) + " mean?"; g.shape = "Explain what it means in two to four plain sentences: what is happening, and what it shows about God. Quote at most one short phrase from it."; g.weak = false; if (SIMPLE_RE.test(r.orig || qs)) g.simple = true; }
             if (needModel === "simple") { g.simple = true; g.verses = (ex.verses || []).concat(g.verses).slice(0, 3); g.q = st.kind === "word" && st.word ? "What does the word \"" + st.word + "\" mean, in very simple words?" : ex.verses && ex.verses.length && st.kind !== "topic" ? "What does " + rangeLabel(ex.verses) + " mean, in very simple words?" : "Please explain your last answer again in much simpler words."; if (st.kind === "word" && st.word) { var wd = await webster(st.word).catch(function () { return null; }); if (wd) g.facts.unshift(cap(st.word) + " (Webster's 1913): " + firstSense(wd).slice(0, 300)); } }
             if (needModel === "more") { g.q = "Tell me more about " + (st.topic || st.q || "that") + ". Add something new you haven't said yet; don't repeat your last answer."; g.orig = r.orig; var said = st.cites || []; var fresh = g.verses.filter(function (v) { return said.indexOf(v.ref) < 0; }); if (fresh.length) g.verses = fresh; }
             out = await llmConverse("ask", g, opts);
