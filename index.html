@@ -341,6 +341,17 @@ api.state="off";check();
   .msg.ai .vref.ok::after { content:" \2713"; color:#8fd19e; font-size:11px; }
   .msg.ai .vref.bad { color:#ffb4a8; background:#ff6b5a1f; border-color:#ff6b5a88; text-decoration:line-through wavy #ff6b5a99; }
   .msg.ai .vref.bad::after { content:" \26A0"; text-decoration:none; display:inline-block; }
+  /* 10.8: cited answers - Scripture kept apart from interpretation, unchecked citations flagged */
+  .msg.ai .vref.unverified::after { content:" ?"; color:#e0a84a; font-size:11px; }
+  .msg.ai .vref.unverified { border-style:dashed; }
+  .msg.ai .ai-part { margin:2px 0 10px; padding:8px 10px 8px 12px; border-radius:10px; border-left:3px solid #c9a86766; background:#c9a8670d; }
+  .msg.ai .ai-part.ai-scr { border-left-color:#8fd19e; background:#8fd19e0f; }
+  .msg.ai .ai-part-h { display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--gold-soft); margin-bottom:4px; font-weight:700; }
+  .msg.ai .ai-part.ai-scr .ai-part-h { color:#8fd19e; }
+  .msg.ai .ai-part-h small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink-dim); margin-left:6px; }
+  .msg.ai .ai-quote { font-style:italic; color:var(--ink); }
+  .msg.ai .ai-uncited { text-decoration:underline dotted #e0a84a99; text-underline-offset:3px; }
+  .msg.ai .ai-uncited-tag { display:inline-block; font-size:10.5px; color:#e0a84a; border:1px solid #e0a84a66; border-radius:6px; padding:0 4px; margin-left:4px; vertical-align:1px; font-style:normal; }
   .msg.ai .vref:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
   .msg.ai .vref-text { display:block; margin:6px 0 8px; padding:8px 10px; border:1px solid #c9a86744; background:#141d36; border-radius:10px; font-size:13px; color:var(--ink); }
   .msg.ai .vref-text.bad { border-left-color:#ff6b5a; color:#ffb4a8; }
@@ -2731,7 +2742,62 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     });
     return s.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
   }
+  // 10.8: an AI answer (not a look-up) in two labelled parts. "Scripture:" = what the Bible says, each point with its reference;
+  // "Interpretation:" = what it means, naming whose reading it is when the model says so. A model that doesn't label its answer
+  // (the small on-device ones often don't) is shown whole as Interpretation. In both, quoted words are styled as Scripture
+  // (and checked by bibley-study.js), and a sentence that makes a claim with no verse after it is marked "no verse cited".
+  const PART_RE = /^[ \t]*(?:\*\*|__)?[ \t]*(scripture(?: says)?|what (?:the bible|scripture) says|the bible says|interpretation|what it means|meaning)[ \t]*(?:\*\*|__)?[ \t]*[:\u2014\u2013-][ \t]*(?:\*\*|__)?[ \t]*/gim;
+  const TRADITION_RE = /\b(protestant|catholic|orthodox|reformed|lutheran|anglican|methodist|wesleyan|baptist|pentecostal|evangelical|calvinis|arminian|augustine|aquinas|calvin|luther|wesley|chrysostom|jerome|origen|irenaeus|athanasius|church fathers?|matthew henry|jamieson|spurgeon|commentar|scholars?|many christians|some christians|christians (?:disagree|differ|read)|jewish (?:tradition|readers|interpret)|rabbi)/i;
+  // Works on the raw text before formatAiAnswer (private-use marks survive its escaping and become spans afterwards), so a
+  // quote or a sentence never ends up half inside a tag.
+  function markCitations(raw, strict){
+    const out = [];
+    String(raw||"").split("\n").forEach(line=>{
+      const lead = (/^\s*(?:[-*\u2022]\s+|\d+[.)]\s+|#{1,6}\s*)?/.exec(line) || [""])[0]; let body = line.slice(lead.length);
+      const sens = []; let cur = "", q = false;
+      for(let i=0;i<body.length;i++){ const ch=body[i]; cur+=ch;
+        if(ch==='"') q=!q; else if(ch==="\u201c") q=true; else if(ch==="\u201d") q=false;
+        if(!q && /[.!?]/.test(ch) && (i+1>=body.length || /\s/.test(body[i+1]))){ sens.push(cur); cur=""; } }
+      if(cur) sens.push(cur);
+      body = sens.map(sen=>{
+        let t = sen.replace(/"([^"\n]{8,400})"|\u201c([^\u201d\n]{8,400})\u201d/g, (m,x,y)=> "\uE002"+(x!=null?x:y)+"\uE003");
+        const plain = sen.trim(); REF_RE.lastIndex = 0;
+        const cites = REF_RE.test(sen); REF_RE.lastIndex = 0;
+        if(cites || plain.length < (strict ? 30 : 40) || /\?\s*$/.test(plain) || !/[a-z]{3}/i.test(plain) || /^(?:hi|hello|thanks|thank you|sure|yes|no)\b/i.test(plain)) return t;
+        const sp = /^\s*/.exec(t)[0]; return sp + "\uE000" + t.slice(sp.length).replace(/\s+$/, "") + "\uE001" + (/\s+$/.exec(t) || [""])[0];
+      }).join("");
+      out.push(lead + body);
+    });
+    return out.join("\n");
+  }
+  function citedHtml(raw, strict){
+    return formatAiAnswer(markCitations(raw, strict))
+      .replace(/\uE002/g, '<span class="ai-quote">\u201c').replace(/\uE003/g, '\u201d</span>')
+      .replace(/\uE000/g, '<span class="ai-uncited" title="No verse is given for this, so check it yourself">').replace(/\uE001/g, '</span><span class="ai-uncited-tag">no verse cited</span>');
+  }
+  function formatCitedAnswer(raw){
+    const t = String(raw||"").trim(); PART_RE.lastIndex = 0;
+    const parts = []; let m, last = 0, kind = null;
+    while((m = PART_RE.exec(t))){ if(kind!==null || m.index>0) parts.push({ kind, body: t.slice(last, m.index) }); kind = /interp|means|meaning/i.test(m[1]) ? "int" : "scr"; last = PART_RE.lastIndex; }
+    parts.push({ kind, body: t.slice(last) });
+    const has = k=> parts.some(p=> p.kind===k && p.body.trim());
+    const block = (k, body)=>{
+      if(k==="scr") return '<div class="ai-part ai-scr"><span class="ai-part-h">Scripture says</span>'+citedHtml(body.trim(), true)+'</div>';
+      const who = TRADITION_RE.test(body) ? "" : '<small>Bibley\u2019s summary, not Scripture</small>';
+      return '<div class="ai-part ai-int"><span class="ai-part-h">Interpretation'+who+'</span>'+citedHtml(body.trim(), false)+'</div>';
+    };
+    if(!has("scr") && !has("int")) return block("int", t);
+    return parts.filter(p=> p.body.trim()).map(p=> p.kind ? block(p.kind, p.body) : formatAiAnswer(p.body.trim())).join("");
+  }
   const refCheckCache = {};
+  // 10.8: checked against the King James text on this device first (Bibley 3.0's copy), so it works offline; then the BSB online
+  function localRefCheck(r){
+    const LAI = window.BibleyLocalAI;
+    if(!LAI || !LAI.kjvReady || !LAI.kjvReady() || !LAI.chapterLen) return null;
+    const n = LAI.chapterLen(r.bookIdx, r.chapter);
+    if(!n) return null;
+    return (r.from>=1 && r.to<=n && r.from<=r.to) ? "ok" : "bad";
+  }
   function checkRefExists(ref){
     if(refCheckCache[ref]) return refCheckCache[ref];
     const r = parseRef(ref);
@@ -2739,13 +2805,18 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     if(r.chapter<1 || r.chapter>BOOKS[r.bookIdx][2]) return (refCheckCache[ref] = Promise.resolve("bad"));
     // Existence check against the full chapter from the Free Use Bible API (BSB):
     // no rate limit, and one fetch covers every verse cited from that chapter.
+    const loc = localRefCheck(r); if(loc) return (refCheckCache[ref] = Promise.resolve(loc));
     refCheckCache[ref] = (async ()=>{
       const key = "bsb/"+BOOKS[r.bookIdx][0]+"/"+r.chapter;
       const verses = cache[key] || (cache[key] = await fetchBsbChapter(r.bookIdx, r.chapter));
       const nums = new Set(verses.map(v=> v.verse));
       const maxV = Math.max(...nums);
       return (r.from>=1 && r.to<=maxV && r.from<=r.to) ? "ok" : "bad";
-    })().catch(()=> "unknown");
+    })().catch(async ()=>{
+      // offline / BSB unreachable: load the KJV on this device (IndexedDB) if it's there, else say it couldn't be checked
+      try { const LAI=window.BibleyLocalAI; if(LAI && LAI.ensureKJV){ await LAI.ensureKJV(); const l=localRefCheck(r); if(l) return l; } } catch(e){}
+      delete refCheckCache[ref]; return "unknown";
+    });
     return refCheckCache[ref];
   }
   function verifyRefs(container){
@@ -2756,6 +2827,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       checkRefExists(btn.dataset.ref).then(st=>{
         if(st==="ok"){ btn.classList.add("ok"); btn.title="Verified \u2014 tap to read it"; }
         else if(st==="bad"){ btn.classList.add("bad"); btn.title="This verse doesn't exist \u2014 the AI may have made it up"; }
+        else { btn.classList.add("unverified"); btn.title="Couldn't check this reference right now (offline?) \u2014 treat it as unverified until you read it"; }   // 10.8: never shown as fact unchecked
       });
     });
     if(window.BibleyStudy && window.BibleyStudy.ground){ try { window.BibleyStudy.ground(container); } catch(e){ console.warn("grounding failed", e); } }
@@ -2899,7 +2971,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try { const p=panes.a, book=BOOKS[p.bookIdx]; ctx=" The reader has "+book[1]+" "+p.chapter+" ("+String(p.version||"").toUpperCase()+") open.";
       if(selectedVerse && selectedVerse.bookIdx===p.bookIdx && selectedVerse.chapter===p.chapter) ctx+=" Selected verse "+selectedVerse.bookName+" "+selectedVerse.chapter+":"+selectedVerse.verseNum+": "+String(selectedVerse.text||"").slice(0,220); } catch(e){}
     let d=""; try { d=localStorage.getItem("bibley_ai_depth_v1")||""; } catch(e){}
-    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs."+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
+    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs. Keep Scripture and interpretation apart: a line starting \"Scripture:\" with what the Bible says, each point followed by its reference, then a line starting \"Interpretation:\" with what it means, the verse each point rests on, and whose reading it is when Christians differ (never invent a writer or source)."+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
   }
   // 10.2: Bibley Cloud 3.0 / 4.0 get only the reading context (the server writes the Bibley persona, the same voice as on-device 3.0 / 4.0)
   function cloudContext(){
@@ -2929,7 +3001,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         });
         clearTimeout(pendTm); pendTm=0;
         thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
+        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + (ans.engine && ans.engine!=="lookup" ? formatCitedAnswer(ans.text) : formatAiAnswer(ans.text)) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
@@ -2953,7 +3025,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         const r=await CA.ask(cloudSystem(), chatHistory.slice(-7, -1).map(chatTurn).map(m=> ({ role: m.role, content: m.content })).concat([{ role: "user", content: q }]), { model: CFG.bc || "bc4", context: cloudContext() });
         let sources=[]; try { const p=panes.a, book=BOOKS[p.bookIdx]; sources=await findRelatedVerses(q, cache[p.version+"/"+book[0]+"/"+p.chapter]||[], book, p.chapter, p.version); } catch(e){}
         clearInterval(tick); thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
+        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatCitedAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
         memSoon(); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false;
         return;
       } catch(e){
@@ -2964,7 +3036,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try {
       const ans=await answerWithScripture(q);
       clearInterval(tick); thinkingDiv.remove();
-      addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatAiAnswer(ans.text), ans.sources);
+      addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatCitedAnswer(ans.text), ans.sources);
       memSoon();
     } catch(err){
       clearInterval(tick); thinkingDiv.remove();
@@ -2987,7 +3059,11 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     return aiDepthNote() ? (scholarBase()+aiDepthNote()) : scholarBase();
   }
   function scholarBase(){
-    return `You are an expert, warm, denominationally neutral Bible study assistant embedded in a Bible-reading app, with deep knowledge of biblical history, theology, literary context, cross-references, and the wider Christian theological tradition. Answer the user's question thoughtfully and specifically \u2014 3-6 plain-spoken sentences, more if the question genuinely needs it. Be clear and friendly. Reference specific verses, people, or places when it strengthens the answer; mention a Hebrew or Greek word only if you are certain of it (in English letters), otherwise leave original languages out. You may reference the chapter the user is currently reading and earlier turns in this conversation to answer follow-up questions naturally. Avoid vague, generic spiritual platitudes \u2014 be substantive and precise. Reply with the answer only, no preamble like "Great question," no markdown.`;
+    return `You are an expert, warm, denominationally neutral Bible study assistant embedded in a Bible-reading app, with deep knowledge of biblical history, theology, literary context, cross-references, and the wider Christian theological tradition. Answer the user's question thoughtfully and specifically \u2014 3-6 plain-spoken sentences, more if the question genuinely needs it. Be clear and friendly. Reference specific verses, people, or places when it strengthens the answer; mention a Hebrew or Greek word only if you are certain of it (in English letters), otherwise leave original languages out. You may reference the chapter the user is currently reading and earlier turns in this conversation to answer follow-up questions naturally. Avoid vague, generic spiritual platitudes \u2014 be substantive and precise. Reply with the answer only, no preamble like "Great question," no markdown.
+
+Keep Scripture and interpretation apart, in two parts that start with these exact labels on their own lines:
+Scripture: what the Bible itself says that answers the question, one point per line, each followed by its reference (Book chapter:verse). Paraphrase unless the exact words were given to you.
+Interpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example "many Protestants", "Catholic teaching", "Augustine", "Matthew Henry's commentary"). Never invent a verse, a quote, a writer or a source; if you don't know who holds a view, say "one common reading".`;
   }
   async function answerWithScripture(question){
     const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const currentVerses=cache[key]||[];
@@ -3104,7 +3180,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     openConvo: async (id)=>{ conversations = await ChatDB.listConversations(); await switchConversation(id, false); openAi("chat"); },
     resetChats: async ()=>{ conversations = await ChatDB.listConversations(); if(!conversations.length){ conversations=[await ChatDB.createConversation("Study Chat")]; } if(!conversations.some(c=> c.id===activeConvoId)){ activeConvoId=null; await switchConversation(conversations[0].id, false); } if(currentTab==="chat") renderChat(); },
     // 5.4 study bridge (bibley-study.js)
-    ai: { generate: (sys, user, max)=> generateWithAI(sys, user, max), format: (t)=> formatAiAnswer(t), verify: (el)=> verifyRefs(el), guard: (t)=> guardAnswer(t), errorMessage: (e)=> aiErrorMessage(e), systemPrompt: ()=> scholarSystemPrompt(), skeleton: (w)=> skeletonHtml(w) },
+    ai: { generate: (sys, user, max)=> generateWithAI(sys, user, max), format: (t)=> formatAiAnswer(t), formatCited: (t)=> formatCitedAnswer(t), verify: (el)=> verifyRefs(el), guard: (t)=> guardAnswer(t), errorMessage: (e)=> aiErrorMessage(e), systemPrompt: ()=> scholarSystemPrompt(), skeleton: (w)=> skeletonHtml(w) },
     parseRef: (r)=> parseRef(r), findBookIndex: (n)=> findBookIndex(n), escapeHtml: (t)=> escapeHtml(t),
     getChapter: async (version, bookIdx, chapter)=>{ const key=version+"/"+BOOKS[bookIdx][0]+"/"+chapter; if(cache[key]) return cache[key]; const v = await externalChapter(version, bookIdx, chapter); cache[key]=v; return v; },
     selectedVerse: ()=> selectedVerse, switchTab: (t)=> switchTab(t), openAi: (t)=> openAi(t), currentTab: ()=> currentTab,

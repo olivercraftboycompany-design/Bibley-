@@ -67,8 +67,13 @@
   const chapP = {};
   function chapterFor(version, bookIdx, chapter) {
     const k = version + "/" + bookIdx + "/" + chapter;
-    if (!chapP[k]) chapP[k] = C.getChapter(version, bookIdx, chapter).catch(() => null);
+    if (!chapP[k]) chapP[k] = C.getChapter(version, bookIdx, chapter).catch(() => version === "kjv" ? localKjv(bookIdx, chapter) : null);
     return chapP[k];
+  }
+  // 10.8: offline, quotes are still checked against the King James text Bibley 3.0 keeps on this device
+  async function localKjv(bookIdx, chapter) {
+    const L = window.BibleyLocalAI; if (!L || !L.ensureKJV) return null;
+    try { await L.ensureKJV(); const n = L.chapterLen(bookIdx, chapter), out = []; for (let v = 1; v <= n; v++) { const x = L.verseAt(bookIdx, chapter, v); if (x) out.push({ verse: v, text: x.text }); } return out.length ? out : null; } catch (e) { return null; }
   }
   function refStr(bookIdx, ch, a, b) { return BOOKS[bookIdx][1] + " " + ch + ":" + a + (b && b !== a ? "-" + b : ""); }
   function rangeText(verses, a, b) { return (verses || []).filter(v => v.verse >= a && v.verse <= b).map(v => v.text).join(" "); }
@@ -88,14 +93,16 @@
     const quote = nearbyQuote(btn); if (!quote) return;
     const qw = words(quote); if (qw.length < 3) return;
     const ver = C.panes.a.version;
-    const versions = [ver]; if (ver !== "bsb") versions.push("bsb"); if (ver !== "kjv" && C.isJsonBibleSaved("kjv")) versions.push("kjv");
-    let citedScore = 0, best = { score: 0 }, bestCh = r.chapter;
+    // 10.8: the AI is told to quote the King James words, so the KJV is always one of the texts checked (on this device when offline)
+    const versions = [ver]; if (ver !== "bsb") versions.push("bsb"); if (ver !== "kjv") versions.push("kjv");
+    let citedScore = 0, best = { score: 0 }, bestCh = r.chapter, checked = 0;
     for (const v of versions) {
-      const vs = await chapterFor(v, r.bookIdx, r.chapter); if (!vs) continue;
+      const vs = await chapterFor(v, r.bookIdx, r.chapter); if (!vs) continue; checked++;
       citedScore = Math.max(citedScore, recall(qw, rangeText(vs, r.from, r.to)));
       if (citedScore >= 0.6) break;
       const bw = bestWindow(qw, vs); if (bw.score > best.score) { best = bw; bestCh = r.chapter; }
     }
+    if (!checked) { btn.classList.add("quote-unchecked"); btn.title = "Couldn't check this quote against the Bible text right now (offline?). Treat it as unverified."; const n0 = document.createElement("span"); n0.className = "vref-fixnote"; n0.textContent = "(quote not checked)"; btn.insertAdjacentElement("afterend", n0); return; }
     if (citedScore >= 0.6) { btn.classList.add("quote-ok"); btn.title = "Quote checked against the real text " + CHECK + " tap to read it"; return; }
     if (best.score < 0.6) {
       for (const dc of [-1, 1]) {

@@ -353,22 +353,26 @@ async function importWriting(env, me, w, trusted) {
 }
 
 /* ---------------- Cloud AI ---------------- */
+// 10.8: every answer keeps Scripture apart from interpretation (the app shows the two parts separately and checks every reference)
+const CITE_RULE = "Write two parts that start with these labels on their own lines. Scripture: what the Bible itself says that answers the question, each point followed by its reference (Book Chapter:Verse); " +
+  "use quote marks only for exact King James words. Interpretation: what it means, with the verse each point rests on, and whose reading it is when Christians differ " +
+  "(for example many Protestants, Catholic teaching, Augustine, Matthew Henry). Never invent a verse, quote, writer or source; if unsure who holds a view, say \"one common reading\".";
 const AI_SYSTEM = "You are Bibley, a warm, careful Bible study helper. Ground every answer in Scripture and cite references (Book chapter:verse). " +
-  "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings.";
+  "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings. " + CITE_RULE;
 // 10.2: Bibley Cloud speaks with the same voice as the app's on-device Bibley 3.0 (short, friendly) and Bibley 4.0 (fuller)
 const BC_PERSONA = {
   bc3: "You are Bibley, a warm friend who knows the Bible well, chatting in a Bible app. Talk naturally and kindly in plain words, two to four sentences unless asked for more. " +
     "Use the conversation to understand follow-ups (he, she, it, that verse, why?). Only state facts you are sure of; never invent a verse, quote, name or family relationship, and say so if you are unsure. " +
-    "When a verse helps, give its reference (Book Chapter:Verse); quote it word for word only if you know it exactly (King James Version). Say so when Christians disagree. Plain text, no lists or headings.",
+    "Give the reference (Book Chapter:Verse) for every point; quote it word for word only if you know it exactly (King James Version). Say so when Christians disagree. Plain text, no lists or headings. " + CITE_RULE,
   bc4: "You are Bibley, a warm, knowledgeable, context-aware assistant inside a Bible app. You can define words, explain passages in context, answer follow-up questions and general questions clearly in plain language. " +
-    "Answer the question first, directly, in two to five plain sentences, then add one or two verses that really help, each as the reference (Book Chapter:Verse) and, only if you know it exactly, the King James words in quote marks. " +
-    "Use the earlier conversation to understand follow-ups. Never invent a verse, quote, Hebrew or Greek word, name or history; say so if you are unsure, and say so when Christians disagree. Plain text, no Markdown headings."
+    "Answer the question directly in plain sentences, with a reference (Book Chapter:Verse) for every point and, only if you know them exactly, the King James words in quote marks. " +
+    "Use the earlier conversation to understand follow-ups. Never invent a verse, quote, Hebrew or Greek word, name or history; say so if you are unsure, and say so when Christians disagree. Plain text, no Markdown headings. " + CITE_RULE
 };
 function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
 // ~500 tokens in: a short system prompt, the newest question, and as much recent history as still fits (newest first)
 function leanMessages(sys, msgs, model, persona) {
-  const BUDGET = 2000;                                       // characters (~4 per token)
-  const system = persona ? persona + (sys ? " " + clip(sys, 420) : "") + " Answer in at most 160 words." : clip(sys || AI_SYSTEM, 700) + " Answer in at most 160 words.";
+  const BUDGET = 2400;                                       // characters (~4 per token); 10.8: +400 for the Scripture / Interpretation rule, so history keeps its room
+  const system = persona ? persona + (sys ? " " + clip(sys, 420) : "") + " Answer in at most 160 words." : clip(sys || AI_SYSTEM, 1000) + " Answer in at most 160 words.";
   const list = (Array.isArray(msgs) ? msgs : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content);
   const last = list.pop(); if (!last || last.role !== "user") fail(400, "Ask a question");
   const q = clip(last.content, 700);
