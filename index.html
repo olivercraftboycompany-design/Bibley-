@@ -1002,8 +1002,22 @@ api.state="off";check();
     return bibleDbP;
   }
   async function bibleDbGet(id){ try { const db=await bibleDb(); return await new Promise((res)=>{ const t=db.transaction("bibles","readonly").objectStore("bibles").get(id); t.onsuccess=()=> res(t.result||null); t.onerror=()=> res(null); }); } catch(e){ return null; } }
-  async function bibleDbPut(id, val){ try { const db=await bibleDb(); await new Promise((res)=>{ const tx=db.transaction("bibles","readwrite"); tx.objectStore("bibles").put(val, id); tx.oncomplete=()=> res(); tx.onerror=()=> res(); tx.onabort=()=> res(); }); } catch(e){} }
-  function isJsonBibleSaved(id){ return !!jsonBibleMem[id]; }
+  // 10.8: a save says whether it worked ({ok} | {ok:false, error}) instead of failing silently (storage full, private browsing)
+  async function bibleDbPut(id, val){ try { const db=await bibleDb(); return await new Promise((res)=>{ const tx=db.transaction("bibles","readwrite"); tx.objectStore("bibles").put(val, id); tx.oncomplete=()=> res({ ok:true }); tx.onerror=()=> res({ ok:false, error: offlineErr(tx.error) }); tx.onabort=()=> res({ ok:false, error: offlineErr(tx.error) }); }); } catch(e){ return { ok:false, error: offlineErr(e) }; } }
+  async function bibleDbHas(id){ try { const db=await bibleDb(); return await new Promise((res)=>{ const t=db.transaction("bibles","readonly").objectStore("bibles").count(id); t.onsuccess=()=> res(t.result>0); t.onerror=()=> res(false); }); } catch(e){ return false; } }
+  async function bibleDbDel(id){ try { const db=await bibleDb(); await new Promise((res)=>{ const tx=db.transaction("bibles","readwrite"); tx.objectStore("bibles").delete(id); tx.oncomplete=tx.onerror=tx.onabort=()=> res(); }); } catch(e){} }
+  function offlineErr(e){ const n=String(e && (e.name||e.message) || e || ""); return /quota/i.test(n) ? "this device's storage for Bibley is full" : /security|invalidstate|unknown|not allowed/i.test(n) || !window.indexedDB ? "this browser isn't letting Bibley save files (private browsing?)" : (n || "unknown error").slice(0,80); }
+  // 10.8: "saved offline" = checked in IndexedDB (jsonBibleStore[id].ok), not "loaded into memory this session" as before
+  const jsonBibleStore = {};   // id -> { ok:true } | { ok:false, error }
+  function isJsonBibleSaved(id){ return !!(jsonBibleStore[id] && jsonBibleStore[id].ok); }
+  const offlineFailToasted = {};
+  function offlineSaveFailed(id, error){
+    jsonBibleStore[id] = { ok:false, error };
+    if(offlineFailToasted[id]) return; offlineFailToasted[id]=1;
+    const t=(window.BibleyFX && BibleyFX.ui && BibleyFX.ui.toast) || window.bibleyToast;
+    if(t) try { t(versionName(id)+" couldn't be saved for offline: "+error+". It reads online for now.", 6000); } catch(e){}
+    console.warn("[Offline Bibles] "+id+" not saved: "+error);
+  }
   async function gunzipToText(buf){
     const u8 = new Uint8Array(buf);
     if(!(u8[0]===0x1f && u8[1]===0x8b)) return new TextDecoder().decode(u8); // server already un-gzipped it
@@ -1016,13 +1030,14 @@ api.state="off";check();
     if(jsonBibleLoading[id]) return jsonBibleLoading[id];
     const p = (async ()=>{
       let d = await bibleDbGet(id);
+      if(d && Array.isArray(d.b) && d.b.length===66) jsonBibleStore[id] = { ok:true };
       if(!d || !Array.isArray(d.b) || d.b.length!==66){
         if(!navigator.onLine) throw new Error("offline");
         const res = await fetchWithTimeout(JSON_BIBLE_BASE+id+".json.gz", {}, 45000);
         if(!res.ok) throw new Error("json-bible-"+res.status);
         d = JSON.parse(await gunzipToText(await res.arrayBuffer()));
         if(!d || !Array.isArray(d.b) || d.b.length!==66) throw new Error("json-bible-bad");
-        bibleDbPut(id, d);
+        bibleDbPut(id, d).then(r=>{ if(r.ok) jsonBibleStore[id] = { ok:true }; else offlineSaveFailed(id, r.error); });   // 10.8: a failed save is shown, not swallowed
       }
       jsonBibleMem[id] = d;
       return d;
@@ -1063,10 +1078,62 @@ api.state="off";check();
     return fetchJsonChapter(version, bookIdx, chapter).catch(err=>{
       if(err && err.message==="not-in-this-translation") throw err;
       console.info("Offline JSON for "+version+" not ready ("+(err&&err.message)+"), reading live");
+      if(err && err.message!=="offline" && navigator.onLine!==false) jsonBibleStore[version] = { ok:false, error: "the download failed ("+String(err.message||err).slice(0,60)+")" };   // 10.8: shown in Settings > Offline Bibles
       if(BOLLS_CODES[version] || HAO_IDS[version] || version==="web" || version==="kjv" || version==="asv" || version==="darby" || version==="dra") return legacyChapter(version, bookIdx, chapter);
       return fetchHaoChapter(jb.hao, bookIdx, chapter);
     });
   }
+  // --- 10.8: Offline Bibles - what is really on this device ---------------------------------------------
+  // JSON Bibles: the whole Bible in IndexedDB (counted, and read back after "Save for offline").
+  // Live translations: the chapters the service worker kept in Cache Storage "bibley-chapters-v1" (counted per translation).
+  // ESV with a key reads from api.esv.org, which is never kept (Crossway's terms); the original manuscripts are in "b3-data-v1".
+  const ALL_CHAPTERS = BOOKS.reduce((a,b)=> a+b[2], 0);   // 1,189
+  function liveCachePrefix(v){
+    if(v==="esv" && getEsvKey()) return null;
+    if(BOLLS_CODES[v]) return "https://bolls.life/get-text/"+BOLLS_CODES[v]+"/";
+    if(HAO_IDS[v]) return "https://bible.helloao.org/api/"+HAO_IDS[v]+"/";
+    if(v==="net") return "https://labs.bible.org/";
+    return "https://bible-api.com/data/"+v+"/";
+  }
+  async function offlineStatus(v){
+    const name = versionName(v);
+    if(JSON_BIBLES[v]){
+      const has = await bibleDbHas(v), st = jsonBibleStore[v];
+      if(has){ jsonBibleStore[v] = { ok:true }; return { id:v, name, kind:"json", state:"saved", have:ALL_CHAPTERS, total:ALL_CHAPTERS, canSave:true }; }
+      if(st && st.ok) jsonBibleStore[v] = { ok:false, error:"it was removed from this device (the browser may have cleared it)" };
+      return { id:v, name, kind:"json", state:"not", have:0, total:ALL_CHAPTERS, canSave:true, error: jsonBibleStore[v] && jsonBibleStore[v].error || "" };
+    }
+    if(v==="hebmss" || v==="grkmss"){
+      const files = v==="hebmss" ? ["b3-heb-1.json","b3-heb-2.json","b3-heb-3.json","b3-heb-4.json"] : ["b3-grk-1.json","b3-grk-2.json"];
+      let have=0; try { const ks=await (await caches.open("b3-data-v1")).keys(), got=new Set(ks.map(k=> k.url.split("/").pop())); have=files.filter(f=> got.has(f)).length; } catch(e){}
+      return { id:v, name, kind:"mss", state: have>=files.length ? "saved" : have ? "partial" : "not", have, total:files.length, unit:"files", canSave:false, note:"Saved with Bibley 3.0's word brain (Settings > AI Engine > Download for offline)." };
+    }
+    const pre = liveCachePrefix(v);
+    if(!pre) return { id:v, name, kind:"live", state:"never", have:0, total:ALL_CHAPTERS, canSave:false, note:"Crossway's terms don't allow keeping the ESV on the device, so it needs internet." };
+    let have=0; try { const ks=await (await caches.open("bibley-chapters-v1")).keys(); have=new Set(ks.map(k=> k.url).filter(u=> u.indexOf(pre)===0).map(u=> u.slice(pre.length))).size; } catch(e){}
+    have=Math.min(have, ALL_CHAPTERS);
+    return { id:v, name, kind:"live", state: have>=ALL_CHAPTERS ? "saved" : have ? "partial" : "not", have, total:ALL_CHAPTERS, canSave:false, note: noBulkDownload(v) ? "Its publisher's terms don't allow downloading the whole Bible, so only chapters you open are kept." : "Only the chapters you open are kept on this device." };
+  }
+  // "Save for offline" for a JSON Bible: download (or reuse what's loaded), store, then read it back before saying it's saved
+  async function saveBibleOffline(v){
+    if(!JSON_BIBLES[v]) throw new Error(versionName(v)+" can't be saved as a whole Bible");
+    let d = jsonBibleMem[v];
+    if(!d){
+      if(navigator.onLine===false) throw new Error("You're offline. Connect to the internet to download "+versionName(v)+".");
+      const res = await fetchWithTimeout(JSON_BIBLE_BASE+v+".json.gz", {}, 90000);
+      if(!res.ok) throw new Error("The download failed (error "+res.status+")");
+      d = JSON.parse(await gunzipToText(await res.arrayBuffer()));
+      if(!d || !Array.isArray(d.b) || d.b.length!==66) throw new Error("The downloaded file was damaged");
+      jsonBibleMem[v] = d;
+    }
+    const r = await bibleDbPut(v, d);
+    if(!r.ok){ jsonBibleStore[v] = { ok:false, error:r.error }; throw new Error("Couldn't save it: "+r.error); }
+    const back = await bibleDbGet(v);
+    if(!back || !Array.isArray(back.b) || back.b.length!==66){ jsonBibleStore[v] = { ok:false, error:"it didn't stay saved" }; throw new Error("Couldn't save it: it didn't stay saved on this device"); }
+    jsonBibleStore[v] = { ok:true };
+    return offlineStatus(v);
+  }
+  async function removeBibleOffline(v){ await bibleDbDel(v); delete jsonBibleStore[v]; delete offlineFailToasted[v]; return offlineStatus(v); }
   function parseRef(ref){
     const m = String(ref).trim().match(/^(.+?)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
     if(!m) return null;
@@ -2113,7 +2180,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   function sourceLabel(v){
     if(v==="hebmss") return "Open Scriptures Hebrew Bible / WLC \u00b7 CC BY 4.0";
     if(v==="grkmss") return "Robinson-Pierpont Byzantine Textform 2018 \u00b7 public domain";
-    if(JSON_BIBLES[v]) return JSON_BIBLES[v].lic+" \u00b7 offline JSON"+(isJsonBibleSaved(v) ? " (saved)" : "");
+    if(JSON_BIBLES[v]) return JSON_BIBLES[v].lic+" \u00b7 offline JSON"+(isJsonBibleSaved(v) ? " (saved on this device)" : jsonBibleStore[v] && jsonBibleStore[v].error ? " (not saved: "+jsonBibleStore[v].error+")" : "");   // 10.8: only after it's checked in IndexedDB
     if(v==="esv") return getEsvKey() ? "Crossway, via ESV API" : "Crossway \u00b7 via bolls.life";
     if(v==="ylt" || v==="gnv") return "public domain \u00b7 via bolls.life";
     if(BOLLS_CODES[v]) return "\u00a9 publisher \u00b7 via bolls.life";
@@ -3041,7 +3108,9 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     parseRef: (r)=> parseRef(r), findBookIndex: (n)=> findBookIndex(n), escapeHtml: (t)=> escapeHtml(t),
     getChapter: async (version, bookIdx, chapter)=>{ const key=version+"/"+BOOKS[bookIdx][0]+"/"+chapter; if(cache[key]) return cache[key]; const v = await externalChapter(version, bookIdx, chapter); cache[key]=v; return v; },
     selectedVerse: ()=> selectedVerse, switchTab: (t)=> switchTab(t), openAi: (t)=> openAi(t), currentTab: ()=> currentTab,
-    jsonBibles: JSON_BIBLES, notBundledNote: NOT_BUNDLED_NOTE, isJsonBibleSaved: (id)=> isJsonBibleSaved(id), sourceLabel: (v)=> sourceLabel(v)
+    jsonBibles: JSON_BIBLES, notBundledNote: NOT_BUNDLED_NOTE, isJsonBibleSaved: (id)=> isJsonBibleSaved(id), sourceLabel: (v)=> sourceLabel(v),
+    // 10.8 Offline Bibles (Settings > Reading > Offline Bibles)
+    offline: { status: (v)=> offlineStatus(v), save: (v)=> saveBibleOffline(v), remove: (v)=> removeBibleOffline(v), jsonIds: ()=> Object.keys(JSON_BIBLES), versionName: (v)=> versionName(v), current: ()=> panes.a.version, chapters: ALL_CHAPTERS }
   };
 
   // Init

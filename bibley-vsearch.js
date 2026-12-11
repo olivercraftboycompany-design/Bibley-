@@ -67,6 +67,19 @@
     return (typeof caches !== "undefined" ? caches.delete(CACHE) : Promise.resolve()).catch(function () {}).then(function () { return false; });
   }
   function remove() { return setOn(false); }
+  // 10.8: are Bibley Search's files really in Cache Storage? The "saved" flag only says a download finished once; the browser can
+  // clear the files later. -> { ok, have, total }. Missing verse data also clears the flag, so it downloads again when online.
+  async function verify() {
+    if (typeof caches === "undefined") return { ok: false, have: 0, total: 0 };
+    var c = await caches.open(CACHE), b = base(), need = ["vs-meta.json", "vs-sec.bin", "bibles/kjv.json.gz"], have = 0;
+    for (var i = 1; i <= 12; i++) need.push("vs-" + (i < 10 ? "0" : "") + i + ".bin");
+    var urls = need.map(function (f) { return b + f; }), ks = await c.keys(), got = {};
+    ks.forEach(function (k) { got[k.url] = 1; });
+    urls.forEach(function (u) { if (got[u]) have++; });
+    var model = ks.some(function (k) { return urls.indexOf(k.url) < 0; });   // everything else in this cache is the embedding model
+    if (have < urls.length && prefs().saved && !ready) setPrefs({ saved: false });
+    return { ok: have === urls.length && model, have: have + (model ? 1 : 0), total: urls.length + 1 };
+  }
 
   // Keyword search (the app's own, unchanged) -> [[book, chapter, verse, score]] for the blend.
   function keywordList(q) {
@@ -107,7 +120,7 @@
   window.BibleySmartSearch = {
     version: "9.0", name: NAME, sizeMB: SIZE_MB, cache: CACHE,
     isOn: function () { return prefs().on; }, isReady: function () { return ready; }, prefs: prefs,
-    setOn: setOn, status: status, download: download, start: start, search: search, remove: remove,
+    setOn: setOn, status: status, download: download, start: start, search: search, remove: remove, verify: verify,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
   };
   // A finished download that was interrupted (app closed mid-way) carries on the next time Bibley opens, quietly.

@@ -379,6 +379,7 @@
   /* ---------- search index: every setting, where it lives ---------- */
   const INDEX = [
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
+    ["Offline Bibles", "offline bibles save for offline download translation saved no internet storage kjv bsb web", "offline", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
     ["Move my account", "move my account new server moving migrate migration transfer tab cloudflare deadline december 20 backup download restore", "account", "acctmove"],
     ["Request unlimited Bibley Cloud", "request unlimited bibley cloud ai limit 100 replies per day quota daily ai budget", "account", "acctai"],
@@ -432,7 +433,7 @@
     ["Bibley Cloud", "bibley cloud 3.0 4.0 server ai model 100 replies per day limit online", "aiengine", "aiswitch"], ["Bibley API", "bibley api pro flash plus cloud model online", "aiengine", "aiswitch"],
     ["Offline AI", "offline ai on device bibley 3.0 4.0 no internet", "aiengine", "aiagents"]
   ];
-  const PG_NAMES = { tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background" };
+  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background" };
 
   /* ---------- pages ---------- */
   const modeName = () => { const s = S(); const m = MODES.find(x => x.id === s.mode); return m ? m.name + " mode is on" : "Focus, Night, Simple, Study and more"; };
@@ -537,6 +538,7 @@
           (T ? row({ ic: IC.info, t: "Sources & credits", s: "Where the study data comes from", act: "stcredits" }) : ""), "studytools"); })() +
       (window.BibleyReading ? group("Compare", swRow("cmpDiff", "Highlight differences", "Mark the words that differ between the two translations and show how different each chapter is", window.BibleyReading.diff.get(), "cmpdiff")) : "") +
       field("Bible version", '<select class="fx-input bs-select" data-anchor="version">' + (vs ? vs.innerHTML : "") + "</select>", "version") +
+      group("", row({ ic: IC.data, t: "Offline Bibles", s: "What's saved on this phone \u00b7 Save for offline", go: "offline", anchor: "offline" })) +
       group("", row({ ic: IC.lock, t: "ESV API key", s: esv ? "Saved on this phone. Tap to change" : "Needed only to read the ESV", act: "esv", anchor: "esv" }) +
         row({ ic: IC.book, t: "Classic reading sheet", s: "The quick size, font and theme sheet", act: "classic" }));
     const sel = el.querySelector(".bs-select"); if (vs && sel) { sel.value = vs.value; sel.onchange = () => { vs.value = sel.value; vs.dispatchEvent(new Event("change", { bubbles: true })); toast("Bible version: " + sel.options[sel.selectedIndex].text); }; }
@@ -553,6 +555,43 @@
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
       if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
     } });
+  } };
+
+  /* 10.8: Offline Bibles. Every status is checked on the device (IndexedDB for the 15 whole-Bible files, Cache Storage for the
+     chapters of live translations), never taken from a flag: "Saved" only after the file is read back, "Partly saved (x of y)"
+     for live translations, and a failed download or save is shown with its reason. Save for offline / Remove per JSON Bible. */
+  const OB_BUSY = {};
+  PAGES.offline = { title: "Offline Bibles", render(el) {
+    const O = C.offline;
+    if (!O) { el.innerHTML = group("", '<div class="bs-row bs-static"><span class="bs-t">Offline Bibles aren\u2019t available here.</span></div>'); return; }
+    const ids = O.jsonIds(), cur = O.current();
+    const line = st => st.state === "saved" ? "\u2713 Saved on this phone \u00b7 works offline"
+      : st.state === "partial" ? "Partly saved: " + st.have.toLocaleString() + " of " + st.total.toLocaleString() + " " + (st.unit || "chapters") + " on this phone"
+      : st.state === "never" ? "Not saved \u00b7 needs internet"
+      : "Not saved on this phone" + (st.error ? " \u00b7 last try: " + st.error : "");
+    const box = (id, title) => '<div class="bs-row bs-static ob-row" data-ob="' + esc(id) + '"><span class="bs-ic">' + IC.book + '</span><span class="bs-t">' + esc(title) + '<small class="ob-st" aria-live="polite">Checking\u2026</small></span><span class="ob-btns"></span></div>';
+    el.innerHTML = '<p class="bs-note" style="margin:4px 6px 10px">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
+      (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
+      group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
+      '<p class="bs-note" style="margin:8px 6px">Other translations (NKJV, ESV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The King James Version is also what Bibley 3.0 reads offline.</p>';
+    const paint = (rowEl, st) => {
+      if (!rowEl || !el.isConnected) return;
+      const id = rowEl.dataset.ob, stEl = rowEl.querySelector(".ob-st"), bt = rowEl.querySelector(".ob-btns");
+      if (OB_BUSY[id]) { stEl.textContent = "Saving\u2026 (downloading and checking)"; bt.innerHTML = ""; return; }
+      stEl.textContent = line(st) + (st.note && st.state !== "saved" ? " \u00b7 " + st.note : "");
+      bt.innerHTML = st.canSave ? (st.state === "saved" ? '<button type="button" class="fx-btn small" data-obrm="' + esc(id) + '">Remove</button>' : '<button type="button" class="fx-btn small primary" data-obsave="' + esc(id) + '">Save for offline</button>') : "";
+      const sb = bt.querySelector("[data-obsave]"), rb = bt.querySelector("[data-obrm]");
+      if (sb) sb.onclick = async () => {
+        OB_BUSY[id] = 1; paint(rowEl, st);
+        try { const ns = await O.save(id); delete OB_BUSY[id]; paint(rowEl, ns); toast(O.versionName(id) + " is saved on this phone"); }
+        catch (e) { delete OB_BUSY[id]; const ns = await O.status(id); ns.error = String(e && e.message || e).replace(/^Couldn't save it: /, ""); paint(rowEl, ns); toast("Couldn't save " + O.versionName(id) + ": " + ns.error, 6000); }
+      };
+      if (rb) rb.onclick = async () => {
+        if (!(await bConfirm("Remove " + O.versionName(id) + " from this phone? It downloads again the next time you open it online." + (id === "kjv" ? " Bibley 3.0 also reads the KJV, so it will need internet until the KJV is saved again." : ""), { title: "Remove offline Bible?", okLabel: "Remove" }))) return;
+        paint(rowEl, await O.remove(id)); toast(O.versionName(id) + " removed from this phone");
+      };
+    };
+    el.querySelectorAll(".ob-row").forEach(r => O.status(r.dataset.ob).then(st => paint(r, st), e => { const sm = r.querySelector(".ob-st"); if (sm) sm.textContent = "Couldn't check: " + String(e && e.message || e).slice(0, 80); }));
   } };
 
   /* v8.1: Maps & timelines, Verse images, Friends & groups (bibley-explore.js owns "bibley_explore_v1" {maps, images, friends, share};
@@ -906,7 +945,9 @@
         : v.saved ? "\u2713 Ready \u00b7 saved on this device (about " + sz + " MB) \u00b7 works offline. Used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0."
         : "On. It downloads (about " + sz + " MB) the first time you search, or now while this page is open.";
     };
-    if (VS) { vsPaint(VS.status()); const unVS = VS.on(v => { if (!el.isConnected) { unVS(); return; } vsPaint(v); }); }
+    // 10.8: "saved" is a flag from the last download; the files themselves are checked in Cache Storage before it is shown
+    const vsCheck = v => { if (!VS.verify || !v.on || !v.saved || v.state === "downloading" || v.state === "loading") return; VS.verify().then(x => { const stEl = el.querySelector(".bs-vs-st"); if (!stEl || !el.isConnected || x.ok) return; stEl.textContent = x.have ? "Partly saved on this phone (" + x.have + " of " + x.total + " files). The rest downloads the next time you search online." : "Not saved on this phone any more (the browser cleared it). It downloads again the next time you search online."; }).catch(() => {}); };
+    if (VS) { vsPaint(VS.status()); vsCheck(VS.status()); const unVS = VS.on(v => { if (!el.isConnected) { unVS(); return; } vsPaint(v); }); }
     const capEl = el.querySelector(".ai-caps");
     const paint = s => {
       if (!el.isConnected) return;
@@ -926,7 +967,7 @@
       // v7.6: per-model line: where it runs on this device, or why it can't (WebGPU-only / CPU-only builds fall back or show unavailable)
       if (L.availability) el.querySelectorAll(".ai-model").forEach(box => { const av = box.querySelector(".ai-mav"); L.availability(box.dataset.model).then(a => { if (av && el.isConnected) { av.textContent = (a.ok ? "\u2713 " : "\u26a0 ") + a.note; box.classList.toggle("ai-unavail", !a.ok); } }).catch(() => {}); });
     }
-    const v3s = el.querySelector(".ai-v3s"); if (v3s && window.BibleyV3) window.BibleyV3.cachedCount().then(n => { if (el.isConnected) v3s.textContent = "Word brain: " + (n >= window.BibleyV3.files.length ? "\u2713 saved for offline" : n ? n + " of " + window.BibleyV3.files.length + " files saved" : "loads as you ask (about " + window.BibleyV3.sizeMB + " MB in all)"); });
+    const v3s = el.querySelector(".ai-v3s"); if (v3s && window.BibleyV3) window.BibleyV3.cachedCount().then(n => { if (el.isConnected) v3s.textContent = "Word brain: " + (n >= window.BibleyV3.files.length ? "\u2713 saved for offline" : n ? "partly saved (" + n + " of " + window.BibleyV3.files.length + " files)" : "loads as you ask (about " + window.BibleyV3.sizeMB + " MB in all)"); });
     const nm = id => (L.modelInfo(id) || {}).name || "the model";
     wire(el, {
       seg: (k, v) => {
@@ -941,7 +982,10 @@
         if (a.indexOf("be-") === 0) { L.setConfig({ backend: a.slice(3) }); rerender(); return; }
         if (a === "v3full" && window.BibleyV3) { window.BibleyV3.setPrefs({ lite: false }); L.setConfig({}); toast("Full model on. It downloads once, the first time a question needs it."); rerender(); return; }
         if (a === "v3lite" && window.BibleyV3) { const on = !window.BibleyV3.prefs().lite; window.BibleyV3.setPrefs({ lite: on }); L.setConfig({}); toast(on ? "Bibley 3.0 Lite mode is on: look-ups only" : "Bibley 3.0 will use its language model for conversation"); rerender(); return; }
-        if (a === "v3data" && window.BibleyV3) { const sEl = el.querySelector(".ai-v3s"); window.BibleyV3.downloadAll(p => { if (sEl && el.isConnected) sEl.textContent = "Word brain: downloading\u2026 " + p + "%"; }).then(() => { toast("Bibley 3.0's word brain is saved for offline use"); if (sEl && el.isConnected) sEl.textContent = "Word brain: \u2713 saved for offline (" + window.BibleyV3.files.length + " files)"; }).catch(e => toast("Couldn't download: " + String(e && e.message || e).slice(0, 80), 4000)); return; }
+        if (a === "v3data" && window.BibleyV3) { const sEl = el.querySelector(".ai-v3s"), V3 = window.BibleyV3, tot = V3.files.length;
+          // 10.8: the status comes from counting the files in Cache Storage afterwards, so "saved" is only said when it's true
+          V3.downloadAll(p => { if (sEl && el.isConnected) sEl.textContent = "Word brain: downloading\u2026 " + p + "%"; }).then(() => V3.cachedCount()).then(n => { const ok = n >= tot; toast(ok ? "Bibley 3.0's word brain is saved for offline use" : "Only " + n + " of " + tot + " files were saved", ok ? 2500 : 5000); if (sEl && el.isConnected) sEl.textContent = "Word brain: " + (ok ? "\u2713 saved for offline (" + tot + " files, checked)" : "partly saved (" + n + " of " + tot + " files)"); })
+            .catch(e => { const msg = String(e && e.message || e).slice(0, 120); toast("Couldn't save the word brain: " + msg, 5000); V3.cachedCount().then(n => { if (sEl && el.isConnected) sEl.textContent = "Word brain: " + (n ? "partly saved (" + n + " of " + tot + " files)" : "not saved") + " \u00b7 " + msg; }); }); return; }
         const m = a.match(/^(use|dl|test|clear)-(.+)$/); if (!m) return; const [, op, id] = m;
         if (op === "use") { if (L.pickModel) L.pickModel(id, toast); else { L.setConfig({ mode: "local", modelId: id }); toast(L.label() + " is on"); } rerender(); return; }   // v9.1: Bibley 4.0 downloads only when picked
         if (op === "dl" || op === "test") {
@@ -1009,7 +1053,7 @@
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "Appearance has themes, accent colours, fonts, text size, spacing and corner roundness, with a live preview.", "theme dark light sepia font size accent appearance", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
-    ["look", "Offline Bibles", "Translations download the first time you open them and then work offline. On-device AI models work offline once downloaded too.", "offline download bible translations no internet", ""],
+    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 public-domain Bibles (KJV, BSB, WEB and more) save whole with Save for offline; copyrighted translations keep only the chapters you open. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
     ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
@@ -1129,7 +1173,7 @@
     el.innerHTML = '<div class="bs-card bs-prose"><p><b>On this phone.</b> Your highlights, notes, notebook, plans and settings are saved on this device. No tracking. If you sign in, they also sync to your Bibley account.</p>' +
       "<p><b>Study AI.</b> When you ask the Study AI something, your question and the verses around it are sent to the AI service to write the answer.</p>" +
       "<p><b>Chats and memory.</b> Your chats, calls and what Bibley remembers about you are saved only on this phone. The last few turns and the short memory are sent with each question so Bibley can remember. You can delete them in Settings anytime.</p>" +
-      "<p><b>Bibles.</b> Some translations load from the internet the first time you open them, then work offline.</p>" +
+      "<p><b>Bibles.</b> Translations load from the internet. The 15 public-domain Bibles can be saved whole for offline (Settings > Reading > Offline Bibles, which shows what is really saved); other translations keep only the chapters you open.</p>" +
       "<p><b>Your ESV key</b> (if you added one) is kept on this phone and only sent to api.esv.org.</p></div>" +
       group("", row({ ic: IC.data, t: "Data & backup", s: "Export everything as a file", go: "data" }));
     wire(el, {});

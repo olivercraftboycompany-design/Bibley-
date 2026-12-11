@@ -64,9 +64,27 @@
   async function cachedCount() {
     try { if (!window.caches) return 0; var c = await caches.open(DATA_CACHE), ks = await c.keys(), have = {}; ks.forEach(function (k) { have[k.url.split("/").pop()] = 1; }); return ALL_FILES.filter(function (f) { return have[f]; }).length; } catch (e) { return 0; }
   }
+  // 10.8: "Download for offline" checks every file in Cache Storage. Before, a file that was already loaded in memory, or whose
+  // save failed (storage full), still counted as done, so Settings said "saved for offline" when it wasn't. Now a missing file is
+  // fetched and saved again, and the call fails with how many files are really saved (err.saved / err.total / err.failed).
   async function downloadAll(onProg) {
-    var done = 0; for (var i = 0; i < ALL_FILES.length; i++) { await getJSON(ALL_FILES[i]); done++; if (onProg) try { onProg(Math.round(done / ALL_FILES.length * 100)); } catch (e) {} }
-    return done;
+    var c = null, failed = [], done = 0;
+    try { if (window.caches) c = await caches.open(DATA_CACHE); } catch (e) { c = null; }
+    if (!c) throw new Error("this browser can't keep files for offline use");
+    for (var i = 0; i < ALL_FILES.length; i++) {
+      var f = ALL_FILES[i], url = base() + f;
+      try {
+        if (!(await c.match(url))) {
+          var r = await fetch(url); if (!r.ok) throw new Error("error " + r.status);
+          await c.put(url, r);
+          if (!(await c.match(url))) throw new Error("not kept");
+        }
+      } catch (e) { failed.push(f + " (" + String(e && (e.name === "QuotaExceededError" ? "storage full" : e.message) || e) + ")"); }
+      done++; if (onProg) try { onProg(Math.round(done / ALL_FILES.length * 100)); } catch (e) {}
+    }
+    var n = await cachedCount();
+    if (failed.length || n < ALL_FILES.length) { var err = new Error(n + " of " + ALL_FILES.length + " files saved" + (failed.length ? "; couldn't save " + failed[0] + (failed.length > 1 ? " and " + (failed.length - 1) + " more" : "") : "")); err.saved = n; err.total = ALL_FILES.length; err.failed = failed; throw err; }
+    return n;
   }
   async function clearData() { files = {}; try { if (window.caches) await caches.delete(DATA_CACHE); } catch (e) {} }
   async function sx() { return getJSON("sx-index.json"); }

@@ -336,3 +336,6 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .bs-vs .ai-prog { margin: 0 0 8px; }
 .bs-vs-btns { display: flex; gap: 8px; }
 .bs-vs-btns[hidden], .bs-vs .ai-prog[hidden] { display: none; }
+/* 10.8 Offline Bibles */
+.ob-row .ob-btns { flex-shrink: 0; margin-left: 8px; display: flex; gap: 6px; }
+.ob-row .ob-st { white-space: normal; }
