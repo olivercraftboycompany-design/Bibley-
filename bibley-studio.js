@@ -463,13 +463,17 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.1";
+  const APP_VERSION = "10.10.2";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.10.1", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+    { v: "10.10.2", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
         intro: "Phase 2 is complete: Bibley is more dependable and puts Scripture first. Growth comes next, now that the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
                 ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 1]] }, items: [
+      ["Safer chats", "Everything you type in the Study Assistant now always shows exactly as you typed it, and saved chats, call transcripts and answers are cleaned before they appear, so nothing hidden in a message can run in the app. Follow-up suggestions are checked the same way."],
+      ["Nothing changes for you", "Your chats, calls and history are all still there and look the same."]
+    ] },
+    { v: "10.10.1", date: "December 2026", items: [
       ["Help comes first", "If you ever tell Bibley you might hurt yourself or someone else, that someone is hurting you, or that there\u2019s a medical emergency, Bibley stops and puts people first: it asks if you\u2019re safe right now and shows how to reach help straight away (call or text 988, call 911, or text HOME to 741741), and encourages you to tell a trusted adult. It works the same in every AI mode, on calls with Bibley, and even offline. A verse of comfort is there if you want it, after that."],
       ["Still answers your questions", "Questions about the Bible\u2019s hard stories, like why Judas or Saul died, are answered as before. A question like \u201cis suicide a sin?\u201d gets a real answer, with a short note about where to find help first."]
     ] },

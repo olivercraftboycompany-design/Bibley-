@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.10.1";
+  const APP_VER = "1.9", WEB_VER = "10.10.2";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -1161,7 +1161,7 @@
       root.querySelector(".bs-title").textContent = c.title || "Chat";
       box.innerHTML = '<p class="bs-note">' + (c.kind === "call" ? "Call" : "Chat") + " \u00b7 " + esc(when(c.createdAt)) + "</p>" +
         (c.summary ? '<div class="bs-cmsg ai"><small>Earlier in this chat</small>' + esc(c.summary) + "</div>" : "") +
-        msgs.map(m => '<div class="bs-cmsg ' + (m.role === "user" ? "me" : "ai") + '">' + esc(String(m.text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim()) + "</div>").join("") +
+        msgs.map(m => '<div class="bs-cmsg ' + (m.role === "user" ? "me" : "ai") + '">' + (m.role === "user" ? esc(String(m.text || "").trim()) : esc(String(m.text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim())) + "</div>").join("") +
         '<button type="button" class="fx-btn primary block" data-act="cont">' + IC.chat + (c.kind === "call" ? "Continue in chat" : "Open in Study Assistant") + "</button>" +
         '<button type="button" class="fx-btn danger block" data-act="del">' + IC.trash + "Delete this chat</button>";
       wire(box, { act: async a => {

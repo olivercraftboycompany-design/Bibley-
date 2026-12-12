@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<!-- 10.10.2: Content Security Policy. GitHub Pages can't send headers and browsers ignore a report-only policy in a <meta>, so this
+     is an enforcing policy limited to what can't break the app: no plugins (object/embed), no <base> hijacking, forms only post to
+     Bibley itself. script-src is not restricted yet: the app still has large inline scripts (hashing them would break the app on the
+     next edit unless a build step updates the hashes) - see tests/README.md and the remediation map, section 13. -->
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <script>/* 8.9.1 (2026-12-02): multi-threading on by itself. sw.js adds the cross-origin isolation headers to Bibley's own pages, but a
    page only gets them when the worker already controls it, so the first visit (and the first open after an old version) ran
@@ -1372,7 +1377,32 @@ api.state="off";check();
   }
   document.querySelectorAll(".tts-btn").forEach(b=> b.addEventListener("click", ()=> ttsSpeakPane(b.dataset.pane)));
 
-  function escapeHtml(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+  // 10.10.2: quote-safe (safe inside attributes too); null/undefined -> ""
+  function escapeHtml(s){ return String(s==null ? "" : s).replace(/[&<>"']/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]); }
+  // 10.10.2: HTML the app built (AI answers, saved or reopened chat turns) is parsed in an inert document and cleaned before it is
+  // shown: no script-like elements, no on* handlers, no javascript:/data: links, no srcdoc. User text never goes through here (it is
+  // always escaped as plain text).
+  const SANITIZE_DROP = /^(script|iframe|frame|frameset|object|embed|link|meta|style|base|form|input|textarea|select|option|template|noscript|applet|animate|animatemotion|animatetransform|set|foreignobject|use|portal|xmp|plaintext|math)$/i;
+  const SANITIZE_URL_ATTR = /^(href|src|xlink:href|action|formaction|background|poster|cite|data|codebase|ping|lowsrc|dynsrc)$/i;
+  function sanitizeHtml(html){
+    let doc; try { doc = new DOMParser().parseFromString("<!doctype html><body>"+String(html==null ? "" : html), "text/html"); } catch(e){ return escapeHtml(html); }
+    const walk = el=>{
+      [...el.children].forEach(c=>{
+        if(SANITIZE_DROP.test(c.localName || c.tagName)){ c.remove(); return; }
+        [...c.attributes].forEach(a=>{
+          const n=a.name.toLowerCase(), v=String(a.value||"").replace(/[\u0000-\u0020\u007f-\u009f]/g, "").toLowerCase();
+          if(n.startsWith("on") || n==="srcdoc" || n==="formaction" || (n==="srcset" && /javascript:/.test(v))) c.removeAttribute(a.name);
+          else if(SANITIZE_URL_ATTR.test(n) && !/^(https?:|mailto:|tel:|sms:|#|\/|\.\/|[a-z0-9_\-.]+(?:[?#/]|$))/.test(v)) c.removeAttribute(a.name);
+          else if(n==="style" && /expression\(|javascript:|url\(\s*['"]?\s*(?:javascript|data):/.test(v)) c.removeAttribute(a.name);
+        });
+        walk(c);
+      });
+    };
+    walk(doc.body);
+    return doc.body.innerHTML;
+  }
+  // text of an HTML string without running anything in it (DOMParser documents are inert: no scripts, no image loads)
+  function inertText(html){ try { return new DOMParser().parseFromString("<!doctype html><body>"+String(html==null ? "" : html), "text/html").body.textContent || ""; } catch(e){ return String(html||"").replace(/<[^>]*>/g, " "); } }
 
   // --- Full-text scripture search (drawer) ---
   // Word/verse search now lives only here (drawer \u2192 "Search verse text" /
@@ -2916,8 +2946,10 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const logEl=document.getElementById("aiChatLog"); if(!logEl){ renderChat(); }
     const log=document.getElementById("aiChatLog");
     const div=document.createElement("div"); div.className="msg "+role;
-    let html=text;
-    if(sources && sources.length){ html+= `<div class="sources">${sources.map(s=> `<div class="scripture-source"><div class="ref">${s.ref}</div><div class="text">${s.text}</div></div>`).join("")}</div>`; }
+    // 10.10.2: what the person typed is plain text, always (stored as typed, escaped when shown, also for chats saved before 10.10.2);
+    // the app's own HTML (AI answers, help cards, buttons) is cleaned by sanitizeHtml, so a saved or imported turn can't run code
+    let html = role==="user" ? escapeHtml(text).replace(/\n/g, "<br>") : sanitizeHtml(text);
+    if(sources && sources.length){ html+= `<div class="sources">${sources.map(s=> `<div class="scripture-source"><div class="ref">${escapeHtml(s && s.ref)}</div><div class="text">${escapeHtml(s && s.text)}</div></div>`).join("")}</div>`; }
     div.innerHTML=html; log.appendChild(div); aiContent.scrollTop=aiContent.scrollHeight;
     if(role==="ai") verifyRefs(div);
     const empty=document.getElementById("chatEmpty"); if(empty) empty.style.display="none";
@@ -2930,7 +2962,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       if(role==="user"){
         const convo = conversations.find(c=> c.id===convoIdAtSend);
         if(convo && (convo.title==="New conversation" || convo.title==="Study Chat") && chatHistory.filter(m=> m.role==="user").length===1){
-          const autoTitle = stripHtml(text).slice(0,42).trim() || convo.title;
+          const autoTitle = String(text||"").replace(/\s+/g," ").slice(0,42).trim() || convo.title;   // 10.10.2: plain text
           ChatDB.renameConversation(convoIdAtSend, autoTitle).then(async ()=>{ conversations = await ChatDB.listConversations(); if(convoIdAtSend===activeConvoId){ const btn=document.querySelector("#convoSelectBtn .convo-name"); if(btn) btn.textContent=autoTitle; } });
         }
       }
@@ -2991,7 +3023,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   // follow-ups ("what about verse 17", "who was her husband?") work after the panel is closed and reopened. The text the
   // model sees leaves out the verse chips, the engine note and buttons.
   function chatTurn(m){
-    const d=document.createElement("div"); d.innerHTML=m.text||""; let st=null;
+    let d; if(m.role==="user"){ d=document.createElement("div"); d.textContent=m.text||""; } else { d=new DOMParser().parseFromString("<!doctype html><body>"+String(m.text||""), "text/html").body; }   // 10.10.2: inert
+    let st=null;
     const se=d.querySelector(".b3-st"); if(se){ try{ st=JSON.parse(se.getAttribute("data-st")||"null"); }catch(e){} }
     d.querySelectorAll(".b3-st,.b3-sugg,.lai-refs,.lai-theo,.ai-engine-note,button:not(.vref),.sources,.scripture-source").forEach(x=>x.remove());
     const o={ role: m.role==="user" ? "user" : "assistant", content: (d.textContent||"").replace(/[ \t]+/g," ").trim().slice(0,700) }; if(st) o.st=st; return o;
@@ -3016,7 +3049,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   document.addEventListener("click", e=>{
     const b=e.target && e.target.closest && e.target.closest(".b3-chip"); if(!b || !b.closest("#aiChatLog")) return;
     e.preventDefault(); if(aiChatInput.disabled) return;
-    aiChatInput.value=b.dataset.q||""; if(aiChatForm.requestSubmit) aiChatForm.requestSubmit(); else aiChatForm.dispatchEvent(new Event("submit",{cancelable:true}));
+    aiChatInput.value=String(b.dataset.q||"").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 200).trim(); if(!aiChatInput.value) return; if(aiChatForm.requestSubmit) aiChatForm.requestSubmit(); else aiChatForm.dispatchEvent(new Event("submit",{cancelable:true}));
   });
   // 10.1: the short instructions Bibley's own Cloud AI gets (its server keeps each request near 500 tokens)
   function cloudSystem(){
@@ -3143,7 +3176,7 @@ ${ANSWER_FORMAT_RULE}`;
     const sources = await findRelatedVerses(question, currentVerses, book, p.chapter, p.version);
     return {text: text.trim(), sources};
   }
-  function stripHtml(html){ const d=document.createElement("div"); d.innerHTML=html; return d.textContent||""; }
+  function stripHtml(html){ return inertText(html); }   // 10.10.2: parsed in an inert document (a live <div> would load <img onerror>)
   // Finds candidate cross-references by keyword match against the topic index
   // and the currently-open chapter, then fetches the REAL verse text for each
   // live from bible-api.com, in the reader's current translation. This is
@@ -3239,7 +3272,7 @@ ${ANSWER_FORMAT_RULE}`;
     resetChats: async ()=>{ conversations = await ChatDB.listConversations(); if(!conversations.length){ conversations=[await ChatDB.createConversation("Study Chat")]; } if(!conversations.some(c=> c.id===activeConvoId)){ activeConvoId=null; await switchConversation(conversations[0].id, false); } if(currentTab==="chat") renderChat(); },
     // 5.4 study bridge (bibley-study.js)
     ai: { generate: (sys, user, max)=> generateWithAI(sys, user, max), format: (t)=> formatAiAnswer(t), formatCited: (t)=> formatCitedAnswer(t), verify: (el)=> verifyRefs(el), guard: (t)=> guardAnswer(t), errorMessage: (e)=> aiErrorMessage(e), systemPrompt: ()=> scholarSystemPrompt(), skeleton: (w)=> skeletonHtml(w) },
-    parseRef: (r)=> parseRef(r), findBookIndex: (n)=> findBookIndex(n), escapeHtml: (t)=> escapeHtml(t),
+    parseRef: (r)=> parseRef(r), findBookIndex: (n)=> findBookIndex(n), escapeHtml: (t)=> escapeHtml(t), sanitizeHtml: (h)=> sanitizeHtml(h),
     getChapter: async (version, bookIdx, chapter)=>{ const key=version+"/"+BOOKS[bookIdx][0]+"/"+chapter; if(cache[key]) return cache[key]; const v = await externalChapter(version, bookIdx, chapter); cache[key]=v; return v; },
     selectedVerse: ()=> selectedVerse, switchTab: (t)=> switchTab(t), openAi: (t)=> openAi(t), currentTab: ()=> currentTab,
     jsonBibles: JSON_BIBLES, notBundledNote: NOT_BUNDLED_NOTE, isJsonBibleSaved: (id)=> isJsonBibleSaved(id), sourceLabel: (v)=> sourceLabel(v),
