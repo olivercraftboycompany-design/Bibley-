@@ -58,6 +58,32 @@
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, window.BibleyDrama && window.BibleyDrama.prefs().on ? "Listen (dramatized)" : "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
       ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat([["set", IC.gear, "Settings"]]);   // 10.0: Journal, Calendar, Fasting, dictionary, Hebrew & Greek, family tree, wallpaper (bibley-ten.js registry)
   }
+  // 10.9: the More menu in labelled groups instead of one long list. Every row keeps its own button and handler; rows this file
+  // does not know (added by other files later) go under "More". The order of groups and rows is this one constant.
+  const MENU_GROUPS = [
+    ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus", "split"]],
+    ["Listen", ["tts"]],
+    ["Study", ["comm", "cfa", "bpf", "dict", "lexicon", "family", "hllegend", "bxplaces", "bxmaps", "bxtime"]],
+    ["Grow", ["today", "recap", "memv", "pg", "pgmark", "journal", "calendar", "fasting", "bxfriends"]],
+    ["More", []],
+    ["App", ["potter", "wallpaper", "set"]]
+  ];
+  function groupMenu() {
+    if (!menu) return;
+    const btns = [...menu.querySelectorAll("button[data-k]")], used = new Set();
+    const frag = document.createDocumentFragment();
+    MENU_GROUPS.forEach(([name, keys], gi) => {
+      let list = keys.map(k => btns.find(b => b.dataset.k === k)).filter(Boolean);
+      if (name === "More") list = btns.filter(b => !MENU_GROUPS.some(g => g[1].includes(b.dataset.k)));
+      list = list.filter(b => !used.has(b)); list.forEach(b => used.add(b));
+      if (!list.length) return;
+      const g = document.createElement("div"); g.className = "bn-mg"; g.setAttribute("role", "group");
+      const h = document.createElement("div"); h.className = "bn-mh"; h.id = "bnMh" + gi; h.textContent = name; g.setAttribute("aria-labelledby", h.id);
+      g.appendChild(h); list.forEach(b => g.appendChild(b)); frag.appendChild(g);
+    });
+    menu.innerHTML = ""; menu.appendChild(frag);
+    menu.style.visibility = ""; fitMenu();
+  }
   function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", fitMenu); } }
   // 8.6 (Oliver: "Make it to where you can scroll on the side panel"): the menu stops above the bottom bar and scrolls inside itself.
   function bottomLimit() {
@@ -78,8 +104,10 @@
     if (menu) { closeMenu(); return; }
     menu = document.createElement("div"); menu.className = "bn-menu"; menu.setAttribute("role", "menu");
     menu.innerHTML = menuItems().map(([k, ic, t, on]) => '<button type="button" role="menuitem" data-k="' + k + '" class="' + (on ? "on" : "") + '">' + ic + "<span>" + esc(t) + "</span></button>").join("");
+    menu.style.visibility = "hidden";   // 10.9: shown once grouped (other files add their rows when the menu appears)
     document.body.appendChild(menu);
     fitMenu(); window.addEventListener("resize", fitMenu);
+    setTimeout(groupMenu, 0);
     menu.querySelectorAll("button").forEach(b => b.onclick = () => {
       const k = b.dataset.k; closeMenu();
       if (window.BibleyTen && window.BibleyTen.menuGo(k)) return;   // 10.0
@@ -223,4 +251,6 @@
   drawList();
 
   window.BibleyNav = { openSearch, openMenu, closeMenu, showChapters, backToBooks, drawList };
+  // 10.9: one reference box ("rom 8 28", "ps23") in the Search screen and the Books search (bibley-refbox.js needs the boxes above)
+  if (!document.querySelector("script[data-bibley-refbox]")) { const s = document.createElement("script"); s.src = "bibley-refbox.js"; s.dataset.bibleyRefbox = "1"; document.body.appendChild(s); }
 })();

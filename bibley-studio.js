@@ -463,13 +463,21 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.8.3";
+  const APP_VERSION = "10.9";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.8", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+    { v: "10.9", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
         intro: "Phase 2 makes Bibley more dependable and puts Scripture first. Growth comes after the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
-                ["Reading fixes and simpler navigation", 0], ["Hebrew and Greek meaning in the verse", 0]] }, items: [
+                ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 0]] }, items: [
+      ["Go straight to any verse", "Tap the search icon (or the search box in Books) and type a reference the way you'd jot it down: \u201crom 8 28\u201d, \u201cps23\u201d, \u201c1 cor 13\u201d, \u201cjn3:16\u201d or \u201csong 2\u201d. Bibley shows Go to Romans 8:28 at the top; tap it or press Enter and you're there, right at the verse. Short names and small typos are fine, and typing words still searches the Bible as before."],
+      ["Each translation keeps your place", "Reading Romans in the KJV and Psalms in the WEB? Switch translation and Bibley takes you back to where you were in that one, with a Stay button if you'd rather keep the chapter you're on. Switching to a translation you haven't read yet keeps you on the same verse instead of jumping to the top."],
+      ["Back to the verse you were reading", "Close Bibley and open it again and you land on the verse you were reading, not just the chapter. Continue reading on Today works the same as before."],
+      ["A tidier More menu", "The three-dots menu is now in groups (Read, Listen, Study, Grow and App), so things are easier to find. Everything that was there is still there."],
+      ["Reading fixes", "Fixed: tapping through chapters quickly or switching translation while a chapter was still loading could show the wrong chapter's words under the title. In Compare, the second translation now follows when you go to the next or previous chapter."],
+      ["Answers that talk with you", "Ask the Study Assistant a question and it now answers like a friend first, then shows Scripture (the verses behind it), Interpretation, and For your life, a few practical, kind steps for you. Answers that used headings or bold labels are now split into the right parts, and a quoted passage like Matthew 7:21-23 counts as cited."]
+    ] },
+    { v: "10.8", date: "December 2026", items: [
       ["Questions go to the right place", "Ask \u201ccan you explain John 3:16?\u201d, \u201ctell me about Psalm 23\u201d, \u201cbreak down Romans 8\u201d or \u201cwhat does this chapter mean?\u201d and Bibley now explains the passage instead of only showing it. \u201cWhat does love mean in 1 John 4:8?\u201d opens the word in that verse, \u201cwhat does it mean to fear God?\u201d gets a real answer, and books with a number (1 John, 2 Timothy, 1 Corinthians) are found in any question, where before \u201cwhat does 1 John 4:8 say\u201d showed John 4:8."],
       ["Offline Bibles you can trust", "Settings > Reading > Offline Bibles shows what is really on your phone, checked right then: Saved, Partly saved (how many chapters), or Not saved with the reason. Save any of the 15 public-domain Bibles for offline with one tap, or remove it. If a Bible can't be saved (for example when your phone's storage is full) Bibley now tells you instead of quietly saying it's saved, and Bibley 3.0's Download for offline and Bibley Search only say \u201csaved\u201d once every file is really there."],
       ["Scripture first in every answer", "Study Assistant answers now keep what the Bible says apart from what it means: a green \u201cScripture says\u201d part with a verse for each point, then \u201cInterpretation\u201d, which says whose reading it is (for example many Protestants, Catholic teaching or Augustine) or that it's Bibley's own summary. Every verse is a button you can tap to read it, and it is checked: \u2713 real, \u26a0 made up or a quote that isn't in that verse, ? couldn't be checked yet (now checked against the King James text on your phone when you're offline). A claim with no verse behind it is marked \u201cno verse cited\u201d."]

@@ -99,3 +99,23 @@ html.theme-light .bn-book.on, html.theme-sepia .bn-book.on { color: var(--gold);
 .bn-ch.on.bm::after { background: var(--bg); }
 /* never let the verse selection bar sit on top of the open drawer */
 html.bn-drawer-open body .fx-selbar { display: none !important; }
+
+/* 10.9: one reference box - the "Go to Romans 8:28" row on top of the Search screen and the Books search (bibley-refbox.js) */
+.brf-row { margin: 0 0 10px; }
+.brf-go { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: var(--ui-r, 14px); border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 45%, transparent);
+  background: var(--ui-surface-2, #ffffff0d); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.brf-go .ui-ic { color: var(--gold); flex: none; }
+.brf-go span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brf-go b { color: var(--gold-soft, #e6cf9b); font-weight: 600; }
+.bn-books > .brf-row { margin: 8px 0 6px; }
+/* 10.9: "Back to your place" note with an undo button (bibley-readpos.js) */
+.brp-toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 16px); opacity: 0; transition: .25s; z-index: 85;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; width: max-content; max-width: min(calc(100vw - 24px), 460px); box-sizing: border-box; padding: 10px 10px 10px 14px; border-radius: 14px;
+  background: var(--bg-panel, #111a2f); color: var(--ink); border: 1px solid var(--panel-border, #2a3658); box-shadow: 0 8px 28px #0000004d; font-size: 14px; }
+.brp-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.brp-toast span { min-width: 0; }
+.brp-toast button { flex: none; border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 50%, transparent); background: none; color: var(--gold); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* 10.9: More menu groups (Read, Listen, Study, Grow, App) */
+.bn-mg + .bn-mg { border-top: 1px solid var(--ui-hair, #c9a86726); margin-top: 4px; padding-top: 4px; }
+.bn-mh { padding: 8px 16px 2px; font: 600 11px/1.3 'Fraunces', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+.bn-search.brf-has #ssScopeRow, .bn-search.brf-has #scriptureSearchResults, .bn-search.brf-has .bn-shint { display: none; }   /* a reference typed: just the Go row */

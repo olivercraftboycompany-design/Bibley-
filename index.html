@@ -1990,7 +1990,8 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     const pos = JSON.parse(localStorage.getItem(STORAGE_POS) || "null");
     if(pos && BOOKS[pos.bookIdx] && pos.chapter>=1 && pos.chapter<=BOOKS[pos.bookIdx][2]){ panes.a.bookIdx=pos.bookIdx; panes.a.chapter=pos.chapter; }
   } catch {}
-  function rememberPosition(){ try { localStorage.setItem(STORAGE_POS, JSON.stringify({ bookIdx:panes.a.bookIdx, chapter:panes.a.chapter, version:panes.a.version, t:Date.now() })); } catch {} }
+  function rememberPosition(){ try { let o=null; try { o=JSON.parse(localStorage.getItem(STORAGE_POS)||"null"); } catch {} const keep = o && o.bookIdx===panes.a.bookIdx && o.chapter===panes.a.chapter && o.verse ? { verse:o.verse } : {};   /* 10.9: keep the verse (bibley-readpos.js) while on the same chapter */
+    localStorage.setItem(STORAGE_POS, JSON.stringify(Object.assign({ bookIdx:panes.a.bookIdx, chapter:panes.a.chapter, version:panes.a.version, t:Date.now() }, keep))); } catch {} }
   function rememberVersions(){ try { localStorage.setItem(STORAGE_VER_A, panes.a.version); localStorage.setItem(STORAGE_VER_B, panes.b.version); } catch {} }
   function populateVersionSelects(){
     const optsHtml = VERSION_GROUPS.map(([g,list])=> `<optgroup label="${g}">${list.map(([id,label])=> `<option value="${id}">${label}</option>`).join("")}</optgroup>`).join("");
@@ -2145,8 +2146,10 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
       chapterGrid.appendChild(btn);
     }
   }
-  function goPrev(k){ const p=panes[k]; if(p.chapter>1) p.chapter--; else if(p.bookIdx>0){ p.bookIdx--; p.chapter=BOOKS[p.bookIdx][2]; } else return; if(k==="a"){ renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); } else { p._touched=true; } loadPane(k); }
-  function goNext(k){ const p=panes[k]; const b=BOOKS[p.bookIdx]; if(p.chapter<b[2]) p.chapter++; else if(p.bookIdx<BOOKS.length-1){ p.bookIdx++; p.chapter=1; } else return; if(k==="a"){ renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); } else { p._touched=true; } loadPane(k); }
+  // 10.9: in Compare, the second translation follows Next / Previous / Go to on the first one unless you moved it yourself
+  function followB(){ if(compareMode && !panes.b._touched && (panes.b.bookIdx!==panes.a.bookIdx || panes.b.chapter!==panes.a.chapter)){ panes.b.bookIdx=panes.a.bookIdx; panes.b.chapter=panes.a.chapter; loadPane("b"); } }
+  function goPrev(k){ const p=panes[k]; if(p.chapter>1) p.chapter--; else if(p.bookIdx>0){ p.bookIdx--; p.chapter=BOOKS[p.bookIdx][2]; } else return; if(k==="a"){ renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); followB(); } else { p._touched=true; } loadPane(k); }
+  function goNext(k){ const p=panes[k]; const b=BOOKS[p.bookIdx]; if(p.chapter<b[2]) p.chapter++; else if(p.bookIdx<BOOKS.length-1){ p.bookIdx++; p.chapter=1; } else return; if(k==="a"){ renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); followB(); } else { p._touched=true; } loadPane(k); }
   document.querySelectorAll(".prev-btn").forEach(btn=> btn.addEventListener("click", ()=> goPrev(btn.dataset.pane)));
   document.querySelectorAll(".next-btn").forEach(btn=> btn.addEventListener("click", ()=> goNext(btn.dataset.pane)));
 
@@ -2160,7 +2163,8 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(k==="a") rememberPosition();
     updateHeader(k); updatePager(k);
     const key=p.version+"/"+book[0]+"/"+p.chapter;
-    if(cache[key]){ renderVerses(k, cache[key]); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab(); ttsPrewarm(k); return; }
+    if(cache[key]){ ++p.requestId;   /* 10.9: a slower chapter still loading must not draw over this one (it showed the wrong chapter's text) */
+      renderVerses(k, cache[key]); if(k==="a"){ renderCurrentTab(); updateBookmarkUI(); } else if(currentTab==="compare") renderCurrentTab(); ttsPrewarm(k); return; }
     const req=++p.requestId; renderLoading(k);
     const ref=encodeURIComponent(book[0]+" "+p.chapter);
     const url="https://bible-api.com/"+ref+"?translation="+p.version;
@@ -3206,7 +3210,7 @@ ${ANSWER_FORMAT_RULE}`;
     goPrev: (k)=> goPrev(k||"a"), goNext: (k)=> goNext(k||"a"),
     // 10.0: read-aloud controls for the lock screen / notification (bibley-media.js)
     tts: { prepare:(k)=>{ try { ttsPrepare(k||"a"); ttsPrewarm(k||"a"); } catch(e) {} }, speak:(k,from)=> ttsSpeakPane(k||"a", from||0), stop:()=> ttsStop(), pause:()=> ttsPause(), resume:()=> ttsResume(), seek:(i)=> ttsSeek(i), chapter:(d)=> ttsChapter(d), state:()=> ({ playing:ttsState.playing, paused:!!ttsState.paused, pane:ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||null, idx:ttsState.cur }) },
-    goTo: (bookIdx, chapter)=>{ if(!BOOKS[bookIdx]) return; const p=panes.a; p.bookIdx=bookIdx; p.chapter=Math.max(1, Math.min(chapter, BOOKS[bookIdx][2])); renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); closeDrawer(); loadPane("a"); },
+    goTo: (bookIdx, chapter)=>{ if(!BOOKS[bookIdx]) return; const p=panes.a; p.bookIdx=bookIdx; p.chapter=Math.max(1, Math.min(chapter, BOOKS[bookIdx][2])); renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); closeDrawer(); loadPane("a"); followB(); },
     rerender: ()=>{ ["a","b"].forEach(k=>{ if(k==="b" && !compareMode) return; const p=panes[k]; const key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; if(cache[key]){ const sc=paneEl(".reader-main", k).scrollTop; renderVerses(k, cache[key]); paneEl(".reader-main", k).scrollTop=sc; } }); if(currentTab==="marks") renderMarks(); },
     refreshLists: ()=>{ renderBookmarkList(); renderChapterGrid(); updateBookmarkUI(); if(currentTab==="marks") renderMarks(); },
     studyVerse: (v)=>{ selectedVerse={bookName:v.bookName, chapter:v.chapter, verseNum:v.verseNum, text:v.text, bookIdx:v.bookIdx, key:v.key, color:v.color||null}; openAi("verse"); },
@@ -3282,6 +3286,7 @@ ${ANSWER_FORMAT_RULE}`;
 <script src="bibley-voice.js" defer></script>
 <script src="bibley-ten.js" defer></script>
 <script src="bibley-legend.js" defer></script>
+<script src="bibley-readpos.js" defer></script>
 <script src="bibley-split.js" defer></script>
 <script src="bibley-journal.js" defer></script>
 <script src="bibley-dict.js" defer></script>
