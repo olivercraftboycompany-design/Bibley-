@@ -11,7 +11,7 @@ every outbound host found in the code is named there. Update both when a flow ch
 | fonts.googleapis.com, fonts.gstatic.com (Google) | every load | IP, user agent | `index.html` |
 | bible-api.com, bible.helloao.org | live translations | chapter requested, IP | `index.html` `legacyChapter` |
 | labs.bible.org | NET Bible | passage requested, IP (JSONP fallback loads a script) | `index.html` `netRequest` |
-| api.esv.org, audio.esv.org | ESV with the reader's own key | passage + the key (key only to api.esv.org) | `index.html` `esvRequest` |
+| bolls.life | NKJV, NLT, NASB and the other copyrighted live translations (10.10.10; the ESV-key option and api.esv.org were removed) | chapter requested, IP | `index.html` `fetchBollsChapter` |
 | github.com (release assets) | recorded BSB / WEB narration | chapter being played, IP | `bibley-narration.js` |
 | huggingface.co, cdn.jsdelivr.net, GitHub | on-device AI / Bibley Voice / Bibley Search downloads | IP only | `bibley-local-ai.js`, `bibley-voice.js`, `bibley-vsearch.js` |
 
@@ -51,7 +51,7 @@ every outbound host found in the code is named there. Update both when a flow ch
 - **Audience**: `BIBLICAL_GUARDRAILS` no longer says "used by a Christian teenager"; Simple mode no longer says "a 13-year-old".
   Neutral wording, still age-appropriate.
 - **Credentials**:
-  - Unchanged and correct: the ESV key goes only to api.esv.org; the Bibley session token goes only to Bibley's own servers
+  - Unchanged and correct (10.10.10: the ESV key is no longer read or sent anywhere): the Bibley session token goes only to Bibley's own servers
     and (below) Supabase; AI proxies and public services get no credential; Bibley Cloud uses the session token with its own server only.
   - New, ready but **off**: `POST /api/auth/scoped {aud:"social"}` on the Worker returns a 15-minute HMAC token
     (`SOCIAL_TOKEN_SECRET`) with `{sub, u, dn, aud, iat, exp}`; `BibleyServer.socialAuth()` sends `Bearer bsc.<token>` to

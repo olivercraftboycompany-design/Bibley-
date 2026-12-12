@@ -1,8 +1,8 @@
 # Bible translations in Bibley: licences and what the app may do with each
 
-Reviewed for Bibley 10.10.4 (December 12, 2026). Each row links to the rights holder's or distributor's own terms.
+Reviewed for Bibley 10.10.4 (December 12, 2026); section 3 and the ESV row changed in 10.10.10. Each row links to the rights holder's or distributor's own terms.
 This is a good-faith review, **not legal advice**. When a publisher's terms change, update this table and the code
-(`index.html`: `VERSION_GROUPS`, `JSON_BIBLES`, `HAO_LIC`, `REMOVED_VERSIONS`; `sw.js`: `TEXT_HOSTS`).
+(`index.html`: `VERSION_GROUPS`, `JSON_BIBLES`, `HAO_LIC`, `BOLLS_CODES`, `RETIRED_VERSIONS`; `sw.js`: `TEXT_HOSTS`).
 
 Columns:
 - **Display**: may Bibley show the text to readers?
@@ -41,7 +41,6 @@ whitespace), and share derived files under the same licence. The bundles are sha
 
 | Id | Translation | Licence | Served from | Display | Offline cache | AI |
 |---|---|---|---|---|---|---|
-| esv | English Standard Version | © Crossway. Free **non-commercial** use of the official ESV API with an API key | api.esv.org with **the reader's own key** (terms: https://api.esv.org/) | Yes, with Crossway's notice and a link to esv.org on the page | **No** (SW never caches api.esv.org; session memory capped at 500 verses, `trimEsvMemory`) | **No.** The terms say the ESV text "may not be used, accessed, or processed by any artificial intelligence (AI) system". AI paths send the reference only (`aiMaySeeText`); AI voices and dramatized reading are off for the ESV |
 | net | NET Bible | © Biblical Studies Press. Non-commercial quotation "in any form" without written permission; free apps must show "(NET)" linked to netbible.org plus the copyright line | labs.bible.org API (terms: https://netbible.com/copyright, https://labs.bible.org/api_web_service) | Yes, with "(NET)" linked to netbible.org and the notice | **No** (copyrighted; labs.bible.org removed from SW `TEXT_HOSTS`) | Yes (the NET permission has no AI exclusion) |
 | bbe | Bible in Basic English | Public domain (open-bibles) | bible-api.com (https://bible-api.com/, https://github.com/seven1m/open-bibles) | Yes | Yes | Yes |
 | webbe | World English Bible, British Edition | Public domain | bible-api.com | Yes | Yes | Yes |
@@ -59,20 +58,26 @@ whitespace), and share derived files under the same licence. The bundles are sha
 | hebmss | Hebrew OT: Open Scriptures Hebrew Bible / WLC | CC BY 4.0 | bundled `b3-heb-*.json` | Yes, with attribution | Yes | Yes |
 | grkmss | Greek NT: Robinson-Pierpont Byzantine Textform 2018 | Public domain | bundled `b3-grk-*.json` | Yes | Yes | Yes |
 
-The ESV and NET conditions both require **non-commercial** use. Bibley is free with no ads today; if Bibley ever charges,
-sells, shows ads or asks for donations inside the app, both must be re-checked (Crossway defines a site that "accepts
-advertising or sponsorships" or "is primarily designed to ... give a donation" as commercial). The ESV API also requires
-users and apps to use it "in ways consistent with" Crossway's statement of faith.
+The NET conditions require **non-commercial** use. Bibley is free with no ads today; if Bibley ever charges, sells,
+shows ads or asks for donations inside the app, this must be re-checked.
 
-## 3. Removed in 10.10.4
+**ESV: removed in 10.10.10.** The ESV (read through api.esv.org with the reader's own API key, 10.10.4 to 10.10.9) is no
+longer offered: no key prompt, the saved key (`bible_esv_api_key_v1`) is no longer read, nothing is fetched from api.esv.org
+or audio.esv.org. A reader whose saved choice was the ESV moves quietly to the KJV (`RETIRED_VERSIONS`). The "never send
+ESV text to an AI" checks (`aiMaySeeText`) are kept; they no longer change anything.
 
-These came from **bolls.life**, whose only published copyright position is a one-line disclaimer offering to remove
-content on request (https://bolls.life/static/disclaimer.html). bolls.life shows no licence from any of these publishers,
-and none of the publishers offers a keyless free licence for apps. They were removed from the version picker, the chapter
-loader (`fetchBollsChapter` deleted) and the service worker; chapters an older version cached are purged when 10.10.4
-activates. A reader whose saved choice was one of them is moved once, with a notice, to the public-domain Bible shown.
+## 3. Read live from bolls.life (removed in 10.10.4, restored in 10.10.10)
 
-| Id | Translation | Rights holder | Falls back to |
+Removed in 10.10.4 because **bolls.life** publishes no licence from these publishers, only a one-line disclaimer offering
+to remove content on request (https://bolls.life/static/disclaimer.html), and none of the publishers offers a keyless free
+licence for apps. **Restored in 10.10.10 at the owner's decision**; that licensing position has not changed. They read one
+chapter at a time from bolls.life (`BOLLS_CODES`, `fetchBollsChapter`) with a credit line ("text © its publisher; all
+rights reserved. Read online via bolls.life."), are not bulk-downloaded (`noBulkDownload`), and the service worker keeps
+the chapters a reader opens (`bolls.life` is in `TEXT_HOSTS` again, up to about 1,500 chapters). The 10.10.4 one-time
+move to a public-domain Bible (and its notice) is gone; readers it already moved stay on the Bible it chose until they
+pick again.
+
+| Id | Translation | Rights holder | Was moved to in 10.10.4 |
 |---|---|---|---|
 | nkjv | New King James Version | HarperCollins Christian Publishing (Thomas Nelson) | kjv |
 | nlt | New Living Translation | Tyndale House | bsb |
@@ -95,22 +100,21 @@ activates. A reader whose saved choice was one of them is moved once, with a not
 | nabre | New American Bible, Revised Edition | Confraternity of Christian Doctrine | dra |
 | rsvce | RSV Second Catholic Edition | National Council of Churches / Ignatius Press | dra |
 | njb | New Jerusalem Bible | Darton, Longman & Todd / Doubleday | dra |
-| esv via bolls.life | ESV without a key | Crossway | needs the reader's own ESV API key now |
 
 Also changed: `almeida` now reads bible-api.com's `arc1911` (public domain), because bible-api.com withdrew its old
 `almeida` text in November 2026 after it could not verify its licence (https://bible-api.com/).
 
-To bring a removed translation back, it needs a documented licence. Example route, not set up: API.Bible
+A documented licence would put these on a firmer footing. Example route, not set up: API.Bible
 (https://scripture.api.bible/) offers some copyrighted translations to registered non-commercial apps under per-version
 terms. Publisher quotation policies (for example HarperCollins' gratis use of up to 500 verses,
 https://www.harpercollinschristian.com/sales-and-rights/permissions/) cover quoting in a work, not serving a whole Bible.
 
 ## 4. Rules in the code
 
-- `sw.js` `TEXT_HOSTS` = `bible-api.com`, `bible.helloao.org` (public domain and openly licensed only). `NO_KEEP_HOSTS`
-  (`bolls.life`, `labs.bible.org`, `api.esv.org`) are purged from `bibley-chapters-v1` on activate.
-- Whole-Bible search download (`noBulkDownload`) is refused for `esv` and `net`.
-- `aiMaySeeText(version)` (index.html, also `BibleyCore.aiMaySeeText`, `window.BibleyLicense`) is false for the ESV:
+- `sw.js` `TEXT_HOSTS` = `bible-api.com`, `bolls.life`, `bible.helloao.org` (10.10.10: bolls.life back). `NO_KEEP_HOSTS`
+  (`labs.bible.org`, `api.esv.org`) are purged from `bibley-chapters-v1` on activate.
+- Whole-Bible search download (`noBulkDownload`) is refused for `net`, `esv` and the bolls.life translations.
+- `aiMaySeeText(version)` (index.html, also `BibleyCore.aiMaySeeText`, `window.BibleyLicense`) is false for the ESV (kept, though the ESV is no longer offered):
   Study chat (Pro, Cloud, on-device), Scroll Ask, passage study and quiz (they use the WEB instead), Bibley Voice and
   dramatized reading.
 - Verses a reader saves on purpose (highlights, notes, memory verses) keep the words they chose. For the ESV this stays
