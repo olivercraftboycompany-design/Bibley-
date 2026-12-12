@@ -67,6 +67,7 @@
   function note(r) { const n = r.model && r.model !== "Bibley Cloud" ? r.model : "Bibley Cloud"; return r.unlimited ? n + " \u00b7 unlimited" : n + " \u00b7 " + r.remaining + " of " + r.limit + " left today"; }
   function capNote(e) {
     const t = resetText(e && e.data && e.data.reset_at || (pause() || {}).until);
+    if (e && e.code === "ip_cap") return "A lot of Bibley Cloud questions came from your network today, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";   // 10.10.5
     if (e && e.code === "budget") return "Bibley Cloud has used today's free budget, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
     return "You've used today's " + ((e && e.data && e.data.limit) || 100) + " Bibley Cloud replies, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
   }

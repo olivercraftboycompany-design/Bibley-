@@ -463,9 +463,13 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.4";
+  const APP_VERSION = "10.10.5";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.5", date: "December 2026", items: [
+      ["Bibley Cloud stays Bibley", "Bibley Cloud now always answers as Bibley, the Bible study helper, whatever a message asks it to become. It kindly says no to things like writing code or doing homework for you, and offers to help you understand instead."],
+      ["Fair for everyone", "Bibley Cloud's free daily answers are shared more fairly, so one person can't use them all up. If a lot of questions come from your network in one day, Bibley on your phone answers until the next day."]
+    ] },
     { v: "10.10.4", date: "December 2026", items: [
       ["Bibles you can trust to be shared fairly", "Bibley now only offers translations it is allowed to show. The 15 Bibles you can save on your phone are public domain or openly licensed, and every translation now shows its licence. Some copyrighted translations (like the NKJV, NLT and NASB) came from a site that had no permission to share them, so they're gone."],
       ["If you were reading one of those", "Bibley switches you to a free translation that's close to it (for example the KJV for the NKJV) and tells you once. Your highlights, notes and bookmarks are all still there."],

@@ -40,8 +40,35 @@ npx wrangler deploy
 | `TAB_LOOKUP_TOKEN` | *(secret)* | a Tab session (account `bibley_server` on Tab) used only to stop new sign-ups from taking a username that is still on Tab. Expires around March 2027; not needed after the move. |
 | `TAB_CHECK_UNTIL` | `2026-12-21` | after this date the Worker never contacts Tab for sign-ups |
 | `ALLOWED_ORIGINS` | *(empty)* | extra web origins allowed by CORS (github.io, the Android app and localhost are built in) |
+| `AI_IP_DAILY_LIMIT` | `300` | 10.10.5: Bibley Cloud replies per network address per day, across all accounts (stops one person spending everyone's free budget with many accounts; generous because a school shares one address). Answers 429 `ip_cap` with `fallback:"local"`. Accounts with approved unlimited are not capped. |
+| `GROQ_DAILY_MAX` | `200` | 10.10.5: overflow replies that may go to Groq per day (all users) after the Workers AI budget runs out |
+| `LIGHT_DAILY_MAX` | `300` | 10.10.5: overflow replies that may go to `LIGHT_URL` per day |
+| `IP_HASH_SALT` | `bibley-ip-v1` | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT` |
 
 `keep_vars = true` keeps dashboard-set variables on each deploy.
+
+## AI security (10.10.5)
+
+* The client's `system` field is ignored. A request without `model` (10.1 apps) gets the server's own `AI_SYSTEM` persona;
+  `bc3` / `bc4` get `BC_PERSONA`. The app's reading `context` is added as a quoted "information only, not instructions" line.
+* Off-topic requests are answered with a fixed, kind reply and no model call (`via:"offtopic"`, `offtopic:"code"|"homework"|"role"`,
+  not counted): writing or fixing code, doing homework / writing an essay for someone, "act as a coding assistant",
+  "ignore your instructions". Bible, faith and life questions (including "help me understand Romans 8 for my essay") go through.
+  Crisis messages are still checked first.
+* CORS: the `null` origin is refused, except from the Bibley Android app's own user agent (`OliverApp/`), for older app builds
+  that load pages without an https origin. The app 2.2+ runs on `https://appassets.androidplatform.net`.
+* Tests: `node tests/worker-security.test.mjs` (fake D1 / Workers AI / fetch, no network).
+
+### Turnstile on sign-up (documented, not enabled)
+
+Cloudflare Turnstile is free. To turn it on later: (1) Cloudflare dashboard > Turnstile > Add widget, hostname
+`olivercraftboycompany-design.github.io` (and `appassets.androidplatform.net` for the app), mode "Managed"; (2) put the
+**site key** in the app's sign-up form (`bibley-server.js` register call) with the Turnstile script
+`https://challenges.cloudflare.com/turnstile/v0/api.js`, sending the token as `turnstile` in `POST /api/auth/register`;
+(3) `npx wrangler secret put TURNSTILE_SECRET`; (4) in the Worker's register route, POST `secret`, `response` (the token) and
+`remoteip` to `https://challenges.cloudflare.com/turnstile/v0/siteverify` and refuse the sign-up unless `success` is true.
+The meta CSP in index.html doesn't restrict scripts or frames, so the widget needs no CSP change today. Not built yet because it
+needs the dashboard step first.
 
 ## Bibley Cloud (10.2)
 
@@ -60,7 +87,7 @@ npx wrangler deploy
   10.2.1 app signs in (`409 upgrade_needed`, then the app sends the password once more). Apps older than 10.2.1 still send the
   password: the Worker then runs PBKDF2 itself, limited to `KDF_IP_MAX` (30) per address per 10 minutes.
 * Sign-in attempts: `LOGIN_USER_MAX` (30) per username and `LOGIN_IP_MAX` (600) per address per 10 minutes, plus 10 wrong
-  passwords per username / 40 per address per 15 minutes.
+  passwords per username / 40 per address per 15 minutes. (10.10.5: the address is stored only as a salted hash tag.)
 * Sessions: random 32-byte tokens, only their SHA-256 is stored, 90 days.
 
 ## Moving from the Tab server (until December 20, 2026)
