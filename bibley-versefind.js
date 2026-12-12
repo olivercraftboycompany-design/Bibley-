@@ -134,6 +134,7 @@
     var Lx = L(); if (!Lx || !Lx.ensureKJV) throw err("no-bible");
     // 9.0: Bibley Search (meaning + keywords) when Smart verse search is on and the text isn't a reference. It runs before the
     // Bible is opened on this page (its worker has its own copy of the text); null = not available, carry on exactly as before.
+    { var SF0 = window.BibleySafety, sc0 = SF0 ? SF0.check(q) : null; if (sc0 && sc0.level === "crisis") return { results: [], source: "safety", keyword: [], safety: sc0.kind }; }   // 10.10.1
     var SS = window.BibleySmartSearch;
     if (SS && SS.isOn() && !directRef(q)) {
       var sm = null; try { sm = await SS.search(q, { k: MAX }); } catch (e) { sm = null; }
@@ -217,6 +218,9 @@
       });
       function run() {
         var my = ++runId;
+        // 10.10.1: crisis first (bibley-safety.js): help options, not verses
+        var SF = window.BibleySafety, sc = SF ? SF.check(state.q) : null;
+        if (sc && sc.level === "crisis") { state.res = []; state.kw = []; outEl.innerHTML = SF.html(sc.kind); return; }
         outEl.innerHTML = '<p class="bvf-status"><span class="bvf-spin" aria-hidden="true"></span>' + (L() && L().kjvReady && !L().kjvReady() ? "Opening the King James Bible\u2026" : smartOn() ? (window.BibleySmartSearch.isReady() ? "Searching with Bibley Search\u2026" : "Opening Bibley Search\u2026") : "Searching Scripture with AI\u2026") + '</p>' + skeleton();
         find(state.q).then(function (o) {
           if (my !== runId || !f.ui.isOpen(VIEW)) return;

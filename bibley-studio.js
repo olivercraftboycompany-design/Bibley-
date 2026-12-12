@@ -463,13 +463,17 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10";
+  const APP_VERSION = "10.10.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.10", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+    { v: "10.10.1", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
         intro: "Phase 2 is complete: Bibley is more dependable and puts Scripture first. Growth comes next, now that the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
                 ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 1]] }, items: [
+      ["Help comes first", "If you ever tell Bibley you might hurt yourself or someone else, that someone is hurting you, or that there\u2019s a medical emergency, Bibley stops and puts people first: it asks if you\u2019re safe right now and shows how to reach help straight away (call or text 988, call 911, or text HOME to 741741), and encourages you to tell a trusted adult. It works the same in every AI mode, on calls with Bibley, and even offline. A verse of comfort is there if you want it, after that."],
+      ["Still answers your questions", "Questions about the Bible\u2019s hard stories, like why Judas or Saul died, are answered as before. A question like \u201cis suicide a sin?\u201d gets a real answer, with a short note about where to find help first."]
+    ] },
+    { v: "10.10", date: "December 2026", items: [
       ["Hebrew and Greek in every verse", "Tap a verse, then Study. Right under the verse, In this verse shows the words it was first written in, in order: the English meaning, the Hebrew or Greek word, how to say it, its Strong\u2019s number and what it means right here. In John 3:16, \u201cloved\u201d is \u1f20\u03b3\u03ac\u03c0\u03b7\u03c3\u03b5\u03bd (\u0113gap\u0113sen), from agapa\u014d, to love."],
       ["Tap a word to go deeper", "Tap any word for its full dictionary entry: what it means, how the King James renders it and the other verses that use it. Back brings you right to your verse. It works in every translation, the Psalm titles are there with verse 1, and once you\u2019ve looked at a book it works offline too."],
       ["Thank you, STEPBible", "The Hebrew and Greek data comes from STEPBible.org (Tyndale House), shared under CC BY 4.0."]

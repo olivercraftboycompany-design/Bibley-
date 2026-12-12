@@ -234,7 +234,11 @@
     unit.appendChild(f);
     f.addEventListener("submit", async e => {
       e.preventDefault(); const inp = f.querySelector("input"); const q = inp.value.trim(); if (!q) return;
-      inp.value = ""; inp.disabled = true;
+      inp.value = "";
+      // 10.10.1: crisis first (bibley-safety.js): help options instead of an AI answer
+      { const SF = window.BibleySafety, sc = SF ? SF.check(q) : null;
+        if (sc && sc.level === "crisis") { const sb = document.createElement("div"); sb.className = "bst-sub"; sb.innerHTML = "<div class='bst-q'>" + esc(q) + "</div><div class='bst-body'>" + SF.html(sc.kind) + "</div>"; unit.insertBefore(sb, f); return; } }
+      inp.disabled = true;
       const sub = document.createElement("div"); sub.className = "bst-sub";
       sub.innerHTML = "<div class='bst-q'>" + esc(q) + "</div><div class='bst-body'>" + waitHtml(ps.label) + "</div>";
       unit.insertBefore(sub, f);

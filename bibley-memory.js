@@ -55,7 +55,8 @@
   // fold a finished conversation into the memory: one small AI call
   function update(id, msgs, kind) {
     var m = load(), since = m.seen[id] || 0;
-    var fresh = (msgs || []).filter(function (x) { return (x.ts || 0) > since && x.text; });
+    var SF = window.BibleySafety;   // 10.10.1: a crisis turn and its help card are never sent to the memory AI
+    var fresh = (msgs || []).filter(function (x) { return (x.ts || 0) > since && x.text && !(SF && SF.isSafetyTurn(x)); });
     if (!fresh.some(function (x) { return x.role === "user"; })) return Promise.resolve(false);
     var lastTs = fresh.reduce(function (n, x) { return Math.max(n, x.ts || 0); }, 0);
     var day = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });

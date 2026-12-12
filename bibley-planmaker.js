@@ -290,6 +290,7 @@
     const AI = window.BibleyAI;
     if (!AI || !AI.raw) throw Object.assign(new Error("no-ai"), { code: "no-ai" });
     if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
+    if (window.BibleySafety && window.BibleySafety.intercept(request)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
     const q = clip(request, 400), m = q.match(/(\d{1,3})\s*days?/i), want = m ? Math.min(120, +m[1]) : /\bmonth\b/i.test(q) ? 30 : /\bweek\b/i.test(q) ? 7 : 30;
     const text = await AI.raw(AI_SYSTEM, "Make a Bible reading plan: " + q, { maxTokens: Math.min(4000, 260 + want * 34), accept: t => /\bNONE\b/.test(t) || parseAI(t).days.length > 0 });
     const r = parseAI(text);
@@ -299,7 +300,7 @@
     try { console.info("[Bibley Plan maker] AI gave " + (r.days.length) + " valid day(s), dropped " + r.dropped + " bad reference(s)"); } catch (e) {}
     return { name: r.name, daylist, days: r.days, dropped: r.dropped, errors: r.errors, provider: AI.last && AI.last.provider };
   }
-  const aiErr = e => { const c = e && (e.code || e.message); return c === "offline" || navigator.onLine === false ? "You're offline, so the AI can't be reached. The rest of the plan maker works offline." : c === "no-ai" ? "The AI isn't available here." : c === "none" ? "The AI couldn't make a reading plan from that. Try a topic or part of the Bible." : c === "empty" ? "The AI's answer had no references Bibley could check. Try again or rephrase." : "Couldn't reach the AI right now. Try again in a moment."; };
+  const aiErr = e => { const c = e && (e.code || e.message); return c === "safety" ? "Bibley showed help options instead of building a plan. You matter: in the US, call or text 988 any time." : c === "offline" || navigator.onLine === false ? "You're offline, so the AI can't be reached. The rest of the plan maker works offline." : c === "no-ai" ? "The AI isn't available here." : c === "none" ? "The AI couldn't make a reading plan from that. Try a topic or part of the Bible." : c === "empty" ? "The AI's answer had no references Bibley could check. Try again or rephrase." : "Couldn't reach the AI right now. Try again in a moment."; };
 
   /* ================= builder sheet ================= */
   let cfg = null, editing = null;

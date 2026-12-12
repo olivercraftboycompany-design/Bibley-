@@ -62,6 +62,7 @@
   // v8.7.1: Bibley 3.0 only (window.BibleyAI is Bibley 3.0's language model now; no cloud). Lite mode gives a clear message.
   async function ask(system, user, opts) {
     opts = opts || {};
+    if (window.BibleySafety && window.BibleySafety.intercept(user)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
     var A = window.BibleyAI; if (!A || !A.raw) throw err("no-ai");
     if (opts.onStage) opts.onStage("local");
     var out = await A.raw(system, user, { maxTokens: Math.min(480, opts.maxTokens || 480), accept: opts.accept });

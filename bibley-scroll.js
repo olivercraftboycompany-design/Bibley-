@@ -327,13 +327,16 @@
     if (!chat || chat.key !== itemKey(it)) chat = { key: itemKey(it), msgs: [] };
     out.innerHTML = '<div class="bai-chat"></div><form class="bai-ask"><input type="text" maxlength="300" placeholder="Ask about this verse" aria-label="Your question"/><button type="submit" aria-label="Send">' + IC.send + "</button></form>";
     const list = out.querySelector(".bai-chat"), form = out.querySelector("form"), input = form.querySelector("input");
-    const draw = () => { list.innerHTML = chat.msgs.map(m => '<div class="bai-msg ' + m.role + '">' + (m.role === "user" ? esc(m.content) : fmtPlain(m.content || "")) + "</div>").join(""); };
+    const draw = () => { list.innerHTML = chat.msgs.map(m => '<div class="bai-msg ' + m.role + '">' + (m.safety && window.BibleySafety ? window.BibleySafety.html(m.safety) : m.role === "user" ? esc(m.content) : fmtPlain(m.content || "")) + "</div>").join(""); };
     draw();
     form.onsubmit = async e => {
       e.preventDefault(); const q = input.value.trim(); if (!q) return; input.value = "";
+      // 10.10.1: crisis first (bibley-safety.js): help options, no AI, and the turn is never sent to an AI later
+      const SF = window.BibleySafety, sc = SF ? SF.check(q) : null;
+      if (sc && sc.level === "crisis") { chat.msgs.push({ role: "user", content: q, crisis: true }, { role: "assistant", content: "", safety: sc.kind }); draw(); return; }
       chat.msgs.push({ role: "user", content: q }); const a = { role: "assistant", content: "" }; chat.msgs.push(a); draw();
       list.lastElementChild.innerHTML = SKEL;
-      const hist = chat.msgs.slice(0, -1).slice(-6);
+      const hist = chat.msgs.slice(0, -1).filter(m => !m.crisis && !m.safety).slice(-6).map(m => ({ role: m.role, content: m.content }));
       // v7.8: not only about the verse - word meanings, follow-ups and general questions get a real answer too
       const sys = SYS + " The user is reading " + verseLine(it) + " Answer their question in under 120 words, using the verse and the conversation so far as context." +
         " If they ask what a word means, start with the plain meaning of the word, then how it is used in this verse. Follow-up and general questions are welcome: answer them directly.";

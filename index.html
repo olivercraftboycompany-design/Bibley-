@@ -519,6 +519,7 @@ api.state="off";check();
 </div>
 
 <script src="bibley-dialog.js"></script>
+<script src="bibley-safety.js"></script>
 <script src="bibley-ai.js"></script>
 <script src="bibley-local-ai.js"></script>
 <script src="bibley-v3.js"></script>
@@ -2724,10 +2725,17 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       await switchConversation(convo.id);
     });
   }
-  // Deterministic safety note for a teen in crisis -- added by the app itself,
-  // so it never depends on the free AI model remembering to say it.
+  // 10.10.1: crisis response comes first, in every mode (bibley-safety.js, window.BibleySafety). A crisis disclosure never
+  // reaches an AI or the verse search: it gets fixed, reviewed text (are you safe, 988, 911, Crisis Text Line, a trusted adult)
+  // with Scripture only as an optional button. A question about the topic ("is suicide a sin?") is answered, with a help note first.
+  // CRISIS_RE / CRISIS_NOTE are only a fallback if bibley-safety.js didn't load.
   const CRISIS_RE = /\b(kill(ing)? myself|suicid|end (it all|my life)|want to die|wanna die|self[- ]?harm|cut(ting)? myself|hurt(ing)? myself|(want|wanna) to disappear|no reason to live|better off without me)/i;
-  const CRISIS_NOTE = "<div class=\"scripture-source\" style=\"border-left-color:#ff8a7a\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">If you're feeling this way, talk to a parent, pastor, or another trusted adult today. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline). If you're in danger right now, call 911. God sees you and is near the brokenhearted (Psalm 34:18).</div></div>";
+  const CRISIS_NOTE = "<div class=\"scripture-source\" style=\"border-left-color:#ff8a7a\" data-bsafe=\"selfharm\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">Are you safe right now? If you might hurt yourself or you're in danger, call 911. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline), or text HOME to 741741. Please tell a parent, pastor, school counselor or another trusted adult today.</div></div>";
+  function safetyCheck(q){ const SF=window.BibleySafety; if(SF) return SF.check(q); return CRISIS_RE.test(String(q||"")) ? { level:"crisis", kind:"selfharm" } : null; }
+  function safetyHtml(kind){ const SF=window.BibleySafety; return SF ? SF.html(kind||"selfharm") : CRISIS_NOTE; }
+  function topicNote(q){ const r=safetyCheck(q); return r && r.level==="topic" && window.BibleySafety ? window.BibleySafety.topicHtml() : ""; }
+  // the turns an AI may see: never a crisis disclosure or the help card that answered it
+  function aiHist(list){ const SF=window.BibleySafety; return (list||[]).filter(m=> SF ? !SF.isSafetyTurn(m) : !(m && /data-bsafe=/.test(String(m.text||"")))); }
   // --- AI answer formatting + verse-reference guard -----------------------
   // AI text is escaped (never injected as raw HTML), light markdown is turned
   // into clean formatting, and every Bible reference becomes a tappable chip.
@@ -2939,9 +2947,10 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     if(chatHistory.length <= CHAT_KEEP_RAW || compressInFlight || convoId!==activeConvoId) return;
     compressInFlight = true;
     try {
-      const toFold = chatHistory.slice(0, chatHistory.length - CHAT_KEEP_RAW);
+      const toFold = aiHist(chatHistory.slice(0, chatHistory.length - CHAT_KEEP_RAW));
       const cutoffTs = chatHistory[chatHistory.length - CHAT_KEEP_RAW].ts;
       const foldedText = toFold.map(m=> `${m.role==="user"?"User":"Assistant"}: ${stripHtml(m.text)}`).join("\n");
+      if(!foldedText.trim()){ compressInFlight=false; return; }   // 10.10.1: only crisis turns / help cards to fold: no AI call, nothing deleted
       const system = `You maintain a running memory summary of an ongoing Bible-study conversation between a user and an AI study assistant. You will be given the existing summary (may be empty) plus a block of older chat turns that need to be folded in. Write an updated summary in plain prose, 4-8 sentences: capture what books/verses/topics the user has been studying, questions they've asked, and anything personal they've shared that would help the assistant respond well in future (their interests, concerns, denominational lean if stated, recurring themes). Do not include a preamble or labels -- reply with the summary text only.`;
       const user = `Existing summary:\n${chatSummary || "(none yet)"}\n\nOlder turns to fold in:\n${foldedText}`;
       const updated = await generateWithAI(system, user, 350);
@@ -2972,7 +2981,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     }
     addMsg("user", q, null); aiChatInput.value="";
     // 9.5: a question about prophecy also gets an "Open Prophecy Finder" button under the answer (bibley-prophecy.js)
-    const pfOffer=()=>{ if(!window.BibleyProphecy || !window.BibleyProphecy.wants(q)) return; const d=addMsg("ai", '<button type="button" class="ai-action-btn bpf-chat">'+(window.BibleyProphecy.icon||"")+'Open Prophecy Finder</button>', null, false); const b=d.querySelector(".bpf-chat"); if(b) b.addEventListener("click", ()=> window.BibleyProphecy.open(q.replace(/^\s*(?:please\s+)?(?:find|show|list|search|tell me)\s+(?:me\s+)?(?:the\s+|all\s+(?:the\s+)?)?/i,"").slice(0,120))); };
+    const pfOffer=()=>{ if(!window.BibleyProphecy || !window.BibleyProphecy.wants(q)) return; { const sc=safetyCheck(q); if(sc && sc.level==="crisis") return; } const d=addMsg("ai", '<button type="button" class="ai-action-btn bpf-chat">'+(window.BibleyProphecy.icon||"")+'Open Prophecy Finder</button>', null, false); const b=d.querySelector(".bpf-chat"); if(b) b.addEventListener("click", ()=> window.BibleyProphecy.open(q.replace(/^\s*(?:please\s+)?(?:find|show|list|search|tell me)\s+(?:me\s+)?(?:the\s+|all\s+(?:the\s+)?)?/i,"").slice(0,120))); };
     Promise.resolve(runChatQuestion(q)).then(pfOffer, pfOffer);
   });
   // 5.4: one place that asks the AI for a chat answer, so a failed answer gets a Try again button
@@ -2988,7 +2997,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const o={ role: m.role==="user" ? "user" : "assistant", content: (d.textContent||"").replace(/[ \t]+/g," ").trim().slice(0,700) }; if(st) o.st=st; return o;
   }
   function chatContext(){
-    const ctx={ history: chatHistory.slice(-13, -1).map(chatTurn) };
+    const ctx={ history: aiHist(chatHistory.slice(0, -1)).slice(-12).map(chatTurn) };
     try {
       const p=panes.a, book=BOOKS[p.bookIdx], vs=cache[p.version+"/"+book[0]+"/"+p.chapter]||[];
       ctx.chapterRef=book[1]+" "+p.chapter; ctx.version=String(p.version||"").toUpperCase();
@@ -3027,6 +3036,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   }
   document.addEventListener("click", e=>{ const b=e.target && e.target.closest && e.target.closest(".bcl-capbtn"); if(b && window.BibleyCloudAI) window.BibleyCloudAI.openUnlimited(); });
   async function runChatQuestion(q){
+    // 10.10.1: crisis first - before the engine is chosen, before any verse search or AI (on-device 3.0 / 4.0, Pro, Cloud)
+    { const sc=safetyCheck(q); if(sc && sc.level==="crisis"){ addMsg("ai", safetyHtml(sc.kind), null); return "safety"; } }
     const sendBtn=document.getElementById("aiChatSend");
     aiChatInput.disabled=true; if(sendBtn) sendBtn.disabled=true;
     const thinkingDiv=addMsg("ai", `<span class="thinking-dots">Thinking<i></i><i></i><i></i></span>`, null, false);
@@ -3045,7 +3056,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         });
         clearTimeout(pendTm); pendTm=0;
         thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + (ans.engine && ans.engine!=="lookup" ? formatCitedAnswer(ans.text) : formatAiAnswer(ans.text)) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
+        if(ans && ans.engine==="safety"){ addMsg("ai", safetyHtml(ans.safety), null); return; }
+        addMsg("ai", topicNote(q) + (ans.engine && ans.engine!=="lookup" ? formatCitedAnswer(ans.text) : formatAiAnswer(ans.text)) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
@@ -3066,10 +3078,11 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const CA=window.BibleyCloudAI, CFG=LAI && LAI.getConfig ? LAI.getConfig() : {};
     if(CA && CA.available() && (!LAI || !LAI.cloudTier || LAI.cloudTier()==="bcloud")){
       try {
-        const r=await CA.ask(cloudSystem(), chatHistory.slice(-7, -1).map(chatTurn).map(m=> ({ role: m.role, content: m.content })).concat([{ role: "user", content: q }]), { model: CFG.bc || "bc4", context: cloudContext() });
+        const r=await CA.ask(cloudSystem(), aiHist(chatHistory.slice(0, -1)).slice(-6).map(chatTurn).map(m=> ({ role: m.role, content: m.content })).concat([{ role: "user", content: q }]), { model: CFG.bc || "bc4", context: cloudContext() });
+        if(r && r.safety){ clearInterval(tick); thinkingDiv.remove(); addMsg("ai", safetyHtml(r.safety), null); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false; return; }   // 10.10.1: the server's own crisis check
         let sources=[]; try { const p=panes.a, book=BOOKS[p.bookIdx]; sources=await findRelatedVerses(q, cache[p.version+"/"+book[0]+"/"+p.chapter]||[], book, p.chapter, p.version); } catch(e){}
         clearInterval(tick); thinkingDiv.remove();
-        addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatCitedAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
+        addMsg("ai", topicNote(q) + formatCitedAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
         memSoon(); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false;
         return;
       } catch(e){
@@ -3080,7 +3093,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try {
       const ans=await answerWithScripture(q);
       clearInterval(tick); thinkingDiv.remove();
-      addMsg("ai", (CRISIS_RE.test(q) ? CRISIS_NOTE : "") + formatCitedAnswer(ans.text), ans.sources);
+      addMsg("ai", topicNote(q) + formatCitedAnswer(ans.text), ans.sources);
       memSoon();
     } catch(err){
       clearInterval(tick); thinkingDiv.remove();
@@ -3118,7 +3131,7 @@ ${ANSWER_FORMAT_RULE}`;
     // turns verbatim, so the assistant has real continuity across a long
     // conversation instead of only ever seeing the last few messages.
     if(window.BibleyMemory) await window.BibleyMemory.ready(9000);
-    const recentHistory = chatHistory.slice(-11, -1).map(m=> `${m.role==="user"?"User":"Assistant"}: ${stripHtml(m.text).slice(0,700)}`).join("\n");
+    const recentHistory = aiHist(chatHistory.slice(0, -1)).slice(-10).map(m=> `${m.role==="user"?"User":"Assistant"}: ${stripHtml(m.text).slice(0,700)}`).join("\n");
     const memoryBlock = chatSummary ? `\nWhat you remember about this ongoing conversation with the user:\n${chatSummary}\n` : "";
     const userMem = window.BibleyMemory ? window.BibleyMemory.block() : "";
     // v6.4: keep the whole request under the AI proxy's size limit (the open chapter's text gives way first)

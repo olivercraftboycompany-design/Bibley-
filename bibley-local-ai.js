@@ -776,6 +776,9 @@
   // generate(question, { onToken(textSoFar), onProgress({percent,stage,text}), modelId, context }) -> { text, sources, refs, offTopic, engine, model, theology?, teachings? }
   // context = { ref, text, version, chapter, chapterRef, history: [{ role: "user"|"assistant", content }] }
   async function generate(question, opts) {
+    // 10.10.1: crisis first (bibley-safety.js) - Bibley 3.0 / 4.0 never answer a crisis disclosure and no verses are picked
+    var SF = window.BibleySafety, sc = SF ? SF.check(question) : null;
+    if (sc && sc.level === "crisis") return { text: SF.plain(sc.kind), sources: [], refs: [], offTopic: false, engine: "safety", safety: sc.kind, note: "Bibley \u00b7 help options" };
     opts = opts || {}; var prog = opts.onProgress || function () {}, mi = modelInfo(opts.modelId);
     if (mi.v3 && window.BibleyV3) return window.BibleyV3.generate(question, opts);   // v8.7: Bibley 3.0 routes first (bibley-v3.js)
     if (!KJV) prog({ percent: 0, stage: "bible", text: "Opening the King James Bible..." });

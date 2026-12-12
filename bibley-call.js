@@ -337,9 +337,12 @@
     if (junk(text, speechMs)) { if (live && live.parentNode) live.parentNode.removeChild(live); S.busy = false; listen(); return; }
     if (!live) live = cap("you", text, false);
     live.classList.remove("live"); live.querySelector(".bc-txt").textContent = text;
+    // 10.10.1: crisis first (bibley-safety.js): no AI, no verses - a fixed spoken reply and the help numbers on screen
+    var SF = window.BibleySafety, sc = SF ? SF.check(text) : null;
+    if (sc && sc.level === "crisis") { S.pending = null; safetyTurn(text, sc.kind, gen); return; }
     S.busy = true;
     setState("thinking", "Thinking...");
-    showMsg("");
+    if (!S.safetyShown) showMsg("");   // 10.10.1: the help card stays on screen for the rest of the call
     var pre = "";
     if (S.pending) { // a removal is waiting for a spoken yes
       var pend = S.pending; S.pending = null;
@@ -365,6 +368,18 @@
       return;
     }
     await finishTurn(text, parsed.acts, pre + tidy(parsed.rest), gen, false);
+  }
+  // 10.10.1: the crisis reply: spoken + captioned, help card in the message area; the AI never sees this turn (not in S.history)
+  function safetyTurn(userText, kind, gen) {
+    if (!S || gen !== S.gen) return;
+    var SF = window.BibleySafety, spoken = SF.speech(kind);
+    var ts = Date.now(); S.log.push({ role: "user", text: userText, ts: ts, safety: kind }, { role: "ai", text: SF.plain(kind), ts: ts + 1, safety: kind });
+    if (S.log.length > 200) S.log = S.log.slice(-200);
+    cap("bib", spoken);
+    var m = $("bcMsg"); if (m) { m.hidden = false; m.innerHTML = SF.html(kind); }
+    S.safetyShown = true;
+    S.busy = false;
+    speak(spoken);
   }
   // say a reply, keep it in the call history and the captions
   function reply_(userText, spokenText, gen, histText) {
@@ -1067,6 +1082,6 @@
       head.insertBefore(b, close);
     }
   }
-  window.BibleyCall = { open: open, hangUp: hangUp, minimize: minimize, expand: expand, _parse: function (r) { return parseActs(r); }, _ttsEvent: ttsEvent, get active() { return !!S; } };
+  window.BibleyCall = { open: open, hangUp: hangUp, minimize: minimize, expand: expand, _parse: function (r) { return parseActs(r); }, _ttsEvent: ttsEvent, _heard: function (t) { if (S) return afterHeard(String(t || ""), 2000, S.gen, null); }, get active() { return !!S; } };   // _heard: tests (tests/crisis-ui.py) hand one heard sentence to the call
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButtons); else addButtons();
 })();

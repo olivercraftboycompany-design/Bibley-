@@ -263,6 +263,7 @@
   async function find(query) {
     var q = String(query || "").replace(/\s+/g, " ").trim();
     if (!q) return { results: [], source: "none" };
+    if (window.BibleySafety && window.BibleySafety.intercept(q)) return { results: [], source: "safety", safety: true, error: "safety" };   // 10.10.1: crisis -> help sheet, no AI
     var key = q.toLowerCase(); if (memo[key]) return memo[key];
     var bible = await openBible();
     try { await loadLib(); } catch (e) {}
@@ -323,6 +324,7 @@
   function errText(e) {
     if (e === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "You're offline, so the AI can't be reached.";
     if (e === "no-ai") return "The AI engine isn't available here.";
+    if (e === "safety") return "Bibley showed help options instead of searching. You matter: in the US, call or text 988 any time.";   // 10.10.1
     return "Couldn't reach the AI right now.";
   }
   var EXAMPLES = ["Messiah born in Bethlehem", "Babylon", "End times", "Daniel 9", "Cyrus", "Temple destroyed"];

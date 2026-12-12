@@ -695,6 +695,7 @@
   }
   // v8.7.1: Bibley 3.0 only (window.BibleyAI runs on Bibley 3.0's language model; no cloud)
   async function gAsk(text) {
+    if (window.BibleySafety && window.BibleySafety.intercept(text)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
     const user = "Proofread this text:\n<text>\n" + text + "\n</text>";
     const A = window.BibleyAI; if (!A || !A.raw) throw new Error("The AI isn't available here");
     const raw = await A.raw(G_SYS, user, { maxTokens: Math.min(480, Math.ceil(text.length / 2.6) + 120) });
