@@ -1,12 +1,7 @@
-Copyright (c) 2026 [OLIVER: your name or "Oliver Craftboy"]. All rights reserved.
+Copyright (c) 2026 Oliver Craftboy. All rights reserved.
 
-TODO for Oliver (placeholder, not a decision): choose the licence for Bibley's own code and replace this notice.
-Nothing here was chosen for you. Common choices:
-  - Keep "All rights reserved" (others may read the public repo but not reuse the code).
-  - MIT or Apache-2.0 (anyone may reuse the code, with credit).
-  - GPL-3.0 / AGPL-3.0 (reuse allowed if changes are shared under the same licence).
-Whatever you pick covers ONLY Bibley's own code and assets. Third-party data and libraries keep their own
-licences (see THIRD-PARTY-NOTICES.md and docs/TRANSLATIONS.md).
+No permission is granted to copy, modify, distribute, or use this software or its source code, in whole or in part,
+without prior written permission from the copyright holder. The source is published for viewing only.
 
 This notice covers Bibley's own source code, text and design. It does not cover third-party material shipped with or
 loaded by Bibley, which keeps its own licence:
