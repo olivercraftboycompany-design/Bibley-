@@ -348,10 +348,13 @@ api.state="off";check();
   .msg.ai .ai-part + .ai-part { padding-top:10px; border-top:1px solid #c9a86726; }
   .msg.ai .ai-part-h { display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--gold-soft); margin-bottom:4px; font-weight:700; }
   .msg.ai .ai-part.ai-scr .ai-part-h { color:#8fd19e; }
+  html.theme-sepia .msg.ai .ai-part.ai-scr .ai-part-h, html.theme-light .msg.ai .ai-part.ai-scr .ai-part-h { color:#2f7a48; }   /* 10.8.6: the light green was unreadable on cream */
+  .msg.ai .ai-reply { margin:0 0 12px; }   /* 10.8.6: the conversational reply above the parts */
+  .msg.ai .ai-reply + .ai-part { padding-top:10px; border-top:1px solid #c9a86726; }
   .msg.ai .ai-part-h small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink-dim); margin-left:6px; }
   .msg.ai .ai-quote { font-style:italic; color:var(--ink); }
-  .msg.ai .ai-uncited { text-decoration:underline dotted #e0a84a99; text-underline-offset:3px; }
-  .msg.ai .ai-uncited-tag { display:inline-block; font-size:10.5px; color:#e0a84a; border:1px solid #e0a84a66; border-radius:6px; padding:0 4px; margin-left:4px; vertical-align:1px; font-style:normal; }
+  .msg.ai .ai-uncited { text-decoration:underline dotted var(--ink-faint); text-underline-offset:3px; }   /* 10.8.6: muted, not bright gold */
+  .msg.ai .ai-uncited-tag { display:inline-block; font-size:10.5px; color:var(--ink-dim); border:1px solid var(--ui-hair, #c9a86726); border-radius:6px; padding:0 4px; margin-left:4px; vertical-align:1px; font-style:normal; }
   .msg.ai .vref:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
   .msg.ai .vref-text { display:block; margin:6px 0 8px; padding:8px 10px; border:1px solid #c9a86744; background:#141d36; border-radius:10px; font-size:13px; color:var(--ink); }
   .msg.ai .vref-text.bad { border-left-color:#ff6b5a; color:#ffb4a8; }
@@ -2724,7 +2727,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   // a red \u26a0 when the book/chapter/verse doesn't exist -- so a made-up verse is
   // visible instead of silently trusted. Tapping a chip shows the actual
   // verse in the version you're reading.
-  const REF_RE = /\b((?:[123]|I{1,3}|First|Second|Third)\s?[A-Z][a-z]+|Song of (?:Solomon|Songs)|[A-Z][a-z]+)\.?\s(\d{1,3}):(\d{1,3})(?:\s?[-\u2013]\s?(\d{1,3}))?(?![\d:])/g;
+  const REF_RE = /\b((?:[123]|I{1,3}|First|Second|Third)\s?[A-Z][a-z]+|Song of (?:Solomon|Songs)|[A-Z][a-z]+)\.?\s(\d{1,3}):(\d{1,3})(?:\s?[-\u2010-\u2015]\s?(\d{1,3})|,\s?(\d{1,3})(?![\d:]))?(?![\d:])/g;   // 10.8.6: 7:21-23, 7:21–23, 7:21,23
   const NOT_BOOK_WORDS = /^(Chapter|Verse|Verses|Version|Page|Step|Part|Rule|Section|Room|Hour|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|At|By|In|On)$/;
   function formatAiAnswer(raw){
     let s = escapeHtml(String(raw||"").replace(/\u202f|\u00a0/g," ").replace(/(\d)\s?[\u2010-\u2015]\s?(\d)/g,"$1-$2").trim());
@@ -2733,7 +2736,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
          .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
          .replace(/^\s*[-*\u2022]\s+/gm, "\u2022 ")
          .replace(/^\s*\|.*\|\s*$/gm, m=> m.replace(/\|/g," ").replace(/-{3,}/g,"").trim());
-    s = s.replace(REF_RE, (m, book, ch, v1, v2)=>{
+    s = s.replace(REF_RE, (m, book, ch, v1, v2, v3)=>{ if(!v2 && v3 && +v3>+v1) v2 = v3;
       const word = book.replace(/\s+/g," ");
       const bi = findBookIndex(word);
       if(bi<0 && NOT_BOOK_WORDS.test(word)) return m;
@@ -2742,15 +2745,43 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     });
     return s.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
   }
-  // 10.8: an AI answer (not a look-up) in two labelled parts. "Scripture:" = what the Bible says, each point with its reference;
-  // "Interpretation:" = what it means, naming whose reading it is when the model says so. A model that doesn't label its answer
-  // (the small on-device ones often don't) is shown whole as Interpretation. In both, quoted words are styled as Scripture
-  // (and checked by bibley-study.js), and a sentence that makes a claim with no verse after it is marked "no verse cited".
-  const PART_RE = /^[ \t]*(?:\*\*|__)?[ \t]*(scripture(?: says)?|what (?:the bible|scripture) says|the bible says|interpretation|what it means|meaning)[ \t]*(?:\*\*|__)?[ \t]*[:\u2014\u2013-][ \t]*(?:\*\*|__)?[ \t]*/gim;
+  // 10.8 / 10.8.6: an AI answer (not a look-up) reads like a chat: a short, warm reply first (no label), then labelled parts in
+  // ANSWER_ORDER: "Scripture:" = what the Bible says, each point with its reference; "Interpretation:" = what it means, naming whose
+  // reading it is; "For your life:" = practical, warm advice tied to those verses. Labels are recognised however the model writes them
+  // (**Scripture**, ### Scripture, "Scripture:" or "Scripture" on its own line, "What Scripture says", even glued "ScriptureMatthew")
+  // and stripped from the text. Quoted words are styled as Scripture (and checked by bibley-study.js). "no verse cited" is shown only
+  // in the Scripture part, at most once per paragraph; never in the reply, Interpretation or For your life.
+  const ANSWER_ORDER = ["scr", "int", "life"];   // the order the parts are shown in, under the conversational reply
+  const LABEL_WORDS = [
+    ["scr", "what (?:the bible|scripture|god'?s word) says|scripture says|the bible says|scriptures?|bible verses?|key verses?|verses?"],
+    ["int", "what (?:it|this) means|interpretation|meaning|explanation"],
+    ["life", "for your life|what (?:it|this) means for you|for you|advice|application|apply (?:it|this)|living it out|practical (?:steps|advice)|in your life"]
+  ];
+  const LABEL_ALT = LABEL_WORDS.map(x=> x[1]).join("|");
+  // a line that IS a label (alone, bold, a heading, with or without a colon), or starts with "Label:" / "**Label**" / "Label —"
+  const LABEL_LINE_RE = new RegExp("^[ \\t]*(?:#{1,6}[ \\t]*)?(?:\\d+[.)][ \\t]*)?(\\*\\*|__|\\*)?[ \\t]*("+LABEL_ALT+")[ \\t]*(?:\\1)?[ \\t]*(?:(?:[:\\u2014\\u2013]|-(?=\\s))[ \\t]*(?:\\*\\*|__)?[ \\t]*|(?=$))", "i");
+  // the glued form a stripped heading leaves behind: "ScriptureMatthew 7:21", "InterpretationThis passage", "For your lifeTry ..."
+  const LABEL_GLUED_RE = /^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?(Scripture|SCRIPTURE|Interpretation|INTERPRETATION|For your life|For Your Life|FOR YOUR LIFE)(?:\*\*|__)?(?=[A-Z0-9\u201c"])/;
+  function labelKind(w){ w=String(w||"").toLowerCase(); for(const [k, alt] of LABEL_WORDS) if(new RegExp("^(?:"+alt+")$","i").test(w)) return k; return null; }
+  function splitAnswer(raw){
+    const lines = String(raw||"").replace(/\r/g,"").split("\n"), parts = [{ kind:null, lines:[] }];
+    for(const line of lines){
+      let m = LABEL_LINE_RE.exec(line), kind = null, rest = null;
+      if(m){
+        const restRaw = line.slice(m[0].length), hadSep = /[:\u2014\u2013]|-\s/.test(m[0].slice(m[0].toLowerCase().indexOf(m[2].toLowerCase())+m[2].length)) || !!m[1] || /^\s*#/.test(line);
+        // plain "Scripture says that God ..." with no colon, bold or heading is a sentence, not a label
+        if(hadSep || !restRaw.trim()) { kind = labelKind(m[2]); rest = restRaw; }
+      }
+      if(!kind){ const g = LABEL_GLUED_RE.exec(line); if(g){ kind = labelKind(g[1]); rest = line.slice(g[0].length); } }
+      if(kind){ parts.push({ kind, lines: rest && rest.trim() ? [rest.replace(/^\s*(?:\*\*|__)\s*/,"")] : [] }); continue; }
+      parts[parts.length-1].lines.push(line);
+    }
+    return parts.map(p=> ({ kind:p.kind, body:p.lines.join("\n").trim() })).filter(p=> p.body);
+  }
   const TRADITION_RE = /\b(protestant|catholic|orthodox|reformed|lutheran|anglican|methodist|wesleyan|baptist|pentecostal|evangelical|calvinis|arminian|augustine|aquinas|calvin|luther|wesley|chrysostom|jerome|origen|irenaeus|athanasius|church fathers?|matthew henry|jamieson|spurgeon|commentar|scholars?|many christians|some christians|christians (?:disagree|differ|read)|jewish (?:tradition|readers|interpret)|rabbi)/i;
   // Works on the raw text before formatAiAnswer (private-use marks survive its escaping and become spans afterwards), so a
-  // quote or a sentence never ends up half inside a tag.
-  function markCitations(raw, strict){
+  // quote or a sentence never ends up half inside a tag. mode "scr": at most one "no verse cited" per paragraph; other modes: none.
+  function markCitations(raw, mode){
     const out = [];
     String(raw||"").split("\n").forEach(line=>{
       const lead = (/^\s*(?:[-*\u2022]\s+|\d+[.)]\s+|#{1,6}\s*)?/.exec(line) || [""])[0]; let body = line.slice(lead.length);
@@ -2759,35 +2790,40 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         if(ch==='"') q=!q; else if(ch==="\u201c") q=true; else if(ch==="\u201d") q=false;
         if(!q && /[.!?]/.test(ch) && (i+1>=body.length || /\s/.test(body[i+1]))){ sens.push(cur); cur=""; } }
       if(cur) sens.push(cur);
+      // a paragraph that names a verse anywhere backs its quotes and sentences ("Matthew 7:21-23 says, ..." then the quote)
+      REF_RE.lastIndex = 0; const paraCites = REF_RE.test(body); REF_RE.lastIndex = 0;
+      let flagged = false;
       body = sens.map(sen=>{
         let t = sen.replace(/"([^"\n]{8,400})"|\u201c([^\u201d\n]{8,400})\u201d/g, (m,x,y)=> "\uE002"+(x!=null?x:y)+"\uE003");
+        if(mode!=="scr" || flagged || paraCites) return t;
         const plain = sen.trim(); REF_RE.lastIndex = 0;
         const cites = REF_RE.test(sen); REF_RE.lastIndex = 0;
-        if(cites || plain.length < (strict ? 30 : 40) || /\?\s*$/.test(plain) || !/[a-z]{3}/i.test(plain) || /^(?:hi|hello|thanks|thank you|sure|yes|no)\b/i.test(plain)) return t;
+        if(cites || plain.length < 30 || /\?\s*$/.test(plain) || !/[a-z]{3}/i.test(plain) || /^(?:hi|hello|thanks|thank you|sure|yes|no)\b/i.test(plain)) return t;
+        flagged = true;
         const sp = /^\s*/.exec(t)[0]; return sp + "\uE000" + t.slice(sp.length).replace(/\s+$/, "") + "\uE001" + (/\s+$/.exec(t) || [""])[0];
       }).join("");
       out.push(lead + body);
     });
     return out.join("\n");
   }
-  function citedHtml(raw, strict){
-    return formatAiAnswer(markCitations(raw, strict))
+  function citedHtml(raw, mode){
+    return formatAiAnswer(markCitations(raw, mode))
       .replace(/\uE002/g, '<span class="ai-quote">\u201c').replace(/\uE003/g, '\u201d</span>')
       .replace(/\uE000/g, '<span class="ai-uncited" title="No verse is given for this, so check it yourself">').replace(/\uE001/g, '</span><span class="ai-uncited-tag">no verse cited</span>');
   }
   function formatCitedAnswer(raw){
-    const t = String(raw||"").trim(); PART_RE.lastIndex = 0;
-    const parts = []; let m, last = 0, kind = null;
-    while((m = PART_RE.exec(t))){ if(kind!==null || m.index>0) parts.push({ kind, body: t.slice(last, m.index) }); kind = /interp|means|meaning/i.test(m[1]) ? "int" : "scr"; last = PART_RE.lastIndex; }
-    parts.push({ kind, body: t.slice(last) });
-    const has = k=> parts.some(p=> p.kind===k && p.body.trim());
+    const parts = splitAnswer(String(raw||"").trim());
+    const intro = parts.filter(p=> !p.kind).map(p=> p.body).join("\n\n");
+    const by = { scr:[], int:[], life:[] }; parts.forEach(p=>{ if(p.kind) by[p.kind].push(p.body); });
     const block = (k, body)=>{
-      if(k==="scr") return '<div class="ai-part ai-scr"><span class="ai-part-h">Scripture says</span>'+citedHtml(body.trim(), true)+'</div>';
+      if(k==="scr") return '<div class="ai-part ai-scr"><span class="ai-part-h">Scripture</span>'+citedHtml(body, "scr")+'</div>';
+      if(k==="life") return '<div class="ai-part ai-life"><span class="ai-part-h">For your life<small>Advice, not Scripture</small></span>'+citedHtml(body, "life")+'</div>';
       const who = TRADITION_RE.test(body) ? "" : '<small>Bibley\u2019s summary, not Scripture</small>';
-      return '<div class="ai-part ai-int"><span class="ai-part-h">Interpretation'+who+'</span>'+citedHtml(body.trim(), false)+'</div>';
+      return '<div class="ai-part ai-int"><span class="ai-part-h">Interpretation'+who+'</span>'+citedHtml(body, "int")+'</div>';
     };
-    if(!has("scr") && !has("int")) return block("int", t);
-    return parts.filter(p=> p.body.trim()).map(p=> p.kind ? block(p.kind, p.body) : formatAiAnswer(p.body.trim())).join("");
+    let html = intro ? '<div class="ai-reply">'+citedHtml(intro, "reply")+'</div>' : "";
+    ANSWER_ORDER.forEach(k=>{ if(by[k].length) html += block(k, by[k].join("\n\n")); });
+    return html;
   }
   const refCheckCache = {};
   // 10.8: checked against the King James text on this device first (Bibley 3.0's copy), so it works offline; then the BSB online
@@ -2971,7 +3007,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try { const p=panes.a, book=BOOKS[p.bookIdx]; ctx=" The reader has "+book[1]+" "+p.chapter+" ("+String(p.version||"").toUpperCase()+") open.";
       if(selectedVerse && selectedVerse.bookIdx===p.bookIdx && selectedVerse.chapter===p.chapter) ctx+=" Selected verse "+selectedVerse.bookName+" "+selectedVerse.chapter+":"+selectedVerse.verseNum+": "+String(selectedVerse.text||"").slice(0,220); } catch(e){}
     let d=""; try { d=localStorage.getItem("bibley_ai_depth_v1")||""; } catch(e){}
-    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs. Keep Scripture and interpretation apart: a line starting \"Scripture:\" with what the Bible says, each point followed by its reference, then a line starting \"Interpretation:\" with what it means, the verse each point rests on, and whose reading it is when Christians differ (never invent a writer or source)."+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
+    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs, no Markdown headings or bold. "+ANSWER_FORMAT_RULE+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
   }
   // 10.2: Bibley Cloud 3.0 / 4.0 get only the reading context (the server writes the Bibley persona, the same voice as on-device 3.0 / 4.0)
   function cloudContext(){
@@ -3053,17 +3089,18 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     if(d==="deep") return "\n\nSTYLE: Deep mode. Go deeper: 5-8 sentences with historical and literary context and 2-3 cross-references (book chapter:verse).";
     return "";
   }
+  // 10.8.6: one answer shape for every model the app writes a prompt for (the Worker has the same rule for Bibley Cloud 3.0 / 4.0):
+  // a short warm reply first, then "Scripture:", "Interpretation:", "For your life:" (shown in ANSWER_ORDER by formatCitedAnswer)
+  const ANSWER_FORMAT_RULE = "Start with a short, warm, natural reply that talks to the person as \"you\" (2 to 4 sentences, like a friend; you may end with one short question back to them). Then write three parts, each starting with its label on its own line, in this order:\nScripture: the verses that back it up, one point per line, each followed by its reference (Book chapter:verse). Paraphrase unless you know the exact King James words.\nInterpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example \"many Protestants\", \"Catholic teaching\", \"Augustine\") or \"one common reading\".\nFor your life: 2 to 4 short, concrete, kind steps or encouragements tied to those verses, spoken to \"you\", not preachy.\nNever invent a verse, a quote, a writer or a source. For a request to explain a passage, keep For your life to one or two lines.";
   // The Study Assistant has one voice (v4.2 removed the mode buttons): scripture-grounded,
   // clear and friendly, and it leaves out Hebrew/Greek words it is not sure of.
   function scholarSystemPrompt(){
     return aiDepthNote() ? (scholarBase()+aiDepthNote()) : scholarBase();
   }
   function scholarBase(){
-    return `You are an expert, warm, denominationally neutral Bible study assistant embedded in a Bible-reading app, with deep knowledge of biblical history, theology, literary context, cross-references, and the wider Christian theological tradition. Answer the user's question thoughtfully and specifically \u2014 3-6 plain-spoken sentences, more if the question genuinely needs it. Be clear and friendly. Reference specific verses, people, or places when it strengthens the answer; mention a Hebrew or Greek word only if you are certain of it (in English letters), otherwise leave original languages out. You may reference the chapter the user is currently reading and earlier turns in this conversation to answer follow-up questions naturally. Avoid vague, generic spiritual platitudes \u2014 be substantive and precise. Reply with the answer only, no preamble like "Great question," no markdown.
+    return `You are an expert, warm, denominationally neutral Bible study assistant embedded in a Bible-reading app, with deep knowledge of biblical history, theology, literary context, cross-references, and the wider Christian theological tradition. Answer the user's question thoughtfully and specifically, in plain-spoken sentences. Be clear and friendly. Reference specific verses, people, or places when it strengthens the answer; mention a Hebrew or Greek word only if you are certain of it (in English letters), otherwise leave original languages out. You may reference the chapter the user is currently reading and earlier turns in this conversation to answer follow-up questions naturally. Avoid vague, generic spiritual platitudes \u2014 be substantive and precise. Reply with the answer only, no preamble like "Great question," no markdown.
 
-Keep Scripture and interpretation apart, in two parts that start with these exact labels on their own lines:
-Scripture: what the Bible itself says that answers the question, one point per line, each followed by its reference (Book chapter:verse). Paraphrase unless the exact words were given to you.
-Interpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example "many Protestants", "Catholic teaching", "Augustine", "Matthew Henry's commentary"). Never invent a verse, a quote, a writer or a source; if you don't know who holds a view, say "one common reading".`;
+${ANSWER_FORMAT_RULE}`;
   }
   async function answerWithScripture(question){
     const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const currentVerses=cache[key]||[];

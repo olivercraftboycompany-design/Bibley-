@@ -50,8 +50,8 @@ const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it", GRANITE = "@cf/ibm-granit
 // The plan named @cf/meta/llama-3.2-1b-instruct for Cloud 3.0, but Cloudflare deprecated it on 2026-11-20 (error 5028), so
 // Cloud 3.0 runs on IBM Granite 4.0 H Micro (Apache 2.0; the cheapest small chat model left, ~1-2 neurons a reply).
 // alt: tried once if the model in use is deprecated or fails, so a retired model never takes Bibley Cloud down.
-const BC = { bc3: { name: "Bibley Cloud 3.0", model: "@cf/ibm-granite/granite-4.0-h-micro", alt: "@cf/meta/llama-3.2-3b-instruct", v: "BC3_MODEL", max: 230 },
-  bc4: { name: "Bibley Cloud 4.0", model: "@cf/meta/llama-3.2-3b-instruct", alt: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", v: "BC4_MODEL", max: 260 } };
+const BC = { bc3: { name: "Bibley Cloud 3.0", model: "@cf/ibm-granite/granite-4.0-h-micro", alt: "@cf/meta/llama-3.2-3b-instruct", v: "BC3_MODEL", max: 290 },
+  bc4: { name: "Bibley Cloud 4.0", model: "@cf/meta/llama-3.2-3b-instruct", alt: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", v: "BC4_MODEL", max: 320 } };
 const bcModel = (env, id) => String(env[BC[id].v] || "").trim() || BC[id].model;
 // neurons per token (Workers AI pricing page, Nov 2026)
 const RATES = { "@cf/google/gemma-4-26b-a4b-it": [9091 / 1e6, 27273 / 1e6], "@cf/qwen/qwen3-30b-a3b-fp8": [4625 / 1e6, 30475 / 1e6],
@@ -353,26 +353,26 @@ async function importWriting(env, me, w, trusted) {
 }
 
 /* ---------------- Cloud AI ---------------- */
-// 10.8: every answer keeps Scripture apart from interpretation (the app shows the two parts separately and checks every reference)
-const CITE_RULE = "Write two parts that start with these labels on their own lines. Scripture: what the Bible itself says that answers the question, each point followed by its reference (Book Chapter:Verse); " +
-  "use quote marks only for exact King James words. Interpretation: what it means, with the verse each point rests on, and whose reading it is when Christians differ " +
-  "(for example many Protestants, Catholic teaching, Augustine, Matthew Henry). Never invent a verse, quote, writer or source; if unsure who holds a view, say \"one common reading\".";
-const AI_SYSTEM = "You are Bibley, a warm, careful Bible study helper. Ground every answer in Scripture and cite references (Book chapter:verse). " +
-  "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings. " + CITE_RULE;
+// 10.8 / 10.8.6: a chat-style answer: a short warm reply first, then Scripture / Interpretation / For your life (the app shows each part
+// separately, checks every reference, and keeps Scripture apart from interpretation and advice)
+const CITE_RULE = "Start with a short, warm, natural reply to the person as \"you\" (2-4 sentences; you may end with one short question back). " +
+  "Then three parts, each label on its own line. Scripture: the verses behind it, each point with its reference (Book Chapter:Verse); quote marks only for exact King James words. " +
+  "Interpretation: what it means, the verse each point rests on, and whose reading it is when Christians differ (e.g. many Protestants, Catholic teaching) or \"one common reading\". " +
+  "For your life: 2-4 short, concrete, kind steps or encouragements tied to those verses, not preachy. Never invent a verse, quote, writer or source.";
+const AI_SYSTEM = "You are Bibley, a warm, careful Bible study helper. Ground every answer in Scripture. " +
+  "Be honest when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, no Markdown headings or bold. " + CITE_RULE;
 // 10.2: Bibley Cloud speaks with the same voice as the app's on-device Bibley 3.0 (short, friendly) and Bibley 4.0 (fuller)
 const BC_PERSONA = {
-  bc3: "You are Bibley, a warm friend who knows the Bible well, chatting in a Bible app. Talk naturally and kindly in plain words, two to four sentences unless asked for more. " +
-    "Use the conversation to understand follow-ups (he, she, it, that verse, why?). Only state facts you are sure of; never invent a verse, quote, name or family relationship, and say so if you are unsure. " +
-    "Give the reference (Book Chapter:Verse) for every point; quote it word for word only if you know it exactly (King James Version). Say so when Christians disagree. Plain text, no lists or headings. " + CITE_RULE,
-  bc4: "You are Bibley, a warm, knowledgeable, context-aware assistant inside a Bible app. You can define words, explain passages in context, answer follow-up questions and general questions clearly in plain language. " +
-    "Answer the question directly in plain sentences, with a reference (Book Chapter:Verse) for every point and, only if you know them exactly, the King James words in quote marks. " +
-    "Use the earlier conversation to understand follow-ups. Never invent a verse, quote, Hebrew or Greek word, name or history; say so if you are unsure, and say so when Christians disagree. Plain text, no Markdown headings. " + CITE_RULE
+  bc3: "You are Bibley, a warm friend who knows the Bible well, chatting in a Bible app. Talk naturally and kindly in plain words. " +
+    "Use the conversation to understand follow-ups (he, she, it, that verse, why?). Only state facts you are sure of; never invent a name or family relationship, and say so if unsure. Plain text, no Markdown, headings or bold. " + CITE_RULE,
+  bc4: "You are Bibley, a warm, knowledgeable, context-aware assistant inside a Bible app. You can define words, explain passages in context and answer follow-up and general questions clearly. " +
+    "Use the earlier conversation to understand follow-ups. Never invent a Hebrew or Greek word, name or history; say so if unsure, and when Christians disagree. Plain text, no Markdown, headings or bold. " + CITE_RULE
 };
 function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
 // ~500 tokens in: a short system prompt, the newest question, and as much recent history as still fits (newest first)
 function leanMessages(sys, msgs, model, persona) {
-  const BUDGET = 2400;                                       // characters (~4 per token); 10.8: +400 for the Scripture / Interpretation rule, so history keeps its room
-  const system = persona ? persona + (sys ? " " + clip(sys, 420) : "") + " Answer in at most 160 words." : clip(sys || AI_SYSTEM, 1000) + " Answer in at most 160 words.";
+  const BUDGET = 2400;                                       // characters (~4 per token); 10.8: +400 for the Scripture / Interpretation rule, so history keeps its room (10.8.6: same budget; personas shortened to make room for the reply + For your life rule)
+  const system = persona ? persona + (sys ? " " + clip(sys, 420) : "") + " Answer in at most 200 words." : clip(sys || AI_SYSTEM, 1100) + " Answer in at most 200 words.";
   const list = (Array.isArray(msgs) ? msgs : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content);
   const last = list.pop(); if (!last || last.role !== "user") fail(400, "Ask a question");
   const q = clip(last.content, 700);
@@ -443,11 +443,11 @@ async function aiChat(env, me, b) {
   const bc = b.model == null || b.model === "" ? null : BC[b.model] ? String(b.model) : fail(400, "Unknown model");
   let MODEL = bc ? bcModel(env, bc) : (env.AI_MODEL || DEFAULT_MODEL);
   const msgs = bc ? leanMessages(b.context, b.messages, MODEL, BC_PERSONA[bc]) : leanMessages(b.system, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
-  const maxTok = bc ? BC[bc].max : 220;
+  const maxTok = bc ? BC[bc].max : 300;
   if (!q.budget_left) return (await overflowReply(env, me, q, msgs, maxTok, bc)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   let r;
   try {
-    const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 220, temperature: bc ? 0.4 : 0.5 };
+    const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 300, temperature: bc ? 0.4 : 0.5 };
     if (!bc) opts.chat_template_kwargs = { enable_thinking: false };   // Gemma / Qwen: answer straight away, no hidden reasoning tokens
     try { r = await env.AI.run(MODEL, opts); }
     catch (e1) { if (!bc || outOfNeurons(e1) || BC[bc].alt === MODEL) throw e1; console.warn("Bibley Cloud: " + MODEL + " failed, trying " + BC[bc].alt, e1 && e1.message); MODEL = BC[bc].alt; r = await env.AI.run(MODEL, opts); }
