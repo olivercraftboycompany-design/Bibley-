@@ -18,6 +18,16 @@ dra      Douay-Rheims 1899                public domain                         
 webster  Webster Bible 1833               public domain                           ebible engwebster
 rv       Revised Version 1885             public domain                           ebible eng-rv
 
-CC BY-SA texts are shared under the same license; the text is unchanged except whitespace.
+CC BY-SA texts are shared under the same license; the words are unchanged. Bibley changed only spacing and layout
+(these changes are Bibley's, not the licensors'), see below.
+
+Phase 3 (Scripture integrity), rebuilt with tools/bible-integrity-build.py from the Free Use Bible API complete JSON
+and the eBible.org USFM of the same texts: asv bsb darby fbv kjv msb rv t4t ulb web (dra gnv lsv webster ylt unchanged).
+  - verse text: pilcrow signs removed; a space restored where two source items were glued ("him,Verily");
+    speaker lines, acrostic letters, Psalm titles and heading lines that were glued into a verse moved out of it.
+  - new "x" block: x.t Psalm titles, x.h headings (with a character offset into the verse), x.c combined verses,
+    x.o verses not in the translation's main text (with its own footnote), x.p pilcrow positions; "dv":2.
+  - verse arrays keep the same length, so every verse key and ID is unchanged.
 Copyrighted translations (NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP, ...) are NOT included as files.
+The copyrighted translations in the version picker (NKJV, NLT, NASB, CSB, MSG, AMP, ...) are read live from bolls.life (source), one chapter at a time (10.10.10).
 The four CC BY-SA 4.0 files above are shared under CC BY-SA 4.0. Full licence table: docs/TRANSLATIONS.md (10.10.4).
