@@ -47,7 +47,8 @@
     opts = opts || {};
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Friends");
     let r;
-    try { r = await fetch(API + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Your sign-in has ended. Sign in again to use Friends."); }   // 10.10.6
+    try { r = await fetch(API + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cred }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
     catch { throw mkErr("offline", 0, "You're offline. Friends needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;

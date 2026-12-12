@@ -44,7 +44,9 @@
    a daily AI cap per network address (AI_IP_DAILY_LIMIT, 300) on top of the per-account cap; overflow providers have their own
    daily caps (GROQ_DAILY_MAX 200, LIGHT_DAILY_MAX 300); addresses are kept only as a salted SHA-256 tag (IP_HASH_SALT) in
    rate_limits / auth_failures, never raw; CORS no longer allows the "null" origin (only the Android app's own user agent
-   "OliverApp/" may send it). Turnstile on sign-up is documented in cloudflare/README.md, not enabled. */
+   "OliverApp/" may send it). Turnstile on sign-up is documented in cloudflare/README.md, not enabled.
+   10.10.6: POST /api/auth/scoped {aud:"social"} -> a 15-minute HMAC token (SOCIAL_TOKEN_SECRET) that only says who the person is,
+   for the Supabase Friends / share-link function, so the session token needn't be sent there (app switch: bibley-server.js). */
 
 const TAB = "https://bibley.sites.tab.bot";
 const SESSION_MS = 90 * 864e5;
@@ -114,6 +116,7 @@ const KDF_ROUNDS = 100000;               // must match bibley-server.js (the app
 const CKEY_RE = /^[A-Za-z0-9+/]{43}=$/;  // 32 bytes, base64
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64url = (buf) => b64(buf).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");   // 10.10.6 scoped tokens
 async function hashPassword(pw, saltHex) {   // legacy (pw_v 1): only to check old rows
   const salt = saltHex ? unhex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
@@ -827,6 +830,19 @@ async function route(req, env, ctx) {
   // everything below needs a session
   const me = await auth(req, env, ctx);
   if (p === "/api/auth/logout" && M === "POST") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(me.token_hash).run(); return { ok: true }; }
+  // 10.10.6: a short-lived token for one other Bibley service (aud "social" = the Supabase Friends / share-link function), so the
+  // account's session token never has to leave Bibley's own server. HMAC-SHA256 with SOCIAL_TOKEN_SECRET (shared with that
+  // service), 15 minutes, says only who you are: {sub, u, dn, aud, iat, exp}. Verification code: docs/PRIVACY-DATA-FLOWS.md.
+  if (p === "/api/auth/scoped" && M === "POST") {
+    const aud = String((await body(req)).aud || "");
+    if (aud !== "social") fail(400, "Unknown audience");
+    if (!env.SOCIAL_TOKEN_SECRET) fail(501, "Scoped tokens aren't set up on this server", { code: "not_configured" });
+    const t = now(), exp = t + 15 * 60e3;
+    const pl = b64url(enc.encode(JSON.stringify({ sub: me.id, u: me.username, dn: me.display_name, aud, iat: t, exp })));
+    const key = await crypto.subtle.importKey("raw", enc.encode(String(env.SOCIAL_TOKEN_SECRET)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = b64url(await crypto.subtle.sign("HMAC", key, enc.encode(pl)));
+    return { ok: true, token: pl + "." + sig, aud, exp };
+  }
   if (p === "/api/auth/me" && M === "GET") {
     const last = await env.DB.prepare("SELECT MAX(updated_at) AS t FROM user_sync_state WHERE user_id=?").bind(me.id).first();
     return { ok: true, user: publicUser(me), synced_keys: await syncedKeys(env, me.id), last_sync_at: last.t || null, is_admin: isAdmin(env, me), server: "cloudflare" };

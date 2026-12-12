@@ -46,5 +46,20 @@
     try { return await send(f); }
     catch (e) { if (!e || e.code !== "upgrade_needed") throw e; f[pwF] = password; return send(f); }
   }
-  window.BibleyServer = { NEW, TAB, TAB_BASE, DEADLINE, base, onNew, daysLeft, deadlineText, key, withKey, KDF_ROUNDS };
+  // 10.10.6: the credential sent to the Supabase Friends / share-link function. SCOPED_SOCIAL = true sends a 15-minute token that
+  // only says who you are (POST /api/auth/scoped on Bibley's server) instead of the account's session token. It stays false
+  // until the Supabase function checks those tokens (docs/PRIVACY-DATA-FLOWS.md); until then the session token is sent, as before.
+  const SCOPED_SOCIAL = false;
+  let scoped = null;
+  async function socialAuth(a) {
+    if (!a || !a.token) return null;
+    if (!SCOPED_SOCIAL || !onNew(a)) return a.token;
+    if (scoped && scoped.u === a.user.id && scoped.exp - 60e3 > Date.now()) return "bsc." + scoped.token;
+    const r = await fetch(NEW + "/api/auth/scoped", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: JSON.stringify({ aud: "social" }), cache: "no-store" });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.token) throw Object.assign(new Error((j && j.error) || "Couldn't sign in to Friends"), { status: r.status });
+    scoped = { u: a.user.id, token: j.token, exp: j.exp };
+    return "bsc." + j.token;
+  }
+  window.BibleyServer = { NEW, TAB, TAB_BASE, DEADLINE, base, onNew, daysLeft, deadlineText, key, withKey, KDF_ROUNDS, socialAuth, SCOPED_SOCIAL };
 })();

@@ -1,5 +1,10 @@
 /* bibley-memory.js - Bibley 6.4 (2026-10-29): Bibley remembers your chats.
-   Everything stays on this phone:
+   10.10.6: the memory list and chats are STORED only on this phone, but they are not private to it: updating the memory sends
+   the new chat to the AI that is picked (Bibley API proxy -> Groq / Gemini, Bibley Cloud, or Bibley on this device), and the
+   list goes with each question to Bibley API / Bibley Cloud. Never to the public keyless services (private:true; bibley-ai.js).
+   Memory is a choice: "bibley_memory_prefs_v1" {on}. With no choice saved it is OFF when signed out and ON when signed in.
+   Turned off: nothing is added and nothing is sent (block() is empty); the saved lines stay until cleared.
+   Storage:
    - Chats: typed Study Assistant chats and call transcripts live in IndexedDB (bible_reader_db,
      the same "conversations"/"messages" stores the Chatbot already used; calls have kind:"call").
      History is capped at 200 chats (oldest removed first).
@@ -13,6 +18,11 @@
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var K = "bibley_memory_v1", MAX_LINES = 15, MAX_LINE = 140, CAP = 200;
   var inflight = null;
+  var KP = "bibley_memory_prefs_v1";
+  function signedIn() { try { var a = JSON.parse(localStorage.getItem("bibley_account_v1") || "null"); return !!(a && a.token && a.user); } catch (e) { return false; } }
+  function choice() { try { var p = JSON.parse(localStorage.getItem(KP) || "null"); return p && typeof p.on === "boolean" ? p.on : null; } catch (e) { return null; } }
+  function enabled() { var c = choice(); return c === null ? signedIn() : c; }
+  function setEnabled(on) { try { localStorage.setItem(KP, JSON.stringify({ on: !!on, at: Date.now() })); } catch (e) {} fire(); }
   function load() { try { var v = JSON.parse(localStorage.getItem(K) || "null"); if (v && Array.isArray(v.lines)) { v.seen = v.seen || {}; return v; } } catch (e) {} return { lines: [], updated: 0, seen: {} }; }
   function save(m) { try { localStorage.setItem(K, JSON.stringify(m)); } catch (e) {} fire(); }
   function fire() { try { window.dispatchEvent(new CustomEvent("bibley-memory")); } catch (e) {} }
@@ -31,6 +41,7 @@
   function set(t) { var m = load(); m.lines = clean(String(t || "").split(/\n+/)); m.updated = Date.now(); save(m); return m.lines; }
   function clear() { var m = load(); m.lines = []; m.updated = Date.now(); save(m); }
   function block() {
+    if (!enabled()) return "";   // 10.10.6: memory off -> nothing about the person goes to any AI
     var l = lines(); if (!l.length) return "";
     return "\n\nWHAT YOU REMEMBER ABOUT THIS PERSON from earlier chats on this phone (use it naturally when it helps, for example \"last time you asked about Psalm 23\" or using their name; never invent other memories, and never read this list out unless they ask what you remember):\n- " + l.join("\n- ");
   }
@@ -50,10 +61,11 @@
   // v8.7.1: Bibley 3.0 only (no cloud). Runs only when its language model is already loaded, so it never starts a download.
   async function ask(sys, user) {
     if (!window.BibleyAI || !window.BibleyAI.generate) throw new Error("noai");
-    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [], background: true }) || "");
+    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [], background: true, private: true }) || "");   // 10.10.6: never to public AI services
   }
   // fold a finished conversation into the memory: one small AI call
   function update(id, msgs, kind) {
+    if (!enabled()) return Promise.resolve(false);   // 10.10.6: memory off -> the chat isn't sent anywhere to update it
     var m = load(), since = m.seen[id] || 0;
     var SF = window.BibleySafety;   // 10.10.1: a crisis turn and its help card are never sent to the memory AI
     var fresh = (msgs || []).filter(function (x) { return (x.ts || 0) > since && x.text && !(SF && SF.isSafetyTurn(x)); });
@@ -118,5 +130,5 @@
     for (var i = 0; i < all.length; i++) await D.deleteConversation(all[i].id);
     if (window.BibleyCore.resetChats) await window.BibleyCore.resetChats();
   }
-  window.BibleyMemory = { lines: lines, text: text, set: set, clear: clear, block: block, noteChat: noteChat, noteCall: noteCall, ready: ready, forget: forget, forgetAll: forgetAll, cap: cap, MAX_LINES: MAX_LINES, CAP: CAP };
+  window.BibleyMemory = { enabled: enabled, setEnabled: setEnabled, choice: choice, lines: lines, text: text, set: set, clear: clear, block: block, noteChat: noteChat, noteCall: noteCall, ready: ready, forget: forget, forgetAll: forgetAll, cap: cap, MAX_LINES: MAX_LINES, CAP: CAP };
 })();

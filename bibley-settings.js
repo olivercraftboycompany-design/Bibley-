@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.10.5";
+  const APP_VER = "1.9", WEB_VER = "10.10.6";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -1172,27 +1172,52 @@
   } };
   PAGES.memory = { title: "What Bibley remembers", render(el) {
     const m = M(); const l = m ? m.lines() : [];
-    el.innerHTML = ''+
+    const memOn = !!(m && m.enabled && m.enabled());   // 10.10.6: memory is a choice (off by default when signed out)
+    el.innerHTML = group("", swRow("memOn", "Remember things about me", "When this is on, Bibley keeps a short list about you on this phone and sends it with your questions to Bibley API and Call Bibley. After a chat, the chat goes to Bibley API (or Bibley on this device) to update the list. Never to the public backup services.", memOn, "memon")) +
       (l.length ? group("", l.map((x, i) => '<div class="bs-row bs-static bs-mline"><span class="bs-t">' + esc(x) + '</span><button type="button" class="bs-hdel" data-rm="' + i + '" aria-label="Forget this">' + IC.close + "</button></div>").join(""))
         : group("", '<div class="bs-row bs-static"><span class="bs-t">Nothing yet<small>Chat or call with Bibley and it will remember things like your name and favourite verses.</small></span></div>')) +
       '<div class="bs-gl">Edit</div><textarea class="fx-input bs-memedit" rows="7" aria-label="What Bibley remembers, one per line" placeholder="One thing per line, like: Name is Sam">' + esc(l.join("\n")) + "</textarea>" +
       '<button type="button" class="fx-btn primary block" data-act="save">Save</button>' +
       '<button type="button" class="fx-btn danger block" data-act="clear"' + (l.length ? "" : " disabled") + ">" + IC.trash + "Clear memory</button>";
     el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const cur = m.lines(); cur.splice(Number(b.dataset.rm), 1); m.set(cur.join("\n")); rerender(); });
-    wire(el, { act: async a => {
+    wire(el, { sw: (k, on) => { if (k === "memOn" && m && m.setEnabled) { m.setEnabled(on); toast(on ? "Bibley will remember things about you" : "Memory is off. Nothing about you is sent with your questions"); rerender(); } }, act: async a => {
       if (!m) return;
       if (a === "save") { m.set(el.querySelector(".bs-memedit").value); rerender(); toast("Saved"); }
       if (a === "clear") { if (await bConfirm("Clear everything Bibley remembers about you? Your chat history stays.", { title: "Clear memory?", okLabel: "Clear", danger: true })) { m.clear(); rerender(); toast("Memory cleared"); } }
     } });
   } };
 
+  /* 10.10.6: the Privacy page says exactly what leaves this phone, where it goes and when (every outbound host in the code is
+     named here; tests/privacy.test.js checks that). Full map for developers: docs/PRIVACY-DATA-FLOWS.md */
   PAGES.privacy = { title: "Privacy", render(el) {
-    el.innerHTML = '<div class="bs-card bs-prose"><p><b>On this phone.</b> Your highlights, notes, notebook, plans and settings are saved on this device. No tracking. If you sign in, they also sync to your Bibley account.</p>' +
-      "<p><b>Study AI.</b> When you ask the Study AI something, your question and the verses around it are sent to the AI service to write the answer.</p>" +
-      "<p><b>Chats and memory.</b> Your chats, calls and what Bibley remembers about you are saved only on this phone. The last few turns and the short memory are sent with each question so Bibley can remember. You can delete them in Settings anytime.</p>" +
-      "<p><b>Bibles.</b> Translations load from the internet. The 15 whole-Bible files (11 public domain and 4 openly licensed: FBV, T4T, ULB and LSV, CC BY-SA 4.0) can be saved for offline (Settings > Reading > Offline Bibles, which shows what is really saved); other free translations keep the chapters you open. The copyrighted ESV and NET are read online only and never kept.</p>" +
-      "<p><b>Your ESV key</b> (if you added one) is kept on this phone and only sent to api.esv.org.</p></div>" +
-      group("", row({ ic: IC.data, t: "Data & backup", s: "Export everything as a file", go: "data" }));
+    const M_ = M(), memOn = !!(M_ && M_.enabled && M_.enabled());
+    const sec = (t, body) => '<p style="margin-top:16px"><b style="font-size:15px">' + t + "</b></p>" + body;
+    el.innerHTML = '<div class="bs-card bs-prose">' +
+      "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, journal, chats) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
+      sec("Reading the Bible",
+        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>api.esv.org</b> (the ESV, only with your own key, which is kept on this phone and sent only there). ESV audio plays from <b>audio.esv.org</b>. Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
+      sec("Asking the AI",
+        "<p><b>Bibley on this device (3.0 / 4.0):</b> your questions stay on this phone. Its files download once from <b>huggingface.co</b>, <b>cdn.jsdelivr.net</b> and GitHub, which only see your IP.</p>" +
+        "<p><b>Bibley API</b> (the usual pick when you're signed out): your question, the chapter you're reading, the last few messages of this chat, a short summary of older messages and, if memory is on, what Bibley remembers about you go to Bibley's server <b>bibley-ai-proxy.vercel.app</b> (Vercel), which asks <b>Groq</b> or <b>Google Gemini</b> to write the answer.</p>" +
+        "<p><b>Backups:</b> if that server is down, the free public AI services <b>Pollinations</b> (<b>gen.pollinations.ai</b>, <b>text.pollinations.ai</b>) and <b>LLM7</b> (<b>api.llm7.io</b>) may answer. They only ever get your current question and the Bible passage it's about: never your memory, your chat history or summaries.</p>" +
+        "<p><b>Bibley Cloud 3.0 / 4.0</b> (signed in): your question, the last few messages and the chapter and verse you have open go to Bibley's server <b>bibley-api.bibley.workers.dev</b> (Cloudflare Workers AI). When its free daily budget runs out, <b>Groq</b> (api.groq.com) or a small AI server Bibley runs on <b>Lightning AI</b> (reached through a Cloudflare tunnel) may answer instead.</p>" +
+        "<p><b>The ESV's words are never sent to any AI</b>, as Crossway asks. Messages about being in danger are never sent to any AI: Bibley shows help straight away.</p>") +
+      sec("What Bibley remembers about you",
+        "<p>Memory is <b>" + (memOn ? "on" : "off") + "</b>. When it's on, Bibley keeps a short list (like your name or favourite psalm) on this phone. After a chat or call, the conversation is sent to Bibley API (bibley-ai-proxy.vercel.app, then Groq or Gemini) to update the list, unless you use Bibley on this device, which does it on the phone. The list goes with your questions to Bibley API and Call Bibley (not to Bibley Cloud, and never to the public backups). It starts off when you're signed out. You can turn it off, edit it or clear it in Settings &gt; What Bibley remembers.</p>") +
+      sec("Call Bibley and read-aloud",
+        "<p>When you call Bibley, each thing you say is recorded as a short clip and sent to <b>bibley-ai-proxy.vercel.app</b> or its backup <b>bibley-ai.sites.tab.bot</b>, which turn it into text with Whisper on <b>Groq</b>. Bibley doesn't keep the recording. The answer works like Asking the AI above, and its natural voice is made from the answer's text by the same server. The words of the call are saved as a chat on this phone. Dramatized reading sends the chapter's text to <b>bibley-ai-proxy.vercel.app</b> (Google Gemini) to choose who speaks each line, and Studio voices are made there too. Bibley Voice reads on this phone.</p>") +
+      sec("Your account (when you sign in)",
+        "<p>Your username, a scrambled key made from your password on this phone (the server never stores your password), and what you choose to sync (highlights, notes, plans, settings, journal and prayer entries) are stored on Bibley's server <b>bibley-api.bibley.workers.dev</b> (Cloudflare). They're stored as you wrote them, not end-to-end encrypted. Your Writings live there too. Accounts that haven't moved yet use the old server <b>bibley.sites.tab.bot</b> until December 20, 2026.</p>") +
+      sec("Friends and share links",
+        "<p>Friends, reading groups, notes you choose to share, your reading (only if you turn sharing on) and share-link copies of your Writings are kept by <b>uofemjzghwmyaewsonbl.supabase.co</b> (Supabase). To know it's you, Bibley sends your account's sign-in token there. Only friends you accept see your activity.</p>") +
+      sec("Daily verse notifications",
+        "<p>If you turn them on, your phone's notification address goes to <b>bibley-push.sites.tab.bot</b> so it can send the daily verse.</p>") +
+      sec("Links you tap",
+        "<p>These open only when you tap them: <b>www.esv.org</b>, <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download).</p>") +
+      sec("Deleting things",
+        "<p>Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it.</p>") +
+      "</div>" +
+      group("", row({ ic: IC.data, t: "What Bibley remembers", s: memOn ? "On \u00b7 tap to turn off, edit or clear" : "Off \u00b7 tap to choose", go: "memory" }) + row({ ic: IC.data, t: "Data & backup", s: "Export everything as a file", go: "data" }));
     wire(el, {});
   } };
 

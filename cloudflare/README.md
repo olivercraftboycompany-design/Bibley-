@@ -43,6 +43,7 @@ npx wrangler deploy
 | `AI_IP_DAILY_LIMIT` | `300` | 10.10.5: Bibley Cloud replies per network address per day, across all accounts (stops one person spending everyone's free budget with many accounts; generous because a school shares one address). Answers 429 `ip_cap` with `fallback:"local"`. Accounts with approved unlimited are not capped. |
 | `GROQ_DAILY_MAX` | `200` | 10.10.5: overflow replies that may go to Groq per day (all users) after the Workers AI budget runs out |
 | `LIGHT_DAILY_MAX` | `300` | 10.10.5: overflow replies that may go to `LIGHT_URL` per day |
+| `SOCIAL_TOKEN_SECRET` | *(unset: /api/auth/scoped answers 501)* | 10.10.6: secret for the 15-minute scoped tokens the Supabase Friends / share-link function can accept instead of the session token (see docs/PRIVACY-DATA-FLOWS.md). Set the same value in Supabase. |
 | `IP_HASH_SALT` | `bibley-ip-v1` | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT` |
 
 `keep_vars = true` keeps dashboard-set variables on each deploy.

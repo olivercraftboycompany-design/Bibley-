@@ -28,6 +28,12 @@
    A bad answer is retried with a fresh seed, then the next provider is tried. If every
    provider fails, the error is thrown so the page shows "Try again" instead of saving garbage.
 
+   10.10.6 privacy: Pollinations (gen./text.pollinations.ai) and LLM7 (api.llm7.io) are public, keyless services Bibley has no
+   agreement with ("pub" below). They only ever get the current question: never personal memory, chat history or summaries.
+   opts.private = true skips them entirely (memory updates, chat summaries); opts.publicUser is the question-only text a caller
+   wants them to get; anything else is scrubbed of the memory / summary / history blocks (scrubPersonal) and, if anything
+   personal is still there, they are skipped. Streams send them only the system prompt (scrubbed) and the newest question.
+
    window.BibleyAI.last holds { provider, model, at, ms, attempts } of the last answer.
    Stored on the device: sessionStorage "bibley_ai_keypause", localStorage "bibley_ai_pause_v1",
    localStorage "bibley_ai_last_v1". No notifications. ASCII only in this file. */
@@ -37,6 +43,27 @@
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var LS_PAUSE = "bibley_ai_pause_v1", LS_LAST = "bibley_ai_last_v1", SS_KEYPAUSE = "bibley_ai_keypause";
   var lastKeylessAt = 0;
+
+  // 10.10.6: what a public keyless provider may get. Removes the blocks that carry personal data; returns null if any is left.
+  var PERSONAL_RE = /WHAT YOU REMEMBER ABOUT THIS PERSON|What you remember about this ongoing conversation|Recent conversation:|Our conversation so far:|Current memory:|What Bibley remembers/i;
+  function scrubPersonal(t) {
+    var s = String(t == null ? "" : t);
+    s = s.replace(/\n*WHAT YOU REMEMBER ABOUT THIS PERSON[\s\S]*?(?=\n\n|$)/g, "");
+    s = s.replace(/\n*What you remember about this ongoing conversation with the user:[\s\S]*?(?=\nRecent conversation:|\nQuestion:|\n\n|$)/g, "");
+    s = s.replace(/\n*Recent conversation:[\s\S]*?(?=\nQuestion:|$)/g, "");
+    s = s.replace(/\n*Our conversation so far:[\s\S]*?(?=\n\nFollow-up question:|$)/g, "");
+    return PERSONAL_RE.test(s) ? null : s;
+  }
+  function publicMsgs(msgs, opts) {
+    opts = opts || {};
+    if (opts.private) return null;
+    var sys = msgs[0] && msgs[0].role === "system" ? scrubPersonal(msgs[0].content) : "";
+    if (sys === null) return null;
+    var users = msgs.filter(function (m) { return m.role === "user"; }), last = users[users.length - 1];
+    var q = opts.publicUser != null ? String(opts.publicUser) : scrubPersonal(last ? last.content : "");
+    if (q === null || !q.trim()) return null;
+    return (sys ? [{ role: "system", content: sys }] : []).concat([{ role: "user", content: q }]);
+  }
 
   var ACCURACY_RULES = "\n\nACCURACY RULES (always follow):\n" +
     "- Do not invent Hebrew, Greek or Aramaic words. Mention an original-language word ONLY if you are certain of its exact meaning, and write it in English letters only (for example: agape). Never use Hebrew or Greek script. If you are not sure, leave original languages out entirely; that is completely fine.\n" +
@@ -93,7 +120,7 @@
       }
     },
     {
-      name: "PollinationsKey", timeout: 30000, attempts: 1,
+      name: "PollinationsKey", timeout: 30000, attempts: 1, pub: true,
       call: async function (msgs, maxTokens, seed) {
         var models = ["openai-mini", "openai"], denied = 0, last;
         for (var i = 0; i < models.length; i++) {
@@ -112,7 +139,7 @@
       }
     },
     {
-      name: "Pollinations", timeout: 45000, attempts: 2,
+      name: "Pollinations", timeout: 45000, attempts: 2, pub: true,
       call: async function (msgs, maxTokens, seed) {
         // Keyless tier: only "openai-fast"; it answers 402 to temperature/max_tokens/private.
         // It also allows only about one request every 20-30 s per visitor (measured 2026-10-14:
@@ -138,7 +165,7 @@
       }
     },
     {
-      name: "LLM7", timeout: 40000, attempts: 2,
+      name: "LLM7", timeout: 40000, attempts: 2, pub: true,
       call: async function (msgs, maxTokens, seed) {
         var models = ["gpt-oss:20b", "default"], last;
         for (var i = 0; i < models.length; i++) {
@@ -223,9 +250,11 @@
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
     var labels = opts.labels || labelsOf(system);
     var msgs = [{ role: "system", content: system + ACCURACY_RULES }, { role: "user", content: userMessage }];
+    var pubM = publicMsgs(msgs, opts);   // 10.10.6: what Pollinations / LLM7 may get (null = skip them)
     var started = now(), attempts = 0, lastErr = null, best = null, networkFails = 0, tried = 0;
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p];
+      if (prov.pub && !pubM) continue;
       if (pausedUntil(prov.name) > now()) { lastErr = lastErr || err("key-paused"); continue; }
       tried++;
       var provNet = false;
@@ -233,7 +262,7 @@
         attempts++;
         var seed = Math.floor(Math.random() * 1e9);
         try {
-          var r = await prov.call(msgs, maxTokens, seed);
+          var r = await prov.call(prov.pub ? pubM : msgs, maxTokens, seed);
           var clean = stripScripts(r.text);
           var problems = check(clean, labels, r.finish);
           if (!problems.length) {
@@ -289,8 +318,8 @@
   }
   var STREAMERS = [
     { name: "Groq", url: PROXY, body: function (msgs, max, mode) { return { messages: msgs, mode: mode || "chat", provider: cloudPref(), max_tokens: Math.min(1200, max + 300) }; } },
-    { name: "LLM7", url: "https://api.llm7.io/v1/chat/completions", body: function (msgs, max) { return { model: "gpt-oss:20b", messages: msgs, stream: true, temperature: 0.4, max_tokens: max }; } },
-    { name: "Pollinations", url: "https://text.pollinations.ai/openai", body: function (msgs) { return { model: "openai-fast", messages: msgs, stream: true, seed: Math.floor(Math.random() * 1e9) }; }, gap: true }
+    { name: "LLM7", pub: true, url: "https://api.llm7.io/v1/chat/completions", body: function (msgs, max) { return { model: "gpt-oss:20b", messages: msgs, stream: true, temperature: 0.4, max_tokens: max }; } },
+    { name: "Pollinations", pub: true, url: "https://text.pollinations.ai/openai", body: function (msgs) { return { model: "openai-fast", messages: msgs, stream: true, seed: Math.floor(Math.random() * 1e9) }; }, gap: true }
   ];
   function tidy(t) {
     return stripScripts(String(t || "").replace(/\bYahweh\b/g, "the Lord").replace(/\bYHWH\b/g, "the Lord").replace(/\*+/g, "").replace(/__/g, "").replace(/[\u202f\u00a0]/g, " ").replace(/[\u2010\u2011]/g, "-"));
@@ -323,13 +352,15 @@
     var max = opts.maxTokens || 900, started = now(), lastErr = null;
     for (var p = 0; p < STREAMERS.length; p++) {
       var S = STREAMERS[p];
+      var sMsgs = S.pub ? publicMsgs(msgs, opts) : msgs;   // 10.10.6: public services get only the newest question
+      if (!sMsgs) continue;
       if (pausedUntil(S.name) > now()) continue;
       if (S.gap && now() - lastKeylessAt < 20000) await sleep(20000 - (now() - lastKeylessAt));
       var ctl = new AbortController(), raw = "", first = 0;
       var kill = setTimeout(function () { ctl.abort(); }, S.name === "Groq" ? 20000 : 9000);
       if (opts.signal) opts.signal.addEventListener("abort", function () { ctl.abort(); });
       try {
-        var res = await fetch(S.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(S.body(msgs, max, opts.mode)), signal: ctl.signal, cache: "no-store" });
+        var res = await fetch(S.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(S.body(sMsgs, max, opts.mode)), signal: ctl.signal, cache: "no-store" });
         if (S.gap) lastKeylessAt = now();
         if (res.status === 429 || res.status === 402) {
           var ra = 60; try { var ej = await res.json(); ra = Number(ej && ej.error && ej.error.retry_after) || 60; } catch (e) {}
@@ -357,7 +388,8 @@
       }
     }
     var lastUser = Array.isArray(user) ? user.map(function (m) { return m.role + ": " + m.content; }).join("\n") : user;
-    var text = await generate(system, lastUser, Math.min(max, 600), { labels: [] });
+    var lastQ = Array.isArray(user) ? ((user.filter(function (m) { return m.role === "user"; }).pop() || {}).content || "") : user;
+    var text = await generate(system, lastUser, Math.min(max, 600), { labels: [], private: !!opts.private, publicUser: opts.publicUser != null ? opts.publicUser : lastQ });
     if (opts.onText) { try { opts.onText(tidy(text)); } catch (e) {} }
     return tidy(text);
   }
@@ -370,13 +402,15 @@
     opts = opts || {};
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
     var msgs = [{ role: "system", content: system }, { role: "user", content: user }], started = now(), lastErr = null, tried = 0, netFails = 0;
+    var pubM = publicMsgs(msgs, opts);   // 10.10.6
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p], net = false;
+      if (prov.pub && !pubM) continue;
       if (pausedUntil(prov.name) > now()) continue;
       tried++;
       for (var a = 0; a < prov.attempts; a++) {
         try {
-          var r = await prov.call(msgs, opts.maxTokens || 900, Math.floor(Math.random() * 1e9));
+          var r = await prov.call(prov.pub ? pubM : msgs, opts.maxTokens || 900, Math.floor(Math.random() * 1e9));
           var t = String(r && r.text || "");
           if (t.trim() && !isProviderNotice(t) && (!opts.accept || opts.accept(t))) {
             api.last = { provider: prov.name, model: r.model, at: new Date().toISOString(), ms: now() - started, raw: true };
@@ -396,6 +430,6 @@
     if (tried && netFails === tried) throw err("offline");
     throw lastErr || err("malformed-response");
   }
-  var api = { generate: generate, stream: stream, raw: raw, tidy: tidy, check: check, stripScripts: stripScripts, labelsOf: labelsOf, providers: PROVIDERS.map(function (p) { return p.name; }), engine: function () { return localOn() ? "local" : "cloud"; }, last: readJSON(localStorage, LS_LAST, null), version: 4 };
+  var api = { generate: generate, stream: stream, raw: raw, tidy: tidy, check: check, stripScripts: stripScripts, labelsOf: labelsOf, providers: PROVIDERS.map(function (p) { return p.name; }), publicMsgs: publicMsgs, scrubPersonal: scrubPersonal, engine: function () { return localOn() ? "local" : "cloud"; }, last: readJSON(localStorage, LS_LAST, null), version: 4 };
   window.BibleyAI = api;
 })();

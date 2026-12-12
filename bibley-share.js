@@ -43,7 +43,8 @@
   async function call(path, opts) {
     opts = opts || {}; const a = opts.anon ? null : acc();
     if (!opts.anon && !a) throw mkErr("signedout", 401, "Sign in to share writings");
-    const h = { "Content-Type": "application/json" }; if (a) h.Authorization = "Bearer " + a.token;
+    const h = { "Content-Type": "application/json" };
+    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } h.Authorization = "Bearer " + cred; }   // 10.10.6: see bibley-server.js socialAuth
     let r; try { r = await fetch(SHARE_API + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
     catch { throw mkErr("offline", 0, "You're offline. Sharing needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}

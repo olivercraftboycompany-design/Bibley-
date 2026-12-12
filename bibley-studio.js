@@ -463,9 +463,15 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.5";
+  const APP_VERSION = "10.10.6";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.6", date: "December 2026", items: [
+      ["A Privacy page that tells you everything", "Settings > Privacy now says, in plain words, exactly what leaves your phone, where it goes and when: for reading, each way of asking the AI, Call Bibley, your account, Friends and notifications."],
+      ["Memory is your choice", "What Bibley remembers about you now has an on/off switch. It starts off when you're not signed in. When it's off, nothing about you is sent with your questions."],
+      ["Backup AI services get less", "If Bibley's main AI is busy, the free public backup services now only get your current question, never what Bibley remembers about you or your earlier messages."],
+      ["For everyone", "Bibley's AI no longer assumes who you are or how old you are. It just stays kind and clear for everyone."]
+    ] },
     { v: "10.10.5", date: "December 2026", items: [
       ["Bibley Cloud stays Bibley", "Bibley Cloud now always answers as Bibley, the Bible study helper, whatever a message asks it to become. It kindly says no to things like writing code or doing homework for you, and offers to help you understand instead."],
       ["Fair for everyone", "Bibley Cloud's free daily answers are shared more fairly, so one person can't use them all up. If a lot of questions come from your network in one day, Bibley on your phone answers until the next day."]
