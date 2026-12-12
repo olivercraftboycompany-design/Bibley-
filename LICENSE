@@ -1,0 +1,17 @@
+Copyright (c) 2026 [OLIVER: your name or "Oliver Craftboy"]. All rights reserved.
+
+TODO for Oliver (placeholder, not a decision): choose the licence for Bibley's own code and replace this notice.
+Nothing here was chosen for you. Common choices:
+  - Keep "All rights reserved" (others may read the public repo but not reuse the code).
+  - MIT or Apache-2.0 (anyone may reuse the code, with credit).
+  - GPL-3.0 / AGPL-3.0 (reuse allowed if changes are shared under the same licence).
+Whatever you pick covers ONLY Bibley's own code and assets. Third-party data and libraries keep their own
+licences (see THIRD-PARTY-NOTICES.md and docs/TRANSLATIONS.md).
+
+This notice covers Bibley's own source code, text and design. It does not cover third-party material shipped with or
+loaded by Bibley, which keeps its own licence:
+
+- Bible texts: see docs/TRANSLATIONS.md. Files derived from CC BY-SA 4.0 texts (bibles/fbv.json.gz, bibles/t4t.json.gz,
+  bibles/ulb.json.gz, bibles/lsv.json.gz) and b3-people.json are shared under CC BY-SA 4.0. data/words/*.json is
+  shared under CC BY 4.0 (STEPBible data).
+- Everything else: see THIRD-PARTY-NOTICES.md.

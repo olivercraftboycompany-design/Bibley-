@@ -20,3 +20,4 @@ rv       Revised Version 1885             public domain                         
 
 CC BY-SA texts are shared under the same license; the text is unchanged except whitespace.
 Copyrighted translations (NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP, ...) are NOT included as files.
+The four CC BY-SA 4.0 files above are shared under CC BY-SA 4.0. Full licence table: docs/TRANSLATIONS.md (10.10.4).

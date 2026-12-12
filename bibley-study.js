@@ -287,16 +287,19 @@
     return { p, book, sv: verseOk ? sv : null, scope, label: scope === "verse" ? book[1] + " " + p.chapter + ":" + sv.verseNum : book[1] + " " + p.chapter,
       key: p.version + "/" + p.bookIdx + "/" + p.chapter + "/" + (scope === "verse" ? sv.verseNum : "all") };
   }
+  // 10.10.4: the ESV API terms forbid AI processing of ESV text, so with the ESV open the AI studies the World English Bible
+  const aiVer = v => (C.aiMaySeeText && !C.aiMaySeeText(v)) ? "web" : v;
   async function passageText(ps) {
-    const vs = await C.getChapter(ps.p.version, ps.p.bookIdx, ps.p.chapter);
+    const ver = aiVer(ps.p.version);
+    const vs = await C.getChapter(ver, ps.p.bookIdx, ps.p.chapter);
     const lines = vs.map(v => ps.book[1] + " " + ps.p.chapter + ":" + v.verse + " " + v.text);
     if (ps.scope === "verse") {
       const n = parseInt(ps.sv.verseNum, 10);
       const focus = vs.filter(v => v.verse === n).map(v => v.text).join(" ");
       const ctx = vs.filter(v => v.verse >= n - 3 && v.verse <= n + 3).map(v => ps.book[1] + " " + ps.p.chapter + ":" + v.verse + " " + v.text).join("\n");
-      return { vs, text: "FOCUS VERSE " + ps.label + ": " + focus + "\n\nSurrounding verses:\n" + ctx };
+      return { vs, ver, text: "FOCUS VERSE " + ps.label + ": " + focus + "\n\nSurrounding verses:\n" + ctx };
     }
-    return { vs, text: lines.join("\n").slice(0, 6500) };
+    return { vs, ver, text: lines.join("\n").slice(0, 6500) };
   }
   const ACTIONS = {
     explain: { title: "Explain", ask: l => "Explain " + l + " using the text below. Cover: what it says, what it means (in its context), and how it applies to a Christian today. Cite verses as Book chapter:verse. If you quote a verse, quote the text given here exactly." },
@@ -334,7 +337,7 @@
     try {
       const pt = await passageText(ps);
       const ask = A.ask(ps.label);
-      const raw = await C.ai.generate(C.ai.systemPrompt(), "Passage (" + C.versionName(ps.p.version) + "):\n" + pt.text + "\n\nTask: " + ask, d === "deep" ? 800 : 600);
+      const raw = await C.ai.generate(C.ai.systemPrompt(), "Passage (" + C.versionName(pt.ver || ps.p.version) + "):\n" + pt.text + "\n\nTask: " + ask, d === "deep" ? 800 : 600);
       const ans = C.ai.guard(raw).trim();
       thread.push({ q: ask, a: ans });
       const body = unit.querySelector(".bst-body"); body.innerHTML = C.ai.format(ans); C.ai.verify(body.closest(".bst-unit"));
@@ -362,7 +365,7 @@
       const ask = async () => {
         try {
           const hist = thread.slice(-6).map(t => "Q: " + t.q + "\nA: " + t.a).join("\n\n");
-          const raw = await C.ai.generate(C.ai.systemPrompt(), "Passage we are studying (" + C.versionName(ps.p.version) + "):\n" + pt.text + "\n\nOur conversation so far:\n" + hist + "\n\nFollow-up question: " + q + "\n(Answer about this passage; cite verses as Book chapter:verse.)", 550);
+          const raw = await C.ai.generate(C.ai.systemPrompt(), "Passage we are studying (" + C.versionName(pt.ver || ps.p.version) + "):\n" + pt.text + "\n\nOur conversation so far:\n" + hist + "\n\nFollow-up question: " + q + "\n(Answer about this passage; cite verses as Book chapter:verse.)", 550);
           const ans = C.ai.guard(raw).trim(); thread.push({ q, a: ans });
           sub.querySelector(".bst-body").innerHTML = C.ai.format(ans); C.ai.verify(unit);
         } catch (err) {
@@ -388,7 +391,7 @@
     unit.innerHTML = "<h3>Quiz: " + esc(ps.book[1] + " " + ps.p.chapter) + "</h3><div class='bst-body'>" + waitHtml(ps.book[1] + " " + ps.p.chapter) + "</div>";
     out.innerHTML = ""; out.appendChild(unit); state.out[ps.key + "|" + d] = unit;
     try {
-      const vs = await C.getChapter(ps.p.version, ps.p.bookIdx, ps.p.chapter);
+      const vs = await C.getChapter(aiVer(ps.p.version), ps.p.bookIdx, ps.p.chapter);   // 10.10.4: never ESV text to the AI
       const text = vs.map(v => v.verse + ". " + v.text).join("\n").slice(0, 6500);
       const level = d === "simple" ? "easy" : d === "deep" ? "challenging" : "medium";
       const sys = "You write Bible reading quizzes. Reply with JSON only, no other text.";

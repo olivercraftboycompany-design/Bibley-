@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.10.3";
+  const APP_VER = "1.9", WEB_VER = "10.10.4";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -590,7 +590,7 @@
     el.innerHTML = '<p class="bs-note" style="margin:4px 6px 10px">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
       (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
       group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
-      '<p class="bs-note" style="margin:8px 6px">Other translations (NKJV, ESV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The King James Version is also what Bibley 3.0 reads offline.</p>';
+      '<p class="bs-note" style="margin:8px 6px">Other public-domain and openly licensed translations (BBE, WEBBE, other languages) keep the chapters you open. The copyrighted ones Bibley offers (ESV with your own key, NET) read online only and are never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
     const paint = (rowEl, st) => {
       if (!rowEl || !el.isConnected) return;
       const id = rowEl.dataset.ob, stEl = rowEl.querySelector(".ob-st"), bt = rowEl.querySelector(".ob-btns");
@@ -1069,7 +1069,7 @@
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards and the welcome screen, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
-    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 public-domain Bibles (KJV, BSB, WEB and more) save whole with Save for offline; copyrighted translations keep only the chapters you open. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
+    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 whole-Bible files (11 public domain, like the KJV, BSB and WEB, and 4 openly licensed under CC BY-SA 4.0) save whole with Save for offline; the copyrighted ESV and NET are never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
     ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
@@ -1190,7 +1190,7 @@
     el.innerHTML = '<div class="bs-card bs-prose"><p><b>On this phone.</b> Your highlights, notes, notebook, plans and settings are saved on this device. No tracking. If you sign in, they also sync to your Bibley account.</p>' +
       "<p><b>Study AI.</b> When you ask the Study AI something, your question and the verses around it are sent to the AI service to write the answer.</p>" +
       "<p><b>Chats and memory.</b> Your chats, calls and what Bibley remembers about you are saved only on this phone. The last few turns and the short memory are sent with each question so Bibley can remember. You can delete them in Settings anytime.</p>" +
-      "<p><b>Bibles.</b> Translations load from the internet. The 15 public-domain Bibles can be saved whole for offline (Settings > Reading > Offline Bibles, which shows what is really saved); other translations keep only the chapters you open.</p>" +
+      "<p><b>Bibles.</b> Translations load from the internet. The 15 whole-Bible files (11 public domain and 4 openly licensed: FBV, T4T, ULB and LSV, CC BY-SA 4.0) can be saved for offline (Settings > Reading > Offline Bibles, which shows what is really saved); other free translations keep the chapters you open. The copyrighted ESV and NET are read online only and never kept.</p>" +
       "<p><b>Your ESV key</b> (if you added one) is kept on this phone and only sent to api.esv.org.</p></div>" +
       group("", row({ ic: IC.data, t: "Data & backup", s: "Export everything as a file", go: "data" }));
     wire(el, {});

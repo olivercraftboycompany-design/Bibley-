@@ -253,7 +253,9 @@
     const ks = Object.keys(c); if (ks.length > 150) ks.sort((a, b) => c[a].at - c[b].at).slice(0, ks.length - 150).forEach(k => delete c[k]);
     if (!save(K_CACHE, c)) { save(K_CACHE, {}); }
   }
-  const verseLine = it => it.ref + " (" + vname(it.version) + "): \"" + it.text + "\"";
+  // 10.10.4: the ESV API terms forbid AI processing of ESV text: with the ESV the AI gets the reference only
+  const aiSee = v => !(window.BibleyLicense && !window.BibleyLicense.aiMaySeeText(v));
+  const verseLine = it => aiSee(it.version) ? it.ref + " (" + vname(it.version) + "): \"" + it.text + "\"" : it.ref + " (the reader has the ESV open; its words are not shared with AI)";
   const inflight = {};
   function runMode(it, mode, onText) {
     const k = ckey(it, mode);
@@ -341,7 +343,7 @@
       const sys = SYS + " The user is reading " + verseLine(it) + " Answer their question in under 120 words, using the verse and the conversation so far as context." +
         " If they ask what a word means, start with the plain meaning of the word, then how it is used in this verse. Follow-up and general questions are welcome: answer them directly.";
       try {
-        const t = await window.BibleyAI.stream(sys, hist, { mode: "ask", maxTokens: 700, context: { ref: it.ref, text: it.text, version: vname(it.version) }, onText: t => { a.content = t; if (list.isConnected) { list.lastElementChild.innerHTML = fmtPlain(t); } } });
+        const t = await window.BibleyAI.stream(sys, hist, { mode: "ask", maxTokens: 700, context: { ref: it.ref, text: aiSee(it.version) ? it.text : "", version: vname(it.version) }, onText: t => { a.content = t; if (list.isConnected) { list.lastElementChild.innerHTML = fmtPlain(t); } } });
         a.content = t; if (list.isConnected) draw();
       } catch (er) { a.content = errMsg(er); if (list.isConnected) draw(); }
     };
