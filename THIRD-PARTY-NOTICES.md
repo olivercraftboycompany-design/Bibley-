@@ -10,16 +10,18 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
   Almeida 1911, Chinese Union Version, Bible kralická, Cherokee NT, Hebrew Masoretic text: public domain.
 - Free Bible Version © 2018 Dr. Jonathan Gallagher; Translation for Translators © 2008-2017 Ellis W. Deibler, Jr.;
   Unlocked Literal Bible © 2017 Door43 World Missions Community; Literal Standard Version © 2020 Covenant Press:
-  Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Text unchanged except whitespace.
+  Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Words unchanged; Bibley changed only spacing and layout (speaker lines, headings and Psalm titles that
+  were joined to verse text are kept in a separate field and shown apart from the verses). These changes are Bibley's, not the licensors'.
 - Biblica® Open New Arabic Version 2012 © 1988, 1997, 2012 Biblica, Inc.®: CC BY-SA 4.0. Unmodified.
 - Hindi and Bengali Indian Revised Version © 2017-2019 Bridge Connectivity Solutions: CC BY-SA 4.0. Unmodified.
-- ESV® Bible © 2001 Crossway: read live through the official ESV API with the reader's own key, not redistributed.
+- NKJV, NLT, CSB, NASB, LSB, MEV, RSV, CEB, AMP, MSG, GNT, ERV, NLV, CEV, CJB, TLV, NRSV-CE, ISV, NABRE, RSV-CE, NJB: © their
+  publishers, all rights reserved; read live one chapter at a time from bolls.life (https://bolls.life), not redistributed as files.
 - NET Bible® © 1996, 2019 Biblical Studies Press, L.L.C.: read live from labs.bible.org under its free-app permission, not redistributed.
 - Open Scriptures Hebrew Bible (Westminster Leningrad Codex): CC BY 4.0.
 - Robinson-Pierpont Byzantine Textform 2018: public domain.
 
 ## Study data
-- STEPBible Data (TAHOT, TAGNT, TBESH, TBESG) by Tyndale House, Cambridge: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- STEPBible Data (TAHOT, TAGNT, TBESH, TBESG, TVTMS, TEHMC, TEGMC) by Tyndale House, Cambridge: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Derived files `data/words/*.json` are CC BY 4.0. Credit line: "Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0".
 - Theographic Bible Metadata by Robert Rouse (viz.bible): CC BY-SA 4.0. Derived `b3-people.json` is CC BY-SA 4.0.
 - Easton's Bible Dictionary (1897): public domain.

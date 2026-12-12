@@ -180,6 +180,7 @@
   // Rebuild a verse's text node as plain text + <mark class="bx-dw"> runs (marks, not spans: the reader
   // styles every span inside .verses-text as a verse).
   function paintVerse(span, v) {
+    if (span.dataset.bx) return;   // Phase 3: drawn with a heading, Selah or T4T notation inside; marks would not line up with its text
     const tn = Array.from(span.childNodes).filter(n => n.nodeType === 3).pop(); if (!tn) return;
     const tail = /\s*$/.exec(tn.textContent)[0];
     const frag = document.createDocumentFragment(); const parts = v.parts; let i = 0, plain = "";

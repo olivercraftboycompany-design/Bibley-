@@ -330,7 +330,7 @@
   // the verse text for an encouragement typed by reference: read it from the chapter on screen when it matches
   async function verseText(p) {
     const cur = C() && C().panes ? C().panes.a : null;
-    if (cur && cur.bookIdx === p.b && cur.chapter === p.c) { const s = document.querySelector('.pane[data-pane="a"] .verses-text span[data-verse="' + p.v + '"]'); if (s) { const c = s.cloneNode(true); const sup = c.querySelector("sup"); if (sup) sup.remove(); return c.textContent.trim(); } }
+    if (cur && cur.bookIdx === p.b && cur.chapter === p.c) { const s = document.querySelector('.pane[data-pane="a"] .verses-text span[data-verse="' + p.v + '"]'); if (s) { const c = s.cloneNode(true); c.querySelectorAll("sup, .bx-inl").forEach(x => x.remove()); return c.textContent.trim(); } }
     return "";
   }
   // from the verse selection bar

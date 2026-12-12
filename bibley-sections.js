@@ -100,14 +100,16 @@
       if (pr.ctx) {
         el.innerHTML = '<button type="button" class="bx-sec-h" aria-expanded="false"><b>' + esc(h[1]) + "</b>" + CHEV + "</button>" + subs + '<div class="bx-sec-note" hidden></div>';
         const btn = el.querySelector(".bx-sec-h"), box = el.querySelector(".bx-sec-note");
-        const firstText = () => { const s = spans.find(x => num(x) >= h[0]); if (!s) return ""; const c = s.cloneNode(true); c.querySelectorAll("sup").forEach(x => x.remove()); return c.textContent.trim(); };
+        const firstText = () => { const s = spans.find(x => num(x) >= h[0]); if (!s) return ""; const c = s.cloneNode(true); c.querySelectorAll("sup, .bx-inl").forEach(x => x.remove()); return c.textContent.trim(); };
         const show = on => { btn.setAttribute("aria-expanded", on ? "true" : "false"); el.classList.toggle("open", on); box.hidden = !on; if (on) fill(box, key, info, h, endV, firstText()); };
         btn.addEventListener("click", ev => { ev.stopPropagation(); const on = !el.classList.contains("open"); if (on) open.add(key); else open.delete(key); show(on); });
         if (open.has(key)) show(true);
       } else {
         el.innerHTML = '<div class="bx-sec-h"><b>' + esc(h[1]) + "</b></div>" + subs;
       }
-      vEl.insertBefore(el, at);
+      // Phase 3: a Psalm title or speaker line drawn just above the verse stays between the section heading and the verse
+      let anchor = at; while (anchor.previousElementSibling && anchor.previousElementSibling.classList.contains("bx-vhead")) anchor = anchor.previousElementSibling;
+      vEl.insertBefore(el, anchor);
     });
   }
 

@@ -1,0 +1,3 @@
+# 10.10.7: the generated Hebrew/Greek word files are one long JSON line each; diff them as binary so patches carry
+# small binary deltas instead of whole 1 MB lines (git format-patch --binary).
+data/words/*.json -diff

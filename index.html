@@ -359,6 +359,10 @@ api.state="off";check();
   .msg.ai .ai-reply + .ai-part { padding-top:10px; border-top:1px solid #c9a86726; }
   .msg.ai .ai-part-h small { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink-dim); margin-left:6px; }
   .msg.ai .ai-quote { font-style:italic; color:var(--ink); }
+  /* 10.10.7: Scripture in a checked (JSON) answer: the reference, then the verse from Bibley's own Bible files */
+  .msg.ai .ai-scr-row { margin:3px 0 7px; }
+  .msg.ai .ai-bible-text { font-style:italic; color:var(--ink); }
+  .msg.ai .ai-scr-rej { font-size:12px; color:#ffb4a8; margin-left:4px; }
   .msg.ai .ai-uncited { text-decoration:underline dotted var(--ink-faint); text-underline-offset:3px; }   /* 10.8.6: muted, not bright gold */
   .msg.ai .ai-uncited-tag { display:inline-block; font-size:10.5px; color:var(--ink-dim); border:1px solid var(--ui-hair, #c9a86726); border-radius:6px; padding:0 4px; margin-left:4px; vertical-align:1px; font-style:normal; }
   .msg.ai .vref:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
@@ -525,6 +529,7 @@ api.state="off";check();
 
 <script src="bibley-dialog.js"></script>
 <script src="bibley-safety.js"></script>
+<script src="bibley-scripture.js"></script>
 <script src="bibley-ai.js"></script>
 <script src="bibley-local-ai.js"></script>
 <script src="bibley-v3.js"></script>
@@ -704,34 +709,46 @@ api.state="off";check();
   //   - bible-api.com        -> plain ids (web, kjv, asv, ...)
   //   - labs.bible.org        -> "net"
   //   - bible.helloao.org     -> ids listed in HAO_IDS (bsb + other languages)
-  //   - api.esv.org           -> "esv", only with the reader's own free ESV API key (Crossway's terms)
-  // 10.10.4 licensing: the copyrighted translations that came from bolls.life (NKJV, NLT, CSB, NASB, LSB, MEV, RSV,
-  // CEB, NRSV-CE, ISV, AMP, MSG, GNT, ERV, NLV, CEV, NABRE, RSV-CE, NJB, CJB, TLV, and the ESV without a key) were
-  // removed: bolls.life publishes no licence for them, only a takedown offer. See docs/TRANSLATIONS.md.
+  //   - bolls.life            -> ids listed in BOLLS_CODES (NKJV, NLT, CSB, ...)
+  // NIV / NIrV / NIVUK / TNIV are missing on purpose: bolls.life lists them, but every verse it
+  // returns for them is a notice that Biblica (the NIV publisher) prohibited it (checked 2026-10-14).
+  // Added 2026-10-14 via bolls.life: NRSV (Catholic Ed.), ISV, CEV, NABRE, RSV-CE, NJB.
+  // 10.10.10: the bolls.life translations removed in 10.10.4 are back (owner's decision; see docs/TRANSLATIONS.md).
+  // The ESV is no longer offered (the reader's-own-API-key option was removed); a saved ESV choice moves to the KJV.
   // Bibley 5.4: "Offline JSON" versions. Each is ONE full-Bible JSON file in bibles/<id>.json.gz
   // (public domain or openly licensed, from the Free Use Bible API's complete JSON, built from
   // ebible.org). Loaded the first time you pick it, then kept on the device (IndexedDB
   // "bibley_bibles"), so it reads, searches and does verse of the day offline. If the file can't
   // load, the chapter comes from the live API like before.
+  // Phase 3 (Scripture integrity): ed = the edition bundled, rev = the publisher's revision date when eBible.org
+  // records one older than our copy, got = the day the text was copied (Free Use Bible API, built from eBible.org).
+  // dv = data version of bibles/<id>.json.gz; a copy saved on the device with an older one is refreshed when online.
   const JSON_BIBLES = {
-    bsb:{hao:"BSB", tag:"modern", lic:"public domain"},
-    web:{hao:"ENGWEBP", tag:"modern", lic:"public domain"},
-    msb:{hao:"eng_msb", tag:"modern", lic:"public domain"},
-    fbv:{hao:"eng_fbv", tag:"modern", lic:"CC BY-SA 4.0, Free Bible Version"},
-    t4t:{hao:"eng_t4t", tag:"easy", lic:"CC BY-SA 4.0, Ellis Deibler"},
-    ulb:{hao:"eng_ulb", tag:"literal", lic:"CC BY-SA 4.0, unfoldingWord"},
-    lsv:{hao:"eng_lsv", tag:"literal", lic:"CC BY-SA 4.0, Covenant Press"},
-    kjv:{hao:"eng_kjv", tag:"classic", lic:"public domain"},
-    asv:{hao:"eng_asv", tag:"classic", lic:"public domain"},
-    ylt:{hao:"eng_ylt", tag:"literal", lic:"public domain"},
-    darby:{hao:"eng_dby", tag:"literal", lic:"public domain"},
-    gnv:{hao:"eng_gnv", tag:"classic", lic:"public domain"},
-    dra:{hao:"eng_dra", tag:"classic", lic:"public domain"},
-    webster:{hao:"eng_wbs", tag:"classic", lic:"public domain"},
-    rv:{hao:"eng_rv5", tag:"classic", lic:"public domain"}
+    bsb:{hao:"BSB", tag:"modern", lic:"public domain", dv:2, ed:"Berean Standard Bible, public-domain text (eBible.org engbsb)", got:"2026-10-16"},
+    web:{hao:"ENGWEBP", tag:"modern", lic:"public domain", dv:2, ed:"World English Bible, Protestant edition (eBible.org engwebp)", got:"2026-10-16"},
+    msb:{hao:"eng_msb", tag:"modern", lic:"public domain", dv:2, ed:"Majority Standard Bible (eBible.org engmsb)", got:"2026-10-16"},
+    fbv:{hao:"eng_fbv", tag:"modern", lic:"CC BY-SA 4.0, Free Bible Version", dv:2, ed:"Free Bible Version, \u00a9 2018 Jonathan Gallagher (eBible.org engfbv)", got:"2026-10-16"},
+    t4t:{hao:"eng_t4t", tag:"easy", lic:"CC BY-SA 4.0, Ellis Deibler", dv:2, ed:"Translation for Translators, \u00a9 2008-2017 Ellis W. Deibler Jr. (eBible.org eng-t4t)", got:"2026-10-16"},
+    ulb:{hao:"eng_ulb", tag:"literal", lic:"CC BY-SA 4.0, unfoldingWord", dv:2, ed:"Unlocked Literal Bible, \u00a9 2017 Door43 World Missions Community (eBible.org engULB)", rev:"2020-12-04", got:"2026-10-16"},
+    lsv:{hao:"eng_lsv", tag:"literal", lic:"CC BY-SA 4.0, Covenant Press", ed:"Literal Standard Version, \u00a9 2020 Covenant Press (eBible.org englsv)", got:"2026-10-16"},
+    kjv:{hao:"eng_kjv", tag:"classic", lic:"public domain", dv:2, ed:"King James Version, 1769 standard text (eBible.org eng-kjv2006)", got:"2026-10-16"},
+    asv:{hao:"eng_asv", tag:"classic", lic:"public domain", dv:2, ed:"American Standard Version, 1901 (eBible.org eng-asv)", got:"2026-10-16"},
+    ylt:{hao:"eng_ylt", tag:"literal", lic:"public domain", ed:"Young's Literal Translation (eBible.org engylt)", rev:"2019-10-20", got:"2026-10-16"},
+    darby:{hao:"eng_dby", tag:"literal", lic:"public domain", dv:2, ed:"Darby Translation (eBible.org engDBY)", rev:"2019-11-15", got:"2026-10-16"},
+    gnv:{hao:"eng_gnv", tag:"classic", lic:"public domain", ed:"Geneva Bible, 1599 edition (eBible.org enggnv)", rev:"2024-03-16", got:"2026-10-16"},
+    dra:{hao:"eng_dra", tag:"classic", lic:"public domain", ed:"Douay-Rheims, 1899 American edition (eBible.org engDRA)", got:"2026-10-16"},
+    webster:{hao:"eng_wbs", tag:"classic", lic:"public domain", ed:"Noah Webster Bible, 1833 (eBible.org engwebster)", rev:"2024-08-01", got:"2026-10-16"},
+    rv:{hao:"eng_rv5", tag:"classic", lic:"public domain", dv:2, ed:"Revised Version (eBible.org eng-rv)", got:"2026-10-16"}
   };
-  // Copyrighted translations aren't bundled (10.10.4: and no longer read from bolls.life either).
-  const NOT_BUNDLED_NOTE = "Copyrighted translations (NIV, NLT, NKJV, NASB, CSB, MSG, AMP and others) aren't in Bibley: there is no free licence that lets an app like Bibley show them. The ESV reads live with your own free ESV API key (Crossway's terms), and the NET Bible reads live under its publisher's free-app permission. Neither is kept on the device.";
+  // "Edition: ... - revised 2019-11-15 - copied 16 Oct 2026" (Settings > Offline Bibles, and the chapter eyebrow's tooltip)
+  function editionLine(id){
+    const jb=JSON_BIBLES[id]; if(!jb || !jb.ed) return "";
+    const day=d=>{ const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (+m[3])+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]+" "+m[1] : String(d||""); };
+    return "Edition: "+jb.ed+(jb.rev ? " \u00b7 revised "+day(jb.rev) : "")+(jb.got ? " \u00b7 copied "+day(jb.got) : "");
+  }
+  // Popular translations that can't be bundled as files (copyrighted). Most of them still read
+  // live (one chapter at a time) from bolls.life below; NIV is blocked by its publisher there.
+  const NOT_BUNDLED_NOTE = "Not in offline JSON (copyrighted): NIV, NLT, NKJV, NASB, CSB, MSG, AMP and others. NLT, NKJV, NASB, CSB, MSG and AMP still read live, one chapter at a time. NIV isn't available (its publisher blocks it).";
   const VERSION_GROUPS = [
     ["Original manuscripts \u00b7 tap a word for its dictionary", [
       ["hebmss","Hebrew \u2014 Westminster Leningrad Codex (Old Testament)"],
@@ -756,15 +773,41 @@ api.state="off";check();
       ["webster","WBS \u2014 Webster Bible 1833 (classic)"],
       ["rv","RV \u2014 Revised Version 1885 (classic)"]
     ]],
-    ["Licensed modern (live, not kept offline)", [
-      ["esv","ESV \u2014 English Standard Version (your free ESV API key)"],
-      ["net","NET \u2014 New English Translation"]
+    ["Popular modern (live)", [
+      ["nkjv","NKJV \u2014 New King James Version"],
+      ["nlt","NLT \u2014 New Living Translation"],
+      ["csb","CSB \u2014 Christian Standard Bible"],
+      ["nasb","NASB \u2014 New American Standard (1995)"],
+      ["lsb","LSB \u2014 Legacy Standard Bible"],
+      ["net","NET \u2014 New English Translation"],
+      ["mev","MEV \u2014 Modern English Version"],
+      ["rsv","RSV \u2014 Revised Standard Version"],
+      ["ceb","CEB \u2014 Common English Bible"],
+      ["nrsv","NRSV \u2014 New Revised Standard Version (Catholic Ed.)"],
+      ["isv","ISV \u2014 International Standard Version"]
+    ]],
+    ["Easy to read (live)", [
+      ["amp","AMP \u2014 Amplified Bible"],
+      ["msg","MSG \u2014 The Message (paraphrase)"],
+      ["gnt","GNT \u2014 Good News Translation"],
+      ["erv","ERV \u2014 Easy-to-Read Version"],
+      ["nlv","NLV \u2014 New Life Version"],
+      ["cev","CEV \u2014 Contemporary English Version"],
+      ["bbe","BBE \u2014 Bible in Basic English"]
     ]],
     ["Other English (live)", [
-      ["bbe","BBE \u2014 Bible in Basic English"],
       ["webbe","WEBBE \u2014 World English Bible (British)"],
       ["oeb-us","OEB-US \u2014 Open English Bible (US, partial)"],
       ["oeb-cw","OEB-CW \u2014 Open English Bible (UK, partial)"]
+    ]],
+    ["Catholic (live)", [
+      ["nabre","NABRE \u2014 New American Bible (Revised Edition)"],
+      ["rsvce","RSV-CE \u2014 Revised Standard Version Catholic Ed."],
+      ["njb","NJB \u2014 New Jerusalem Bible"]
+    ]],
+    ["Messianic (live)", [
+      ["cjb","CJB \u2014 Complete Jewish Bible"],
+      ["tlv","TLV \u2014 Tree of Life Version"]
     ]],
     ["Other languages", [
       ["clementine","Clementine \u2014 Latin Vulgate (Latin)"],
@@ -780,9 +823,12 @@ api.state="off";check();
     ]]
   ];
   const VERSIONS = VERSION_GROUPS.flatMap(g=> g[1]);
-  // 10.10.4: translations removed for licensing (no documented permission; they came from bolls.life). A reader whose saved
-  // choice was one of these moves to the public-domain Bible in the value, once, with a notice (see migrateRemovedVersions).
-  const REMOVED_VERSIONS = { nkjv:"kjv", nlt:"bsb", csb:"bsb", nasb:"bsb", lsb:"bsb", mev:"bsb", rsv:"asv", ceb:"bsb", amp:"bsb", msg:"bsb", gnt:"web", erv:"web", nlv:"web", cev:"web", cjb:"bsb", tlv:"bsb", nrsv:"dra", isv:"bsb", nabre:"dra", rsvce:"dra", njb:"dra" };
+  // bolls.life codes (keyless, CORS "*"). Copyrighted texts are served by
+  // bolls.life; we only fetch one chapter at a time and show a credit line.
+  // 10.10.10: restored (removed in 10.10.4). The ESV is not offered any more (no "esv" code here).
+  const BOLLS_CODES = { nkjv:"NKJV", nlt:"NLT", csb:"CSB17", nasb:"NASB", lsb:"LSB", mev:"MEV", rsv:"RSV", ceb:"CEB", amp:"AMP", msg:"MSG", gnt:"GNT", erv:"ERV", nlv:"NLV", gnv:"GNV", lsv:"LSV", cjb:"CJB", tlv:"TLV", ylt:"YLT", nrsv:"NRSVCE", isv:"ISV", cev:"CEVD", nabre:"NABRE", rsvce:"RSV2CE", njb:"NJB1985" };
+  // 10.10.10: translations no longer offered. A saved choice moves quietly to the Bible in the value (no notice).
+  const RETIRED_VERSIONS = { esv:"kjv" };
   // 10.10.4: Bibley id -> bible-api.com id where they differ (bible-api.com retired "almeida" in Nov 2026 because its licence
   // couldn't be verified; the 1911 Almeida Revista e Corrigida is public domain).
   const BAPI_IDS = { almeida:"arc1911" };
@@ -790,7 +836,7 @@ api.state="off";check();
   const HAO_LIC = { arbnav:"Biblica\u00ae Open New Arabic Version 2012 \u00a9 1988, 1997, 2012 Biblica, Inc.\u00ae \u00b7 CC BY-SA 4.0", hinirv:"\u00a9 2017-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", benirv:"\u00a9 2018-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", hbomas:"public domain", bsb:"public domain" };
   // 10.10.4: the ESV API terms forbid any AI system from reading or processing ESV text. AI requests get the reference only.
   function aiMaySeeText(v){ return String(v||"").toLowerCase()!=="esv"; }
-  window.BibleyLicense = { aiMaySeeText, removed: REMOVED_VERSIONS };
+  window.BibleyLicense = { aiMaySeeText, retired: RETIRED_VERSIONS };
   // 10.10.4: the ESV API terms allow keeping at most 500 verses; ESV chapters live only in this session's memory and the
   // oldest are dropped past 500 verses (the chapter on screen stays).
   function trimEsvMemory(keep){
@@ -804,7 +850,7 @@ api.state="off";check();
   // /data/{id}/{BOOK}/{chapter} endpoint works (checked 2026-10-13).
   const BAPI_DATA = { cuv:1, cherokee:1 }; // (all bible-api versions now use /data; kept for reference)
   // Versions we don't bulk-download for whole-Bible search (copyright courtesy).
-  function noBulkDownload(v){ if(JSON_BIBLES[v]) return false; return v==="net" || v==="esv"; }
+  function noBulkDownload(v){ if(JSON_BIBLES[v]) return false; return v==="net" || v==="esv" || (!!BOLLS_CODES[v] && v!=="ylt" && v!=="gnv"); }
   // Topic index used to find candidate cross-references for a chatbot question.
   // Deliberately holds ONLY references and topic tags, never verse text --
   // the actual text is fetched live from bible-api.com at answer time (see
@@ -850,61 +896,8 @@ api.state="off";check();
   // persisted, since it's just an optimization, not user data).
   const verseTextCache = {};
 
-  // --- ESV (Crossway) via the official ESV API (api.esv.org) ---------------
-  // The ESV is copyrighted, so it isn't on bible-api.com. Crossway offers a
-  // free non-commercial API; get a key at https://api.esv.org/ and the app
-  // will ask for it the first time you open the ESV. It's stored only in
-  // this browser's localStorage. Per the ESV API terms, don't bulk-download
-  // the text -- so ESV is excluded from the "Search whole Bible" index.
-  const STORAGE_ESV_KEY = "bible_esv_api_key_v1";
-  // 10.10.4: Crossway's standard notice, as the ESV API terms require (https://api.esv.org/)
-  const ESV_COPYRIGHT = "Scripture quotations marked \u201cESV\u201d are from the ESV\u00ae Bible (The Holy Bible, English Standard Version\u00ae), \u00a9 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. The ESV text may not be quoted in any publication made available to the public by a Creative Commons license. The ESV may not be translated into any other language. Users may not copy or download more than 500 verses of the ESV Bible or more than one half of any book of the ESV Bible.";
-  function getEsvKey(){ try { return localStorage.getItem(STORAGE_ESV_KEY) || ""; } catch { return ""; } }
-  async function ensureEsvKey(force){
-    let key = force ? "" : getEsvKey();
-    if(!key){
-      key = ((await bPrompt("To read the ESV, paste your free ESV API key (get one at api.esv.org). It is stored only in this browser.", "", { title: "ESV API key", okLabel: "Save" })) || "").trim();
-      if(key) { try { localStorage.setItem(STORAGE_ESV_KEY, key); } catch {} }
-    }
-    if(!key) throw new Error("ESV API key needed -- re-select ESV to enter it");
-    return key;
-  }
-  async function esvRequest(ref){
-    const params = new URLSearchParams({
-      q: ref,
-      "include-passage-references":"false", "include-verse-numbers":"true",
-      "include-first-verse-numbers":"true", "include-footnotes":"false",
-      "include-footnote-body":"false", "include-headings":"false",
-      "include-short-copyright":"false", "include-selahs":"true",
-      "indent-paragraphs":"0", "indent-poetry":"false", "indent-declares":"0",
-      "indent-psalm-doxology":"0", "line-length":"0"
-    });
-    let key = await ensureEsvKey(false);
-    let res = await fetchWithTimeout("https://api.esv.org/v3/passage/text/?"+params, { headers:{ Authorization:"Token "+key } }, 10000);
-    if(res.status===401 || res.status===403){
-      try { localStorage.removeItem(STORAGE_ESV_KEY); } catch {}
-      key = await ensureEsvKey(true);
-      res = await fetchWithTimeout("https://api.esv.org/v3/passage/text/?"+params, { headers:{ Authorization:"Token "+key } }, 10000);
-    }
-    if(!res.ok) throw new Error("esv-"+res.status);
-    const data = await res.json();
-    return (data.passages && data.passages[0]) || "";
-  }
-  // Returns [{verse, text}] for a whole chapter, parsed from "[1] text [2] text".
-  async function fetchEsvChapter(bookName, chapter){
-    const raw = await esvRequest(bookName+" "+chapter);
-    const parts = raw.split(/\[(\d+)\]/); // ["", "1", " text ", "2", " text "...]
-    const verses = [];
-    for(let i=1; i<parts.length; i+=2){
-      const t = (parts[i+1]||"").replace(/\s+/g," ").trim();
-      if(t) verses.push({ verse: parseInt(parts[i],10), text: t });
-    }
-    return verses;
-  }
-  async function fetchEsvVerseText(ref){
-    const raw = await esvRequest(ref);
-    return raw.replace(/\[(\d+)\]/g,"").replace(/\s+/g," ").trim();
-  }
+  // 10.10.10: the ESV (read through the reader's own api.esv.org key) was removed: no key prompt, the saved key
+  // ("bible_esv_api_key_v1") is no longer read, and nothing is fetched from api.esv.org.
 
   // --- NET Bible via labs.bible.org (no key needed) -----------------------
   // Per NET terms: keep the copyright notice visible, no bulk downloading.
@@ -967,11 +960,36 @@ api.state="off";check();
     if(!verses.length) throw new Error("not-in-this-translation");
     return verses;
   }
+  // bolls.life chapter loader. Book numbers are 1-66 in the same order as BOOKS.
+  function cleanBollsText(t){
+    return String(t||"")
+      .replace(/<sup>[\s\S]*?<\/sup>/gi,"")              // footnote / cross-ref markers
+      .replace(/^\s*<b>[^<]*<\/b>\s*<br\s*\/?>/i,"")     // section heading glued to verse 1
+      .replace(/<br\s*\/?>/gi," ")
+      .replace(/<S>\d+<\/S>/g,"")                         // Strong's numbers
+      .replace(/<[^>]+>/g,"")
+      .replace(/[\u24b6-\u24e9]/g,"")                     // circled footnote letters
+      .replace(/\[\d+\]/g,"")
+      .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'")
+      .replace(/([.;:!?])(?=[A-Z\u201c])/g,"$1 ")
+      .replace(/\s+([,.;:!?])/g,"$1")
+      .replace(/\s+/g," ").trim();
+  }
+  async function fetchBollsChapter(code, bookIdx, chapter){
+    const res = await fetchWithTimeout("https://bolls.life/get-text/"+code+"/"+(bookIdx+1)+"/"+chapter+"/", {}, 12000);
+    if(!res.ok) throw new Error("bolls-"+res.status);
+    const data = await res.json();
+    if(!Array.isArray(data) || !data.length) throw new Error("not-in-this-translation");
+    const verses = data.map(v=> ({ verse: v.verse, text: cleanBollsText(v.text) })).filter(v=> v.text);
+    if(!verses.length) throw new Error("not-in-this-translation");
+    return verses;
+  }
   // One entry point for every non-bible-api.com source. Returns null when the
   // version is served by bible-api.com (handled by the original code path).
   // --- Bibley 5.4: offline JSON Bibles ------------------------------------------
   // File format (ASCII only, non-ASCII as \u escapes): {"v":id,"src":...,"b":[book][chapter][verse-1] = text}
-  // An empty string means the translation has no such verse (e.g. Matthew 17:21 in BSB).
+  // An empty string means the translation has no such verse (e.g. Matthew 17:21 in BSB); since Phase 3 it is listed in x.o
+  // (omitted, with the translation's footnote) or covered by x.c (combined verses). x.t / x.h hold Psalm titles and headings.
   const JSON_BIBLE_BASE = (location.hostname==="appassets.androidplatform.net") ? "https://olivercraftboycompany-design.github.io/Bibley-/bibles/" : "bibles/";
   const jsonBibleMem = {}, jsonBibleLoading = {};
   let bibleDbP = null;
@@ -1025,23 +1043,65 @@ api.state="off";check();
         bibleDbPut(id, d).then(r=>{ if(r.ok) jsonBibleStore[id] = { ok:true }; else offlineSaveFailed(id, r.error); });   // 10.8: a failed save is shown, not swallowed
       }
       jsonBibleMem[id] = d;
+      refreshOldJsonBible(id, d);
       return d;
     })();
     jsonBibleLoading[id] = p;
     p.catch(()=>{}).then(()=>{ delete jsonBibleLoading[id]; });
     return p;
   }
+  // Phase 3: a copy saved on this device before the Scripture integrity fixes (older dv) is replaced in the background
+  // when online; the saved copy keeps working until the new one is checked and stored.
+  const jsonBibleRefreshing = {};
+  function refreshOldJsonBible(id, d){
+    const want = (JSON_BIBLES[id] && JSON_BIBLES[id].dv) || 1;
+    if(!d || (d.dv||1) >= want || jsonBibleRefreshing[id] || navigator.onLine===false) return;
+    jsonBibleRefreshing[id] = 1;
+    (async ()=>{
+      try {
+        const res = await fetchWithTimeout(JSON_BIBLE_BASE+id+".json.gz", {}, 90000); if(!res.ok) return;
+        const nd = JSON.parse(await gunzipToText(await res.arrayBuffer()));
+        if(!nd || !Array.isArray(nd.b) || nd.b.length!==66 || (nd.dv||1) < want) return;
+        jsonBibleMem[id] = nd;
+        Object.keys(cache).forEach(k=>{ if(k.indexOf(id+"/")===0) delete cache[k]; });   // the next draw of a chapter uses the new copy
+        Object.keys(verseTextCache).forEach(k=>{ if(k.indexOf(id+"|")===0) delete verseTextCache[k]; });
+        if(jsonBibleStore[id] && jsonBibleStore[id].ok){ const r = await bibleDbPut(id, nd); if(!r.ok) console.warn("[Offline Bibles] "+id+" update not saved: "+r.error); }
+      } catch(e){ console.info("[Offline Bibles] "+id+" update later ("+(e&&e.message)+")"); }
+    })();
+  }
+  // Phase 3: the chapter's verses with what the reader draws around them, from d.x (see tools/bible-integrity-build.py):
+  //   verses[0].title (Psalm title), v.heads [[offset, text, kind]] (speaker lines, acrostic letters ...),
+  //   v.range [16,17] (combined verses), v.omitBefore / v.omitAfter [{verse, note}] (verses not in this translation).
+  // v.text stays the clean verse text, so copy, share, search, notes, read-aloud and AI see only the verse.
   async function fetchJsonChapter(id, bookIdx, chapter){
     const d = await loadJsonBible(id);
     const arr = (d.b[bookIdx]||[])[chapter-1];
     if(!arr || !arr.length) throw new Error("not-in-this-translation");
     const verses = [];
-    arr.forEach((t,i)=>{ if(t) verses.push({ verse: i+1, text: t }); });
+    const x = d.x || {}, kp = bookIdx+"."+chapter+".";
+    arr.forEach((t,i)=>{
+      if(!t) return;
+      const v = { verse: i+1, text: t };
+      if(x.h && x.h[kp+(i+1)]) v.heads = x.h[kp+(i+1)];
+      if(x.c && x.c[kp+(i+1)]) v.range = x.c[kp+(i+1)];
+      verses.push(v);
+    });
     if(!verses.length) throw new Error("not-in-this-translation");
+    if(x.t && x.t[bookIdx+"."+chapter]) verses[0].title = x.t[bookIdx+"."+chapter];
+    if(x.o){
+      Object.keys(x.o).forEach(k=>{
+        if(k.indexOf(kp)!==0) return;
+        const n = parseInt(k.slice(kp.length),10); if(!n) return;
+        const o = { verse:n, note: String(x.o[k]||"") };
+        let host = null; verses.forEach(v=>{ if(v.verse<n) host=v; });
+        if(host) (host.omitAfter = host.omitAfter || []).push(o); else (verses[0].omitBefore = verses[0].omitBefore || []).push(o);
+      });
+      verses.forEach(v=>{ if(v.omitAfter) v.omitAfter.sort((a,b)=> a.verse-b.verse); if(v.omitBefore) v.omitBefore.sort((a,b)=> a.verse-b.verse); });
+    }
     return verses;
   }
   function legacyChapter(version, bookIdx, chapter){
-    if(version==="esv") return fetchEsvChapter(BOOKS[bookIdx][1], chapter);   // 10.10.4: only through the reader's own ESV API key
+    if(BOLLS_CODES[version]) return fetchBollsChapter(BOLLS_CODES[version], bookIdx, chapter);
     if(HAO_IDS[version]) return fetchHaoChapter(HAO_IDS[version], bookIdx, chapter);
     if(version==="net") return fetchNetChapter(BOOKS[bookIdx][0], chapter);
     // Everything else is a bible-api.com translation. Its /data/{id}/{BOOK}/{ch}
@@ -1064,17 +1124,18 @@ api.state="off";check();
       if(err && err.message==="not-in-this-translation") throw err;
       console.info("Offline JSON for "+version+" not ready ("+(err&&err.message)+"), reading live");
       if(err && err.message!=="offline" && navigator.onLine!==false) jsonBibleStore[version] = { ok:false, error: "the download failed ("+String(err.message||err).slice(0,60)+")" };   // 10.8: shown in Settings > Offline Bibles
-      if(HAO_IDS[version] || version==="web" || version==="kjv" || version==="asv" || version==="darby" || version==="dra") return legacyChapter(version, bookIdx, chapter);
+      if(BOLLS_CODES[version] || HAO_IDS[version] || version==="web" || version==="kjv" || version==="asv" || version==="darby" || version==="dra") return legacyChapter(version, bookIdx, chapter);
       return fetchHaoChapter(jb.hao, bookIdx, chapter);
     });
   }
   // --- 10.8: Offline Bibles - what is really on this device ---------------------------------------------
   // JSON Bibles: the whole Bible in IndexedDB (counted, and read back after "Save for offline").
   // Live translations: the chapters the service worker kept in Cache Storage "bibley-chapters-v1" (counted per translation).
-  // ESV (api.esv.org) and NET (labs.bible.org) are never kept (10.10.4: copyrighted text is not cached); the original manuscripts are in "b3-data-v1".
+  // NET (labs.bible.org) is never kept (10.10.4); bolls.life chapters are kept as you open them (10.10.10); the original manuscripts are in "b3-data-v1".
   const ALL_CHAPTERS = BOOKS.reduce((a,b)=> a+b[2], 0);   // 1,189
   function liveCachePrefix(v){
     if(v==="esv" || v==="net") return null;
+    if(BOLLS_CODES[v]) return "https://bolls.life/get-text/"+BOLLS_CODES[v]+"/";
     if(HAO_IDS[v]) return "https://bible.helloao.org/api/"+HAO_IDS[v]+"/";
     return "https://bible-api.com/data/"+(BAPI_IDS[v]||v)+"/";
   }
@@ -1082,9 +1143,9 @@ api.state="off";check();
     const name = versionName(v);
     if(JSON_BIBLES[v]){
       const has = await bibleDbHas(v), st = jsonBibleStore[v];
-      if(has){ jsonBibleStore[v] = { ok:true }; return { id:v, name, kind:"json", state:"saved", have:ALL_CHAPTERS, total:ALL_CHAPTERS, canSave:true }; }
+      if(has){ jsonBibleStore[v] = { ok:true }; return { id:v, name, kind:"json", state:"saved", have:ALL_CHAPTERS, total:ALL_CHAPTERS, canSave:true, edition: editionLine(v) }; }
       if(st && st.ok) jsonBibleStore[v] = { ok:false, error:"it was removed from this device (the browser may have cleared it)" };
-      return { id:v, name, kind:"json", state:"not", have:0, total:ALL_CHAPTERS, canSave:true, error: jsonBibleStore[v] && jsonBibleStore[v].error || "" };
+      return { id:v, name, kind:"json", state:"not", have:0, total:ALL_CHAPTERS, canSave:true, error: jsonBibleStore[v] && jsonBibleStore[v].error || "", edition: editionLine(v) };
     }
     if(v==="hebmss" || v==="grkmss"){
       const files = v==="hebmss" ? ["b3-heb-1.json","b3-heb-2.json","b3-heb-3.json","b3-heb-4.json"] : ["b3-grk-1.json","b3-grk-2.json"];
@@ -1092,7 +1153,7 @@ api.state="off";check();
       return { id:v, name, kind:"mss", state: have>=files.length ? "saved" : have ? "partial" : "not", have, total:files.length, unit:"files", canSave:false, note:"Saved with Bibley 3.0's word brain (Settings > AI Engine > Download for offline)." };
     }
     const pre = liveCachePrefix(v);
-    if(!pre) return { id:v, name, kind:"live", state:"never", have:0, total:ALL_CHAPTERS, canSave:false, note: v==="esv" ? "Crossway's terms don't allow keeping the ESV on the device, so it needs internet." : "This translation is copyrighted, so Bibley doesn't keep it on the device; it needs internet." };
+    if(!pre) return { id:v, name, kind:"live", state:"never", have:0, total:ALL_CHAPTERS, canSave:false, note: "This translation is copyrighted, so Bibley doesn't keep it on the device; it needs internet." };
     let have=0; try { const ks=await (await caches.open("bibley-chapters-v1")).keys(); have=new Set(ks.map(k=> k.url).filter(u=> u.indexOf(pre)===0).map(u=> u.slice(pre.length))).size; } catch(e){}
     have=Math.min(have, ALL_CHAPTERS);
     return { id:v, name, kind:"live", state: have>=ALL_CHAPTERS ? "saved" : have ? "partial" : "not", have, total:ALL_CHAPTERS, canSave:false, note: noBulkDownload(v) ? "Its publisher's terms don't allow downloading the whole Bible, so only chapters you open are kept." : "Only the chapters you open are kept on this device." };
@@ -1148,16 +1209,7 @@ api.state="off";check();
     if(verseTextCache[cacheKey]) return verseTextCache[cacheKey];
     if(JSON_BIBLES[version]){ const t = await fetchExternalVerseText(ref, version); verseTextCache[cacheKey]=t; return t; }
     if(version==="net"){ const t = await fetchNetVerseText(ref); verseTextCache[cacheKey]=t; return t; }
-    if(version==="esv"){ const t = await fetchEsvVerseText(ref); verseTextCache[cacheKey]=t; return t; }
-    if(version!=="esv" || !getEsvKey()){ const t = await fetchExternalVerseText(ref, version); verseTextCache[cacheKey]=t; return t; }
-    const url = "https://bible-api.com/"+encodeURIComponent(ref)+"?translation="+version;
-    const response = await fetchWithTimeout(url, {}, 8000);
-    if(!response.ok) throw new Error("api-"+response.status);
-    const data = await response.json();
-    if(data.error) throw new Error("api-error");
-    const text = (data.text||"").replace(/\s+/g," ").trim();
-    verseTextCache[cacheKey] = text;
-    return text;
+    const t = await fetchExternalVerseText(ref, version); verseTextCache[cacheKey]=t; return t;
   }
 
   const STORAGE_HL = "bible_highlights_v2";
@@ -1982,18 +2034,14 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
 
   const STORAGE_VER_A = "bible_version_a_v1", STORAGE_VER_B = "bible_version_b_v1";
-  // 10.10.4: a saved translation that was removed for licensing moves to a public-domain one, with a one-time notice
-  const removedNotice = (function migrateRemovedVersions(){
-    const moved = [];
+  // 10.10.10: a saved ESV choice (the ESV is no longer offered) moves quietly to the KJV. No notice; nothing else is touched.
+  (function migrateRetiredVersions(){
     try {
-      [STORAGE_VER_A, STORAGE_VER_B].forEach(k=>{ const v=localStorage.getItem(k); if(v && REMOVED_VERSIONS[v]){ moved.push([v, REMOVED_VERSIONS[v]]); localStorage.setItem(k, REMOVED_VERSIONS[v]); } });
-      const pos=JSON.parse(localStorage.getItem("bible_last_pos_v1")||"null"); if(pos && REMOVED_VERSIONS[pos.version]){ pos.version=REMOVED_VERSIONS[pos.version]; localStorage.setItem("bible_last_pos_v1", JSON.stringify(pos)); }
-      const si=JSON.parse(localStorage.getItem(STORAGE_SEARCH_INDEX)||"null"); if(si && typeof si==="object"){ let ch=false; Object.keys(si).forEach(v=>{ if(REMOVED_VERSIONS[v] || v==="esv" || v==="net"){ delete si[v]; ch=true; } }); if(ch) localStorage.setItem(STORAGE_SEARCH_INDEX, JSON.stringify(si)); }
-      if(moved.length && !localStorage.getItem("bibley_lic_notice_v1")){ localStorage.setItem("bibley_lic_notice_v1", "1"); return moved; }
+      [STORAGE_VER_A, STORAGE_VER_B].forEach(k=>{ const v=localStorage.getItem(k); if(v && RETIRED_VERSIONS[v]) localStorage.setItem(k, RETIRED_VERSIONS[v]); });
+      const pos=JSON.parse(localStorage.getItem("bible_last_pos_v1")||"null"); if(pos && RETIRED_VERSIONS[pos.version]){ pos.version=RETIRED_VERSIONS[pos.version]; localStorage.setItem("bible_last_pos_v1", JSON.stringify(pos)); }
+      const si=JSON.parse(localStorage.getItem(STORAGE_SEARCH_INDEX)||"null"); if(si && typeof si==="object"){ let ch=false; Object.keys(si).forEach(v=>{ if(v==="esv" || v==="net"){ delete si[v]; ch=true; } }); if(ch) localStorage.setItem(STORAGE_SEARCH_INDEX, JSON.stringify(si)); }
     } catch {}
-    return null;
   })();
-  if(removedNotice) setTimeout(()=>{ const m=removedNotice[0]; const msg=m[0].toUpperCase()+" is no longer in Bibley: its publisher hasn't given a free licence for apps like this one. You're now reading the "+versionName(m[1])+" (public domain). Your highlights, notes and bookmarks are all still here."; try { if(typeof bAlert==="function") bAlert(msg, { title: "Your Bible translation changed" }); else alert(msg); } catch(e){} }, 1500);
   try {
     const sa = localStorage.getItem(STORAGE_VER_A), sb = localStorage.getItem(STORAGE_VER_B);
     if(sa && VERSIONS.some(v=> v[0]===sa)) panes.a.version = sa;
@@ -2183,7 +2231,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     const req=++p.requestId; renderLoading(k);
     const ref=encodeURIComponent(book[0]+" "+p.chapter);
     const url="https://bible-api.com/"+ref+"?translation="+p.version;
-    const ext = p.version==="esv" ? fetchEsvChapter(book[1], p.chapter) : externalChapter(p.version, p.bookIdx, p.chapter);   // 10.10.4: ESV only with the reader's key
+    const ext = externalChapter(p.version, p.bookIdx, p.chapter);
     const chapterPromise = ext
       ? ext
       : fetch(url).then(r=>{ if(!r.ok) throw new Error("http-"+r.status); return r.json(); }).then(data=>{
@@ -2214,7 +2262,8 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(v==="hebmss") return "Open Scriptures Hebrew Bible / WLC \u00b7 CC BY 4.0";
     if(v==="grkmss") return "Robinson-Pierpont Byzantine Textform 2018 \u00b7 public domain";
     if(JSON_BIBLES[v]) return JSON_BIBLES[v].lic+" \u00b7 offline JSON"+(isJsonBibleSaved(v) ? " (saved on this device)" : jsonBibleStore[v] && jsonBibleStore[v].error ? " (not saved: "+jsonBibleStore[v].error+")" : "");   // 10.8: only after it's checked in IndexedDB
-    if(v==="esv") return "\u00a9 Crossway \u00b7 ESV API (your key) \u00b7 not kept offline";
+    if(v==="ylt" || v==="gnv") return "public domain \u00b7 via bolls.life";
+    if(BOLLS_CODES[v]) return "\u00a9 publisher \u00b7 via bolls.life";
     if(v==="bsb") return "Berean Bible \u00b7 public domain";
     if(HAO_IDS[v]) return (HAO_LIC[v]||"open licence")+" \u00b7 via Free Use Bible API";
     if(v==="net") return "\u00a9 Biblical Studies Press \u00b7 used by permission \u00b7 not kept offline";
@@ -2227,49 +2276,116 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(offline){ inner.innerHTML = `<div class="state-msg"><span class="offline-ico"></span><p>You're offline, and ${b[1]} ${p.chapter} (${versionName(p.version)}) isn't saved on this device yet.</p><p style="font-size:14px">Chapters you've opened before work offline.</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); return; }
     inner.innerHTML = `<div class="state-msg"><p>${b[1]} ${p.chapter} failed (${reason})</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); }
 
+  // --- Phase 3: how the reader draws what is not verse text (headings, titles, omitted verses, T4T notation, Selah) ---
+  // None of these are <span>s: the reader styles every span inside .verses-text as a verse.
+  function vheadEl(cls, text){ const d=document.createElement("div"); d.className="bx-vhead "+cls; d.textContent=text; return d; }
+  function omittedEl(o, version){
+    const el=document.createElement("small"); el.className="bx-omit"; el.dataset.omit=o.verse;
+    const n=document.createElement("b"); n.textContent=o.verse; el.appendChild(n);
+    el.appendChild(document.createTextNode(" Not in the main text of the "+versionName(version)+"."));
+    if(o.note){
+      const why=document.createElement("button"); why.type="button"; why.className="bx-omit-why"; why.textContent="Why?"; why.setAttribute("aria-expanded","false");
+      const nt=document.createElement("i"); nt.className="bx-omit-n"; nt.textContent=o.note; nt.hidden=true;
+      why.addEventListener("click", ev=>{ ev.stopPropagation(); nt.hidden=!nt.hidden; why.setAttribute("aria-expanded", nt.hidden?"false":"true"); });
+      el.appendChild(document.createTextNode(" ")); el.appendChild(why); el.appendChild(nt);
+    }
+    return el;
+  }
+  const T4T_FIG = { APO:"apostrophe", CHI:"chiasmus", DOU:"doublet", EUP:"euphemism", HEN:"hendiadys", HYP:"hyperbole", IDM:"idiom", IRO:"irony", LIT:"litotes", MET:"metaphor", MTY:"metonymy", PRS:"personification", RHQ:"rhetorical question", SIM:"simile", SYM:"symbol", SAR:"sarcasm", SYN:"synecdoche", TRI:"triple", SIL:"figure of speech" };
+  function inlineEl(tag, cls, text, title){ const e=document.createElement(tag); e.className=cls; if(text!=null) e.textContent=text; if(title) e.title=title; return e; }
+  // Translation for Translators notation (its own conventions, see its preface): [RHQ] figure-of-speech labels,
+  // {passive wording}, and alternatives between \u25c4 \u25ba (nested ones between < >) separated by a slash.
+  function t4tNodes(str){
+    const out=[]; let buf="", i=0;
+    const flush=()=>{ if(buf){ out.push(document.createTextNode(buf)); buf=""; } };
+    while(i<str.length){
+      const c=str[i], rest=str.slice(i);
+      const fig = c==="[" && /^\[([A-Z]{3})\]/.exec(rest);
+      if(fig && T4T_FIG[fig[1]]){ buf=buf.replace(/\s+$/,""); flush(); out.push(inlineEl("abbr","bx-t4t-fig",fig[1],"Figure of speech: "+T4T_FIG[fig[1]])); i+=fig[0].length; continue; }
+      const close = c==="{" ? str.indexOf("}",i) : c==="\u25c4" ? str.indexOf("\u25ba",i) : c==="<" ? str.indexOf(">",i) : -1;
+      if(close>i){
+        flush();
+        if(c==="{") out.push(inlineEl("i","bx-t4t-or","(or: "+str.slice(i+1,close)+")","The same meaning, worded another way"));
+        else out.push(t4tAlt(str.slice(i+1,close)));
+        i=close+1; continue;
+      }
+      buf+=c; i++;
+    }
+    flush(); return out;
+  }
+  function t4tAlt(inner){
+    const w=inlineEl("i","bx-t4t-alt",null,"Alternatives the translator offers, separated by a slash");
+    const parts=[]; let depth=0, part="";
+    for(const ch of inner){ if(ch==="<") depth++; else if(ch===">") depth--; else if(ch==="/" && depth===0){ parts.push(part); part=""; continue; } part+=ch; }
+    parts.push(part);
+    parts.forEach((pt,k)=>{ if(k) w.appendChild(inlineEl("i","bx-t4t-sl"," / ")); t4tNodes(pt).forEach(n=> w.appendChild(n)); });
+    return w;
+  }
+  function selahNodes(str){
+    const out=[]; let last=0, m; const re=/\[?\bSelah\b\]?\.?/g;
+    while((m=re.exec(str))){ if(m.index>last) out.push(document.createTextNode(str.slice(last, m.index))); out.push(inlineEl("em","bx-selah",m[0],"Selah: a word in the Hebrew text, probably a musical or reading pause")); last=m.index+m[0].length; }
+    if(last<str.length) out.push(document.createTextNode(str.slice(last)));
+    return out;
+  }
+  // The verse span keeps [sup, one text node] whenever there is nothing to draw inside it (as before), so red letters,
+  // Compare differences and every other reader feature see the same DOM. data-bx marks a verse drawn with extras.
+  function appendVerseText(span, text, midHeads, isT4T, hasSelah){
+    const fmt = s=> isT4T ? t4tNodes(s) : hasSelah && /Selah/.test(s) ? selahNodes(s) : [document.createTextNode(s)];
+    if(!midHeads.length && !isT4T && !(hasSelah && /Selah/.test(text))){ span.appendChild(document.createTextNode(text)); return; }
+    let pos=0; const nodes=[];
+    midHeads.slice().sort((a,b)=> a[0]-b[0]).forEach(h=>{
+      const part=text.slice(pos, h[0]); if(part) nodes.push(...fmt(part));
+      nodes.push(inlineEl("em","bx-inl bx-vh-"+h[2],h[1]));
+      pos=h[0]; while(text[pos]===" ") pos++;
+    });
+    if(pos<text.length) nodes.push(...fmt(text.slice(pos)));
+    nodes.forEach(n=> span.appendChild(n));
+    if(span.childNodes.length!==2 || span.lastChild.nodeType!==3) span.dataset.bx="1";
+  }
   function renderVerses(paneKey, verses){
     const p=panes[paneKey]; const book=BOOKS[p.bookIdx]; const inner=paneEl(".reader-inner", paneKey); inner.innerHTML="";
     if(!verses.length){ inner.innerHTML='<div class="state-msg"><p>No verses</p></div>'; return; }
     const cont=document.createElement("div"); cont.className="fade-in";
     const head=document.createElement("div"); head.className="chapter-heading";
     const isBm=isBookmarked(p.bookIdx,p.chapter);
-    head.innerHTML=`<div class="left"><div class="eyebrow">${versionName(p.version)} \u00b7 ${sourceLabel(p.version)}</div><h1>${book[1]} <span class="chnum">${p.chapter}</span></h1></div><div class="right"><button id="chapBmBtn-${paneKey}" class="${isBm?"active":""}">${isBm?"Bookmarked":"Bookmark"}</button></div>`;
+    head.innerHTML=`<div class="left"><div class="eyebrow"${JSON_BIBLES[p.version] ? ` title="${escapeHtml(editionLine(p.version))}"` : ""}>${versionName(p.version)} \u00b7 ${sourceLabel(p.version)}</div><h1>${book[1]} <span class="chnum">${p.chapter}</span></h1></div><div class="right"><button id="chapBmBtn-${paneKey}" class="${isBm?"active":""}">${isBm?"Bookmarked":"Bookmark"}</button></div>`;
     cont.appendChild(head);
     const vEl=document.createElement("div"); vEl.className="verses-text";
     const highlights=getHighlights();
+    const isT4T = p.version==="t4t", hasSelah = p.bookIdx===18 || p.bookIdx===34;   // Psalms, Habakkuk ("Selah" elsewhere is a place)
     verses.forEach(v=>{
       const key=`${book[0]}-${p.chapter}-${v.verse}`;
       const hl=highlights[key];
+      // Phase 3: Psalm title, speaker lines and verses missing from this translation are drawn outside the verse span
+      if(v.omitBefore) v.omitBefore.forEach(o=> vEl.appendChild(omittedEl(o, p.version)));
+      if(v.title) vEl.appendChild(vheadEl("bx-ptitle", v.title));
+      const heads=(v.heads||[]), tl=v.text.length;
+      heads.filter(h=> h[0]<=0).forEach(h=> vEl.appendChild(vheadEl("bx-vh-"+h[2], h[1])));
       const span=document.createElement("span"); span.dataset.verse=v.verse; span.dataset.key=key;
       if(hl) span.className=`hl-${hl.color}`;
-      const sup=document.createElement("sup"); sup.textContent=v.verse; span.appendChild(sup);
-      span.appendChild(document.createTextNode(v.text+" "));
+      const sup=document.createElement("sup"); sup.textContent=v.range && v.range[1]>v.range[0] ? v.range[0]+"\u2013"+v.range[1] : v.verse; span.appendChild(sup);
+      if(v.range && v.range[1]>v.range[0]) sup.title="Verses "+v.range[0]+"\u2013"+v.range[1]+" are combined in "+versionName(p.version);
+      appendVerseText(span, v.text+" ", heads.filter(h=> h[0]>0 && h[0]<tl), isT4T, hasSelah);
       span.addEventListener("click", ()=>{
         document.querySelectorAll(".verses-text span[data-verse]").forEach(s=> s.classList.remove("selected"));
         span.classList.add("selected");
         const curHl=getHighlights()[key];
-        selectedVerse={bookName:book[1], chapter:p.chapter, verseNum:v.verse, text:v.text, bookIdx:p.bookIdx, key:key, color:curHl?curHl.color:null};
+        selectedVerse={bookName:book[1], chapter:p.chapter, verseNum:v.verse, text:v.text, bookIdx:p.bookIdx, key:key, color:curHl?curHl.color:null, version:p.version};
         // Bibley features: a tap opens the verse action sheet (highlight, note, bookmark, copy, share, Study).
         if(window.BibleyFX && typeof window.BibleyFX.onVerseTap==="function"){ try { window.BibleyFX.onVerseTap(Object.assign({paneKey, version:p.version}, selectedVerse), span); return; } catch(err){ console.warn("verse sheet failed", err); } }
         openAi("verse");
       });
       vEl.appendChild(span);
+      heads.filter(h=> h[0]>=tl && h[0]>0).forEach(h=>{ const t=vheadEl("bx-vh-"+h[2], h[1]); t.className="bx-vtail bx-vh-"+h[2]; vEl.appendChild(t); });
+      if(v.omitAfter) v.omitAfter.forEach(o=> vEl.appendChild(omittedEl(o, p.version)));
     });
     // v6.5: section headings (bibley-sections.js); kept outside the verse spans
     if(window.BibleySections){ try { window.BibleySections.decorate(paneKey, vEl, {bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, bookName:book[1]}); } catch(err){ console.warn("sections failed", err); } }
     cont.appendChild(vEl);
+    if(BOLLS_CODES[p.version] && !JSON_BIBLES[p.version]){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; c.textContent=versionFullName(p.version)+" \u2014 text \u00a9 its publisher; all rights reserved. Read online via bolls.life."; cont.appendChild(c); }
     if(HAO_LIC[p.version] && HAO_LIC[p.version]!=="public domain"){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; c.textContent=versionFullName(p.version)+" \u2014 "+HAO_LIC[p.version]+" (creativecommons.org/licenses/by-sa/4.0). Text unchanged except spacing."; cont.appendChild(c); }
     if(p.version==="net"){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; const a=document.createElement("a"); a.href="https://netbible.org"; a.target="_blank"; a.rel="noopener"; a.textContent="(NET)"; a.style.color="var(--gold)"; c.appendChild(a); c.appendChild(document.createTextNode(" Scripture quoted by permission. "+NET_COPYRIGHT)); cont.appendChild(c); }   // 10.10.4: NET's free-app terms: "NET" linked to netbible.org
-    if(p.version==="esv"){
-      // Audio per the ESV API docs: https://audio.esv.org/hw/{startVerseId}-{endVerseId}.mp3 (ids are BBCCCVVV)
-      const id=n=> String(p.bookIdx+1).padStart(2,"0")+String(p.chapter).padStart(3,"0")+String(n).padStart(3,"0");
-      const audioUrl="https://audio.esv.org/hw/"+id(verses[0].verse)+"-"+id(verses[verses.length-1].verse)+".mp3";
-      const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5";
-      const a=document.createElement("a"); a.href=audioUrl; a.target="_blank"; a.rel="noopener"; a.textContent="\u25b6 Listen to this chapter (ESV audio)"; a.style.cssText="color:var(--gold);display:inline-block;margin-bottom:8px";
-      const esvLink=document.createElement("a"); esvLink.href="https://www.esv.org"; esvLink.target="_blank"; esvLink.rel="noopener"; esvLink.textContent="ESV"; esvLink.style.color="var(--gold)";
-      c.appendChild(a); c.appendChild(document.createElement("br")); c.appendChild(esvLink); c.appendChild(document.createTextNode(" \u2014 "+ESV_COPYRIGHT));
-      cont.appendChild(c);
-    } inner.appendChild(cont);
+    inner.appendChild(cont);
     paneEl(".reader-main", paneKey).scrollTo({top:0, behavior:"instant"});
     const chapBtn=document.getElementById(`chapBmBtn-${paneKey}`);
     if(chapBtn){ chapBtn.addEventListener("click", ()=>{ toggleBookmark(p.bookIdx,p.chapter); renderBookmarkList(); renderChapterGrid(); renderBookList(""); updateBookmarkUI(); renderVerses(paneKey, verses); if(currentTab==="marks") renderMarks(); }); }
@@ -2399,7 +2515,8 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
       <div class="ai-card" id="vsApplicationCard"><h3>Application</h3>${skeletonHtml([80])}</div>
     `;
     // 10.10 Phase 2 step 5: Hebrew / Greek words of this verse (bibley-words.js, STEPBible data); hidden for anything but the 66 books
-    if(window.BibleyWords) window.BibleyWords.render(document.getElementById("vsWordsCard"), v);
+    // 10.10.7: in the numbering of the translation the verse was read in (Douay-Rheims Psalms, Hebrew Malachi, ...)
+    if(window.BibleyWords) window.BibleyWords.render(document.getElementById("vsWordsCard"), Object.assign({}, v, {version: v.version || panes.a.version}));
     const wsb=document.getElementById("wordStudyBtn"); if(wsb) wsb.addEventListener("click", ()=>{ const T=window.BibleyStudyTools; if(!T) return; closeAi(); T.openWords({bookIdx:v.bookIdx, chapter:v.chapter, verseNum:+v.verseNum, version:panes.a.version, paneKey:"a"}); });
     aiContent.querySelectorAll(".hl-btn").forEach(btn=>{
       btn.addEventListener("click", ()=>{
@@ -2787,20 +2904,23 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   const LABEL_WORDS = [
     ["scr", "what (?:the bible|scripture|god'?s word) says|scripture says|the bible says|scriptures?|bible verses?|key verses?|verses?"],
     ["int", "what (?:it|this) means|interpretation|meaning|explanation"],
-    ["life", "for your life|what (?:it|this) means for you|for you|advice|application|apply (?:it|this)|living it out|practical (?:steps|advice)|in your life"]
+    // 10.10.7: also "Your Life", "For my life", "In my life", "For our lives", "Life application", "Application to your life"
+    ["life", "(?:for|in|into) (?:your|my|our|daily|everyday) li(?:fe|ves)|(?:your|my|our) li(?:fe|ves)|what (?:it|this) means for (?:you|me|us)|for you|advice|(?:life )?application(?: (?:to|for) (?:your|my|our|daily) li(?:fe|ves))?|apply (?:it|this)|living it out|practical (?:steps|advice)"]
   ];
   const LABEL_ALT = LABEL_WORDS.map(x=> x[1]).join("|");
   // a line that IS a label (alone, bold, a heading, with or without a colon), or starts with "Label:" / "**Label**" / "Label —"
-  const LABEL_LINE_RE = new RegExp("^[ \\t]*(?:#{1,6}[ \\t]*)?(?:\\d+[.)][ \\t]*)?(\\*\\*|__|\\*)?[ \\t]*("+LABEL_ALT+")[ \\t]*(?:\\1)?[ \\t]*(?:(?:[:\\u2014\\u2013]|-(?=\\s))[ \\t]*(?:\\*\\*|__)?[ \\t]*|(?=$))", "i");
+  const LABEL_LINE_RE = new RegExp("^[ \\t]*(?:#{1,6}[ \\t]*)?(?:\\d+[.)][ \\t]*)?(\\*\\*|__|\\*)?[ \\t]*("+LABEL_ALT+")[ \\t]*(?:\\1)?[ \\t]*(?:(?:[:\\u2014\\u2013]|-(?=\\s))[ \\t]*(?:\\*\\*|__)?[ \\t]*|[.!]?[ \\t]*(?:\\*\\*|__)?[ \\t]*(?=$))", "i");
   // the glued form a stripped heading leaves behind: "ScriptureMatthew 7:21", "InterpretationThis passage", "For your lifeTry ..."
-  const LABEL_GLUED_RE = /^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?(Scripture|SCRIPTURE|Interpretation|INTERPRETATION|For your life|For Your Life|FOR YOUR LIFE)(?:\*\*|__)?(?=[A-Z0-9\u201c"])/;
+  // 10.10.7: any casing ("SCRIPTURE", "For Your Life", "for your life", "Your Life", "For my life"); the next letter must still be a capital
+  const ciWord = w=> w.replace(/[a-z]/gi, c=> "["+c.toLowerCase()+c.toUpperCase()+"]");
+  const LABEL_GLUED_RE = new RegExp("^[ \\t]*(?:#{1,6}[ \\t]*)?(?:\\*\\*|__)?("+["Scripture","Interpretation"].map(ciWord).join("|")+"|"+ciWord("for")+" (?:"+ciWord("your")+"|"+ciWord("my")+") "+ciWord("life")+"|"+ciWord("your")+" "+ciWord("life")+")(?:\\*\\*|__)?(?=[A-Z0-9\\u201c\"])");
   function labelKind(w){ w=String(w||"").toLowerCase(); for(const [k, alt] of LABEL_WORDS) if(new RegExp("^(?:"+alt+")$","i").test(w)) return k; return null; }
   function splitAnswer(raw){
     const lines = String(raw||"").replace(/\r/g,"").split("\n"), parts = [{ kind:null, lines:[] }];
     for(const line of lines){
       let m = LABEL_LINE_RE.exec(line), kind = null, rest = null;
       if(m){
-        const restRaw = line.slice(m[0].length), hadSep = /[:\u2014\u2013]|-\s/.test(m[0].slice(m[0].toLowerCase().indexOf(m[2].toLowerCase())+m[2].length)) || !!m[1] || /^\s*#/.test(line);
+        const restRaw = line.slice(m[0].length), hadSep = /[:\u2014\u2013.!]|-\s/.test(m[0].slice(m[0].toLowerCase().indexOf(m[2].toLowerCase())+m[2].length)) || !!m[1] || /^\s*#/.test(line);
         // plain "Scripture says that God ..." with no colon, bold or heading is a sentence, not a label
         if(hadSep || !restRaw.trim()) { kind = labelKind(m[2]); rest = restRaw; }
       }
@@ -2845,19 +2965,80 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       .replace(/\uE002/g, '<span class="ai-quote">\u201c').replace(/\uE003/g, '\u201d</span>')
       .replace(/\uE000/g, '<span class="ai-uncited" title="No verse is given for this, so check it yourself">').replace(/\uE001/g, '</span><span class="ai-uncited-tag">no verse cited</span>');
   }
+  function answerBlock(k, body){
+    if(k==="scr") return '<div class="ai-part ai-scr"><span class="ai-part-h">Scripture</span>'+citedHtml(body, "scr")+'</div>';
+    if(k==="life") return '<div class="ai-part ai-life"><span class="ai-part-h">For your life<small>Advice, not Scripture</small></span>'+citedHtml(body, "life")+'</div>';
+    const who = TRADITION_RE.test(body) ? "" : '<small>Bibley\u2019s summary, not Scripture</small>';
+    return '<div class="ai-part ai-int"><span class="ai-part-h">Interpretation'+who+'</span>'+citedHtml(body, "int")+'</div>';
+  }
   function formatCitedAnswer(raw){
     const parts = splitAnswer(String(raw||"").trim());
     const intro = parts.filter(p=> !p.kind).map(p=> p.body).join("\n\n");
     const by = { scr:[], int:[], life:[] }; parts.forEach(p=>{ if(p.kind) by[p.kind].push(p.body); });
-    const block = (k, body)=>{
-      if(k==="scr") return '<div class="ai-part ai-scr"><span class="ai-part-h">Scripture</span>'+citedHtml(body, "scr")+'</div>';
-      if(k==="life") return '<div class="ai-part ai-life"><span class="ai-part-h">For your life<small>Advice, not Scripture</small></span>'+citedHtml(body, "life")+'</div>';
-      const who = TRADITION_RE.test(body) ? "" : '<small>Bibley\u2019s summary, not Scripture</small>';
-      return '<div class="ai-part ai-int"><span class="ai-part-h">Interpretation'+who+'</span>'+citedHtml(body, "int")+'</div>';
-    };
     let html = intro ? '<div class="ai-reply">'+citedHtml(intro, "reply")+'</div>' : "";
-    ANSWER_ORDER.forEach(k=>{ if(by[k].length) html += block(k, by[k].join("\n\n")); });
+    ANSWER_ORDER.forEach(k=>{ if(by[k].length) html += answerBlock(k, by[k].join("\n\n")); });
     return html;
+  }
+  // 10.10.7: structured answers. The AI sends JSON {reply, scripture: [references only], interpretation, life} (Bibley Cloud via the
+  // Worker, Bibley Pro via its prompt). Every reference is checked against the real chapter and verse counts (bibley-scripture.js) and
+  // the verse is shown from Bibley's own Bible files (fillScripture), never words the AI typed. Same layout as before: the warm reply,
+  // then Scripture, Interpretation, For your life. An answer that isn't valid, complete JSON goes through the checked formatter above
+  // with a hidden .ai-json-bad marker, which makes bibley-study.js put "Unchecked AI answer" on top.
+  const SCR = window.BibleyScripture || null;
+  if(SCR) SCR.setResolver(findBookIndex);
+  // which Bible the verse text comes from: the reader's translation when it is one of the Bibles bundled with Bibley (public domain or
+  // openly licensed, bibles/*.json.gz), otherwise the KJV. Never the ESV or NET (not bundled; 10.10.4: ESV text must never reach an AI,
+  // and an answer's text is part of the chat the AI sees next time).
+  function scriptureVersion(){ const v=String((panes.a && panes.a.version)||"").toLowerCase(); return JSON_BIBLES[v] ? v : "kjv"; }
+  function uncheckedMarker(why){ return '<span class="ai-json-bad" hidden data-why="'+escapeHtml(why)+'"></span>'; }
+  function renderStructuredAnswer(a){
+    const ver = scriptureVersion();
+    let html = '<div class="ai-reply">'+citedHtml(a.reply, "reply")+'</div>';
+    const rows = (a.refs||[]).map(r=> '<div class="ai-scr-row"><button type="button" class="vref" data-ref="'+escapeHtml(r.ref)+'" data-known="1">'+escapeHtml(r.label)+'</button> <span class="ai-bible-text" data-ref="'+escapeHtml(r.ref)+'" data-ver="'+escapeHtml(ver)+'" data-pending="1">\u2026</span></div>')
+      .concat((a.rejected||[]).map(r=> '<div class="ai-scr-row"><button type="button" class="vref'+(r.why==="book" ? ' bad-book' : '')+'" data-ref="'+escapeHtml(r.label)+'" data-known="'+(r.why==="book" ? 0 : 1)+'">'+escapeHtml(r.label)+'</button><span class="ai-scr-rej">'+(r.why==="book" ? "not a book of the Bible" : "not in the Bible")+', so no text is shown</span></div>'));
+    if(rows.length) html += '<div class="ai-part ai-scr ai-scr-checked"><span class="ai-part-h">Scripture<small>'+escapeHtml(versionName(ver))+' text from Bibley\u2019s Bible</small></span>'+rows.join("")+'</div>';
+    if(a.interpretation) html += answerBlock("int", a.interpretation);
+    if(a.life) html += answerBlock("life", a.life);
+    if(a.notRefs) html += uncheckedMarker("Scripture that wasn\u2019t given as a verse reference");
+    return html;
+  }
+  // raw AI output that was asked for JSON -> html. opts.parsed: an answer the Worker already parsed.
+  function renderAiAnswer(raw, opts){
+    opts = opts || {};
+    const g = guardAnswer(raw);
+    if(g!==String(raw||"")) return formatCitedAnswer(g);   // drift: Bibley's own redirect text
+    if(!SCR) return formatCitedAnswer(raw) + uncheckedMarker("this answer couldn\u2019t be checked");
+    const p = opts.parsed ? SCR.parseAnswer(JSON.stringify(opts.parsed)) : SCR.parseAnswer(raw);
+    if(p.ok){
+      const a = p.answer, joined = [a.reply, a.interpretation, a.life].join("\n");
+      if(guardAnswer(joined)!==joined) return formatCitedAnswer(DRIFT_REPLACEMENT);
+      return renderStructuredAnswer(a);
+    }
+    return formatCitedAnswer(p.text || String(raw||"")) + uncheckedMarker(p.why==="incomplete" ? "the answer came back incomplete" : "the answer didn\u2019t come back in Bibley\u2019s checked format");
+  }
+  // fill each Scripture row of a checked answer with the verse from Bibley's own Bibles
+  async function scriptureText(ref, ver){
+    try { const t = await fetchVerseText(ref, ver); if(t) return { text:t, ver }; } catch(e){}
+    try {   // offline: the KJV Bibley 3.0 keeps on this device
+      const LAI=window.BibleyLocalAI, r=parseRef(ref);
+      if(r && LAI && LAI.ensureKJV && LAI.verseAt){ await LAI.ensureKJV(); const out=[]; for(let v=r.from; v<=r.to; v++){ const x=LAI.verseAt(r.bookIdx, r.chapter, v); if(x && x.text) out.push(x.text); } if(out.length) return { text: out.join(" "), ver:"kjv" }; }
+    } catch(e){}
+    if(ver!=="kjv"){ try { const t = await fetchVerseText(ref, "kjv"); if(t) return { text:t, ver:"kjv" }; } catch(e){} }
+    return null;
+  }
+  function fillScripture(container){
+    container.querySelectorAll(".ai-bible-text[data-pending]").forEach(el=>{
+      el.removeAttribute("data-pending");
+      const ref = el.dataset.ref, ver = JSON_BIBLES[el.dataset.ver] ? el.dataset.ver : "kjv";
+      el._filled = scriptureText(ref, ver).then(res=>{
+        if(!res){ el.textContent = "Couldn\u2019t load this verse right now. Tap the reference to read it."; el.classList.add("ai-bible-missing"); return; }
+        let t = String(res.text).replace(/\u00b6\s*/g, "").replace(/\s+/g, " ").trim();
+        const words = t.split(" ");
+        if(words.length > 160) t = words.slice(0, 160).join(" ") + " \u2026";
+        el.textContent = "\u201c"+t+"\u201d" + (res.ver!==ver ? " ("+versionName(res.ver)+")" : "");
+        el.title = ref+" ("+versionName(res.ver)+"), from Bibley\u2019s own Bible text";
+      });
+    });
   }
   const refCheckCache = {};
   // 10.8: checked against the King James text on this device first (Bibley 3.0's copy), so it works offline; then the BSB online
@@ -2873,6 +3054,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const r = parseRef(ref);
     if(!r) return (refCheckCache[ref] = Promise.resolve("bad"));
     if(r.chapter<1 || r.chapter>BOOKS[r.bookIdx][2]) return (refCheckCache[ref] = Promise.resolve("bad"));
+    // 10.10.7: the real chapter and verse counts of the Bibles bundled with Bibley (bibley-scripture.js), offline, no fetch
+    if(SCR && SCR.verses(r.bookIdx, r.chapter)) return (refCheckCache[ref] = Promise.resolve(SCR.exists(r.bookIdx, r.chapter, r.from, r.to) ? "ok" : "bad"));
     // Existence check against the full chapter from the Free Use Bible API (BSB):
     // no rate limit, and one fetch covers every verse cited from that chapter.
     const loc = localRefCheck(r); if(loc) return (refCheckCache[ref] = Promise.resolve(loc));
@@ -2891,6 +3074,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   }
   function verifyRefs(container){
     if(!container) return;
+    fillScripture(container);   // 10.10.7
     container.querySelectorAll(".vref:not([data-checked])").forEach(btn=>{
       btn.dataset.checked = "1";
       if(btn.dataset.known!=="1"){ btn.classList.add("bad"); btn.title="Not a book of the Bible \u2014 this reference doesn't exist"; return; }
@@ -3015,7 +3199,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     let d; if(m.role==="user"){ d=document.createElement("div"); d.textContent=m.text||""; } else { d=new DOMParser().parseFromString("<!doctype html><body>"+String(m.text||""), "text/html").body; }   // 10.10.2: inert
     let st=null;
     const se=d.querySelector(".b3-st"); if(se){ try{ st=JSON.parse(se.getAttribute("data-st")||"null"); }catch(e){} }
-    d.querySelectorAll(".b3-st,.b3-sugg,.lai-refs,.lai-theo,.ai-engine-note,button:not(.vref),.sources,.scripture-source").forEach(x=>x.remove());
+    d.querySelectorAll(".b3-st,.b3-sugg,.lai-refs,.lai-theo,.ai-engine-note,button:not(.vref),.sources,.scripture-source,.ai-bible-text,.vref-text,details.bst-cited,.ai-unchecked,.ai-json-bad").forEach(x=>x.remove());   // 10.10.7: looked-up verse text never goes back to an AI
     const o={ role: m.role==="user" ? "user" : "assistant", content: (d.textContent||"").replace(/[ \t]+/g," ").trim().slice(0,700) }; if(st) o.st=st; return o;
   }
   function chatContext(){
@@ -3047,7 +3231,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try { const p=panes.a, book=BOOKS[p.bookIdx]; ctx=" The reader has "+book[1]+" "+p.chapter+" ("+String(p.version||"").toUpperCase()+") open.";
       if(selectedVerse && selectedVerse.bookIdx===p.bookIdx && selectedVerse.chapter===p.chapter) ctx+=" Selected verse "+selectedVerse.bookName+" "+selectedVerse.chapter+":"+selectedVerse.verseNum+(aiMaySeeText(p.version) ? ": "+String(selectedVerse.text||"").slice(0,220) : ""); } catch(e){}
     let d=""; try { d=localStorage.getItem("bibley_ai_depth_v1")||""; } catch(e){}
-    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. Plain text, short paragraphs, no Markdown headings or bold. "+ANSWER_FORMAT_RULE+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
+    return "You are Bibley, a warm, careful Bible study helper. Ground answers in Scripture and cite references (Book chapter:verse). Say so when Christians disagree. Never invent Hebrew or Greek words, quotes or history. No Markdown headings or bold. "+ANSWER_JSON_RULE+(d==="simple" ? " Use simple words and short sentences." : d==="deep" ? " Add brief historical context and 2 cross-references." : "")+ctx;
   }
   // 10.2: Bibley Cloud 3.0 / 4.0 get only the reading context (the server writes the Bibley persona, the same voice as on-device 3.0 / 4.0)
   function cloudContext(){
@@ -3105,7 +3289,10 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         if(r && r.safety){ clearInterval(tick); thinkingDiv.remove(); addMsg("ai", safetyHtml(r.safety), null); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false; return; }   // 10.10.1: the server's own crisis check
         let sources=[]; try { const p=panes.a, book=BOOKS[p.bookIdx]; sources=await findRelatedVerses(q, cache[p.version+"/"+book[0]+"/"+p.chapter]||[], book, p.chapter, p.version); } catch(e){}
         clearInterval(tick); thinkingDiv.remove();
-        addMsg("ai", topicNote(q) + formatCitedAnswer(guardAnswer(r.text)) + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
+        // 10.10.7: the Worker sends format "json" + answer (checked Scripture) or format "text" (JSON failed: Unchecked AI answer); a Worker
+        // from before 10.10.7 sends no format and its labelled text goes through the checked formatter as before
+        const shown = r.format==="json" && r.answer ? renderAiAnswer(r.text, { parsed: r.answer }) : r.format ? renderAiAnswer(r.text) : formatCitedAnswer(guardAnswer(r.text));
+        addMsg("ai", topicNote(q) + shown + '<div class="ai-engine-note">'+escapeHtml(CA.note(r))+'</div>' + b3Extras({ suggest: r.suggest }), sources);
         memSoon(); aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false;
         return;
       } catch(e){
@@ -3116,7 +3303,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     try {
       const ans=await answerWithScripture(q);
       clearInterval(tick); thinkingDiv.remove();
-      addMsg("ai", topicNote(q) + formatCitedAnswer(ans.text), ans.sources);
+      addMsg("ai", topicNote(q) + renderAiAnswer(ans.text), ans.sources);   // 10.10.7: JSON -> checked Scripture; anything else -> Unchecked AI answer
       memSoon();
     } catch(err){
       clearInterval(tick); thinkingDiv.remove();
@@ -3136,6 +3323,11 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   // 10.8.6: one answer shape for every model the app writes a prompt for (the Worker has the same rule for Bibley Cloud 3.0 / 4.0):
   // a short warm reply first, then "Scripture:", "Interpretation:", "For your life:" (shown in ANSWER_ORDER by formatCitedAnswer)
   const ANSWER_FORMAT_RULE = "Start with a short, warm, natural reply that talks to the person as \"you\" (2 to 4 sentences, like a friend; you may end with one short question back to them). Then write three parts, each starting with its label on its own line, in this order:\nScripture: the verses that back it up, one point per line, each followed by its reference (Book chapter:verse). Use quotation marks only for a verse's exact words; otherwise say it in your own words with no quotation marks.\nInterpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example \"many Protestants\", \"Catholic teaching\", \"Augustine\") or \"one common reading\".\nFor your life: 2 to 4 short, concrete, kind steps or encouragements tied to those verses, spoken to \"you\", not preachy.\nNever invent a verse, a quote, a writer or a source. If the question assumes a verse, book or saying that isn't in the Bible, say so first. For a disputed passage (Mark 16:9-20, John 7:53-8:11) say the earliest manuscripts don't include it. If you aren't sure of a reference or its wording, say so. For a request to explain a passage, keep For your life to one or two lines.";
+  // 10.10.7: the chat answer as JSON (Bibley Pro and the legacy cloud route; the Worker has the same rule for Bibley Cloud 3.0 / 4.0).
+  // "scripture" is references only: the app shows each verse from its own Bible files (renderAiAnswer), never words the AI typed.
+  // The Explore tab keeps ANSWER_FORMAT_RULE (it shows plain text through the checked formatter).
+  const ANSWER_JSON_RULE = "Reply with only a JSON object and nothing else, in this shape: {\"reply\": \"...\", \"scripture\": [\"Book chapter:verse\", ...], \"interpretation\": \"...\", \"life\": \"...\"}.\nreply: a short, warm, natural reply that talks to the person as \"you\" (2 to 4 sentences, like a friend; you may end with one short question back to them).\nscripture: the references of the verses that back it up, as \"Book chapter:verse\" or \"Book chapter:verse-verse\", references only, never the verse words (the app shows the real text).\ninterpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example \"many Protestants\", \"Catholic teaching\", \"Augustine\") or \"one common reading\".\nlife: 2 to 4 short, concrete, kind steps or encouragements tied to those verses, spoken to \"you\", not preachy.\nNever invent a verse, a quote, a writer or a source. If the question assumes a verse, book or saying that isn't in the Bible, say so first in reply. For a disputed passage (Mark 16:9-20, John 7:53-8:11) say the earliest manuscripts don't include it. If you aren't sure of a reference, leave it out.";
+  function chatSystemPrompt(){ return scholarBase().replace(ANSWER_FORMAT_RULE, ANSWER_JSON_RULE).replace(" no markdown.", " no markdown inside the JSON strings.") + aiDepthNote(); }
   // The Study Assistant has one voice (v4.2 removed the mode buttons): scripture-grounded,
   // clear and friendly, and it leaves out Hebrew/Greek words it is not sure of.
   function scholarSystemPrompt(){
@@ -3149,7 +3341,7 @@ ${ANSWER_FORMAT_RULE}`;
   async function answerWithScripture(question){
     const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const currentVerses=cache[key]||[];
     const currentText = aiMaySeeText(p.version) ? currentVerses.map(v=> `${book[1]} ${p.chapter}:${v.verse} \u2014 ${v.text}`).join("\n").slice(0,4000) : "(the reader has the ESV open; its text is not shared with AI)";   // 10.10.4
-    const system = scholarSystemPrompt();
+    const system = chatSystemPrompt();   // 10.10.7: JSON answer (references only)
     // Include the rolling summary of older conversation (if any) plus recent
     // turns verbatim, so the assistant has real continuity across a long
     // conversation instead of only ever seeing the last few messages.
@@ -3230,7 +3422,7 @@ ${ANSWER_FORMAT_RULE}`;
     aiContent.querySelectorAll(".mark-item[data-type='hl']").forEach(el=>{
       el.addEventListener("click", (e)=>{
         if(e.target.classList.contains("remove-hl")){ removeHighlight(el.dataset.key); const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const verses=cache[key]; if(verses) renderVerses("a", verses); renderMarks(); return; }
-        const hl=getHighlights()[el.dataset.key]; if(hl){ panes.a.bookIdx=hl.bookIdx; panes.a.chapter=hl.chapter; renderBookList(""); renderChapterGrid(); loadPane("a"); setTimeout(()=>{ selectedVerse={bookName:hl.bookName, chapter:hl.chapter, verseNum:hl.verseNum, text:hl.text, bookIdx:hl.bookIdx, key:el.dataset.key, color:hl.color}; openAi("verse"); }, 600); }
+        const hl=getHighlights()[el.dataset.key]; if(hl){ panes.a.bookIdx=hl.bookIdx; panes.a.chapter=hl.chapter; renderBookList(""); renderChapterGrid(); loadPane("a"); setTimeout(()=>{ selectedVerse={bookName:hl.bookName, chapter:hl.chapter, verseNum:hl.verseNum, text:hl.text, bookIdx:hl.bookIdx, key:el.dataset.key, color:hl.color, version:panes.a.version}; openAi("verse"); }, 600); }
       });
     });
     const clearBtn=document.getElementById("clearAllMarks");
@@ -3255,7 +3447,7 @@ ${ANSWER_FORMAT_RULE}`;
     goTo: (bookIdx, chapter)=>{ if(!BOOKS[bookIdx]) return; const p=panes.a; p.bookIdx=bookIdx; p.chapter=Math.max(1, Math.min(chapter, BOOKS[bookIdx][2])); renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); closeDrawer(); loadPane("a"); followB(); },
     rerender: ()=>{ ["a","b"].forEach(k=>{ if(k==="b" && !compareMode) return; const p=panes[k]; const key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; if(cache[key]){ const sc=paneEl(".reader-main", k).scrollTop; renderVerses(k, cache[key]); paneEl(".reader-main", k).scrollTop=sc; } }); if(currentTab==="marks") renderMarks(); },
     refreshLists: ()=>{ renderBookmarkList(); renderChapterGrid(); updateBookmarkUI(); if(currentTab==="marks") renderMarks(); },
-    studyVerse: (v)=>{ selectedVerse={bookName:v.bookName, chapter:v.chapter, verseNum:v.verseNum, text:v.text, bookIdx:v.bookIdx, key:v.key, color:v.color||null}; openAi("verse"); },
+    studyVerse: (v)=>{ selectedVerse={bookName:v.bookName, chapter:v.chapter, verseNum:v.verseNum, text:v.text, bookIdx:v.bookIdx, key:v.key, color:v.color||null, version:v.version||panes.a.version}; openAi("verse"); },
     closeDrawer: ()=> closeDrawer(), closeAi: ()=> closeAi(),
     // 6.4 chat memory bridge (bibley-memory.js, Settings > Chat history)
     chatDB: ChatDB, activeConvo: ()=> activeConvoId,
@@ -3263,7 +3455,7 @@ ${ANSWER_FORMAT_RULE}`;
     openConvo: async (id)=>{ conversations = await ChatDB.listConversations(); await switchConversation(id, false); openAi("chat"); },
     resetChats: async ()=>{ conversations = await ChatDB.listConversations(); if(!conversations.length){ conversations=[await ChatDB.createConversation("Study Chat")]; } if(!conversations.some(c=> c.id===activeConvoId)){ activeConvoId=null; await switchConversation(conversations[0].id, false); } if(currentTab==="chat") renderChat(); },
     // 5.4 study bridge (bibley-study.js)
-    ai: { generate: (sys, user, max)=> generateWithAI(sys, user, max), format: (t)=> formatAiAnswer(t), formatCited: (t)=> formatCitedAnswer(t), verify: (el)=> verifyRefs(el), guard: (t)=> guardAnswer(t), errorMessage: (e)=> aiErrorMessage(e), systemPrompt: ()=> scholarSystemPrompt(), skeleton: (w)=> skeletonHtml(w) },
+    ai: { generate: (sys, user, max)=> generateWithAI(sys, user, max), format: (t)=> formatAiAnswer(t), formatQuoted: (t)=> citedHtml(t, "reply"), formatCited: (t)=> formatCitedAnswer(t), renderAnswer: (t, o)=> renderAiAnswer(t, o), chatSystemPrompt: ()=> chatSystemPrompt(), verify: (el)=> verifyRefs(el), guard: (t)=> guardAnswer(t), errorMessage: (e)=> aiErrorMessage(e), systemPrompt: ()=> scholarSystemPrompt(), skeleton: (w)=> skeletonHtml(w) },
     parseRef: (r)=> parseRef(r), findBookIndex: (n)=> findBookIndex(n), escapeHtml: (t)=> escapeHtml(t), sanitizeHtml: (h)=> sanitizeHtml(h),
     getChapter: async (version, bookIdx, chapter)=>{ const key=version+"/"+BOOKS[bookIdx][0]+"/"+chapter; if(cache[key]) return cache[key]; const v = await externalChapter(version, bookIdx, chapter); cache[key]=v; if(version==="esv") trimEsvMemory(key); return v; },
     selectedVerse: ()=> selectedVerse, switchTab: (t)=> switchTab(t), openAi: (t)=> openAi(t), currentTab: ()=> currentTab,

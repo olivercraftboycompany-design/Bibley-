@@ -3,7 +3,7 @@
    with a live preview, Home & navigation (bottom bar + Today cards), Widgets, and a hidden
    Tester / Labs menu (tap the version in About 7 times).
    Storage: existing settings keep their own keys as the source of truth (bibley_prefs_v1 through
-   BibleyFX.prefs, bibley_ai_depth_v1, bible_esv_api_key_v1, bible_version_a_v1 via the version
+   BibleyFX.prefs, bibley_ai_depth_v1, bible_version_a_v1 via the version
    picker, Device settings through bibley-device.js). New data only under NEW keys:
    "bibley_settings_v2" (appearance extras, modes, layout) and "bibley_flags_v1" (Tester flags). */
 (() => {
@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.10.6";
+  const APP_VER = "1.9", WEB_VER = "10.10.10";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -396,7 +396,7 @@
     ["Animations", "motion animation reduce", "appearance", "motion"], ["Reset appearance", "reset default", "appearance", "reset"],
     ["Verse numbers", "verse number style superscript inline hidden", "reading", "vnum"], ["Paragraph or verse per line", "layout paragraph lines", "reading", "layout"],
     ["Section headings", "sections headings titles chapter split", "reading", "sections"], ["Section context", "section context background notes headings", "reading", "sectionctx"],
-    ["Bible version", "translation version kjv web esv", "reading", "version"], ["ESV key", "esv api key crossway", "reading", "esv"],
+    ["Bible version", "translation version kjv web nkjv nlt nasb", "reading", "version"],
     ["Modes", "modes presets", "modes", ""], ["Focus mode", "focus distraction", "modes", "m-focus"], ["Night mode", "night dark warm dim", "modes", "m-night"],
     ["Simple mode", "kids simple child", "modes", "m-kids"], ["Study mode", "study cross references notes", "modes", "m-study"], ["Prayer mode", "prayer pray", "modes", "m-prayer"],
     ["Low data mode", "low data offline", "modes", "m-lowdata"], ["Accessibility mode", "accessibility large high contrast", "modes", "m-access"],
@@ -531,7 +531,6 @@
   const CFA = () => { if (window.BibleyFathers) return window.BibleyFathers.prefs(); const p = load("bibley_fathers_v1", {}) || {}; return { fathers: p.fathers !== false, summa: p.summa !== false }; };
   PAGES.reading = { title: "Reading", render(el) {
     const s = S(), vs = document.getElementById("versionSelect");
-    const esv = (() => { try { return !!localStorage.getItem("bible_esv_api_key_v1"); } catch { return false; } })();
     el.innerHTML = group("", row({ ic: IC.wheel, t: "How the page looks", s: "Verse numbers, layout, headings and red letters are in The Potter\u2019s Wheel", go: "potter", ga: "pw-readview" })) +
       group("Libraries", swRow("cfaFathers", "Church Fathers", "18 early church fathers and their writings, with portraits", CFA().fathers, "cfafathers", window.BibleyFathers ? window.BibleyFathers.icon : IC.book) +
         swRow("cfaSumma", "Summa Theologica", "St. Thomas Aquinas, every question and article. Also turns his Catena Aurea on the Gospels on or off, in the library and in Fathers on this verse", CFA().summa, "cfasumma", IC.book) +
@@ -544,8 +543,7 @@
           (T ? row({ ic: IC.info, t: "Sources & credits", s: "Where the study data comes from", act: "stcredits" }) : ""), "studytools"); })() +
       (window.BibleyReading ? group("Compare", swRow("cmpDiff", "Highlight differences", "Mark the words that differ between the two translations and show how different each chapter is", window.BibleyReading.diff.get(), "cmpdiff")) : "") +
       field("Bible version", '<select class="fx-input bs-select" data-anchor="version">' + (vs ? vs.innerHTML : "") + "</select>", "version") +
-      group("", row({ ic: IC.data, t: "Offline Bibles", s: "What's saved on this phone \u00b7 Save for offline", go: "offline", anchor: "offline" })) +
-      group("", row({ ic: IC.lock, t: "ESV API key", s: esv ? "Saved on this phone. Tap to change" : "Needed only to read the ESV", act: "esv", anchor: "esv" }));
+      group("", row({ ic: IC.data, t: "Offline Bibles", s: "What's saved on this phone \u00b7 Save for offline", go: "offline", anchor: "offline" }));
     const sel = el.querySelector(".bs-select"); if (vs && sel) { sel.value = vs.value; sel.onchange = () => { vs.value = sel.value; vs.dispatchEvent(new Event("change", { bubbles: true })); toast("Bible version: " + sel.options[sel.selectedIndex].text); }; }
     wire(el, { sw: (k, on) => {
       if (k === "cmpDiff" && window.BibleyReading) window.BibleyReading.diff.set(on);
@@ -553,7 +551,6 @@
       if (stKey) setStudyPref(stKey, on);
       if (k === "cfaFathers" || k === "cfaSumma") { const patch = k === "cfaFathers" ? { fathers: on } : { summa: on }; if (window.BibleyFathers) window.BibleyFathers.setPrefs(patch); else { try { localStorage.setItem("bibley_fathers_v1", JSON.stringify(Object.assign(CFA(), patch))); } catch {} } rerender(); }
     }, act: async a => {
-      if (a === "esv") { const cur = (() => { try { return localStorage.getItem("bible_esv_api_key_v1") || ""; } catch { return ""; } })(); const k = await bPrompt("Paste your free ESV API key from api.esv.org. It is stored only on this phone.", cur, { title: "ESV API key", okLabel: "Save" }); if (k != null && k.trim()) { try { localStorage.setItem("bible_esv_api_key_v1", k.trim()); } catch {} toast("ESV key saved"); rerender(); } }
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
       if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
     } });
@@ -590,12 +587,15 @@
     el.innerHTML = '<p class="bs-note" style="margin:4px 6px 10px">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
       (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
       group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
-      '<p class="bs-note" style="margin:8px 6px">Other public-domain and openly licensed translations (BBE, WEBBE, other languages) keep the chapters you open. The copyrighted ones Bibley offers (ESV with your own key, NET) read online only and are never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
+      '<p class="bs-note" style="margin:8px 6px">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
     const paint = (rowEl, st) => {
       if (!rowEl || !el.isConnected) return;
       const id = rowEl.dataset.ob, stEl = rowEl.querySelector(".ob-st"), bt = rowEl.querySelector(".ob-btns");
       if (OB_BUSY[id]) { stEl.textContent = "Saving\u2026 (downloading and checking)"; bt.innerHTML = ""; return; }
       stEl.textContent = line(st) + (st.note && st.state !== "saved" ? " \u00b7 " + st.note : "");
+      // Phase 3: which edition is bundled and when its text was revised / copied
+      let edEl = rowEl.querySelector(".ob-ed");
+      if (st.edition) { if (!edEl) { edEl = document.createElement("small"); edEl.className = "ob-st ob-ed"; stEl.insertAdjacentElement("afterend", edEl); } edEl.textContent = st.edition; } else if (edEl) edEl.remove();
       bt.innerHTML = st.canSave ? (st.state === "saved" ? '<button type="button" class="fx-btn small" data-obrm="' + esc(id) + '">Remove</button>' : '<button type="button" class="fx-btn small primary" data-obsave="' + esc(id) + '">Save for offline</button>') : "";
       const sb = bt.querySelector("[data-obsave]"), rb = bt.querySelector("[data-obrm]");
       if (sb) sb.onclick = async () => {
@@ -1069,7 +1069,7 @@
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards and the welcome screen, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
-    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 whole-Bible files (11 public domain, like the KJV, BSB and WEB, and 4 openly licensed under CC BY-SA 4.0) save whole with Save for offline; the copyrighted ESV and NET are never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
+    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 whole-Bible files (11 public domain, like the KJV, BSB and WEB, and 4 openly licensed under CC BY-SA 4.0) save whole with Save for offline; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
     ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
@@ -1195,7 +1195,7 @@
     el.innerHTML = '<div class="bs-card bs-prose">' +
       "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, journal, chats) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
-        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>api.esv.org</b> (the ESV, only with your own key, which is kept on this phone and sent only there). ESV audio plays from <b>audio.esv.org</b>. Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
+        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
       sec("Asking the AI",
         "<p><b>Bibley on this device (3.0 / 4.0):</b> your questions stay on this phone. Its files download once from <b>huggingface.co</b>, <b>cdn.jsdelivr.net</b> and GitHub, which only see your IP.</p>" +
         "<p><b>Bibley API</b> (the usual pick when you're signed out): your question, the chapter you're reading, the last few messages of this chat, a short summary of older messages and, if memory is on, what Bibley remembers about you go to Bibley's server <b>bibley-ai-proxy.vercel.app</b> (Vercel), which asks <b>Groq</b> or <b>Google Gemini</b> to write the answer.</p>" +
@@ -1213,7 +1213,7 @@
       sec("Daily verse notifications",
         "<p>If you turn them on, your phone's notification address goes to <b>bibley-push.sites.tab.bot</b> so it can send the daily verse.</p>") +
       sec("Links you tap",
-        "<p>These open only when you tap them: <b>www.esv.org</b>, <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download).</p>") +
+        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download).</p>") +
       sec("Deleting things",
         "<p>Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it.</p>") +
       "</div>" +

@@ -32,3 +32,8 @@ button.bw-row:focus-visible { box-shadow: inset 0 0 0 2px var(--gold); }
 .bw-here-g { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
 .bw-screen .bw-credit { margin-top: 10px; }
 html.theme-sepia .bw-ow, html.theme-light .bw-ow { color: var(--gold-soft); }
+/* 10.10.7: the text the words come from, numbering differences, edition notes, and each word's grammar */
+.bw-card .bw-ed, .bw-card .bw-map, .bw-card .bw-ednote { margin: 0 0 6px; }
+.bw-gram { line-height: 1.4; overflow-wrap: anywhere; }
+.bw-var { color: var(--gold); }
+.bw-here .bw-gram { margin: 6px 0 0; }

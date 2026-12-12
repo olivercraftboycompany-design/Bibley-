@@ -38,3 +38,10 @@ Thank you to both readers for giving their recordings away freely.
 - Changes: reduced to one compact file per book (word, transliteration, English gloss, Strong's number, short meaning), cantillation
   marks removed, put in KJV verse numbers, Greek limited to the words of the Greek text behind the KJV (Scrivener 1894) and
   the closing notes after the letters left out. Built by `tools/build-words.py`. **The derived files are CC BY 4.0 too.**
+- 10.10.7: also from the same commit, TVTMS (Translators Versification Traditions with Methodology for Standardisation) for
+  `data/words/versemap.json` (other translations' verse numbers -> KJV verses, built by `tools/build-versemap.py`) and TEHMC /
+  TEGMC (Translators Expansion of Hebrew / Greek Morphology Codes) for `data/words/morph.json` (each word's grammar in English).
+  Changes made to the STEPBible data (noted here as the licence asks): Greek words use the Textus Receptus spelling where TAGNT
+  gives it; G1722 written with a smooth breathing (TAGNT has a rough breathing on a few TR-only words); finite Hebrew verbs whose
+  STEP sense is a participle noun ("lover") get the verb meaning; one TVTMS test corrected (Psa.19 "Psa.18:15=NotExist" ->
+  "=Last").

@@ -16,3 +16,20 @@ body .verses-text .bx-sec-load i { display: block; height: 9px; border-radius: 5
 body .verses-text .bx-sec-load i:last-child { width: 62%; }
 @keyframes bxSecPulse { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { body .verses-text .bx-sec-load i { animation: none; } }
+/* Phase 3 (Scripture integrity): what is not verse text is drawn apart from it (index.html renderVerses) */
+body .verses-text .bx-vhead, body .verses-text .bx-vtail { display: block; line-height: 1.4; color: var(--ink-dim); font-style: italic; font-size: .82em; margin: .9em 0 .3em; }
+body .verses-text .bx-vtail { margin: .4em 0 .9em; color: var(--ink-faint); }
+body .verses-text .bx-ptitle { margin: .2em 0 .55em; }
+body .verses-text .bx-vh-sp, body .verses-text .bx-inl.bx-vh-sp { font-style: normal; font-size: .72em; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+body .verses-text .bx-vh-acr { font-style: normal; font-size: .78em; letter-spacing: .1em; color: var(--ink-faint); }
+body .verses-text .bx-inl { display: block; margin: .55em 0 .25em; font-size: .82em; font-style: italic; color: var(--ink-dim); line-height: 1.4; }
+body .verses-text .bx-selah { font-style: italic; font-size: .82em; letter-spacing: .06em; color: var(--ink-faint); margin-left: .35em; white-space: nowrap; }
+body .verses-text .bx-omit { display: block; margin: .45em 0; font-size: .74em; line-height: 1.5; color: var(--ink-faint); font-style: italic; }
+body .verses-text .bx-omit b { font-style: normal; font-weight: 600; margin-right: 2px; }
+body .verses-text .bx-omit-why { border: 0; background: none; padding: 0 0 0 2px; color: var(--gold); font: inherit; cursor: pointer; }
+body .verses-text .bx-omit-n { display: block; margin-top: 3px; padding-left: 9px; border-left: 1px solid #c9a86766; }
+body .verses-text .bx-omit-n[hidden] { display: none; }
+body .verses-text .bx-t4t-fig { font-size: .58em; vertical-align: super; letter-spacing: .04em; color: var(--ink-faint); text-decoration: none; margin-left: 1px; cursor: help; }
+body .verses-text .bx-t4t-or { color: var(--ink-dim); }
+body .verses-text .bx-t4t-alt { font-style: normal; }
+body .verses-text .bx-t4t-sl { font-style: normal; color: var(--ink-faint); }

@@ -237,7 +237,7 @@
       var lastS = sectionText(text, labels, labels.length - 1);
       if (lastS && !endsCleanly(lastS)) problems.push("ends mid-sentence");
       labels.forEach(function (l, i) { var s = sectionText(text, labels, i); if (s && !balanced(s)) problems.push("unclosed bracket in " + l); });
-    } else if (!endsCleanly(text.replace(/[\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, "")) && finish !== "stop") {
+    } else if (!/^\s*(?:```(?:json)?\s*)?\{[\s\S]*\}\s*(?:```)?\s*$/.test(text) && !endsCleanly(text.replace(/[\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, "")) && finish !== "stop") {   // 10.10.7: a closed JSON answer ends cleanly
       problems.push("ends mid-sentence");
     }
     return problems;

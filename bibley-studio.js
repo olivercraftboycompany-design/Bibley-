@@ -463,9 +463,21 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.6";
+  const APP_VERSION = "10.10.10";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.10", date: "December 2026", items: [
+      ["More translations are back", "The NKJV, NLT, NASB, CSB, The Message, the Amplified Bible and the other popular translations are back in the version picker, so you can read them again (the ESV is no longer offered; if you were reading it, Bibley opens the KJV instead)."]
+    ] },
+    { v: "10.10.9", date: "December 2026", items: [
+      ["Cleaner Bible text", "Psalm titles are back (including Psalm 51 in the KJV), Song of Songs speaker names and \"Selah\" are set apart from the verses, missing spaces and stray \u00b6 marks are gone, and verses a translation leaves out now say so instead of vanishing."]
+    ] },
+    { v: "10.10.8", date: "December 2026", items: [
+      ["Hebrew and Greek words match your verse", "The Hebrew and Greek words in \"In this verse\" now match the verse you're reading in any translation, including the Douay-Rheims Psalms and the Hebrew numbering of Malachi and Joel. They show each word's grammar, say the Greek comes from the Scrivener 1894 Textus Receptus, and note where your translation's Greek differs. Deuteronomy 6:5 now reads \"you will love\", not \"lover\"."]
+    ] },
+    { v: "10.10.7", date: "December 2026", items: [
+      ["Bible verses in AI answers are always real", "AI answers now show Bible verses straight from Bibley's own Bibles. The AI only names the verses, Bibley checks they exist and shows the real words, and anything it can't check is clearly marked \"Unchecked AI answer\"."]
+    ] },
     { v: "10.10.6", date: "December 2026", items: [
       ["A Privacy page that tells you everything", "Settings > Privacy now says, in plain words, exactly what leaves your phone, where it goes and when: for reading, each way of asking the AI, Call Bibley, your account, Friends and notifications."],
       ["Memory is your choice", "What Bibley remembers about you now has an on/off switch. It starts off when you're not signed in. When it's off, nothing about you is sent with your questions."],
