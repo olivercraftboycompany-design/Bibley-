@@ -51,12 +51,14 @@
   const openNav = $("openNavBtn"); if (openNav) { openNav.setAttribute("aria-label", "Books"); openNav.title = "Books"; }
 
   // More menu
+  // 10.9.1: The Potter's Wheel (Settings page with every customization), in the App group
+  const POTTER_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="19" rx="8.5" ry="2"/><path d="M9 16.8c-1.6-1.4-2.5-3.3-2.5-5.3 0-1.7.9-3 2.2-3.8.5-.3.8-.8.8-1.4V4.5h5v1.8c0 .6.3 1.1.8 1.4 1.3.8 2.2 2.1 2.2 3.8 0 2-.9 3.9-2.5 5.3"/><path d="M9.5 4.5h5"/></svg>';
   let menu = null;
   function menuItems() {
     const bm = $("bookmarkBtn"), cmp = $("compareBtn"), fs = $("fullscreenBtn");
     const marked = bm && bm.classList.contains("active"), comparing = cmp && cmp.classList.contains("active"), full = fs && fs.classList.contains("active");
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, window.BibleyDrama && window.BibleyDrama.prefs().on ? "Listen (dramatized)" : "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
-      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat([["set", IC.gear, "Settings"]]);   // 10.0: Journal, Calendar, Fasting, dictionary, Hebrew & Greek, family tree, wallpaper (bibley-ten.js registry)
+      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat(window.BibleySettings ? [["potter", POTTER_IC, "The Potter\u2019s Wheel"]] : []).concat([["set", IC.gear, "Settings"]]);   // 10.0: Journal, Calendar, Fasting, dictionary, Hebrew & Greek, family tree, wallpaper (bibley-ten.js registry)
   }
   // 10.9: the More menu in labelled groups instead of one long list. Every row keeps its own button and handler; rows this file
   // does not know (added by other files later) go under "More". The order of groups and rows is this one constant.
@@ -125,6 +127,7 @@
       if (k === "cfa" && window.BibleyFathers) window.BibleyFathers.open();
       if (k === "comm" && window.BibleyStudyTools) window.BibleyStudyTools.openChapterCommentary();
       if (k === "set") FX.open.settings();
+      if (k === "potter" && window.BibleySettings) window.BibleySettings.open("potter");   // 10.9.1 every customization in one place
       if (k === "scroll" && window.BibleyScroll) window.BibleyScroll.open();
       if (k === "liked" && window.BibleyScroll) window.BibleyScroll.likedSheet();
     });

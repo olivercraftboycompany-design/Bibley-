@@ -2,7 +2,7 @@
    1. Bottom bar: shows only the tabs that fit at 44px or wider with their label on one line. The rest move to a
       "More" tab that opens a sheet listing them (icon + label; Plans keeps its streak badge there too).
       Which tabs stay in the bar: the tabs you use most (counted on this device), then your order from
-      Settings > Home & navigation. They are always drawn in your order. Tabs you hide in Settings stay hidden;
+      The Potter's Wheel > Home & navigation. They are always drawn in your order. Tabs you hide in Settings stay hidden;
       Settings itself is never lost (it goes under More when it doesn't fit).
       The chapter arrows get a 44px tap area when that leaves room for as many tabs as before; otherwise they stay slim.
    2. Verse selection bar: the action tiles are laid out in as many columns as fit with every label whole
@@ -119,8 +119,8 @@
         list.appendChild(row);
       });
       body.appendChild(list);
-      const hint = document.createElement("button"); hint.type = "button"; hint.className = "dkf-edit"; hint.textContent = "Choose bottom-bar tabs in Settings";
-      hint.addEventListener("click", () => { FX.ui.closeSheet(); setTimeout(() => { const S = window.BibleySettings; if (S && S.open) S.open("layout", "dock"); }, 60); });
+      const hint = document.createElement("button"); hint.type = "button"; hint.className = "dkf-edit"; hint.textContent = "Choose bottom-bar tabs in The Potter\u2019s Wheel";
+      hint.addEventListener("click", () => { FX.ui.closeSheet(); setTimeout(() => { const S = window.BibleySettings; if (S && S.open) S.open("potter", "dock"); }, 60); });
       body.appendChild(hint);
     });
   }

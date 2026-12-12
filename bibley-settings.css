@@ -340,3 +340,24 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 /* 10.8 Offline Bibles */
 .ob-row .ob-btns { flex-shrink: 0; margin-left: 8px; display: flex; gap: 6px; }
 .ob-row .ob-st { white-space: normal; }
+/* 10.9.1 The Potter's Wheel: every customization in one page, in labelled groups */
+.bs-pw-intro { display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px; }
+.bs-pw-mark { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--gold); border: 1px solid var(--ui-hair, var(--panel-border)); background: var(--ui-surface); }
+.bs-pw-intro .bs-t b { display: block; font-weight: 500; font-size: 19px; }
+.bs-pw-intro .bs-t small { white-space: normal; font-style: italic; line-height: 1.4; }
+.bs-pw-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.bs-pw-jump .bs-tchip { color: var(--ink); }
+.bs-pw-sec { padding-top: 6px; margin-bottom: 26px; scroll-margin-top: 8px; }
+.bs-pw-sec + .bs-pw-sec { border-top: 1px solid var(--ui-hair, var(--panel-border)); padding-top: 18px; }
+.bs-pw-h { margin: 0 4px 14px; }
+.bs-pw-h h3 { margin: 0; font: 500 18px/1.25 'Fraunces', Georgia, serif; color: var(--ink); }
+.bs-pw-h small { display: block; margin-top: 3px; font: 13px/1.4 'Source Serif 4', Georgia, serif; color: var(--ink-dim); }
+.bs-pw-b > .fx-btn.block { margin-bottom: 10px; }
+.bs-pw-b > .bs-group:last-child, .bs-pw-b > .bs-field:last-child { margin-bottom: 0; }
+.bs-pw-sec .bs-preview { top: -14px; margin: 0 -14px 16px; padding-top: 10px; }
+.bs-pw-reset { padding-top: 18px; }
+.bs-pw-reset .fx-btn { margin-bottom: 0 !important; }
+.bs-pw-note { margin: 0 4px 12px; }
+.bs-pw-appbg { margin-top: 18px; }
+.bs-pw-appbg > .fx-btn.block { margin-bottom: 10px; }
+.bs-pw-b [hidden], .bs-pw-appbg [hidden] { display: none !important; }

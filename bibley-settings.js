@@ -1,4 +1,4 @@
-/* bibley-settings.js - Bibley 5.9 (app 1.9) Settings screen.
+/* bibley-settings.js - Bibley 5.9 (app 1.9) Settings screen. 10.9.1: every customization lives in one page, The Potter's Wheel (PAGES.potter).
    One searchable Settings home with grouped sections, app-wide Modes, appearance customization
    with a live preview, Home & navigation (bottom bar + Today cards), Widgets, and a hidden
    Tester / Labs menu (tap the version in About 7 times).
@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.9";
+  const APP_VER = "1.9", WEB_VER = "10.9.1";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -73,6 +73,7 @@
     refresh: sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>'),
     plus: sv('<path d="M12 5v14M5 12h14"/>'),
     user: sv('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.6 3.7-5.6 7.2-5.6s6.3 2 7.2 5.6"/>'),
+    wheel: sv('<ellipse cx="12" cy="19" rx="8.5" ry="2"/><path d="M9 16.8c-1.6-1.4-2.5-3.3-2.5-5.3 0-1.7.9-3 2.2-3.8.5-.3.8-.8.8-1.4V4.5h5v1.8c0 .6.3 1.1.8 1.4 1.3.8 2.2 2.1 2.2 3.8 0 2-.9 3.9-2.5 5.3"/><path d="M9.5 4.5h5"/>'),
     sync: sv('<path d="M7 18.5a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5 4 4 0 0 1-.5 7.5z"/><path d="M10 13.5l2-2 2 2M12 11.5v5"/>')
   };
 
@@ -337,7 +338,10 @@
     if (!root.classList.contains("open")) { stack = []; root.classList.add("open"); }
     nav(page || "home", anchor);
   }
+  // 10.9.1: the old customization pages now live in The Potter's Wheel; their names still open it at the right group
+  const PAGE_ALIAS = { appearance: "pw-look", layout: "pw-homenav", welcome: "pw-welcome", appbg: "appbg" };
   function nav(page, anchor) {
+    if (PAGE_ALIAS[page]) { anchor = anchor || PAGE_ALIAS[page]; page = "potter"; }
     stack.push({ page, anchor }); try { history.pushState({ bibleySettings: stack.length }, ""); } catch {}
     render();
   }
@@ -358,19 +362,19 @@
     const body = root.querySelector(".bs-body"); body.innerHTML = ""; body.scrollTop = 0;
     const el = document.createElement("div"); el.className = "bs-page"; body.appendChild(el);
     pg.render(el);
-    if (top.anchor) setTimeout(() => { const a = el.querySelector('[data-anchor="' + top.anchor + '"]'); if (a) { a.scrollIntoView({ block: "center" }); a.classList.add("bs-flash"); setTimeout(() => a.classList.remove("bs-flash"), 1600); } }, 60);
+    if (top.anchor) setTimeout(() => { const a = el.querySelector('[data-anchor="' + top.anchor + '"]'); if (a) { a.scrollIntoView({ block: /^pw-/.test(top.anchor) ? "start" : "center" }); a.classList.add("bs-flash"); setTimeout(() => a.classList.remove("bs-flash"), 1600); } }, 60);
   }
   const rerender = () => { const top = stack[stack.length - 1]; if (top) top.anchor = null; const b = root.querySelector(".bs-body"), y = b.scrollTop; render(); b.scrollTop = y; };
 
   /* ---------- small builders ---------- */
-  const row = (o) => '<button type="button" class="bs-row" data-go="' + (o.go || "") + '"' + (o.anchor ? ' data-anchor="' + o.anchor + '"' : "") + (o.act ? ' data-act="' + o.act + '"' : "") + '><span class="bs-ic">' + o.ic + '</span><span class="bs-t">' + esc(o.t) + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.right || IC.chev) + "</button>";
+  const row = (o) => '<button type="button" class="bs-row" data-go="' + (o.go || "") + '"' + (o.ga ? ' data-ga="' + o.ga + '"' : "") + (o.anchor ? ' data-anchor="' + o.anchor + '"' : "") + (o.act ? ' data-act="' + o.act + '"' : "") + '><span class="bs-ic">' + o.ic + '</span><span class="bs-t">' + esc(o.t) + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.right || IC.chev) + "</button>";
   const sw = (k, on, dis) => '<label class="dv-sw bs-sw"><input type="checkbox" data-sw="' + k + '"' + (on ? " checked" : "") + (dis ? " disabled" : "") + '><span></span></label>';
   const swRow = (k, t, sub, on, anchor, ic) => '<div class="bs-row bs-static"' + (anchor ? ' data-anchor="' + anchor + '"' : "") + ">" + (ic ? '<span class="bs-ic">' + ic + "</span>" : "") + '<span class="bs-t">' + esc(t) + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + sw(k, on) + "</div>";
   const seg = (k, val, opts) => '<div class="fx-seg bs-seg" data-seg="' + k + '">' + opts.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (String(val) === String(v) ? "on" : "") + '">' + l + "</button>").join("") + "</div>";
   const group = (label, inner, anchor) => '<div class="bs-group"' + (anchor ? ' data-anchor="' + anchor + '"' : "") + ">" + (label ? '<div class="bs-gl">' + esc(label) + "</div>" : "") + '<div class="bs-card">' + inner + "</div></div>";
   const field = (label, inner, anchor, right) => '<div class="bs-field"' + (anchor ? ' data-anchor="' + anchor + '"' : "") + '><div class="bs-fl"><span>' + esc(label) + "</span>" + (right ? "<b>" + right + "</b>" : "") + "</div>" + inner + "</div>";
   function wire(el, handlers) {
-    el.querySelectorAll("[data-go]").forEach(b => { if (b.dataset.go) b.onclick = () => nav(b.dataset.go); });
+    el.querySelectorAll("[data-go]").forEach(b => { if (b.dataset.go) b.onclick = () => nav(b.dataset.go, b.dataset.ga || undefined); });
     el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => handlers.act && handlers.act(b.dataset.act, b));
     el.querySelectorAll("[data-sw]").forEach(i => i.onchange = () => handlers.sw && handlers.sw(i.dataset.sw, i.checked, i));
     el.querySelectorAll("[data-seg]").forEach(sg => sg.querySelectorAll("button").forEach(b => b.onclick = () => { sg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); handlers.seg && handlers.seg(sg.dataset.seg, b.dataset.v, b); }));
@@ -433,7 +437,12 @@
     ["Bibley Cloud", "bibley cloud 3.0 4.0 server ai model 100 replies per day limit online", "aiengine", "aiswitch"], ["Bibley API", "bibley api pro flash plus cloud model online", "aiengine", "aiswitch"],
     ["Offline AI", "offline ai on device bibley 3.0 4.0 no internet", "aiengine", "aiagents"]
   ];
-  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background" };
+  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
+  // 10.9.1: customization settings now open The Potter's Wheel at their group (same anchors as before)
+  const PW_READ = ["vnum", "layout", "sections", "sectionctx", "stred"];
+  INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || r[2] === "welcome" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
+  INDEX.unshift(["The Potter\u2019s Wheel", "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours", "potter", "pw-look"]);
+  INDEX.push(["Verse wallpaper", "verse wallpaper lock screen home screen phone background picture", "potter", "wallpaper"], ["Classic reading sheet", "classic quick reading sheet old settings size font theme", "potter", "classic"]);
 
   /* ---------- pages ---------- */
   const modeName = () => { const s = S(); const m = MODES.find(x => x.id === s.mode); return m ? m.name + " mode is on" : "Focus, Night, Simple, Study and more"; };
@@ -446,11 +455,8 @@
       (s.mode ? '<div class="bs-banner">' + (MODES.find(m => m.id === s.mode) || {}).ic + "<span>" + esc(modeName()) + '</span><button type="button" class="fx-btn small" data-act="modeoff">Turn off</button></div>' : "") +
       group("Account", row({ ic: IC.user, t: "Account & Cloud Sync", s: acctSub(), go: "account", right: acctBadge() + IC.chev })) +
       group("Help", row({ ic: IC.bulb, t: "Tips", s: "Search features, guides & shortcuts", go: "tips" })) +
-      group("Look & feel", row({ ic: IC.palette, t: "Appearance", s: th + " \u00b7 " + p.size + "px \u00b7 " + ((FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1]), go: "appearance" }) +
-        row({ ic: IC.book, t: "Reading", s: "Verse numbers, layout, sections, Bible version", go: "reading" }) +
-        row({ ic: IC.modes, t: "Modes", s: modeName(), go: "modes" }) +
-        row({ ic: IC.layout, t: "Home & navigation", s: "Bottom bar, Today cards", go: "layout" }) +
-        row({ ic: IC.star, t: "Welcome screen", s: welcomeSub(), go: "welcome" })) +
+      group("Look & feel", row({ ic: IC.wheel, t: "The Potter\u2019s Wheel", s: "Shape Bibley your way \u00b7 " + th + " \u00b7 " + p.size + "px \u00b7 " + ((FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1]), go: "potter", anchor: "potter" }) +
+        row({ ic: IC.book, t: "Reading", s: "Bible version, libraries, study tools, offline", go: "reading" })) +
       group("Device", (window.BibleyFocusUI ? (() => { const f = window.BibleyFocusUI.get(); return swRow("focus", "Focus mode", "", f.on, "focus", window.BibleyFocusUI.icon) + (f.needsAccess ? '<div class="bs-bf-ask"><span>' + esc(window.BibleyFocusUI.ask) + '</span><button type="button" class="fx-btn small primary" data-act="focusallow">Allow</button></div>' : ""); })() : "") + (NAT ? row({ ic: IC.grid, t: "Widgets", s: "Add widgets to your home screen", go: "widgets" }) : "") +
         row({ ic: IC.phone, t: "Notifications & device", s: "Quiet hours, pause, Time with God", go: "device" })) +
       group("Study", row({ ic: IC.notes, t: "Study & notes", s: "Notebook, AI depth, plans, memory verses", go: "study" }) +
@@ -467,11 +473,11 @@
     inp.oninput = () => {
       const q = inp.value.trim().toLowerCase();
       if (!q) { res.hidden = true; grp.hidden = false; return; }
-      const idx = INDEX.filter(r => NAT || r[2] !== "widgets").concat(fl.unlocked ? [["Tester", "tester labs experimental flags playground debug", "tester", ""], ["App background", "app background wallpaper photo picture image backdrop tester", "appbg", ""]] : []);
+      const idx = INDEX.filter(r => NAT || r[2] !== "widgets").concat(fl.unlocked ? [["Tester", "tester labs experimental playground debug log cache storage keys", "tester", ""], ["Test UI updates", "tester flags experimental test new reader layout floating bottom bar large title headers compact verse cards today layout", "potter", "flags"], ["App background", "app background wallpaper photo picture image backdrop tester overlay", "potter", "bgpick"]] : []);
       const hits = idx.filter(([t, k]) => (t + " " + k).toLowerCase().includes(q));
       const tw = q.split(/\s+/), th = TIPS.filter(t => tw.every(w => (t[1] + " " + t[2] + " " + t[3]).toLowerCase().includes(w))).slice(0, 6);
       const all = hits.concat(th.map(t => [t[1], "", "tips", "", t]));
-      res.innerHTML = all.length ? '<div class="bs-card">' + all.map((h, i) => '<button type="button" class="bs-row bs-hit" data-i="' + i + '"><span class="bs-t">' + esc(h[0]) + "<small>" + esc(h[4] ? "Tips" : PG_NAMES[h[2]]) + "</small></span>" + IC.chev + "</button>").join("") + "</div>" : '<div class="bs-empty">No settings match \u201c' + esc(inp.value) + "\u201d</div>";
+      res.innerHTML = all.length ? '<div class="bs-card">' + all.map((h, i) => '<button type="button" class="bs-row bs-hit" data-i="' + i + '"><span class="bs-t">' + esc(h[0]) + "<small>" + esc(h[4] ? "Tips" : h[2] === "potter" ? pwName(h[3]) : PG_NAMES[h[2]]) + "</small></span>" + IC.chev + "</button>").join("") + "</div>" : '<div class="bs-empty">No settings match \u201c' + esc(inp.value) + "\u201d</div>";
       res.querySelectorAll(".bs-hit").forEach(b => b.onclick = () => { const h = all[+b.dataset.i]; if (h[4]) { tipQ = h[0]; tipCat = "all"; } nav(h[2], h[3]); });
       res.hidden = false; grp.hidden = true;
     };
@@ -481,21 +487,24 @@
     if (window.BibleyFocusUI) { const un = window.BibleyFocusUI.subscribe(f => { if (!el.isConnected) { un(); return; } const i = el.querySelector('[data-sw="focus"]'); if (!i || i.checked !== f.on || !!el.querySelector(".bs-bf-ask") !== f.needsAccess) rerender(); }); }
   } };
 
-  PAGES.appearance = { title: "Appearance", render(el) {
+  function pwAppearance(el, part) {
+    const LOOK = part === "look", TEXT = part === "text";
     const s = S(), p = prefs(), th = currentTheme();
     const face = s.face || (p.font === "sans" ? "sans" : "source");
-    el.innerHTML = '<div class="bs-preview" data-anchor="preview"><div class="bs-pv-card"><div class="bs-pv-h"><span class="fx-eyebrow">Preview</span><span class="bs-pv-ref">John 1</span></div><p class="bs-pv-t"><sup>1</sup> In the beginning was the Word, and the Word was with God, and the Word was God. <sup>2</sup> The same was in the beginning with God.</p><div class="bs-pv-row"><span class="bs-pv-btn">' + IC.book + 'Continue</span><span class="bs-pv-chip">Highlight</span></div></div></div>' +
-      field("Theme", '<div class="bs-themes">' + THEMES.map(t => '<button type="button" class="bs-th' + (th === t[0] ? " on" : "") + '" data-theme="' + t[0] + '"><span class="sw" style="' + (t[0] === "system" ? "background:linear-gradient(90deg,#141b2e 50%,#fbfaf7 50%)" : "background:" + t[2]) + '"></span>' + t[1] + "</button>").join("") + "</div>", "theme") +
+    el.innerHTML = (LOOK ? field("Theme", '<div class="bs-themes">' + THEMES.map(t => '<button type="button" class="bs-th' + (th === t[0] ? " on" : "") + '" data-theme="' + t[0] + '"><span class="sw" style="' + (t[0] === "system" ? "background:linear-gradient(90deg,#141b2e 50%,#fbfaf7 50%)" : "background:" + t[2]) + '"></span>' + t[1] + "</button>").join("") + "</div>", "theme") +
       field("Accent colour", '<div class="bs-accents">' + ACCENTS.map(a => '<button type="button" class="bs-ac' + (s.accent === a[0] ? " on" : "") + '" data-accent="' + a[0] + '" aria-label="' + a[1] + '" title="' + a[1] + '"><span style="background:' + (th === "light" || th === "sepia" ? a[3] : a[2]) + '"></span></button>').join("") + '<span class="bs-acname">' + esc((ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1]) + "</span></div>", "accent") +
+      field("Corners", seg("radius", s.radius, [["square", "Square"], ["soft", "Soft"], ["round", "Round"]]), "radius") +
+      field("Card density", seg("density", s.density, [["comfortable", "Comfortable"], ["compact", "Compact"]]), "density") +
+      field("Animations", seg("motion", s.motion, [["on", "On"], ["reduced", "Reduced"], ["off", "Off"]]), "motion") +
+      group("", row({ ic: IC.modes, t: "Modes", s: modeName(), go: "modes", anchor: "pwmodes" })) : "") +
+      (TEXT ? '<div class="bs-preview" data-anchor="preview"><div class="bs-pv-card"><div class="bs-pv-h"><span class="fx-eyebrow">Preview</span><span class="bs-pv-ref">John 1</span></div><p class="bs-pv-t"><sup>1</sup> In the beginning was the Word, and the Word was with God, and the Word was God. <sup>2</sup> The same was in the beginning with God.</p><div class="bs-pv-row"><span class="bs-pv-btn">' + IC.book + 'Continue</span><span class="bs-pv-chip">Highlight</span></div></div></div>' +
       field("Font", '<div class="bs-fonts">' + FACES.map(f => '<button type="button" class="bs-font' + (face === f[0] ? " on" : "") + '" data-face="' + f[0] + '" style="font-family:' + f[2].replace(/"/g, "'") + '"><b>Aa</b><span>' + f[1] + "</span></button>").join("") + "</div>", "font") +
       field("Text size", '<input class="fx-range bs-range" data-range="size" type="range" min="14" max="30" step="1" value="' + p.size + '" aria-label="Text size">', "size", '<span class="v-size">' + p.size + "px</span>") +
       field("Line spacing", seg("lh", p.lh, [[1.5, "Tight"], [1.78, "Normal"], [2.1, "Roomy"], [2.4, "Airy"]]), "lh") +
       field("Text width", seg("width", s.width, [["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]]), "width") +
       field("Margins", seg("margin", s.margin, [["s", "Small"], ["m", "Medium"], ["l", "Large"]]), "margin") +
-      field("Card density", seg("density", s.density, [["comfortable", "Comfortable"], ["compact", "Compact"]]), "density") +
-      field("Corners", seg("radius", s.radius, [["square", "Square"], ["soft", "Soft"], ["round", "Round"]]), "radius") +
-      field("Animations", seg("motion", s.motion, [["on", "On"], ["reduced", "Reduced"], ["off", "Off"]]), "motion") +
-      '<button type="button" class="fx-btn block bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset appearance</button>";
+      group("", row({ ic: IC.book, t: "Classic reading sheet", s: "The quick size, font and theme sheet", act: "classic", anchor: "classic" })) : "") +
+      (part === "reset" ? '<button type="button" class="fx-btn block bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset look, text and reading view</button>" : "");
     el.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
       const t = b.dataset.theme;
       if (t === "black") { setS({ themeMode: "black" }); FX.prefs.set("theme", "dark"); }
@@ -505,27 +514,25 @@
     });
     el.querySelectorAll("[data-accent]").forEach(b => b.onclick = () => { setS({ accent: b.dataset.accent }); rerender(); });
     el.querySelectorAll("[data-face]").forEach(b => b.onclick = () => { const f = FACES.find(x => x[0] === b.dataset.face); setS({ face: f[0] }); FX.prefs.set("font", f[3]); rerender(); });
-    const r = el.querySelector('[data-range="size"]'); r.oninput = () => { FX.prefs.set("size", +r.value); el.querySelector(".v-size").textContent = r.value + "px"; };
+    const r = el.querySelector('[data-range="size"]'); if (r) r.oninput = () => { FX.prefs.set("size", +r.value); el.querySelector(".v-size").textContent = r.value + "px"; };
     wire(el, {
       seg: (k, v) => { if (k === "lh") FX.prefs.set("lh", +v); else setS({ [k]: v }); },
-      act: async a => { if (a === "reset") { if (!(await bConfirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.", { title: "Reset appearance?", okLabel: "Reset" }))) return;
+      act: async a => { if (a === "classic") { close(() => FX.readingSheet()); return; }
+        if (a === "reset") { if (!(await bConfirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.", { title: "Reset the look?", okLabel: "Reset" }))) return;
         if (S().mode) setMode("");
         const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels"].forEach(k => delete cur[k]); save(K_SET, cur);
         de.style.removeProperty("--fx-verse-font");
         ["size", "font", "lh", "theme"].forEach(k => FX.prefs.set(k, FX.prefs.defaults[k]));
         applyAll(); rerender(); toast("Appearance reset"); } }
     });
-  } };
+  }
 
   /* v7.9: Church Fathers & Summa library switches (bibley-fathers.js owns "bibley_fathers_v1" {fathers, summa}, both on by default) */
   const CFA = () => { if (window.BibleyFathers) return window.BibleyFathers.prefs(); const p = load("bibley_fathers_v1", {}) || {}; return { fathers: p.fathers !== false, summa: p.summa !== false }; };
   PAGES.reading = { title: "Reading", render(el) {
     const s = S(), vs = document.getElementById("versionSelect");
     const esv = (() => { try { return !!localStorage.getItem("bible_esv_api_key_v1"); } catch { return false; } })();
-    el.innerHTML = '<div class="bs-preview"><div class="bs-pv-card"><p class="bs-pv-t"><sup>16</sup> For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life. <sup>17</sup> For God didn\'t send his Son into the world to judge the world.</p></div></div>' +
-      field("Verse numbers", seg("vnum", s.vnum, [["sup", "Small"], ["inline", "Inline"], ["hidden", "Hidden"]]), "vnum") +
-      field("Layout", seg("layout", s.layout, [["paragraph", "Paragraph"], ["verse", "Verse per line"]]), "layout") +
-      (window.BibleySections ? (() => { const sp = window.BibleySections.prefs(); return group("Sections", swRow("secHead", "Section headings", "", sp.head, "sections") + (sp.head ? swRow("secCtx", "Section context", "", sp.ctx, "sectionctx") : "")); })() : "") +
+    el.innerHTML = group("", row({ ic: IC.wheel, t: "How the page looks", s: "Verse numbers, layout, headings and red letters are in The Potter\u2019s Wheel", go: "potter", ga: "pw-readview" })) +
       group("Libraries", swRow("cfaFathers", "Church Fathers", "18 early church fathers and their writings, with portraits", CFA().fathers, "cfafathers", window.BibleyFathers ? window.BibleyFathers.icon : IC.book) +
         swRow("cfaSumma", "Summa Theologica", "St. Thomas Aquinas, every question and article. Also turns his Catena Aurea on the Gospels on or off, in the library and in Fathers on this verse", CFA().summa, "cfasumma", IC.book) +
         (window.BibleyFathers && window.BibleyFathers.visible() ? row({ ic: IC.book, t: "Open " + window.BibleyFathers.label(), s: "Also in the Books menu and More", act: "cfaopen" }) : ""), "libraries") +
@@ -533,29 +540,39 @@
         return group("Study tools", swRow("stWords", "Word study", "Tap a word in a KJV verse for its Greek or Hebrew word, Strong's number and meaning", on("words"), "stwords", I.words || IC.book) +
           swRow("stXref", "Cross-references", "Related verses for any verse you tap", on("xref"), "stxref", I.xref || IC.book) +
           swRow("stFathers", "Fathers on this verse", "What the Church Fathers and Aquinas said about a verse, with the Catena Aurea first on the Gospels", on("fathers"), "stfathers", I.fathers || IC.book) +
-          swRow("stRed", "Red letters", "The words of Jesus in red", on("red"), "stred", I.words ? '<span class="bs-redl" aria-hidden="true">A</span>' : IC.book) +
           swRow("stComm", "Commentaries", "Matthew Henry and Jamieson-Fausset-Brown, from More or a verse", on("comm"), "stcomm", I.comm || IC.book) +
           (T ? row({ ic: IC.info, t: "Sources & credits", s: "Where the study data comes from", act: "stcredits" }) : ""), "studytools"); })() +
       (window.BibleyReading ? group("Compare", swRow("cmpDiff", "Highlight differences", "Mark the words that differ between the two translations and show how different each chapter is", window.BibleyReading.diff.get(), "cmpdiff")) : "") +
       field("Bible version", '<select class="fx-input bs-select" data-anchor="version">' + (vs ? vs.innerHTML : "") + "</select>", "version") +
       group("", row({ ic: IC.data, t: "Offline Bibles", s: "What's saved on this phone \u00b7 Save for offline", go: "offline", anchor: "offline" })) +
-      group("", row({ ic: IC.lock, t: "ESV API key", s: esv ? "Saved on this phone. Tap to change" : "Needed only to read the ESV", act: "esv", anchor: "esv" }) +
-        row({ ic: IC.book, t: "Classic reading sheet", s: "The quick size, font and theme sheet", act: "classic" }));
+      group("", row({ ic: IC.lock, t: "ESV API key", s: esv ? "Saved on this phone. Tap to change" : "Needed only to read the ESV", act: "esv", anchor: "esv" }));
     const sel = el.querySelector(".bs-select"); if (vs && sel) { sel.value = vs.value; sel.onchange = () => { vs.value = sel.value; vs.dispatchEvent(new Event("change", { bubbles: true })); toast("Bible version: " + sel.options[sel.selectedIndex].text); }; }
-    wire(el, { seg: (k, v) => setS({ [k]: v }), sw: (k, on) => {
-      if (k === "secHead" && window.BibleySections) { window.BibleySections.setPrefs({ head: on }); rerender(); }
-      if (k === "secCtx" && window.BibleySections) window.BibleySections.setPrefs({ ctx: on });
+    wire(el, { sw: (k, on) => {
       if (k === "cmpDiff" && window.BibleyReading) window.BibleyReading.diff.set(on);
-      const stKey = { stWords: "words", stXref: "xref", stFathers: "fathers", stRed: "red", stComm: "comm" }[k];
-      if (stKey) { if (window.BibleyStudyTools) window.BibleyStudyTools.setPrefs({ [stKey]: on }); else { const cur = load("bibley_study_v1", {}) || {}; cur[stKey] = on; save("bibley_study_v1", cur); } }
+      const stKey = { stWords: "words", stXref: "xref", stFathers: "fathers", stComm: "comm" }[k];
+      if (stKey) setStudyPref(stKey, on);
       if (k === "cfaFathers" || k === "cfaSumma") { const patch = k === "cfaFathers" ? { fathers: on } : { summa: on }; if (window.BibleyFathers) window.BibleyFathers.setPrefs(patch); else { try { localStorage.setItem("bibley_fathers_v1", JSON.stringify(Object.assign(CFA(), patch))); } catch {} } rerender(); }
     }, act: async a => {
       if (a === "esv") { const cur = (() => { try { return localStorage.getItem("bible_esv_api_key_v1") || ""; } catch { return ""; } })(); const k = await bPrompt("Paste your free ESV API key from api.esv.org. It is stored only on this phone.", cur, { title: "ESV API key", okLabel: "Save" }); if (k != null && k.trim()) { try { localStorage.setItem("bible_esv_api_key_v1", k.trim()); } catch {} toast("ESV key saved"); rerender(); } }
-      if (a === "classic") { close(() => FX.readingSheet(), 120); }
       if (a === "cfaopen" && window.BibleyFathers) { close(() => window.BibleyFathers.open(), 120); }
       if (a === "stcredits" && window.BibleyStudyTools) { close(() => window.BibleyStudyTools.credits(), 120); }
     } });
   } };
+
+  /* 10.9.1: The Potter's Wheel > Reading view (moved here from Reading: verse numbers, layout, section headings, red letters) */
+  function setStudyPref(k, on) { if (window.BibleyStudyTools) window.BibleyStudyTools.setPrefs({ [k]: on }); else { const cur = load("bibley_study_v1", {}) || {}; cur[k] = on; save("bibley_study_v1", cur); } }
+  function pwReadView(el) {
+    const s = S(), T = window.BibleyStudyTools, sp = T ? T.prefs() : (load("bibley_study_v1", {}) || {}), I = T ? T.icons : {};
+    el.innerHTML = field("Verse numbers", seg("vnum", s.vnum, [["sup", "Small"], ["inline", "Inline"], ["hidden", "Hidden"]]), "vnum") +
+      field("Layout", seg("layout", s.layout, [["paragraph", "Paragraph"], ["verse", "Verse per line"]]), "layout") +
+      group("", (window.BibleySections ? (() => { const x = window.BibleySections.prefs(); return swRow("secHead", "Section headings", "Titles like \u201cThe Word Became Flesh\u201d above each passage", x.head, "sections") + (x.head ? swRow("secCtx", "Section context", "A line of background under a heading", x.ctx, "sectionctx") : ""); })() : "") +
+        swRow("stRed", "Red letters", "The words of Jesus in red", sp.red !== false, "stred", I.words ? '<span class="bs-redl" aria-hidden="true">A</span>' : IC.book));
+    wire(el, { seg: (k, v) => setS({ [k]: v }), sw: (k, on) => {
+      if (k === "secHead" && window.BibleySections) { window.BibleySections.setPrefs({ head: on }); rerender(); }
+      if (k === "secCtx" && window.BibleySections) window.BibleySections.setPrefs({ ctx: on });
+      if (k === "stRed") setStudyPref("red", on);
+    } });
+  }
 
   /* 10.8: Offline Bibles. Every status is checked on the device (IndexedDB for the 15 whole-Bible files, Cache Storage for the
      chapters of live translations), never taken from a flag: "Saved" only after the file is read back, "Partly saved (x of y)"
@@ -658,7 +675,7 @@
   function orderList(kind, names, order, hidden, locked) {
     return order.map((k, i) => '<div class="bs-row bs-static bs-ord" data-k="' + k + '"><span class="bs-t">' + esc(names[k]) + '</span><span class="bs-ordb"><button type="button" class="bs-mini" data-mv="' + kind + ':' + k + ':-1"' + (i === 0 ? " disabled" : "") + ' aria-label="Move up">' + IC.up + '</button><button type="button" class="bs-mini" data-mv="' + kind + ':' + k + ':1"' + (i === order.length - 1 ? " disabled" : "") + ' aria-label="Move down">' + IC.down + "</button></span>" + (locked === k ? '<span class="bs-lock" title="Always shown">' + IC.lock + "</span>" : sw(kind + "-show:" + k, !hidden.includes(k))) + "</div>").join("");
   }
-  PAGES.layout = { title: "Home & navigation", render(el) {
+  function pwHomeNav(el) {
     const s = S();
     const dock = s.dock.filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!dock.includes(k)) addMissingTab(dock, k); });
     const TODAY_NAMES = TN(); const today = s.today.filter(k => TODAY_NAMES[k]); Object.keys(TODAY_NAMES).forEach(k => { if (!today.includes(k)) today.push(k); });
@@ -683,9 +700,7 @@
       },
       act: a => { if (a === "resetlayout") { setS({ dock: DEF.dock, dockHidden: DEF.dockHidden.slice(), today: DEF.today, todayHidden: [], labels: true, widgetCardHidden: false }); rerender(); toast("Layout reset"); } }
     });
-  } };
-  // the Settings home row "Home & navigation" opens the layout page
-  INDEX.forEach(r => { if (r[2] === "home") r[2] = "layout"; }); PG_NAMES.layout = PG_NAMES.home;
+  }
 
   PAGES.widgets = { title: "Widgets", render(el) {
     const s = S();
@@ -1051,7 +1066,7 @@
     ["acct", "Sync across devices", "Sign in with a username and password to sync highlights, notes, bookmarks, the Study Notebook, plans, streaks, memory verses and settings across the web and the Android app. Chats stay on the device.", "account sync cloud sign in login android web devices", "account"],
     ["acct", "Signing in is safe", "Notes already on your device are merged into your account, never wiped. Your password is scrambled on your device before it is sent (10.2.1), and the server keeps only a salted hash of that. Usernames are 3-24 letters, numbers, _ or -.", "merge safe password hash username", "account"],
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
-    ["look", "Themes, fonts & text", "Appearance has themes, accent colours, fonts, text size, spacing and corner roundness, with a live preview.", "theme dark light sepia font size accent appearance", "appearance"],
+    ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards and the welcome screen, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
     ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 public-domain Bibles (KJV, BSB, WEB and more) save whole with Save for offline; copyrighted translations keep only the chapters you open. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
@@ -1070,10 +1085,11 @@
     ["ten", "Verse wallpapers", "More > Verse wallpaper (or Wallpaper in Image Maker) makes a picture sized for your screen, with room left for the clock. Choose Lock screen or Home screen, then Save or Share. To use it: Android, open the picture in Photos or Gallery, tap the menu and Set as wallpaper; iPhone, open it in Photos, tap Share, then Use as Wallpaper. A web app can't set the wallpaper itself.", "wallpaper lock screen home screen background phone verse image", ""],
     ["ten", "Read aloud on the lock screen", "While a chapter is read aloud, your phone's lock screen and notification area show it with play, pause and next or previous chapter, where your browser supports it. Some browsers pause speech when the screen locks; Bibley Voice keeps going longer than the device voice.", "lock screen media controls background audio read aloud", "audio"],
     ["ten", "Music on Recap", "Open Recap and tap play for calm hymn music while you look back. The hymn tunes are hundreds of years old (public domain) and played by Bibley itself, so nothing downloads.", "music hymns recap play", ""],
-    ["ten", "More cards on Today", "Today can show Church season, This week, Journal and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in Settings > Home & navigation > Today cards.", "today cards widgets dashboard reorder", "layout"],
+    ["ten", "More cards on Today", "Today can show Church season, This week, Journal and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in The Potter\u2019s Wheel > Home & navigation.", "today cards widgets dashboard reorder", "layout"],
     ["look", "Time with God", "A calm screen with today's verse and a prayer timer. In the Android app your phone's Do Not Disturb can switch on for the session.", "time with god prayer timer do not disturb focus", "device"]
   ];
   let tipCat = "all", tipQ = "";
+  TIPS.forEach(t => { if (t[4] && PAGE_ALIAS[t[4]]) t[4] = "potter"; });
   PAGES.tips = { title: "Tips", render(el) {
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search tips and features" aria-label="Search tips" value="' + esc(tipQ) + '"><button type="button" class="bs-tclr" aria-label="Clear search"' + (tipQ ? "" : " hidden") + ">" + IC.close + '</button></div><div class="bs-tchips" role="tablist">' +
       TIP_CATS.map(c => '<button type="button" class="bs-tchip' + (tipCat === c[0] ? " on" : "") + '" data-cat="' + c[0] + '">' + esc(c[1]) + "</button>").join("") + '</div><div class="bs-tcount" aria-live="polite"></div><div class="bs-tips"></div>';
@@ -1206,8 +1222,7 @@
 
 
   /* ---------- 10.2: Welcome screen (bibley-welcome.js) and the quick tour (bibley-tour.js) ---------- */
-  function welcomeSub() { const W = window.BibleyWelcome; if (!W) return "Shows when you open Bibley"; const p = W.prefs(), g = W.GRADS.find(x => x.id === p.grad) || W.GRADS[0]; return p.on ? "On \u00b7 " + g.name + " \u00b7 \u201c" + p.text + "\u201d" : "Off"; }
-  PAGES.welcome = { title: "Welcome screen", render(el) {
+  function pwWelcome(el) {
     const W = window.BibleyWelcome;
     if (!W) { el.innerHTML = '<p class="bs-note">The welcome screen is still loading.</p>'; return; }
     const p = W.prefs();
@@ -1236,16 +1251,16 @@
         if (a === "wlreset") { if (!(await bConfirm("Put the welcome screen back to Navy & gold, \u201chello\u201d and Normal, and turn it on?", { title: "Reset welcome screen?", okLabel: "Reset" }))) return; W.setPrefs({ on: true, text: "hello", grad: "navy", dur: "normal" }); W.mute(false); rerender(); toast("Welcome screen reset"); }
       }
     });
-  } };
+  }
 
   /* ---------- 10.2 Tester: App background (bibley-appbg.js) ---------- */
   function appbgSub() { const A = window.BibleyAppBg; if (!A) return ""; const v = A.get(); return v.id === "none" ? "Off \u00b7 gradients, colours or your own photo" : (A.PRESETS.find(p => p.id === v.id) || {}).name + " \u00b7 " + Math.round(v.dim * 100) + "% overlay"; }
-  PAGES.appbg = { title: "App background", render(el) {
+  function pwAppBg(el) {
     const A = window.BibleyAppBg;
-    if (!A || !flagsState().unlocked) { el.innerHTML = '<p class="bs-note">App backgrounds are a Tester experiment. Turn on the Tester menu first (About > tap the version 7 times).</p>'; return; }
+    if (!A || !flagsState().unlocked) { el.innerHTML = ""; return; }
     const v = A.get();
-    el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> A background behind the whole app. A see-through layer in your theme's colour keeps text readable. Your photo stays on this phone and is never uploaded.</span></div>" +
-      field("Background", '<div class="bwl-grads bs-bgs">' + A.PRESETS.map(p => '<button type="button" class="bwl-gb' + (p.id === v.id ? " on" : "") + '" data-bg="' + p.id + '" aria-pressed="' + (p.id === v.id) + '"><i class="bs-bgth" data-th="' + p.id + '" style="' + (p.css ? "background:" + p.css.replace(/"/g, "'") : p.id === "none" ? "background:repeating-linear-gradient(45deg,#ffffff10 0 6px,transparent 6px 12px)" : "background:#ffffff10") + '"></i><span>' + esc(p.name) + "</span></button>").join("") + "</div>", "bgpick") +
+    el.innerHTML = '<p class="bs-note bs-pw-note">App background: a picture or colour behind the whole app. A see-through layer in your theme\'s colour keeps text readable. Your photo stays on this phone and is never uploaded.</p>' +
+      field("App background", '<div class="bwl-grads bs-bgs">' + A.PRESETS.map(p => '<button type="button" class="bwl-gb' + (p.id === v.id ? " on" : "") + '" data-bg="' + p.id + '" aria-pressed="' + (p.id === v.id) + '"><i class="bs-bgth" data-th="' + p.id + '" style="' + (p.css ? "background:" + p.css.replace(/"/g, "'") : p.id === "none" ? "background:repeating-linear-gradient(45deg,#ffffff10 0 6px,transparent 6px 12px)" : "background:#ffffff10") + '"></i><span>' + esc(p.name) + "</span></button>").join("") + "</div>", "bgpick") +
       '<input type="file" accept="image/*" hidden data-bgfile>' +
       '<button type="button" class="fx-btn block" data-act="bgphoto">' + IC.palette + "Choose a photo from this device</button>" +
       '<button type="button" class="fx-btn block bs-quiet" data-act="bgrm" hidden>' + IC.trash + "Remove my photo</button>" +
@@ -1267,13 +1282,57 @@
       if (a === "bgphoto") file.click();
       if (a === "bgrm") { if (!(await bConfirm("Remove your photo from this phone? The background goes back to none.", { title: "Remove photo?", okLabel: "Remove", danger: true }))) return; await A.removePhoto(); toast("Photo removed"); rerender(); }
     } });
+  }
+
+  /* ---------- 10.9.1: The Potter's Wheel - every way to shape Bibley in one place ----------
+     Same keys as before (bibley_prefs_v1 via BibleyFX.prefs, bibley_settings_v2, bibley_study_v1 red, bibley_sections, the
+     welcome keys in bibley-welcome.js, bibley_flags_v1, bibley-appbg.js). The old pages (Appearance, Home & navigation,
+     Welcome screen, App background) open here, scrolled to their group; the Tester group shows only while the Tester menu is on. */
+  function pwTester(el) {
+    const fl = flagsState();
+    el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> Test versions of new designs. Each can be turned back off, and none of them touch your notes or highlights.</span></div>" +
+      group("Test UI updates", FLAGS.map(f => swRow("flag:" + f[0], f[1], f[2], !!fl.flags[f[0]])).join(""), "flags") +
+      (window.BibleyAppBg ? '<div class="bs-pw-appbg" data-anchor="appbg"></div>' : "");
+    wire(el, { sw: (k, on) => { if (k.startsWith("flag:")) setFlag(k.slice(5), on); } });
+    const ab = el.querySelector(".bs-pw-appbg"); if (ab) pwAppBg(ab);
+  }
+  function pwBgs(el) {
+    el.innerHTML = group("", row({ ic: IC.phone, t: "Verse wallpaper", s: "Make a lock-screen or home-screen picture from a verse, sized for your phone", act: "wallpaper", anchor: "wallpaper" }) +
+      (flagsState().unlocked && window.BibleyAppBg ? row({ ic: IC.palette, t: "App background", s: appbgSub() + " \u00b7 in the Tester group below", act: "appbg" }) : ""));
+    wire(el, { act: a => {
+      if (a === "wallpaper") { if (window.BibleyWallpaper) close(() => window.BibleyWallpaper.open("lock")); else toast("Verse wallpaper is still loading"); }
+      if (a === "appbg") pwJump("pw-tester");
+    } });
+  }
+  const PW = [
+    ["look", "Look & colour", "Theme, accent colour, corners, motion and Modes", el => pwAppearance(el, "look")],
+    ["text", "Text", "Font, size, line spacing, width and margins", el => pwAppearance(el, "text")],
+    ["readview", "Reading view", "Verse numbers, layout, headings and red letters", pwReadView],
+    ["homenav", "Home & navigation", "Bottom bar tabs and Today cards", pwHomeNav],
+    ["welcome", "Welcome screen", "What you see each time Bibley opens", pwWelcome],
+    ["bgs", "Backgrounds & wallpaper", "A verse for your phone\u2019s lock screen", pwBgs],
+    ["reset", "Start over", "", el => pwAppearance(el, "reset")],
+    ["tester", "Tester", "Experiments, shown while the Tester menu is on", pwTester, () => flagsState().unlocked]
+  ];
+  // which group each setting lives in (search results say "The Potter's Wheel · Text")
+  const PW_AT = { theme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look", font: "text", size: "text", lh: "text", width: "text", margin: "text", classic: "text",
+    vnum: "readview", layout: "readview", sections: "readview", sectionctx: "readview", stred: "readview", dock: "homenav", labels: "homenav", today: "homenav",
+    wlon: "welcome", wltext: "welcome", wlgrad: "welcome", wldur: "welcome", wlsound: "welcome", wltour: "welcome", wallpaper: "bgs", reset: "reset", flags: "tester", appbg: "tester", bgpick: "tester", bgdim: "tester" };
+  const pwName = anchor => { const id = PW_AT[anchor] || String(anchor || "").replace(/^pw-/, ""); const g = PW.find(x => x[0] === id); return "The Potter\u2019s Wheel" + (g && g[1] !== "Start over" ? " \u00b7 " + g[1] : ""); };
+  function pwJump(anchor) { if (!root) return; const a = root.querySelector('.bs-body [data-anchor="' + anchor + '"]'); if (a) a.scrollIntoView({ block: "start", behavior: S().motion === "off" ? "auto" : "smooth" }); }
+  PAGES.potter = { title: "The Potter\u2019s Wheel", render(el) {
+    const secs = PW.filter(g => !g[4] || g[4]());
+    el.innerHTML = '<div class="bs-pw-intro"><span class="bs-pw-mark">' + IC.wheel + '</span><span class="bs-t"><b>Shape Bibley your way</b><small>\u201cWe are the clay, and thou our potter.\u201d Isaiah 64:8</small></span></div>' +
+      '<div class="bs-pw-jump" role="navigation" aria-label="Groups">' + secs.filter(g => g[0] !== "reset").map(g => '<button type="button" class="bs-tchip" data-pwj="pw-' + g[0] + '">' + esc(g[1]) + "</button>").join("") + "</div>" +
+      secs.map(g => '<section class="bs-pw-sec' + (g[0] === "reset" ? " bs-pw-reset" : "") + '" data-anchor="pw-' + g[0] + '" data-pw="' + g[0] + '" aria-label="' + esc(g[1]) + '">' + (g[0] === "reset" ? "" : '<div class="bs-pw-h"><h3>' + esc(g[1]) + "</h3>" + (g[2] ? "<small>" + esc(g[2]) + "</small>" : "") + "</div>") + '<div class="bs-pw-b"></div></section>').join("");
+    secs.forEach(g => { const b = el.querySelector('[data-pw="' + g[0] + '"] .bs-pw-b'); try { g[3](b); } catch (e) { logp("error", "potter " + g[0] + ": " + (e && e.message)); b.innerHTML = '<p class="bs-note">This part is still loading.</p>'; } });
+    el.querySelectorAll("[data-pwj]").forEach(b => b.onclick = () => pwJump(b.dataset.pwj));
   } };
 
   PAGES.tester = { title: "Tester", render(el) {
     const fl = flagsState();
     el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> These are test versions of new designs and tools. Each switch can be turned back off, and none of them touch your notes or highlights.</span></div>" +
-      group("Test UI updates", FLAGS.map(f => swRow("flag:" + f[0], f[1], f[2], !!fl.flags[f[0]])).join("")) +
-      (window.BibleyAppBg ? group("Backgrounds", row({ ic: IC.palette, t: "App background", s: appbgSub(), go: "appbg", right: '<span class="bs-tag">10.2</span>' + IC.chev })) : "") +
+      group("Look", row({ ic: IC.wheel, t: "Test UI updates & App background", s: "Now in The Potter\u2019s Wheel \u00b7 Tester", go: "potter", ga: "pw-tester" })) +
       group("Tools", row({ ic: IC.palette, t: "UI playground", s: "Every component in the current theme", go: "playground" }) +
         row({ ic: IC.star, t: "Show What's new again", act: "wn" }) +
         row({ ic: IC.data, t: "Storage keys", s: "Read-only list with sizes", go: "keys" }) +
@@ -1282,7 +1341,6 @@
       group("Build", buildInfo().map(([k, v]) => '<div class="bs-kv"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>").join("")) +
       '<button type="button" class="fx-btn block" data-act="resetflags">' + IC.refresh + 'Reset all tester flags</button><button type="button" class="fx-btn block bs-quiet" data-act="hide">Hide the Tester menu</button>';
     wire(el, {
-      sw: (k, on) => { if (k.startsWith("flag:")) setFlag(k.slice(5), on); },
       act: a => {
         if (a === "wn") { close(() => { if (window.BibleyStudio) window.BibleyStudio.whatsNew(); }, 150); }
         if (a === "log") exportLog();

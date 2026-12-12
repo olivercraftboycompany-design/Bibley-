@@ -778,7 +778,8 @@
     var THEMES = { dark: "dark mode", light: "light mode", sepia: "sepia mode", black: "black mode", system: "your phone's theme" };
     var SCREENS = {
       settings: function () { window.BibleySettings.open(); return "Opened Settings."; },
-      appearance: function () { window.BibleySettings.open("appearance"); return "Opened Appearance settings."; },
+      appearance: function () { window.BibleySettings.open("potter"); return "Opened The Potter's Wheel."; },
+      potter: function () { window.BibleySettings.open("potter"); return "Opened The Potter's Wheel."; },
       reading: function () { window.BibleySettings.open("reading"); return "Opened Reading settings."; },
       modes: function () { window.BibleySettings.open("modes"); return "Opened Modes."; },
       notifications: function () { window.BibleySettings.open("device"); return "Opened Notifications."; },
@@ -994,7 +995,7 @@
           if (sc === "home") return run({ a: "home" }, true);
           if (sc === "dailyverse" || sc === "reminder" || sc === "device") sc = "notifications";
           if (!SCREENS[sc]) return { say: "I can't open that screen yet." };
-          if (sc !== "settings" && ["appearance", "reading", "modes", "notifications", "audio", "data"].indexOf(sc) < 0) await closeOverlays();
+          if (sc !== "settings" && ["appearance", "potter", "reading", "modes", "notifications", "audio", "data"].indexOf(sc) < 0) await closeOverlays();
           var said = SCREENS[sc]();
           return { say: said, page: true };
         }
@@ -1044,7 +1045,7 @@
         '{"a":"theme","t":"dark"} t is dark, light, sepia, black or system\n' +
         '{"a":"text_size","step":2} bigger (use -2 for smaller) or {"a":"text_size","size":20}\n' +
         '{"a":"reminder","time":"07:00"} daily verse notification time, 24-hour; 7 means 07:00 unless they say pm or evening\n' +
-        '{"a":"screen","s":"settings"} s is settings, appearance, reading, modes, notifications, audio, data, today, mybible, plans, notes, scroll, search, books, chat, marks, outline, summary, reader\n' +
+        '{"a":"screen","s":"settings"} s is settings, appearance, potter (The Potter\u2019s Wheel: themes, fonts, bottom bar, welcome screen), reading, modes, notifications, audio, data, today, mybible, plans, notes, scroll, search, books, chat, marks, outline, summary, reader\n' +
         '{"a":"translation","code":"kjv"}\n' +
         '{"a":"back"} {"a":"home"} {"a":"hangup"}\n' +
         '{"a":"forget","what":"that","about":"my name"} or {"a":"forget","what":"all"} when they ask you to forget something or everything you remember (the app asks them to confirm)\n' +

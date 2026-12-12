@@ -1,5 +1,5 @@
 /* bibley-appbg.js - Bibley 10.2 (2026-12-06): app backgrounds, a Tester experiment (window.BibleyAppBg).
-   Settings > Tester > App background (the Tester menu appears after tapping the version in About 7 times).
+   Settings > The Potter's Wheel > Tester (10.9.1; was Settings > Tester > App background) (the Tester menu appears after tapping the version in About 7 times).
    Picks a background drawn behind the whole app: a few built-in gradients and colours, or a photo from this device.
    A photo is scaled down on the phone (longest side 1600 px, JPEG) and kept only on this device in IndexedDB
    ("bibley_appbg", store "img"); it is never uploaded or synced. A see-through layer in the theme's colour (dark themes:

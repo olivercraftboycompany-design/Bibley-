@@ -463,13 +463,16 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.9";
+  const APP_VERSION = "10.9.1";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.9", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+    { v: "10.9.1", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
         intro: "Phase 2 makes Bibley more dependable and puts Scripture first. Growth comes after the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
                 ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 0]] }, items: [
+      ["The Potter\u2019s Wheel", "Every way to make Bibley yours is now in one place: themes and colours, fonts and text size, verse numbers and red letters, the bottom bar and Today cards, your welcome screen and verse wallpapers. Find it in Settings or More > The Potter\u2019s Wheel. Your choices are all kept just as they were."]
+    ] },
+    { v: "10.9", date: "December 2026", items: [
       ["Go straight to any verse", "Tap the search icon (or the search box in Books) and type a reference the way you'd jot it down: \u201crom 8 28\u201d, \u201cps23\u201d, \u201c1 cor 13\u201d, \u201cjn3:16\u201d or \u201csong 2\u201d. Bibley shows Go to Romans 8:28 at the top; tap it or press Enter and you're there, right at the verse. Short names and small typos are fine, and typing words still searches the Bible as before."],
       ["Each translation keeps your place", "Reading Romans in the KJV and Psalms in the WEB? Switch translation and Bibley takes you back to where you were in that one, with a Stay button if you'd rather keep the chapter you're on. Switching to a translation you haven't read yet keeps you on the same verse instead of jumping to the top."],
       ["Back to the verse you were reading", "Close Bibley and open it again and you land on the verse you were reading, not just the chapter. Continue reading on Today works the same as before."],

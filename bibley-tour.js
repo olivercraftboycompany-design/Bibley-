@@ -19,7 +19,7 @@
     ["Today", "Your verse of the day, your reading plan and streak, memory verses and journal, all in one place.", () => tabStep("today")],
     ["Writings", "Write reflections and studies, keep them private or share them, and read what others wrote. Friends can comment.", () => tabStep("writings")],
     ["Friends", "Friends & groups live in More: add friends, cheer each other on and read a plan together.", () => ({ el: document.getElementById("bnMoreBtn") })],
-    ["Settings", "Make Bibley yours: themes and fonts, this welcome screen, the AI engine, and your account and Cloud Sync.", () => tabStep("aa")]
+    ["Settings", "Make Bibley yours in The Potter\u2019s Wheel (themes, fonts, the bottom bar, this welcome screen), plus the AI engine and your account and Cloud Sync.", () => tabStep("aa")]
   ];
   function tabStep(a) { const t = dockTab(a); if (vis(t)) return { el: t }; const m = moreTabs(); if (vis(m)) return { el: m, under: true }; return { el: null }; }
   let root = null, i = 0, onEnd = null, raf = 0;
@@ -62,7 +62,7 @@
     place();
     try { card.querySelector('[data-a="next"]').focus({ preventScroll: true }); } catch {}
   }
-  function go(n) { if (!root) return; if (n < 0) return; if (n >= STEPS.length) { stop(); try { const T = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (T) T("You\u2019re all set. Settings > Welcome screen has the tour again any time."); } catch {} return; } i = n; draw(); }
+  function go(n) { if (!root) return; if (n < 0) return; if (n >= STEPS.length) { stop(); try { const T = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (T) T("You\u2019re all set. The Potter\u2019s Wheel > Welcome screen has the tour again any time."); } catch {} return; } i = n; draw(); }
   function start(opts) {
     opts = opts || {}; if (isOpen()) return;
     i = 0; onEnd = opts.onEnd || null;

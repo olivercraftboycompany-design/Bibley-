@@ -1,6 +1,6 @@
 /* bibley-welcome.js - Bibley 10.2 (2026-12-06): the welcome screen (window.BibleyWelcome).
    Was 10.1: shown once per account after moving to Bibley's new server. 10.2 makes it everyone's:
-   - Settings > Welcome screen (on by default, for everyone): shows each time Bibley opens (once per app session, so
+   - The Potter's Wheel > Welcome screen (Settings) (on by default, for everyone): shows each time Bibley opens (once per app session, so
      the one silent reload Bibley may do right after starting never shows it twice). Turn it off there.
    - Customize: the greeting ("hello" is written by hand in gold; any other word fades in, up to 24 letters), the colours
      (Navy & gold, Sunrise, Ocean, Forest, Royal purple, Rose, Midnight) with a live preview in Settings, and how long it
@@ -13,7 +13,7 @@
      saw it): "Hello, new user." + "Welcome to Bibley" with Take a quick tour / Skip (bibley-tour.js). It waits for a choice.
      The reading-plan welcome (bibley-planmaker.js) and What's new (bibley-studio.js) wait until it and the tour are done.
    - The 10.1 welcome after moving to the new server still shows (once per account), in the chosen colours.
-   Reduced motion (Settings > Appearance > Animations, an Accessibility / Low data mode, or the phone's setting): no drawing
+   Reduced motion (The Potter's Wheel > Look & colour > Animations, an Accessibility / Low data mode, or the phone's setting): no drawing
    or drifting, a short fade instead.
    Stored (device-only, not synced): "bibley_welcome_v1" {seen:{userId:time}, mute, pending, newUser, pendingNew} (10.1 key,
    new fields added) and "bibley_welcome_prefs_v1" {on, text, grad, dur}; sessionStorage "bibley_welcome_session".
