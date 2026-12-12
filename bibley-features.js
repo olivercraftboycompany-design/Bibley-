@@ -717,7 +717,7 @@
       const MV = window.BibleyMemVerse;
       if (MV && MV.enabled()) { const mv = h(`<div class="mv-slot mv-today" data-a="memlist"></div>`); body.append(mv); MV.renderToday(mv); }
       else {
-        const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin-top:8px">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
+        const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin:12px 0">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
         memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
       }
       if (window.BibleyTen) window.BibleyTen.renderToday(body);   // 10.0 Today cards: church season, fasting, journal, progress

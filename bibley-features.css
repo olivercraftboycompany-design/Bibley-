@@ -125,9 +125,9 @@ body .verses-text span.fx-flash { animation: fxFlash 1.8s ease-out 1; }
 .fx-toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* ---------- themes (dark stays the default) ---------- */
-html.theme-sepia { --bg: #f4ecd8; --bg-header: #ebdfc3; --bg-panel: #efe4c9; --ink: #3b2f22; --ink-dim: #3b2f22b8; --ink-faint: #3b2f2275;
+html.theme-sepia { --bg: #f4ecd8; --bg-header: #ebdfc3; --bg-panel: #efe4c9; --ink: #3b2f22; --ink-dim: #3b2f22b8; --ink-faint: #3b2f229e;
   --gold: #8a6420; --gold-soft: #6b4b14; --border: #8a642045; --panel-border: #d9c8a2; }
-html.theme-light { --bg: #fbfaf7; --bg-header: #f1ede4; --bg-panel: #f6f3ec; --ink: #1d2230; --ink-dim: #1d2230b0; --ink-faint: #1d223070;
+html.theme-light { --bg: #fbfaf7; --bg-header: #f1ede4; --bg-panel: #f6f3ec; --ink: #1d2230; --ink-dim: #1d2230b0; --ink-faint: #1d22309a;
   --gold: #8a6420; --gold-soft: #6b4b14; --border: #8a642038; --panel-border: #e2dccd; }
 html.theme-sepia #aiPanel, html.theme-light #aiPanel { background: var(--bg-panel); }
 html.theme-sepia .ai-card, html.theme-light .ai-card, html.theme-sepia .mark-item, html.theme-light .mark-item,

@@ -223,3 +223,6 @@ html body #closeAiBtn::before { content: ""; position: absolute; inset: 0; margi
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; }
 
 html body .fx-dock .fx-streak-b.ui-zero b { display: none; }
+
+/* 10.8.5: the chapter eyebrow (version line) reads clearly on light themes */
+html.theme-sepia body .chapter-heading .left .eyebrow, html.theme-light body .chapter-heading .left .eyebrow { opacity: .92; }
