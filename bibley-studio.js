@@ -463,13 +463,18 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.2";
+  const APP_VERSION = "10.10.3";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.10.2", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+    { v: "10.10.3", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
         intro: "Phase 2 is complete: Bibley is more dependable and puts Scripture first. Growth comes next, now that the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
                 ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 1]] }, items: [
+      ["A check means the words are right", "When an AI answer quotes the Bible, Bibley now checks the quoted words against the Bibles on your phone. The green check only appears when the words really match the verse. A reference on its own is a plain chip you can tap to read, and words that don\u2019t match are marked \u201cnot found\u201d or \u201cnot the exact words\u201d."],
+      ["Made-up verses are called out", "Verses or books that don\u2019t exist (like John 22 or 2 Hezekiah) are marked in red, and an answer with Scripture that doesn\u2019t check out now says Unchecked AI answer at the top, so you know to read the verses yourself."],
+      ["More honest answers", "Bibley\u2019s AI is now told to say so when a question assumes a verse that isn\u2019t in the Bible, to mention when the earliest manuscripts don\u2019t include a passage (like the end of Mark), and to admit when it isn\u2019t sure."]
+    ] },
+    { v: "10.10.2", date: "December 2026", items: [
       ["Safer chats", "Everything you type in the Study Assistant now always shows exactly as you typed it, and saved chats, call transcripts and answers are cleaned before they appear, so nothing hidden in a message can run in the app. Follow-up suggestions are checked the same way."],
       ["Nothing changes for you", "Your chats, calls and history are all still there and look the same."]
     ] },

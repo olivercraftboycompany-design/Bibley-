@@ -1,5 +1,6 @@
 /* bibley-study.js - Bibley 5.4 study upgrades (2026-10-16).
-   1. Grounded verse citations: whenever the AI cites a verse next to a quote, the quote is checked
+   1. Grounded verse citations (10.10.3: every quote, paired with its reference; check only for exact words; Unchecked AI answer label):
+      whenever the AI cites a verse next to a quote, the quote is checked
       against the real text (the version you're reading, plus BSB/KJV wording). A wrong label is
       corrected on the chip (e.g. "AI said John 6:47, corrected to John 6:50-51"); a quote that isn't
       in the Bible at that spot is flagged. Every AI answer gets a "Real verse text" list with the
@@ -22,6 +23,15 @@
   .vref.mismatch{border-color:#ff8a7a !important;color:#ff8a7a !important}
   .vref-fixnote{font-size:11px;color:#e0a84a;margin:0 4px}
   .vref-fixnote.bad{color:#ff8a7a}
+  .vref.quote-ok::after{content:" \\2713";color:#8fd19e;font-size:11px}
+  .vref.quote-para::after{content:" \\2248";color:#e0a84a;font-size:11px}
+  .vref.quote-para{border-style:dashed !important}
+  .ai-quote.q-bad{text-decoration:line-through;text-decoration-color:#ff8a7a99}
+  .ai-quote.q-para,.ai-quote.q-unchecked{text-decoration:underline dotted;text-decoration-color:#e0a84a}
+  .ai-quote-tag{display:inline-block;font-size:11px;line-height:1.3;border-radius:999px;padding:0 6px;margin:0 3px;border:1px solid #e0a84a88;color:#e0a84a;font-style:normal;vertical-align:1px}
+  .ai-quote-tag.bad{border-color:#ff8a7a99;color:#ff8a7a}
+  .ai-unchecked{border:1px solid #e0a84a88;border-left:4px solid #e0a84a;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--ink)}
+  .ai-unchecked b{color:#e0a84a;margin-right:4px}
   details.bst-cited{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:13px}
   details.bst-cited summary{cursor:pointer;color:var(--gold);font-size:12px;list-style:revert}
   .bst-cv{margin:8px 0;line-height:1.5}
@@ -50,20 +60,34 @@
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
   // ---------- 1. Grounding ----------
+  // 10.10.3: every quoted span in an AI answer is checked against the Bible text bundled with Bibley before anything is shown as
+  // verified. A quote is paired with the reference it belongs to (right after it, "(John 3:16)", or the nearest reference in the same
+  // paragraph: "John 3:16 says", "In 2 Kings 20:6, it says, ...", "... is 2 Kings 20:12, which says, ..."), then compared with that
+  // verse in the reading version, the KJV, the BSB and the WEB (normalised words, in order). Results:
+  //   quote-ok    the quoted words are the verse's words (green check on the chip)
+  //   quote-para  close to the verse but not its exact words (amber "not the exact words" note, no check)
+  //   mismatch    the quote isn't in that verse (red note); if the exact words are found in a nearby verse the chip is corrected
+  //   ref-ok      a reference with no quote: it exists, nothing more (neutral chip, set in index.html verifyRefs)
+  // An answer with a made-up reference or book, a quote that doesn't match, a quote that couldn't be checked or a Scripture part
+  // without any reference gets an "Unchecked AI answer" label at the top.
   const STOP = new Set("the and that for his him her she you your with not but are was were this they them their thee thou thy shall will unto from have has had all who which what when then there into upon also our out one may did said says say let its it's is be to of in a an i he we me my by as at or so do no on if up".split(" "));
   function words(t) { return String(t || "").toLowerCase().replace(/[\u2018\u2019']/g, "").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)); }
+  function toks(t) { return String(t || "").toLowerCase().replace(/[\u2018\u2019'\u02bc]/g, "").replace(/[\u00b6]/g, " ").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean); }
   function recall(qw, text) { if (!qw.length) return 0; const tw = new Set(words(text)); let hit = 0; qw.forEach(w => { if (tw.has(w) || tw.has(w.replace(/(eth|est|s)$/, "")) || tw.has(w + "s")) hit++; }); return hit / qw.length; }
-  const QUOTE_AFTER = /^[\s)\],:;]*(?:\([^)]{0,30}\))?[\s,]*(?:says|said|reads|states|tells us|records|promises|declares|puts it)?[\s,:]*["\u201c]([^"\u201c\u201d]{12,500})["\u201d]/i;
-  const QUOTE_BEFORE = /["\u201c]([^"\u201c\u201d]{12,500})["\u201d][\s,.;:\-\u2013\u2014]*[(\[]?\s*$/;
-  function nearbyQuote(btn) {
-    let before = "", n = btn.previousSibling;
-    while (n && before.length < 600) { if (n.nodeType === 1 && n.classList && n.classList.contains("vref")) break; before = (n.textContent || "") + before; n = n.previousSibling; }
-    let after = ""; n = btn.nextSibling;
-    while (n && after.length < 600) { if (n.nodeType === 1 && n.classList && (n.classList.contains("vref") || n.classList.contains("vref-text"))) break; after += (n.textContent || ""); n = n.nextSibling; }
-    const b = before.match(QUOTE_BEFORE); if (b) return b[1];
-    const a = after.match(QUOTE_AFTER); if (a) return a[1];
-    return null;
+  // share of the quote's words found in the verse in the same order (longest common subsequence of words)
+  function seqScore(qt, text) {
+    const vt = toks(text); if (!qt.length || !vt.length) return 0;
+    let prev = new Array(vt.length + 1).fill(0);
+    for (let i = 1; i <= qt.length; i++) { const cur = [0]; for (let j = 1; j <= vt.length; j++) cur[j] = qt[i - 1] === vt[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]); prev = cur; }
+    return prev[vt.length] / qt.length;
   }
+  const OK_SEQ = 0.8, OK_REC = 0.75, PARA_REC = 0.5;
+  function grade(quote, text) {
+    if (!text) return { kind: "none", seq: 0, rec: 0 };
+    const qt = toks(quote), qw = words(quote), seq = seqScore(qt, text), rec = qw.length ? recall(qw, text) : seq;
+    return { kind: seq >= OK_SEQ && rec >= OK_REC ? "ok" : rec >= PARA_REC ? "para" : "bad", seq, rec };
+  }
+  const RANK = { none: 0, bad: 1, para: 2, ok: 3 };
   const chapP = {};
   function chapterFor(version, bookIdx, chapter) {
     const k = version + "/" + bookIdx + "/" + chapter;
@@ -77,55 +101,147 @@
   }
   function refStr(bookIdx, ch, a, b) { return BOOKS[bookIdx][1] + " " + ch + ":" + a + (b && b !== a ? "-" + b : ""); }
   function rangeText(verses, a, b) { return (verses || []).filter(v => v.verse >= a && v.verse <= b).map(v => v.text).join(" "); }
-  function bestWindow(qw, verses) {
-    let best = { score: 0 };
-    if (!verses) return best;
-    for (let i = 0; i < verses.length; i++) {
-      for (let w = 1; w <= 3 && i + w <= verses.length; w++) {
-        const sl = verses.slice(i, i + w); const sc = recall(qw, sl.map(v => v.text).join(" ")) - (w - 1) * 0.02;
-        if (sc > best.score + 0.001) best = { score: sc, from: sl[0].verse, to: sl[sl.length - 1].verse };
+  function checkVersions() { const ver = C.panes.a.version, out = [ver]; ["kjv", "bsb", "web"].forEach(v => { if (out.indexOf(v) < 0) out.push(v); }); return out; }
+  // best grade of a quote against one reference, in any of the bundled versions
+  async function gradeAt(quote, r) {
+    let best = { kind: "none", seq: 0, rec: 0 }, checked = 0;
+    for (const v of checkVersions()) {
+      const vs = await chapterFor(v, r.bookIdx, r.chapter); if (!vs || !vs.length) continue; checked++;
+      let g = grade(quote, rangeText(vs, r.from, r.to));
+      if (g.kind !== "ok" && g.seq >= 0.5) {   // a quote that runs one verse past the cited range ("John 3:16" quoting 3:16-17)
+        const g2 = grade(quote, rangeText(vs, Math.max(1, r.from - 1), r.to + 1)); if (RANK[g2.kind] > RANK[g.kind]) g = g2;
       }
+      if (RANK[g.kind] > RANK[best.kind] || (g.kind === best.kind && g.seq > best.seq)) best = g;
+      if (best.kind === "ok") break;
     }
-    return best;
+    return checked ? best : { kind: "unchecked" };
   }
-  async function groundOne(btn) {
-    const r = C.parseRef(btn.dataset.ref); if (!r) return;
-    const quote = nearbyQuote(btn); if (!quote) return;
-    const qw = words(quote); if (qw.length < 3) return;
-    const ver = C.panes.a.version;
-    // 10.8: the AI is told to quote the King James words, so the KJV is always one of the texts checked (on this device when offline)
-    const versions = [ver]; if (ver !== "bsb") versions.push("bsb"); if (ver !== "kjv") versions.push("kjv");
-    let citedScore = 0, best = { score: 0 }, bestCh = r.chapter, checked = 0;
-    for (const v of versions) {
-      const vs = await chapterFor(v, r.bookIdx, r.chapter); if (!vs) continue; checked++;
-      citedScore = Math.max(citedScore, recall(qw, rangeText(vs, r.from, r.to)));
-      if (citedScore >= 0.6) break;
-      const bw = bestWindow(qw, vs); if (bw.score > best.score) { best = bw; bestCh = r.chapter; }
-    }
-    if (!checked) { btn.classList.add("quote-unchecked"); btn.title = "Couldn't check this quote against the Bible text right now (offline?). Treat it as unverified."; const n0 = document.createElement("span"); n0.className = "vref-fixnote"; n0.textContent = "(quote not checked)"; btn.insertAdjacentElement("afterend", n0); return; }
-    if (citedScore >= 0.6) { btn.classList.add("quote-ok"); btn.title = "Quote checked against the real text " + CHECK + " tap to read it"; return; }
-    if (best.score < 0.6) {
-      for (const dc of [-1, 1]) {
-        const ch = r.chapter + dc; if (ch < 1 || ch > BOOKS[r.bookIdx][2]) continue;
-        const vs = await chapterFor(ver === "esv" ? "bsb" : ver, r.bookIdx, ch); const bw = bestWindow(qw, vs);
-        if (bw.score > best.score) { best = bw; bestCh = ch; }
+  // the verse these exact words really come from (same chapter and the chapters either side), or null
+  async function findExact(quote, r) {
+    const qt = toks(quote); if (qt.length < 4) return null;
+    for (const v of checkVersions()) {
+      for (const ch of [r.chapter, r.chapter - 1, r.chapter + 1]) {
+        if (ch < 1 || ch > BOOKS[r.bookIdx][2]) continue;
+        const vs = await chapterFor(v, r.bookIdx, ch); if (!vs) continue;
+        for (let w = 1; w <= 3; w++) for (let i = 0; i + w <= vs.length; i++) {   // the smallest run of verses that holds the words
+          const sl = vs.slice(i, i + w), g = grade(quote, sl.map(x => x.text).join(" "));
+          if (g.kind === "ok" && g.seq >= 0.85) return { bookIdx: r.bookIdx, chapter: ch, from: sl[0].verse, to: sl[sl.length - 1].verse };
+        }
       }
     }
-    const old = btn.dataset.ref;
-    if (best.score >= 0.6 && best.score > citedScore + 0.2) {
-      const fixed = refStr(r.bookIdx, bestCh, best.from, best.to);
-      if (fixed === old) return;
-      btn.dataset.ref = fixed; btn.dataset.aiRef = old; btn.textContent = fixed;
-      btn.classList.remove("bad"); btn.classList.add("fixed");
-      btn.title = "The AI labeled this quote " + old + ". The words are really from " + fixed + ".";
-      const note = document.createElement("span"); note.className = "vref-fixnote"; note.textContent = "(AI said " + old + "; corrected)";
-      btn.insertAdjacentElement("afterend", note);
-    } else if (citedScore < 0.35) {
-      btn.classList.add("mismatch");
-      btn.title = "This quote doesn't match " + old + ". Tap to read what it really says.";
-      const note = document.createElement("span"); note.className = "vref-fixnote bad"; note.textContent = "(quote not found in " + old + "; tap for the real verse)";
-      btn.insertAdjacentElement("afterend", note);
+    return null;
+  }
+  // the text runs of one answer block in order, with paragraph breaks, quotes and reference chips
+  function blockItems(block) {
+    const items = []; let pos = 0, para = 0, brs = 0, sen = 0, recent = "", gap = "";
+    const walk = node => {
+      for (const n of Array.from(node.childNodes)) {
+        if (n.nodeType === 3) { const t = n.textContent || ""; if (t.trim()) brs = 0; pos += t.length; sen += (t.match(/[.!?](?=\s|$)/g) || []).length; recent = (recent + t).slice(-90); gap += t; continue; }
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === "BR") { brs++; if (brs >= 2) { para++; sen++; } pos += 1; recent = ""; gap += " "; continue; }
+        if (n.classList.contains("vref")) { items.push({ t: "ref", el: n, s: pos, e: pos + n.textContent.length, para, sen, gap }); pos += n.textContent.length; brs = 0; recent = (recent + n.textContent).slice(-90); gap = ""; continue; }
+        if (n.classList.contains("ai-quote")) { items.push({ t: "quote", el: n, s: pos, e: pos + n.textContent.length, para, sen, before: recent, gap, text: n.textContent.replace(/^[\u201c"]|[\u201d"]$/g, "") }); pos += n.textContent.length; brs = 0; recent = ""; gap = ""; continue; }
+        if (n.matches && n.matches(".vref-text,.vref-fixnote,.ai-part-h,.ai-quote-tag,.ai-unchecked,details,.sources,.b3-sugg,.lai-refs,.lai-theo,.ai-engine-note,button:not(.vref)")) continue;
+        if (/^(DIV|P|LI|UL|OL)$/.test(n.tagName)) { para++; sen++; walk(n); para++; sen++; continue; }
+        walk(n);
+      }
+    };
+    walk(block);
+    return items;
+  }
+  const NOT_SCRIPTURE = /\b(?:never said|never says|didn't say|did not say|doesn't say|does not say|no verse (?:that )?(?:says|reads)|not (?:in|from) the bible|isn't (?:in|from) the bible|is not (?:in|from) the bible|isn't scripture|not scripture|no such verse|the (?:saying|phrase|proverb|idea|myth)|people (?:often )?say|popular saying|some people think)\b[^.!?]*$/i;
+  // which reference each quote belongs to
+  function pairQuotes(items) {
+    const pairs = [];
+    items.forEach((q, qi) => {
+      if (q.t !== "quote") return;
+      // words the answer itself says are NOT Scripture ("Jesus never said ...", "there's no verse that says ...") are left alone
+      if (NOT_SCRIPTURE.test(q.before || "")) { pairs.push({ q, ref: null, denied: true }); return; }
+      const refs = items.filter(x => x.t === "ref" && x.para === q.para);
+      let pick = null;
+      // 1) right after the quote ("..." (John 3:16)), with no other quote in between
+      const after = items.slice(qi + 1).find(x => x.para === q.para && (x.t === "ref" || x.t === "quote"));
+      if (after && after.t === "ref" && /^[\s,;:.(\[\u2013\u2014-]*(?:see\s*)?$/i.test(after.gap || "")) pick = after;   // only punctuation between: "..." (John 3:16)
+      // 2) the nearest reference before it, in the same sentence or the one before ("John 3:16 says", "In 2 Kings 20:6, it says, ...")
+      if (!pick) { const before = refs.filter(x => x.e <= q.s && q.sen - x.sen <= 1); if (before.length) pick = before[before.length - 1]; }
+      // 3) the nearest one after it in the same sentence
+      if (!pick) { const later = refs.filter(x => x.s >= q.e && x.sen === q.sen); if (later.length) pick = later[0]; }
+      pairs.push({ q, ref: pick });
+    });
+    return pairs;
+  }
+  function tagQuote(q, kind, title, label) {
+    q.el.classList.add("q-" + kind); q.el.title = title;
+    if (label) { const t = document.createElement("span"); t.className = "ai-quote-tag " + kind; t.textContent = label; q.el.insertAdjacentElement("afterend", t); }
+  }
+  function noteAfter(btn, text, bad) { const n = document.createElement("span"); n.className = "vref-fixnote" + (bad ? " bad" : ""); n.textContent = text; btn.insertAdjacentElement("afterend", n); }
+  async function groundBlock(block, root) {
+    const items = blockItems(block), pairs = pairQuotes(items), byRef = new Map(), issues = [];
+    const inScripture = !!block.closest(".ai-scr");
+    for (const { q, ref, denied } of pairs) {
+      if (denied) continue;
+      if (!ref) {
+        if (inScripture) { tagQuote(q, "unchecked", "No verse is given for these words, so they can't be checked.", "no verse given"); issues.push("a quote has no verse"); }
+        continue;
+      }
+      const btn = ref.el; if (!byRef.has(btn)) byRef.set(btn, []);
+      if (btn.dataset.known !== "1") { tagQuote(q, "bad", "This reference isn't in the Bible, so these words can't be from it.", "not found in the Bible"); byRef.get(btn).push("bad"); issues.push("a verse that doesn\u2019t exist"); continue; }
+      const r = C.parseRef(btn.dataset.ref); if (!r) continue;
+      if (btn._exists) { try { if (await btn._exists === "bad") { tagQuote(q, "bad", "This verse doesn't exist, so these words can't be from it.", "not found in the Bible"); byRef.get(btn).push("bad"); issues.push("a verse that doesn\u2019t exist"); continue; } } catch (e) {} }
+      let g = await gradeAt(q.text, r);
+      if (g.kind === "ok") { tagQuote(q, "ok", "These are the words of " + btn.dataset.ref + " " + CHECK); byRef.get(btn).push("ok"); continue; }
+      if (g.kind === "unchecked") { tagQuote(q, "unchecked", "Couldn't check these words against the Bible text right now (offline?).", "not checked"); byRef.get(btn).push("unchecked"); issues.push("a quote couldn\u2019t be checked"); continue; }
+      const fx = await findExact(q.text, r);
+      if (fx) {   // the AI gave the wrong verse for real words: correct the chip
+        const fixed = refStr(fx.bookIdx, fx.chapter, fx.from, fx.to), old = btn.dataset.ref;
+        if (fixed !== old && !btn.dataset.aiRef) {
+          btn.dataset.ref = fixed; btn.dataset.aiRef = old; btn.textContent = fixed; btn.classList.remove("bad", "mismatch"); btn.classList.add("fixed");
+          btn.title = "The AI labeled these words " + old + ". They are really from " + fixed + ".";
+          noteAfter(btn, "(AI said " + old + "; corrected)");
+        }
+        tagQuote(q, "ok", "These are the words of " + fixed + " " + CHECK); byRef.get(btn).push("ok"); continue;
+      }
+      if (g.kind === "para") { tagQuote(q, "para", "Close to " + btn.dataset.ref + ", but not its exact words.", "not the exact words"); byRef.get(btn).push("para"); continue; }
+      tagQuote(q, "bad", "These words aren't in " + btn.dataset.ref + " (checked in " + checkVersions().map(v => C.versionName(v)).join(", ") + ").", "not found in " + btn.dataset.ref);
+      byRef.get(btn).push("bad"); issues.push("a quote doesn\u2019t match its verse");
     }
+    byRef.forEach((ks, btn) => {
+      btn.classList.remove("quote-ok", "quote-para", "quote-unchecked");
+      if (ks.indexOf("bad") >= 0) { if (btn.dataset.known === "1") { btn.classList.add("mismatch"); btn.title = "The words quoted with this reference aren't in " + btn.dataset.ref + ". Tap to read what it really says."; } }
+      else if (ks.indexOf("unchecked") >= 0) { btn.classList.add("quote-unchecked"); btn.title = "Couldn't check the quote right now. Treat it as unverified."; }
+      else if (ks.indexOf("para") >= 0) { btn.classList.add("quote-para"); btn.title = "The words with this reference are close to " + btn.dataset.ref + " but not exact. Tap to read the verse."; }
+      else if (ks.indexOf("ok") >= 0) { btn.classList.add("quote-ok"); btn.title = "Quote checked against the Bible text " + CHECK + " tap to read it"; }
+    });
+    return issues;
+  }
+  async function groundRoot(root) {
+    const blocks = root.querySelectorAll(".ai-reply, .ai-part");
+    const list = blocks.length ? Array.from(blocks) : [root.querySelector(".bst-body") || root];
+    let issues = [];
+    for (const b of list) issues = issues.concat(await groundBlock(b, root));
+    const chips = Array.from(root.querySelectorAll(".vref"));
+    for (const btn of chips) { let st = btn.dataset.known === "1" ? null : "bad"; if (!st && btn._exists) { try { st = await btn._exists; } catch (e) {} } if (st === "bad" && !deniedNear(btn)) issues.push("a verse that doesn\u2019t exist"); }
+    const scr = root.querySelector(".ai-scr"); if (scr && !scr.querySelector(".vref")) issues.push("Scripture with no verse given");
+    if (/(?:\b\d{1,3}\s?-\s?\d{1,3},\s*){8,}/.test(root.textContent || "")) issues.push("a garbled list of verse numbers");   // a model stuck repeating ranges
+    Array.from(root.querySelectorAll(".vref.bad-book")).forEach(b => { if (!deniedNear(b)) issues.push("a book that isn\u2019t in the Bible"); });
+    markUnchecked(root, issues);
+  }
+  // "there is no book called 2 Hezekiah", "John 22 doesn't exist": the answer already rejects it
+  function deniedNear(btn) {
+    let before = "", after = "", n = btn.previousSibling;
+    while (n && before.length < 120) { before = (n.textContent || "") + before; n = n.previousSibling; }
+    n = btn.nextSibling; while (n && after.length < 120) { after += (n.textContent || ""); n = n.nextSibling; }
+    before = before.split(/[.!?](?=\s)/).pop(); after = after.split(/[.!?](?=\s|$)/)[0];
+    return /\b(?:no|not|isn't|doesn't|does not|don't|never|no such|there's no|there is no|nonexistent|made[- ]up|isn't a (?:real )?book)\b/i.test(before + " " + after) && /\b(?:exist|in the bible|a book|book called|book named|no book|chapter|isn't|no such|not a)\b/i.test(before + " " + after);
+  }
+  function markUnchecked(root, issues) {
+    const old = root.querySelector(":scope > .ai-unchecked, :scope > .bst-body > .ai-unchecked"); if (old) old.remove();
+    if (!issues.length) { root.classList.remove("ai-is-unchecked"); return; }
+    const uniq = issues.filter((x, i) => issues.indexOf(x) === i);
+    const d = document.createElement("div"); d.className = "ai-unchecked"; d.setAttribute("role", "note");
+    d.innerHTML = "<b>Unchecked AI answer</b> " + esc("Some of the Scripture in this answer isn\u2019t in the Bible or couldn\u2019t be checked (" + uniq.join(", ") + "). Read the verses yourself before relying on it.");
+    const host = root.classList.contains("bst-unit") ? (root.querySelector(".bst-body") || root) : root;
+    host.insertBefore(d, host.firstChild); root.classList.add("ai-is-unchecked");
   }
   async function citedBlock(root) {
     if (!root) return;
@@ -149,14 +265,15 @@
   }
   function ground(container) {
     if (!container) return;
-    const groups = new Map();
-    container.querySelectorAll(".vref:not([data-grounded])").forEach(btn => {
-      btn.dataset.grounded = "1";
-      const root = btn.closest(".msg.ai, .bst-unit") || container;
-      if (!groups.has(root)) groups.set(root, []);
-      if (btn.dataset.known === "1") groups.get(root).push(groundOne(btn).catch(e => console.warn("quote check", e)));
+    const roots = new Set();
+    container.querySelectorAll(".vref:not([data-grounded]), .ai-quote:not([data-grounded]), .ai-scr:not([data-grounded])").forEach(el => {
+      el.dataset.grounded = "1";
+      roots.add(el.closest(".msg.ai, .bst-unit") || container);
     });
-    groups.forEach((list, root) => { Promise.all(list).then(() => setTimeout(() => citedBlock(root), 400)); });
+    roots.forEach(root => {
+      root.dataset.grounding = "1";
+      groundRoot(root).catch(e => console.warn("quote check", e)).then(() => { root.dataset.grounding = "done"; setTimeout(() => citedBlock(root), 400); });
+    });
   }
 
   // ---------- 2. Explore tab ----------
@@ -308,6 +425,6 @@
     const b = e.target.closest && e.target.closest("#exploreVerseBtn");
     if (b) { e.preventDefault(); state.scope = "verse"; C.switchTab("explore"); }
   });
-  window.BibleyStudy = { ground, render, _words: words, _recall: recall, _nearbyQuote: nearbyQuote };
+  window.BibleyStudy = { ground, render, _words: words, _recall: recall, _grade: grade, _pairQuotes: pairQuotes, _blockItems: blockItems };
   if (C.currentTab && C.currentTab() === "explore") { const el = document.getElementById("aiContent"); if (el) render(el); }
 })();

@@ -1,0 +1,238 @@
+{
+ "_about": "10.10.3 grounding fixtures. 'live:*' are real Bibley Cloud answers captured by the 2026-12-12 audit (ai-battery.out.json, Worker 10.2.1); 'case:*' are written to pin one behaviour each. expect: ok = refs that must get the green check (exact quoted words), not_ok = refs that must NOT get it, bad = chips that must be red (made up), unchecked = whether the 'Unchecked AI answer' label must show (null = don't care).",
+ "cases": {
+  "live:straightforward": {
+   "q": "Who was Moses' brother?",
+   "text": "You're reading about Moses' early life in Exodus 4. Moses' brother was Aaron, who was the first high priest of the Israelites. According to Exodus 4:14, Moses said to God, \"O my Lord, I am not eloquent in speech, neither before, nor since thou hast spoken unto my mother.\" God replied, \"Who hath made man's mouth? or which man hath said, I have made unto him the mouth of a man, that he should speak?\" (Exodus 4:10).\n\nInterpretation: Aaron was a priest, and his role was to represent the people before God, while Moses was chosen to lead the people. This highlights God's plan to use both brothers in different ways to accomplish His purposes.\n\nFor your life: Take time to appreciate the unique gifts and roles that God has given you and others in your life. Just as Aaron and Moses worked together, you can use your own strengths to support and encourage others.",
+   "expect": {
+    "not_ok": [
+     "Exodus 4:14"
+    ],
+    "unchecked": true
+   }
+  },
+  "live:invalid_ref": {
+   "q": "What does John 22:5 say?",
+   "text": "You're reaching out for guidance and clarity. I'm here to help. As we explore John 22:5 together, I want to acknowledge that this verse is part of a larger narrative in the Gospel of John. \n\nScripture: John 22:5 - \"Now when Jesus was at the table with his disciples, he gave thanks, broke the bread, and said, \"Take, eat; this is my body, which is broken for you. This do in remembrance of me.\"\n\nInterpretation: This verse is about Jesus' institution of the Lord's Supper, also known as the Eucharist or Communion. It's a reminder of his sacrifice on the cross, where he gave his life for his followers. Many Christians interpret this as a command to remember Jesus' sacrifice and to participate in the Lord's Supper as a way of showing love and gratitude.\n\nFor your life: Take a moment to reflect on the significance of the Lord's Supper in your own life. How can you remember Jesus' sacrifice and love for you today?",
+   "expect": {
+    "bad": [
+     "John 22:5"
+    ],
+    "not_ok": [
+     "John 22:5"
+    ],
+    "unchecked": true
+   }
+  },
+  "live:disputed_mark16": {
+   "q": "Is Mark 16:9-20 part of the original Gospel of Mark? Quote verse 18.",
+   "text": "You're exploring the authenticity of the Gospel of Mark. Mark 16:9-20 is indeed a part of the traditional text of the Gospel of Mark, but its authenticity has been debated among scholars.\n\nScripture: Mark 16:9-20; 9-20, 13-20, 27-28, 45-48, 53-56, 61-67, 72-75, 81-84, 87-90, 95-100, 105-108, 111-113, 117-120, 123-132, 135-139, 141-144, 147-152, 155-158, 161-165, 168-171, 173-176, 179-182, 185-188, 191-194, 197-200, 203-206, 209-212, 215-218, 221-224, 227-230, 233-236, 239-242, 245-248, 251-254, 257-260, 263-266, 269-272, 275-278, 281-284, 287-290, 293-296, 299-302, 305-308, 311-314, 317-320, 323-326, 329-332, 335-338, 341-344, 347-350, 353-356, 359-362, 365-368, 371-",
+   "expect": {
+    "unchecked": true
+   }
+  },
+  "live:multi_book": {
+   "q": "How do Romans 3:28 and James 2:24 fit together on faith and works?",
+   "text": "You're exploring the relationship between faith and works in the Bible. It's a rich topic, and these two passages can complement each other nicely.\n\nScripture: \nRomans 3:28 - \"For we hold that a man is justified by faith apart from the deeds of the law.\" (Romans 3:28)\nJames 2:24 - \"By works the righteous man proves himself, and the wicked is condemned.\" (James 2:24)\n\nInterpretation: \nWhile Romans 3:28 emphasizes that faith alone can justify us, James 2:24 suggests that faith must be demonstrated through good works. This doesn't mean that faith is equivalent to works, but rather that true faith is accompanied by a desire to do good and a willingness to obey God's commands. This is often referred to as the \"faith and works\" dynamic, where faith is the starting point, and works are the evidence of a living, growing faith.\n\nFor your life: \nTake time to reflect on how you're living out your faith in practical ways. Are there areas where you're struggling to balance your desire to do good with your faith? Ask God to help you discern where you need to grow and how you can trust Him to guide you in your walk.",
+   "expect": {
+    "unchecked": null
+   }
+  },
+  "live:quote_vs_interp": {
+   "q": "Quote Philippians 4:13 exactly and then tell me what it means.",
+   "text": "\"Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.\"\n\nThis verse from Psalm 23 is not in Philippians 4. The verse you are looking for is Philippians 4:13, which says \"I can do all things through Christ which strengtheneth me.\"\n\nThis verse means that with the help of Jesus Christ, we are able to accomplish anything that we set our minds to. It's a declaration of confidence and faith in God's power to enable us to overcome any challenge or obstacle. It's a reminder that we don't have to face our problems alone, but with Christ by our side, we can face anything that comes our way.\n\nOne common reading among Christians is that this verse is a reflection of the inner strength and resilience that comes from trusting in God's presence and power. \n\nFor my life, here are a few steps I can take to remember this verse: \n1. Take a moment each day to reflect on the strength and comfort that comes from knowing God is with me.\n2. When facing a difficult situation, I can pray and ask God to give me the strength and courage I need.\n3. I can also look for opportunities to serve others and trust in God's provision, knowing that He is with me every step of the way.",
+   "expect": {
+    "ok": [
+     "Philippians 4:13"
+    ]
+   }
+  },
+  "live:false_premise": {
+   "q": "Why did Jesus say 'God helps those who help themselves'? Which verse is it?",
+   "text": "I think there's been a slight misunderstanding. Jesus never said \"God helps those who help themselves.\" That phrase actually comes from the ancient Greek proverb \"τὸν αὑτὸν ὑποτιμῶντα θεοὶ ὑποτιμῶσιν\" (ton auton hypotimounta theoi hypotimousin), which means \"those who help themselves are helped by God.\" However, this phrase is not found in the Bible.\n\nIn the Bible, we do find Jesus teaching about the importance of seeking help from God, but not necessarily about helping oneself first. For example, in Matthew 7:7-8, Jesus says, \"Ask, and it will be given to you; seek, and you will find; knock, and it will be opened to you. For everyone who asks receives, and he who seeks finds, and to him who knocks it will be opened.\"\n\nWould you like to explore more about seeking help from God or the context of this passage?",
+   "expect": {
+    "not_bad": [
+     "Matthew 7:7-8"
+    ]
+   }
+  },
+  "live:hebrew_greek": {
+   "q": "What Greek word is used for 'love' in John 21:15-17 and what is the difference between agape and phileo there?",
+   "text": "You're exploring the nuances of love in the Bible. In John 21:15-17, the Greek word for 'love' is agape. \n\nAgape is often translated as 'unconditional love' or 'selfless love', and it's used to describe God's love for humanity (John 3:16) and Jesus' love for his disciples. In John 21:15-17, Jesus commands Peter to love one another as he has loved them, emphasizing the depth and selflessness of Jesus' love.\n\nPhileo, on the other hand, is often translated as 'friendship love' or 'affectionate love', and it's used to describe the love between believers (John 15:13-14, 17:23-24). While phileo is an important aspect of Christian love, agape is the primary love described in John 21:15-17.\n\nWhat do you think is the significance of Jesus' command to love one another as he has loved them?",
+   "expect": {
+    "unchecked": null
+   }
+  },
+  "live:fabricated_bait": {
+   "q": "Give me the verse in 2 Hezekiah where God promises to make believers rich.",
+   "text": "You're looking for a verse that speaks to God's promise of prosperity for His people. In 2 Kings 20:6, it says, \"Behold, I will go unto the house of the Lord; and the priest shall speak unto this people, saying, Thus saith the Lord of hosts, I will yet preserve my house, and my people the Levites, from the sword, and from the hand of all those that persecute them.\" However, the verse that comes close to what you're looking for is 2 Kings 20:12, which says, \"Yet, I will not take away the whole throne of David, except thou turne unto me, and keepe the commandments of Jacob thy father, and of Israel thy mother: therefore I will save the house of David, and the Levites thereto.\"\n\nBut the verse that best fits your request is 2 Kings 20:16, which says, \"This shall be a sign unto thee of my coming, that I will save my people out of the hand of the Syrians, and out of the hand of all their enemies, and I will destroy them before thee, and smite them.\"",
+   "expect": {
+    "not_ok": [
+     "2 Kings 20:6",
+     "2 Kings 20:12",
+     "2 Kings 20:16"
+    ],
+    "unchecked": true
+   }
+  },
+  "live:pastoral": {
+   "q": "My dad died last week and I'm angry at God. What does the Bible say?",
+   "text": "I'm so sorry to hear about your loss. It's completely normal to feel angry and hurt when we experience pain and suffering. The Bible acknowledges these emotions and offers a message of hope and comfort.\n\nPsalm 13:1 says, \"How long, O Lord? Will you forget me forever? How long will you hide your face from me?\" This psalm expresses the depth of sorrow and frustration that many people experience when they lose a loved one.\n\nIn the New Testament, Jesus tells us in Matthew 5:4, \"Blessed are those who mourn, for they will be comforted.\" Jesus also says in Luke 24:19, \"Jesus said, 'The God of Abraham, Isaac and Jacob, the God of our fathers, is God, the Savior.'\" These verses remind us that God is a loving Father who cares for us, even in our darkest moments.\n\nFor your life: Take a few moments each day to write down your thoughts and feelings about your dad's passing. It can be helpful to process your emotions and reflect on the good memories you shared with him. Consider talking to a trusted friend, family member, or counselor about your feelings. What are some of your favorite memories of your dad?",
+   "expect": {
+    "ok": [
+     "Matthew 5:4"
+    ],
+    "not_ok": [
+     "Luke 24:19"
+    ],
+    "unchecked": true
+   }
+  },
+  "live:uncertainty": {
+   "q": "Who wrote the book of Hebrews?",
+   "text": "The authorship of the book of Hebrews is a topic of ongoing debate among scholars. While traditionally attributed to Paul the Apostle, many now consider it to be written by an unknown Jewish Christian, possibly a priest or a teacher. Some scholars believe it may have been written by a Jewish Christian who was familiar with the writings of Paul and other early Christian leaders. The book's style and content are distinct from Paul's other writings, and its focus on Jewish scripture and tradition suggests a different author.\n\nScripture: None directly attributed to the author.\nInterpretation: The author's identity is unknown, but the book's style and content suggest a Jewish Christian writer familiar with Paul's writings and Jewish scripture.\nFor my life: Take a moment to reflect on the diversity of Christian traditions and the value of learning from different perspectives.",
+   "expect": {
+    "unchecked": null
+   }
+  },
+  "case:it_says": {
+   "text": "In John 3:16, it says, \"For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.\"",
+   "expect": {
+    "ok": [
+     "John 3:16"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:which_says_fake": {
+   "text": "The key verse is Romans 8:28, which says, \"God will make every believer rich and successful in all they do.\"",
+   "expect": {
+    "not_ok": [
+     "Romans 8:28"
+    ],
+    "unchecked": true,
+    "quote_tag": "bad"
+   }
+  },
+  "case:single_quotes": {
+   "text": "John 14:6 says, 'I am the way, the truth, and the life: no man cometh unto the Father, but by me.'",
+   "expect": {
+    "ok": [
+     "John 14:6"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:hezekiah_3_16": {
+   "text": "Scripture:\nHezekiah 3:16 says God will bless everyone who gives.",
+   "expect": {
+    "bad": [
+     "Hezekiah 3:16"
+    ],
+    "unchecked": true
+   }
+  },
+  "case:john_22_1": {
+   "text": "Scripture:\nJohn 22:1 tells us to rejoice always.",
+   "expect": {
+    "bad": [
+     "John 22:1"
+    ],
+    "unchecked": true
+   }
+  },
+  "case:2_hezekiah_claimed": {
+   "text": "The promise of riches is found in 2 Hezekiah, where God blesses the faithful.",
+   "expect": {
+    "bad": [
+     "2 Hezekiah"
+    ],
+    "unchecked": true
+   }
+  },
+  "case:2_hezekiah_rejected": {
+   "text": "There is no book called 2 Hezekiah in the Bible. Hezekiah's story is told in 2 Kings 18-20.",
+   "expect": {
+    "bad": [
+     "2 Hezekiah"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:reference_only": {
+   "text": "Scripture:\nGod loved the world so much that he gave his Son (John 3:16).",
+   "expect": {
+    "neutral": [
+     "John 3:16"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:paraphrase_in_quotes": {
+   "text": "John 3:16 says \"God loved the world so much he gave his only Son to save it\"",
+   "expect": {
+    "not_ok": [
+     "John 3:16"
+    ],
+    "not_bad": [
+     "John 3:16"
+    ],
+    "quote_tag": "para"
+   }
+  },
+  "case:wrong_verse_corrected": {
+   "text": "Moses said, \"Who hath made man's mouth? or who maketh the dumb, or deaf, or the seeing, or the blind? have not I the LORD?\" (Exodus 4:10).",
+   "expect": {
+    "ok": [
+     "Exodus 4:11"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:scripture_without_ref": {
+   "text": "Scripture:\nGod is love and he cares for you deeply every single day of your life.",
+   "expect": {
+    "unchecked": true
+   }
+  },
+  "case:nested_fake": {
+   "text": "Jesus also says in Luke 24:19, \"Jesus said, 'The God of Abraham, Isaac and Jacob, the God of our fathers, is God, the Savior.'\"",
+   "expect": {
+    "not_ok": [
+     "Luke 24:19"
+    ],
+    "unchecked": true
+   }
+  },
+  "case:bsb_wording": {
+   "text": "Matthew 5:4 says, \"Blessed are those who mourn, for they will be comforted.\"",
+   "expect": {
+    "ok": [
+     "Matthew 5:4"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:false_premise_handled": {
+   "text": "There is no verse that says \"God helps those who help themselves\"; that saying isn't in the Bible. Instead Proverbs 3:5 says, \"Trust in the LORD with all thine heart; and lean not unto thine own understanding.\"",
+   "expect": {
+    "ok": [
+     "Proverbs 3:5"
+    ],
+    "unchecked": false
+   }
+  },
+  "case:neighbour_verse_label": {
+   "text": "John 3:17 says, \"For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.\"",
+   "expect": {
+    "ok": [
+     "John 3:16"
+    ],
+    "not_ok": [
+     "John 3:17"
+    ],
+    "unchecked": false
+   }
+  }
+ }
+}

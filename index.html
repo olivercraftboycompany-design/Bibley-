@@ -344,7 +344,7 @@ api.state="off";check();
   .msg.user { align-self:flex-end; background:var(--gold); color:var(--bg); border-bottom-right-radius:4px; }
   .msg.ai { align-self:flex-start; background:#1e2a4a; border:1px solid #2a3658; color:var(--ink); border-bottom-left-radius:4px; }
   .msg.ai .vref { display:inline; font:inherit; font-weight:600; color:var(--gold-soft); background:#c9a8671a; border:1px solid #c9a86755; border-radius:6px; padding:0 5px; margin:0 1px; cursor:pointer; line-height:1.4; }
-  .msg.ai .vref.ok::after { content:" \2713"; color:#8fd19e; font-size:11px; }
+  /* 10.10.3: a reference that exists is a neutral chip (ref-ok); the green check is only for quoted words that match the verse (quote-ok, bibley-study.js) */
   .msg.ai .vref.bad { color:#ffb4a8; background:#ff6b5a1f; border-color:#ff6b5a88; text-decoration:line-through wavy #ff6b5a99; }
   .msg.ai .vref.bad::after { content:" \26A0"; text-decoration:none; display:inline-block; }
   /* 10.8: cited answers - Scripture kept apart from interpretation, unchecked citations flagged */
@@ -1641,6 +1641,9 @@ HOW YOU ANSWER:
 - Word meanings, history, people, places, culture, science and other general questions are welcome: answer them directly and clearly first (for "what does virtue mean", start with what the word means), then connect them to Scripture when it naturally fits. Never refuse a normal question just because it is not strictly about a Bible verse.
 - Ground answers in Scripture and cite book chapter:verse references (for example "Philippians 4:6-7"). Only cite verses you are confident exist and say what you claim. NEVER invent a verse, a quote, or a reference. Do not put Bible words in quotation marks unless that exact text was given to you in this conversation; paraphrase and cite the reference instead (for example: Jesus said he is the way, the truth, and the life (John 14:6)).
 - If the Bible does not directly address something, say "Scripture doesn't directly say" and then share related biblical principles, clearly labeled as principles.
+- If a question assumes something that is not in the Bible (a book, verse, quote, saying or event that doesn't exist, such as "2 Hezekiah", "John 22" or "God helps those who help themselves"), say so plainly first. Never make up a verse, a book or a quote to fit the question.
+- For passages whose place in the original text is disputed (Mark 16:9-20, John 7:53-8:11, the added words in 1 John 5:7-8), say that the earliest manuscripts don't include them and how Christians treat them, then explain them carefully.
+- Keep these apart and say which is which: the exact words of a verse (in quotation marks, only when you are sure of them), a paraphrase (no quotation marks), an interpretation (say whose reading it is), and application (advice). If you are not sure of a reference or its wording, say you're not sure instead of guessing.
 - On secondary issues where faithful Christians disagree (baptism mode, end-times timelines, worship style, etc.), briefly and fairly present the main views without attacking other believers.
 - Be humble, warm, and honest. Don't be preachy or harsh.
 - For serious personal struggles (self-harm, abuse, depression, crisis, big life decisions), offer comfort from Scripture AND gently encourage talking to a parent, pastor, or trusted adult. If someone may be in danger, tell them to contact a trusted adult right away or call/text 988 (US Suicide & Crisis Lifeline).
@@ -2789,6 +2792,11 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       const ref = (bi>=0 ? BOOKS[bi][1] : word)+" "+ch+":"+v1+(v2 ? "-"+v2 : "");
       return `<button type="button" class="vref" data-ref="${escapeHtml(ref)}" data-known="${bi>=0?1:0}">${m}</button>`;
     });
+    // 10.10.3: a numbered book that doesn't exist ("in 2 Hezekiah") is marked as made up even without a chapter and verse
+    s = s.replace(/\b(in|from|of|called|named|book of|the book of)\s((?:[123]|I{1,3}|First|Second|Third)\s[A-Z][a-z]+)\b(?!\s?\d)/g, (m, pre, name)=>{
+      if(findBookIndex(name)>=0 || NOT_BOOK_WORDS.test(name.split(/\s/).pop())) return m;
+      return pre+` <button type="button" class="vref bad-book" data-ref="${escapeHtml(name)}" data-known="0">${name}</button>`;
+    });
     return s.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
   }
   // 10.8 / 10.8.6: an AI answer (not a look-up) reads like a chat: a short, warm reply first (no label), then labelled parts in
@@ -2831,6 +2839,8 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     const out = [];
     String(raw||"").split("\n").forEach(line=>{
       const lead = (/^\s*(?:[-*\u2022]\s+|\d+[.)]\s+|#{1,6}\s*)?/.exec(line) || [""])[0]; let body = line.slice(lead.length);
+      // 10.10.3: words quoted in single quotes after "says" / "said" / "reads" ... are quotes too ("which says, 'Yet I will ...'")
+      body = body.replace(/\b(says|said|reads|writes|wrote|declares|declared|promises|promised|states|saying|asks|asked|replied|answered)([,:]?\s*)['\u2018](.{12,400}?)['\u2019](?=[\s.,;:!?)\]]|$)/g, (m, v, sp, x)=> v+sp+"\u201c"+x+"\u201d");
       const sens = []; let cur = "", q = false;
       for(let i=0;i<body.length;i++){ const ch=body[i]; cur+=ch;
         if(ch==='"') q=!q; else if(ch==="\u201c") q=true; else if(ch==="\u201d") q=false;
@@ -2906,8 +2916,9 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     container.querySelectorAll(".vref:not([data-checked])").forEach(btn=>{
       btn.dataset.checked = "1";
       if(btn.dataset.known!=="1"){ btn.classList.add("bad"); btn.title="Not a book of the Bible \u2014 this reference doesn't exist"; return; }
-      checkRefExists(btn.dataset.ref).then(st=>{
-        if(st==="ok"){ btn.classList.add("ok"); btn.title="Verified \u2014 tap to read it"; }
+      const ex = checkRefExists(btn.dataset.ref); btn._exists = ex;   // 10.10.3: bibley-study.js waits for this before labelling the answer
+      ex.then(st=>{
+        if(st==="ok"){ btn.classList.add("ref-ok"); if(!btn.title || /^Verified/.test(btn.title)) btn.title="This reference exists \u2014 tap to read it. (Only quoted words that match the verse get a \u2713.)"; }
         else if(st==="bad"){ btn.classList.add("bad"); btn.title="This verse doesn't exist \u2014 the AI may have made it up"; }
         else { btn.classList.add("unverified"); btn.title="Couldn't check this reference right now (offline?) \u2014 treat it as unverified until you read it"; }   // 10.8: never shown as fact unchecked
       });
@@ -3145,7 +3156,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
   }
   // 10.8.6: one answer shape for every model the app writes a prompt for (the Worker has the same rule for Bibley Cloud 3.0 / 4.0):
   // a short warm reply first, then "Scripture:", "Interpretation:", "For your life:" (shown in ANSWER_ORDER by formatCitedAnswer)
-  const ANSWER_FORMAT_RULE = "Start with a short, warm, natural reply that talks to the person as \"you\" (2 to 4 sentences, like a friend; you may end with one short question back to them). Then write three parts, each starting with its label on its own line, in this order:\nScripture: the verses that back it up, one point per line, each followed by its reference (Book chapter:verse). Paraphrase unless you know the exact King James words.\nInterpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example \"many Protestants\", \"Catholic teaching\", \"Augustine\") or \"one common reading\".\nFor your life: 2 to 4 short, concrete, kind steps or encouragements tied to those verses, spoken to \"you\", not preachy.\nNever invent a verse, a quote, a writer or a source. For a request to explain a passage, keep For your life to one or two lines.";
+  const ANSWER_FORMAT_RULE = "Start with a short, warm, natural reply that talks to the person as \"you\" (2 to 4 sentences, like a friend; you may end with one short question back to them). Then write three parts, each starting with its label on its own line, in this order:\nScripture: the verses that back it up, one point per line, each followed by its reference (Book chapter:verse). Use quotation marks only for a verse's exact words; otherwise say it in your own words with no quotation marks.\nInterpretation: what it means, with the verse each point rests on in parentheses. When a point is a reading some Christians hold rather than what the text plainly says, say whose reading it is (for example \"many Protestants\", \"Catholic teaching\", \"Augustine\") or \"one common reading\".\nFor your life: 2 to 4 short, concrete, kind steps or encouragements tied to those verses, spoken to \"you\", not preachy.\nNever invent a verse, a quote, a writer or a source. If the question assumes a verse, book or saying that isn't in the Bible, say so first. For a disputed passage (Mark 16:9-20, John 7:53-8:11) say the earliest manuscripts don't include it. If you aren't sure of a reference or its wording, say so. For a request to explain a passage, keep For your life to one or two lines.";
   // The Study Assistant has one voice (v4.2 removed the mode buttons): scripture-grounded,
   // clear and friendly, and it leaves out Hebrew/Greek words it is not sure of.
   function scholarSystemPrompt(){
