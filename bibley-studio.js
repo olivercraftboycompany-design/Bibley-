@@ -463,13 +463,18 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.9.1";
+  const APP_VERSION = "10.10";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.9.1", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
-        intro: "Phase 2 makes Bibley more dependable and puts Scripture first. Growth comes after the basics work well.",
+    { v: "10.10", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+        intro: "Phase 2 is complete: Bibley is more dependable and puts Scripture first. Growth comes next, now that the basics work well.",
         steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
-                ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 0]] }, items: [
+                ["Reading fixes and simpler navigation", 1], ["Hebrew and Greek meaning in the verse", 1]] }, items: [
+      ["Hebrew and Greek in every verse", "Tap a verse, then Study. Right under the verse, In this verse shows the words it was first written in, in order: the English meaning, the Hebrew or Greek word, how to say it, its Strong\u2019s number and what it means right here. In John 3:16, \u201cloved\u201d is \u1f20\u03b3\u03ac\u03c0\u03b7\u03c3\u03b5\u03bd (\u0113gap\u0113sen), from agapa\u014d, to love."],
+      ["Tap a word to go deeper", "Tap any word for its full dictionary entry: what it means, how the King James renders it and the other verses that use it. Back brings you right to your verse. It works in every translation, the Psalm titles are there with verse 1, and once you\u2019ve looked at a book it works offline too."],
+      ["Thank you, STEPBible", "The Hebrew and Greek data comes from STEPBible.org (Tyndale House), shared under CC BY 4.0."]
+    ] },
+    { v: "10.9.1", date: "December 2026", items: [
       ["The Potter\u2019s Wheel", "Every way to make Bibley yours is now in one place: themes and colours, fonts and text size, verse numbers and red letters, the bottom bar and Today cards, your welcome screen and verse wallpapers. Find it in Settings or More > The Potter\u2019s Wheel. Your choices are all kept just as they were."]
     ] },
     { v: "10.9", date: "December 2026", items: [
@@ -780,7 +785,7 @@
     if (!ph || !ph.steps) return "";
     const done = ph.steps.filter(x => x[1]).length, all = ph.steps.length, nextI = ph.steps.findIndex(x => !x[1]);
     return '<section class="st-ph" aria-label="Phase ' + ph.n + ' progress">' +
-      '<div class="st-ph-top"><span class="st-ph-tag">Phase ' + ph.n + '</span><span class="st-ph-count">' + done + " of " + all + " live</span></div>" +
+      '<div class="st-ph-top"><span class="st-ph-tag">Phase ' + ph.n + (done === all ? " complete" : "") + '</span><span class="st-ph-count">' + done + " of " + all + " live</span></div>" +
       '<div class="st-ph-title">' + esc(ph.title) + "</div>" +
       '<div class="st-ph-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + all + '" aria-valuenow="' + done + '"><i style="width:' + Math.round(done / all * 100) + '%"></i></div>' +
       (ph.intro ? '<p class="st-ph-intro">' + esc(ph.intro) + "</p>" : "") +

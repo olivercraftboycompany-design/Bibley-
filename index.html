@@ -96,6 +96,7 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-versefind.css" />
 <link rel="stylesheet" href="bibley-prophecy.css" />
 <link rel="stylesheet" href="bibley-studytools.css" />
+<link rel="stylesheet" href="bibley-words.css" />
 <link rel="stylesheet" href="bibley-writings.css" />
 <link rel="stylesheet" href="bibley-writehelp.css" />
 <link rel="stylesheet" href="bibley-maps.css" data-bmap="1" />
@@ -2380,10 +2381,13 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
         <button type="button" class="ai-action-btn" id="exploreVerseBtn" style="margin-top:10px">Explore this verse: explain, cross-refs, background</button>
         ${window.BibleyStudyTools&&window.BibleyStudyTools.prefs().words&&/^\d+$/.test(String(v.verseNum))?'<button type="button" class="ai-action-btn" id="wordStudyBtn" style="margin-top:8px">Word study (KJV)</button>':""}
       </div>
+      <div class="ai-card bw-card" id="vsWordsCard" hidden></div>
       <div class="ai-card" id="vsSummaryCard"><h3>Verse Summary</h3>${skeletonHtml([90,65])}</div>
       <div class="ai-card" id="vsContextCard"><h3>In Context</h3>${skeletonHtml([85,50])}</div>
       <div class="ai-card" id="vsApplicationCard"><h3>Application</h3>${skeletonHtml([80])}</div>
     `;
+    // 10.10 Phase 2 step 5: Hebrew / Greek words of this verse (bibley-words.js, STEPBible data); hidden for anything but the 66 books
+    if(window.BibleyWords) window.BibleyWords.render(document.getElementById("vsWordsCard"), v);
     const wsb=document.getElementById("wordStudyBtn"); if(wsb) wsb.addEventListener("click", ()=>{ const T=window.BibleyStudyTools; if(!T) return; closeAi(); T.openWords({bookIdx:v.bookIdx, chapter:v.chapter, verseNum:+v.verseNum, version:panes.a.version, paneKey:"a"}); });
     aiContent.querySelectorAll(".hl-btn").forEach(btn=>{
       btn.addEventListener("click", ()=>{
@@ -3291,6 +3295,7 @@ ${ANSWER_FORMAT_RULE}`;
 <script src="bibley-journal.js" defer></script>
 <script src="bibley-dict.js" defer></script>
 <script src="bibley-lexicon.js" defer></script>
+<script src="bibley-words.js" defer></script>
 <script src="bibley-deepstudy.js" defer></script>
 <script src="bibley-family.js" defer></script>
 <script src="bibley-stats.js" defer></script>

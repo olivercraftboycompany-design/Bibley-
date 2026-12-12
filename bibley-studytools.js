@@ -435,6 +435,7 @@
     credits: () => sheet("Study tools \u00b7 Sources", body => {
       body.innerHTML = '<div class="fx-card st8-c st8-src">' +
         "<p><b>Word study</b> King James Version with Strong's numbers and the words of Jesus marked: eBible.org KJV2006 (public domain). Strong's Greek and Hebrew dictionaries: James Strong, Exhaustive Concordance (1890, public domain); JSON edition by Open Scriptures (CC BY-SA).</p>" +
+        "<p><b>In this verse</b> Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0. Each verse's Hebrew and Greek words, English glosses, transliterations and Strong's numbers: STEPBible TAHOT, TAGNT, TBESH and TBESG (github.com/STEPBible/STEPBible-Data).</p>" +
         "<p><b>Cross-references</b> OpenBible.info cross-references (CC BY), drawn from the Treasury of Scripture Knowledge and ranked by readers' votes; up to 30 per verse.</p>" +
         "<p><b>Fathers on this verse</b> Built from the Scripture references in Bibley's Church Fathers and Summa Theologica library: ANF/NPNF (1885\u20131900) and the 1920 English Dominican Summa, public domain, via New Advent and CCEL. At the top on Gospel verses: St. Thomas Aquinas's Catena Aurea, Oxford translation edited by J.H. Newman (1841\u20131845), public domain, via isidore.co (formerly dhspriory.org); shown with the Summa switch.</p>" +
         "<p><b>Red letters</b> The words of Jesus as marked in the eBible.org KJV2006 (public domain). In other translations whole verses are marked only where the King James verse is entirely His words.</p>" +

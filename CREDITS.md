@@ -26,3 +26,15 @@ https://github.com/cubancorona/bibletext-audio (tags `bsb-hays-ot-v1`, `bsb-hays
 - **World English Bible** audio read by **David Williams**, via audiotreasure.com (https://www.audiotreasure.com/). **Public domain**.
 
 Thank you to both readers for giving their recordings away freely.
+
+## Hebrew and Greek words in each verse: `data/words/*.json` (Bibley 10.10, "In this verse")
+
+- Source: **STEPBible Data** by Tyndale House, Cambridge (STEPBible.org), https://github.com/STEPBible/STEPBible-Data, at commit
+  `5de0a47f35f0fc13dfe1430d104e5db8a4285f9c`: TAHOT (Translators Amalgamated Hebrew OT), TAGNT (Translators Amalgamated Greek
+  NT), TBESH and TBESG (Translators Brief lexicons of Extended Strongs for Hebrew and Greek).
+- Licence: **Creative Commons Attribution 4.0 International (CC BY 4.0)**, https://creativecommons.org/licenses/by/4.0/
+- Credit line shown in the app (In this verse, the word screen, Settings > About and Study tools > Sources):
+  "Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0".
+- Changes: reduced to one compact file per book (word, transliteration, English gloss, Strong's number, short meaning), cantillation
+  marks removed, put in KJV verse numbers, Greek limited to the words of the Greek text behind the KJV (Scrivener 1894) and
+  the closing notes after the letters left out. Built by `tools/build-words.py`. **The derived files are CC BY 4.0 too.**
