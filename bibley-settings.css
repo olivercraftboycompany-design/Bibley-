@@ -230,6 +230,7 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-kv b { font-weight: 500; text-align: right; word-break: break-all; }
 .bs-kv.mono span { font-family: ui-monospace, monospace; font-size: 12px; color: var(--ink); word-break: break-all; }
 .bs-kv.mono b { flex: none; color: var(--ink-dim); font-size: 12px; }
+.bs-card + .bs-group, .bs-card + .bs-card { margin-top: 14px; }   /* 10.8.4: a card right before another card or group (Privacy > Data & backup) no longer touches it */
 .bs-prose { padding: 4px 14px; }
 .bs-prose p { font-size: 14px; line-height: 1.55; color: var(--ink-dim); margin: 10px 0; }
 .bs-prose b { color: var(--ink); font-family: 'Fraunces', Georgia, serif; font-weight: 500; }
