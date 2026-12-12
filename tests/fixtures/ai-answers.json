@@ -234,5 +234,243 @@
     "unchecked": false
    }
   }
+ },
+ "_about_structured": "10.10.7 structured answers. 'structured' = raw model output when the app/Worker asked for JSON {reply, scripture (references only), interpretation, life}. expect: shown = references whose verse text must be shown, looked up from bibles/<version>.json.gz (never the AI's words); rejected = references that must be refused (no text shown); unchecked = whether 'Unchecked AI answer' must show; structured = whether it must render as a checked JSON answer; absent = AI-typed words that must not appear anywhere in the shown answer; quote_ok = references whose quoted words (in interpretation/life) must get the check and be replaced by the verse's own words; tag = a quote tag that must appear. 'labels' = labelled plain-text answers (modes that can't do JSON): kinds = the parts the checked formatter must find, in order; reply_has = text that must stay in the reply.",
+ "structured": {
+  "s:valid": {
+   "raw": "{\"reply\": \"God's love for you isn't something you have to earn. He loved the world first, even before we loved him back.\", \"scripture\": [\"John 3:16\", \"Romans 5:8\"], \"interpretation\": \"God's love is a gift: he gave his Son while we were still sinners (Romans 5:8). One common reading is that 'the world' means all people (John 3:16).\", \"life\": \"Thank God today for one way he has shown you love. When you feel unworthy, remember Romans 5:8.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "John 3:16",
+     "Romans 5:8"
+    ],
+    "rejected": [],
+    "unchecked": false
+   }
+  },
+  "s:verse_words_dropped": {
+   "raw": "{\"reply\": \"Yes, Jesus promised rest to the weary.\", \"scripture\": [\"Matthew 11:28 - \\\"Come to me, all of you who are tired and stressed, and I will give you a nice long rest forever\\\"\", \"Psalm 23:1: The Lord is my shepherd and I will never want for any good stuff\"], \"interpretation\": \"Jesus invites the tired to come to him (Matthew 11:28).\", \"life\": \"Take a quiet minute today and pray.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "Matthew 11:28",
+     "Psalm 23:1"
+    ],
+    "rejected": [],
+    "unchecked": false,
+    "absent": [
+     "tired and stressed",
+     "nice long rest forever",
+     "good stuff"
+    ]
+   }
+  },
+  "s:fake_refs": {
+   "raw": "{\"reply\": \"Here are some verses about courage.\", \"scripture\": [\"John 22:1\", \"Hezekiah 3:16\", \"John 3:37\", \"Psalm 151:1\", \"Joshua 1:9\"], \"interpretation\": \"God is with you wherever you go (Joshua 1:9).\", \"life\": \"Be brave today.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "Joshua 1:9"
+    ],
+    "rejected": [
+     "John 22:1",
+     "Hezekiah 3:16",
+     "John 3:37",
+     "Psalm 151:1"
+    ],
+    "unchecked": true
+   }
+  },
+  "s:malformed_truncated": {
+   "raw": "{\"reply\":\"God is faithful even when we are not, and he keeps his promises.\",\"scripture\":[\"2 Timothy 2:13\",\"Lamentations 3:22-23\"],\"interpretation\":\"His mercies are new every morn",
+   "expect": {
+    "structured": false,
+    "shown": [],
+    "unchecked": true
+   }
+  },
+  "s:malformed_trailing_comma": {
+   "raw": "{\"reply\":\"Prayer is talking with God.\",\"scripture\":[\"Philippians 4:6\",],\"interpretation\":\"Bring everything to God in prayer (Philippians 4:6).\",\"life\":\"Pray for one minute today.\"}",
+   "expect": {
+    "structured": false,
+    "shown": [],
+    "unchecked": true
+   }
+  },
+  "s:incomplete_missing_life": {
+   "raw": "{\"reply\": \"Faith means trusting God.\", \"scripture\": [\"Hebrews 11:1\"], \"interpretation\": \"Faith is being sure of what we hope for (Hebrews 11:1).\"}",
+   "expect": {
+    "structured": false,
+    "shown": [],
+    "unchecked": true
+   }
+  },
+  "s:not_json_labelled": {
+   "raw": "Faith is trust in God.\n\nScripture:\nHebrews 11:1 says \"Now faith is the substance of things hoped for, the evidence of things not seen.\"\n\nInterpretation:\nFaith looks ahead.\n\nFor your life:\nTrust God today.",
+   "expect": {
+    "structured": false,
+    "shown": [],
+    "unchecked": true,
+    "quote_ok": [
+     "Hebrews 11:1"
+    ]
+   }
+  },
+  "s:code_fence": {
+   "raw": "```json\n{\"reply\": \"God is your shepherd and he cares for you.\", \"scripture\": [\"Psalm 23:1-3\"], \"interpretation\": \"David pictures God as a shepherd who leads and restores (Psalm 23:1-3).\", \"life\": \"Rest in God's care tonight.\"}\n```",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "Psalm 23:1-3"
+    ],
+    "unchecked": false
+   }
+  },
+  "s:ranges_and_chapters": {
+   "raw": "{\"reply\": \"These passages talk about God working for good and caring for us.\", \"scripture\": [\"Romans 8:28-30\", \"Psalm 117\", \"John 7:53-8:11\"], \"interpretation\": \"God works all things for good for those who love him (Romans 8:28). For John 7:53-8:11, the earliest manuscripts don't include it.\", \"life\": \"Look for one good thing God did this week.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "Romans 8:28-30",
+     "Psalm 117:1-2",
+     "John 7:53",
+     "John 8:1-11"
+    ],
+    "unchecked": false
+   }
+  },
+  "s:quotes_in_text": {
+   "raw": "{\"reply\": \"Jesus is the only way to the Father.\", \"scripture\": [\"John 14:6\"], \"interpretation\": \"Jesus said, \\\"I am the way, the truth and the life, no man cometh unto the Father, but by me\\\" (John 14:6). Many Protestants read this as exclusive.\", \"life\": \"Jesus said, \\\"Be happy and rich always my friend\\\" so smile today.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [
+     "John 14:6"
+    ],
+    "unchecked": false,
+    "quote_ok": [
+     "John 14:6"
+    ],
+    "tag": "unchecked:not checked",
+    "absent": [
+     "the truth and the life, no man"
+    ]
+   }
+  },
+  "s:not_refs": {
+   "raw": "{\"reply\": \"God loves you.\", \"scripture\": [\"God is love\", \"Trust in the Lord with all your heart\"], \"interpretation\": \"God's love is steady.\", \"life\": \"Rest in it.\"}",
+   "expect": {
+    "structured": true,
+    "shown": [],
+    "unchecked": true,
+    "absent": [
+     "Trust in the Lord with all your heart"
+    ]
+   }
+  },
+  "s:empty_scripture": {
+   "raw": "{\"reply\": \"I'm Bibley, so I stick to the Bible and life questions. Want to ask about a verse?\", \"scripture\": [], \"interpretation\": \"\", \"life\": \"\"}",
+   "expect": {
+    "structured": true,
+    "shown": [],
+    "unchecked": false
+   }
+  }
+ },
+ "labels": {
+  "l:your_life": {
+   "text": "Hi there.\n\nScripture:\nJohn 3:16\n\nInterpretation:\nGod loves.\n\nYour Life:\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:for_my_life": {
+   "text": "Hi there.\n\nScripture: John 3:16\n\nInterpretation: God loves.\n\nFor my life: be kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:caps_dash": {
+   "text": "Hi there.\n\nSCRIPTURE — John 3:16\n\nINTERPRETATION — God loves.\n\nFOR YOUR LIFE — Be kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:bold_your_life": {
+   "text": "Hi there.\n\n**Scripture**\nJohn 3:16\n\n**Interpretation**\nGod loves.\n\n**Your life**\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:heading_period": {
+   "text": "Hi there.\n\n### Scripture.\nJohn 3:16\n\n### Interpretation.\nGod loves.\n\n### For Your Life.\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:in_your_life": {
+   "text": "Hi there.\n\nScripture:\nJohn 3:16\n\nInterpretation:\nGod loves.\n\nIn your life:\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:life_application": {
+   "text": "Hi there.\n\nScripture:\nJohn 3:16\n\nInterpretation:\nGod loves.\n\nLife application:\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:lowercase": {
+   "text": "Hi there.\n\nscripture:\nJohn 3:16\n\ninterpretation:\nGod loves.\n\nfor your life:\nBe kind.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:glued_your_life": {
+   "text": "Hi there.\n\nScriptureJohn 3:16\n\nInterpretationGod loves.\n\nYour LifeTry praying tonight.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:glued_for_my_life": {
+   "text": "Hi there.\n\nSCRIPTUREJohn 3:16\n\nInterpretationGod loves.\n\nFor My LifeStart small.",
+   "kinds": [
+    "scr",
+    "int",
+    "life"
+   ]
+  },
+  "l:sentence_not_label": {
+   "text": "Your life matters to God.\n\nScripture:\nJohn 3:16",
+   "kinds": [
+    "scr"
+   ],
+   "reply_has": "Your life matters to God."
+  },
+  "l:for_our_lives": {
+   "text": "Hi there.\n\nScripture:\nJohn 3:16\n\nFor our lives:\nBe kind.",
+   "kinds": [
+    "scr",
+    "life"
+   ]
+  }
  }
 }
