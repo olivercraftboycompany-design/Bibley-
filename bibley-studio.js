@@ -463,10 +463,13 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.8";
+  const APP_VERSION = "10.8.3";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
-    { v: "10.8", date: "December 2026", items: [
+    { v: "10.8", date: "December 2026", phase: { n: 2, title: "More dependable, Scripture first",
+        intro: "Phase 2 makes Bibley more dependable and puts Scripture first. Growth comes after the basics work well.",
+        steps: [["Questions go to the right AI tool", 1], ["Offline saves tell the truth", 1], ["Answers cite Scripture and mark interpretation", 1],
+                ["Reading fixes and simpler navigation", 0], ["Hebrew and Greek meaning in the verse", 0]] }, items: [
       ["Questions go to the right place", "Ask \u201ccan you explain John 3:16?\u201d, \u201ctell me about Psalm 23\u201d, \u201cbreak down Romans 8\u201d or \u201cwhat does this chapter mean?\u201d and Bibley now explains the passage instead of only showing it. \u201cWhat does love mean in 1 John 4:8?\u201d opens the word in that verse, \u201cwhat does it mean to fear God?\u201d gets a real answer, and books with a number (1 John, 2 Timothy, 1 Corinthians) are found in any question, where before \u201cwhat does 1 John 4:8 say\u201d showed John 4:8."],
       ["Offline Bibles you can trust", "Settings > Reading > Offline Bibles shows what is really on your phone, checked right then: Saved, Partly saved (how many chapters), or Not saved with the reason. Save any of the 15 public-domain Bibles for offline with one tap, or remove it. If a Bible can't be saved (for example when your phone's storage is full) Bibley now tells you instead of quietly saying it's saved, and Bibley 3.0's Download for offline and Bibley Search only say \u201csaved\u201d once every file is really there."],
       ["Scripture first in every answer", "Study Assistant answers now keep what the Bible says apart from what it means: a green \u201cScripture says\u201d part with a verse for each point, then \u201cInterpretation\u201d, which says whose reading it is (for example many Protestants, Catholic teaching or Augustine) or that it's Bibley's own summary. Every verse is a button you can tap to read it, and it is checked: \u2713 real, \u26a0 made up or a quote that isn't in that verse, ? couldn't be checked yet (now checked against the King James text on your phone when you're offline). A claim with no verse behind it is marked \u201cno verse cited\u201d."]
@@ -761,6 +764,17 @@
       ["Install as an app", "Add Bibley to your home screen. Chapters you've opened work offline."]
     ] }
   ];
+  // 10.8.3: Phase banner at the top of What's new (progress through the phase's steps)
+  function phaseBanner(ph) {
+    if (!ph || !ph.steps) return "";
+    const done = ph.steps.filter(x => x[1]).length, all = ph.steps.length, nextI = ph.steps.findIndex(x => !x[1]);
+    return '<section class="st-ph" aria-label="Phase ' + ph.n + ' progress">' +
+      '<div class="st-ph-top"><span class="st-ph-tag">Phase ' + ph.n + '</span><span class="st-ph-count">' + done + " of " + all + " live</span></div>" +
+      '<div class="st-ph-title">' + esc(ph.title) + "</div>" +
+      '<div class="st-ph-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + all + '" aria-valuenow="' + done + '"><i style="width:' + Math.round(done / all * 100) + '%"></i></div>' +
+      (ph.intro ? '<p class="st-ph-intro">' + esc(ph.intro) + "</p>" : "") +
+      '<ol class="st-ph-steps">' + ph.steps.map((x, i) => '<li class="' + (x[1] ? "on" : i === nextI ? "next" : "") + '"><span class="st-ph-dot" aria-hidden="true">' + (x[1] ? "\u2713" : "") + "</span>" + esc(x[0]) + (i === nextI ? ' <em>Next</em>' : "") + "</li>").join("") + "</ol></section>";
+  }
   function whatsNew() {
     const old = document.querySelector(".st-wn-wrap"); if (old) old.remove();
     const cur = CHANGELOG[0], earlier = CHANGELOG.slice(1);
@@ -771,6 +785,7 @@
       (cur.release
         ? '<h2 id="stWnTitle" class="st-wn-hero">Bibley ' + esc(cur.v) + ' &mdash; The Full Release</h2><p class="st-wn-thanks">Thanks for being here from the start.</p>'
         : '<h2 id="stWnTitle">Bibley just got better</h2>') +
+      phaseBanner(cur.phase) +
       '<ul class="st-wn-list">' + cur.items.map(li).join("") + "</ul>" +
       '<details class="st-wn-earlier"><summary>Earlier updates</summary>' + earlier.map(e => '<div class="st-wn-v">Version ' + esc(e.v) + '</div><ul class="st-wn-list small">' + e.items.map(li).join("") + "</ul>").join("") + "</details>" +
       '<button type="button" class="fx-btn primary block st-wn-ok">Got it</button></div></div>');
