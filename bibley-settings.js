@@ -1,4 +1,4 @@
-/* bibley-settings.js - Bibley 5.9 (app 1.9) Settings screen. 10.9.1: every customization lives in one page, The Potter's Wheel (PAGES.potter).
+/* bibley-settings.js - Bibley 5.9 (app 1.9) Settings screen. 10.9.1: every customization lives in one page, The Potter's Wheel (PAGES.potter); 10.10.14: a hub of groups, each on its own screen (PAGES["potter:<group>"]).
    One searchable Settings home with grouped sections, app-wide Modes, appearance customization
    with a live preview, Home & navigation (bottom bar + Today cards), Widgets, and a hidden
    Tester / Labs menu (tap the version in About 7 times).
@@ -11,7 +11,7 @@
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C) return;
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
-  const APP_VER = "1.9", WEB_VER = "10.10.13";
+  const APP_VER = "1.9", WEB_VER = "10.10.14";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
@@ -342,6 +342,13 @@
   const PAGE_ALIAS = { appearance: "pw-look", layout: "pw-homenav", welcome: "pw-welcome", appbg: "appbg" };
   function nav(page, anchor) {
     if (PAGE_ALIAS[page]) { anchor = anchor || PAGE_ALIAS[page]; page = "potter"; }
+    // 10.10.14: a setting in The Potter's Wheel opens the hub, then its group, so Back returns to the hub
+    const g = page === "potter" && anchor ? pwGroup(anchor) : null;
+    if (g) {
+      const top = stack[stack.length - 1];
+      if (!top || !/^potter(:|$)/.test(top.page)) { stack.push({ page: "potter", anchor: null }); try { history.pushState({ bibleySettings: stack.length }, ""); } catch {} }
+      page = "potter:" + g[0]; if (/^pw-(look|text|homenav|home|welcome|open|tester)$/.test(anchor)) anchor = null;   // the group's own top: no scroll, no flash
+    }
     stack.push({ page, anchor }); try { history.pushState({ bibleySettings: stack.length }, ""); } catch {}
     render();
   }
@@ -441,7 +448,7 @@
   // 10.9.1: customization settings now open The Potter's Wheel at their group (same anchors as before)
   const PW_READ = ["vnum", "layout", "sections", "sectionctx", "stred"];
   INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || r[2] === "welcome" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
-  INDEX.unshift(["The Potter\u2019s Wheel", "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours", "potter", "pw-look"]);
+  INDEX.unshift(["The Potter\u2019s Wheel", "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours", "potter", ""]);
   INDEX.push(["Verse wallpaper", "verse wallpaper lock screen home screen phone background picture", "potter", "wallpaper"], ["Classic reading sheet", "classic quick reading sheet old settings size font theme", "potter", "classic"]);
 
   /* ---------- pages ---------- */
@@ -504,7 +511,7 @@
       field("Text width", seg("width", s.width, [["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]]), "width") +
       field("Margins", seg("margin", s.margin, [["s", "Small"], ["m", "Medium"], ["l", "Large"]]), "margin") +
       group("", row({ ic: IC.book, t: "Classic reading sheet", s: "The quick size, font and theme sheet", act: "classic", anchor: "classic" })) : "") +
-      (part === "reset" ? '<button type="button" class="fx-btn block bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset look, text and reading view</button>" : "");
+      (part === "reset" ? '<button type="button" class="fx-btn block bs-quiet bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset look, text and reading view</button>" : "");
     el.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
       const t = b.dataset.theme;
       if (t === "black") { setS({ themeMode: "black" }); FX.prefs.set("theme", "dark"); }
@@ -1090,7 +1097,7 @@
     ["look", "Time with God", "A calm screen with today's verse and a prayer timer. In the Android app your phone's Do Not Disturb can switch on for the session.", "time with god prayer timer do not disturb focus", "device"]
   ];
   let tipCat = "all", tipQ = "";
-  TIPS.forEach(t => { if (t[4] && PAGE_ALIAS[t[4]]) t[4] = "potter"; });
+  TIPS.forEach(t => { if (t[4] && PAGE_ALIAS[t[4]]) { if (t[4] !== "appearance") t[5] = PAGE_ALIAS[t[4]]; t[4] = "potter"; } });   // 10.10.14: welcome / layout tips open their group
   PAGES.tips = { title: "Tips", render(el) {
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search tips and features" aria-label="Search tips" value="' + esc(tipQ) + '"><button type="button" class="bs-tclr" aria-label="Clear search"' + (tipQ ? "" : " hidden") + ">" + IC.close + '</button></div><div class="bs-tchips" role="tablist">' +
       TIP_CATS.map(c => '<button type="button" class="bs-tchip' + (tipCat === c[0] ? " on" : "") + '" data-cat="' + c[0] + '">' + esc(c[1]) + "</button>").join("") + '</div><div class="bs-tcount" aria-live="polite"></div><div class="bs-tips"></div>';
@@ -1100,7 +1107,7 @@
       const ws = tipQ.toLowerCase().split(/\s+/).filter(Boolean), cn = c => (TIP_CATS.find(x => x[0] === c) || [])[1];
       const hits = TIPS.filter(t => (tipCat === "all" || t[0] === tipCat) && ws.every(w => (t[1] + " " + t[2] + " " + t[3] + " " + cn(t[0])).toLowerCase().includes(w)));
       cnt.textContent = hits.length + (hits.length === 1 ? " tip" : " tips");
-      box.innerHTML = hits.length ? hits.map(t => '<article class="bs-tip"><div class="bs-tip-h"><b>' + mark(t[1], ws) + '</b><span class="bs-tip-c">' + esc(cn(t[0])) + "</span></div><p>" + mark(t[2], ws) + "</p>" + (t[4] ? '<button type="button" class="bs-tip-go" data-go="' + t[4] + '">Open ' + esc(PG_NAMES[t[4]] || PAGES[t[4]].title) + IC.chev + "</button>" : "") + "</article>").join("")
+      box.innerHTML = hits.length ? hits.map(t => '<article class="bs-tip"><div class="bs-tip-h"><b>' + mark(t[1], ws) + '</b><span class="bs-tip-c">' + esc(cn(t[0])) + "</span></div><p>" + mark(t[2], ws) + "</p>" + (t[4] ? '<button type="button" class="bs-tip-go" data-go="' + t[4] + '"' + (t[5] ? ' data-ga="' + t[5] + '"' : "") + '>Open ' + esc(t[5] ? pwName(t[5]) : PG_NAMES[t[4]] || PAGES[t[4]].title) + IC.chev + "</button>" : "") + "</article>").join("")
         : '<div class="bs-empty">No tips match \u201c' + esc(tipQ) + "\u201d</div>";
       box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => nav(b.dataset.go));
     };
@@ -1325,36 +1332,55 @@
   }
   function pwBgs(el) {
     el.innerHTML = group("", row({ ic: IC.phone, t: "Verse wallpaper", s: "Make a lock-screen or home-screen picture from a verse, sized for your phone", act: "wallpaper", anchor: "wallpaper" }) +
-      (flagsState().unlocked && window.BibleyAppBg ? row({ ic: IC.palette, t: "App background", s: appbgSub() + " \u00b7 in the Tester group below", act: "appbg" }) : ""));
+      (flagsState().unlocked && window.BibleyAppBg ? row({ ic: IC.palette, t: "App background", s: appbgSub() + " \u00b7 in the Tester group", act: "appbg" }) : ""));
     wire(el, { act: a => {
       if (a === "wallpaper") { if (window.BibleyWallpaper) close(() => window.BibleyWallpaper.open("lock")); else toast("Verse wallpaper is still loading"); }
       if (a === "appbg") pwJump("pw-tester");
     } });
   }
+  /* 10.10.14: The Potter's Wheel is a hub. Under the intro, one row per group (with a line of its current values); each
+     group opens on its own sub-screen (page "potter:<id>") with Back to the hub. Every setting keeps its key and its
+     data-anchor; a search hit, an old page name (PAGE_ALIAS) or an old group anchor (pw-look, pw-readview, pw-homenav,
+     pw-welcome, pw-bgs, pw-tester) opens the hub and then the group that holds it, scrolled to the setting. */
+  function pwSecs(el, parts) {
+    const many = parts.length > 1;
+    el.innerHTML = parts.map(p => '<section class="bs-pw-sec" data-anchor="pw-' + p[0] + '" data-pw="' + p[0] + '"' + (p[1] ? ' aria-label="' + esc(p[1]) + '"' : "") + ">" + (many && p[1] ? '<div class="bs-pw-h"><h3>' + esc(p[1]) + "</h3>" + (p[2] ? "<small>" + esc(p[2]) + "</small>" : "") + "</div>" : "") + '<div class="bs-pw-b"></div></section>').join("");
+    parts.forEach(p => { const b = el.querySelector('[data-pw="' + p[0] + '"] .bs-pw-b'); try { p[3](b); } catch (e) { logp("error", "potter " + p[0] + ": " + (e && e.message)); b.innerHTML = '<p class="bs-note">This part is still loading.</p>'; } });
+  }
+  function pwSumLook() { const s = S(), th = currentTheme(); return [(THEMES.find(t => t[0] === th) || THEMES[0])[1], (ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1], ({ square: "Square", soft: "Soft", round: "Round" }[s.radius] || "Soft") + " corners"].concat(s.mode ? [modeName()] : []).join(" \u00b7 "); }
+  function pwSumText() { const s = S(), p = prefs(); return p.size + "px \u00b7 " + (FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1] + " \u00b7 " + (s.layout === "verse" ? "Verse per line" : "Paragraphs"); }
+  function pwSumHome() { const s = S(); const tabs = s.dock.filter(k => DOCK_NAMES[k] && k !== "aa" && !s.dockHidden.includes(k)).length + 1, tn = TN(), cards = s.today.filter(k => tn[k] && !(s.todayHidden || []).includes(k) && (NAT || k !== "widgets")).length;
+    return tabs + " tabs" + (s.labels ? " with labels" : "") + " \u00b7 " + cards + " Today card" + (cards === 1 ? "" : "s"); }
+  function pwSumOpen() { const W = window.BibleyWelcome; if (!W) return "Welcome screen \u00b7 verse wallpaper"; const p = W.prefs(), g = (W.GRADS || []).find(x => x.id === p.grad);
+    return p.on ? "Welcome on \u00b7 " + (g ? g.name + " \u00b7 " : "") + "\u201c" + (p.text || "hello") + "\u201d" : "Welcome off \u00b7 verse wallpaper"; }
+  function pwSumTester() { const f = flagsState(), n = FLAGS.filter(x => f.flags[x[0]]).length; return n + " of " + FLAGS.length + " tests on" + (window.BibleyAppBg ? " \u00b7 app background" : ""); }
   const PW = [
-    ["look", "Look & colour", "Theme, accent colour, corners, motion and Modes", el => pwAppearance(el, "look")],
-    ["text", "Text", "Font, size, line spacing, width and margins", el => pwAppearance(el, "text")],
-    ["readview", "Reading view", "Verse numbers, layout, headings and red letters", pwReadView],
-    ["homenav", "Home & navigation", "Bottom bar tabs and Today cards", pwHomeNav],
-    ["welcome", "Welcome screen", "What you see each time Bibley opens", pwWelcome],
-    ["bgs", "Backgrounds & wallpaper", "A verse for your phone\u2019s lock screen", pwBgs],
-    ["reset", "Start over", "", el => pwAppearance(el, "reset")],
-    ["tester", "Tester", "Experiments, shown while the Tester menu is on", pwTester, () => flagsState().unlocked]
+    ["look", "Colours & theme", "palette", pwSumLook, el => pwSecs(el, [["look", "", "", b => pwAppearance(b, "look")]])],
+    ["text", "Text & reading", "book", pwSumText, el => pwSecs(el, [["text", "Text", "Font, size, line spacing, width and margins", b => pwAppearance(b, "text")], ["readview", "Reading view", "Verse numbers, layout, headings and red letters", pwReadView]])],
+    ["home", "Home screen", "grid", pwSumHome, el => pwSecs(el, [["homenav", "", "", pwHomeNav]])],
+    ["open", "Opening & wallpaper", "star", pwSumOpen, el => pwSecs(el, [["welcome", "Welcome screen", "What you see each time Bibley opens", pwWelcome], ["bgs", "Wallpaper", "A verse for your phone\u2019s lock screen", pwBgs]])],
+    ["tester", "Tester", "flask", pwSumTester, el => pwSecs(el, [["tester", "", "", pwTester]]), () => flagsState().unlocked]
   ];
-  // which group each setting lives in (search results say "The Potter's Wheel · Text")
-  const PW_AT = { theme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look", font: "text", size: "text", lh: "text", width: "text", margin: "text", classic: "text",
-    vnum: "readview", layout: "readview", sections: "readview", sectionctx: "readview", stred: "readview", dock: "homenav", labels: "homenav", today: "homenav",
-    wlon: "welcome", wltext: "welcome", wlgrad: "welcome", wldur: "welcome", wlsound: "welcome", wltour: "welcome", wallpaper: "bgs", reset: "reset", flags: "tester", appbg: "tester", bgpick: "tester", bgdim: "tester" };
-  const pwName = anchor => { const id = PW_AT[anchor] || String(anchor || "").replace(/^pw-/, ""); const g = PW.find(x => x[0] === id); return "The Potter\u2019s Wheel" + (g && g[1] !== "Start over" ? " \u00b7 " + g[1] : ""); };
-  function pwJump(anchor) { if (!root) return; const a = root.querySelector('.bs-body [data-anchor="' + anchor + '"]'); if (a) a.scrollIntoView({ block: "start", behavior: S().motion === "off" ? "auto" : "smooth" }); }
+  // which group each setting (data-anchor) lives in; search results say "The Potter's Wheel · Text & reading"
+  const PW_AT = { theme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look",
+    preview: "text", font: "text", size: "text", lh: "text", width: "text", margin: "text", classic: "text", vnum: "text", layout: "text", sections: "text", sectionctx: "text", stred: "text",
+    dock: "home", labels: "home", today: "home", wlpreview: "open", wlon: "open", wltext: "open", wlgrad: "open", wldur: "open", wlsound: "open", wltour: "open", wallpaper: "open",
+    flags: "tester", appbg: "tester", bgpick: "tester", bgdim: "tester",
+    // group anchors, old (10.9.1 sections) and new
+    "pw-look": "look", "pw-text": "text", "pw-readview": "text", "pw-homenav": "home", "pw-home": "home", "pw-welcome": "open", "pw-bgs": "open", "pw-open": "open", "pw-tester": "tester" };
+  const pwGroup = anchor => { const g = PW.find(x => x[0] === PW_AT[anchor]); return g && (!g[5] || g[5]()) ? g : null; };
+  const pwName = anchor => { const g = PW.find(x => x[0] === PW_AT[anchor]); return "The Potter\u2019s Wheel" + (g ? " \u00b7 " + g[1] : ""); };
+  function pwJump(anchor) { nav("potter", anchor); }
   PAGES.potter = { title: "The Potter\u2019s Wheel", render(el) {
-    const secs = PW.filter(g => !g[4] || g[4]());
+    const secs = PW.filter(g => !g[5] || g[5]()), main = secs.filter(g => g[0] !== "tester"), sum = g => { try { return g[3](); } catch (e) { return ""; } };
+    const prow = g => row({ ic: IC[g[2]] || IC.wheel, t: g[1], s: sum(g), go: "potter:" + g[0], anchor: "pw-" + g[0] });
     el.innerHTML = '<div class="bs-pw-intro"><span class="bs-pw-mark">' + IC.wheel + '</span><span class="bs-t"><b>Shape Bibley your way</b><small>\u201cWe are the clay, and thou our potter.\u201d Isaiah 64:8</small></span></div>' +
-      '<div class="bs-pw-jump" role="navigation" aria-label="Groups">' + secs.filter(g => g[0] !== "reset").map(g => '<button type="button" class="bs-tchip" data-pwj="pw-' + g[0] + '">' + esc(g[1]) + "</button>").join("") + "</div>" +
-      secs.map(g => '<section class="bs-pw-sec' + (g[0] === "reset" ? " bs-pw-reset" : "") + '" data-anchor="pw-' + g[0] + '" data-pw="' + g[0] + '" aria-label="' + esc(g[1]) + '">' + (g[0] === "reset" ? "" : '<div class="bs-pw-h"><h3>' + esc(g[1]) + "</h3>" + (g[2] ? "<small>" + esc(g[2]) + "</small>" : "") + "</div>") + '<div class="bs-pw-b"></div></section>').join("");
-    secs.forEach(g => { const b = el.querySelector('[data-pw="' + g[0] + '"] .bs-pw-b'); try { g[3](b); } catch (e) { logp("error", "potter " + g[0] + ": " + (e && e.message)); b.innerHTML = '<p class="bs-note">This part is still loading.</p>'; } });
-    el.querySelectorAll("[data-pwj]").forEach(b => b.onclick = () => pwJump(b.dataset.pwj));
+      '<div class="bs-pw-hub">' + group("", main.map(prow).join("")) + (secs.length > main.length ? group("Labs", secs.filter(g => g[0] === "tester").map(prow).join("")) : "") + "</div>" +
+      '<div class="bs-pw-reset"></div>';
+    wire(el, {});
+    const rs = el.querySelector(".bs-pw-reset"); try { pwAppearance(rs, "reset"); } catch (e) { rs.innerHTML = ""; }
   } };
+  PW.forEach(g => { PAGES["potter:" + g[0]] = { title: g[1], render(el) { if (g[5] && !g[5]()) { el.innerHTML = '<p class="bs-note">Turn on the Tester menu to see this group.</p>'; return; } g[4](el); } }; });
 
   PAGES.tester = { title: "Tester", render(el) {
     const fl = flagsState();

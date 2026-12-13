@@ -345,8 +345,9 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .bs-pw-mark { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--gold); border: 1px solid var(--ui-hair, var(--panel-border)); background: var(--ui-surface); }
 .bs-pw-intro .bs-t b { display: block; font-weight: 500; font-size: 19px; }
 .bs-pw-intro .bs-t small { white-space: normal; font-style: italic; line-height: 1.4; }
-.bs-pw-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
-.bs-pw-jump .bs-tchip { color: var(--ink); }
+/* 10.10.14: The Potter's Wheel hub: one row per group, then Start over as a quiet button */
+.bs-pw-hub .bs-t small { white-space: normal; overflow: visible; line-height: 1.35; }
+.bs-pw-reset .fx-btn.bs-reset { margin-top: 4px; }
 .bs-pw-sec { padding-top: 6px; margin-bottom: 26px; scroll-margin-top: 8px; }
 .bs-pw-sec + .bs-pw-sec { border-top: 1px solid var(--ui-hair, var(--panel-border)); padding-top: 18px; }
 .bs-pw-h { margin: 0 4px 14px; }
@@ -355,7 +356,6 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .bs-pw-b > .fx-btn.block { margin-bottom: 10px; }
 .bs-pw-b > .bs-group:last-child, .bs-pw-b > .bs-field:last-child { margin-bottom: 0; }
 .bs-pw-sec .bs-preview { top: -14px; margin: 0 -14px 16px; padding-top: 10px; }
-.bs-pw-reset { padding-top: 18px; }
 .bs-pw-reset .fx-btn { margin-bottom: 0 !important; }
 .bs-pw-note { margin: 0 4px 12px; }
 .bs-pw-appbg { margin-top: 18px; }

@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.13";
+  const APP_VERSION = "10.10.14";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.14", date: "December 2026", items: [
+      ["A tidier Potter\u2019s Wheel", "The Potter\u2019s Wheel now opens to a short list: Colours & theme, Text & reading, Home screen, and Opening & wallpaper, each showing what you have set right now. Tap one to open it, and Back brings you to the list. Search in Settings still takes you straight to any setting."]
+    ] },
     { v: "10.10.13", date: "December 2026", items: [
       ["Tidier book search", "Type in the Books search and everything it could mean shows in one list: Go to the verse or chapter first, then matching books, then search the verse text or find verses with AI. The Old / New tabs and bookmarks step aside while you type, and Enter opens the top row."]
     ] },
