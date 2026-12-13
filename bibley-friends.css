@@ -44,7 +44,7 @@ button.bfr-card { cursor: pointer; } button.bfr-card:active { background: var(--
 .bfr-name { color: var(--ink); font-weight: 600; }
 .bfr-ref { border: 0; background: none; padding: 0; color: var(--gold); font: 600 14.5px 'Source Serif 4', Georgia, serif; cursor: pointer; text-decoration: underline; text-decoration-color: #c9a86766; text-underline-offset: 3px; }
 .bfr-body { margin: 0; font-size: 15.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-.bfr-verse { margin: 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: #c9a86712; border-radius: 0 10px 10px 0; font-style: italic; font-size: 15px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.bfr-verse { margin: 0; padding: 8px 12px; border-left: 1px solid var(--gold); background: #c9a86712; border-radius: 0 10px 10px 0; font-style: italic; font-size: 15px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .bfr-verse cite { display: block; font-style: normal; font-size: 12.5px; color: var(--gold); margin-top: 4px; }
 .bfr-x { border: 0; background: none; color: var(--ink-faint); width: 32px; height: 32px; border-radius: 9px; display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; padding: 0; }
 .bfr-x:active { background: var(--ui-press, #c9a8671f); }

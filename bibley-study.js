@@ -30,7 +30,7 @@
   .ai-quote.q-para,.ai-quote.q-unchecked{text-decoration:underline dotted;text-decoration-color:#e0a84a}
   .ai-quote-tag{display:inline-block;font-size:11px;line-height:1.3;border-radius:999px;padding:0 6px;margin:0 3px;border:1px solid #e0a84a88;color:#e0a84a;font-style:normal;vertical-align:1px}
   .ai-quote-tag.bad{border-color:#ff8a7a99;color:#ff8a7a}
-  .ai-unchecked{border:1px solid #e0a84a88;border-left:4px solid #e0a84a;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--ink)}
+  .ai-unchecked{border:1px solid #e0a84a88;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--ink)}
   .ai-unchecked b{color:#e0a84a;margin-right:4px}
   details.bst-cited{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:13px}
   details.bst-cited summary{cursor:pointer;color:var(--gold);font-size:12px;list-style:revert}

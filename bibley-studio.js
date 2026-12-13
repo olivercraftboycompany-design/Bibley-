@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.15";
+  const APP_VERSION = "10.10.16";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.16", date: "December 2026", items: [
+      ["Thinner side lines", "The thick coloured bar on the left of notes, quotes and warning boxes is gone. Every box now has the same thin line all the way round, so nothing covers the words."]
+    ] },
     { v: "10.10.15", date: "December 2026", items: [
       ["Meet Bibley Xeon", "A new pick in the AI picker under Bibley Cloud: Bibley Xeon, Bibley's own small AI, made for fast answers."]
     ] },

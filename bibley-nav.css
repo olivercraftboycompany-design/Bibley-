@@ -138,5 +138,5 @@ html.bn-on body #drawer.bn-q #bookmarkList { display: none; }
 .bn-res .bn-rbook + .bn-rbook { border-top: 1px solid var(--ui-hair, var(--panel-border)); }
 .bn-res .bn-rbook.on:not(.bn-top) { box-shadow: none; background: transparent; }
 /* the row Enter opens */
-.bn-res .bn-top { background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); box-shadow: inset 3px 0 0 var(--gold); }
+.bn-res .bn-top { background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); box-shadow: inset 1px 0 0 var(--gold); }
 html.theme-light .bn-rt b, html.theme-sepia .bn-rt b { color: var(--gold); }

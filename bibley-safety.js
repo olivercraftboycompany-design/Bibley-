@@ -182,14 +182,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = BSAFE_CORE
   if (typeof window === "undefined" || typeof document === "undefined") return;
   var C = BSAFE_CORE;
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var css = ".bsafe-card{border:1px solid #ff8a7a;border-left:4px solid #ff8a7a;border-radius:12px;padding:12px 14px;margin:2px 0;background:rgba(255,138,122,.07);line-height:1.5;color:var(--ink,inherit);text-align:left}" +
+  var css = ".bsafe-card{border:1px solid #ff8a7a;border-radius:12px;padding:12px 14px;margin:2px 0;background:rgba(255,138,122,.07);line-height:1.5;color:var(--ink,inherit);text-align:left}" +
     ".bsafe-card h3{margin:0 0 6px;font-size:16px;font-weight:600;color:inherit}.bsafe-card p{margin:6px 0}" +
     ".bsafe-res{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:0;list-style:none}" +
     ".bsafe-res li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border:1px solid var(--border,#555);border-radius:10px;padding:8px 10px}" +
     ".bsafe-res b{font-size:15px}.bsafe-res small{flex-basis:100%;opacity:.85;font-size:13px}" +
     ".bsafe-res a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ff8a7a;color:inherit;text-decoration:none;font-size:14px;font-weight:600}" +
     ".bsafe-small{font-size:12px;opacity:.8}.bsafe-vbtn{margin-top:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border,#666);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}" +
-    ".bsafe-verse{margin:8px 0 0;font-style:italic}.bsafe-topic{border-left:4px solid #ff8a7a;padding:8px 12px;margin:0 0 8px;border-radius:8px;background:rgba(255,138,122,.07);font-size:14px;line-height:1.5}" +
+    ".bsafe-verse{margin:8px 0 0;font-style:italic}.bsafe-topic{border-left:1px solid #ff8a7a;padding:8px 12px;margin:0 0 8px;border-radius:8px;background:rgba(255,138,122,.07);font-size:14px;line-height:1.5}" +
     ".bsafe-topic a{color:inherit;font-weight:600}" +
     ".bsafe-over{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}" +
     ".bsafe-over .bsafe-card{max-width:440px;width:100%;max-height:90vh;overflow:auto;background:var(--bg,#14181f);box-shadow:0 10px 40px rgba(0,0,0,.5)}" +

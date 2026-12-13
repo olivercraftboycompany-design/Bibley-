@@ -84,7 +84,7 @@ html.theme-light .bmap-al.k1, html.theme-light .bmap-al.k2, html.theme-light .bm
 /* timelines */
 .bmap-tl { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 14px calc(24px + env(safe-area-inset-bottom)); }
 .bmap-tld { font-size:13.5px; color:var(--ink-dim, #e8e1d0a6); margin:0 0 12px; line-height:1.45; }
-.bmap-tll { list-style:none; margin:0; padding:0 0 0 14px; border-left:2px solid var(--border, #c9a86744); display:flex; flex-direction:column; gap:8px; }
+.bmap-tll { list-style:none; margin:0; padding:0 0 0 14px; border-left:1px solid var(--border, #c9a86744); display:flex; flex-direction:column; gap:8px; }
 .bmap-tll li { position:relative; }
 .bmap-tll li::before { content:""; position:absolute; left:-21px; top:16px; width:10px; height:10px; border-radius:50%; background:var(--gold, #c9a867); border:2px solid var(--bg, #141b2e); }
 .bmap-ti { display:flex; flex-direction:column; width:100%; text-align:left; gap:2px; background:var(--bg-panel, #111a2f); border:1px solid var(--panel-border, #2a3658); border-radius:12px; padding:9px 12px; color:var(--ink, #e8e1d0); cursor:pointer; font-family:inherit; }
@@ -106,7 +106,7 @@ html.theme-light .bmap-al.k1, html.theme-light .bmap-al.k2, html.theme-light .bm
 .bmap-mark span { position:absolute; left:0; top:2px; width:60px; font:600 9.5px/1.2 system-ui, -apple-system, sans-serif; color:var(--gold, #c9a867); background:var(--bg, #141b2e); padding:1px 2px; border-radius:4px; white-space:normal; }
 .bmap-lane { position:absolute; top:0; bottom:0; }
 .bmap-lane.l-u { left:68px; right:0; } .bmap-lane.l-i { left:68px; width:calc((100% - 74px) / 2); } .bmap-lane.l-j { right:0; width:calc((100% - 74px) / 2); }
-.bmap-kb { position:absolute; left:0; right:0; border:0; border-left:4px solid var(--kc); background:color-mix(in srgb, var(--kc) 26%, var(--bg-panel, #111a2f)); color:var(--ink, #e8e1d0); border-radius:6px; padding:0 6px; text-align:left; cursor:pointer; overflow:hidden; display:flex; align-items:center; box-shadow:0 0 0 1px var(--bg, #141b2e); z-index:2; }
+.bmap-kb { position:absolute; left:0; right:0; border:0; border-left:1px solid var(--kc); background:color-mix(in srgb, var(--kc) 26%, var(--bg-panel, #111a2f)); color:var(--ink, #e8e1d0); border-radius:6px; padding:0 6px; text-align:left; cursor:pointer; overflow:hidden; display:flex; align-items:center; box-shadow:0 0 0 1px var(--bg, #141b2e); z-index:2; }
 .bmap-kb span { font:600 11.5px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.1; }
 .bmap-kb:focus-visible { outline:2px solid var(--gold, #c9a867); }
 .bmap-kcard p { margin:0 0 10px; line-height:1.5; }

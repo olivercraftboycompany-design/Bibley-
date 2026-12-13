@@ -170,7 +170,7 @@ html.bt-split-on.bd-dock body #panes { margin-left: 0; }
 .bt-calkey { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-dim); margin: 10px 2px 0; }
 .bt-calkey span { display: inline-flex; align-items: center; gap: 5px; }
 .bt-calkey .fx-btn { margin-left: auto; }
-.bt-season { border-left: 4px solid var(--sc); }
+.bt-season { border-left: 1px solid var(--sc); }
 /* Fasting (bibley-fasting.js) */
 .bt-ring { position: relative; width: 190px; height: 190px; margin: 12px auto 6px; }
 .bt-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
