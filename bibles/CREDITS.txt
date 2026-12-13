@@ -29,5 +29,5 @@ and the eBible.org USFM of the same texts: asv bsb darby fbv kjv msb rv t4t ulb 
     x.o verses not in the translation's main text (with its own footnote), x.p pilcrow positions; "dv":2.
   - verse arrays keep the same length, so every verse key and ID is unchanged.
 Copyrighted translations (NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP, ...) are NOT included as files.
-The copyrighted translations in the version picker (NKJV, NLT, NASB, CSB, MSG, AMP, ...) are read live from bolls.life (source), one chapter at a time (10.10.10).
+The copyrighted translations in the version picker (NKJV, ESV, NLT, NASB, CSB, MSG, AMP, ...) are read live from bolls.life (source), one chapter at a time (10.10.10; ESV, GNTD, AUV, WPNT, TS2009, LXXE, SPE, LBP 10.10.11).
 The four CC BY-SA 4.0 files above are shared under CC BY-SA 4.0. Full licence table: docs/TRANSLATIONS.md (10.10.4).
