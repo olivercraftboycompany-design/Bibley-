@@ -29,7 +29,7 @@ def check(name, ok, info=""):
 sfx = str(random.randint(1000, 9999))
 UA, UB, ADM = "smoke_u" + sfx, "smoke_v" + sfx, "smoke_admin"
 
-s, j, h = call(A, "/api/health"); check("health (10.2.1, sign-in keys, Bibley Cloud listed)", s == 200 and j["db"] == "ok" and j.get("version") == "10.2.1" and j.get("auth") == 2 and len(j.get("ai", [])) == 2, j)
+s, j, h = call(A, "/api/health"); check("health (10.2.1, sign-in keys, Bibley Cloud listed)", s == 200 and j["db"] == "ok" and j.get("version") == "10.2.1" and j.get("auth") == 2 and {m["id"] for m in j.get("ai", [])} == {"bc3", "bc4", "bcl"}, j)
 s, j, h = call(A, "/api/auth/register", "POST", K(UA, "Smoke-pass-1", display_name="Smoke U"))
 check("signup (key made on the phone)", s == 200 and j.get("token") and j["user"]["username"] == UA, j); TA = j.get("token")
 check("CORS allows the github.io app", h.get("Access-Control-Allow-Origin") == ORIGIN, h.get("Access-Control-Allow-Origin"))
