@@ -72,7 +72,7 @@ nv.serviceWorker.addEventListener("controllerchange",check);
 api.state="off";check();
 }catch(e){}})();</script>
 <title>Bibley &#x2014; Bible Reader</title>
-<meta name="description" content="Read the Bible in 46 versions (15 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
+<meta name="description" content="Read the Bible in 61 versions (15 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
 <meta name="theme-color" content="#0f1524" />
 <meta name="color-scheme" content="dark" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -116,6 +116,7 @@ api.state="off";check();
 <link rel="stylesheet" href="bibley-dialog.css" />
 <link rel="stylesheet" href="bibley-move.css" />
 <link rel="stylesheet" href="bibley-welcome.css" />
+<link rel="stylesheet" href="bibley-vpicker.css" />
 <script>/* 8.4.1: a ?w= share link opens the read-only shared writing (bibley-share.js); cover the app until it draws */try{if(/[?&]w=/.test(location.search))document.documentElement.classList.add("bsh-pub-on");}catch(e){}</script>
 <script>/* v5.9 early appearance (bibley_settings_v2 / bibley_flags_v1), applied before first paint */try{var bs=JSON.parse(localStorage.getItem("bibley_settings_v2")||"{}"),de=document.documentElement,bc=[];if(bs.themeMode==="black")bc.push("theme-black");if(bs.mode)bc.push("mode-"+bs.mode);if(bs.density==="compact")bc.push("bs-compact");if(bs.radius)bc.push("bs-r-"+bs.radius);if(bs.motion&&bs.motion!=="on")bc.push("bs-motion-"+bs.motion);if(bs.accent&&bs.accent!=="gold")de.setAttribute("data-accent",bs.accent);var bf=JSON.parse(localStorage.getItem("bibley_flags_v1")||"{}").flags||{};for(var k in bf)if(bf[k])bc.push("flag-"+k);bc.forEach(function(c){de.classList.add(c)});}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -714,7 +715,9 @@ api.state="off";check();
   // returns for them is a notice that Biblica (the NIV publisher) prohibited it (checked 2026-10-14).
   // Added 2026-10-14 via bolls.life: NRSV (Catholic Ed.), ISV, CEV, NABRE, RSV-CE, NJB.
   // 10.10.10: the bolls.life translations removed in 10.10.4 are back (owner's decision; see docs/TRANSLATIONS.md).
-  // The ESV is no longer offered (the reader's-own-API-key option was removed); a saved ESV choice moves to the KJV.
+  // 10.10.11: the ESV is back, keyless from bolls.life like before 10.10.4 (the reader's-own-API-key option stays removed:
+  // no key prompt, nothing from api.esv.org). Its words are still never sent to any AI (aiMaySeeText, keyed off the "esv" code).
+  // 10.10.11: also every other English bolls.life text not already here (GNTD, AUV, WPNT, TS2009, LXXE, SPE, LBP); see BOLLS_BOOKS.
   // Bibley 5.4: "Offline JSON" versions. Each is ONE full-Bible JSON file in bibles/<id>.json.gz
   // (public domain or openly licensed, from the Free Use Bible API's complete JSON, built from
   // ebible.org). Loaded the first time you pick it, then kept on the device (IndexedDB
@@ -748,9 +751,9 @@ api.state="off";check();
   }
   // Popular translations that can't be bundled as files (copyrighted). Most of them still read
   // live (one chapter at a time) from bolls.life below; NIV is blocked by its publisher there.
-  const NOT_BUNDLED_NOTE = "Not in offline JSON (copyrighted): NIV, NLT, NKJV, NASB, CSB, MSG, AMP and others. NLT, NKJV, NASB, CSB, MSG and AMP still read live, one chapter at a time. NIV isn't available (its publisher blocks it).";
+  const NOT_BUNDLED_NOTE = "Not in offline JSON (copyrighted): NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP and others. ESV, NLT, NKJV, NASB, CSB, MSG and AMP still read live, one chapter at a time. NIV isn't available (its publisher blocks it).";
   const VERSION_GROUPS = [
-    ["Original manuscripts \u00b7 tap a word for its dictionary", [
+    ["Original languages", [   // 10.10.11: short header (tap a word still opens its dictionary)
       ["hebmss","Hebrew \u2014 Westminster Leningrad Codex (Old Testament)"],
       ["grkmss","Greek \u2014 Byzantine Textform (New Testament)"]
     ]],
@@ -775,6 +778,7 @@ api.state="off";check();
     ]],
     ["Popular modern (live)", [
       ["nkjv","NKJV \u2014 New King James Version"],
+      ["esv","ESV \u2014 English Standard Version"],
       ["nlt","NLT \u2014 New Living Translation"],
       ["csb","CSB \u2014 Christian Standard Bible"],
       ["nasb","NASB \u2014 New American Standard (1995)"],
@@ -789,7 +793,8 @@ api.state="off";check();
     ["Easy to read (live)", [
       ["amp","AMP \u2014 Amplified Bible"],
       ["msg","MSG \u2014 The Message (paraphrase)"],
-      ["gnt","GNT \u2014 Good News Translation"],
+      ["gnt","GNT \u2014 Good News Bible (1976)"],
+      ["gntd","GNTD \u2014 Good News Translation (US, 2001)"],
       ["erv","ERV \u2014 Easy-to-Read Version"],
       ["nlv","NLV \u2014 New Life Version"],
       ["cev","CEV \u2014 Contemporary English Version"],
@@ -798,7 +803,9 @@ api.state="off";check();
     ["Other English (live)", [
       ["webbe","WEBBE \u2014 World English Bible (British)"],
       ["oeb-us","OEB-US \u2014 Open English Bible (US, partial)"],
-      ["oeb-cw","OEB-CW \u2014 Open English Bible (UK, partial)"]
+      ["oeb-cw","OEB-CW \u2014 Open English Bible (UK, partial)"],
+      ["auv","AUV \u2014 An Understandable Version (New Testament)"],
+      ["wpnt","WPNT \u2014 Wilbur Pickering's New Testament"]
     ]],
     ["Catholic (live)", [
       ["nabre","NABRE \u2014 New American Bible (Revised Edition)"],
@@ -807,7 +814,13 @@ api.state="off";check();
     ]],
     ["Messianic (live)", [
       ["cjb","CJB \u2014 Complete Jewish Bible"],
-      ["tlv","TLV \u2014 Tree of Life Version"]
+      ["tlv","TLV \u2014 Tree of Life Version"],
+      ["ts2009","TS2009 \u2014 The Scriptures 2009"]
+    ]],
+    ["Ancient versions (live)", [
+      ["lxxe","LXXE \u2014 Septuagint in English, Brenton 1851 (Old Testament)"],
+      ["spe","SPE \u2014 Samaritan Pentateuch in English (Genesis-Deuteronomy)"],
+      ["lbp","LBP \u2014 Lamsa Peshitta 1933 (from Aramaic)"]
     ]],
     ["Other languages", [
       ["clementine","Clementine \u2014 Latin Vulgate (Latin)"],
@@ -825,24 +838,38 @@ api.state="off";check();
   const VERSIONS = VERSION_GROUPS.flatMap(g=> g[1]);
   // bolls.life codes (keyless, CORS "*"). Copyrighted texts are served by
   // bolls.life; we only fetch one chapter at a time and show a credit line.
-  // 10.10.10: restored (removed in 10.10.4). The ESV is not offered any more (no "esv" code here).
-  const BOLLS_CODES = { nkjv:"NKJV", nlt:"NLT", csb:"CSB17", nasb:"NASB", lsb:"LSB", mev:"MEV", rsv:"RSV", ceb:"CEB", amp:"AMP", msg:"MSG", gnt:"GNT", erv:"ERV", nlv:"NLV", gnv:"GNV", lsv:"LSV", cjb:"CJB", tlv:"TLV", ylt:"YLT", nrsv:"NRSVCE", isv:"ISV", cev:"CEVD", nabre:"NABRE", rsvce:"RSV2CE", njb:"NJB1985" };
-  // 10.10.10: translations no longer offered. A saved choice moves quietly to the Bible in the value (no notice).
-  const RETIRED_VERSIONS = { esv:"kjv" };
+  // 10.10.10: restored (removed in 10.10.4). 10.10.11: the ESV is back here too (bolls.life "ESV", no key).
+  const BOLLS_CODES = { nkjv:"NKJV", esv:"ESV", nlt:"NLT", csb:"CSB17", nasb:"NASB", lsb:"LSB", mev:"MEV", rsv:"RSV", ceb:"CEB", amp:"AMP", msg:"MSG", gnt:"GNT", erv:"ERV", nlv:"NLV", gnv:"GNV", lsv:"LSV", cjb:"CJB", tlv:"TLV", ylt:"YLT", nrsv:"NRSVCE", isv:"ISV", cev:"CEVD", nabre:"NABRE", rsvce:"RSV2CE", njb:"NJB1985",
+    gntd:"GNTD", auv:"AUV", wpnt:"WPNT", ts2009:"TS2009", lxxe:"LXXE", spe:"SPE", lbp:"LBP" };   // 10.10.11: every other English bolls.life text
+  // 10.10.11: the NIV family on bolls.life (NIV, NIV2011, NIVUK, TNIV, NIRV) is marked "ablated" in its languages.json and every verse
+  // is Biblica's prohibition notice (checked 2026-12-12), so they are still not offered. DRB = our bundled Douay-Rheims (dra).
+  // Partial Bibles on bolls.life (https://bolls.life/get-books/<CODE>/, checked 2026-12-12): book numbers 1-66 each one has.
+  // Apocrypha books bolls.life also has (LXXE 67-88, GNTD 67-83) are outside the reader's 66 books. Every other code has all 66.
+  const BOLLS_BOOKS = { lxxe:[1,39], spe:[1,5], auv:[40,66], wpnt:[40,66] };
+  function bollsHasBook(v, bookIdx){ const r=BOLLS_BOOKS[v]; return !r || (bookIdx+1>=r[0] && bookIdx+1<=r[1]); }
+  function versionChapterTotal(v){ return BOLLS_BOOKS[v] ? BOOKS.reduce((a,b,i)=> a+(bollsHasBook(v,i) ? b[2] : 0), 0) : ALL_CHAPTERS; }
   // 10.10.4: Bibley id -> bible-api.com id where they differ (bible-api.com retired "almeida" in Nov 2026 because its licence
   // couldn't be verified; the 1911 Almeida Revista e Corrigida is public domain).
   const BAPI_IDS = { almeida:"arc1911" };
   // 10.10.4: openly licensed live texts need their licence shown (CC BY-SA 4.0 asks for attribution)
   const HAO_LIC = { arbnav:"Biblica\u00ae Open New Arabic Version 2012 \u00a9 1988, 1997, 2012 Biblica, Inc.\u00ae \u00b7 CC BY-SA 4.0", hinirv:"\u00a9 2017-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", benirv:"\u00a9 2018-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", hbomas:"public domain", bsb:"public domain" };
   // 10.10.4: the ESV API terms forbid any AI system from reading or processing ESV text. AI requests get the reference only.
+  // 10.10.11: keyed off the version code, so it holds whatever the ESV is read from (now bolls.life).
   function aiMaySeeText(v){ return String(v||"").toLowerCase()!=="esv"; }
-  window.BibleyLicense = { aiMaySeeText, retired: RETIRED_VERSIONS };
+  window.BibleyLicense = { aiMaySeeText };
   // 10.10.4: the ESV API terms allow keeping at most 500 verses; ESV chapters live only in this session's memory and the
   // oldest are dropped past 500 verses (the chapter on screen stays).
   function trimEsvMemory(keep){
     try { let n=0; const ks=Object.keys(cache).filter(k=> k.indexOf("esv/")===0);
       for(let i=ks.length-1;i>=0;i--){ n+=(cache[ks[i]]||[]).length; if(n>500 && ks[i]!==keep){ delete cache[ks[i]]; } }
     } catch(e){}
+  }
+  // 10.10.11: AI study tools (chapter summary, outline, verse summary) never get ESV words: with the ESV open they read the same
+  // chapter in the WEB (as passage study does in bibley-study.js).
+  async function aiChapterVerses(version, bookIdx, chapter, verses){
+    if(aiMaySeeText(version)) return verses;
+    const key="web/"+BOOKS[bookIdx][0]+"/"+chapter;
+    return cache[key] || (cache[key] = await externalChapter("web", bookIdx, chapter));
   }
   // bible.helloao.org translation ids (Free Use Bible API, no limits).
   const HAO_IDS = { bsb:"BSB", arbnav:"ARBNAV", hinirv:"HINIRV", benirv:"ben_irv", hbomas:"HBOMAS" };
@@ -897,7 +924,8 @@ api.state="off";check();
   const verseTextCache = {};
 
   // 10.10.10: the ESV (read through the reader's own api.esv.org key) was removed: no key prompt, the saved key
-  // ("bible_esv_api_key_v1") is no longer read, and nothing is fetched from api.esv.org.
+  // ("bible_esv_api_key_v1") is no longer read, and nothing is fetched from api.esv.org. 10.10.11: the ESV reads keyless
+  // from bolls.life (BOLLS_CODES); the key option stays removed.
 
   // --- NET Bible via labs.bible.org (no key needed) -----------------------
   // Per NET terms: keep the copyright notice visible, no bulk downloading.
@@ -1101,7 +1129,7 @@ api.state="off";check();
     return verses;
   }
   function legacyChapter(version, bookIdx, chapter){
-    if(BOLLS_CODES[version]) return fetchBollsChapter(BOLLS_CODES[version], bookIdx, chapter);
+    if(BOLLS_CODES[version]) return bollsHasBook(version, bookIdx) ? fetchBollsChapter(BOLLS_CODES[version], bookIdx, chapter) : Promise.reject(new Error("not-in-this-translation"));   // 10.10.11: partial Bibles, no request
     if(HAO_IDS[version]) return fetchHaoChapter(HAO_IDS[version], bookIdx, chapter);
     if(version==="net") return fetchNetChapter(BOOKS[bookIdx][0], chapter);
     // Everything else is a bible-api.com translation. Its /data/{id}/{BOOK}/{ch}
@@ -1131,10 +1159,10 @@ api.state="off";check();
   // --- 10.8: Offline Bibles - what is really on this device ---------------------------------------------
   // JSON Bibles: the whole Bible in IndexedDB (counted, and read back after "Save for offline").
   // Live translations: the chapters the service worker kept in Cache Storage "bibley-chapters-v1" (counted per translation).
-  // NET (labs.bible.org) is never kept (10.10.4); bolls.life chapters are kept as you open them (10.10.10); the original manuscripts are in "b3-data-v1".
+  // NET (labs.bible.org) is never kept (10.10.4); bolls.life chapters are kept as you open them (10.10.10; the ESV too, 10.10.11); the original manuscripts are in "b3-data-v1".
   const ALL_CHAPTERS = BOOKS.reduce((a,b)=> a+b[2], 0);   // 1,189
   function liveCachePrefix(v){
-    if(v==="esv" || v==="net") return null;
+    if(v==="net") return null;
     if(BOLLS_CODES[v]) return "https://bolls.life/get-text/"+BOLLS_CODES[v]+"/";
     if(HAO_IDS[v]) return "https://bible.helloao.org/api/"+HAO_IDS[v]+"/";
     return "https://bible-api.com/data/"+(BAPI_IDS[v]||v)+"/";
@@ -1155,8 +1183,9 @@ api.state="off";check();
     const pre = liveCachePrefix(v);
     if(!pre) return { id:v, name, kind:"live", state:"never", have:0, total:ALL_CHAPTERS, canSave:false, note: "This translation is copyrighted, so Bibley doesn't keep it on the device; it needs internet." };
     let have=0; try { const ks=await (await caches.open("bibley-chapters-v1")).keys(); have=new Set(ks.map(k=> k.url).filter(u=> u.indexOf(pre)===0).map(u=> u.slice(pre.length))).size; } catch(e){}
-    have=Math.min(have, ALL_CHAPTERS);
-    return { id:v, name, kind:"live", state: have>=ALL_CHAPTERS ? "saved" : have ? "partial" : "not", have, total:ALL_CHAPTERS, canSave:false, note: noBulkDownload(v) ? "Its publisher's terms don't allow downloading the whole Bible, so only chapters you open are kept." : "Only the chapters you open are kept on this device." };
+    const total=versionChapterTotal(v);   // 10.10.11: partial Bibles count only their own books
+    have=Math.min(have, total);
+    return { id:v, name, kind:"live", state: have>=total ? "saved" : have ? "partial" : "not", have, total, canSave:false, note: noBulkDownload(v) ? "Its publisher's terms don't allow downloading the whole Bible, so only chapters you open are kept." : "Only the chapters you open are kept on this device." };
   }
   // "Save for offline" for a JSON Bible: download (or reuse what's loaded), store, then read it back before saying it's saved
   async function saveBibleOffline(v){
@@ -2034,14 +2063,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
 
   const STORAGE_VER_A = "bible_version_a_v1", STORAGE_VER_B = "bible_version_b_v1";
-  // 10.10.10: a saved ESV choice (the ESV is no longer offered) moves quietly to the KJV. No notice; nothing else is touched.
-  (function migrateRetiredVersions(){
-    try {
-      [STORAGE_VER_A, STORAGE_VER_B].forEach(k=>{ const v=localStorage.getItem(k); if(v && RETIRED_VERSIONS[v]) localStorage.setItem(k, RETIRED_VERSIONS[v]); });
-      const pos=JSON.parse(localStorage.getItem("bible_last_pos_v1")||"null"); if(pos && RETIRED_VERSIONS[pos.version]){ pos.version=RETIRED_VERSIONS[pos.version]; localStorage.setItem("bible_last_pos_v1", JSON.stringify(pos)); }
-      const si=JSON.parse(localStorage.getItem(STORAGE_SEARCH_INDEX)||"null"); if(si && typeof si==="object"){ let ch=false; Object.keys(si).forEach(v=>{ if(v==="esv" || v==="net"){ delete si[v]; ch=true; } }); if(ch) localStorage.setItem(STORAGE_SEARCH_INDEX, JSON.stringify(si)); }
-    } catch {}
-  })();
+  // 10.10.11: the 10.10.10 saved-ESV -> KJV move is gone: a saved ESV opens as the ESV again (both panes, last position, search index).
   try {
     const sa = localStorage.getItem(STORAGE_VER_A), sb = localStorage.getItem(STORAGE_VER_B);
     if(sa && VERSIONS.some(v=> v[0]===sa)) panes.a.version = sa;
@@ -2262,7 +2284,8 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(v==="hebmss") return "Open Scriptures Hebrew Bible / WLC \u00b7 CC BY 4.0";
     if(v==="grkmss") return "Robinson-Pierpont Byzantine Textform 2018 \u00b7 public domain";
     if(JSON_BIBLES[v]) return JSON_BIBLES[v].lic+" \u00b7 offline JSON"+(isJsonBibleSaved(v) ? " (saved on this device)" : jsonBibleStore[v] && jsonBibleStore[v].error ? " (not saved: "+jsonBibleStore[v].error+")" : "");   // 10.8: only after it's checked in IndexedDB
-    if(v==="ylt" || v==="gnv") return "public domain \u00b7 via bolls.life";
+    if(v==="ylt" || v==="gnv" || v==="lxxe") return "public domain \u00b7 via bolls.life";
+    if(v==="esv") return "\u00a9 Crossway \u00b7 via bolls.life";   // 10.10.11
     if(BOLLS_CODES[v]) return "\u00a9 publisher \u00b7 via bolls.life";
     if(v==="bsb") return "Berean Bible \u00b7 public domain";
     if(HAO_IDS[v]) return (HAO_LIC[v]||"open licence")+" \u00b7 via Free Use Bible API";
@@ -2272,6 +2295,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
   function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML=""; const w=document.createElement("div"); w.className="skeleton"; for(let i=0;i<7;i++){ const l=document.createElement("div"); l.className="skel-line"; l.style.width=(70+(i%3)*10)+"%"; w.appendChild(l);} inner.appendChild(w); }
   function renderError(k, reason){ setTimeout(()=> emitReader("chapter", k), 0); const p=panes[k]; const b=BOOKS[p.bookIdx]; const inner=paneEl(".reader-inner", k);
     const offline = reason==="offline" || !navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(String(reason||""));
+    if(reason==="not-in-this-translation" && !bollsHasBook(p.version, p.bookIdx)){ inner.innerHTML = `<div class="state-msg"><p><b>Not in this translation.</b> ${escapeHtml(versionFullName(p.version))} doesn't include ${escapeHtml(b[1])}. Try another version.</p></div>`; return; }   // 10.10.11
     if(reason==="not-in-this-translation"){ inner.innerHTML = `<div class="state-msg"><p>${b[1]} ${p.chapter} isn't included in ${versionFullName(p.version)}. Try another version.</p></div>`; return; }
     if(offline){ inner.innerHTML = `<div class="state-msg"><span class="offline-ico"></span><p>You're offline, and ${b[1]} ${p.chapter} (${versionName(p.version)}) isn't saved on this device yet.</p><p style="font-size:14px">Chapters you've opened before work offline.</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); return; }
     inner.innerHTML = `<div class="state-msg"><p>${b[1]} ${p.chapter} failed (${reason})</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); }
@@ -2457,7 +2481,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
       <div class="ai-card" id="chStructureCard"><h3>Structure</h3>${skeletonHtml([92,55])}</div>
     `;
     try {
-      const summary = await generateChapterSummary(book, p.chapter, verses);
+      const summary = await generateChapterSummary(book, p.chapter, await aiChapterVerses(p.version, p.bookIdx, p.chapter, verses));   // 10.10.11: never ESV text
       chapterSummaryCache[sumKey] = summary;
       if(reqToken!==chapterSummaryReq || currentTab!=="chapter") return;
       renderChapterSummary();
@@ -2531,7 +2555,7 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
       });
     });
     try {
-      const meaning = await generateVerseMeaning(v);
+      const meaning = await generateVerseMeaning(aiMaySeeText(v.version||panes.a.version) ? v : Object.assign({}, v, { text: await fetchVerseText(v.bookName+" "+v.chapter+":"+v.verseNum, "web").catch(()=> "") }));   // 10.10.11: never ESV text (WEB instead)
       if(reqToken!==verseSummaryReq) return;
       const sc=document.getElementById("vsSummaryCard"); if(sc) sc.innerHTML=`<h3>Verse Summary</h3><p>${meaning.meaning}</p>`;
       const cc=document.getElementById("vsContextCard"); if(cc) cc.innerHTML=`<h3>In Context</h3><p>${meaning.context}</p>`;
@@ -2613,7 +2637,7 @@ Be precise and concrete. Avoid vague filler.`;
       btn.addEventListener("click", ()=>{ outlineSettings.length=btn.dataset.length; renderOutlineTab(); });
     });
     const genBtn = document.getElementById("outlineGenerateBtn");
-    genBtn.addEventListener("click", ()=> generateOutline(book, p.chapter, verses));
+    genBtn.addEventListener("click", async ()=> generateOutline(book, p.chapter, await aiChapterVerses(p.version, p.bookIdx, p.chapter, verses).catch(()=> [])));   // 10.10.11: never ESV text
     if(cached) renderOutlineResult(cached, book, p.chapter);
   }
   async function generateOutline(book, chapter, verses){
@@ -2737,6 +2761,10 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     }
     if(bookA[0]!==bookB[0] || pa.chapter!==pb.chapter){
       aiContent.innerHTML=`<div class="ai-empty"><p>Both panes are on different passages (${bookA[1]} ${pa.chapter} vs ${bookB[1]} ${pb.chapter}). Navigate both panes to the same chapter to compare translations of it.</p></div>`;
+      return;
+    }
+    if(!aiMaySeeText(pa.version) || !aiMaySeeText(pb.version)){   // 10.10.11: the ESV's words are never sent to an AI
+      aiContent.innerHTML=`<div class="ai-empty"><p>The ESV's words aren't shared with AI, so Bibley can't explain the differences here. Pick two other translations to compare.</p></div>`;
       return;
     }
     const reqToken = ++compareReq;
@@ -3537,5 +3565,6 @@ ${ANSWER_FORMAT_RULE}`;
 <script src="bibley-drama.js" defer></script>
 <script src="bibley-wallpaper.js" defer></script>
 <script src="bibley-dockfit.js" defer></script>
+<script src="bibley-vpicker.js" defer></script>
 </body>
 </html>

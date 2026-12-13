@@ -14,8 +14,12 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
   were joined to verse text are kept in a separate field and shown apart from the verses). These changes are Bibley's, not the licensors'.
 - Biblica® Open New Arabic Version 2012 © 1988, 1997, 2012 Biblica, Inc.®: CC BY-SA 4.0. Unmodified.
 - Hindi and Bengali Indian Revised Version © 2017-2019 Bridge Connectivity Solutions: CC BY-SA 4.0. Unmodified.
-- NKJV, NLT, CSB, NASB, LSB, MEV, RSV, CEB, AMP, MSG, GNT, ERV, NLV, CEV, CJB, TLV, NRSV-CE, ISV, NABRE, RSV-CE, NJB: © their
+- ESV® Bible © 2001 by Crossway, a publishing ministry of Good News Publishers; all rights reserved; read live one chapter at a time
+  from bolls.life, not redistributed as files, never sent to an AI (10.10.11).
+- NKJV, NLT, CSB, NASB, LSB, MEV, RSV, CEB, AMP, MSG, GNT, ERV, NLV, CEV, CJB, TLV, NRSV-CE, ISV, NABRE, RSV-CE, NJB,
+  GNTD, AUV, WPNT, TS2009, SPE, LBP (10.10.11): © their
   publishers, all rights reserved; read live one chapter at a time from bolls.life (https://bolls.life), not redistributed as files.
+- Brenton's English Septuagint (1851, LXXE): public domain; read live from bolls.life (10.10.11).
 - NET Bible® © 1996, 2019 Biblical Studies Press, L.L.C.: read live from labs.bible.org under its free-app permission, not redistributed.
 - Open Scriptures Hebrew Bible (Westminster Leningrad Codex): CC BY 4.0.
 - Robinson-Pierpont Byzantine Textform 2018: public domain.

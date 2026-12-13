@@ -463,9 +463,13 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.10";
+  const APP_VERSION = "10.10.11";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.11", date: "December 2026", items: [
+      ["ESV and more English Bibles", "The ESV is back with no key or setup needed, joined by seven more English Bibles, including the Septuagint, the Peshitta and the Good News Translation."],
+      ["New translation picker", "Tap the translation button for a clean, searchable list that matches your theme, with a check on the one you're reading."]
+    ] },
     { v: "10.10.10", date: "December 2026", items: [
       ["More translations are back", "The NKJV, NLT, NASB, CSB, The Message, the Amplified Bible and the other popular translations are back in the version picker, so you can read them again (the ESV is no longer offered; if you were reading it, Bibley opens the KJV instead)."]
     ] },
