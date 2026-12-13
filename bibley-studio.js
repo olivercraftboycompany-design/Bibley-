@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.14";
+  const APP_VERSION = "10.10.15";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.15", date: "December 2026", items: [
+      ["Meet Bibley Xeon", "A new pick in the AI picker under Bibley Cloud: Bibley Xeon, Bibley's own small AI, made for fast answers."]
+    ] },
     { v: "10.10.14", date: "December 2026", items: [
       ["A tidier Potter\u2019s Wheel", "The Potter\u2019s Wheel now opens to a short list: Colours & theme, Text & reading, Home screen, and Opening & wallpaper, each showing what you have set right now. Tap one to open it, and Back brings you to the list. Search in Settings still takes you straight to any setting."]
     ] },

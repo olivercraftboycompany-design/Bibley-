@@ -11,7 +11,7 @@
    Admin dashboard: only for usernames in the server's ADMIN_USERS setting (the server checks; /api/auth/me says is_admin).
    Stored: "bibley_cloud_ai_pause_v1" {until, code} (device-only, not synced): Cloud AI is resting until the reset.
    10.2 (2026-12-06): Bibley Cloud. The Study Assistant picks "Bibley Cloud 3.0" (lighter, faster) or "Bibley Cloud 4.0"
-   (fuller answers) in the AI picker (bibley-local-ai.js). ask(.., {model:"bc3"|"bc4", context}) sends only the reading
+   (fuller answers) in the AI picker (bibley-local-ai.js). ask(.., {model:"bc3"|"bc4"|"bcl", context}) sends only the reading
    context; the server writes the Bibley persona (the same voice as on-device Bibley 3.0 / 4.0). Everyone gets 100 Bibley
    Cloud replies a day shared by both models (the server's AI_DAILY_LIMIT); the old Gemma "Cloud AI" is now only what 10.1
    apps still get, so in 10.2 Bibley Cloud is the one cloud on Bibley's own server. Request unlimited and the admin
@@ -48,7 +48,7 @@
   async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api("/api/ai/quota"); qAt = Date.now(); return q; }
   function resetText(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return "midnight UTC"; } }
   // messages: [{role, content}], newest last (the question). Resolves {text, suggest, remaining, limit, unlimited}.
-  const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }];
+  const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }, { id: "bcl", name: "Bibley Xeon", about: "Bibley's own small AI \u00b7 fast" }];   // 10.10.7: Bibley Xeon
   const modelName = id => (MODELS.find(m => m.id === id) || MODELS[0]).name;
   // where Bibley Cloud stands for this person: "ok" | "signedout" | "tab" (not moved yet) | "offline" | "paused"
   function status() { const a = acc(); if (!a) return "signedout"; if (!S.onNew(a)) return "tab"; if (navigator.onLine === false) return "offline"; if (pause()) return "paused"; return "ok"; }
@@ -96,7 +96,7 @@
       const r = qq && qq.request, st = r && r.status;
       const used = qq ? (qq.unlimited ? "Unlimited" : qq.used + " of " + qq.limit + " used today") : "Checking\u2026";
       const pct = qq && !qq.unlimited ? Math.min(100, Math.round(qq.used / qq.limit * 100)) : qq && qq.unlimited ? 100 : 0;
-      let h = '<div class="bmv-hero"><span class="bmv-hic">' + I.spark + '</span><h2>Bibley Cloud</h2><p>Every account gets <b>' + (qq ? qq.limit : 100) + " Bibley Cloud replies a day</b> (Bibley Cloud 3.0 and 4.0 together). After that, Bibley 3.0 answers on your device until the count resets" + (qq ? " at " + esc(resetText(qq.reset_at)) : "") + ".</p></div>" +
+      let h = '<div class="bmv-hero"><span class="bmv-hic">' + I.spark + '</span><h2>Bibley Cloud</h2><p>Every account gets <b>' + (qq ? qq.limit : 100) + " Bibley Cloud replies a day</b> (Bibley Cloud 3.0, 4.0 and Bibley Xeon together). After that, Bibley 3.0 answers on your device until the count resets" + (qq ? " at " + esc(resetText(qq.reset_at)) : "") + ".</p></div>" +
         '<div class="bmv-card bcl-q"><div class="bcl-qh"><b>Today</b><span>' + esc(used) + '</span></div><div class="bcl-bar"><i style="width:' + pct + '%"></i></div></div>';
       if (st === "approved") h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + "</span><b>You have unlimited Bibley Cloud</b><p>You share Bibley's daily pool with everyone. If the pool runs out for the day, Bibley 3.0 on your device answers until it resets.</p></div>";
       else if (st === "pending") h += '<div class="bmv-card bcl-pend"><b>Request sent</b><p>\u201c' + esc(r.reason) + "\u201d</p><p class=\"bmv-fine\"><span>You'll see the answer here. You can change your reason and send it again.</span></p></div>";

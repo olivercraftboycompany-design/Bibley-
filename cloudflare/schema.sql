@@ -64,3 +64,6 @@ CREATE INDEX IF NOT EXISTS users_created ON users (created_at);
 -- Bibley 10.2: Bibley Cloud replies per model per day (admin dashboard). Safe to re-run.
 CREATE TABLE IF NOT EXISTS ai_model_day (day TEXT NOT NULL, model TEXT NOT NULL, replies INTEGER NOT NULL DEFAULT 0,
   neurons REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, model));
+-- Bibley 10.10.7: small key/value store. "light_url" = the Lightning Studio's current tunnel address (POST /api/light/register),
+-- "light_wake" = the last time the Worker asked Lightning AI to start the Studio. Safe to re-run.
+CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER);

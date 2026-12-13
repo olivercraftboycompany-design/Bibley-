@@ -13,6 +13,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `schema.sql` | D1 tables: the same tables as the Tab `schema.sql` in the repo root, plus the 10.1 tables |
 | `wrangler.toml` | Worker config: D1 + Workers AI bindings, variables |
 | `migrate-10.2.sql` | the 10.2 D1 change (Bibley Cloud replies per model per day), run once: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.sql` (also in `schema.sql`; safe to re-run) |
+| `migrate-10.10.7.sql` | the 10.10.7 D1 change (`kv` table for Lightning's tunnel address and wake time): `npx wrangler d1 execute bibley --remote --file=migrate-10.10.7.sql` (also in `schema.sql`; safe to re-run; the Worker also creates it on the first register) |
 | `migrate-10.2.1.sql` | the 10.2.1 D1 change (`users.pw_v`), run once **before** deploying 10.2.1: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.1.sql` (a second run only says the column exists) |
 | `auth_test.py` | 10.2.1 sign-in test against the live Worker (or `wrangler dev` with `--local`): keys, the one-time legacy upgrade, older apps' passwords, change password, delete, Move my account, and with `--limits` the attempt limits. Plants throwaway legacy rows with wrangler and deletes everything it made. |
 | `loadtest.py` | steady sign-in load (default 8 a second for 4 minutes over 100 throwaway accounts planted in D1, deleted afterwards); raise `LOGIN_IP_MAX` for the run. |
@@ -46,6 +47,10 @@ npx wrangler deploy
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | 10.10.12: the Gemini model for overflow (Flash-Lite has the largest free daily quota; Flash models allow far fewer) |
 | `GEMINI_DAILY_MAX` | `200` | 10.10.12: overflow replies that may go to Gemini per day (all users). The same free key may also serve the Vercel proxy, so leave room. |
 | `LIGHT_DAILY_MAX` | `300` | 10.10.5: overflow replies that may go to `LIGHT_URL` per day |
+| `LIGHT_REGISTER_SECRET` | *(secret; unset: register is off)* | 10.10.7: the Lightning Studio sends it as header `X-Light-Secret` to `POST /api/light/register`. `openssl rand -hex 24 \| npx wrangler secret put LIGHT_REGISTER_SECRET` |
+| `LIGHT_API_KEY` | *(secret; unset: no auto-wake)* | 10.10.15: Lightning AI service-account key, used only to start the Studio when Lightning can't be reached. The Worker exchanges it at `https://platform.lightning.ai/oidc/token` (client credentials) for an access token, kept in D1 `kv` (`light_token`) and reused until 60 s before it expires. Neither the key nor the token is ever logged. `echo -n KEY \| npx wrangler secret put LIGHT_API_KEY` |
+| `LIGHT_PROJECT_ID` | *(unset: no auto-wake)* | 10.10.7: the Lightning AI project (teamspace) id of the Studio |
+| `LIGHT_STUDIO_ID` | *(unset: no auto-wake)* | 10.10.7: the Studio (cloudspace) id to start |
 | `SOCIAL_TOKEN_SECRET` | *(unset: /api/auth/scoped answers 501)* | 10.10.6: secret for the 15-minute scoped tokens the Supabase Friends / share-link function can accept instead of the session token (see docs/PRIVACY-DATA-FLOWS.md). Set the same value in Supabase. |
 | `IP_HASH_SALT` | `bibley-ip-v1` | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT` |
 
@@ -110,3 +115,12 @@ When Workers AI's free daily budget runs out (or a model errors), `/api/ai/chat`
 3. 10.10.12: Gemini free tier: secret `GEMINI_API_KEY`, model `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, native API, minimal thinking, 15 s timeout), at most `GEMINI_DAILY_MAX` (200) a day.
 
 A provider that answers 429 is skipped for its retry-after (60 s to 1 h) in that Worker instance. Only if all of them fail does the app fall back to on-device Bibley 3.0. Overflow replies still count toward `AI_DAILY_LIMIT` and show as `overflow-light` / `overflow-groq` / `overflow-gemini` in `ai_model_day`.
+
+### Bibley Xeon and a self-maintaining Lightning (10.10.15)
+
+* `model:"bcl"` (**Bibley Xeon**) asks Lightning first (same `LIGHT_DAILY_MAX` cap, 8 s timeout, Cloud 3.0 persona and rules). If Lightning has no address, is capped, times out or errors, the Bibley Cloud 3.0 path answers (Workers AI, then the Groq / Gemini overflow) with `via` `workers-ai` / `groq` / `gemini`; a Lightning answer has `via:"light"` and the same JSON answer (`format` / `answer`: reply, scripture references, interpretation, life) as Cloud 3.0, or `format:"text"` when it isn't valid JSON. Counted like every Bibley Cloud reply.
+* **Self-updating address:** a quick tunnel gets a new `https://<name>.trycloudflare.com` address on every start. Have the Studio's start script post it:
+  `curl -fsS -X POST https://bibley-api.bibley.workers.dev/api/light/register -H "X-Light-Secret: $SECRET" -H "Content-Type: application/json" -d "{\"url\":\"$TUNNEL_URL\"}"`
+  Only `https://*.trycloudflare.com` is accepted (400 otherwise; 403 for a wrong secret or when `LIGHT_REGISTER_SECRET` is unset; 30 tries an hour per address). It's kept in D1 `kv` (`light_url`) and wins over `LIGHT_URL`, which stays as the fallback. The Worker reads it at most once per request.
+* **Auto-wake:** when Lightning fails (network error, timeout, any 5xx such as the tunnel's 502 / 530) or there's no address, the Worker gets an access token (`POST https://platform.lightning.ai/oidc/token`, form body `grant_type=client_credentials&client_secret=LIGHT_API_KEY`; cached in D1 `kv` `light_token` until 60 s before `expires_in`) and posts `{"compute_config":{"name":"cpu-4","spot":false}}` with `Authorization: Bearer <token>` to `https://platform.lightning.ai/v1/projects/LIGHT_PROJECT_ID/cloudspaces/LIGHT_STUDIO_ID/start`, at most once per 10 minutes (`rate_limits` key `light:wake`), in `ctx.waitUntil`, so the reply never waits. A 401 from start drops the cached token. Skipped when `LIGHT_PROJECT_ID`, `LIGHT_STUDIO_ID` or `LIGHT_API_KEY` is unset. Only HTTP statuses are logged, never the key or token. (`LIGHT_USER_ID` / Basic auth is gone; delete that var if you set it.)
+* `GET /api/light/status` (no sign-in): `{has_url, url_age_seconds, last_wake_at}`; never the address itself.

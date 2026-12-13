@@ -20,7 +20,7 @@
      POST /api/migrate/done {sync_keys, writings}   GET /api/backup   (everything the account holds, as JSON)
      POST /api/ai/chat {system, messages, chips}  (AI_MODEL, default Gemma 4 26B-A4B; Granite 4.0 Micro writes chips)   GET /api/ai/quota   POST /api/ai/unlimited {reason}
    New in 10.2 (Bibley Cloud):
-     POST /api/ai/chat {model:"bc3"|"bc4", context, messages, chips}  Bibley Cloud 3.0 (BC3_MODEL, default Llama 3.2 1B) or
+     POST /api/ai/chat {model:"bc3"|"bc4"|"bcl", context, messages, chips}  (10.10.7 "bcl" = Bibley Xeon: Lightning first, then the bc3 path)  Bibley Cloud 3.0 (BC3_MODEL, default Llama 3.2 1B) or
        Bibley Cloud 4.0 (BC4_MODEL, default Llama 3.2 3B) with the Bibley persona written here, the same voice as the app's
        on-device Bibley 3.0 / 4.0. A request without "model" is a 10.1 app and still gets AI_MODEL (Gemma) exactly as before.
        Every model shares one count per person per day (AI_DAILY_LIMIT, 100) and the server's daily neuron budget.
@@ -46,7 +46,11 @@
    rate_limits / auth_failures, never raw; CORS no longer allows the "null" origin (only the Android app's own user agent
    "OliverApp/" may send it). Turnstile on sign-up is documented in cloudflare/README.md, not enabled.
    10.10.6: POST /api/auth/scoped {aud:"social"} -> a 15-minute HMAC token (SOCIAL_TOKEN_SECRET) that only says who the person is,
-   for the Supabase Friends / share-link function, so the session token needn't be sent there (app switch: bibley-server.js). */
+   for the Supabase Friends / share-link function, so the session token needn't be sent there (app switch: bibley-server.js).
+   10.10.7: Bibley Xeon (model "bcl"): Lightning first, then the Bibley Cloud 3.0 path. POST /api/light/register {url} (header
+   X-Light-Secret = LIGHT_REGISTER_SECRET; only https://*.trycloudflare.com) keeps the Studio's tunnel address in D1 kv (wins over
+   LIGHT_URL); when Lightning fails the Worker starts the Studio through Lightning AI's API (10.10.15: platform.lightning.ai, LIGHT_API_KEY
+   exchanged for a cached OIDC token; LIGHT_PROJECT_ID, LIGHT_STUDIO_ID; once per 10 minutes, in waitUntil). GET /api/light/status {has_url, url_age_seconds, last_wake_at}. */
 
 const TAB = "https://bibley.sites.tab.bot";
 const SESSION_MS = 90 * 864e5;
@@ -62,7 +66,10 @@ const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it", GRANITE = "@cf/ibm-granit
 // Cloud 3.0 runs on IBM Granite 4.0 H Micro (Apache 2.0; the cheapest small chat model left, ~1-2 neurons a reply).
 // alt: tried once if the model in use is deprecated or fails, so a retired model never takes Bibley Cloud down.
 const BC = { bc3: { name: "Bibley Cloud 3.0", model: "@cf/ibm-granite/granite-4.0-h-micro", alt: "@cf/meta/llama-3.2-3b-instruct", v: "BC3_MODEL", max: 290 },
-  bc4: { name: "Bibley Cloud 4.0", model: "@cf/meta/llama-3.2-3b-instruct", alt: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", v: "BC4_MODEL", max: 320 } };
+  bc4: { name: "Bibley Cloud 4.0", model: "@cf/meta/llama-3.2-3b-instruct", alt: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", v: "BC4_MODEL", max: 320 },
+  // 10.10.7: Bibley Xeon = Bibley's own small AI (Qwen 2.5 1.5B on Lightning AI, LIGHT_URL) first; if it's unset, capped, slow or
+  // down, the Bibley Cloud 3.0 path (Workers AI, then Groq) answers. Same persona, limits and count as Cloud 3.0.
+  bcl: { name: "Bibley Xeon", model: "@cf/ibm-granite/granite-4.0-h-micro", alt: "@cf/meta/llama-3.2-3b-instruct", v: "BC3_MODEL", max: 290 } };
 const bcModel = (env, id) => String(env[BC[id].v] || "").trim() || BC[id].model;
 // neurons per token (Workers AI pricing page, Nov 2026)
 const RATES = { "@cf/google/gemma-4-26b-a4b-it": [9091 / 1e6, 27273 / 1e6], "@cf/qwen/qwen3-30b-a3b-fp8": [4625 / 1e6, 30475 / 1e6],
@@ -389,6 +396,7 @@ const BC_PERSONA = {
   bc4: "You are Bibley, a warm, knowledgeable, context-aware assistant inside a Bible app. You can define words, explain passages in context and answer follow-up and general questions clearly. " +
     "Use the earlier conversation to understand follow-ups. Never invent a Hebrew or Greek word, name or history; say so if unsure, and when Christians disagree. No Markdown, headings or bold. " + JSON_RULE + SCOPE_RULE
 };
+BC_PERSONA.bcl = BC_PERSONA.bc3;   // 10.10.7: Bibley Xeon speaks with Cloud 3.0's voice
 function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
 // ~500 tokens in: a short system prompt, the newest question, and as much recent history as still fits (newest first)
 function leanMessages(sys, msgs, model, persona) {
@@ -480,12 +488,88 @@ function geminiChat(env, msgs, max, signal) {
 const GEM_ANSWER = { type: "OBJECT", properties: { reply: { type: "STRING" }, scripture: { type: "ARRAY", items: { type: "STRING" } }, interpretation: { type: "STRING" }, life: { type: "STRING" } },
   required: ["reply", "scripture", "interpretation", "life"], propertyOrdering: ["reply", "scripture", "interpretation", "life"] };
 const geminiText = (d) => { const c = d && d.candidates && d.candidates[0]; return ((c && c.content && c.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join(""); };
-async function overflowChat(env, msgs, max, bc) {
+/* ---------------- 10.10.15 (first written as 10.10.7): Lightning keeps itself going ----------------
+   The Lightning Studio's quick tunnel gets a new https://*.trycloudflare.com address each time it starts, so the Studio posts it
+   to POST /api/light/register (header X-Light-Secret = LIGHT_REGISTER_SECRET) and it's kept in D1 (kv "light_url"). It wins over
+   the LIGHT_URL var. When Lightning can't be reached (network error, timeout, 5xx such as the tunnel's 502 / 530) or there's no
+   address at all, the Worker asks Lightning AI to start the Studio again (LIGHT_API_KEY, LIGHT_PROJECT_ID,
+   LIGHT_STUDIO_ID), at most once per 10 minutes, in ctx.waitUntil so the reply never waits for it. lr = per-request state
+   { ctx, url } so D1 is read at most once per request. */
+const LIGHT_HOST_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/;
+const KV_SQL = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER)";
+async function kvGet(env, k) { try { return await env.DB.prepare("SELECT v, at FROM kv WHERE k=?").bind(k).first(); } catch (e) { return null; } }   // no table yet = nothing stored
+async function kvSet(env, k, v) {
+  const q = () => env.DB.prepare("INSERT INTO kv (k,v,at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, at=excluded.at").bind(k, String(v), now()).run();
+  try { await q(); } catch (e) { await env.DB.prepare(KV_SQL).run(); await q(); }
+}
+async function lightBase(env, lr) {
+  if (lr && lr.url !== undefined) return lr.url;
+  const row = await kvGet(env, "light_url");
+  const u = String((row && row.v) || env.LIGHT_URL || "").trim().replace(/\/+$/, "");
+  if (lr) lr.url = u; return u;
+}
+function lightCheckUrl(raw) {   // only https://<name>.trycloudflare.com, nothing else; returns the origin or null
+  let u; try { u = new URL(String(raw || "").trim()); } catch (e) { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.port || !LIGHT_HOST_RE.test(u.hostname.toLowerCase())) return null;
+  return "https://" + u.hostname.toLowerCase();
+}
+async function sameSecret(a, b) {   // constant time: compare SHA-256 digests byte by byte without stopping early
+  const [x, y] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(String(a))), crypto.subtle.digest("SHA-256", enc.encode(String(b)))]);
+  const p = new Uint8Array(x), q = new Uint8Array(y); let d = 0; for (let i = 0; i < p.length; i++) d |= p[i] ^ q[i]; return d === 0;
+}
+// 10.10.15: Lightning AI's API moved to platform.lightning.ai. The service-account key (LIGHT_API_KEY) is exchanged for a short-lived
+// access token (OIDC client credentials), kept in D1 kv "light_token" {t, exp} and reused until 60 s before it expires. Neither the
+// key nor the token is ever logged.
+async function lightToken(env) {
+  const row = await kvGet(env, "light_token");
+  if (row && row.v) { try { const o = JSON.parse(row.v); if (o && typeof o.t === "string" && o.t && Number(o.exp) - 60e3 > now()) return o.t; } catch (e) {} }
+  let res;
+  try {
+    res = await fetch("https://platform.lightning.ai/oidc/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", client_secret: String(env.LIGHT_API_KEY) }).toString() });
+  } catch (e) { console.warn("Bibley Lightning token: request failed"); return null; }
+  if (!res.ok) { console.warn("Bibley Lightning token: HTTP " + res.status); return null; }
+  let d = null; try { d = await res.json(); } catch (e) {}
+  const t = d && typeof d.access_token === "string" ? d.access_token : "";
+  if (!t) { console.warn("Bibley Lightning token: no access_token"); return null; }
+  const ttl = Number(d.expires_in) > 0 ? Number(d.expires_in) : 3600;
+  try { await kvSet(env, "light_token", JSON.stringify({ t, exp: now() + ttl * 1000 })); } catch (e) {}
+  return t;
+}
+async function wakeLightning(env) {
+  if (!env.LIGHT_PROJECT_ID || !env.LIGHT_STUDIO_ID || !env.LIGHT_API_KEY) return "skipped";
+  try { if (await limited(env, "light:wake", 1, 600e3)) return "limited"; } catch (e) { return "limited"; }
+  try { await kvSet(env, "light_wake", "started"); } catch (e) {}
+  const token = await lightToken(env);
+  if (!token) { try { await kvSet(env, "light_wake", "token"); } catch (e) {} return "token"; }
+  try {
+    const res = await fetch("https://platform.lightning.ai/v1/projects/" + encodeURIComponent(env.LIGHT_PROJECT_ID) + "/cloudspaces/" + encodeURIComponent(env.LIGHT_STUDIO_ID) + "/start",
+      { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ compute_config: { name: "cpu-4", spot: false } }) });
+    console.warn("Bibley Lightning wake: HTTP " + res.status);
+    if (res.status === 401) { try { await kvSet(env, "light_token", ""); } catch (e) {} }   // refused token: get a fresh one next time
+    try { await kvSet(env, "light_wake", String(res.status)); } catch (e) {}
+    return res.status;
+  } catch (e) { console.warn("Bibley Lightning wake: request failed"); return "error"; }
+}
+function lightDown(env, lr) {   // never awaited by the reply
+  const p = wakeLightning(env).catch(() => {});
+  if (lr && lr.ctx && typeof lr.ctx.waitUntil === "function") lr.ctx.waitUntil(p);
+}
+async function lightStatus(env) {
+  const [u, w] = await Promise.all([kvGet(env, "light_url"), kvGet(env, "light_wake")]);
+  return { ok: true, has_url: !!((u && u.v) || env.LIGHT_URL), url_age_seconds: u && u.v && u.at ? Math.max(0, Math.round((now() - u.at) / 1000)) : null, last_wake_at: w && w.at ? w.at : null };
+}
+const lightTry = (env, base) => ["light", base + "/v1/chat/completions", { "Content-Type": "application/json" }, String(env.LIGHT_MODEL || "qwen2.5:1.5b"), 8000];
+async function overflowChat(env, msgs, max, bc, lr) {
   const tries = [];
-  if (env.LIGHT_URL && bc !== "bc4") tries.push(["light", String(env.LIGHT_URL).replace(/\/+$/, "") + "/v1/chat/completions", { "Content-Type": "application/json" }, String(env.LIGHT_MODEL || "qwen2.5:1.5b"), 8000]);
+  // 10.10.7: Bibley Xeon ("bcl") already asked Lightning before falling back, so it isn't asked (or counted) twice
+  if (bc !== "bc4" && bc !== "bcl") { const base = await lightBase(env, lr); if (base) tries.push(lightTry(env, base)); else lightDown(env, lr); }
   if (env.GROQ_API_KEY) tries.push(["groq", "https://api.groq.com/openai/v1/chat/completions", { "Content-Type": "application/json", Authorization: "Bearer " + env.GROQ_API_KEY }, String(env.GROQ_MODEL || "qwen/qwen3.8-27b"), 20000]);
   if (env.GEMINI_API_KEY) tries.push(["gemini", "", null, "", 15000]);   // 10.10.12
-  const CAPS = { groq: ["GROQ_DAILY_MAX", 80], gemini: ["GEMINI_DAILY_MAX", 200], light: ["LIGHT_DAILY_MAX", 300] };
+  return await runTries(env, tries, msgs, max, lr);
+}
+const CAPS = { groq: ["GROQ_DAILY_MAX", 80], gemini: ["GEMINI_DAILY_MAX", 200], light: ["LIGHT_DAILY_MAX", 300] };
+async function runTries(env, tries, msgs, max, lr) {
   for (const [name, url, headers, model, ms] of tries) {
     if ((OVF_COOL.get(name) || 0) > Date.now()) { console.warn("Bibley overflow " + name + ": resting after a 429"); continue; }
     // 10.10.5: each overflow provider has its own daily cap, so the Workers AI budget running out can't run up the Groq key
@@ -493,20 +577,27 @@ async function overflowChat(env, msgs, max, bc) {
     try { if (await limited(env, "ovf:" + name + ":" + today(), cap, 864e5)) { console.warn("Bibley overflow " + name + ": daily cap reached"); continue; } } catch (e) { continue; }
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-      const m = msgs.map((x) => ({ role: x.role, content: x.content.replace(/ \/no_think$/, "") }));
-      const res = name === "gemini" ? await geminiChat(env, m, max, ctl.signal)
-        : await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
-      clearTimeout(t);
-      if (res.status === 429) { const ra = Number(res.headers.get("retry-after")) || 60; OVF_COOL.set(name, Date.now() + Math.min(Math.max(ra, 60), 3600) * 1000); }
-      if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); continue; }
-      const d = await res.json(), text = stripThink(name === "gemini" ? geminiText(d) : aiText(d));
-      if (text) return { text, via: name };
-    } catch (e) { console.warn("Bibley overflow " + name + " failed", e && e.message); }
+      try {
+        const m = msgs.map((x) => ({ role: x.role, content: x.content.replace(/ \/no_think$/, "") }));
+        const res = name === "gemini" ? await geminiChat(env, m, max, ctl.signal)
+          : await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
+        if (res.status === 429) { const ra = Number(res.headers.get("retry-after")) || 60; OVF_COOL.set(name, Date.now() + Math.min(Math.max(ra, 60), 3600) * 1000); }
+        if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); if (name === "light" && res.status >= 500) lightDown(env, lr); continue; }
+        const d = await res.json(), text = stripThink(name === "gemini" ? geminiText(d) : aiText(d));
+        if (text) return { text, via: name };
+      } finally { clearTimeout(t); }
+    } catch (e) { console.warn("Bibley overflow " + name + " failed", e && e.message); if (name === "light") lightDown(env, lr); }   // network error / timeout
   }
   return null;
 }
-async function overflowReply(env, me, q, msgs, max, bc, code) {
-  const o = await overflowChat(env, msgs, max, bc);
+// 10.10.7: Bibley Xeon asks Lightning first (same LIGHT_DAILY_MAX cap and "ovf:light" limiter); null = fall back to the Cloud 3.0 path
+async function xeonLight(env, msgs, max, lr) {
+  const base = await lightBase(env, lr);
+  if (!base) { lightDown(env, lr); return null; }
+  return await runTries(env, [lightTry(env, base)], msgs, max, lr);
+}
+async function overflowReply(env, me, q, msgs, max, bc, code, lr) {
+  const o = await overflowChat(env, msgs, max, bc, lr);
   if (!o) return null;
   await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, q.day).run();
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(q.day, "overflow-" + o.via).run(); } catch (e) {}
@@ -730,7 +821,7 @@ async function offTopicReply(env, me, b, kind) {
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(today(), "offtopic").run(); } catch (e) {}
   return [200, out];
 }
-async function aiChat(env, me, b, ip) {
+async function aiChat(env, me, b, ip, lr) {
   { const sr = safetyCheck(b); if (sr) return await safetyReply(env, me, b, sr); }   // 10.10.1: crisis -> people first, no model
   { const ot = offTopicCheck(b); if (ot) return await offTopicReply(env, me, b, ot); }   // 10.10.5: code / homework / role change -> kind fixed reply, no model
   const q = await quota(env, me), day = q.day;
@@ -738,6 +829,15 @@ async function aiChat(env, me, b, ip) {
   // 10.10.5: one network can't spend everyone's free budget through many accounts (schools share an address, so the cap is generous)
   if (ip && !q.unlimited && await limited(env, "aiip:" + day + ":" + ip, parseInt(env.AI_IP_DAILY_LIMIT || "300", 10) || 300, 864e5))
     return [429, { ok: false, code: "ip_cap", fallback: "local", error: "A lot of Bibley Cloud questions came from your network today, so Bibley on this device will answer for now.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
+  if (b.model === "bcl") {   // 10.10.7: Bibley Xeon -> Lightning first, Cloud 3.0 path if it can't answer
+    const xm = leanMessages(b.context, b.messages, bcModel(env, "bcl"), BC_PERSONA.bcl);
+    const o = await xeonLight(env, xm, BC.bcl.max, lr);
+    if (o) {
+      await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, day).run();
+      try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(day, "bcl").run(); } catch (e) {}
+      return [200, Object.assign({ ok: true }, shaped(o.text), { suggest: [], used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: BC.bcl.name, model_id: "bcl", via: o.via })];   // 10.10.15: same JSON answer shape as Cloud 3.0
+    }
+  }
   if (!env.AI) fail(503, "Cloud AI isn't set up on this server");
   // 10.2: "bc3" / "bc4" = Bibley Cloud 3.0 / 4.0 (persona written here, the app sends only its reading context). No model = a 10.1 app (Gemma, as before).
   const bc = b.model == null || b.model === "" ? null : BC[b.model] ? String(b.model) : fail(400, "Unknown model");
@@ -745,7 +845,7 @@ async function aiChat(env, me, b, ip) {
   // 10.10.5: b.system (client-written instructions) is ignored; the 10.1 route gets the server's AI_SYSTEM persona
   const msgs = bc ? leanMessages(b.context, b.messages, MODEL, BC_PERSONA[bc]) : leanMessages(null, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
   const maxTok = bc ? BC[bc].max : 300;
-  if (!q.budget_left) return (await overflowReply(env, me, q, msgs, maxTok, bc)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
+  if (!q.budget_left) return (await overflowReply(env, me, q, msgs, maxTok, bc, null, lr)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   let r;
   try {
     const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 300, temperature: bc ? 0.4 : 0.5 };
@@ -754,8 +854,8 @@ async function aiChat(env, me, b, ip) {
     catch (e1) { if (!bc || outOfNeurons(e1) || BC[bc].alt === MODEL) throw e1; console.warn("Bibley Cloud: " + MODEL + " failed, trying " + BC[bc].alt, e1 && e1.message); MODEL = BC[bc].alt; r = await env.AI.run(MODEL, opts); }
   }
   catch (e) {
-    if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return (await overflowReply(env, me, q, msgs, maxTok, bc)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
-    { const o = await overflowReply(env, me, q, msgs, maxTok, bc); if (o) return o; }
+    if (outOfNeurons(e)) { await env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls,exhausted) VALUES (?,0,0,1) ON CONFLICT(day) DO UPDATE SET exhausted=1").bind(day).run(); return (await overflowReply(env, me, q, msgs, maxTok, bc, null, lr)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }]; }
+    { const o = await overflowReply(env, me, q, msgs, maxTok, bc, null, lr); if (o) return o; }
     return [502, { ok: false, code: "ai_error", error: "Cloud AI didn't answer", detail: clip(e && e.message, 160) }];
   }
   const raw = stripThink(aiText(r));
@@ -779,7 +879,7 @@ async function aiChat(env, me, b, ip) {
   ]);
   // 10.2: replies per model per day for the admin dashboard (migrate-10.2.sql; a missing table never stops an answer)
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,?) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1, neurons=neurons+excluded.neurons").bind(day, bc || "legacy", n).run(); } catch (e) {}
-  return [200, { ok: true, text, answer: sh.answer, format: sh.format, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy" }];
+  return [200, { ok: true, text, answer: sh.answer, format: sh.format, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", ...(bc === "bcl" ? { via: "workers-ai" } : {}) }];
 }
 
 /* ---------------- admin ---------------- */
@@ -812,6 +912,17 @@ async function route(req, env, ctx) {
     let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
     return { ok: true, db, version: "10.10.10", auth: 2, server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
   }
+  // 10.10.7: the Lightning Studio tells the Worker its new tunnel address; status for monitoring (never shows the address)
+  if (p === "/api/light/register" && M === "POST") {
+    if (!env.LIGHT_REGISTER_SECRET) fail(403, "Lightning registration is off");
+    if (await limited(env, "lightreg:" + ip, 30, 3600e3)) fail(429, "Too many tries");
+    if (!(await sameSecret(req.headers.get("X-Light-Secret") || "", env.LIGHT_REGISTER_SECRET))) fail(403, "Wrong secret");
+    const u = lightCheckUrl((await body(req)).url);
+    if (!u) fail(400, "Only https://<name>.trycloudflare.com addresses are accepted");
+    await kvSet(env, "light_url", u);
+    return { ok: true, registered: true };
+  }
+  if (p === "/api/light/status" && M === "GET") return lightStatus(env);
   if (p === "/api/auth/register" && M === "POST") {
     if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");
     const b = await body(req), username = String(b.username || "").trim(), c = creds(b, "key", "password");
@@ -1046,7 +1157,7 @@ async function route(req, env, ctx) {
   if (p === "/api/ai/quota" && M === "GET") return quota(env, me);
   if (p === "/api/ai/chat" && M === "POST") {
     if (await limited(env, "aimin:" + me.id, 8, 60e3)) fail(429, "One moment - that's a lot of questions in a minute.", { code: "slow" });
-    const [st, out] = await aiChat(env, me, await body(req), ip);
+    const [st, out] = await aiChat(env, me, await body(req), ip, { ctx, url: undefined });
     if (st !== 200) throw new HttpError(st, out.error, out);
     return out;
   }

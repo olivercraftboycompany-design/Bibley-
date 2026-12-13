@@ -514,11 +514,11 @@
   // Offline, every cloud pick answers with the on-device Bibley Agent instead. Same key; tier and bc are new fields.
   function getConfig() { var c = {}; try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
     var out = { mode: c.mode === "local" && c.localPicked ? "local" : "cloud", cloud: ["gemini", "qwen"].indexOf(c.cloud) >= 0 ? c.cloud : "groq", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: validId(c.modelId) ? c.modelId : DEFAULT_ID,
-      tier: c.tier === "bcloud" || c.tier === "api" ? c.tier : "auto", bc: c.bc === "bc3" ? "bc3" : "bc4" };
+      tier: c.tier === "bcloud" || c.tier === "api" ? c.tier : "auto", bc: c.bc === "bc3" || c.bc === "bcl" ? c.bc : "bc4" };   // 10.10.7: "bcl" = Bibley Xeon
     if (c.mode !== out.mode || c.modelId !== out.modelId || c.cloud !== out.cloud) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, c, out))); } catch (e) {} }
     return out; }
   function setConfig(p) { p = Object.assign({}, p || {}); if (p.mode !== "cloud" && p.mode !== "local") delete p.mode; if (["groq", "gemini", "qwen"].indexOf(p.cloud) < 0) delete p.cloud; if (!validId(p.modelId)) delete p.modelId;
-    if (["bcloud", "api", "auto"].indexOf(p.tier) < 0) delete p.tier; if (p.bc !== "bc3" && p.bc !== "bc4") delete p.bc;
+    if (["bcloud", "api", "auto"].indexOf(p.tier) < 0) delete p.tier; if (p.bc !== "bc3" && p.bc !== "bc4" && p.bc !== "bcl") delete p.bc;
     var raw = {}; try { raw = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} var c = Object.assign({}, raw, getConfig(), p);
     if (p.mode) c.localPicked = p.mode === "local"; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} c = getConfig(); emit(); return c; }
   // 10.2: Bibley names only. The models underneath (GPT-OSS 120B on Groq, Gemini 3 Flash, Qwen 3.8 27B on Groq) are credited in Settings > About.
@@ -530,7 +530,7 @@
   // which cloud answers the Study Assistant right now: "bcloud" or "api"
   function cloudTier(cfg) { cfg = cfg || getConfig(); var ok = !!(window.BibleyCloudAI && window.BibleyCloudAI.available());
     if (cfg.tier === "api") return "api"; if (cfg.tier === "bcloud") return ok ? "bcloud" : "api"; return ok ? "bcloud" : "api"; }
-  function bcName(id) { return id === "bc3" ? "Bibley Cloud 3.0" : "Bibley Cloud 4.0"; }
+  function bcName(id) { return id === "bc3" ? "Bibley Cloud 3.0" : id === "bcl" ? "Bibley Xeon" : "Bibley Cloud 4.0"; }
   function isOffline() { return navigator.onLine === false; }
   var capsP = null;
   function detectCapabilities() {
@@ -831,7 +831,7 @@
     var V = window.BibleyV3, t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; closeMenu();
     if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about " + sizeTxt(modelInfo()) + "), the first time a question needs it."); }
     if (v === "cloud-groq" || v === "cloud-gemini" || v === "cloud-qwen") { var cn = v.slice(6); setConfig({ mode: "cloud", tier: "api", cloud: cn }); if (t) t(cloudName(cn) + " is on \u00b7 " + backupName(cn) + " backs it up"); return; }
-    if (v === "bc-bc3" || v === "bc-bc4") {   // 10.2 Bibley Cloud
+    if (v === "bc-bc3" || v === "bc-bc4" || v === "bc-bcl") {   // 10.2 Bibley Cloud
       var bs = bcStatus(), id = v.slice(3);
       if (bs === "tab") { if (window.BibleyMove && window.BibleyMove.open) window.BibleyMove.open(); else if (window.BibleySettings) window.BibleySettings.open("account"); if (t) t("Move your account to Bibley's new server to use " + bcName(id), 4000); return; }
       if (bs === "signedout") { if (window.BibleySettings) window.BibleySettings.open("account"); if (t) t("Sign in or make a free account to use " + bcName(id), 4000); return; }
@@ -870,7 +870,7 @@
       MODELS.map(function (x) { return opt(x.id, x.name, x.about, !cloud && x.id === cfg.modelId, x.tag === "Recommended" ? "Recommended" : ""); }).join("") +
       opt(lite ? "full" : "lite", lite ? "Use full model" : "Use Lite mode", lite ? "Adds conversation and open questions \u00b7 " + cur.name + " downloads once (~" + sizeTxt(cur) + ")" : "Look-ups only: verses, words, Hebrew & Greek \u00b7 lightest on your phone", false) +
       '<div class="lai-sec" role="presentation">Bibley Cloud<small>Bibley\u2019s own server \u00b7 100 replies a day' + (bs === "ok" || bs === "paused" ? ' <span class="lai-q" data-q></span>' : "") + "</small></div>" +
-      bcOpt("bc4", "Fuller answers with verses") + bcOpt("bc3", "Quick, lighter answers") +
+      bcOpt("bc4", "Fuller answers with verses") + bcOpt("bc3", "Quick, lighter answers") + bcOpt("bcl", "Bibley\u2019s own small AI \u00b7 fast") +
       (bs === "tab" ? '<button type="button" class="lai-opt lai-hint" data-v="move"><span class="lai-t">Move my account\u2026<small>Takes about a minute \u00b7 then Bibley Cloud is yours</small></span></button>' : "") +
       '<div class="lai-sec" role="presentation">Bibley API<small>Online \u00b7 every AI feature \u00b7 each backs the other up</small></div>' +
       ["groq", "gemini", "qwen"].map(function (k) { return opt("cloud-" + k, API_NAMES[k], API_ABOUT[k], cloud && tier === "api" && cfg.cloud === k, ""); }).join("") +

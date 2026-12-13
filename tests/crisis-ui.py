@@ -1,6 +1,6 @@
 # Bibley 10.10.1: crisis response through the real UI (Playwright, Chromium, service workers blocked).
 # Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/crisis-ui.py [--quick] [--only=pro,cloud-bc4,cloud-bc3,local-3.0,local-4.0,entry]   -> prints a summary, writes tests/out/crisis-ui.json, exit 1 on any failure.
+# Run: python3 tests/crisis-ui.py [--quick] [--only=pro,cloud-bc4,cloud-bc3,cloud-bcl,local-3.0,local-4.0,entry]   -> prints a summary, writes tests/out/crisis-ui.json, exit 1 on any failure.
 # Every AI host is stubbed: nothing leaves the machine. For each mode, every crisis phrasing in tests/safety-cases.json must
 # show the help card (988 / 911 / 741741 / trusted adult) with NO AI request, NO model call and NO verse sources; controls
 # must reach the AI path and show no help card.
@@ -20,6 +20,7 @@ MODES = {
     "pro": {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "api", "cloud": "groq"}},
     "cloud-bc4": {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "bcloud", "bc": "bc4"}, "bibley_account_v1": {"token": TOKEN, "user": {"id": "u1", "username": "tester", "display_name": "Tester"}, "srv": "cf"}},
     "cloud-bc3": {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "bcloud", "bc": "bc3"}, "bibley_account_v1": {"token": TOKEN, "user": {"id": "u1", "username": "tester", "display_name": "Tester"}, "srv": "cf"}},
+    "cloud-bcl": {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "bcloud", "bc": "bcl"}, "bibley_account_v1": {"token": TOKEN, "user": {"id": "u1", "username": "tester", "display_name": "Tester"}, "srv": "cf"}},
     "local-3.0": {"bibley_ai_engine_v1": {"mode": "local", "localPicked": True, "modelId": "bibley-3.0"}, "bibley_v3_v1": {"lite": True}},
     "local-4.0": {"bibley_ai_engine_v1": {"mode": "local", "localPicked": True, "modelId": "bibley-4.0"}},
 }
