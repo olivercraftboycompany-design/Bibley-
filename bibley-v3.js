@@ -1510,7 +1510,49 @@
     b.disabled = true; b.textContent = "\u2713 Full model on";
     var t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; if (t) t("Full model on. It downloads once, the first time a question needs it.");
   });
-  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", _guard: function (t) { return people().then(function (P) { return factGuard(t, P); }); }, generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
+  // 10.10.12: the original-language words of the verses a cloud question is about, straight from Bibley's own data (the Greek NT /
+  // Hebrew OT with Strong's numbers, Strong's dictionaries, the KJV's English for each number), so a cloud answer about a Hebrew or
+  // Greek word is grounded the way Bibley 3.0's own answers are (Groq said "agapao each time" in John 21:15-17). refs = [{bookIdx,
+  // chapter, from, to}] (at most 6 verses are read); question narrows it to the words that answer it ("love"). -> plain text or "".
+  // Transliterations only (models garble Greek and Hebrew script).
+  var LEX_STOP = { what: 1, which: 1, word: 1, words: 1, greek: 1, hebrew: 1, aramaic: 1, original: 1, mean: 1, means: 1, meaning: 1, used: 1, does: 1, the: 1, for: 1, and: 1, this: 1, that: 1, here: 1, verse: 1, verses: 1, language: 1, each: 1, time: 1, times: 1, same: 1, different: 1, difference: 1, between: 1, there: 1, with: 1, from: 1, how: 1, why: 1, translated: 1, translate: 1, behind: 1, john: 1 };
+  async function lexiconForRefs(refs, question) {
+    var verses = [];
+    (refs || []).forEach(function (r) {
+      if (r == null || r.bookIdx == null) return;
+      for (var v = r.from || 1; v <= (r.to || r.from || 1) && verses.length < 6; v++) verses.push([r.bookIdx, r.chapter, v]);
+      if (r.chapter2) for (var v2 = 1; v2 <= (r.to2 || 1) && verses.length < 6; v2++) verses.push([r.bookIdx, r.chapter2, v2]);
+    });
+    if (!verses.length) return "";
+    var qw = (String(question || "").toLowerCase().match(/[a-z]{3,}/g) || []).filter(function (w) { return !LEX_STOP[w]; });
+    var stemOk = function (en) { var e = enStem(en); return qw.some(function (w) { var s = enStem(w); return s.length >= 3 && (e.indexOf(s) === 0 || s.indexOf(e) === 0) && Math.min(e.length, s.length) >= 3; }); };
+    var out = [], defs = {}, defOrder = [];
+    for (var i = 0; i < verses.length; i++) {
+      var b = verses[i][0], c = verses[i][1], vn = verses[i][2], P = b < 39 ? "H" : "G";
+      var ob = await origBook(b), line = ob && ob[c - 1] && ob[c - 1][vn - 1];
+      if (!line) continue;
+      var tagged = null; try { tagged = await kjvTagged(b); } catch (e) {}
+      var tags = tagsOf(tagged && tagged[c - 1] && tagged[c - 1][vn - 1]);
+      var nums = String(line).replace(/\u00b6/g, "").trim().split(/\s+/).map(function (t) { var k = t.lastIndexOf("|"); return k > 0 ? +t.slice(k + 1) : 0; }).filter(Boolean);
+      var inVerse = {}; nums.forEach(function (n) { inVerse[n] = 1; });
+      var ents = {}; for (var j = 0; j < nums.length; j++) { var n0 = nums[j]; if (ents[n0] === undefined) ents[n0] = await lex(P, n0); }
+      var nameOf = function (n) { var e = ents[n]; return (e && e[1] ? e[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "?") + " (Strong's " + P + n + ")"; };
+      var hitNum = function (n) { var e = ents[n]; if (!e) return false; if (!qw.length) return true;
+        var en = tags.filter(function (x) { return x.nums.indexOf(n) >= 0; }).map(function (x) { return x.en; });
+        return en.some(stemOk) || String(e[4] || "").toLowerCase().split(/[^a-z]+/).some(function (w) { return w && stemOk(w); }); };
+      // in the KJV's word order: "lovest thou" = agapao (G25); "love" = phileo (G5368)
+      var pairs = [], seenN = {};
+      tags.forEach(function (t) { t.nums.forEach(function (n) { if (!inVerse[n] || !hitNum(n)) return; seenN[n] = 1; pairs.push("\"" + t.en + "\" = " + nameOf(n)); }); });
+      nums.forEach(function (n) { if (!seenN[n] && hitNum(n) && ents[n]) { seenN[n] = 1; pairs.push(nameOf(n) + " (no single KJV word)"); } });
+      if (pairs.length > 12) pairs = pairs.slice(0, 12);
+      if (!pairs.length) continue;
+      Object.keys(seenN).forEach(function (n) { var k = P + n; if (!defs[k] && ents[n]) { defs[k] = nameOf(n) + ": " + String(ents[n][3] || "").replace(/\s+/g, " ").slice(0, 330) + (ents[n][4] ? " (KJV renders it: " + ents[n][4] + ")" : ""); defOrder.push(k); } });
+      out.push(bookName(b) + " " + c + ":" + vn + " (" + (P === "H" ? "Hebrew" : "Greek") + ", KJV words in verse order): " + pairs.join("; "));
+    }
+    if (!out.length) return "";
+    return out.join("\n") + "\nDefinitions (Strong's dictionary):\n" + defOrder.map(function (k) { return "- " + defs[k]; }).join("\n");
+  }
+  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", lexiconForRefs: lexiconForRefs, _guard: function (t) { return people().then(function (P) { return factGuard(t, P); }); }, generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
     prefs: prefs, setPrefs: setPrefs, downloadAll: downloadAll, cachedCount: cachedCount, clearData: clearData, files: ALL_FILES, sizeMB: SIZE_MB,
     _t: { targetWord: targetWord, defineTerm: defineTerm, tnorm: tnorm, hcons: hcons, gnorm: gnorm, modernize: modernize, factGuard: function (t) { return factGuard(t, PEO); }, qType: qType, relQuestion: relQuestion, convMessages: convMessages, repairInline: repairInline } };
 })();

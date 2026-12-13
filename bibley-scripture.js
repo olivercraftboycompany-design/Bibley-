@@ -55,7 +55,10 @@
       if (c2 != null) {   // "John 7:53-8:11": v2 is the second chapter
         var ch2 = v2, vEnd = c2;
         if (ch2 !== c + 1 || ch2 > chapters(b) || !exists(b, c, v1) || !exists(b, ch2, 1, vEnd)) { bad.push({ label: label, why: "verse", bookIdx: b }); continue; }
-        refs.push(seg(b, c, v1, verses(b, c))); refs.push(seg(b, ch2, 1, vEnd)); continue;
+        // 10.10.12: one reference for the whole passage (it was cut to "John 7:53" on the chip); chapter2/to2 carry the second part
+        var sp = seg(b, c, v1, verses(b, c)); sp.chapter2 = ch2; sp.to2 = vEnd;
+        sp.ref = sp.label = NAMES[b] + " " + c + ":" + v1 + "-" + ch2 + ":" + vEnd;
+        refs.push(sp); continue;
       }
       var to = v2 != null ? v2 : v1;
       if (!exists(b, c, v1, to)) { bad.push({ label: label, why: "verse", bookIdx: b }); continue; }

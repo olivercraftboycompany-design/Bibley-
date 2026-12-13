@@ -109,6 +109,17 @@
     place();
     setTimeout(place, 1500);
     window.addEventListener('resize', place);
+    // 10.10.12: never over the Study Assistant (its question box and Send sit at the bottom on phones) or a field being typed in
+    var ai = document.getElementById('aiPanel');
+    if (ai && window.MutationObserver) new MutationObserver(busy).observe(ai, { attributes: true, attributeFilter: ['class', 'style'] });
+    document.addEventListener('focusin', busy); document.addEventListener('focusout', function () { setTimeout(busy, 50); });
+    busy();
+  }
+  function busy() {
+    var w = document.getElementById('apk-pill'); if (!w) return;
+    var ai = document.getElementById('aiPanel'), a = document.activeElement;
+    var typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
+    w.style.display = (ai && ai.classList.contains('open')) || typing ? 'none' : 'flex';
   }
   /* Sit above anything already pinned to the bottom of the screen (tab bars, players, round + buttons). */
   function place() {

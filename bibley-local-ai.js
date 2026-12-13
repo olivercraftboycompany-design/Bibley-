@@ -974,7 +974,16 @@
     try { var r = await orig[name].apply(orig, args); api.last = orig.last || { provider: "Cloud AI", at: new Date().toISOString() }; return r; }
     catch (e) { if (e && (e.name === "AbortError" || e.message === "aborted")) throw e; try { console.warn("[Bibley AI] Cloud AI failed, using " + cnm(), e); } catch (x) {} return local(); }
   }
-  async function generate(system, user, maxTokens, opts) { if (cloudOn()) return viaCloud("generate", arguments, function () { return generateLocal(system, user, maxTokens, opts); }); return generateLocal(system, user, maxTokens, opts); }
+  // 10.10.12: opts.noLocal (Study Assistant chat): when every cloud fails, throw (e.cloudDown) so index.html answers with Bibley 3.0's
+  // look-up router (runLocal), not the small language model with the cloud's JSON prompt (it cited Genesis 12:10 for Naomi)
+  async function generate(system, user, maxTokens, opts) {
+    if (cloudOn()) return viaCloud("generate", arguments, function () {
+      if (opts && opts.noLocal) { var e = e3("cloud-unreachable", "cloud-down"); e.cloudDown = true; throw e; }
+      return generateLocal(system, user, maxTokens, opts);
+    });
+    if (opts && opts.noLocal) { var e2 = e3("cloud-off", "cloud-down"); e2.cloudDown = true; throw e2; }
+    return generateLocal(system, user, maxTokens, opts);
+  }
   async function raw(system, user, opts) { if (cloudOn() && orig.raw) return viaCloud("raw", arguments, function () { return rawLocal(system, user, opts); }); return rawLocal(system, user, opts); }
   async function stream(system, user, opts) { if (cloudOn()) return viaCloud("stream", arguments, function () { return streamLocal(system, user, opts); }); return streamLocal(system, user, opts); }
   async function generateLocal(system, user, maxTokens, opts) { return tidy(await llm([{ role: "system", content: system }, { role: "user", content: user }], maxTokens || 400, null, opts)); }

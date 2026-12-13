@@ -463,9 +463,15 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.11";
+  const APP_VERSION = "10.10.12";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.12", date: "December 2026", items: [
+      ["Bibley-styled time picker", "Every time setting, like the Night mode schedule, quiet hours, the daily verse and calendar events, now opens Bibley's own time picker in your theme: scroll wheels for the hour and minutes, AM or PM, and a keyboard button to type the time instead."],
+      ["Study Assistant: more accurate answers", "Questions about a Hebrew or Greek word now use Bibley's own Strong's dictionary and original-language text for the verses you ask about, so John 21's two words for love come out right. Answers with no verses are no longer marked \u201cUnchecked\u201d, a made-up reference like \u201cHezekiah 4:2\u201d gets a plain \u201cthere's no such book\u201d, and quotes from Bibley API's smaller backup model that don't match the Bible are removed."],
+      ["Faster answers when the cloud is down", "If Bibley API can't be reached and you're signed in, Bibley Cloud on Bibley's own server answers instead; if that can't either (or you're signed out), Bibley 3.0 on your phone answers. Either way it takes at most about 20 seconds (it used to take nearly a minute), and the answer says so."],
+      ["Small Study Assistant fixes", "Type \u201cOpen Romans 8\u201d (or go to / read) in the chat to jump there, like on a call. Passages that run into the next chapter, like John 7:53\u20138:11, show in full. Related verses no longer match parts of words (\u201csons\u201d in \u201cseasons\u201d). The Android download banner stays out of the way of the chat box and Send."]
+    ] },
     { v: "10.10.11", date: "December 2026", items: [
       ["ESV and more English Bibles", "The ESV is back with no key or setup needed, joined by seven more English Bibles, including the Septuagint, the Peshitta and the Good News Translation."],
       ["New translation picker", "Tap the translation button for a clean, searchable list that matches your theme, with a check on the one you're reading."]

@@ -99,6 +99,8 @@
     } finally { clearTimeout(t); }
   }
   function choice(data) { return data && data.choices && data.choices[0]; }
+  // 10.10.12: the smaller backup models (they make up Scripture more often; index.html strips their unchecked quotes)
+  function isSmallModel(m) { return /gpt-oss-20b|gpt-oss:20b|\b(?:8|7|3|1)b\b|mini|lite|nano|fast/i.test(String(m || "")); }
 
   // Pollinations answers some problems with HTTP 200 and a plain-text notice.
   function isProviderNotice(text) {
@@ -109,24 +111,26 @@
   var PROVIDERS = [
     {
       name: "Groq", timeout: 45000, attempts: 1,
-      call: async function (msgs, maxTokens) {
+      call: async function (msgs, maxTokens, seed, ctx) {
         var r = await post(PROXY, { "Content-Type": "application/json" },
-          { messages: msgs, mode: "text", stream: false, provider: cloudPref(), max_tokens: Math.min(1200, maxTokens * 2 + 200) }, this.timeout);
+          { messages: msgs, mode: "text", stream: false, provider: cloudPref(), max_tokens: Math.min(1200, maxTokens * 2 + 200) }, (ctx && ctx.timeout) || this.timeout);
         if (r.status === 429) { var ra = Number(r.data && r.data.error && r.data.error.retry_after) || 60; pause(this.name, Math.min(Math.max(ra, 10), 300) * 1000); throw err("api-429", { noRetry: true }); }
         if (!r.ok) throw err("api-" + r.status, { noRetry: true });
         var c = choice(r.data), content = c && c.message && c.message.content;
         if (!content) throw err("empty-response");
-        return { text: content, finish: c.finish_reason, model: (r.data && r.data.model) || "groq" };
+        // 10.10.12: the proxy names the model and whether it is a smaller backup (bibley.small; older proxies: only "model", checked here)
+        var bm = (r.data && r.data.bibley) || {}, model = bm.model || (r.data && r.data.model) || "groq";
+        return { text: content, finish: c.finish_reason, model: model, fallback: bm.small != null ? !!bm.small : isSmallModel(model) };
       }
     },
     {
       name: "PollinationsKey", timeout: 30000, attempts: 1, pub: true,
-      call: async function (msgs, maxTokens, seed) {
+      call: async function (msgs, maxTokens, seed, ctx) {
         var models = ["openai-mini", "openai"], denied = 0, last;
         for (var i = 0; i < models.length; i++) {
           var r = await post("https://gen.pollinations.ai/v1/chat/completions",
             { "Content-Type": "application/json", "Authorization": "Bearer " + KEY },
-            { model: models[i], messages: msgs, seed: seed, reasoning_effort: "low", max_completion_tokens: Math.max(maxTokens * 3, 2000) }, this.timeout);
+            { model: models[i], messages: msgs, seed: seed, reasoning_effort: "low", max_completion_tokens: Math.max(maxTokens * 3, 2000) }, (ctx && ctx.timeout) || this.timeout);
           if (r.status === 401 || r.status === 402 || r.status === 403) { pause(this.name, 6 * 3600e3); throw err("key-not-allowed", { noRetry: true }); }
           if (!r.ok) { last = err("api-" + r.status); continue; }
           var c = choice(r.data), content = c && c.message && c.message.content;
@@ -140,17 +144,18 @@
     },
     {
       name: "Pollinations", timeout: 45000, attempts: 2, pub: true,
-      call: async function (msgs, maxTokens, seed) {
+      call: async function (msgs, maxTokens, seed, ctx) {
+        var fast = !!(ctx && ctx.fast);   // 10.10.12: a chat question never waits out the free tier's gaps (on-device answers instead)
         // Keyless tier: only "openai-fast"; it answers 402 to temperature/max_tokens/private.
         // It also allows only about one request every 20-30 s per visitor (measured 2026-10-14:
         // HTTP 402 "Payment required" for ~25 s after an answer). So space requests out, and on a
         // 402 wait and try again (up to ~45 s) instead of failing the summary.
         var gap = 20000 - (now() - lastKeylessAt);
-        if (gap > 0) await sleep(gap);
-        var waits = [5000, 7000, 9000, 11000, 13000], r;
+        if (gap > 0) { if (fast) throw err("api-429", { noRetry: true }); await sleep(gap); }
+        var waits = fast ? [] : [5000, 7000, 9000, 11000, 13000], r;
         for (var w = 0; ; w++) {
           r = await post("https://text.pollinations.ai/openai", { "Content-Type": "application/json" },
-            { model: "openai-fast", messages: msgs, seed: seed }, this.timeout);
+            { model: "openai-fast", messages: msgs, seed: seed }, (ctx && ctx.timeout) || this.timeout);
           if (r.status !== 402 && r.status !== 429) break;
           if (w >= waits.length) break;
           try { console.info("[Bibley AI] free tier busy (" + r.status + "), waiting " + (waits[w] / 1000) + " s"); } catch (e) {}
@@ -166,11 +171,11 @@
     },
     {
       name: "LLM7", timeout: 40000, attempts: 2, pub: true,
-      call: async function (msgs, maxTokens, seed) {
+      call: async function (msgs, maxTokens, seed, ctx) {
         var models = ["gpt-oss:20b", "default"], last;
         for (var i = 0; i < models.length; i++) {
           var r = await post("https://api.llm7.io/v1/chat/completions", { "Content-Type": "application/json" },
-            { model: models[i], messages: msgs, temperature: 0.4, seed: seed, max_tokens: Math.max(maxTokens * 3, 1500) }, this.timeout);
+            { model: models[i], messages: msgs, temperature: 0.4, seed: seed, max_tokens: Math.max(maxTokens * 3, 1500) }, (ctx && ctx.timeout) || this.timeout);
           if (r.status === 429 || r.status === 402) {
             var e = r.data && r.data.error, ra = Number(e && e.retry_after) || 0;
             if (/quota/i.test((e && (e.code + " " + e.type + " " + e.message)) || "")) { pause(this.name, Math.max(ra, 60) * 1000); throw err("api-429", { noRetry: true }); }
@@ -195,11 +200,30 @@
     while ((m = re.exec(fmt))) { var l = m[1].trim(); if (out.indexOf(l) < 0 && !/^(ACCURACY RULES|HOW YOU ANSWER|WHAT YOU REFUSE|IMPORTANT|NOTE|MODE INSTRUCTIONS|RULES)$/.test(l)) out.push(l); }
     return out;
   }
+  // 10.10.12: a JSON answer is cleaned inside its string values only. Tidying the whole text turned "scripture":[] into
+  // "scripture":, (invalid JSON), so correct answers with no verses were shown as "Unchecked AI answer".
   function stripScripts(text) {
+    var raw = String(text || ""), body = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+    if (body.charAt(0) === "{") {
+      var o = null; try { o = JSON.parse(body); } catch (e) {}
+      if (o && typeof o === "object") {
+        var walk = function (v) {
+          if (typeof v === "string") return stripText(v);
+          if (Array.isArray(v)) return v.map(walk);
+          if (v && typeof v === "object") { var n = {}; Object.keys(v).forEach(function (k) { n[k] = walk(v[k]); }); return n; }
+          return v;
+        };
+        return JSON.stringify(walk(o), null, 2);
+      }
+      return stripText(raw, true);   // broken / cut-off JSON: never touch its brackets
+    }
+    return stripText(raw);
+  }
+  function stripText(text, jsonSafe) {
     var t = String(text || "");
     // Hebrew (incl. points), Greek and Greek Extended, Syriac: models make words up in these.
     t = t.replace(/[\u0590-\u05FF\uFB1D-\uFB4F\u0370-\u03FF\u1F00-\u1FFF\u0700-\u074F]+/g, "");
-    t = t.replace(/\(\s*[,;:\/\-\u2013\u2014]?\s*\)/g, "").replace(/\[\s*\]/g, "");
+    if (!jsonSafe) t = t.replace(/\(\s*[,;:\/\-\u2013\u2014]?\s*\)/g, "").replace(/\[\s*\]/g, "");
     t = t.replace(/\(\s*,\s*/g, "(").replace(/[ \t]{2,}/g, " ").replace(/ +([,.;:!?])/g, "$1");
     t = t.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "");
     return t.trim();
@@ -252,21 +276,26 @@
     var msgs = [{ role: "system", content: system + ACCURACY_RULES }, { role: "user", content: userMessage }];
     var pubM = publicMsgs(msgs, opts);   // 10.10.6: what Pollinations / LLM7 may get (null = skip them)
     var started = now(), attempts = 0, lastErr = null, best = null, networkFails = 0, tried = 0;
+    // 10.10.12: opts.budgetMs (Study Assistant chat) = the most time every cloud together may take; past it the caller answers on
+    // this device instead (all clouds down took ~55 s before). opts.fast also skips the free tier's waits and retries.
+    var deadline = opts.budgetMs ? started + opts.budgetMs : 0, fast = !!opts.fast || !!deadline;
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p];
+      if (deadline && deadline - now() < 2500) { lastErr = lastErr || err("cloud-timeout"); break; }
       if (prov.pub && !pubM) continue;
       if (pausedUntil(prov.name) > now()) { lastErr = lastErr || err("key-paused"); continue; }
       tried++;
       var provNet = false;
-      for (var a = 0; a < prov.attempts; a++) {
+      for (var a = 0; a < (fast ? 1 : prov.attempts); a++) {
         attempts++;
         var seed = Math.floor(Math.random() * 1e9);
+        var ctx = { fast: fast, timeout: deadline ? Math.max(2000, Math.min(prov.timeout, prov.name === "Groq" ? 14000 : 8000, deadline - now())) : 0 };
         try {
-          var r = await prov.call(prov.pub ? pubM : msgs, maxTokens, seed);
+          var r = await prov.call(prov.pub ? pubM : msgs, maxTokens, seed, ctx);
           var clean = stripScripts(r.text);
           var problems = check(clean, labels, r.finish);
           if (!problems.length) {
-            var info = { provider: prov.name, model: r.model, at: new Date().toISOString(), ms: now() - started, attempts: attempts };
+            var info = { provider: prov.name, model: r.model, fallback: !!r.fallback || (prov.pub && isSmallModel(r.model)), at: new Date().toISOString(), ms: now() - started, attempts: attempts };
             api.last = info; writeJSON(localStorage, LS_LAST, info);
             try { console.info("[Bibley AI] answered by " + prov.name + " (" + r.model + ") in " + info.ms + " ms, attempt " + attempts); } catch (e) {}
             return clean;
@@ -280,9 +309,9 @@
           if (e instanceof TypeError) provNet = true;
           if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
           if (e && e.noRetry) break;
-          if (e && e.retryAfter) { if (e.retryAfter > 20) break; await sleep(e.retryAfter * 1000 + 300); continue; }
+          if (e && e.retryAfter) { if (e.retryAfter > 20 || fast) break; await sleep(e.retryAfter * 1000 + 300); continue; }
         }
-        if (a < prov.attempts - 1) await sleep(600 * Math.pow(2, a) + Math.random() * 300);
+        if (a < prov.attempts - 1 && !fast) await sleep(600 * Math.pow(2, a) + Math.random() * 300);
       }
       if (provNet) networkFails++;
     }
@@ -430,6 +459,6 @@
     if (tried && netFails === tried) throw err("offline");
     throw lastErr || err("malformed-response");
   }
-  var api = { generate: generate, stream: stream, raw: raw, tidy: tidy, check: check, stripScripts: stripScripts, labelsOf: labelsOf, providers: PROVIDERS.map(function (p) { return p.name; }), publicMsgs: publicMsgs, scrubPersonal: scrubPersonal, engine: function () { return localOn() ? "local" : "cloud"; }, last: readJSON(localStorage, LS_LAST, null), version: 4 };
+  var api = { isSmallModel: isSmallModel, generate: generate, stream: stream, raw: raw, tidy: tidy, check: check, stripScripts: stripScripts, labelsOf: labelsOf, providers: PROVIDERS.map(function (p) { return p.name; }), publicMsgs: publicMsgs, scrubPersonal: scrubPersonal, engine: function () { return localOn() ? "local" : "cloud"; }, last: readJSON(localStorage, LS_LAST, null), version: 4 };
   window.BibleyAI = api;
 })();
