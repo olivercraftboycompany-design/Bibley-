@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.12";
+  const APP_VERSION = "10.10.13";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.13", date: "December 2026", items: [
+      ["Tidier book search", "Type in the Books search and everything it could mean shows in one list: Go to the verse or chapter first, then matching books, then search the verse text or find verses with AI. The Old / New tabs and bookmarks step aside while you type, and Enter opens the top row."]
+    ] },
     { v: "10.10.12", date: "December 2026", items: [
       ["Bibley-styled time picker", "Every time setting, like the Night mode schedule, quiet hours, the daily verse and calendar events, now opens Bibley's own time picker in your theme: scroll wheels for the hour and minutes, AM or PM, and a keyboard button to type the time instead."],
       ["Study Assistant: more accurate answers", "Questions about a Hebrew or Greek word now use Bibley's own Strong's dictionary and original-language text for the verses you ask about, so John 21's two words for love come out right. Answers with no verses are no longer marked \u201cUnchecked\u201d, a made-up reference like \u201cHezekiah 4:2\u201d gets a plain \u201cthere's no such book\u201d, and quotes from Bibley API's smaller backup model that don't match the Bible are removed."],

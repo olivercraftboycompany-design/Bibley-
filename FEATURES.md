@@ -333,6 +333,15 @@ Service worker cache **bibley-v83**.
   - Checking: references were already tappable and checked against the BSB online; now they're checked against the **KJV on the device first** (works offline), and a reference that can't be checked is marked **?** "unverified" instead of looking like plain text. Quotes (`bibley-study.js`) are now always also checked against the KJV (the prompts ask for KJV words; offline it uses the KJV on the device) and a quote that can't be checked says "(quote not checked)".
   - Tested in headless Chromium (`/workspace/work/bibley-phase2/cited-test.py`): labelled answer → 2 parts, 4 refs ✓, John 14:6 quote ✓, tradition named (no "summary" note), uncited sentence tagged; made-up answer → Proverbs 31:45 ⚠ + quote mismatch note, "Hezekiah 3:16" ⚠, uncited claim tagged, "Bibley's summary" note; unlabelled on-device style answer → one Interpretation block, quote ✓; BSB unreachable and no KJV on device → both refs "?" unverified. Not tested: real model output with the new prompts (no Workers AI / Groq / on-device model here).
 
+## 10.10.13 — Books search: one results card (2026-12-12)
+
+Oliver (screenshot of the Books sheet while typing "John 3"): the bookmark chips, a separate "Go to John 3" row, the Old / New / Lost / Fathers tabs, an AI button, "No book matches" and a "Search verse text instead" button were all stacked apart — "combine them", and the Old / New tabs should disappear while searching. `bibley-nav.js/.css`, sw cache bibley-v104 → bibley-v105.
+
+- ✅ **One results card** under the search box while it has text: **Go to John 3** (when the text is a reference, via `BibleyRefBox.parse`) first, then matching books (for a reference, the book it names, so its chapter grid is one tap away), then **Search verse text for "…"** and **Find verses about "…" with AI** (and **Find prophecies about "…"** when it applies) as rows of the same card. The AI row keeps the 7.5 rule (no book matches or 3+ words) and is not offered for a reference. "No book matches" is gone; a short "Nothing matches" line shows only when no row applies (a single letter with no book).
+- ✅ **Tabs and bookmarks step aside** — the Old / New / Lost / Fathers bar and the bookmark chips hide while the box has text and come back when it is cleared. The refbox's own Go row above the tabs is hidden in the drawer (the card has it); the top-bar Search screen keeps its Go row.
+- ✅ **Enter = the top row** (marked with a gold edge): Go to for a reference, else the first book, else Search verse text. Theme variables only (`--ui-surface`, `--ui-hair`, `--gold`); no blur / glass.
+- Tested in headless Chromium at 412 × 915, dark theme: empty, "John 3", "Romans 8:28", "Gen", "love one another", nonsense text; Enter on "John 3" and "Romans 8:28".
+
 ## 10.10.12 — Bibley-styled time picker (2026-12-12)
 
 Oliver: tapping a time field (Settings > Modes > Night mode schedule "Until") opened the phone's grey Android clock dialog with navy CLEAR / CANCEL / SET. `bibley-timepicker.js/.css`, sw cache bibley-v103 → bibley-v104.

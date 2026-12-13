@@ -14,6 +14,8 @@
    there with their handlers). No storage keys are added or changed here.
    8.5 (2026-12-02): Reading progress (bibley-progress.js): a row at the top of the Old / New lists, read and part-read chapters
    marked in the chapter grid with a "Mark read" link, More > Reading progress and More > Mark what I've read. All follow its Settings switch.
+   10.10.13 (2026-12-12): Books search shows one results card (Go to / books / search verse text / AI / prophecies); the tabs and the
+   bookmark chips hide while the box has text; Enter takes the top row.
    8.9 (2026-12-02): More > Memory verses (bibley-memverse.js; "(N due)" when verses are due), shown while its Settings switch is on. */
 (() => {
   "use strict";
@@ -189,31 +191,56 @@
     syncCf();
     const list = nav.querySelector(".bn-list"); const q = (bs && bs.value || "").trim().toLowerCase();
     nav.querySelectorAll(".bn-tabs button").forEach(b => { const on = !q && b.dataset.t === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-    nav.classList.toggle("searching", !!q);
+    nav.classList.toggle("searching", !!q); drawer.classList.toggle("bn-q", !!q);
     if (!q && tab === "cf") { window.BibleyFathers.drawer(list); return; }
     const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
     const PGr = !q && window.BibleyProgress ? window.BibleyProgress.drawerRow() : "";   // 8.5 Reading progress row
     let html = "", last = "";
+    // 10.10.13: while the search box has text the tabs and bookmarks hide (CSS: .bn-books.searching, #drawer.bn-q) and everything
+    // the text could mean is one results card: Go to (a reference) first, then matching books, then search verse text / AI / prophecies.
+    // The first row is what Enter does. The refbox's own "Go to" row above the tabs is hidden in the drawer (bibley-nav.css).
+    if (q) { drawResults(list, q); return; }
     BOOKS.forEach((b, i) => {
-      if (q) { if (!(b[1].toLowerCase().includes(q) || b[0].toLowerCase().includes(q))) return; }
-      else if ((tab === "ot") !== (i < 39)) return;
+      if ((tab === "ot") !== (i < 39)) return;
       if (b[3] !== last) { last = b[3]; html += '<div class="bn-sec">' + esc(GROUP_NAMES[b[3]] || b[3]) + "</div>"; }
-      html += '<button type="button" class="bn-book' + (i === cur ? " on" : "") + '" data-b="' + i + '"><span>' + esc(bname(b)) + (bmSet.has(i) ? '<i class="bn-dot" title="Bookmarked"></i>' : "") + "</span><small>" + b[2] + "</small></button>";
+      html += bookRow(b, i, cur, bmSet);
     });
-    // 7.5: "Find verses about ... with AI" (bibley-versefind.js) when the text isn't a book name or is 3+ words
-    const VF = window.BibleyVerseFind, qt = (bs && bs.value || "").replace(/\s+/g, " ").trim();
-    const ai = VF && qt.length >= 3 && (!html || qt.split(" ").length >= 3) ? '<button type="button" class="bvf-entry" data-a="aifind">' + (VF.icon || "") + "<span>Find verses about \u201c" + esc(qt) + "\u201d with AI</span></button>" : "";
-    // 9.5: "Find prophecies about ..." (bibley-prophecy.js) when the text mentions prophecy, the Messiah or the end times
-    const PF = window.BibleyProphecy, pfOn = PF && qt.length >= 3 && (PF.wants(qt) || /\b(messiah|fulfil)/i.test(qt));
-    const pfRow = pfOn ? '<button type="button" class="bpf-entry" data-a="pfind">' + (PF.icon || "") + "<span>Find prophecies about \u201c" + esc(qt) + "\u201d</span></button>" : "";
-    if (!html) html = ai + pfRow + '<div class="bn-empty">No book matches \u201c' + esc(bs.value) + '\u201d.<button type="button" class="fx-btn small" data-a="vs">' + IC.search + "Search verse text instead</button></div>";
-    else html = PGr + html + ai + pfRow;
-    list.innerHTML = html;
+    list.innerHTML = PGr + html;
     const pgb = list.querySelector('[data-a="bpg"]'); if (pgb) pgb.onclick = () => { try { C.closeDrawer(); } catch {} setTimeout(() => window.BibleyProgress.open(), 120); };
+    list.querySelectorAll("[data-b]").forEach(b => b.onclick = () => showChapters(+b.dataset.b));
+  }
+  const bookRow = (b, i, cur, bmSet, cls) => '<button type="button" class="bn-book' + (cls || "") + (i === cur ? " on" : "") + '" data-b="' + i + '"><span>' + esc(bname(b)) + (bmSet.has(i) ? '<i class="bn-dot" title="Bookmarked"></i>' : "") + "</span><small>" + b[2] + "</small></button>";
+  const rrow = (a, icon, text, sub) => '<button type="button" class="bn-rr" data-a="' + a + '">' + icon + '<span class="bn-rt">' + text + (sub ? "<small>" + sub + "</small>" : "") + "</span>" + IC.chev + "</button>";
+  const IC_GO = sv('<path d="M5 12h13M13 6l6 6-6 6"/>');
+  function drawResults(list, q) {
+    const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
+    const qt = (bs.value || "").replace(/\s+/g, " ").trim(), words = qt.split(" ").length;
+    const RB = window.BibleyRefBox; let ref = null; try { ref = RB && RB.parse(qt); } catch {}
+    // matching books: name contains the text; for a reference ("John 3") the book it names
+    let hits = []; BOOKS.forEach((b, i) => { if (b[1].toLowerCase().includes(q) || b[0].toLowerCase().includes(q)) hits.push(i); });
+    if (!hits.length && ref) hits = [ref.b];
+    const VF = window.BibleyVerseFind, PF = window.BibleyProphecy;
+    // AI only when the text reads like a topic, not a reference or a book name (7.5 rule: no book match, or 3+ words)
+    const aiOn = VF && qt.length >= 3 && !ref && (!hits.length || words >= 3);
+    const pfOn = PF && qt.length >= 3 && !ref && (PF.wants(qt) || /\b(messiah|fulfil)/i.test(qt));
+    const vsOn = qt.length >= 2;
+    const groups = [];
+    if (ref) groups.push(rrow("go", IC_GO, "Go to <b>" + esc(RB.label(ref)) + "</b>"));
+    if (hits.length) groups.push((ref ? "" : '<div class="bn-rh">Books</div>') + hits.map(i => bookRow(BOOKS[i], i, cur, bmSet, " bn-rbook")).join(""));
+    let more = "";
+    if (vsOn) more += rrow("vs", IC.search, "Search verse text for \u201c" + esc(qt) + "\u201d");
+    if (aiOn) more += rrow("aifind", VF.icon || "", "Find verses about \u201c" + esc(qt) + "\u201d with AI");
+    if (pfOn) more += rrow("pfind", PF.icon || "", "Find prophecies about \u201c" + esc(qt) + "\u201d");
+    if (more) groups.push(more);
+    if (!groups.length) { list.innerHTML = '<div class="bn-empty">Nothing matches \u201c' + esc(qt) + "\u201d. Try a book name or a verse like <i>jn 3:16</i>.</div>"; return; }
+    list.innerHTML = '<div class="bn-res" role="list">' + groups.map(g => '<div class="bn-rg">' + g + "</div>").join("") + "</div>";
+    const top = list.querySelector(".bn-res button"); if (top) top.classList.add("bn-top");
+    const gob = list.querySelector('[data-a="go"]'); if (gob) gob.onclick = () => { const r = ref; bs.value = ""; bs.dispatchEvent(new Event("input", { bubbles: true })); try { C.closeDrawer(); } catch {} RB.go(r); };
     const afb = list.querySelector('[data-a="aifind"]'); if (afb) afb.onclick = () => VF.open(qt, { from: "books" });
     const pfb = list.querySelector('[data-a="pfind"]'); if (pfb) pfb.onclick = () => PF.open(qt);
     list.querySelectorAll("[data-b]").forEach(b => b.onclick = () => showChapters(+b.dataset.b));
     const vsb = list.querySelector('[data-a="vs"]'); if (vsb) vsb.onclick = () => { const t = bs.value; openSearch(); if (ss) { ss.value = t; ss.dispatchEvent(new Event("input", { bubbles: true })); } };
+    list.scrollTop = 0;
   }
   function showChapters(b) {
     const book = BOOKS[b]; const cur = C.panes.a; const bm = new Set(marks().filter(m => m.bookIdx === b).map(m => m.chapter));
@@ -235,7 +262,7 @@
   });
   if (bs) bs.addEventListener("input", drawList);
   window.addEventListener("bibley:fathers-prefs", () => drawList());
-  if (bs) bs.addEventListener("keydown", e => { if (e.key !== "Enter") return; const a = nav.querySelector('.bn-list [data-a="aifind"]'); if (a && !nav.querySelector(".bn-list [data-b]")) { e.preventDefault(); a.click(); } });
+  if (bs) bs.addEventListener("keydown", e => { if (e.key !== "Enter" || e.isComposing) return; const t = nav.querySelector(".bn-list .bn-top"); if (t) { e.preventDefault(); t.click(); } });   // 10.10.13: Enter = the top row of the results card
   function onOpen() {
     try { FX.clearSelection(); } catch {}
     document.querySelectorAll(".verses-text span.selected").forEach(s => s.classList.remove("selected"));
