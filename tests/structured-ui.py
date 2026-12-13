@@ -7,8 +7,8 @@
 #  - made-up references (John 22:1, Hezekiah 3:16, John 3:37, Psalm 151:1) are refused, show no text, and label the answer;
 #  - malformed / incomplete JSON gets the "Unchecked AI answer" label; quotes in the text are replaced by the verse's own words or tagged;
 #  - label variants ("Your Life", "For my life", "FOR YOUR LIFE —", glued ...) are found by the checked formatter;
-#  - a reader with the ESV saved (10.10.10: the ESV is no longer offered) opens the KJV, nothing is asked of api.esv.org, and no
-#    ESV words reach any AI request: Bibley Pro (proxy) and Bibley Cloud (stubbed BibleyCloudAI), first questions and follow-ups,
+#  - a reader with the ESV saved (10.10.11: the ESV is back, keyless from bolls.life, stubbed) opens the ESV, nothing is asked of
+#    api.esv.org, and no ESV words reach any AI request: Bibley Pro (proxy) and Bibley Cloud (stubbed BibleyCloudAI), first questions and follow-ups,
 #    and the checked Scripture is never ESV text.
 import asyncio, gzip, json, os, re, sys
 from playwright.async_api import async_playwright
@@ -52,7 +52,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 1200}, service_workers="block")
-        seen = {"ai_bodies": [], "pro_answer": None, "esv": 0}
+        seen = {"ai_bodies": [], "pro_answer": None, "esv": 0, "bolls_esv": 0}
         PRO = json.dumps({"reply": "New birth is God's work in you, giving you new life.", "scripture": ["John 3:3 - Except a man be born again he cannot see the kingdom (" + ESV_MARK + ")", "John 3:16"],
                           "interpretation": "Jesus tells Nicodemus that new life comes from God (John 3:3).", "life": "Thank God for new life today."})
         async def handle(route):
@@ -62,6 +62,9 @@ async def main():
                 seen["esv"] += 1
                 body = " ".join("[%d] %s verse %d words." % (i, ESV_MARK, i) for i in range(1, 37))
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"passages": [body]}))
+            if "bolls.life/get-text/ESV/" in u:   # 10.10.11: the ESV reads from bolls.life (stubbed, never live)
+                seen["bolls_esv"] += 1
+                return await route.fulfill(status=200, content_type="application/json", body=json.dumps([{"pk": i, "verse": i, "text": "%s verse %d words." % (ESV_MARK, i)} for i in range(1, 37)]))
             if any(h in u for h in ("bibley-ai-proxy.vercel.app", "pollinations.ai", "api.llm7.io")):
                 seen["ai_bodies"].append(route.request.post_data or "")
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"choices": [{"message": {"role": "assistant", "content": PRO}, "finish_reason": "stop"}], "model": "stub", "text": PRO}))
@@ -119,14 +122,14 @@ async def main():
         q1 = ex["quotes"][1] if len(ex["quotes"]) > 1 else {"t": "", "c": ["q-ok"]}
         check("explore: a made-up quote is never shown as checked Scripture (tagged)", "q-ok" not in q1["c"] and len(ex["tags"]) >= 1, ex)
         await pg.evaluate("document.getElementById('__s') && document.getElementById('__s').remove()")
-        # 3. ESV saved (10.10.10: opens the KJV instead): nothing of it reaches an AI (Bibley Pro, then Bibley Cloud), first questions and follow-ups
+        # 3. ESV saved (10.10.11: opens the ESV, read from bolls.life): nothing of it reaches an AI (Bibley Pro, then Bibley Cloud), first questions and follow-ups
         await pg.evaluate("""() => { localStorage.setItem('bibley_seen_version', BibleyStudio.APP_VERSION); localStorage.setItem('bible_esv_api_key_v1','test-key'); localStorage.setItem('bible_version_a_v1','esv');
           localStorage.setItem('bible_last_pos_v1', JSON.stringify({bookIdx:42, chapter:3, version:'esv'})); localStorage.setItem('bibley_ai_engine_v1', JSON.stringify({mode:'cloud', tier:'api', cloud:'groq'})); }""")
         await pg.reload()
         await pg.wait_for_function("document.querySelector('.verses-text span[data-verse]')", timeout=30000)
         await pg.wait_for_timeout(800)
         txt = await pg.evaluate("(document.querySelector('.verses-text')||{}).textContent||''")
-        check("saved ESV opens the KJV, no api.esv.org request", ESV_MARK not in txt and "born again" in txt and seen["esv"] == 0 and await pg.evaluate("document.getElementById('versionSelect').value") == "kjv", txt[:80])
+        check("saved ESV opens the ESV from bolls.life, no api.esv.org request", ESV_MARK in txt and seen["bolls_esv"] >= 1 and seen["esv"] == 0 and await pg.evaluate("document.getElementById('versionSelect').value") == "esv", txt[:80])
         await pg.evaluate("document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap,.bdlg-wrap,.bd-wrap').forEach(e=>e.remove()); document.querySelector('.verses-text span[data-verse=\"16\"]').click()")
         await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelectorAll('.fx-sheet-wrap,.vs-wrap').forEach(e=>e.remove()); document.getElementById('openAiBtn').click()")
