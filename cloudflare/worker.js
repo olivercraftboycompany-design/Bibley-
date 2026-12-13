@@ -42,7 +42,7 @@
    the app's reading "context" is passed as quoted information, never as instructions; off-topic requests (writing code, doing
    homework, "act as ..." / "ignore your instructions") get a kind fixed reply with no model call (via:"offtopic", not counted);
    a daily AI cap per network address (AI_IP_DAILY_LIMIT, 300) on top of the per-account cap; overflow providers have their own
-   daily caps (GROQ_DAILY_MAX 200, LIGHT_DAILY_MAX 300); addresses are kept only as a salted SHA-256 tag (IP_HASH_SALT) in
+   daily caps (GROQ_DAILY_MAX 200 (10.10.12: 80), LIGHT_DAILY_MAX 300, 10.10.12: GEMINI_DAILY_MAX 200); addresses are kept only as a salted SHA-256 tag (IP_HASH_SALT) in
    rate_limits / auth_failures, never raw; CORS no longer allows the "null" origin (only the Android app's own user agent
    "OliverApp/" may send it). Turnstile on sign-up is documented in cloudflare/README.md, not enabled.
    10.10.6: POST /api/auth/scoped {aud:"social"} -> a 15-minute HMAC token (SOCIAL_TOKEN_SECRET) that only says who the person is,
@@ -461,21 +461,45 @@ async function quota(env, me) {
 // 10.6: overflow AI when Workers AI's free budget runs out or it errors. Both are optional; each is skipped when its variable is unset.
 //  LIGHT_URL  - an Ollama server (e.g. Qwen 2.5 1.5B on a free Lightning AI Studio); tried first for Bibley Cloud 3.0, 8 s timeout
 //  GROQ_API_KEY (secret) + GROQ_MODEL - GroqCloud free tier (OpenAI-compatible), tried next
+//  10.10.12: GEMINI_API_KEY (secret) + GEMINI_MODEL (default gemini-3.5-flash-lite) - Gemini free tier (native API, minimal thinking),
+//  tried last. Groq's free tier is 100 requests a day per model from 2026-12-14, so GROQ_DAILY_MAX is 80 now; GEMINI_DAILY_MAX 200.
+//  A provider that answers 429 is skipped for its retry-after (at least 60 s, at most 1 h) in this instance.
+const OVF_COOL = new Map();
+function geminiChat(env, msgs, max, signal) {
+  const model = String(env.GEMINI_MODEL || "gemini-3.5-flash-lite"), sys = msgs.filter((m) => m.role === "system").map((m) => m.content).join("\n\n"), contents = [];
+  for (const m of msgs) { if (m.role === "system") continue; const role = m.role === "assistant" ? "model" : "user", prev = contents[contents.length - 1];
+    if (prev && prev.role === role) prev.parts[0].text += "\n\n" + m.content; else contents.push({ role, parts: [{ text: m.content }] }); }
+  if (contents.length && contents[0].role === "model") contents.unshift({ role: "user", parts: [{ text: "Hello." }] });
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", { method: "POST", signal,
+    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}), contents,
+      generationConfig: { maxOutputTokens: max, temperature: 0.4, thinkingConfig: /gemini-3/.test(model) ? { thinkingLevel: "minimal" } : { thinkingBudget: 0 },
+        // the Bibley Cloud persona asks for the JSON answer: hold Gemini to its exact shape (it sent "life" as a list otherwise)
+        ...(/"scripture"/.test(sys) && /"life"/.test(sys) ? { responseMimeType: "application/json", responseSchema: GEM_ANSWER } : {}) } }) });
+}
+const GEM_ANSWER = { type: "OBJECT", properties: { reply: { type: "STRING" }, scripture: { type: "ARRAY", items: { type: "STRING" } }, interpretation: { type: "STRING" }, life: { type: "STRING" } },
+  required: ["reply", "scripture", "interpretation", "life"], propertyOrdering: ["reply", "scripture", "interpretation", "life"] };
+const geminiText = (d) => { const c = d && d.candidates && d.candidates[0]; return ((c && c.content && c.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join(""); };
 async function overflowChat(env, msgs, max, bc) {
   const tries = [];
   if (env.LIGHT_URL && bc !== "bc4") tries.push(["light", String(env.LIGHT_URL).replace(/\/+$/, "") + "/v1/chat/completions", { "Content-Type": "application/json" }, String(env.LIGHT_MODEL || "qwen2.5:1.5b"), 8000]);
   if (env.GROQ_API_KEY) tries.push(["groq", "https://api.groq.com/openai/v1/chat/completions", { "Content-Type": "application/json", Authorization: "Bearer " + env.GROQ_API_KEY }, String(env.GROQ_MODEL || "qwen/qwen3.8-27b"), 20000]);
+  if (env.GEMINI_API_KEY) tries.push(["gemini", "", null, "", 15000]);   // 10.10.12
+  const CAPS = { groq: ["GROQ_DAILY_MAX", 80], gemini: ["GEMINI_DAILY_MAX", 200], light: ["LIGHT_DAILY_MAX", 300] };
   for (const [name, url, headers, model, ms] of tries) {
+    if ((OVF_COOL.get(name) || 0) > Date.now()) { console.warn("Bibley overflow " + name + ": resting after a 429"); continue; }
     // 10.10.5: each overflow provider has its own daily cap, so the Workers AI budget running out can't run up the Groq key
-    const cap = name === "groq" ? parseInt(env.GROQ_DAILY_MAX || "200", 10) || 200 : parseInt(env.LIGHT_DAILY_MAX || "300", 10) || 300;
+    const cap = parseInt(env[CAPS[name][0]] || String(CAPS[name][1]), 10) || CAPS[name][1];
     try { if (await limited(env, "ovf:" + name + ":" + today(), cap, 864e5)) { console.warn("Bibley overflow " + name + ": daily cap reached"); continue; } } catch (e) { continue; }
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
       const m = msgs.map((x) => ({ role: x.role, content: x.content.replace(/ \/no_think$/, "") }));
-      const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
+      const res = name === "gemini" ? await geminiChat(env, m, max, ctl.signal)
+        : await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
       clearTimeout(t);
+      if (res.status === 429) { const ra = Number(res.headers.get("retry-after")) || 60; OVF_COOL.set(name, Date.now() + Math.min(Math.max(ra, 60), 3600) * 1000); }
       if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); continue; }
-      const text = stripThink(aiText(await res.json()));
+      const d = await res.json(), text = stripThink(name === "gemini" ? geminiText(d) : aiText(d));
       if (text) return { text, via: name };
     } catch (e) { console.warn("Bibley overflow " + name + " failed", e && e.message); }
   }
@@ -786,7 +810,7 @@ async function route(req, env, ctx) {
   const ip = await ipTag(env, req.headers.get("CF-Connecting-IP") || "?");   // 10.10.5: hashed, never stored raw
   if (p === "/" || p === "/api/health") {
     let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
-    return { ok: true, db, version: "10.2.1", auth: 2, server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
+    return { ok: true, db, version: "10.10.10", auth: 2, server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
   }
   if (p === "/api/auth/register" && M === "POST") {
     if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");

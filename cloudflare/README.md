@@ -41,7 +41,10 @@ npx wrangler deploy
 | `TAB_CHECK_UNTIL` | `2026-12-21` | after this date the Worker never contacts Tab for sign-ups |
 | `ALLOWED_ORIGINS` | *(empty)* | extra web origins allowed by CORS (github.io, the Android app and localhost are built in) |
 | `AI_IP_DAILY_LIMIT` | `300` | 10.10.5: Bibley Cloud replies per network address per day, across all accounts (stops one person spending everyone's free budget with many accounts; generous because a school shares one address). Answers 429 `ip_cap` with `fallback:"local"`. Accounts with approved unlimited are not capped. |
-| `GROQ_DAILY_MAX` | `200` | 10.10.5: overflow replies that may go to Groq per day (all users) after the Workers AI budget runs out |
+| `GROQ_DAILY_MAX` | `80` (10.10.12; was 200) | 10.10.5: overflow replies that may go to Groq per day (all users) after the Workers AI budget runs out. Groq's free tier is 100 requests a day per model per organization from 2026-12-14 (more keys in the same account don't help), so keep it under 100. Set in `wrangler.toml`. |
+| `GEMINI_API_KEY` | *(secret; unset: Gemini skipped)* | 10.10.12: Google AI Studio key for the last overflow step: `echo -n KEY \| npx wrangler secret put GEMINI_API_KEY` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | 10.10.12: the Gemini model for overflow (Flash-Lite has the largest free daily quota; Flash models allow far fewer) |
+| `GEMINI_DAILY_MAX` | `200` | 10.10.12: overflow replies that may go to Gemini per day (all users). The same free key may also serve the Vercel proxy, so leave room. |
 | `LIGHT_DAILY_MAX` | `300` | 10.10.5: overflow replies that may go to `LIGHT_URL` per day |
 | `SOCIAL_TOKEN_SECRET` | *(unset: /api/auth/scoped answers 501)* | 10.10.6: secret for the 15-minute scoped tokens the Supabase Friends / share-link function can accept instead of the session token (see docs/PRIVACY-DATA-FLOWS.md). Set the same value in Supabase. |
 | `IP_HASH_SALT` | `bibley-ip-v1` | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT` |
@@ -103,6 +106,7 @@ needs the dashboard step first.
 When Workers AI's free daily budget runs out (or a model errors), `/api/ai/chat` now tries, in order:
 
 1. `LIGHT_URL` (optional var): an Ollama server, e.g. Qwen 2.5 1.5B on a free Lightning AI Studio (`LIGHT_MODEL`, default `qwen2.5:1.5b`). Bibley Cloud 3.0 and 10.1 apps only, 8 s timeout.
-2. GroqCloud free tier: secret `GROQ_API_KEY` (`echo -n KEY | npx wrangler secret put GROQ_API_KEY`), model `GROQ_MODEL` (default `qwen/qwen3.8-27b`).
+2. GroqCloud free tier: secret `GROQ_API_KEY` (`echo -n KEY | npx wrangler secret put GROQ_API_KEY`), model `GROQ_MODEL` (default `qwen/qwen3.8-27b`), at most `GROQ_DAILY_MAX` (80) a day.
+3. 10.10.12: Gemini free tier: secret `GEMINI_API_KEY`, model `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, native API, minimal thinking, 15 s timeout), at most `GEMINI_DAILY_MAX` (200) a day.
 
-Only if both fail does the app fall back to on-device Bibley 3.0. Overflow replies still count toward `AI_DAILY_LIMIT` and show as `overflow-light` / `overflow-groq` in `ai_model_day`.
+A provider that answers 429 is skipped for its retry-after (60 s to 1 h) in that Worker instance. Only if all of them fail does the app fall back to on-device Bibley 3.0. Overflow replies still count toward `AI_DAILY_LIMIT` and show as `overflow-light` / `overflow-groq` / `overflow-gemini` in `ai_model_day`.

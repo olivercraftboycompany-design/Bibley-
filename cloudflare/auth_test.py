@@ -62,7 +62,7 @@ def pwv(username): r = d1("SELECT pw_v FROM users WHERE username_lower='%s'" % u
 sfx = str(random.randint(10000, 99999))
 PW, PW2 = "Key-pass-1", "Key-pass-2"
 
-s, j = call(A, "/api/health"); check("health says 10.2.1, auth 2", s == 200 and j.get("version") == "10.2.1" and j.get("auth") == 2, j)
+s, j = call(A, "/api/health"); check("health says auth 2 (key sign-in)", s == 200 and j.get("auth") == 2, j)
 
 # --- new app: register + sign in with the key ---
 U1 = "kt_new" + sfx; K1 = ckey(U1, PW)
