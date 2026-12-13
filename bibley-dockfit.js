@@ -1,8 +1,8 @@
 /* bibley-dockfit.js - Bibley 10.0.1 (2026-12-05): everything at the bottom of the screen fits on the phone.
    1. Bottom bar: shows only the tabs that fit at 44px or wider with their label on one line. The rest move to a
       "More" tab that opens a sheet listing them (icon + label; Plans keeps its streak badge there too).
-      Which tabs stay in the bar: the tabs you use most (counted on this device), then your order from
-      The Potter's Wheel > Home & navigation. They are always drawn in your order. Tabs you hide in Settings stay hidden;
+      Which tabs stay in the bar: the first ones in your order from The Potter's Wheel > Home & navigation
+      (10.10.17: no longer reshuffled by how often each tab is tapped). They are always drawn in your order. Tabs you hide in Settings stay hidden;
       Settings itself is never lost (it goes under More when it doesn't fit).
       The chapter arrows get a 44px tap area when that leaves room for as many tabs as before; otherwise they stay slim.
    2. Verse selection bar: the action tiles are laid out in as many columns as fit with every label whole
@@ -68,8 +68,9 @@
       const shown = all.filter(b => !b.hidden && !b.classList.contains("bs-off"));
       // the bar's width does not depend on its tabs (flex: 1, tabs min-width 0), so it can be measured as is
       const order = shown.map(b => b.dataset.a);
-      const use = load();
-      const rank = shown.slice().sort((a, b) => ((use[b.dataset.a] || 0) - (use[a.dataset.a] || 0)) || (order.indexOf(a.dataset.a) - order.indexOf(b.dataset.a)));
+      // 10.10.17: the bar keeps your order and never reshuffles. The first tabs that fit stay; the rest go under More.
+      // (Before, tabs were ranked by how often you tapped them, so the bar changed as you used the app.)
+      const rank = shown.slice();
       const tryArrows = wide => {
         setCls(pager, "dkf-wide", wide);
         const W = dock.getBoundingClientRect().width;

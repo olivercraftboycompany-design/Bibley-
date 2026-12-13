@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.16";
+  const APP_VERSION = "10.10.17";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.17", date: "December 2026", items: [
+      ["Bottom bar stays put", "The tabs at the bottom no longer swap places as you use the app. They always follow your order from The Potter\u2019s Wheel, and whatever doesn\u2019t fit goes under More."]
+    ] },
     { v: "10.10.16", date: "December 2026", items: [
       ["Thinner side lines", "The thick coloured bar on the left of notes, quotes and warning boxes is gone. Every box now has the same thin line all the way round, so nothing covers the words."]
     ] },

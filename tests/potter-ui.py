@@ -46,7 +46,7 @@ async def main():
             await pg.evaluate("(() => { try { BibleyFX.ui.closeSheet(); } catch (e) {} document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap,.bdlg-wrap,.bdlg-scrim,.bd-wrap,.btour-wrap,.bwl-wrap,.bwl').forEach(e=>e.remove()); })()")
             await pg.wait_for_timeout(300)
             t = theme
-            check(t + ": version 10.10.16", ver == "10.10.16", ver)
+            check(t + ": version 10.10.17", ver == "10.10.17", ver)
             cls = await pg.evaluate("document.documentElement.className")
             check(t + ": theme applied", ("theme-light" in cls) == (theme == "light"), cls)
 
