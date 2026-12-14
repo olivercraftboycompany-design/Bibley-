@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.18";
+  const APP_VERSION = "10.10.19";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.19", date: "December 2026", items: [
+      ["A more lifelike loader", "The loading Bible now has a leather cover, page thickness, shading at the spine, a soft shadow, light rays and three pages that curl as they turn."]
+    ] },
     { v: "10.10.18", date: "December 2026", items: [
       ["New loading animation", "While a chapter opens, the Bibley book now opens, turns a page and the cross glows, instead of grey flickering bars."]
     ] },

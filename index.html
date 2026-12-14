@@ -270,25 +270,40 @@ api.state="off";check();
   .pager { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-top:1px solid var(--border); background:var(--bg-header); }
   .pager button { background:none; border:1px solid var(--border); color:var(--gold); padding:6px 12px; border-radius:8px; font-family:'Fraunces'; font-size:13px; cursor:pointer; }
   .pager button:disabled { opacity:.35; pointer-events:none; }
-  /* 10.10.18: Bibley loader - the book opens, a page turns, the cross glows (same as the PowerPoint Morph version) */
-  .bl-loader { display:flex; flex-direction:column; align-items:center; gap:14px; padding:56px 0 24px; }
-  .bl-stage { position:relative; width:150px; height:118px; perspective:600px; }
-  .bl-glow { position:absolute; left:50%; top:-6px; width:120px; height:120px; margin-left:-60px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--gold) 38%, transparent) 0%, transparent 68%); animation:blGlow 2.4s ease-in-out infinite; }
-  .bl-cross { position:absolute; left:50%; top:0; width:8px; height:30px; margin-left:-4px; background:var(--gold); border-radius:2px; animation:blCross 2.4s ease-in-out infinite; }
-  .bl-cross::after { content:""; position:absolute; left:-8px; top:7px; width:24px; height:7px; background:var(--gold); border-radius:2px; }
-  .bl-book { position:absolute; left:0; right:0; bottom:0; height:72px; transform-style:preserve-3d; }
-  .bl-pg { position:absolute; bottom:0; width:50%; height:100%; background:#eedcb0; border-radius:6px; background-image:repeating-linear-gradient(#0000 0 12px, #b89a5e 12px 14px); background-size:70% 100%; background-repeat:no-repeat; background-position:center 8px; }
-  .bl-l { left:0; border-radius:6px 2px 2px 6px; } .bl-r { right:0; border-radius:2px 6px 6px 2px; }
-  .bl-flip { right:0; background-color:#f6e9c6; background-image:none; transform-origin:left center; border-radius:2px 6px 6px 2px; animation:blFlip 2.4s cubic-bezier(.45,.05,.35,1) infinite; backface-visibility:visible; }
-  .bl-spine { position:absolute; left:50%; bottom:0; width:2px; height:100%; margin-left:-1px; background:#b89a5e; }
-  .bl-text { color:var(--gold); font-size:14px; letter-spacing:.02em; }
+  /* 10.10.19: Bibley loader, realistic - a leather Bible opens its pages, three leaves turn with a curl and shading, the gold cross glows */
+  .bl-loader { display:flex; flex-direction:column; align-items:center; gap:16px; padding:48px 0 24px; }
+  .bl-stage { position:relative; width:200px; height:150px; perspective:900px; }
+  .bl-rays { position:absolute; left:50%; top:-28px; width:170px; height:170px; margin-left:-85px; border-radius:50%;
+    background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--gold) 26%, transparent) 0 6deg, transparent 6deg 18deg);
+    -webkit-mask:radial-gradient(circle, #000 0 18%, #0008 38%, transparent 66%); mask:radial-gradient(circle, #000 0 18%, #0008 38%, transparent 66%); animation:blSpin 18s linear infinite; opacity:.7; }
+  .bl-glow { position:absolute; left:50%; top:-12px; width:130px; height:130px; margin-left:-65px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, #ffe7a8 55%, transparent) 0%, color-mix(in srgb, var(--gold) 30%, transparent) 32%, transparent 68%); animation:blGlow 3s ease-in-out infinite; }
+  .bl-cross { position:absolute; left:50%; top:4px; width:9px; height:34px; margin-left:-4.5px; border-radius:1.5px; background:linear-gradient(90deg,#8a6420,#f3d98b 45%,#c9a867 60%,#7a5618); box-shadow:0 0 10px #ffd98a88; animation:blCross 3s ease-in-out infinite; }
+  .bl-cross::after { content:""; position:absolute; left:-9px; top:8px; width:27px; height:8px; border-radius:1.5px; background:linear-gradient(180deg,#f3d98b,#c9a867 55%,#7a5618); }
+  .bl-shadow { position:absolute; left:8%; right:8%; bottom:-10px; height:16px; border-radius:50%; background:radial-gradient(ellipse, #000a 0%, transparent 70%); filter:blur(2px); }
+  .bl-book { position:absolute; left:10px; right:10px; bottom:0; height:84px; transform:rotateX(14deg); transform-style:preserve-3d; }
+  .bl-cover { position:absolute; left:-6px; right:-6px; bottom:-6px; top:4px; border-radius:7px; background:linear-gradient(90deg,#3a1f12,#5a2f1a 20%,#4a2614 48%,#2a160c 50%,#4a2614 52%,#5a2f1a 80%,#3a1f12); box-shadow:inset 0 0 0 1px #c9a86755, inset 0 0 8px #0008; }
+  .bl-pg { position:absolute; bottom:4px; top:0; width:50%; }
+  .bl-l { left:0; border-radius:8px 2px 2px 8px / 14px 2px 2px 14px; background:linear-gradient(90deg,#e9d7ab 0%,#f5e9c9 12%,#f2e4c0 70%,#d9c391 92%,#a88d5c 100%);
+    box-shadow:-1px 1px 0 #d6c294,-2px 2px 0 #c9b383,-3px 3px 0 #bba474,-4px 4px 0 #a98f60; }
+  .bl-r { right:0; border-radius:2px 8px 8px 2px / 2px 14px 14px 2px; background:linear-gradient(270deg,#e9d7ab 0%,#f5e9c9 12%,#f2e4c0 70%,#d9c391 92%,#a88d5c 100%);
+    box-shadow:1px 1px 0 #d6c294,2px 2px 0 #c9b383,3px 3px 0 #bba474,4px 4px 0 #a98f60; }
+  .bl-l::before, .bl-r::before, .bl-leaf::before { content:""; position:absolute; left:16%; right:16%; top:14%; bottom:14%; background:repeating-linear-gradient(#0000 0 6px, #7a603655 6px 7px); }
+  .bl-leaf { position:absolute; right:0; bottom:4px; top:0; width:50%; transform-origin:left center; transform-style:preserve-3d; border-radius:2px 8px 8px 2px / 2px 14px 14px 2px;
+    background:linear-gradient(270deg,#efe2bd 0%,#f8eed3 15%,#f4e7c5 75%,#dcc797 100%); animation:blLeaf 3s cubic-bezier(.5,.08,.3,1) infinite; opacity:0; }
+  .bl-leaf::after { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#0000 0%,#0000 40%,#5a3e1a66 100%); animation:blShade 3s cubic-bezier(.5,.08,.3,1) infinite; opacity:0; }
+  .bl-leaf:nth-of-type(2), .bl-leaf:nth-of-type(2)::after { animation-delay:.28s; } .bl-leaf:nth-of-type(3), .bl-leaf:nth-of-type(3)::after { animation-delay:.56s; }
+  .bl-spine { position:absolute; left:50%; bottom:4px; top:0; width:10px; margin-left:-5px; background:linear-gradient(90deg,transparent,#5a3e1a55 45%,#3a2410aa 50%,#5a3e1a55 55%,transparent); pointer-events:none; }
+  .bl-text { color:var(--gold); font-size:14px; letter-spacing:.03em; font-family:Georgia,serif; }
   .bl-text i { font-style:normal; display:inline-block; animation:blDot 1.2s infinite; opacity:0; } .bl-text i:nth-child(2){animation-delay:.2s} .bl-text i:nth-child(3){animation-delay:.4s}
-  @keyframes blFlip { 0% { transform:rotateY(0); opacity:0; } 8%,12% { transform:rotateY(0); opacity:1; filter:brightness(1); } 50% { filter:brightness(.82); } 62%,90% { transform:rotateY(-180deg); opacity:1; filter:brightness(1); } 100% { transform:rotateY(-180deg); opacity:0; } }
-  @keyframes blGlow { 0%,100% { opacity:.55; transform:scale(.9); } 50% { opacity:1; transform:scale(1.06); } }
+  @keyframes blLeaf { 0% { transform:rotateY(0) skewY(0); opacity:0; } 6% { opacity:1; transform:rotateY(0); } 30% { transform:rotateY(-62deg) skewY(-5deg) scaleX(.97); } 50% { transform:rotateY(-110deg) skewY(-3deg); } 70% { transform:rotateY(-168deg) skewY(1deg); } 76%,90% { transform:rotateY(-180deg) skewY(0); opacity:1; } 100% { transform:rotateY(-180deg); opacity:0; } }
+  @keyframes blShade { 0%,6% { opacity:0; } 30% { opacity:1; } 50% { opacity:.6; } 76%,100% { opacity:0; } }
+  @keyframes blGlow { 0%,100% { opacity:.6; transform:scale(.92); } 50% { opacity:1; transform:scale(1.07); } }
   @keyframes blCross { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+  @keyframes blSpin { to { transform:rotate(360deg); } }
   @keyframes blDot { 0%,20% { opacity:0; } 40%,100% { opacity:1; } }
-  @media (prefers-reduced-motion: reduce) { .bl-flip, .bl-glow, .bl-cross, .bl-text i { animation:none; opacity:1; } }
-  html.bs-motion-off .bl-flip, html.bs-motion-off .bl-glow, html.bs-motion-off .bl-cross, html.bs-motion-off .bl-text i { animation:none; opacity:1; }
+  @media (prefers-reduced-motion: reduce) { .bl-leaf, .bl-leaf::after, .bl-glow, .bl-cross, .bl-rays, .bl-text i { animation:none; } .bl-leaf { opacity:0; } .bl-text i { opacity:1; } }
+  html.bs-motion-off .bl-leaf, html.bs-motion-off .bl-leaf::after, html.bs-motion-off .bl-glow, html.bs-motion-off .bl-cross, html.bs-motion-off .bl-rays, html.bs-motion-off .bl-text i { animation:none; }
+  html.bs-motion-off .bl-leaf { opacity:0; } html.bs-motion-off .bl-text i { opacity:1; }
   .skeleton { display:flex; flex-direction:column; gap:12px; } .skel-line { height:14px; background:linear-gradient(90deg,#1d2740 25%,#23304e 50%,#1d2740 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:4px; }
   @keyframes shimmer{ 0%{background-position:200% 0} 100%{background-position:-200% 0} }
   .state-msg { text-align:center; padding:40px 20px; color:var(--ink-dim); }
@@ -2327,9 +2342,9 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(v==="net") return "\u00a9 Biblical Studies Press \u00b7 used by permission \u00b7 not kept offline";
     return "public domain";
   }
-  function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML="";   /* 10.10.18: Bibley loader instead of grey shimmer lines */
+  function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML="";   /* 10.10.18/19: Bibley loader instead of grey shimmer lines */
     const w=document.createElement("div"); w.className="bl-loader"; w.setAttribute("role","status"); w.setAttribute("aria-label","Opening the chapter");
-    w.innerHTML='<div class="bl-stage" aria-hidden="true"><div class="bl-glow"></div><div class="bl-cross"></div><div class="bl-book"><div class="bl-pg bl-l"></div><div class="bl-pg bl-r"></div><div class="bl-pg bl-flip"></div><div class="bl-spine"></div></div></div><div class="bl-text">Opening the Word<i>.</i><i>.</i><i>.</i></div>';
+    w.innerHTML='<div class="bl-stage" aria-hidden="true"><div class="bl-rays"></div><div class="bl-glow"></div><div class="bl-cross"></div><div class="bl-shadow"></div><div class="bl-book"><div class="bl-cover"></div><div class="bl-pg bl-l"></div><div class="bl-pg bl-r"></div><div class="bl-leaf"></div><div class="bl-leaf"></div><div class="bl-leaf"></div><div class="bl-spine"></div></div></div><div class="bl-text">Opening the Word<i>.</i><i>.</i><i>.</i></div>';
     inner.appendChild(w); }
   function renderError(k, reason){ setTimeout(()=> emitReader("chapter", k), 0); const p=panes[k]; const b=BOOKS[p.bookIdx]; const inner=paneEl(".reader-inner", k);
     const offline = reason==="offline" || !navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(String(reason||""));
