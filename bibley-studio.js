@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.17";
+  const APP_VERSION = "10.10.18";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.18", date: "December 2026", items: [
+      ["New loading animation", "While a chapter opens, the Bibley book now opens, turns a page and the cross glows, instead of grey flickering bars."]
+    ] },
     { v: "10.10.17", date: "December 2026", items: [
       ["Bottom bar stays put", "The tabs at the bottom no longer swap places as you use the app. They always follow your order from The Potter\u2019s Wheel, and whatever doesn\u2019t fit goes under More."]
     ] },

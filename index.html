@@ -270,6 +270,25 @@ api.state="off";check();
   .pager { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-top:1px solid var(--border); background:var(--bg-header); }
   .pager button { background:none; border:1px solid var(--border); color:var(--gold); padding:6px 12px; border-radius:8px; font-family:'Fraunces'; font-size:13px; cursor:pointer; }
   .pager button:disabled { opacity:.35; pointer-events:none; }
+  /* 10.10.18: Bibley loader - the book opens, a page turns, the cross glows (same as the PowerPoint Morph version) */
+  .bl-loader { display:flex; flex-direction:column; align-items:center; gap:14px; padding:56px 0 24px; }
+  .bl-stage { position:relative; width:150px; height:118px; perspective:600px; }
+  .bl-glow { position:absolute; left:50%; top:-6px; width:120px; height:120px; margin-left:-60px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--gold) 38%, transparent) 0%, transparent 68%); animation:blGlow 2.4s ease-in-out infinite; }
+  .bl-cross { position:absolute; left:50%; top:0; width:8px; height:30px; margin-left:-4px; background:var(--gold); border-radius:2px; animation:blCross 2.4s ease-in-out infinite; }
+  .bl-cross::after { content:""; position:absolute; left:-8px; top:7px; width:24px; height:7px; background:var(--gold); border-radius:2px; }
+  .bl-book { position:absolute; left:0; right:0; bottom:0; height:72px; transform-style:preserve-3d; }
+  .bl-pg { position:absolute; bottom:0; width:50%; height:100%; background:#eedcb0; border-radius:6px; background-image:repeating-linear-gradient(#0000 0 12px, #b89a5e 12px 14px); background-size:70% 100%; background-repeat:no-repeat; background-position:center 8px; }
+  .bl-l { left:0; border-radius:6px 2px 2px 6px; } .bl-r { right:0; border-radius:2px 6px 6px 2px; }
+  .bl-flip { right:0; background-color:#f6e9c6; background-image:none; transform-origin:left center; border-radius:2px 6px 6px 2px; animation:blFlip 2.4s cubic-bezier(.45,.05,.35,1) infinite; backface-visibility:visible; }
+  .bl-spine { position:absolute; left:50%; bottom:0; width:2px; height:100%; margin-left:-1px; background:#b89a5e; }
+  .bl-text { color:var(--gold); font-size:14px; letter-spacing:.02em; }
+  .bl-text i { font-style:normal; display:inline-block; animation:blDot 1.2s infinite; opacity:0; } .bl-text i:nth-child(2){animation-delay:.2s} .bl-text i:nth-child(3){animation-delay:.4s}
+  @keyframes blFlip { 0% { transform:rotateY(0); opacity:0; } 8%,12% { transform:rotateY(0); opacity:1; filter:brightness(1); } 50% { filter:brightness(.82); } 62%,90% { transform:rotateY(-180deg); opacity:1; filter:brightness(1); } 100% { transform:rotateY(-180deg); opacity:0; } }
+  @keyframes blGlow { 0%,100% { opacity:.55; transform:scale(.9); } 50% { opacity:1; transform:scale(1.06); } }
+  @keyframes blCross { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+  @keyframes blDot { 0%,20% { opacity:0; } 40%,100% { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .bl-flip, .bl-glow, .bl-cross, .bl-text i { animation:none; opacity:1; } }
+  html.bs-motion-off .bl-flip, html.bs-motion-off .bl-glow, html.bs-motion-off .bl-cross, html.bs-motion-off .bl-text i { animation:none; opacity:1; }
   .skeleton { display:flex; flex-direction:column; gap:12px; } .skel-line { height:14px; background:linear-gradient(90deg,#1d2740 25%,#23304e 50%,#1d2740 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:4px; }
   @keyframes shimmer{ 0%{background-position:200% 0} 100%{background-position:-200% 0} }
   .state-msg { text-align:center; padding:40px 20px; color:var(--ink-dim); }
@@ -2308,7 +2327,10 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(v==="net") return "\u00a9 Biblical Studies Press \u00b7 used by permission \u00b7 not kept offline";
     return "public domain";
   }
-  function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML=""; const w=document.createElement("div"); w.className="skeleton"; for(let i=0;i<7;i++){ const l=document.createElement("div"); l.className="skel-line"; l.style.width=(70+(i%3)*10)+"%"; w.appendChild(l);} inner.appendChild(w); }
+  function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML="";   /* 10.10.18: Bibley loader instead of grey shimmer lines */
+    const w=document.createElement("div"); w.className="bl-loader"; w.setAttribute("role","status"); w.setAttribute("aria-label","Opening the chapter");
+    w.innerHTML='<div class="bl-stage" aria-hidden="true"><div class="bl-glow"></div><div class="bl-cross"></div><div class="bl-book"><div class="bl-pg bl-l"></div><div class="bl-pg bl-r"></div><div class="bl-pg bl-flip"></div><div class="bl-spine"></div></div></div><div class="bl-text">Opening the Word<i>.</i><i>.</i><i>.</i></div>';
+    inner.appendChild(w); }
   function renderError(k, reason){ setTimeout(()=> emitReader("chapter", k), 0); const p=panes[k]; const b=BOOKS[p.bookIdx]; const inner=paneEl(".reader-inner", k);
     const offline = reason==="offline" || !navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(String(reason||""));
     if(reason==="not-in-this-translation" && !bollsHasBook(p.version, p.bookIdx)){ inner.innerHTML = `<div class="state-msg"><p><b>Not in this translation.</b> ${escapeHtml(versionFullName(p.version))} doesn't include ${escapeHtml(b[1])}. Try another version.</p></div>`; return; }   // 10.10.11
