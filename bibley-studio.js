@@ -463,9 +463,12 @@
      Shows once per version: closes with the X or a tap outside, then stays hidden
      until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
      =================================================================== */
-  const APP_VERSION = "10.10.19";
+  const APP_VERSION = "10.10.20";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
+    { v: "10.10.20", date: "December 2026", items: [
+      ["A new voice for Bibley AI", "The chat and Study Assistant now talk like a real person, give the verses behind every answer, stay truthful and fair when Christians disagree, and use only the Bible plus six approved sources: Strong's Concordance, the Treasury of Scripture Knowledge, Easton's Bible Dictionary, Josephus, the Nicene Creed and Matthew Henry."]
+    ] },
     { v: "10.10.19", date: "December 2026", items: [
       ["A more lifelike loader", "The loading Bible now has a leather cover, page thickness, shading at the spine, a soft shadow, light rays and three pages that curl as they turn."]
     ] },
