@@ -270,6 +270,12 @@ api.state="off";check();
   .pager { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-top:1px solid var(--border); background:var(--bg-header); }
   .pager button { background:none; border:1px solid var(--border); color:var(--gold); padding:6px 12px; border-radius:8px; font-family:'Fraunces'; font-size:13px; cursor:pointer; }
   .pager button:disabled { opacity:.35; pointer-events:none; }
+  .reader-startup { display:flex; justify-content:center; align-items:center; gap:.65em; padding:24px 0; color:var(--ink-dim); font-size:14px; }
+  .reader-startup[hidden] { display:none; }
+  .reader-startup-ring { width:1em; height:1em; border:2px solid var(--border); border-top-color:var(--gold); border-radius:50%; animation:blSpin .9s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .reader-startup-ring { animation:none; } }
+  html.bs-motion-off .reader-startup-ring { animation:none; }
+
   /* 10.10.19: Bibley loader, realistic - a leather Bible opens its pages, three leaves turn with a curl and shading, the gold cross glows */
   .bl-loader { display:flex; flex-direction:column; align-items:center; gap:16px; padding:48px 0 24px; }
   .bl-stage { position:relative; width:200px; height:150px; perspective:900px; }
@@ -526,7 +532,25 @@ api.state="off";check();
             <div class="rp-chapters"><div class="rp-chapter-grid"></div></div>
           </div>
         </div>
-        <div class="reader-main" id="main-a"><div class="reader-inner"></div></div>
+        <div class="reader-main" id="main-a"><div class="reader-inner">
+          <div id="readerStartup">
+            <div class="reader-startup" role="status"><span class="reader-startup-ring" aria-hidden="true"></span>Opening Bibley&hellip;</div>
+            <p class="state-msg" hidden><span role="status">Bibley is taking longer than expected.</span> <button class="retry-btn" type="button">Reload</button></p>
+            <noscript><style>#readerStartup .reader-startup { display:none; }</style><p class="state-msg">Turn on JavaScript to open Bibley.</p></noscript>
+          </div>
+        </div></div>
+        <script>
+        // This only changes the message if startup stalls; the chapter can still finish normally.
+        (()=>{
+          const startup=document.getElementById("readerStartup");
+          startup.querySelector("button").addEventListener("click", ()=>location.reload());
+          setTimeout(()=>{
+            if(!startup.isConnected) return;
+            startup.querySelector(".reader-startup").hidden=true;
+            startup.querySelector(".state-msg").hidden=false;
+          }, 20000);
+        })();
+        </script>
         <div class="pager"><button class="prev-btn" data-pane="a">Prev</button><span class="pager-label font-display" style="font-size:12px;color:var(--ink-dim)"></span><button class="next-btn" data-pane="a">Next</button></div>
       </div>
       <div class="pane" data-pane="b" style="display:none">
@@ -2343,7 +2367,9 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(v==="net") return "\u00a9 Biblical Studies Press \u00b7 used by permission \u00b7 not kept offline";
     return "public domain";
   }
-  function renderLoading(k){ const inner=paneEl(".reader-inner", k); inner.innerHTML="";   /* 10.10.18/19: Bibley loader instead of grey shimmer lines */
+  function renderLoading(k){ const inner=paneEl(".reader-inner", k);
+    if(k==="a" && inner.querySelector("#readerStartup")) return; // First chapter keeps the inline status until verses or an error replace it.
+    inner.innerHTML="";   /* 10.10.18/19: Bibley loader instead of grey shimmer lines */
     const w=document.createElement("div"); w.className="bl-loader"; w.setAttribute("role","status"); w.setAttribute("aria-label","Opening the chapter");
     w.innerHTML='<div class="bl-stage" aria-hidden="true"><div class="bl-rays"></div><div class="bl-glow"></div><div class="bl-cross"></div><div class="bl-shadow"></div><div class="bl-book"><div class="bl-cover"></div><div class="bl-pg bl-l"></div><div class="bl-pg bl-r"></div><div class="bl-leaf"></div><div class="bl-leaf"></div><div class="bl-leaf"></div><div class="bl-spine"></div></div></div><div class="bl-text">Opening the Word<i>.</i><i>.</i><i>.</i></div>';
     inner.appendChild(w); }
