@@ -519,6 +519,22 @@ async function lightToken(env) {
   const row = await kvGet(env, "light_token");
   if (row && row.v) { try { const o = JSON.parse(row.v); if (o && typeof o.t === "string" && o.t && Number(o.exp) - 60e3 > now()) return o.t; } catch (e) {} }
   let res;
+  // 10.10.21: a service account can't start a private Studio ("private Studio access is required"), so the owner's own API key
+  // (LIGHT_USER_ID + LIGHT_USER_KEY, from Lightning > Global settings > Keys) is used when set: POST /v1/auth/login -> {token}
+  let lu = env.LIGHT_USER_ID && env.LIGHT_USER_KEY ? { uid: env.LIGHT_USER_ID, key: env.LIGHT_USER_KEY } : null;
+  if (!lu) { try { const r2 = await kvGet(env, "light_user"); if (r2 && r2.v) { const o = JSON.parse(r2.v); if (o && o.uid && o.key) lu = o; } } catch (e) {} }
+  if (lu) {
+    try {
+      res = await fetch("https://lightning.ai/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: String(lu.uid), apiKey: String(lu.key) }) });
+    } catch (e) { console.warn("Bibley Lightning login: request failed"); return null; }
+    if (!res.ok) { console.warn("Bibley Lightning login: HTTP " + res.status); try { await kvSet(env, "light_wake_err", "login HTTP " + res.status); } catch (e) {} return null; }
+    let d = null; try { d = await res.json(); } catch (e) {}
+    const t = d && typeof d.token === "string" ? d.token : "";
+    if (!t) return null;
+    try { await kvSet(env, "light_token", JSON.stringify({ t, exp: now() + 3000e3 })); } catch (e) {}
+    return t;
+  }
   try {
     res = await fetch("https://platform.lightning.ai/oidc/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "client_credentials", client_secret: String(env.LIGHT_API_KEY) }).toString() });
@@ -541,6 +557,7 @@ async function wakeLightning(env) {
     const res = await fetch("https://platform.lightning.ai/v1/projects/" + encodeURIComponent(env.LIGHT_PROJECT_ID) + "/cloudspaces/" + encodeURIComponent(env.LIGHT_STUDIO_ID) + "/start",
       { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ compute_config: { name: "cpu-4", spot: false } }) });
     console.warn("Bibley Lightning wake: HTTP " + res.status);
+    if (!res.ok) { let t = ""; try { t = (await res.text()).slice(0, 300); } catch (e) {} try { await kvSet(env, "light_wake_err", t); } catch (e) {} }   // 10.10.21: why Lightning refused
     if (res.status === 401) { try { await kvSet(env, "light_token", ""); } catch (e) {} }   // refused token: get a fresh one next time
     try { await kvSet(env, "light_wake", String(res.status)); } catch (e) {}
     return res.status;
@@ -912,12 +929,26 @@ async function route(req, env, ctx) {
     if (!env.LIGHT_REGISTER_SECRET) fail(403, "Lightning registration is off");
     if (await limited(env, "lightreg:" + ip, 30, 3600e3)) fail(429, "Too many tries");
     if (!(await sameSecret(req.headers.get("X-Light-Secret") || "", env.LIGHT_REGISTER_SECRET))) fail(403, "Wrong secret");
-    const u = lightCheckUrl((await body(req)).url);
+    const rb = await body(req);
+    // 10.10.21: the Studio also sends its owner's Lightning credentials (LIGHTNING_USER_ID / LIGHTNING_API_KEY, set inside every Studio),
+    // since only the owner may start a private Studio; kept in D1 kv "light_user", used by lightToken, never returned
+    const uid = typeof rb.user_id === "string" ? rb.user_id.trim() : "", key = typeof rb.api_key === "string" ? rb.api_key.trim() : "";
+    if (uid && key && uid.length < 100 && key.length < 300) { await kvSet(env, "light_user", JSON.stringify({ uid, key })); await kvSet(env, "light_token", ""); }
+    if (rb.url == null && uid && key) return { ok: true, registered: "user" };
+    const u = lightCheckUrl(rb.url);
     if (!u) fail(400, "Only https://<name>.trycloudflare.com addresses are accepted");
     await kvSet(env, "light_url", u);
     return { ok: true, registered: true };
   }
   if (p === "/api/light/status" && M === "GET") return lightStatus(env);
+  // 10.10.21: owner-only wake test (same secret as register): runs the auto-wake now and says what Lightning answered
+  if (p === "/api/light/wake" && M === "POST") {
+    if (!env.LIGHT_REGISTER_SECRET) fail(403, "Lightning registration is off");
+    if (await limited(env, "lightreg:" + ip, 30, 3600e3)) fail(429, "Too many tries");
+    if (!(await sameSecret(req.headers.get("X-Light-Secret") || "", env.LIGHT_REGISTER_SECRET))) fail(403, "Wrong secret");
+    const r = await wakeLightning(env), e = await kvGet(env, "light_wake_err");
+    return { ok: true, result: r, error: e && e.v ? e.v : "" };
+  }
   if (p === "/api/auth/register" && M === "POST") {
     if (await limited(env, "reg:" + ip, 20, 3600e3))   /* schools share one address: 20 an hour */ fail(429, "Too many new accounts from here. Try again later.");
     const b = await body(req), username = String(b.username || "").trim(), c = creds(b, "key", "password");
