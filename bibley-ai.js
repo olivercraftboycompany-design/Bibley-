@@ -39,7 +39,7 @@
    localStorage "bibley_ai_last_v1". No notifications. ASCII only in this file. */
 (function () {
   "use strict";
-  var KEY = "pk_wLLzLQrHReXH2Gqc";
+  var KEY = ""; // Removed from public code (was a Pollinations publishable key). PollinationsKey skips itself while KEY is empty.
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var LS_PAUSE = "bibley_ai_pause_v1", LS_LAST = "bibley_ai_last_v1", SS_KEYPAUSE = "bibley_ai_keypause";
   var lastKeylessAt = 0;
@@ -126,6 +126,7 @@
     {
       name: "PollinationsKey", timeout: 30000, attempts: 1, pub: true,
       call: async function (msgs, maxTokens, seed, ctx) {
+        if (!KEY) throw err("key-not-configured", { noRetry: true });
         var models = ["openai-mini", "openai"], denied = 0, last;
         for (var i = 0; i < models.length; i++) {
           var r = await post("https://gen.pollinations.ai/v1/chat/completions",
