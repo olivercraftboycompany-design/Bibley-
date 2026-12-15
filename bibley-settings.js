@@ -438,16 +438,13 @@
     ["Share my reading with friends", "share my reading friends activity privacy feed read chapters", "explore", "bxshare"],
     ["Smart verse search", "smart verse search bibley search find verses by meaning semantic search describe a verse download offline", "aiengine", "vsearch"],
     ["Privacy", "privacy data ai", "privacy", ""], ["What's new", "whats new changelog updates", "about", "wn"], ["Version", "version about build", "about", "ver"],
-    ["Welcome screen", "welcome screen hello greeting start opening splash intro turn off show every time", "welcome", "wlon"], ["Welcome greeting", "welcome greeting hello text word custom", "welcome", "wltext"],
-    ["Welcome colours", "welcome colours colors gradient sunrise ocean forest royal purple rose midnight navy gold", "welcome", "wlgrad"], ["Welcome length", "welcome how long short normal long duration", "welcome", "wldur"],
-    ["Welcome music", "welcome music sound chime mute audio", "welcome", "wlsound"], ["Quick tour", "quick tour guide tutorial intro walkthrough help new user", "welcome", "wltour"],
     ["Bibley Cloud", "bibley cloud 3.0 4.0 server ai model 100 replies per day limit online", "aiengine", "aiswitch"], ["Bibley API", "bibley api pro flash plus cloud model online", "aiengine", "aiswitch"],
     ["Offline AI", "offline ai on device bibley 3.0 4.0 no internet", "aiengine", "aiagents"]
   ];
-  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", welcome: "Welcome screen", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
+  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
   // 10.9.1: customization settings now open The Potter's Wheel at their group (same anchors as before)
   const PW_READ = ["vnum", "layout", "sections", "sectionctx", "stred"];
-  INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || r[2] === "welcome" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
+  INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
   INDEX.unshift(["The Potter\u2019s Wheel", "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours", "potter", ""]);
   INDEX.push(["Verse wallpaper", "verse wallpaper lock screen home screen phone background picture", "potter", "wallpaper"], ["Classic reading sheet", "classic quick reading sheet old settings size font theme", "potter", "classic"]);
 
@@ -1074,7 +1071,7 @@
     ["acct", "Sync across devices", "Sign in with a username and password to sync highlights, notes, bookmarks, the Study Notebook, plans, streaks, memory verses and settings across the web and the Android app. Chats stay on the device.", "account sync cloud sign in login android web devices", "account"],
     ["acct", "Signing in is safe", "Notes already on your device are merged into your account, never wiped. Your password is scrambled on your device before it is sent (10.2.1), and the server keeps only a salted hash of that. Usernames are 3-24 letters, numbers, _ or -.", "merge safe password hash username", "account"],
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
-    ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards and the welcome screen, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
+    ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
     ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 whole-Bible files (11 public domain, like the KJV, BSB and WEB, and 4 openly licensed under CC BY-SA 4.0) save whole with Save for offline; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
@@ -1256,38 +1253,6 @@
   } };
 
 
-  /* ---------- 10.2: Welcome screen (bibley-welcome.js) and the quick tour (bibley-tour.js) ---------- */
-  function pwWelcome(el) {
-    const W = window.BibleyWelcome;
-    if (!W) { el.innerHTML = '<p class="bs-note">The welcome screen is still loading.</p>'; return; }
-    const p = W.prefs();
-    el.innerHTML = '<div class="bs-wlpv" data-anchor="wlpreview">' + W.previewHtml(p) + "</div>" +
-      group("", swRow("wlOn", "Welcome screen", p.on ? "Shows each time you open Bibley" : "Off: Bibley opens straight to your reading", p.on, "wlon", IC.star)) +
-      field("Greeting", '<div class="bwl-txt"><input class="fx-input" data-wl="text" maxlength="24" value="' + esc(p.text) + '" placeholder="hello" aria-label="Greeting"><button type="button" class="fx-btn small" data-act="wltextreset">hello</button></div><p class="bs-note" style="margin:6px 2px 0">\u201chello\u201d is written by hand in gold. Any other word (up to 24 letters) is written in, in the same gold.</p>', "wltext") +
-      field("Colours", '<div class="bwl-grads">' + W.GRADS.map(g => '<button type="button" class="bwl-gb' + (g.id === p.grad ? " on" : "") + '" data-grad="' + g.id + '" aria-pressed="' + (g.id === p.grad) + '"><i style="background:radial-gradient(120% 120% at 70% 100%,' + g.g[1].slice(0, 7) + " 0%," + g.b[0] + " 40%," + g.b[2] + ' 100%)"></i><span>' + esc(g.name) + "</span></button>").join("") + "</div>", "wlgrad") +
-      field("How long", seg("wldur", p.dur, Object.keys(W.DURS).map(k => [k, W.DURS[k].name])), "wldur") +
-      group("", swRow("wlSound", "Music", "A soft tune made on your phone. It starts as soon as your browser allows: right away in the installed app on many phones, otherwise with your first tap", !W.muted(), "wlsound", IC.audio)) +
-      '<button type="button" class="fx-btn primary block" data-act="wlplay">' + IC.star + "Preview welcome</button>" +
-      (window.BibleyTour ? '<button type="button" class="fx-btn block" data-act="wltour" data-anchor="wltour">' + IC.bulb + "Take the quick tour</button>" : "") +
-      '<button type="button" class="fx-btn block bs-quiet" data-act="wlreset">' + IC.refresh + "Reset welcome screen</button>";
-    const pv = el.querySelector(".bs-wlpv");
-    const repaint = () => { pv.innerHTML = W.previewHtml(W.prefs()); const n = pv.firstChild; if (n) { n.classList.add("replay"); } };
-    const inp = el.querySelector('[data-wl="text"]'); let tT = 0;
-    inp.oninput = () => { clearTimeout(tT); tT = setTimeout(() => { W.setPrefs({ text: inp.value }); repaint(); }, 250); };
-    inp.onchange = () => { W.setPrefs({ text: inp.value }); inp.value = W.prefs().text; repaint(); };
-    el.querySelectorAll("[data-grad]").forEach(b => b.onclick = () => { W.setPrefs({ grad: b.dataset.grad }); el.querySelectorAll("[data-grad]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); repaint(); });
-    wire(el, {
-      sw: (k, on) => { if (k === "wlOn") { W.setPrefs({ on }); toast(on ? "The welcome screen shows each time you open Bibley" : "Welcome screen off"); rerender(); } if (k === "wlSound") { W.mute(!on); toast(on ? "Welcome music on" : "Welcome music off"); } },
-      seg: (k, v) => { if (k === "wldur") { W.setPrefs({ dur: v }); repaint(); } },
-      act: async a => {
-        if (a === "wltextreset") { W.setPrefs({ text: "hello" }); inp.value = "hello"; repaint(); }
-        if (a === "wlplay") { W.prime(); W.show({ force: true, preview: true }); }
-        if (a === "wltour" && window.BibleyTour) close(() => window.BibleyTour.start(), 150);
-        if (a === "wlreset") { if (!(await bConfirm("Put the welcome screen back to Navy & gold, \u201chello\u201d and Normal, and turn it on?", { title: "Reset welcome screen?", okLabel: "Reset" }))) return; W.setPrefs({ on: true, text: "hello", grad: "navy", dur: "normal" }); W.mute(false); rerender(); toast("Welcome screen reset"); }
-      }
-    });
-  }
-
   /* ---------- 10.2 Tester: App background (bibley-appbg.js) ---------- */
   function appbgSub() { const A = window.BibleyAppBg; if (!A) return ""; const v = A.get(); return v.id === "none" ? "Off \u00b7 gradients, colours or your own photo" : (A.PRESETS.find(p => p.id === v.id) || {}).name + " \u00b7 " + Math.round(v.dim * 100) + "% overlay"; }
   function pwAppBg(el) {
@@ -1321,8 +1286,8 @@
 
   /* ---------- 10.9.1: The Potter's Wheel - every way to shape Bibley in one place ----------
      Same keys as before (bibley_prefs_v1 via BibleyFX.prefs, bibley_settings_v2, bibley_study_v1 red, bibley_sections, the
-     welcome keys in bibley-welcome.js, bibley_flags_v1, bibley-appbg.js). The old pages (Appearance, Home & navigation,
-     Welcome screen, App background) open here, scrolled to their group; the Tester group shows only while the Tester menu is on. */
+     bibley_flags_v1, bibley-appbg.js). The old pages (Appearance, Home & navigation,
+     App background) open here, scrolled to their group; the Tester group shows only while the Tester menu is on. */
   function pwTester(el) {
     const fl = flagsState();
     el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> Test versions of new designs. Each can be turned back off, and none of them touch your notes or highlights.</span></div>" +
@@ -1352,20 +1317,18 @@
   function pwSumText() { const s = S(), p = prefs(); return p.size + "px \u00b7 " + (FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1] + " \u00b7 " + (s.layout === "verse" ? "Verse per line" : "Paragraphs"); }
   function pwSumHome() { const s = S(); const tabs = s.dock.filter(k => DOCK_NAMES[k] && k !== "aa" && !s.dockHidden.includes(k)).length + 1, tn = TN(), cards = s.today.filter(k => tn[k] && !(s.todayHidden || []).includes(k) && (NAT || k !== "widgets")).length;
     return tabs + " tabs" + (s.labels ? " with labels" : "") + " \u00b7 " + cards + " Today card" + (cards === 1 ? "" : "s"); }
-  function pwSumOpen() { const W = window.BibleyWelcome; if (!W) return "Welcome screen \u00b7 verse wallpaper"; const p = W.prefs(), g = (W.GRADS || []).find(x => x.id === p.grad);
-    return p.on ? "Welcome on \u00b7 " + (g ? g.name + " \u00b7 " : "") + "\u201c" + (p.text || "hello") + "\u201d" : "Welcome off \u00b7 verse wallpaper"; }
   function pwSumTester() { const f = flagsState(), n = FLAGS.filter(x => f.flags[x[0]]).length; return n + " of " + FLAGS.length + " tests on" + (window.BibleyAppBg ? " \u00b7 app background" : ""); }
   const PW = [
     ["look", "Colours & theme", "palette", pwSumLook, el => pwSecs(el, [["look", "", "", b => pwAppearance(b, "look")]])],
     ["text", "Text & reading", "book", pwSumText, el => pwSecs(el, [["text", "Text", "Font, size, line spacing, width and margins", b => pwAppearance(b, "text")], ["readview", "Reading view", "Verse numbers, layout, headings and red letters", pwReadView]])],
     ["home", "Home screen", "grid", pwSumHome, el => pwSecs(el, [["homenav", "", "", pwHomeNav]])],
-    ["open", "Opening & wallpaper", "star", pwSumOpen, el => pwSecs(el, [["welcome", "Welcome screen", "What you see each time Bibley opens", pwWelcome], ["bgs", "Wallpaper", "A verse for your phone\u2019s lock screen", pwBgs]])],
+    ["open", "Wallpaper", "star", () => "Verse wallpaper", el => pwSecs(el, [["bgs", "Wallpaper", "A verse for your phone\u2019s lock screen", pwBgs]])],
     ["tester", "Tester", "flask", pwSumTester, el => pwSecs(el, [["tester", "", "", pwTester]]), () => flagsState().unlocked]
   ];
   // which group each setting (data-anchor) lives in; search results say "The Potter's Wheel · Text & reading"
   const PW_AT = { theme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look",
     preview: "text", font: "text", size: "text", lh: "text", width: "text", margin: "text", classic: "text", vnum: "text", layout: "text", sections: "text", sectionctx: "text", stred: "text",
-    dock: "home", labels: "home", today: "home", wlpreview: "open", wlon: "open", wltext: "open", wlgrad: "open", wldur: "open", wlsound: "open", wltour: "open", wallpaper: "open",
+    dock: "home", labels: "home", today: "home", wallpaper: "open",
     flags: "tester", appbg: "tester", bgpick: "tester", bgdim: "tester",
     // group anchors, old (10.9.1 sections) and new
     "pw-look": "look", "pw-text": "text", "pw-readview": "text", "pw-homenav": "home", "pw-home": "home", "pw-welcome": "open", "pw-bgs": "open", "pw-open": "open", "pw-tester": "tester" };
