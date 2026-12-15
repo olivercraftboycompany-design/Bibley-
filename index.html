@@ -599,15 +599,6 @@ api.state="off";check();
 <script src="bibley-sync.js"></script>
 <script>
 (() => {
-  // --- IndexedDB: multiple named Bible-study conversations -----------------
-  // Chat used to be a single localStorage blob (one conversation, forever).
-  // This replaces that with IndexedDB so the user can keep several separate
-  // conversations (e.g. "Romans study", "Youth group prep") side by side,
-  // switch between them, rename or delete them, without them overwriting
-  // each other. IndexedDB is used (rather than more localStorage keys)
-  // because it comfortably holds many conversations' worth of transcript
-  // without the ~5MB localStorage ceiling, and gives real indexed lookup
-  // by conversation id.
   const DB_NAME = "bible_reader_db";
   const DB_VERSION = 1;
   const STORE_CONVOS = "conversations"; // {id, title, summary, createdAt, updatedAt}
@@ -706,7 +697,6 @@ api.state="off";check();
       return { ...msg, id };
     },
     async replaceOldMessagesWithSummary(convoId, keepFromTs){
-      // Deletes every message in this conversation older than keepFromTs.
       // Used after folding old turns into the running summary, same idea as
       // the old localStorage compression step.
       const t = await tx([STORE_MESSAGES], "readwrite");
@@ -752,7 +742,6 @@ api.state="off";check();
     ["Revelation","Revelation",22,"prophecy","Victory"]
   ];
   // Book-name lookup used for verse references (AI answers, verse links).
-  // Accepts full names, singular/plural, and common abbreviations.
   const BOOK_ALIASES = {"gen":0,"ge":0,"gn":0,"exod":1,"exo":1,"ex":1,"lev":2,"lv":2,"num":3,"nm":3,"deut":4,"dt":4,"josh":5,"jos":5,"judg":6,"jdg":6,"ru":7,"1 sam":8,"1sam":8,"1 sa":8,"2 sam":9,"2sam":9,"2 sa":9,"1 kgs":10,"1 ki":10,"1kings":10,"2 kgs":11,"2 ki":11,"2kings":11,"1 chr":12,"1 chron":12,"2 chr":13,"2 chron":13,"ezr":14,"neh":15,"esth":16,"est":16,"jb":17,"ps":18,"psa":18,"psalm":18,"pss":18,"prov":19,"pr":19,"prv":19,"eccl":20,"ecc":20,"eccles":20,"qoheleth":20,"song":21,"sos":21,"song of songs":21,"canticles":21,"isa":22,"is":22,"jer":23,"lam":24,"ezek":25,"eze":25,"dan":26,"dn":26,"hos":27,"jl":28,"am":29,"obad":30,"ob":30,"jon":31,"jnh":31,"mic":32,"nah":33,"hab":34,"zeph":35,"zep":35,"hag":36,"zech":37,"zec":37,"mal":38,"matt":39,"mt":39,"mat":39,"mk":40,"mrk":40,"mar":40,"lk":41,"luk":41,"jn":42,"jhn":42,"joh":42,"ac":43,"act":43,"rom":44,"ro":44,"rm":44,"1 cor":45,"1cor":45,"1 co":45,"2 cor":46,"2cor":46,"2 co":46,"gal":47,"ga":47,"eph":48,"phil":49,"php":49,"col":50,"1 thess":51,"1 th":51,"1thess":51,"2 thess":52,"2 th":52,"2thess":52,"1 tim":53,"1 ti":53,"1tim":53,"2 tim":54,"2 ti":54,"2tim":54,"tit":55,"philem":56,"phlm":56,"phm":56,"heb":57,"jas":58,"jm":58,"1 pet":59,"1 pe":59,"1pet":59,"2 pet":60,"2 pe":60,"2pet":60,"1 jn":61,"1 john":61,"1jn":61,"1john":61,"2 jn":62,"2jn":62,"2john":62,"3 jn":63,"3jn":63,"3john":63,"jud":64,"jd":64,"rev":65,"re":65,"revelations":65,"apocalypse":65,"first john":61,"second john":62,"third john":63};
   function findBookIndex(name){
     let n = String(name||"").toLowerCase().replace(/\./g,"").replace(/\s+/g," ").trim();
@@ -1037,7 +1026,6 @@ api.state="off";check();
     if(!verses.length) throw new Error("bsb-empty");
     return verses;
   }
-  // Generic Free Use Bible API chapter loader (any helloao translation id).
   async function fetchHaoChapter(transId, bookIdx, chapter){
     if(transId==="BSB") return fetchBsbChapter(bookIdx, chapter);
     const res = await fetchWithTimeout("https://bible.helloao.org/api/"+transId+"/"+BSB_IDS[bookIdx]+"/"+chapter+".json", {}, 10000);
@@ -1690,10 +1678,6 @@ api.state="off";check();
       });
     });
   }
-  // Chat is now backed by IndexedDB with support for multiple named
-  // conversations (see ChatDB above). activeConvoId tracks which one is
-  // currently open in the Chatbot tab; chatHistory/chatSummary hold that
-  // conversation's messages/summary in memory for fast rendering.
   let conversations = [];
   let activeConvoId = null;
   let chatHistory = [], chatSummary = "";
@@ -2102,7 +2086,6 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     document.getElementById("compareTabBtn").style.display = compareMode ? "" : "none";
     if(!compareMode && currentTab==="compare") switchTab("chapter");
     if(compareMode){
-      // First time entering compare mode, default pane B to wherever pane A is reading.
       if(!panes.b._touched){ panes.b.bookIdx=panes.a.bookIdx; panes.b.chapter=panes.a.chapter; }
       loadPane("b");
     } else {
@@ -2144,7 +2127,6 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(sa && VERSIONS.some(v=> v[0]===sa)) panes.a.version = sa;
     if(sb && VERSIONS.some(v=> v[0]===sb)) panes.b.version = sb;
   } catch {}
-  // Reopen where he left off: book + chapter (the version is remembered just above).
   const STORAGE_POS = "bible_last_pos_v1";
   try {
     const pos = JSON.parse(localStorage.getItem(STORAGE_POS) || "null");
@@ -2627,7 +2609,6 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
         const color=btn.dataset.color;
         if(color==="clear"){ removeHighlight(v.key); selectedVerse.color=null; }
         else { saveHighlight(v.key, {color, text:v.text, ref:`${v.bookName} ${v.chapter}:${v.verseNum}`, bookIdx:v.bookIdx, chapter:v.chapter, verseNum:v.verseNum, bookName:v.bookName, added:Date.now()}); selectedVerse.color=color; }
-        // re-render verses in both panes
         const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const verses=cache[key]; if(verses) renderVerses("a", verses);
         if(compareMode){ const keyB=panes.b.version+"/"+BOOKS[panes.b.bookIdx][0]+"/"+panes.b.chapter; const versesB=cache[keyB]; if(versesB) renderVerses("b", versesB); }
         renderVerseSummary();
@@ -2666,9 +2647,6 @@ Be precise and concrete. Avoid vague filler.`;
   }
 
   // --- Sermon / lesson outline builder ---------------------------------
-  // Builds a structured teaching outline (points, sub-points, an
-  // illustration suggestion, and discussion questions) from whichever
-  // chapter is currently open, tuned to an audience and target length the
   // user picks. State persists per-session (not localStorage) so switching
   // tabs and coming back doesn't lose the last generated outline.
   let outlineReq = 0;
@@ -3769,3 +3747,4 @@ ${ANSWER_FORMAT_RULE}`;
 <script src="bibley-vpicker.js" defer></script>
 </body>
 </html>
+
