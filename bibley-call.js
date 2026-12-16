@@ -1,23 +1,3 @@
-/* bibley-call.js - Bibley 6.3 (2026-10-29): Call Bibley. A hands-free voice call with the AI.
-   6.3: voice control. During a call Bibley can run the app's own actions (open a chapter, read aloud, search,
-   bookmark, highlight, notes, Explain/Simple/Related/Prayer/Words, theme, text size, daily verse time, screens,
-   translation, back, home). The AI answers with one line  ACT [ {...} ]  that this file parses and runs with the
-   app's real functions, then it says what actually happened. Removing things needs a spoken yes first.
-   The call shrinks to a floating bar (minimize button, or on its own when an action changes the page).
-   Tap Call, talk, Bibley answers out loud, and it keeps going back and forth until you hang up.
-   - Listening: MediaRecorder + a simple voice detector (Web Audio level). About 1.2 s of quiet ends your turn.
-   - Your words: the clip goes to https://bibley-ai.sites.tab.bot/transcribe (Whisper on Oliver's Groq account,
-     key stays on the server). Then the reply comes from the same proxy's chat route (short spoken answers).
-   - Speaking: the Android app's native voice (window.BibleyTTS, Bibley 2.2+) when present, otherwise the
-     browser's speechSynthesis with the most natural English voice it has. Tap the screen while Bibley talks to
-     cut in. Live captions show both sides. Nothing is stored. ASCII only in this file.
-   10.4 (call fix): the Android app (Bibley app 2.2) shows the live site from https://appassets.androidplatform.net, an
-   origin the Vercel proxy turns away (403 origin_not_allowed, so the browser sees a failed CORS preflight), which made
-   every turn end in "Didn't catch that because of a connection problem". Now every proxy request goes to the Vercel
-   proxy and, if that fails, once more to the backup proxy (bibley-ai.sites.tab.bot, which allows the app); whichever
-   answers is remembered for a day. Answers get one quiet retry too (Cloud AI, then the proxy directly, then Bibley 3.0
-   on the phone). If hearing still fails, the phone's own speech recognition listens for that turn when it has one.
-   Each error says what really went wrong and ends with a small code (stage:tries/where), e.g. T:p-net,b-502/app. */
 (function () {
   "use strict";
   var PROXIES = ["https://bibley-ai-proxy.vercel.app/", "https://bibley-ai.sites.tab.bot/"], K_PROXY = "bibley_call_proxy_v1";
@@ -41,13 +21,12 @@
   };
   var HANG = '<path d="M3.2 13.6c4.9-4.4 12.7-4.4 17.6 0l-1.9 2.6-3.4-1.2v-2.3a10.6 10.6 0 0 0-7 0V15l-3.4 1.2z" fill="currentColor" stroke="none"/>';
 
-  var S = null; // live call state
+  var S = null;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
 
-  /* ---------------- UI ---------------- */
   function build() {
     var w = document.createElement("div");
     w.id = "bcCall"; w.className = "bc-wrap"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Call with Bibley");
@@ -112,11 +91,9 @@
     return p;
   }
 
-  /* ---------------- call lifecycle ---------------- */
   function open() {
     if (S) return;
     S = { el: build(), started: Date.now(), history: [], log: [], muted: false, state: "idle", gen: 0, turnId: 0, ctls: [], emptyStreak: 0 };
-    // 10.4: make the AudioContext inside the Call tap itself, so Android (Chrome, installed app, WebView) lets it run
     try { var AC0 = window.AudioContext || window.webkitAudioContext; if (AC0) { S.ac = new AC0(); if (S.ac.state === "suspended" && S.ac.resume) S.ac.resume().catch(function () {}); } } catch (e) { S.ac = null; }
     S.timer = setInterval(function () { var t = $("bcTimer"); if (t && S) t.textContent = fmt(Date.now() - S.started); var bt = $("bcBarTimer"); if (bt && S) bt.textContent = fmt(Date.now() - S.started); }, 500);
     S.onOff = function () { if (S) { showMsg("You're offline. The call picks back up when you're connected."); stopListening(); setState("paused", "Offline"); } };
@@ -144,7 +121,6 @@
     setTimeout(function () { if (s.el.parentNode) s.el.parentNode.removeChild(s.el); }, 220);
     var bar = document.getElementById("bcBar"); if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
     document.documentElement.classList.remove("bc-mini-on");
-    // v6.4: keep the call (captions of both sides) in Chat history and fold it into Bibley's memory
     if (!s.noSave && s.log.length && window.BibleyMemory) window.BibleyMemory.noteCall(s.log, s.started);
   }
   async function startMic() {
@@ -186,7 +162,6 @@
       var src = S.ac.createMediaStreamSource(S.stream);
       S.an = S.ac.createAnalyser(); S.an.fftSize = 1024; src.connect(S.an);
       S.buf = new Float32Array(S.an.fftSize);
-      // a context that stays suspended reads silence: use fixed-length turns instead of waiting for a voice forever
       if (S.ac.state !== "running") S.an = null;
     } catch (e) { S.an = null; }
     S.floor = 0.01;
@@ -205,13 +180,11 @@
     return "";
   }
 
-  /* ---------------- listening + voice detection ---------------- */
   function listen() {
     if (!S || S.muted || navigator.onLine === false) return;
-    if (!S.stream) { startMic(); return; } // 10.4: the mic was handed to the phone's speech recognition for a turn
+    if (!S.stream) { startMic(); return; }
     stopListening();
     var my = ++S.turnId, chunks = [], mime = S.safeRec ? "" : pickMime();
-    // 10.4: some Android recorders refuse a mimeType / bitrate or a timeslice; fall back to the plainest recorder
     var rec = null;
     try { rec = mime ? new MediaRecorder(S.stream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(S.stream); } catch (e) { rec = null; }
     if (!rec) { try { rec = new MediaRecorder(S.stream); mime = ""; } catch (e) { setState("error", "Can't record here"); showMsg("Your phone wouldn't start recording.", "Try again", "M:rec-" + ((e && e.name) || "error") + "/" + env()); return; } }
@@ -233,7 +206,7 @@
       if (!S || my !== S.turnId) return;
       var now = Date.now(), lv = level();
       var ava = $("bcAva"); if (ava) ava.style.setProperty("--lv", Math.min(1, lv * 12).toFixed(3));
-      if (!S.an) { // no level meter: fixed-length turns
+      if (!S.an) {
         if (now - t0 > 6000) { ended = true; speechMs = 1000; finish(); }
         return;
       }
@@ -254,7 +227,7 @@
           if (speechMs >= MIN_SPEECH_MS) { ended = true; finish(); }
           else { speechStart = 0; lastVoice = 0; setState("listening", "Listening..."); }
         }
-      } else if (now - t0 > IDLE_RESTART_MS) { listen(); } // drop the silent clip, keep listening
+      } else if (now - t0 > IDLE_RESTART_MS) { listen(); }
     }, 50);
     function finish() {
       clearInterval(S.vadTimer);
@@ -286,7 +259,6 @@
     else if (S.state === "error" || S.state === "paused") startMic();
   }
 
-  /* ---------------- one turn: transcribe -> answer -> speak ---------------- */
   function junk(text, speechMs) {
     var t = text.replace(/[^a-z ]/gi, "").trim().toLowerCase();
     if (!t) return true;
@@ -297,10 +269,9 @@
     if (!S) return;
     var gen = S.gen;
     if (!blob || blob.size < 800) {
-      // 10.4: a voice was heard but the recorder handed back (almost) nothing: a recorder problem, not silence
       if (speechMs >= 600) {
         S.emptyStreak++;
-        if (S.emptyStreak === 1) { S.safeRec = true; listen(); return; } // quiet retry with the plainest recorder
+        if (S.emptyStreak === 1) { S.safeRec = true; listen(); return; }
         S.emptyStreak = 0;
         var mc = coded({ code: "mic_empty", stage: "M", tries: ["empty-" + (blob ? blob.size : 0) + "-" + ((blob && blob.type) || "none").replace(/^audio\//, "")] }, "M");
         if (srAvailable()) { await srTurn(gen, mc, "Your mic didn't record anything, so your phone's speech recognition is listening this time. Say it again."); return; }
@@ -321,7 +292,6 @@
       if (live && live.parentNode) live.parentNode.removeChild(live);
       S.busy = false;
       e = coded(e, "T");
-      // 10.4: hearing failed twice (both proxies); the phone's own speech recognition listens for this turn
       if (!isBusy(e) && e.code !== "offline" && e.code !== "audio_too_large" && navigator.onLine !== false && srAvailable()) {
         await srTurn(gen, e, "Couldn't reach Bibley's server, so your phone's speech recognition is listening this time. Say it again.");
         return;
@@ -331,26 +301,24 @@
     if (!S || gen !== S.gen) return;
     await afterHeard(text, speechMs, gen, live);
   }
-  // 10.4: the rest of a turn once we have the words (from the proxy or the phone's speech recognition)
   async function afterHeard(text, speechMs, gen, live) {
     if (!S || gen !== S.gen) return;
     if (junk(text, speechMs)) { if (live && live.parentNode) live.parentNode.removeChild(live); S.busy = false; listen(); return; }
     if (!live) live = cap("you", text, false);
     live.classList.remove("live"); live.querySelector(".bc-txt").textContent = text;
-    // 10.10.1: crisis first (bibley-safety.js): no AI, no verses - a fixed spoken reply and the help numbers on screen
     var SF = window.BibleySafety, sc = SF ? SF.check(text) : null;
     if (sc && sc.level === "crisis") { S.pending = null; safetyTurn(text, sc.kind, gen); return; }
     S.busy = true;
     setState("thinking", "Thinking...");
-    if (!S.safetyShown) showMsg("");   // 10.10.1: the help card stays on screen for the rest of the call
+    if (!S.safetyShown) showMsg("");
     var pre = "";
-    if (S.pending) { // a removal is waiting for a spoken yes
+    if (S.pending) {
       var pend = S.pending; S.pending = null;
       if (YES.test(text)) { await finishTurn(text, [pend], "", gen, true); return; }
       if (NO.test(text) || text.split(/\s+/).length <= 3) { reply_(text, "Okay, I left it as it is.", gen); return; }
       pre = "Okay, I left that alone. ";
     }
-    var fg = FORGET.exec(text); // v6.4: "forget that" / "forget everything" (needs a spoken yes)
+    var fg = FORGET.exec(text);
     if (fg && window.BibleyMemory) { await finishTurn(text, [{ a: "forget", what: /^(everything|all)/i.test(fg[1]) ? "all" : "that", about: (fg[2] || "").replace(/[.!?]+$/, "").trim() }], "", gen, false); return; }
     var raw;
     try {
@@ -369,7 +337,6 @@
     }
     await finishTurn(text, parsed.acts, pre + tidy(parsed.rest), gen, false);
   }
-  // 10.10.1: the crisis reply: spoken + captioned, help card in the message area; the AI never sees this turn (not in S.history)
   function safetyTurn(userText, kind, gen) {
     if (!S || gen !== S.gen) return;
     var SF = window.BibleySafety, spoken = SF.speech(kind);
@@ -381,7 +348,6 @@
     S.busy = false;
     speak(spoken);
   }
-  // say a reply, keep it in the call history and the captions
   function reply_(userText, spokenText, gen, histText) {
     if (!S || gen !== S.gen) return;
     S.history.push({ role: "user", content: userText }, { role: "assistant", content: histText || spokenText });
@@ -392,7 +358,6 @@
     S.busy = false;
     speak(spokenText);
   }
-  // run the actions, then say what really happened (plus anything else the AI said)
   async function finishTurn(userText, acts, extra, gen, confirmed) {
     setState("thinking", "Working...");
     var said = [], after = [];
@@ -405,13 +370,12 @@
       if (r.page) minimize();
       if (r.stop) break;
     }
-    if (S.pending) { extra = ""; after = []; } // a yes/no question ends the turn on its own
-    if (/^[^.!?]*\?$/.test(String(extra).trim())) extra = ""; // no tacked-on "how does that feel?" after a command
+    if (S.pending) { extra = ""; after = []; }
+    if (/^[^.!?]*\?$/.test(String(extra).trim())) extra = "";
     var spoken = [said.join(" "), extra, after.join(" ")].filter(Boolean).join(" ").replace(/\s+/g, " ").trim() || "Done.";
     var hist = "ACT " + JSON.stringify(acts.slice(0, 4)) + "\n" + [said.join(" "), extra].filter(Boolean).join(" ");
     reply_(userText, spoken, gen, hist.slice(0, 900));
   }
-  /* ---------------- 10.4: errors people can act on, each with a small code ---------------- */
   function env() {
     try {
       if (window.AndroidApp || /OliverApp\//.test(navigator.userAgent || "") || location.hostname === "appassets.androidplatform.net") return "app";
@@ -420,7 +384,6 @@
     return "web";
   }
   function isBusy(e) { var c = e && e.code; return c === "rate_limited" || c === "daily_cap" || c === "upstream_busy"; }
-  // give any thrown thing a stage (T hearing, A answer, S phone speech recognition) and a short code to show
   function coded(e, stage) {
     if (!e || typeof e !== "object") e = { code: String(e || "error") };
     if (!e.code) e.code = e.name === "AbortError" ? "timeout" : "error";
@@ -450,14 +413,12 @@
     listen();
   }
 
-  /* ---------------- 10.4: proxy requests with a backup proxy and one quiet retry ---------------- */
   function cloudPref() { try { return window.BibleyLocalAI.getConfig().cloud || "groq"; } catch (e) { return "groq"; } }
   function proxyPref() { try { var p = JSON.parse(localStorage.getItem(K_PROXY) || "null"); if (p && p.until > Date.now() && PROXIES[p.i]) return p.i; } catch (e) {} return 0; }
   function setProxyPref(i) { try { if (i === 0) localStorage.removeItem(K_PROXY); else localStorage.setItem(K_PROXY, JSON.stringify({ i: i, until: Date.now() + 86400000 })); } catch (e) {} }
   function proxyBase() { return PROXIES[proxyPref()]; }
   function trackCtl(ctl) { if (S) { S.ctls.push(ctl); if (S.ctls.length > 20) S.ctls = S.ctls.slice(-20); } }
   function untrackCtl(ctl) { if (S) S.ctls = S.ctls.filter(function (c) { return c !== ctl; }); }
-  // one request to one proxy; throws {code, why} where why is short: net, to, 403, 502, 429, json...
   async function postOne(base, path, body, headers, ms) {
     if (navigator.onLine === false) throw { code: "offline", why: "off" };
     var ctl = new AbortController(), timedOut = false; trackCtl(ctl);
@@ -478,14 +439,12 @@
     if (!data) throw { code: "bad_json", why: "json" };
     return data;
   }
-  // the preferred proxy first, then (once) the other one; the one that answers is remembered for a day
   async function postProxy(path, body, headers, ms) {
     var first = proxyPref(), order = [first, first === 0 ? 1 : 0], tries = [], errs = [];
     for (var k = 0; k < order.length; k++) {
       var i = order[k];
       try {
         var d = await postOne(PROXIES[i], path, body, headers, ms);
-        // remember the backup only when the main proxy turned this page away or could not be reached at all
         if (i === 0 && first !== 0) setProxyPref(0);
         else if (i !== 0 && (k === 0 || /^(net|403)$/.test(errs[0] && errs[0].why || ""))) setProxyPref(i);
         if (tries.length) { try { console.warn("[Bibley call] answered by backup try: " + tries.join(",")); } catch (x) {} }
@@ -495,7 +454,6 @@
         if (e.code === "hangup" || e.code === "offline" || e.code === "audio_too_large") break;
       }
     }
-    // prefer a "busy" answer from a proxy that was reached over a network failure from the other one
     var best = errs.filter(isBusy)[0] || errs.filter(function (x) { return x.code === "audio_too_large" || x.code === "offline" || x.code === "hangup"; })[0] || errs[0] || { code: "network" };
     var out = new Error(best.code); out.code = best.code; out.scope = best.scope; out.retry = best.retry; out.status = best.status; out.tries = tries;
     throw out;
@@ -513,7 +471,6 @@
       .then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; });
   }
   function why(e) { if (!e) return "err"; if (e.why) return e.why; if (e.code) return String(e.code).slice(0, 12); if (e.name === "AbortError") return "abort"; return String(e.message || e.name || "err").replace(/[^a-z0-9_]+/gi, "").slice(0, 12) || "err"; }
-  // 10.4: Cloud AI (what the person picked) -> the proxy directly (Vercel, then the backup) -> Bibley 3.0 on the phone
   async function answer(text) {
     var mem = "", vc = "";
     try { mem = window.BibleyMemory ? window.BibleyMemory.block() : ""; } catch (e) { mem = ""; }
@@ -525,8 +482,6 @@
     var L = window.BibleyLocalAI, cloud = true, tries = [], busy = null;
     try { cloud = !L || L.getConfig().mode === "cloud"; } catch (e) { cloud = true; }
     if (cloud && navigator.onLine !== false) {
-      // 1) the app's Cloud AI (keeps the person's pick: Groq / Gemini / Qwen / Bibley Cloud)
-      // (skipped when this page has learned the main proxy turns it away and the pick is a proxy model: it would only fail slowly)
       var viaProxy = true; try { viaProxy = !L || !L.cloudTier || L.cloudTier() !== "bcloud"; } catch (e) { viaProxy = true; }
       if (window.BibleyAI && window.BibleyAI.stream && !(proxyPref() !== 0 && viaProxy)) {
         var ctl = new AbortController(); trackCtl(ctl);
@@ -538,7 +493,6 @@
         finally { untrackCtl(ctl); }
         if (!S) throw { code: "hangup" };
       }
-      // 2) one quiet retry: the proxy's chat route directly (Vercel, then the backup proxy)
       try {
         var d = await postProxy("", JSON.stringify({ messages: [{ role: "system", content: sys }].concat(msgs), stream: false, mode: "chat", provider: cloudPref(), max_tokens: 400 }), { "Content-Type": "application/json" }, T_CHAT_MS);
         var c = d && d.choices && d.choices[0], dt = tidy(c && c.message && c.message.content);
@@ -547,7 +501,6 @@
       } catch (e) { if (e.code === "hangup") throw e; if (isBusy(e)) busy = e; tries = tries.concat((e.tries || [why(e)]).map(function (s) { return "x" + s; })); }
       if (!S) throw { code: "hangup" };
     }
-    // 3) Bibley 3.0 on this phone (look-ups work in Lite mode too); in Offline mode this is the first and only pick, tried twice
     var n = (cloud && navigator.onLine !== false) ? 1 : 2;
     for (var i = 0; i < n && L && L.generate; i++) {
       try {
@@ -564,7 +517,6 @@
     throw err;
   }
 
-  /* ---------------- 10.4: the phone's own speech recognition, for one turn ---------------- */
   function srCtor() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
   function srAvailable() { return !!srCtor() && !(S && S.srBroken); }
   function releaseMic() {
@@ -590,7 +542,7 @@
     if (!S || gen !== S.gen) return;
     cause = coded(cause, (cause && cause.stage) || "T");
     stopListening();
-    releaseMic(); // Android lets only one listener have the mic
+    releaseMic();
     showMsg(note, null, cause.shown);
     setState("listening", "Listening (phone)...");
     var text;
@@ -608,7 +560,6 @@
     await afterHeard(text, 1500, gen, null);
   }
 
-  /* ---------------- speaking ---------------- */
   var voice = null;
   function score(v) {
     var n = (v.name || "").toLowerCase(), l = (v.lang || "").toLowerCase().replace("_", "-"), s = 0;
@@ -648,15 +599,12 @@
     var spoken = speakable(text);
     if (neuralOn()) speakNeural(spoken, id, gen, done); else speakDevice(spoken, id, gen, done);
   }
-  // say it the way a person would: references as words, no symbols
   function speakable(text) {
     return String(text || "")
       .replace(/\b(\d?\s?[A-Z][a-z]+)\s(\d+):(\d+)(?:-(\d+))?/g, function (m, b, c, v, v2) { return b + " chapter " + c + " verse " + v + (v2 ? " to " + v2 : ""); })
       .replace(/&/g, " and ").replace(/[\u2014\u2013]/g, ", ").replace(/[\u201c\u201d"]/g, "").replace(/[*_#`~<>\[\]{}|\\^=+@$%]/g, " ")
       .replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").trim();
   }
-  /* natural voice from the proxy (/speak). First sentence plays while the next one loads.
-     Plays through Web Audio (the call's AudioContext, started by the Call tap) so the Android WebView allows it. */
   var K_TTS_OFF = "bibley_call_tts_off";
   function neuralOn() { try { return Date.now() > Number(localStorage.getItem(K_TTS_OFF) || 0); } catch (e) { return true; } }
   function neuralOff(ms) { try { localStorage.setItem(K_TTS_OFF, String(Date.now() + ms)); } catch (e) {} }
@@ -743,10 +691,8 @@
     };
     next();
   }
-  // native voice callback from the Android app (Bibley 2.2+)
   function ttsEvent(id, what) { if (S && S.ttsDone && (what === "done" || what === "error")) { clearTimeout(S.speakGuard); S.ttsDone(id); } }
 
-  /* ---------------- minimized call bar ---------------- */
   function minimize() {
     if (!S || S.mini) return;
     S.mini = true;
@@ -763,11 +709,9 @@
     var c = $("bcCaps"); if (c) c.scrollTop = c.scrollHeight;
   }
 
-  /* ---------------- voice control: the app's real actions ---------------- */
   var YES = /^\s*(yes|yeah|yep|yup|ya|sure|ok|okay|do it|go ahead|confirm|please do|correct|right|delete it|remove it)\b/i;
   var FORGET = /^\W*(?:(?:okay|ok|hey|bibley|please|can you|could you|and)[\s,]+)*forget\s+(everything|all of it|all|that|about|this)\b[\s,]*(.*)$/i;
   var NO = /^\s*(no|nope|nah|cancel|don't|do not|stop|never ?mind|keep it|leave it)\b/i;
-  // find "ACT" then the JSON after it (array or object), matching brackets outside strings
   function parseActs(raw) {
     raw = String(raw || "");
     var k = raw.search(/\bACT\b\s*:?\s*[\[{]/);
@@ -826,7 +770,6 @@
       return i;
     }
     function selected() { try { var t = FX().selection(); if (t && t.verseNum) return t; } catch (e) {} return null; }
-    // where an action points: {b, c, v, v2, ver} or {err}
     function target(a, needVerse) {
       var p = C().panes.a, b = p.bookIdx, c = p.chapter, v = 0, sel = selected();
       if (a.book) { b = findBook(a.book); if (b < 0) return { err: "I couldn't find the book " + a.book + "." }; c = parseInt(a.ch, 10) || 1; }
@@ -851,7 +794,7 @@
       try { if (window.BibleyNav) window.BibleyNav.closeMenu(); } catch (e) {}
       try { C().closeAi(); C().closeDrawer(); } catch (e) {}
     }
-    async function show(t) { // bring the chapter (and verse) on screen
+    async function show(t) {
       await closeOverlays();
       var p = C().panes.a;
       if (p.bookIdx !== t.b || p.chapter !== t.c || t.v) FX().jumpToVerse(t.b, t.c, t.v || 0);
@@ -863,7 +806,7 @@
     async function run(a, confirmed) {
       var t, o, vb;
       var kind = String(a.a || "").toLowerCase();
-      if (kind === "forget") { // v6.4: memory; always a spoken yes first
+      if (kind === "forget") {
         var all = String(a.what || "").toLowerCase() === "all";
         if (!window.BibleyMemory) return { say: "I can't do that here.", stop: true };
         if (!confirmed) {
@@ -878,7 +821,6 @@
           var ws = (about.toLowerCase().match(/[a-z0-9]{4,}/g) || []);
           S.log = S.log.filter(function (m) { var low = m.text.toLowerCase(); return !(m.role === "user" && ws.some(function (w) { return low.indexOf(w) >= 0; })); });
         } else if (prev != null) { S.log.splice(prev, 2); }
-        // the yes/no exchange about forgetting is not kept either
         S.log = S.log.filter(function (m) { return !FORGET.test(m.text); });
         window.BibleyMemory.forget(about);
         return { say: "Okay, I've forgotten that." };
@@ -1071,7 +1013,6 @@
     return { run: run, prompt: prompt };
   })();
 
-  /* ---------------- entry points ---------------- */
   function addButtons() {
     var head = document.querySelector("#aiPanel .ai-head"), close = $("closeAiBtn");
     if (head && close && !$("bcOpenBtn")) {
@@ -1082,6 +1023,6 @@
       head.insertBefore(b, close);
     }
   }
-  window.BibleyCall = { open: open, hangUp: hangUp, minimize: minimize, expand: expand, _parse: function (r) { return parseActs(r); }, _ttsEvent: ttsEvent, _heard: function (t) { if (S) return afterHeard(String(t || ""), 2000, S.gen, null); }, get active() { return !!S; } };   // _heard: tests (tests/crisis-ui.py) hand one heard sentence to the call
+  window.BibleyCall = { open: open, hangUp: hangUp, minimize: minimize, expand: expand, _parse: function (r) { return parseActs(r); }, _ttsEvent: ttsEvent, _heard: function (t) { if (S) return afterHeard(String(t || ""), 2000, S.gen, null); }, get active() { return !!S; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButtons); else addButtons();
 })();

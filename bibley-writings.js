@@ -1,28 +1,3 @@
-/* bibley-writings.js - Bibley 7.8 (2026-11-27): Writings. Post a Study Notebook note as a writing anyone
-   signed in to Bibley can read, browse everyone's writings (All / Mine / Shared with me), search, read with
-   comments, and let friends edit (the author adds them as editors by username).
-   Server (v7.8): Bibley's own SQLite database on bibley.sites.tab.bot (worker /api/writings*, /api/users/lookup; tables
-   writings, writing_comments, writing_editors beside users / sessions), signed in with the same Bibley account token as
-   Accounts & Cloud Sync (bibley-sync.js), and reached the same way: same origin on bibley.sites.tab.bot, the full URL from the
-   github.io copy and the Android app. (7.7.1 used a separate Supabase function; its posts were moved into the SQLite
-   database on 2026-11-27.) If the server ever answers 404 for the routes, the screen shows a friendly
-   "Writings is almost ready" state instead of errors. Signed out: a prompt to sign in (Settings >
-   Account & Cloud Sync).
-   Rendering is safe: every title, name, comment and body is HTML-escaped; bodies are Markdown drawn by the
-   Study Notebook's own renderer (escape first, then formatting) or a plain fallback here.
-   Editing uses the live formatting editor (window.BibleyMdEditor, bibley-mdedit.js): no ** marks shown.
-   Saves send the version they started from; a 409 shows Keep mine / Load theirs.
-   Stored: "bibley_writings_posts_v1" {noteId: {id, user, at, v}} (which notes were posted as which writing;
-   syncs with the account so "Update post" works on every device). Nothing else is stored.
-   8.4.1: Share link (bibley-share.js): authors and editors make a public read-only link (Share in the reader header,
-   More > Share link, and Share link after Post in the notebook); every successful save of a shared writing refreshes the
-   shared copy; deleting a writing turns its link off.
-   9.7 (2026-12-04): every signed-in reader gets Share (reader header + More > Share link), not only authors/editors;
-   bibley-share.js decides between a public link and the in-app link. In-app links ?wr=<writing_id> open Bibley straight to
-   that writing in Writings. Signed out: the reader shows Sign in; the id waits in sessionStorage "bibley_wr_pending"
-   (30 minutes, survives the reload after sign-in) and the writing opens once the account is signed in.
-   10.1 (2026-12-06): Writings follow the account to Bibley's own server on Cloudflare (bibley-server.js); same API.
-   Public: window.BibleyWritings = { open(opts), close(), isOpen(), postFromNote(note), postedFor(noteId), icon } */
 (() => {
   "use strict";
   if (window.BibleyWritings) return;
@@ -31,7 +6,6 @@
   const K_ACC = "bibley_account_v1", K_MAP = "bibley_writings_posts_v1";
   const PAGE = 20, MAX_BODY = 100 * 1024, MAX_TITLE = 200, MAX_COMMENT = 4000;
 
-  /* ---------- small helpers ---------- */
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
   const $ = (s, el) => (el || root).querySelector(s);
@@ -52,15 +26,12 @@
     check: sv('<rect x="3.5" y="4.5" width="6" height="6" rx="1.4"/><path d="M5 7.6l1.2 1.2 2-2.3"/><path d="M12.5 7.5h8M12.5 16.5h8"/><rect x="3.5" y="13.5" width="6" height="6" rx="1.4"/>', 18)
   };
 
-  /* ---------- account + API (same base and Bearer token as bibley-sync.js) ---------- */
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
   const me = () => { const a = acc(); return a ? a.user : null; };
   const signedIn = () => !!acc() && (!window.BibleySync || window.BibleySync.isSignedIn());
-  // 7.8: Writings lives in Bibley's own SQLite database next to accounts and sync (same base as bibley-sync.js).
-  // 10.1: the account's own server (bibley-server.js): Bibley's new server on Cloudflare once moved, Tab before that
   const WRITINGS_API = location.origin === HOME ? "" : HOME;
   const apiBase = () => window.BibleyServer ? window.BibleyServer.base(acc()) : WRITINGS_API;
-  let ready = null;                       // null = not known yet, true = the server has Writings, false = not yet (404)
+  let ready = null;
   function mkErr(kind, status, msg, data) { const e = new Error(msg); e.kind = kind; e.status = status; e.data = data; return e; }
   async function rawCall(path, opts) {
     opts = opts || {};
@@ -77,7 +48,6 @@
     if (r.status === 404 || r.status === 405 || r.status === 501) throw mkErr("notfound", r.status, msg, j);
     throw mkErr(r.status === 403 ? "forbidden" : r.status === 400 ? "bad" : "server", r.status, msg, j);
   }
-  // is the Writings API there? (one list call; a 404 means the server update hasn't landed yet)
   async function probe() {
     try { await rawCall("/api/writings?scope=mine&limit=1"); ready = true; }
     catch (e) { if (e.kind === "notfound") ready = false; else throw e; }
@@ -95,20 +65,17 @@
       throw e;
     }
   }
-  // the spec doesn't fix the wrapper key, so accept {writing:{...}} or the fields at the top level
   const pickW = j => j && (j.writing || j.item || (j.id ? j : null));
   const pickList = j => (j && (j.items || j.writings || j.results)) || [];
   const errText = e => e.kind === "offline" ? "You're offline. Writings needs a connection." : e.kind === "signedout" ? "Your sign-in has ended. Sign in again to use Writings." :
     e.kind === "limit" ? (e.message && !/^Server error/.test(e.message) ? e.message : "That's a lot at once. Try again in a little while.") : (e.message || "Something went wrong");
 
-  /* ---------- posted-notes map (syncs) ---------- */
   const mapGet = () => { try { const m = JSON.parse(localStorage.getItem(K_MAP)); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
   const mapSet = m => { try { localStorage.setItem(K_MAP, JSON.stringify(m)); } catch {} };
   function postedFor(noteId) { const u = me(), r = mapGet()[noteId]; return r && r.id && u && r.user === u.username ? r : null; }
-  function mapPut(noteId, w) { const m = mapGet(), u = me(); const was = m[noteId]; m[noteId] = { id: w.id, user: u ? u.username : "", at: Date.now(), v: w.version || 1, first: was && was.id === w.id ? (was.first || was.at || Date.now()) : Date.now() }; mapSet(m); }   // 8.6: first = when it was first posted (Recap)
+  function mapPut(noteId, w) { const m = mapGet(), u = me(); const was = m[noteId]; m[noteId] = { id: w.id, user: u ? u.username : "", at: Date.now(), v: w.version || 1, first: was && was.id === w.id ? (was.first || was.at || Date.now()) : Date.now() }; mapSet(m); }
   function mapDropWriting(wid) { const m = mapGet(); let ch = false; Object.keys(m).forEach(k => { if (m[k] && m[k].id === wid) { delete m[k]; ch = true; } }); if (ch) mapSet(m); }
 
-  /* ---------- formatting ---------- */
   function fmtDate(t) {
     if (!t) return ""; const d = new Date(+t), now = Date.now(), s = (now - d) / 1000;
     if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + "m ago"; if (s < 86400) return Math.floor(s / 3600) + "h ago"; if (s < 7 * 86400) return Math.floor(s / 86400) + "d ago";
@@ -121,19 +88,17 @@
   const isMe = u => { const m = me(); return !!(u && m && u.username === m.username); };
   const plain = md => String(md || "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2")
     .replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, "").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "").replace(/^\s*[-*]\s\[[ xX]\]\s?/gm, "").replace(/^\s*[-*\u2022]\s+/gm, "").replace(/^\s*\d+[.)]\s+/gm, "");
-  // Markdown -> safe HTML. The Study Notebook renderer escapes first and adds verse links; the fallback is plain paragraphs.
   function renderMd(md) {
     const NB = window.BibleyStudyNB;
     if (NB && NB._test && typeof NB._test.render === "function") { try { return NB._test.render(String(md || "")); } catch {} }
     return String(md || "").split(/\n{2,}/).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
   }
-  const SH = () => window.BibleyShare || null;     // 8.4.1 share links (bibley-share.js)
+  const SH = () => window.BibleyShare || null;
   const bytes = s => { try { return new TextEncoder().encode(s).length; } catch { return String(s).length * 2; } };
 
-  /* ================= the screen ================= */
   let root = null, stack = [], unsub = null, lastUser = null;
   const L = { scope: "all", q: "", items: [], next: null, done: false, loading: false, seq: 0, err: null, state: "" };
-  const cache = new Map();                // id -> full writing (reader)
+  const cache = new Map();
   function build() {
     if (root && root.isConnected) return;
     root = document.createElement("section"); root.className = "bwr"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "Writings");
@@ -161,7 +126,7 @@
       root.classList.add("open"); document.documentElement.classList.add("bwr-on"); stack = [];
       lastUser = me() ? me().username : null;
       push({ v: "list" });
-      resetList();                          // fresh list every time the tab opens
+      resetList();
     }
     if (opts.id) openReader(opts.id);
   }
@@ -171,12 +136,11 @@
   function onPop(e) {
     if (!isOpen()) { discardOk = false; return; }
     const s = e.state || {};
-    if (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc) return;      // another screen above ours moved
+    if (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc) return;
     const d = s.bwr || 0;
     if (d >= stack.length) return;
     const leaving = top();
     if (leaving && leaving.v === "edit" && editDirty() && !discardOk) {
-      // 10.0.2: in-app dialog (can't block), so stay put first, then go back again if they choose Discard
       try { history.pushState({ bwr: stack.length }, ""); } catch {}
       bConfirm("Discard your changes to this writing?", { title: "Discard changes?", okLabel: "Discard", cancelLabel: "Keep editing", danger: true }).then(ok => { if (!ok) return; discardOk = true; try { history.back(); } catch { discardOk = false; } });
       return;
@@ -192,7 +156,6 @@
     e.stopPropagation(); if (!$(".bwr-modal").hidden) closeModal(); else history.back();
   }
 
-  /* ---------- states shared by list + reader ---------- */
   function stateHtml(kind, msg) {
     if (kind === "signedout") return '<div class="bwr-state">' + I.lock + "<b>Sign in to read and share Writings</b><span>Writings are studies and reflections from people on Bibley. Sign in with your Bibley account to read them, comment, and post your own notes.</span>" +
       '<button type="button" class="fx-btn primary" data-a="signin">Sign in</button><small>Settings \u203a Account & Cloud Sync</small></div>';
@@ -211,7 +174,6 @@
   }
   const kindOf = e => e.kind === "notready" || e.kind === "signedout" || e.kind === "offline" ? e.kind : "error";
 
-  /* ================= list ================= */
   function drawListShell() {
     const el = $(".bwr-list");
     el.innerHTML = '<div class="bwr-h"><button type="button" class="bwr-hb" data-a="close" aria-label="Back">' + I.back + '</button><div class="bwr-ht">Writings<small class="bwr-who"></small></div>' +
@@ -285,7 +247,6 @@
       '<span class="bwr-grow"></span>' + (w.can_edit && !mine ? '<span class="bwr-tag">Editor</span>' : "") + '<span class="bwr-cc" aria-label="' + cc + ' comments">' + I.chat + cc + "</span></span></button>";
   }
 
-  /* ================= reader ================= */
   function openReader(id) {
     if (!id) return;
     if (top() && top().v === "read" && top().id === id) { paintReader(id); return; }
@@ -417,8 +378,7 @@
     modal("Editors", "<div></div>", box => draw(box));
   }
 
-  /* ================= editor (live formatting) ================= */
-  let wysEd = null, ed = null;          // ed = { w (base writing or null), title0, body0 }
+  let wysEd = null, ed = null;
   const curMd = () => { if (wysEd && wysEd.connected()) return wysEd.getMd(); const ta = root && $(".bwr-edit .bwr-ta"); return ta ? ta.value : ""; };
   const curTitle = () => { const t = root && $(".bwr-edit .bwr-tin"); return t ? t.value : ""; };
   function editDirty() { return !!(ed && !ed.saving && (curTitle() !== ed.title0 || curMd().replace(/\s+$/, "") !== ed.body0.replace(/\s+$/, ""))); }
@@ -449,7 +409,6 @@
     counts();
     if (!w) setTimeout(() => { const t = $(".bwr-tin", el); if (t && isOpen()) t.focus(); }, 80);
   }
-  // 8.4: Writing helper (bibley-writehelp.js): "Feedback" in the editor toolbar. Suggestion-only; Insert adds a callout at the end.
   function whBtn() { const w = window.BibleyWriteHelp; return w && w.prefs().helper ? '<span class="sep"></span><button type="button" data-f="fb" class="txt" aria-label="Get feedback (Writing helper)" title="Get feedback (Writing helper)">' + w.icons.feedback + "<span>Feedback</span></button>" : ""; }
   function writingFeedback() {
     const w = window.BibleyWriteHelp; if (!w || !ed) return;
@@ -458,7 +417,6 @@
         if (wysEd) { wysEd.setMd(nmd, nmd.length); const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; } else { const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; }
         const wc = $(".bwr-edit .bwr-est"); if (wc) wc.textContent = "Not saved"; } });
   }
-  // block formatting on the Markdown, same prefixes as the notebook
   const PFX = /^(\s*(?:#{1,3}\s+|>\s?|[-*]\s\[[ xX]\]\s?|[-*\u2022]\s+|\d+[.)]\s+))/;
   const KIND = { h1: /^#\s/, h2: /^##\s/, quote: /^\s*>/, cl: /^\s*[-*]\s\[[ xX]\]/, ul: /^\s*[-*\u2022]\s+(?!\[[ xX]\])/, ol: /^\s*\d+[.)]\s/ };
   function tool(f) {
@@ -502,7 +460,7 @@
   }
   function afterSave(nw, created) {
     cache.set(nw.id, nw); ed = null;
-    if (!created && SH()) SH().afterSave(nw.id);           // 8.4.1: keep the shared copy current
+    if (!created && SH()) SH().afterSave(nw.id);
     if (created) { L.items.unshift({ id: nw.id, title: nw.title, excerpt: String(nw.body || "").slice(0, 240), author: nw.author || me(), created_at: nw.created_at || Date.now(), updated_at: nw.updated_at || Date.now(), comment_count: 0, can_edit: true }); replaceTop({ v: "read", id: nw.id }); paintReader(nw.id); toast("Posted \u2713 Anyone with Bibley can read it"); }
     else { syncListItem(nw); history.back(); toast("Saved \u2713"); }
   }
@@ -526,7 +484,6 @@
     });
   }
 
-  /* ---------- in-screen sheet ---------- */
   function modal(title, html, wire, host) {
     const m = host || $(".bwr-modal");
     m.innerHTML = '<div class="bwr-mbox" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="bwr-mh"><b>' + esc(title) + '</b><button type="button" class="bwr-hb" data-a="mx" aria-label="Close">' + I.x + '</button></div><div class="bwr-mb">' + html + "</div></div>";
@@ -535,7 +492,6 @@
   }
   function closeModal() { const m = root && $(".bwr-modal"); if (m) { m.hidden = true; m.innerHTML = ""; } }
 
-  /* ================= Post from the Study Notebook ================= */
   let pm = null;
   function postSheet() {
     if (pm && pm.isConnected) return pm;
@@ -580,7 +536,7 @@
             else w = pickW(await api("/api/writings", { method: "POST", body: { title, body } }));
             if (!w || !w.id) w = Object.assign({}, existing || {}, { title, body });
             mapPut(n.id, w); cache.set(w.id, w); L.state = ""; L.items = L.items.filter(x => x.id !== w.id);
-            if (upd && SH()) SH().afterSave(w.id);           // 8.4.1: keep the shared copy current
+            if (upd && SH()) SH().afterSave(w.id);
             done(w, upd);
           } catch (e) {
             go.disabled = false; go.textContent = upd ? "Update post" : "Post";
@@ -616,7 +572,6 @@
     }
   }
 
-  /* ================= 9.7: ?wr=<writing_id> opens a writing (shared by a reader) ================= */
   const K_PEND = "bibley_wr_pending", PEND_MS = 30 * 60 * 1000;
   const okId = id => typeof id === "string" && /^[A-Za-z0-9_.:-]{1,100}$/.test(id);
   function pendGet() { try { const p = JSON.parse(sessionStorage.getItem(K_PEND)); return p && okId(p.id) && Date.now() - p.at < PEND_MS ? p.id : null; } catch { return null; } }
@@ -624,7 +579,7 @@
   function openPending() {
     const id = pendGet(); if (!id || !signedIn()) return;
     pendSet(null);
-    if (isOpen() && top() && top().v === "read" && top().id === id) return;   // already on it (the account change refetches it)
+    if (isOpen() && top() && top().v === "read" && top().id === id) return;
     open({ id });
   }
   function bootLink() {
@@ -632,11 +587,10 @@
     try { const u = new URL(location.href), q = u.searchParams.get("wr"); if (q != null) { u.searchParams.delete("wr"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); if (okId(q)) id = q; } } catch {}
     if (id) pendSet(id); else id = pendGet();
     if (!id) return;
-    if (/[?&]w=/.test(location.search)) return;         // a public ?w= page is showing; keep the writing for later
+    if (/[?&]w=/.test(location.search)) return;
     const go = () => {
       try { if (window.BibleyShare && document.querySelector(".bsh-pv-root")) return; } catch {}
-      if (signedIn()) pendSet(null);                       // signed out: shows Sign in; the id stays pending until the account signs in
-      // a sheet already up at launch (e.g. What's new) closes with history.back(); wait for that pop so it can't close Writings
+      if (signedIn()) pendSet(null);
       if (document.querySelector(".fx-sheet.open") && FX && FX.ui && FX.ui.closeSheet) {
         let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); setTimeout(() => open({ id }), 30); };
         window.addEventListener("popstate", fin); try { FX.ui.closeSheet(); } catch {} setTimeout(fin, 700);

@@ -1,14 +1,10 @@
-/* bibley-drama.css - Bibley 10.4 Dramatized Audio Bible: player bar in the reader, Voices sheet, verse being read.
-   Solid surfaces only (no glass, no blur, no see-through backgrounds). */
 :root { --bd-bg: var(--bg-header, #0f1524); --bd-line: var(--panel-border, #2a3658); --bd-btn: #1a2440; --bd-hl: #3a3424; --bd-track: #222c47; }
 html.theme-light { --bd-btn: #e9e3d6; --bd-hl: #f1e2bb; --bd-track: #ddd5c4; }
 html.theme-sepia { --bd-btn: #e2d4b4; --bd-hl: #e6cf98; --bd-track: #d8c7a1; }
 html.theme-black { --bd-btn: #15171c; --bd-hl: #2b2413; --bd-track: #1c1f26; }
 
-/* the verse being read: a solid tint + a gold edge */
 html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: inset 0 0 0 1px var(--gold); border-radius: 4px; }
 
-/* player bar, between the chapter and the bottom bar */
 .bd-bar { position: relative; flex-shrink: 0; background: var(--bd-bg); border-top: 1px solid var(--bd-line); padding: 6px 10px 8px; color: var(--ink); font-family: 'Source Serif 4', Georgia, serif; z-index: 3; }
 .bd-bar[hidden] { display: none; }
 .bd-prog { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--bd-track); }
@@ -30,12 +26,10 @@ html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: 
 .bd-b.bd-dr.on { background: var(--bd-btn); border-color: var(--gold); }
 .bd-b:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 
-/* Listen button in the chapter heading */
 .chapter-heading .right { display: flex; gap: 8px; align-items: center; }
 .bd-listen { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bd-line); background: var(--bd-btn); color: var(--gold); font: 600 13px 'Fraunces', Georgia, serif; cursor: pointer; }
 .bd-listen svg { width: 18px; height: 18px; }
 
-/* Voices sheet + Settings > Audio */
 .bd-sheet { display: grid; gap: 8px; }
 .bd-swrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-btn); }
 .bd-swrow > span { flex: 1; min-width: 0; } .bd-swrow b { display: block; } .bd-swrow small { color: var(--ink-dim); font-size: 12.5px; }
@@ -52,5 +46,4 @@ html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: 
 .bs-row .bd-sel { flex: none; width: 46%; }
 @media (prefers-reduced-motion: reduce) { .bd-dot.bd-wait { animation: none; } .bd-prog i { transition: none; } }
 @media (min-width: 900px) { .bd-bar { padding: 6px 18px 8px; } .bd-row2 { justify-content: center; gap: 14px; } }
-/* phones: the Listen button is just the speaker, so the chapter title keeps its room */
 @media (max-width: 560px) { .bd-listen { width: 38px; padding: 0; justify-content: center; } .bd-listen span { display: none; } }

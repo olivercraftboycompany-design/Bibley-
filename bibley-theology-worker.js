@@ -1,6 +1,3 @@
-/* bibley-theology-worker.js - Bibley 8.7.1 (2026-12-02): the Augustine / Calvin passage search (theology/theology-bridge.mjs)
-   runs here, off the main thread: fetching the corpus shards and building the search index took ~300 ms of frozen page the
-   first time a question used it. Same files, same search, same results. Messages: { id, q, k, source, base } -> { id, hits } | { id, error }. */
 let P = null;
 function load(b) {
   if (P) return P;

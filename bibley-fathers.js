@@ -1,21 +1,3 @@
-/* Bibley 7.9: Church Fathers & Summa Theologica - a reading library, each half switchable in Settings.
-   Church Fathers: 18 fathers (Justin Martyr to John of Damascus), 67 complete works, organized by father with a portrait.
-   8.2: all of Augustine's works in the Nicene and Post-Nicene Fathers (NPNF I, vols 1-8 via New Advent; 49 works), listed on his
-   page in fold-out category groups (cf-index.json: father.cats, work.c). Big works are split into numbered files of about 1.1 MB
-   (cf-aug-psalms-1..4.json etc.); each still loads only when opened.
-   Summa Theologica: St. Thomas Aquinas, all of it (I, I-II, II-II, III, Supplement + appendices), Part > Question > Article.
-   Every text is a public-domain English translation, credited on its page: ANF/NPNF (1885-1900) via New Advent (Gregory of Nyssa
-   via CCEL) and the 1920 English Dominican translation of the Summa via New Advent. Portraits: public-domain artworks from
-   Wikimedia Commons, credited under "Sources & image credits".
-   Open from the Books drawer (8.1.1: the Fathers tab beside Old/New/Lost; was a row under the tabs) or More > Church Fathers & Summa. No lock (unlike Lost Books).
-   Data, loaded only when needed: cf-index.json (fathers, works, chapter titles) + one cf-<work>.json per work (City of God in 2; 8.2 Augustine's Psalms in 4, Letters/Tractates/Sermons in 2);
-   st-index.json (parts, questions, article titles) + st-<part>-N.json (about 1 MB each). Portraits: fp-<id>.jpg.
-   Settings > Reading > Libraries: localStorage "bibley_fathers_v1" {fathers, summa} (both default on, synced like every bibley_
-   setting); every change fires window event "bibley:fathers-prefs". Also stored: "bibley_fathers_last" (last thing read),
-   "bibley_fathers_size" (text size).
-   8.3: St. Thomas Aquinas's Catena Aurea on the four Gospels (1841-45 Oxford/Newman translation) sits beside the Summa as four
-   works under Aquinas (ca-index.json + cf-catena-<g>-N.json, same section/paragraph format as the fathers' works; excerpt
-   paragraphs are [father, citation, text]). It follows the Summa switch. API: window.BibleyFathers.open(), .openFather(id), .openSummaHome(), .openWork(id, sec), .openSumma(part, q, a), .drawer(listEl). */
 (function () {
   "use strict";
   if (window.BibleyFathers) return;
@@ -34,7 +16,6 @@
   function label() { var p = prefs(); return p.fathers && p.summa ? "Church Fathers & Summa" : p.fathers ? "Church Fathers" : "Summa Theologica"; }
   function toast(t) { try { if (window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast) window.BibleyFX.ui.toast(t); else if (window.bibleyToast) window.bibleyToast(t); } catch (e) {} }
 
-  /* ---------- data (lazy) ---------- */
   var files = {};
   function getJSON(f) {
     if (!files[f]) { files[f] = fetch(base() + f).then(function (r) { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); files[f].catch(function () { delete files[f]; }); }
@@ -49,7 +30,6 @@
     a.push(p.summa ? getJSON("ca-index.json").then(function (d) { CA = d; }) : Promise.resolve());
     return Promise.all(a);
   }
-  // 8.3: Catena Aurea works belong to Aquinas and follow the Summa switch
   function isCat(id) { return /^catena-/.test(String(id || "")); }
   function workOk(id) { var p = prefs(); return isCat(id) ? p.summa : p.fathers; }
   function fnav(f) { return f.id === "aquinas" ? { v: "home", to: "cfaSumma" } : { v: "father", f: f.id }; }
@@ -61,7 +41,6 @@
   function img(f) { return base() + f; }
   function size() { var n = +(ls(K_SIZE) || 0) || 0; return Math.max(-2, Math.min(4, n)); }
 
-  /* ---------- shell + history ---------- */
   var root = null, stack = [], q = "";
   function build() {
     if (root) return;
@@ -88,10 +67,8 @@
     return true;
   }
   function open() { show(); }
-  // 8.1.1: open straight at one father's page, or at the Summa shelf on the library home (used by the Books drawer's Fathers tab)
   function openFather(id) { if (!prefs().fathers || !show()) return; loadIdx().then(function () { if (father(id)) go({ v: "father", f: id }); }); }
   function openSummaHome(to) { if (!prefs().summa) return; build(); if (!isOpen()) { stack = []; root.classList.add("open"); document.documentElement.classList.add("cfa-noscroll"); } go({ v: "home", to: to || "cfaSumma" }); }
-  // v8.0: an optional paragraph index (pp) scrolls to that paragraph and marks it (used by "Fathers on this verse")
   function openWork(id, s, pp) { if (!workOk(id) || !show()) return; loadIdx().then(function () { var x = work(id); if (x) go(s != null ? { v: "read", w: id, s: +s, pp: pp == null ? null : +pp } : { v: "work", w: id }); }); }
   function openSumma(p, qq, a, pp) { if (!prefs().summa || !show()) return; loadIdx().then(function () { var P = part(p); if (!P) return; if (qq == null) go({ v: "part", p: p }); else if (a == null) go({ v: "q", p: p, q: String(qq) }); else go({ v: "art", p: p, q: String(qq), a: +a - 1, pp: pp == null ? null : +pp }); }); }
   function markPara(b, top) {
@@ -122,7 +99,6 @@
   var nav = function (o) { return " data-nav='" + esc(JSON.stringify(o)) + "'"; };
   function portrait(src, alt, cls) { return '<img class="cfa-pt ' + (cls || "") + '" src="' + esc(img(src)) + '" alt="' + esc(alt) + '" loading="lazy" width="256" height="256">'; }
 
-  /* ---------- home ---------- */
   function lastRead() { try { return JSON.parse(ls(K_LAST) || "null"); } catch (e) { return null; } }
   function contHtml() {
     var l = lastRead(), p = prefs(); if (!l) return "";
@@ -166,7 +142,6 @@
     var t = fold(raw).trim(); if (!t) return "";
     var p = prefs(), out = [], words = t.split(/\s+/), LIM = 60;
     var has = function (s) { s = fold(s); return words.every(function (w) { return s.indexOf(w) >= 0; }); };
-    // Summa reference: "I q2 a3", "i-ii 90 1", "q 2 a 3", "summa 2 3"
     if (p.summa && ST) {
       var m = /^(?:summa\s*|st\s*)?(suppl\.?|supplement|i-ii|ii-ii|1-2|2-2|iii|ii|i|1a|3a)?[\s,.]*q(?:uestion)?\.?\s*(\d+)(?:[\s,.]*a(?:rt(?:icle)?)?\.?\s*(\d+))?$/.exec(t) || /^(suppl\.?|supplement|i-ii|ii-ii|1-2|2-2|iii|i|1a|3a)\s+(\d+)(?:\s+(\d+))?$/.exec(t);
       if (m) {
@@ -179,7 +154,6 @@
       }
     }
     if (p.fathers && CF) {
-      // 8.2: fathers and whole works first (so a group name like "pelagian" lists the works), then chapters
       CF.fathers.forEach(function (f) {
         if (has(f.n + " " + f.pl + " " + f.d)) out.push(hit({ v: "father", f: f.id }, f.n, f.d + " \u00b7 " + f.pl, f.img));
         f.w.forEach(function (w) {
@@ -211,7 +185,6 @@
   }
   function hit(v, t, s, im) { return '<button type="button" class="cfa-row cfa-hit"' + nav(v) + ">" + portrait(im, "", "xs") + '<span class="cfa-rt"><b>' + esc(t) + "</b><small>" + esc(s) + "</small></span></button>"; }
 
-  /* ---------- a father ---------- */
   function vFather(b, top) {
     var f = father(top.f); if (!f) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
     title(f.n);
@@ -220,8 +193,6 @@
     wireNav(b);
     b.querySelectorAll(".cfa-cat").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) catOpen[f.id + "|" + d.dataset.cat] = 1; else delete catOpen[f.id + "|" + d.dataset.cat]; }); });
   }
-  /* 8.2: a father with many works (Augustine, 49) lists them by category (w.c, order in f.cats), each a fold-out group;
-     the first group starts open, and groups opened stay open while the app runs. Fathers without categories list flat as before. */
   var catOpen = {};
   function wrow(w) { return '<button type="button" class="cfa-row cfa-wrow"' + nav({ v: "work", w: w.id }) + '><span class="cfa-rt"><b>' + esc(w.t) + "</b><small>" + w.s.length + (w.s.length === 1 ? " part" : " parts") + "</small></span></button>"; }
   function worksHtml(f) {
@@ -244,7 +215,6 @@
   }
   function totalWorks() { var n = 0; if (CF) CF.fathers.forEach(function (f) { n += f.w.length; }); return n; }
 
-  /* ---------- a work: table of contents ---------- */
   function vWork(b, top) {
     var x = work(top.w); if (!x) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
     var w = x.w, f = x.f; title(w.t);
@@ -268,7 +238,6 @@
   }
   function tools() { return '<span class="cfa-sz"><button type="button" data-sz="-1" aria-label="Smaller text">A-</button><button type="button" data-sz="1" aria-label="Bigger text">A+</button></span>'; }
   function wireSize(b) { b.querySelectorAll("[data-sz]").forEach(function (x) { x.onclick = function () { ls(K_SIZE, String(Math.max(-2, Math.min(4, size() + (+x.dataset.sz))))); var t = b.querySelector(".cfa-text"); if (t) t.style.fontSize = (18 + size() * 2) + "px"; }; }); }
-  /* ---------- reader: one chapter / section of a work ---------- */
   function vRead(b, top) {
     var x = work(top.w); if (!x) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
     var w = x.w, f = x.f, s = Math.max(0, Math.min(w.s.length - 1, top.s | 0)), ent = w.s[s];
@@ -290,7 +259,6 @@
   }
   function pager(prev, next, mid) { return '<div class="cfa-pager"><button type="button" class="cfa-btn" data-to="-1"' + (prev ? "" : " disabled") + '>\u2039 Previous</button><span>' + esc(mid) + '</span><button type="button" class="cfa-btn" data-to="1"' + (next ? "" : " disabled") + ">Next \u203a</button></div>"; }
 
-  /* ---------- Summa: part > question > article ---------- */
   function vPart(b, top) {
     var P = part(top.p); if (!P) { b.innerHTML = '<div class="cfa-empty">Not in the library.</div>'; return; }
     title("Summa " + P.id);
@@ -335,7 +303,6 @@
       });
     }).catch(function () { failed(b); });
   }
-  /* ---------- sources & image credits ---------- */
   function vCredits(b) {
     title("Sources & image credits");
     var cr = (CF && CF.credits) || [], p = prefs(), names = {};
@@ -352,9 +319,6 @@
     }
   }
 
-  /* ---------- entry point (8.1.1): the Fathers tab in the Books drawer (bibley-nav.js owns the tab bar and calls drawer(list)).
-     Replaces the 7.9 "Fathers & Summa" row under the tabs. Rows follow the switches: no fathers when Church Fathers is off,
-     no Summa row when Summa is off; the tab itself is hidden when both are off. ---------- */
   function closeDrawer() { try { if (window.BibleyCore && window.BibleyCore.closeDrawer) window.BibleyCore.closeDrawer(); else { var cb = document.getElementById("closeNavBtn"); if (cb) cb.click(); } } catch (er) {} }
   function drawer(list) {
     if (!list) return;

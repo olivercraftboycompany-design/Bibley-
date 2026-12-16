@@ -1,10 +1,3 @@
-/* bibley-tour.js - Bibley 10.2 (2026-12-06): the quick tour (window.BibleyTour).
-   Offered to new users on the welcome screen ("Take a quick tour"), and any time from Settings > Welcome screen.
-   Six short steps, each lighting up the real control on screen: Read (Books), Study Assistant, Today, Writings,
-   Friends (in More), Settings. A tab the bottom bar has moved under "More tabs" (bibley-dockfit.js) lights up More tabs
-   instead and says so. Next / Back / Done, Skip tour, Esc, and the phone's Back button all work; nothing is tapped for you.
-   Styled like Bibley's sheets (bibley-welcome.css, .btr-*). Stored: nothing.
-   Public: window.BibleyTour = { start({onEnd}), stop(), isOpen(), STEPS } */
 (() => {
   "use strict";
   if (window.BibleyTour) return;
@@ -12,7 +5,6 @@
   const vis = el => { if (!el || el.hidden) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden"; };
   const dockTab = a => { const d = document.querySelector('.pane[data-pane="a"] .pager .fx-dock') || document.querySelector(".fx-dock"); return d && d.querySelector('button[data-a="' + a + '"]'); };
   const moreTabs = () => document.querySelector(".fx-dock .dkf-more");
-  // [title, text, find the control (returns {el, under})]
   const STEPS = [
     ["Read", "Tap Books to open any book and chapter. Swipe or use the arrows to turn the page, and tap a verse to highlight it, take a note or compare translations.", () => ({ el: document.getElementById("openNavBtn") })],
     ["Study Assistant", "Ask Bibley anything about what you\u2019re reading. The button at the top of the Study Assistant picks your AI: Offline on this phone, Bibley Cloud or Bibley API.", () => ({ el: document.getElementById("openAiBtn") })],

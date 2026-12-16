@@ -1,8 +1,4 @@
-/* bibley-prophecy.css - Bibley 9.5 (2026-12-04): Prophecy Finder (bibley-prophecy.js).
-   The pop-up is the app's shared bottom sheet (.fx-sheet); these rules style its contents, the category list, the status
-   filter, the result cards and the "Find prophecies about ..." / Study Assistant entry buttons. */
 
-/* above the full-page Study Notebook (.snbx, z-index 70) while the finder is open */
 html.bpf-on .fx-scrim { z-index: 76; }
 html.bpf-on .fx-sheet { z-index: 77; }
 
@@ -22,12 +18,10 @@ html.bpf-on .fx-sheet { z-index: 77; }
 .bpf-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--gold); animation: bpf-spin .8s linear infinite; flex-shrink: 0; }
 @keyframes bpf-spin { to { transform: rotate(360deg); } }
 
-/* example chips, fulfillment chips */
 .bpf-exs { display: flex; flex-wrap: wrap; gap: 6px; }
 .bpf-chip { border: 1px solid var(--border); background: rgba(201,168,103,.07); color: var(--gold-soft); border-radius: 999px; padding: 5px 11px; font: 13px 'Source Serif 4', Georgia, serif; cursor: pointer; }
 .bpf-chip:active { transform: scale(.98); }
 
-/* categories */
 .bpf-cats { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .bpf-cat { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--bg-panel); color: var(--ink); border-radius: 14px; padding: 11px 14px; cursor: pointer; font: inherit; }
 .bpf-cat span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -37,14 +31,12 @@ html.bpf-on .fx-sheet { z-index: 77; }
 .bpf-crumb { display: flex; align-items: center; gap: 10px; }
 .bpf-crumb b { font-family: 'Fraunces', Georgia, serif; font-weight: 600; color: var(--gold-soft); font-size: 15px; min-width: 0; }
 
-/* status filter */
 .bpf-filters { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
 .bpf-filters::-webkit-scrollbar { display: none; }
 .bpf-fchip { flex-shrink: 0; border: 1px solid var(--border); background: none; color: var(--ink-dim); border-radius: 999px; padding: 5px 11px; font: 12.5px 'Source Serif 4', Georgia, serif; cursor: pointer; white-space: nowrap; }
 .bpf-fchip b { font-weight: 600; margin-left: 2px; }
 .bpf-fchip.on { background: var(--gold); border-color: var(--gold); color: var(--bg); }
 
-/* result cards */
 .bpf-r { border: 1px solid var(--border); background: var(--bg-panel); border-radius: 14px; padding: 12px 14px; }
 .bpf-r.bpf-ai { border-style: dashed; }
 .bpf-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -82,7 +74,6 @@ html.theme-sepia .bpf-s-differ, html.theme-light .bpf-s-differ { color: #7a4590;
 .bpf-sk i:last-child { width: 74%; }
 @keyframes bpf-sh { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 
-/* entry rows: Books drawer search (uses .bvf-entry's look) and the Study Assistant button */
 .bpf-entry { display: flex; width: 100%; align-items: center; gap: 10px; border: 1px dashed var(--border); background: rgba(201,168,103,.07); color: var(--gold-soft); border-radius: 12px; padding: 10px 12px; margin: 6px 0; font: 15px 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
 .bpf-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .msg .bpf-chat { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }

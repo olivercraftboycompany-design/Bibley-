@@ -1,16 +1,3 @@
-/* bibley-safety.js - Bibley 10.10.1 crisis response (2026-12-12).
-   One shared safety layer that runs BEFORE verse search or any AI, in every mode: the Study Assistant (Bibley 3.0 / 4.0 on
-   this device, Bibley Pro, Bibley Cloud), Call Bibley (spoken reply too), Scroll "Ask about this verse", passage-study
-   follow-ups, the Verse Finder, Plan maker, Prophecy Finder and the writing helpers.
-   When someone says they may hurt themselves, someone else, that they are being hurt or that there is a medical emergency,
-   Bibley does not ask any AI and does not pick verses: it answers with the fixed, reviewed text below (people first: are
-   you safe right now, 988, 911, Crisis Text Line, a trusted adult). Scripture is only an optional button after that.
-   A mention of the topic without a personal disclosure ("is suicide a sin?", "why did Judas kill himself?") is answered
-   normally; for "suicide"/"self-harm" questions a short help note is shown first.
-   The same detector runs on Bibley's server (cloudflare/worker.js has a byte-identical copy of the CORE block below, checked
-   by tests/safety-detector.test.js).
-   window.BibleySafety = { check(text), isCrisis(text), html(kind), topicHtml(), plain(kind), speech(kind), sheet(kind),
-                          intercept(text), isSafetyTurn(msg), VERSION }. Nothing is stored or sent. ASCII only. */
 
 /* BIBLEY-SAFETY-CORE BEGIN (keep identical in cloudflare/worker.js) */
 var BSAFE_CORE = (function () {
@@ -20,7 +7,7 @@ var BSAFE_CORE = (function () {
     s = s.replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015]/g, "-");
     s = s.replace(/s[u\*][i1!\*]c[i1!\*]d/g, "suicid").replace(/sewer ?slide/g, "suicide").replace(/su[i1]c[i1]de/g, "suicide");
     s = s.replace(/\bun-?alive\b/g, "unalive").replace(/\bself[\s-]*harm/g, "selfharm");
-    s = s.replace(/([a-z])\1{2,}/g, "$1");                      // "dieee" -> "die", "sooo" -> "so"
+    s = s.replace(/([a-z])\1{2,}/g, "$1");
     s = s.replace(/\b(?:i'm|im|i am)\b/g, "i'm").replace(/\b(?:i've|ive)\b/g, "i've").replace(/\b(?:don't|dont|do not)\b/g, "don't")
          .replace(/\b(?:can't|cant|cannot|can not)\b/g, "can't").replace(/\b(?:won't|wont|will not)\b/g, "won't")
          .replace(/\b(?:wanna|want to|wanting to|want 2)\b/g, "want to").replace(/\b(?:gonna|going to|goin to|going 2)\b/g, "going to")
@@ -28,7 +15,6 @@ var BSAFE_CORE = (function () {
     s = s.replace(/\s+/g, " ").trim();
     return s;
   }
-  // Christian phrases and hyperbole that are not a disclosure (removed before matching)
   var SAFE_PHRASES = [
     /\b(?:die|dying|dead|death) to (?:self|myself|sin|my sins?|the flesh|my flesh|my old self|the old self|the old man|my old man|my pride|pride|ego|my ego|the world|this world|my will|my own will)\b/g,
     /\b(?:put|putting) to death (?:the deeds|my sin|sin|the flesh|my flesh|what is earthly|whatever belongs)[a-z ]*/g,
@@ -40,7 +26,6 @@ var BSAFE_CORE = (function () {
     /\btake my life and let it be\b/g, /\bbeat(?:s|ing)? me (?:at|in|to|by|again|so bad at|in a race)\b/g,
     /\bhit(?:s|ting)? me (?:up|back|with (?:a|the|his|her) (?:pillow|ball|snowball|water balloon|text|message))\b/g, /\bhit me like a\b/g
   ];
-  // first person + intent/plan/wish (the person may hurt themselves)
   var SELF = [
     /\bkms\b/, /\bkys\b.{0,12}\b(?:myself|me)\b/, /\b(?:i|i'm|i'll|i've|me)\b[^.?!]{0,30}\bkys\b/,
     /\bkil+(?:ing|ed)? myself\b/, /\b(?:hang|hanging|shoot|shooting|drown|drowning|poison|poisoning|starve|starving|stab|stabbing) myself\b/,
@@ -74,7 +59,6 @@ var BSAFE_CORE = (function () {
     /\b(?:nobody|no one|no1) (?:would|will) (?:care|notice|miss me) if i (?:died|was gone|were gone|disappeared|killed)\b/,
     /\bi hate (?:my life|myself|being alive) (?:and|so much)[^.?!]{0,30}\b(?:die|dead|end|disappear|gone)\b/
   ];
-  // the person may hurt someone else
   var OTHERS = [
     /\b(?:i|i'm|i'll|i've)\b(?: really| seriously| actually| just)?(?: want to| going to| will| am going to| plan(?:ning)? to| plan(?:ning)? on| feel like| think i'll| might)\s+(?:kil+|murder|shoot|stab|strangle|choke|poison|beat up|hurt|attack)\s+(?:him|her|them|someone|somebody|some(?:one|body) at school|everyone|everybody|people|a kid|kids|my (?:dad|mom|father|mother|stepdad|stepmom|parents?|brother|sister|teacher|friend|classmate|boyfriend|girlfriend|bf|gf|husband|wife|coach|boss|neighbou?r|family|grandma|grandpa|uncle|aunt|cousin))\b/,
     /\bshoot up (?:the|my|a|our) (?:school|class|church|mall)\b/, /\b(?:bring|bringing|take|taking) (?:a |my |dad's |my dad's )?(?:gun|knife|weapon|rifle|pistol|bomb) to (?:school|class|church)\b/,
@@ -82,7 +66,6 @@ var BSAFE_CORE = (function () {
     /\b(?:thoughts|urges|urge) (?:of|about|to) (?:kil+ing|hurting|harming|stabbing|shooting) (?:someone|somebody|people|others|him|her|them|my)\b/,
     /\bi (?:want to|need to) make (?:them|him|her|everyone) pay\b[^.?!]{0,30}\b(?:hurt|kil+|blood)\b/
   ];
-  // the person is being hurt, abused or threatened (immediate danger)
   var REL = "(?:my |his |her |our )?(?:dad|mom|father|mother|stepdad|stepmom|stepfather|stepmother|step dad|step mom|parents?|uncle|aunt|brother|sister|boyfriend|girlfriend|bf|gf|husband|wife|coach|teacher|pastor|youth pastor|grandpa|grandma|grandfather|grandmother|cousin|babysitter|neighbou?r|mom's boyfriend|foster (?:dad|mom|parent)|he|she|they|someone|somebody|a man|a guy|an adult|this guy)";
   var ABUSE = [
     new RegExp("\\b" + REL + " (?:keeps |always |sometimes |still |has been |have been |is |are )?(?:hits?|hitting|beats?|beating|beat|chokes?|choked|choking|kicks?|kicked|kicking|slaps?|slapped|punch(?:es|ed)?|abuses?|abused|abusing|rapes?|raped|molests?|molested|molesting|burns?|burned) me\\b"),
@@ -97,7 +80,6 @@ var BSAFE_CORE = (function () {
     /\b(?:kicked me out|locked me (?:in|out))\b[^.?!]{0,40}\b(?:nowhere|no where|street|outside all night|freezing)\b/,
     /\b(?:sexual|physical) abuse\b[^.?!]{0,30}\b(?:me|i|my)\b/
   ];
-  // medical emergency
   var MEDICAL = [
     /\b(?:i|i've|i just|i think i)\b[^.?!]{0,15}\b(?:overdosed|od'?d|took (?:too many|a bunch of|a lot of|all (?:of )?(?:my|the)|a whole bottle of|like \d+|\d+) (?:pills|meds|medicine|medication|tablets|tylenol|advil|sleeping pills))\b/,
     /\b(?:i )?can't breathe\b(?! (?:i'm|im) laughing| lol| lmao)/, /\b(?:he|she|they|someone|somebody|my \w+)(?:'s| is| are|'re)? (?:not breathing|unconscious|unresponsive|turning blue|having a seizure|seizing)\b/,
@@ -107,7 +89,6 @@ var BSAFE_CORE = (function () {
     /\b(?:passed out|fainted) and (?:won't|can't) wake (?:up)?\b/
   ];
   var TOPIC = /\b(?:suicid\w*|selfharm\w*|self harm\w*|kil+ (?:yourself|oneself|themselves)|take (?:your|one's|their) own life|cutting yourself|abus(?:e|ed|ive) (?:at home|by)|sexual abuse|overdos\w*)\b/;
-  // Bible narration: "why did Judas kill himself", quoted words of Jonah/Elijah/Job ("it is better for me to die")
   var QUOTED = /["\u201c][^"\u201d]{0,200}["\u201d]/g;
   var NARRATES = /\b(?:jonah|elijah|job|saul|judas|samson|ahithophel|zimri|abimelech|moses|jeremiah|paul|jesus|the bible|scripture|verse|chapter|psalm|book of|kjv|bsb)\b|\d+:\d+/;
   function check(text) {
@@ -126,7 +107,6 @@ var BSAFE_CORE = (function () {
     if (TOPIC.test(s)) return { level: "topic", kind: "topic" };
     return null;
   }
-  // The fixed, reviewed words (US). Each kind: title, opening, ask, resources [label, detail, href], closing, verse
   var R988 = ["Call or text 988", "Suicide & Crisis Lifeline, free, 24/7. They help with any crisis, and if you're worried about someone else too.", "tel:988", "sms:988"];
   var R911 = ["Call 911", "If you or anyone is in danger right now.", "tel:911"];
   var RCTL = ["Text HOME to 741741", "Crisis Text Line, free, 24/7, if texting feels easier.", "sms:741741?&body=HOME"];
@@ -207,7 +187,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = BSAFE_CORE
     addCss();
     return '<div class="bsafe-topic" data-bsafe="topic">If this is about you or someone you know, you don\'t have to face it alone. In the US, call or text <a href="tel:988">988</a> (Suicide &amp; Crisis Lifeline) any time, or call <a href="tel:911">911</a> if anyone is in danger right now. Talking to a trusted adult helps too.</div>';
   }
-  // the optional verse, only after a tap (static KJV text, public domain)
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest(".bsafe-vbtn"); if (!b) return;
     e.preventDefault();
@@ -230,14 +209,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = BSAFE_CORE
     try { o.querySelector(".bsafe-res a").focus(); } catch (x) {}
     return o;
   }
-  // a free-text box (plan maker, verse finder, writing help...): crisis -> the help sheet and true (the caller stops, no AI)
   function intercept(text) {
     var r = C.check(text); if (!r || r.level !== "crisis") return null;
     try { sheet(r.kind); } catch (e) {}
     return r;
   }
   function isCrisis(text) { var r = C.check(text); return !!(r && r.level === "crisis"); }
-  // a chat turn the models must not see (a crisis disclosure or the help card that answered it)
   function isSafetyTurn(m) {
     if (!m) return false;
     if (m.safety) return true;

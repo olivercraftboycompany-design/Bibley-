@@ -1,21 +1,3 @@
-/* bibley-planmaker.js - Bibley 9.6 (2026-12-04): Make your own plan.
-   A reading-plan builder that saves plans which behave exactly like the built-in ones in bibley-features.js
-   (same plans list, Today card, "Mark today's reading done", streak, chapters marked read, resume, sync and backup).
-   - Builder (Reading plans > "+ Make your own plan"): name; what to read (whole Bible, OT, NT, Gospels, Psalms & Proverbs,
-     a mix such as one OT + one NT + one psalm a day, chosen books, a list of passages like "John 1-5, Romans 8, Psalm 23",
-     or a day-by-day list); pace (number of days, chapters a day or an end date); start date; which weekdays you read
-     (rest days are skipped and don't break the streak); a live preview with the finish date and the first days.
-   - Ask AI to build it: a short request ("30 days on prayer") goes to window.BibleyAI.raw, which must answer in a strict
-     "DAY n: title | ref; ref" format; every reference is checked against the KJV book/chapter/verse counts, bad ones are
-     dropped, and the result opens in the builder (Day by day) to edit before saving.
-   - Help me build a plan: a short questionnaire (goal, experience, minutes a day, days a week, how long, topic) that builds a
-     plan with offline rules (or the AI for a topic), shows the preview, and offers Start / Edit in the plan maker / Skip.
-     Shown once on a fresh install's first launch (localStorage "bibley_planquiz_v1"), skippable; any time from Reading plans.
-   - Each plan you made: Start/Resume, Edit, Rename, Restart, Share as text, Delete (Reading plans > Edit).
-   Stored: "bibley_myplans_v1" [{ id, name, days: [[[book, chapter(, 1 = only part of the chapter)], ...], ...], labels, titles,
-   weekdays, start, blurb, cfg (builder settings, to edit again), created, updated }]. Syncs and backs up like every bibley_ key.
-   Works offline except the AI. No reminders: Bibley has no per-plan reminder mechanism (only the daily-verse notification).
-   API: window.BibleyPlanMaker = { open(cfg|id), manage(id), quiz(opts), parsePassages(text), parseDayList(text), build(cfg), parseAI(text), aiBuild(request), save(plan), remove(id), list(), exportText(id) } */
 (() => {
   "use strict";
   if (window.BibleyPlanMaker) return;
@@ -24,7 +6,6 @@
   const { BOOKS } = C;
   const P = FX.plans, ui = FX.ui, esc = ui.esc, h = ui.h, toast = ui.toast;
   const KQ = "bibley_planquiz_v1";
-  // verses per chapter for the 66 books (KJV), the same table as bibley-progress.js
   const VC = "31,25,24,26,32,22,24,22,29,32,32,20,18,24,21,16,27,33,38,18,34,24,20,67,34,35,46,22,35,43,55,32,20,31,29,43,36,30,23,23,57,38,34,34,28,34,31,22,33,26|22,25,22,31,23,30,25,32,35,29,10,51,22,31,27,36,16,27,25,26,36,31,33,18,40,37,21,43,46,38,18,35,23,35,35,38,29,31,43,38|17,16,17,35,19,30,38,36,24,20,47,8,59,57,33,34,16,30,37,27,24,33,44,23,55,46,34|54,34,51,49,31,27,89,26,23,36,35,16,33,45,41,50,13,32,22,29,35,41,30,25,18,65,23,31,40,16,54,42,56,29,34,13|46,37,29,49,33,25,26,20,29,22,32,32,18,29,23,22,20,22,21,20,23,30,25,22,19,19,26,68,29,20,30,52,29,12|18,24,17,24,15,27,26,35,27,43,23,24,33,15,63,10,18,28,51,9,45,34,16,33|36,23,31,24,31,40,25,35,57,18,40,15,25,20,20,31,13,31,30,48,25|22,23,18,22|28,36,21,22,12,21,17,22,27,27,15,25,23,52,35,23,58,30,24,42,15,23,29,22,44,25,12,25,11,31,13|27,32,39,12,25,23,29,18,13,19,27,31,39,33,37,23,29,33,43,26,22,51,39,25|53,46,28,34,18,38,51,66,28,29,43,33,34,31,34,34,24,46,21,43,29,53|18,25,27,44,27,33,20,29,37,36,21,21,25,29,38,20,41,37,37,21,26,20,37,20,30|54,55,24,43,26,81,40,40,44,14,47,40,14,17,29,43,27,17,19,8,30,19,32,31,31,32,34,21,30|17,18,17,22,14,42,22,18,31,19,23,16,22,15,19,14,19,34,11,37,20,12,21,27,28,23,9,27,36,27,21,33,25,33,27,23|11,70,13,24,17,22,28,36,15,44|11,20,32,23,19,19,73,18,38,39,36,47,31|22,23,15,17,14,14,10,17,32,3|22,13,26,21,27,30,21,22,35,22,20,25,28,22,35,22,16,21,29,29,34,30,17,25,6,14,23,28,25,31,40,22,33,37,16,33,24,41,30,24,34,17|6,12,8,8,12,10,17,9,20,18,7,8,6,7,5,11,15,50,14,9,13,31,6,10,22,12,14,9,11,12,24,11,22,22,28,12,40,22,13,17,13,11,5,26,17,11,9,14,20,23,19,9,6,7,23,13,11,11,17,12,8,12,11,10,13,20,7,35,36,5,24,20,28,23,10,12,20,72,13,19,16,8,18,12,13,17,7,18,52,17,16,15,5,23,11,13,12,9,9,5,8,28,22,35,45,48,43,13,31,7,10,10,9,8,18,19,2,29,176,7,8,9,4,8,5,6,5,6,8,8,3,18,3,3,21,26,9,8,24,13,10,7,12,15,21,10,20,14,9,6|33,22,35,27,23,35,27,36,18,32,31,28,25,35,33,33,28,24,29,30,31,29,35,34,28,28,27,28,27,33,31|18,26,22,16,20,12,29,17,18,20,10,14|17,17,11,16,16,13,13,14|31,22,26,6,30,13,25,22,21,34,16,6,22,32,9,14,14,7,25,6,17,25,18,23,12,21,13,29,24,33,9,20,24,17,10,22,38,22,8,31,29,25,28,28,25,13,15,22,26,11,23,15,12,17,13,12,21,14,21,22,11,12,19,12,25,24|19,37,25,31,31,30,34,22,26,25,23,17,27,22,21,21,27,23,15,18,14,30,40,10,38,24,22,17,32,24,40,44,26,22,19,32,21,28,18,16,18,22,13,30,5,28,7,47,39,46,64,34|22,22,66,22,22|28,10,27,17,17,14,27,18,11,22,25,28,23,23,8,63,24,32,14,49,32,31,49,27,17,21,36,26,21,26,18,32,33,31,15,38,28,23,29,49,26,20,27,31,25,24,23,35|21,49,30,37,31,28,28,27,27,21,45,13|11,23,5,19,15,11,16,14,17,15,12,14,16,9|20,32,21|15,16,15,13,27,14,17,14,15|21|17,10,10,11|16,13,12,13,15,16,20|15,13,19|17,20,19|18,15,20|15,23|21,13,10,14,11,15,14,23,17,12,17,14,9,21|14,17,18,6|25,23,17,25,48,34,29,34,38,42,30,50,58,36,39,28,27,35,30,34,46,46,39,51,46,75,66,20|45,28,35,41,43,56,37,38,50,52,33,44,37,72,47,20|80,52,38,44,39,49,50,56,62,42,54,59,35,35,32,31,37,43,48,47,38,71,56,53|51,25,36,54,47,71,53,59,41,42,57,50,38,31,27,33,26,40,42,31,25|26,47,26,37,42,15,60,40,43,48,30,25,52,28,41,40,34,28,41,38,40,30,35,27,27,32,44,31|32,29,31,25,21,23,25,39,33,21,36,21,14,23,33,27|31,16,23,21,13,20,40,13,27,33,34,31,13,40,58,24|24,17,18,18,21,18,16,24,15,18,33,21,14|24,21,29,31,26,18|23,22,21,32,33,24|30,30,21,23|29,23,25,18|10,20,13,18,28|12,17,18|20,15,16,16,25,21|18,26,17,22|16,15,15|25|14,18,19,16,14,20,28,13,28,39,40,29,25|27,26,18,17,20|25,25,22,19,14|21,22,18|10,29,24,21,21|13|14|25|20,29,22,11,14,17,17,13,21,11,19,17,18,20,8,21,18,24,21,15,27,21".split("|").map(b => b.split(",").map(Number));
   const NB = 66, OT_N = 39;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
@@ -38,20 +19,18 @@
   const bname = b => BOOKS[b][1] === "Psalm" ? "Psalms" : BOOKS[b][1];
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], WD1 = ["S", "M", "T", "W", "T", "F", "S"];
   const ALLWD = [0, 1, 2, 3, 4, 5, 6];
-  const MIN_PER_CH = 4;   // about four minutes to read an average chapter
+  const MIN_PER_CH = 4;
 
-  /* ================= references (validated against the KJV counts) ================= */
   const chs = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= VC[b].length; c++) out.push([b, c]); return out; };
   const books = list => { const out = []; list.forEach(b => { for (let c = 1; c <= VC[b].length; c++) out.push([b, c]); }); return out; };
   const findBook = n => { try { const i = C.findBookIndex(n); return i >= 0 && i < NB ? i : -1; } catch (e) { return -1; } };
   const norm = t => String(t || "").replace(/[\u2012-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim();
-  // one passage -> { items: [[b,c(,1)]], label, w } or { error }
   function parseOne(tok, ctx) {
     tok = norm(tok).replace(/^[*\-\u2022]+\s*/, "").replace(/[.;,]+$/, "");
     if (!tok) return null;
     let b, rest;
     if (/^\d+(?:\s*[:.]\s*\d+)?(?:\s*-\s*\d+(?:\s*[:.]\s*\d+)?)?$/.test(tok) && ctx && ctx.b != null) { b = ctx.b; rest = tok;
-      if (ctx.c != null && !/[:.]/.test(tok)) rest = ctx.c + ":" + tok;   // "Romans 8:1-11, 28" -> verse 28 of chapter 8
+      if (ctx.c != null && !/[:.]/.test(tok)) rest = ctx.c + ":" + tok;
     } else {
       const m = tok.match(/^(.+?)\s*(\d+(?:\s*[:.]\s*\d+)?(?:\s*-\s*\d+(?:\s*[:.]\s*\d+)?)?)?$/);
       if (!m) return { error: tok };
@@ -64,7 +43,7 @@
     if (ctx) { ctx.b = b; ctx.c = null; }
     if (!rest) return { items: chs(b, b), label: null, w: nc, whole: true };
     let m;
-    if (nc === 1 && /^\d+(?:-\d+)?$/.test(rest) && rest !== "1") rest = "1:" + rest;   // Jude 3, Obadiah 1-4: verses of the only chapter
+    if (nc === 1 && /^\d+(?:-\d+)?$/.test(rest) && rest !== "1") rest = "1:" + rest;
     if ((m = rest.match(/^(\d+)(?:-(\d+))?$/))) {
       let c1 = +m[1], c2 = m[2] ? +m[2] : c1;
       if (c1 < 1 || c2 > nc || c2 < c1) return { error: tok + " (" + bname(b) + " has " + nc + " chapter" + (nc === 1 ? "" : "s") + ")" };
@@ -89,7 +68,6 @@
     }
     return { error: tok };
   }
-  // "John 1-5, Romans 8, Psalm 23" -> { units: [{items,label,w}], errors: [text] }; a chapter range becomes one unit per chapter
   function parsePassages(text) {
     const units = [], errors = [], ctx = {};
     norm(String(text || "").replace(/\n/g, ";")).split(/[;,]/).forEach(t => {
@@ -101,9 +79,6 @@
     });
     return { units, errors };
   }
-  // Day-by-day text (what the AI writes, what Share exports, what you type):
-  //   DAY 1: Title | John 1; Psalm 23        (title optional; "Day 1 - John 1, 2" works too)
-  // -> { days: [{ items, label, title }], errors, dropped }
   function parseDayList(text) {
     const lines = String(text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\r/g, "").split("\n");
     const days = [], errors = []; let dropped = 0;
@@ -121,7 +96,6 @@
     return { days, errors, dropped };
   }
   const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "\u2026" : s; };
-  // several units -> one day {items (chapters, de-duplicated), label (null if all whole chapters), title}
   function mergeUnits(units, title) {
     const items = [], seen = {};
     units.forEach(u => u.items.forEach(it => { const k = it[0] + ":" + it[1]; if (seen[k]) { if (!it[2]) seen[k].length = 2; return; } const x = it.slice(); seen[k] = x; items.push(x); }));
@@ -130,7 +104,6 @@
     return { items, label, title: title || "", w: units.reduce((a, u) => a + u.w, 0) };
   }
 
-  /* ================= sources and the schedule ================= */
   const GOSPELS = [39, 40, 41, 42];
   const SOURCES = [
     ["bible", "Whole Bible"], ["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["pp", "Psalms & Proverbs"],
@@ -162,19 +135,15 @@
   }
   const DEF_CFG = () => ({ name: "", src: "nt", books: [], passages: "", daylist: "", tracks: ["ot", "nt", "ps"], pace: "days", days: 30, cpd: 3, end: "", start: dayStr(), weekdays: ALLWD.slice() });
   function wdays(cfg) { const w = (cfg.weekdays || []).filter(x => x >= 0 && x <= 6); return w.length ? w : ALLWD.slice(); }
-  // reading dates for n reading days from start, skipping rest days
   function datesFor(start, n, wd) { const out = []; let d = validDate(start) ? start : dayStr(), guard = 0; while (out.length < n && guard++ < 40000) { if (wd.includes(toDate(d).getDay())) out.push(d); d = addDays(d, 1); } return out; }
   function readingDaysUntil(start, end, wd) { if (!validDate(end)) return 0; let n = 0, d = validDate(start) ? start : dayStr(), guard = 0; while (d <= end && guard++ < 40000) { if (wd.includes(toDate(d).getDay())) n++; d = addDays(d, 1); } return n; }
   const splitN = (list, n) => Array.from({ length: n }, (_, d) => list.slice(Math.floor(d * list.length / n), Math.floor((d + 1) * list.length / n)));
-  // balance units across n days by weight (chapters; a few verses weigh less)
   function splitUnits(units, n) {
     const W = units.reduce((a, u) => a + u.w, 0), out = Array.from({ length: n }, () => []); let acc = 0;
     units.forEach((u, i) => { const mid = acc + u.w / 2; acc += u.w; let d = Math.min(n - 1, Math.floor(mid / W * n)); out[d].push(u); });
-    // no empty days: pull a unit forward/back when the weights left a gap (units >= n)
     for (let d = 0; d < n; d++) if (!out[d].length) { const src = out.findIndex((x, j) => x.length > 1 && j !== d); if (src < 0) break; if (src < d) out[d].unshift(out[src].pop()); else out[d].push(out[src].shift()); }
     return out;
   }
-  // build(cfg) -> { days: [{items,label,title}], dates, total (chapters), perDay, minutes, end, errors, warn }
   function build(cfg) {
     cfg = Object.assign(DEF_CFG(), cfg || {});
     const wd = wdays(cfg), start = validDate(cfg.start) ? cfg.start : dayStr();
@@ -195,7 +164,6 @@
       n = Math.max(0, Math.min(n, 3650));
       if (n && longest) {
         const parts = lists.map((l, i) => {
-          // Psalms / Proverbs repeat when the plan is longer than they are (one a day, from the start again)
           if ((sel[i] === "ps" || sel[i] === "pr") && l.length < n) return Array.from({ length: n }, (_, d) => [l[d % l.length]]);
           return splitN(l, n);
         });
@@ -231,7 +199,6 @@
     return (what ? what + " \u00b7 " : "") + b.days.length + " days \u00b7 " + perDayText(b.perDay) + wdT;
   }
 
-  /* ================= storage ================= */
   const list = () => { const a = load(P.key, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
   const get = id => list().find(x => x.id === id) || null;
   const newId = () => "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -264,10 +231,8 @@
     });
     return lines.join("\n");
   }
-  // a saved plan as day-by-day text, for editing plans that have no builder settings
   function toDayList(r) { return exportText(r.id).split("\n").filter(l => /^DAY /.test(l)).join("\n"); }
 
-  /* ================= AI ================= */
   const AI_SYSTEM = "You design Bible reading plans as a careful, denominationally neutral Bible teacher.\n" +
     "The user describes the plan they want (a topic, a part of the Bible, a length). Make a day-by-day plan that fits it. If no length is given, make 30 days. Never more than 120 days.\n" +
     "Use the 66-book Protestant canon, standard English book names (Genesis, Psalms, Song of Solomon, 1 Corinthians, Revelation) and King James Version chapter and verse numbering. Only give references you are completely sure exist.\n" +
@@ -285,12 +250,11 @@
     r.name = nm ? clip(nm[1].replace(/\*\*/g, ""), 60) : "";
     return r;
   }
-  // -> { name, daylist (validated text for the builder), days, dropped, errors } ; throws on no AI / offline / nothing usable
   async function aiBuild(request) {
     const AI = window.BibleyAI;
     if (!AI || !AI.raw) throw Object.assign(new Error("no-ai"), { code: "no-ai" });
     if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
-    if (window.BibleySafety && window.BibleySafety.intercept(request)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
+    if (window.BibleySafety && window.BibleySafety.intercept(request)) throw window.BibleySafety.error();
     const q = clip(request, 400), m = q.match(/(\d{1,3})\s*days?/i), want = m ? Math.min(120, +m[1]) : /\bmonth\b/i.test(q) ? 30 : /\bweek\b/i.test(q) ? 7 : 30;
     const text = await AI.raw(AI_SYSTEM, "Make a Bible reading plan: " + q, { maxTokens: Math.min(4000, 260 + want * 34), accept: t => /\bNONE\b/.test(t) || parseAI(t).days.length > 0 });
     const r = parseAI(text);
@@ -302,7 +266,6 @@
   }
   const aiErr = e => { const c = e && (e.code || e.message); return c === "safety" ? "Bibley showed help options instead of building a plan. You matter: in the US, call or text 988 any time." : c === "offline" || navigator.onLine === false ? "You're offline, so the AI can't be reached. The rest of the plan maker works offline." : c === "no-ai" ? "The AI isn't available here." : c === "none" ? "The AI couldn't make a reading plan from that. Try a topic or part of the Bible." : c === "empty" ? "The AI's answer had no references Bibley could check. Try again or rephrase." : "Couldn't reach the AI right now. Try again in a moment."; };
 
-  /* ================= builder sheet ================= */
   let cfg = null, editing = null;
   function open(arg) {
     editing = null;
@@ -438,7 +401,6 @@
     return "My reading plan";
   }
 
-  /* ================= manage one plan ================= */
   function manage(id) {
     const r = get(id); if (!r) { P.open(); return; }
     const st = P.state(), active = st && st.p.id === id, saved = P.stash()[id];
@@ -473,7 +435,6 @@
     });
   }
 
-  /* ================= Help me build a plan (questionnaire) ================= */
   const GOALS = [["bible", "Read the whole Bible"], ["start", "Just get started"], ["nt", "The New Testament"], ["gospels", "Know Jesus (the Gospels)"], ["pp", "Psalms & Proverbs"], ["topic", "Grow in a topic"]];
   const TOPICS = ["Prayer", "Anxiety & peace", "Faith", "Forgiveness", "Hope", "Love", "Wisdom", "Grief"];
   const EXP = [["new", "New to the Bible"], ["some", "I've read some"], ["lots", "I read it often"]];
@@ -481,9 +442,7 @@
   const DPW = [[7, "Every day"], [6, "6 days"], [5, "Weekdays"], [3, "3 days"]];
   const LEN = [[30, "30 days"], [90, "90 days"], [365, "A year"], [0, "Custom"]];
   const WD_FOR = { 7: ALLWD.slice(), 6: [1, 2, 3, 4, 5, 6], 5: [1, 2, 3, 4, 5], 3: [1, 3, 5] };
-  // Starter path for "Just get started": the life of Jesus, the early church, then letters, psalms and Genesis
   const STARTER = [40, 42, 43, 49, 58, 44, 61, 47, 0, 39, 41, 19, 50, 52, 59, 48];
-  // offline rules: answers -> builder cfg (topic plans go to the AI)
   function quizCfg(a) {
     const wd = WD_FOR[a.dpw] || ALLWD.slice(), start = dayStr();
     const len = Math.max(1, Math.min(3650, +a.len || 30)), end = addDays(start, len - 1);
@@ -496,7 +455,6 @@
     if (a.goal === "nt") return Object.assign(base, { src: a.exp === "new" && (a.mins || 10) >= 10 ? "mix" : "nt", tracks: ["nt", "ps"], name: "New Testament in " + lenName(len) });
     if (a.goal === "gospels") return Object.assign(base, { src: "gospels", name: "The Gospels in " + lenName(len) });
     if (a.goal === "pp") return Object.assign(base, { src: "pp", name: "Psalms & Proverbs in " + lenName(len) });
-    // just get started: as many chapters as minutes x days allow, along the starter path
     const want = Math.max(readingDays, Math.min(cpd * readingDays, 1189)), pick = []; let n = 0;
     const rest = Array.from({ length: NB - OT_N }, (_, k) => k + OT_N).concat([18], Array.from({ length: OT_N }, (_, k) => k));
     for (const b of (a.exp === "lots" ? [44, 45, 46, 47, 48, 49, 50, 51, 22, 18] : []).concat(STARTER, rest)) { if (n >= want) break; if (!pick.includes(b)) { pick.push(b); n += VC[b].length; } }
@@ -595,8 +553,6 @@
   }
   function markQuiz(how) { const q = load(KQ, {}); q.seen = q.seen || dayStr(); q[how] = dayStr(); save(KQ, q); }
 
-  /* ================= first launch ================= */
-  // A fresh install (nothing read, no plan, never opened Today before today) gets the questionnaire once. Existing users never see it.
   let isFirstRun = false;
   (function firstRun() {
     try {
@@ -612,7 +568,6 @@
         save(KQ, { seen: dayStr(), shown: dayStr() });
         quiz({ firstRun: true });
       };
-      // 10.2: after the new-user welcome and its quick tour (bibley-welcome.js / bibley-tour.js), never on top of them
       setTimeout(() => { const W = window.BibleyWelcome; if (W && W.busy && W.busy()) W.after(() => setTimeout(go, 350)); else go(); }, 700);
     } catch (e) {}
   })();

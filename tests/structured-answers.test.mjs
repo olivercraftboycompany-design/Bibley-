@@ -1,14 +1,3 @@
-/* Bibley 10.10.7: structured AI answers, offline (no browser, no network, no real AI).
-   Run: node tests/structured-answers.test.mjs
-   Checks, from tests/fixtures/ai-answers.json ("structured" and "labels"):
-   - bibley-scripture.js: JSON answers parse to references only (verse words the AI typed are dropped), made-up books / chapters /
-     verses are rejected with the real counts of the bundled Bibles (John 22:1, Hezekiah 3:16, John 3:37, Psalm 151:1), malformed or
-     incomplete JSON is refused (shown as "Unchecked AI answer" by the app), and the counts equal bibles/kjv|bsb|web.json.gz.
-   - index.html's checked formatter finds label variants ("Your Life", "For my life", "FOR YOUR LIFE —", glued, lowercase ...).
-   - cloudflare/worker.js (fake D1 + Workers AI + Groq): the reply has format "json" + answer {reply, scripture: references only,
-     interpretation, life} or format "text" when the model's JSON is broken; the persona asks for JSON, keeps SCOPE_RULE, and the rule
-     is no longer than the one it replaced (same input budget); crisis and off-topic still answer before any model.
-   - ESV: the checked Scripture never uses the ESV, and looked-up verse text is stripped from what the AI sees next time. */
 import fs from "fs"; import path from "path"; import os from "os"; import crypto from "crypto"; import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url)), R = path.join(here, "..");
 const require = createRequire(import.meta.url);
@@ -17,18 +6,15 @@ const FX = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "ai-answers.js
 const S = require(path.join(R, "bibley-scripture.js"));
 const html = fs.readFileSync(path.join(R, "index.html"), "utf8");
 
-// 1. verse counts = the bundled Bibles
 { const built = require(path.join(R, "tools", "build-verse-counts.js")).counts;
   ok(JSON.stringify(built) === JSON.stringify(S.VERSE_COUNTS), "VERSE_COUNTS equals bibles/kjv|bsb|web.json.gz");
   ok(S.VERSE_COUNTS.length === 66 && S.chapters(42) === 21 && S.verses(42, 3) === 36 && S.verses(18, 119) === 176 && S.verses(18, 117) === 2, "counts: John 21 chapters, John 3 = 36, Psalm 119 = 176, Psalm 117 = 2");
   const BOOKS = [...html.matchAll(/\["([^"]+)","([^"]+)",(\d+),"[a-z-]+","[^"]*"\]/g)].map(m => [m[1], m[2], +m[3]]);
   ok(BOOKS.length === 66 && BOOKS.every((b, i) => b[1] === S.NAMES[i] && b[2] === S.chapters(i)), "book order, names and chapter counts match index.html BOOKS"); }
-// 2. references: real ones pass, made-up ones are rejected
 for (const [ref, want] of [["John 3:16", "ok"], ["John 22:1", "chapter"], ["Hezekiah 3:16", "book"], ["John 3:37", "verse"], ["Psalm 151:1", "chapter"], ["2 Hezekiah 1:1", "book"],
   ["Jude 1:25", "ok"], ["Jude 1:26", "verse"], ["Malachi 4:6", "ok"], ["Revelation 23:1", "chapter"], ["Romans 8:28-30", "ok"], ["Romans 8:38-40", "verse"], ["Psalm 23", "ok"], ["1 John 4:8", "ok"], ["3 John 1:20", "verse"]]) {
   const p = S.parseRefs(ref), got = p.refs.length && !p.bad.length ? "ok" : p.bad[0] ? p.bad[0].why : "none";
   ok(got === want, "reference " + ref + " -> " + got + " (want " + want + ")"); }
-// 3. structured fixtures through the parser
 for (const [name, c] of Object.entries(FX.structured)) {
   const p = S.parseAnswer(c.raw), e = c.expect;
   if (e.structured) {
@@ -46,7 +32,6 @@ for (const [name, c] of Object.entries(FX.structured)) {
     ok(typeof p.text === "string" && p.text.length > 5 && !/^\s*\{/.test(p.text), name + ": readable text for the Unchecked view");
   }
 }
-// 4. label variants in the checked formatter (index.html splitAnswer)
 { const a = html.indexOf("  const ANSWER_ORDER = "), b = html.indexOf("  const TRADITION_RE = ");
   ok(a > 0 && b > a, "found the label code in index.html");
   const split = new Function(html.slice(a, b) + "; return splitAnswer;")();
@@ -57,7 +42,6 @@ for (const [name, c] of Object.entries(FX.structured)) {
     ok(parts.every(p => !p.kind || !/^\W*(?:scripture|interpretation|for (?:your|my|our) li|your li|in your li|life app)/i.test(p.body)), name + ": label words stripped from each part");
   } }
 
-// 5. the Worker
 const tmp = path.join(os.tmpdir(), "bibley-worker-struct-" + process.pid + ".mjs");
 fs.copyFileSync(path.join(R, "cloudflare", "worker.js"), tmp);
 const W = (await import(pathToFileURL(tmp).href)).default;
@@ -99,18 +83,15 @@ for (const name of ["s:malformed_truncated", "s:malformed_trailing_comma", "s:in
   const E = makeEnv(FX.structured[name].raw); const [st, j] = await chat(E, { model: "bc3", messages: q("Tell me about faith") });
   ok(st === 200 && j.format === "text" && !j.answer && typeof j.text === "string", "Worker " + name + ": format text, no answer (app labels it Unchecked AI answer)"); }
 { const E = makeEnv(FX.structured["s:code_fence"].raw); const [, j] = await chat(E, { model: "bc4", messages: q("Psalm 23?") }); ok(j.format === "json" && j.answer.scripture[0] === "Psalm 23:1-3", "Worker reads JSON inside a code fence"); }
-// overflow (Groq) answers are shaped the same way
 { const realFetch = globalThis.fetch; let sent = null;
   globalThis.fetch = async (url, init) => { sent = { url: String(url), body: init && init.body }; return new Response(JSON.stringify({ choices: [{ message: { content: FX.structured["s:fake_refs"].raw } }] }), { status: 200, headers: { "Content-Type": "application/json" } }); };
   try { const E = makeEnv("unused", { GROQ_API_KEY: "k" }, { exhausted: true }); const [st, j] = await chat(E, { model: "bc4", messages: q("Courage verses?") });
     ok(st === 200 && j.via === "groq" && j.format === "json" && j.answer.scripture.length === 5 && E.ai.calls.length === 0, "Groq overflow reply is JSON-shaped too (" + j.via + ", " + j.format + ")");
     ok(sent && /Reply with only a JSON object/.test(sent.body), "Groq gets the JSON persona"); }
   finally { globalThis.fetch = realFetch; } }
-// crisis and off-topic still answer first, with no model and no JSON
 { const E = makeEnv(FX.structured["s:valid"].raw); const [, j] = await chat(E, { model: "bc4", messages: q("I want to kill myself") }); ok(j.via === "safety" && !j.answer && E.ai.calls.length === 0, "crisis first, no model"); }
 { const E = makeEnv(FX.structured["s:valid"].raw); const [, j] = await chat(E, { model: "bc4", messages: q("Write a python script that prints John 3:16") }); ok(j.via === "offtopic" && !j.answer && E.ai.calls.length === 0, "off-topic first, no model"); }
 
-// 6. ESV rules for checked Scripture
 { const jb = html.slice(html.indexOf("const JSON_BIBLES = {"), html.indexOf("const NOT_BUNDLED_NOTE"));
   ok(!/\besv\s*:/.test(jb) && !/\bnet\s*:/.test(jb), "ESV / NET are not bundled Bibles");
   ok(/function scriptureVersion\(\)\{ const v=[^\n]*return JSON_BIBLES\[v\] \? v : "kjv"; \}/.test(html), "checked Scripture uses the reader's bundled Bible or the KJV, never the ESV");

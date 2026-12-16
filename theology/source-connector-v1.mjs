@@ -1,4 +1,3 @@
-// Private static implementation of frozen bibley.source.v1. No model loading or network calls.
 export class SourceConnector {
   constructor(contract) {
     if (contract?.schema_id !== 'bibley.source.v1') throw new Error('Unsupported source contract');

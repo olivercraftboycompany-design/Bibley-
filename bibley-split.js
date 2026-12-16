@@ -1,11 +1,3 @@
-/* bibley-split.js - Bibley 10.0 (2026-12-05): split screen, reading on one side and notes on the other (window.BibleySplit).
-   More > Split screen notes. Wide screens and landscape: the notes sit beside the reader. Phone portrait: the notes sit
-   under the reader; drag the bar between them to resize. The notes follow the chapter you are reading:
-     - a chapter note (your own words about this passage), saved as you type,
-     - the verse notes you already wrote in this chapter (tap one to jump to the verse; tap a verse, then Note, to add one).
-   Stored: chapter notes in "bibley_passnotes_v1" {"<Book>-<ch>": {id, b, c, text, updated}} (synced, newest wins per
-   chapter, deletes kept as tombstones); "bibley_split_v1" {on, ratio} is this device's layout (not synced).
-   Verse notes stay in bibley_notes_v1 (read here, written only through the existing note sheet). ASCII only. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -30,7 +22,6 @@
     const ta = panel.querySelector(".bt-split-ta");
     ta.addEventListener("input", () => { clearTimeout(saveT); panel.querySelector(".bt-split-saved").textContent = ""; saveT = setTimeout(saveNote, 500); });
     ta.addEventListener("blur", saveNote);
-    // drag to resize (both layouts)
     const grip = panel.querySelector(".bt-split-grip");
     let drag = null;
     const move = e => { if (!drag) return; const r = body.getBoundingClientRect(), pt = e.touches ? e.touches[0] : e;
@@ -85,7 +76,6 @@
   }
   notesStore.on(() => { if (panel && !panel.hidden) draw(true); });
   window.addEventListener("storage", e => { if (e.key === "bibley_notes_v1") drawVerseNotes(); });
-  // the note sheet writes through localStorage in this tab; refresh the list when it closes
   document.addEventListener("click", e => { if (panel && !panel.hidden && e.target.closest(".fx-sheet, .fx-selbar")) setTimeout(drawVerseNotes, 400); }, true);
 
   T.addMenu({ k: "split", ic: T.IC.split, label: () => lay().on ? "Close split screen" : "Split screen notes", go: () => toggle() });

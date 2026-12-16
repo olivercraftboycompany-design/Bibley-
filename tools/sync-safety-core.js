@@ -1,5 +1,3 @@
-/* Copies the crisis-detector CORE block from bibley-safety.js into cloudflare/worker.js (10.10.1).
-   Run after editing bibley-safety.js: node tools/sync-safety-core.js  (tests/safety-detector.test.js fails if they differ) */
 "use strict";
 const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..");
 const B = "/* BIBLEY-SAFETY-CORE BEGIN", E = "/* BIBLEY-SAFETY-CORE END */";

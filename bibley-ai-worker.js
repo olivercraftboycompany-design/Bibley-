@@ -1,21 +1,8 @@
-/* bibley-ai-worker.js - Bibley 8.8 (2026-12-02): runs Bibley 3.0's language model off the main thread, so the app stays
-   scrollable and tappable while it downloads, loads and writes. Module worker, started by bibley-local-ai.js.
-   Backends: "llamacpp" (v8.8, the default: llama.cpp compiled to WebAssembly through wllama, SIMD, multi-threaded when the page is
-   cross-origin isolated, GGUF model kept in the browser's private file system (OPFS) so it downloads once), WebGPU through WebLLM
-   (CreateMLCEngine works inside a dedicated worker) or CPU / WASM through Transformers.js.
-   wllama starts its own inner worker (plus its thread pool) from here, so nothing of it ever runs on the page's thread.
-   Same model files and Cache Storage as before for WebLLM / Transformers.js (webllm/*, transformers-cache).
-   Messages in:  { t: "load", id, backend, gpuId, cpu, rev, dtype, webllmUrl, tjsUrl, gguf, wllamaUrl, wllamaWasm, nCtx, nBatch, threads }
-                 { t: "gen", id, msgs, max, thinking, eos }   { t: "abort" }   { t: "unload", id }
-   Messages out: { t: "prog", id, percent, stage, text }  { t: "ready", id, modelId }  { t: "delta", id, text }
-                 { t: "done", id, aborted }  { t: "err", id, error }  { t: "unloaded", id } */
 let W = null, eng = null, T = null, tok = null, model = null, stopper = null, backend = "", aborted = false, extra = {};
-let WL = null, wl = null, ac = null, nCtx = 2048;   // v8.8 llama.cpp (wllama)
+let WL = null, wl = null, ac = null, nCtx = 2048;
 const post = m => self.postMessage(m);
 const quiet = { debug() {}, log() {}, info() {}, warn: (...a) => console.warn("[Bibley AI]", ...a), error: (...a) => console.error("[Bibley AI]", ...a) };
 
-// v8.8: llama.cpp in WebAssembly. Threads only when the page is cross-origin isolated (SharedArrayBuffer); otherwise wllama's
-// single-thread build runs. Phone tuning comes from the page: n_ctx 2048, n_batch 256-512, threads = max(1, min(4, cores - 2)).
 async function loadLlama(m) {
   post({ t: "prog", id: m.id, percent: 0, stage: "engine", text: "Loading the CPU engine..." });
   WL = WL || await import(m.wllamaUrl);
@@ -26,7 +13,6 @@ async function loadLlama(m) {
   try {
     await wl.loadModelFromUrl(m.gguf, { n_ctx: nCtx, n_batch: m.nBatch || 512, n_threads: mt ? Math.max(1, m.threads || 1) : 1, n_gpu_layers: 0, allowOffline: true,
       progressCallback: ({ loaded, total }) => {
-        // already saved on this device: wllama reports the whole size at once, so say "loading", not "downloading"
         if (!lastPost && total && loaded >= total) { lastPost = 1; post({ t: "prog", id: m.id, percent: 99, stage: "load", text: "Loading from this device..." }); return; }
         const now = Date.now(); if (!total || (now - lastPost < 150 && loaded < total)) return; lastPost = now;
         post({ t: "prog", id: m.id, percent: Math.min(99, Math.round(loaded / total * 100)), stage: "download", text: Math.round(loaded / 1048576) + " of " + Math.round(total / 1048576) + " MB" });
@@ -35,7 +21,6 @@ async function loadLlama(m) {
   const th = (() => { try { return wl.getNumThreads(); } catch (e) { return mt ? m.threads : 1; } })(), multi = (() => { try { return wl.isMultithread(); } catch (e) { return false; } })();
   post({ t: "ready", id: m.id, modelId: "llamacpp:" + String(m.gguf).split("/").pop() + " (" + (multi ? th + " threads" : "1 thread") + ")", threads: th, multithread: multi, isolated: !!self.crossOriginIsolated });
 }
-// Keep the prompt inside n_ctx with room for the answer: drop the oldest conversation turns first, then shorten the longest message.
 async function fitPrompt(msgs, max) {
   const room = nCtx - max - 32, count = async a => { let n = 0; for (const x of a) n += (await wl.tokenize(String(x.content || ""))).length + 6; return n; };
   let a = msgs.map(x => ({ role: x.role, content: String(x.content || "") })), n = await count(a);
@@ -78,7 +63,6 @@ async function load(m) {
 
 async function gen(m) {
   aborted = false; let timings = null;
-  // Tokens go out in small batches (every ~60 ms) so the page isn't flooded with messages.
   let buf = "", last = 0;
   const flush = force => { const now = Date.now(); if (buf && (force || now - last >= 60)) { post({ t: "delta", id: m.id, text: buf }); buf = ""; last = now; } };
   const push = d => { if (d) { buf += d; flush(false); } };

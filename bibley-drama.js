@@ -1,23 +1,3 @@
-/* bibley-drama.js - Bibley 10.4 (2026-12-08): Dramatized Audio Bible (window.BibleyDrama). 10.6: starts speaking at once
-   (voice loads while speakers are found; the first verses never wait more than 1.2 s on the AI).
-   "Read this chapter aloud" with a cast: a narrator for the narration and a different voice for God, Jesus, Moses,
-   David, Paul, Peter, the women of the Bible, crowds and everyone else who speaks.
-   - Who speaks: the chapter is sent to the AI through Bibley's proxy (https://bibley-ai-proxy.vercel.app/, Gemini first,
-     the proxy falls back to Groq) in batches of 16 verses. It answers strict JSON: for each verse with direct speech, the
-     spoken words copied from the verse and the speaker; everything else is narration. The words are lined up with the
-     verse text here (so nothing is ever read that isn't in the Bible text) and kept per translation + chapter in
-     IndexedDB "bibley-drama" (localStorage if IndexedDB is missing), so a chapter played once starts at once next time.
-     Offline / AI unreachable: a simple quotation-mark reading (narrator + "X said, ..." speakers) is used and not saved.
-   - One cast for the whole Bible: well-known people have fixed voices (CAST); anyone else gets a voice by gender and age
-     the first time they speak, kept in "bibley_drama_v1".cast so they sound the same in every chapter.
-   - Voices, best first: Studio voices (optional, Settings > Audio: Gemini TTS through the proxy's POST /tts; the proxy falls
-     back to Groq Orpheus) -> Bibley Voice (Kokoro on the phone, bibley-voice.js, a different Kokoro voice per character)
-     -> the device's own text-to-speech (a different installed voice plus pitch / rate per character). Each step falls to
-     the next by itself (e.g. /tts not deployed yet, offline, model can't load).
-   - Player bar in the reader (pane a): speaker, Play/Pause, previous/next verse, speed, Dramatized on/off, Voices sheet,
-     stop. Drives index.html's read-aloud (BibleyCore.tts), so verse highlight, auto-scroll, lock-screen controls
-     (bibley-media.js) and "keep playing into the next chapter" (today's plan first) work the same for every voice.
-   Stored: "bibley_drama_v1" {on, cloud, narr, cont, cast:{Name:{g, age, k, gm, d, auto}}}. No glass: solid surfaces only. */
 (function () {
   "use strict";
   if (window.BibleyDrama) return;
@@ -25,26 +5,22 @@
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var K = "bibley_drama_v1", ATTR_VER = 1, BATCH = 16;
 
-  /* ---------- prefs ---------- */
   function load() { try { var v = JSON.parse(localStorage.getItem(K) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } }
   function prefs() { var p = load(); return { on: p.on !== false, cloud: !!p.cloud, narr: GEM_BY[p.narr] ? p.narr : "Charon", cont: p.cont !== false, cast: p.cast && typeof p.cast === "object" ? p.cast : {} }; }
   function setPrefs(patch) { var p = Object.assign(load(), patch); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} paintBar(); }
   function setCast(name, patch) { var p = load(); p.cast = p.cast || {}; p.cast[name] = Object.assign({}, p.cast[name] || {}, patch); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} }
 
-  /* ---------- voices ---------- */
-  // Gemini prebuilt voices (gender as Google lists them), used by Studio voices
   var GEM = [["Zephyr","f","Bright"],["Puck","m","Upbeat"],["Charon","m","Informative"],["Kore","f","Firm"],["Fenrir","m","Excitable"],["Leda","f","Youthful"],
     ["Orus","m","Firm"],["Aoede","f","Breezy"],["Callirrhoe","f","Easy-going"],["Autonoe","f","Bright"],["Enceladus","m","Breathy"],["Iapetus","m","Clear"],
     ["Umbriel","m","Easy-going"],["Algieba","m","Smooth"],["Despina","f","Smooth"],["Erinome","f","Clear"],["Algenib","m","Gravelly"],["Rasalgethi","m","Informative"],
     ["Laomedeia","f","Upbeat"],["Achernar","f","Soft"],["Alnilam","m","Firm"],["Schedar","m","Even"],["Gacrux","f","Mature"],["Pulcherrima","f","Forward"],
     ["Achird","m","Friendly"],["Zubenelgenubi","m","Casual"],["Vindemiatrix","f","Gentle"],["Sadachbia","m","Lively"],["Sadaltager","m","Knowledgeable"],["Sulafat","f","Warm"]];
   var GEM_BY = {}; GEM.forEach(function (v) { GEM_BY[v[0]] = v; });
-  var ORPH = { f: ["hannah", "diana", "autumn"], m: ["daniel", "austin", "troy"] };   // Groq Orpheus, the proxy's backup voices
+  var ORPH = { f: ["hannah", "diana", "autumn"], m: ["daniel", "austin", "troy"] };
   function kokoroList() { var BV = window.BibleyVoice; return BV && BV.KOKORO ? BV.KOKORO : []; }
   function kokoroBy(id) { var r = null; kokoroList().forEach(function (v) { if (v[0] === id) r = v; }); return r; }
   function kName(id) { var n = String(id || "").split("_")[1] || id; return n.charAt(0).toUpperCase() + n.slice(1); }
 
-  // The fixed cast. g: m / f / group; k: Kokoro voice; gm: Gemini voice; st: delivery for Gemini 3.8 TTS; p / r: pitch / rate for the device voice
   var CAST = {
     "God":               { g: "m", age: "old",   k: "bm_george",  gm: "Alnilam",      st: "majestic, calm, resonant and unhurried", p: 0.62, r: 0.9 },
     "Jesus":             { g: "m", age: "adult", k: "am_michael", gm: "Iapetus",      st: "warm, gentle and compassionate", p: 0.98, r: 0.95 },
@@ -101,7 +77,7 @@
     "the people": "Crowd", "people": "Crowd", "multitude": "Crowd", "the multitude": "Crowd", "the disciples": "Disciples", "the pharisees": "Pharisees", "children of israel": "Israelites",
     "the israelites": "Israelites", "mary, the mother of jesus": "Mary", "mary the mother of jesus": "Mary", "mother of jesus": "Mary", "virgin mary": "Mary", "pontius pilate": "Pilate",
     "abram": "Abraham", "sarai": "Sarah", "israel (jacob)": "Jacob", "king david": "David", "king solomon": "Solomon", "king saul": "Saul", "the woman": "Woman", "narrator": "" };
-  var NT = 39;   // books from Matthew on: "the Lord" in a Gospel is Jesus
+  var NT = 39;
   function canon(name, bookIdx) {
     var n = String(name || "").replace(/\s+/g, " ").trim(); if (!n) return "";
     var l = n.toLowerCase().replace(/[.:]+$/, "");
@@ -111,12 +87,10 @@
     return n.length > 40 ? n.slice(0, 40) : n;
   }
 
-  /* ---------- the cast: one voice per character for the whole Bible ---------- */
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   var GOOD_K = { f: ["af_bella", "af_nicole", "bf_emma", "af_aoede", "af_kore", "af_sarah", "af_nova", "af_sky", "bf_isabella", "af_alloy", "af_jessica", "af_river", "bf_alice", "bf_lily"],
     m: ["am_fenrir", "am_michael", "am_puck", "bm_george", "bm_fable", "bm_lewis", "am_echo", "am_eric", "am_liam", "am_onyx", "bm_daniel", "am_adam", "am_santa"] };
   function narratorK() { var BV = window.BibleyVoice; return BV ? BV.prefs().voice : "af_heart"; }
-  // who: {g, age} from the AI or the cast; used: Set of voices already speaking in this chapter (kept apart when possible)
   function assign(name, info, used) {
     var p = prefs(), saved = p.cast[name], fixed = CAST[name];
     var g = (saved && saved.g) || (fixed && fixed.g) || (info && /^(m|f|group)$/.test(info.g) ? info.g : "m");
@@ -125,7 +99,6 @@
     var gk = g === "f" ? "f" : "m";
     var pick = function (pool, avoid) { var start = hash(name) % pool.length; for (var i = 0; i < pool.length; i++) { var v = pool[(start + i) % pool.length]; if (!avoid(v)) return v; } return pool[start]; };
     var nk = narratorK(), nGem = p.narr;
-    // God's and Jesus' voices are kept for them; two people in one chapter never share a voice unless the reader chose it
     var RES_K = { bm_george: name !== "God" && name !== "Job" && name !== "Pilate", am_michael: name !== "Jesus" }, RES_G = { Alnilam: name !== "God", Iapetus: name !== "Jesus" };
     var k = (saved && saved.k) || (fixed && fixed.k);
     if (!k || ((k === nk || RES_K[k] || (used && used.has("k:" + k))) && !(saved && saved.k && !saved.auto))) k = pick(GOOD_K[gk], function (v) { return v === nk || RES_K[v] || (used && used.has("k:" + v)); });
@@ -133,7 +106,7 @@
     if (!gm || ((gm === nGem || RES_G[gm] || (used && used.has("g:" + gm))) && !(saved && saved.gm && !saved.auto))) gm = pick(GEM.filter(function (v) { return v[1] === gk; }).map(function (v) { return v[0]; }), function (v) { return v === nGem || RES_G[v] || (used && used.has("g:" + v)); });
     var pr = fixed ? { p: fixed.p, r: fixed.r } : { p: (g === "f" ? 1.12 : 0.9) + ((hash(name + "p") % 9) - 4) * 0.025, r: 1 + ((hash(name + "r") % 5) - 2) * 0.02 };
     if (!fixed && age === "child") pr.p += 0.25; if (!fixed && age === "old") { pr.p -= 0.06; pr.r -= 0.05; }
-    if (!saved && !fixed) setCast(name, { g: g, age: age, k: k, gm: gm, auto: 1 });   // a new character keeps this voice everywhere
+    if (!saved && !fixed) setCast(name, { g: g, age: age, k: k, gm: gm, auto: 1 });
     var orp = ORPH[gk][hash(name) % 3];
     return { name: name, g: g, age: age, k: k, gm: gm, st: (fixed && fixed.st) || (g === "group" ? "a crowd calling out together" : ""), p: pr.p, r: pr.r, orp: orp, d: saved && saved.d };
   }
@@ -141,7 +114,6 @@
   var COLORS = ["#c97b63", "#6f9fcf", "#7fb58a", "#b38fcf", "#d0a24f", "#5fb3ad", "#cf7f9f", "#8fa0c9", "#a8b765", "#c98f5f"];
   function colorOf(name) { if (!name || name === "Narrator") return "var(--ink-faint)"; if (name === "God") return "#d4b36a"; if (name === "Jesus") return "#d9675f"; return COLORS[hash(name) % COLORS.length]; }
 
-  /* ---------- storage of who-speaks parts ---------- */
   var idb = null;
   function db() {
     if (idb) return idb;
@@ -168,7 +140,6 @@
   }
   function partsKey(version, bookIdx, chapter) { return "v" + ATTR_VER + "/" + version + "/" + C.BOOKS[bookIdx][0] + "/" + chapter; }
 
-  /* ---------- asking the AI who speaks ---------- */
   var SYS = "You mark who speaks in a Bible chapter for a dramatized audio Bible. Reply with strict JSON only, no prose, no code fences.\n" +
     "For every verse that contains direct speech (words someone says, asks, prays, sings, shouts or writes as a quotation, including God), list each spoken passage copied EXACTLY from the verse text (same words, same spelling, without the surrounding quotation marks), in order, with its speaker. Everything else is narration: do not list it. Leave out verses with no direct speech. Translations without quotation marks (like the KJV) still have speech: it usually follows \"said,\" or \"saying,\".\n" +
     "Speaker names: one consistent canonical English name per person across the whole Bible. Use \"God\" for God, the LORD, Yahweh, the Lord GOD, the Father and a voice from heaven; \"Jesus\" for Jesus (also \"the Lord\" in the Gospels); \"Angel of the LORD\" for that angel; otherwise the common name (Moses, Pharaoh, Peter, Martha, Paul). Marys: \"Mary\" is the mother of Jesus, \"Mary of Bethany\" is Martha's sister, \"Mary Magdalene\" only for Mary from Magdala. Unnamed people get a short role (\"Servant girl\", \"Centurion\"); groups speaking together get the group (\"Crowd\", \"Disciples\", \"Israelites\", \"Pharisees\").\n" +
@@ -179,7 +150,7 @@
     t = String(t || "").replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "");
     var a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b <= a) return null;
     var src = t.slice(a, b + 1), j = null;
-    try { j = JSON.parse(src); } catch (e) { try { j = JSON.parse(src.replace(/,\s*([}\]])/g, "$1").replace(/[\u201c\u201d]/g, '"')); } catch (e2) { j = null; } }   // trailing commas / curly quotes as JSON quotes
+    try { j = JSON.parse(src); } catch (e) { try { j = JSON.parse(src.replace(/,\s*([}\]])/g, "$1").replace(/[\u201c\u201d]/g, '"')); } catch (e2) { j = null; } }
     return j && typeof j === "object" ? j : null;
   }
   function post(body, ms, signal) {
@@ -195,7 +166,6 @@
       verses.map(function (v) { return v.verse + "| " + String(v.text).replace(/\s+/g, " ").trim(); }).join("\n");
     var msgs = [{ role: "system", content: SYS }, { role: "user", content: user }];
     var once = function (provider, ms) { return post({ messages: msgs, stream: false, provider: provider, max_tokens: 2000, mode: "drama" }, ms, signal).then(function (r) { var j = parseJSON(r.text); if (!j || !Array.isArray(j.verses)) throw new Error("bad json"); j._model = r.model; return j; }); };
-    // Gemini is the most accurate here; if it hasn't answered in 7 s (or fails), Groq is asked too and the first good answer wins
     return new Promise(function (res, rej) {
       var done = false, fails = 0, groqOn = false;
       var win = function (j) { if (!done) { done = true; clearTimeout(t); res(j); } };
@@ -205,8 +175,6 @@
       once("gemini", 35000).then(win, lose);
     });
   }
-  // The chapter is asked in pieces, the piece where reading starts first (8 verses, so the first words come quickly), then the rest
-  // in 16-verse pieces, three at a time. -> {chunks: [{lo, hi, p: Promise<parts of those verses>}], whole: Promise<parts of the chapter>}
   function askAI(info, verses, signal, from) {
     from = Math.max(0, Math.min(verses.length - 1, from | 0));
     var ranges = [], i, first = Math.min(verses.length, from + 8);
@@ -222,7 +190,7 @@
         var out = { characters: j.characters && typeof j.characters === "object" ? j.characters : {}, verses: [], model: j._model || "" };
         j.verses.forEach(function (v) { if (v && v.v != null && Array.isArray(v.q)) out.verses.push({ v: Number(v.v), q: v.q.filter(function (x) { return Array.isArray(x) && x.length >= 2; }) }); });
         c.done = true; c.res(out); return worker();
-      }, function () {   // this piece only: quotation marks instead (and the chapter isn't saved, so it's asked again next time)
+      }, function () {
         var l = localParts(b, info.bookIdx); l.local = true; c.done = true; c.res(l); return worker();
       });
     };
@@ -240,8 +208,7 @@
     return { chunks: chunks, whole: whole };
   }
 
-  /* ---------- lining the spoken words up with the verse text ---------- */
-  function norm(s) {   // lower-case, plain quotes/dashes, one space; idx maps each normalized char back to the original
+  function norm(s) {
     var out = "", idx = [], prevSpace = true;
     for (var i = 0; i < s.length; i++) {
       var ch = s[i];
@@ -252,7 +219,6 @@
     return { s: out, idx: idx };
   }
   var hasWord = function (t) { return /[A-Za-z0-9\u00c0-\u024f]/.test(t); };
-  // -> [{sp: name|"" (narrator), text}]
   function align(text, quotes) {
     var T = String(text || ""), N = norm(T), pos = 0, segs = [];
     var push = function (sp, a, b) { var t = T.slice(a, b).replace(/\s+/g, " ").trim(); if (!t || !hasWord(t)) return; var last = segs[segs.length - 1]; if (last && last.sp === sp) last.text += " " + t; else segs.push({ sp: sp, text: t }); };
@@ -260,7 +226,7 @@
       var sp = q[0], qt = norm(String(q[1] || "").replace(/^[\s"'\u201c\u201d\u2018\u2019]+|[\s"'\u201c\u201d\u2018\u2019]+$/g, "")).s;
       if (!qt || !sp) return;
       var at = N.s.indexOf(qt, pos), end = at + qt.length;
-      if (at < 0) {   // not word for word: anchor on its first and last few words
+      if (at < 0) {
         var head = qt.slice(0, Math.min(24, qt.length)), tail = qt.slice(-Math.min(24, qt.length));
         var h = N.s.indexOf(head, pos); if (h < 0) return;
         var t = N.s.indexOf(tail, h); if (t < 0 || t + tail.length - h > qt.length * 1.6 + 20) return;
@@ -273,7 +239,6 @@
     return segs;
   }
 
-  /* ---------- offline: a simple reading of quotation marks ---------- */
   var SAYS = "said|says|answered|asked|replied|cried|called|spoke|told|commanded|prayed|shouted|declared|saying|answering";
   var STOP = /^(And|Then|But|When|So|Now|He|She|They|It|The|This|That|There|Behold|Therefore|Truly|Verily|Again|Also|After|Yet|For|Jews|Some|Many|One|Others|All|His|Her|Their|Lord)$/;
   function guessSpeaker(before, bookIdx) {
@@ -300,10 +265,8 @@
     return out;
   }
 
-  /* ---------- the chapter's script ---------- */
-  var current = null;   // {key, info, parts, script:[{verse, sp, text}], speakers:[names]}
-  var session = {}, pending = {}, aiDownUntil = 0;   // parts made from quotation marks are kept for this session only; the AI is left alone 3 min after it fails
-  // -> Promise<{chunks: [{lo, hi, p, done}], whole: Promise<parts>}>
+  var current = null;
+  var session = {}, pending = {}, aiDownUntil = 0;
   function partsFor(info, verses, signal, from) {
     var key = partsKey(info.version, info.bookIdx, info.chapter);
     var one = function (parts) { return { chunks: [{ lo: 0, hi: verses.length, p: Promise.resolve(parts), done: true }], whole: Promise.resolve(parts) }; };
@@ -311,7 +274,7 @@
       if (hit && hit.verses) { hit.cached = true; return one(hit); }
       if (session[key] && (Date.now() < aiDownUntil || !navigator.onLine)) return one(session[key]);
       if (!navigator.onLine || Date.now() < aiDownUntil) { var l = localParts(verses, info.bookIdx); session[key] = l; return one(l); }
-      if (pending[key]) return pending[key];   // already being asked (e.g. paused and played again): share it
+      if (pending[key]) return pending[key];
       var a = askAI(info, verses, signal, from);
       pending[key] = a; a.whole.then(function () { delete pending[key]; }, function () { delete pending[key]; });
       a.whole = a.whole.then(function (p) { p.at = Date.now(); if (!p.partial) putParts(key, p); else session[key] = p; return p; },
@@ -320,7 +283,6 @@
       return a;
     });
   }
-  // add some verses to the chapter's script; their speakers join the cast (two people in a chapter never share a voice)
   function addScript(chap, verses, parts) {
     var info = chap.info, byV = {}, lines = [];
     (parts.verses || []).forEach(function (v) { byV[v.v] = (byV[v.v] || []).concat(v.q); });
@@ -337,7 +299,6 @@
     (parts.models || []).forEach(function (m) { if (chap.models.indexOf(m) < 0) chap.models.push(m); });
     return lines;
   }
-  /* ---------- studio voices (cloud) ---------- */
   var cloud = { missing: false, downUntil: 0, last: "" };
   function cloudOk() { return prefs().cloud && !cloud.missing && Date.now() > cloud.downUntil && navigator.onLine !== false; }
   function wavToFloat(buf) {
@@ -372,7 +333,6 @@
       }).then(function (b) { if (b.byteLength < 200) throw new Error("tts empty"); return wavToFloat(b); }, function (e) { clearTimeout(kill); throw e; });
   }
 
-  /* ---------- the device's voices ---------- */
   var FEM = /female|woman|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|aria|jenny|libby|sonia|natasha|hazel|catherine|kate|joanna|salli|kimberly|ivy|emma|olivia|amy|nicole|ruth|veena|heera|google us english$|google uk english female|-f\d|\bf\d\b/i;
   var MAL = /\bmale|\bman\b|daniel|alex|fred|david|mark|guy|ryan|george|james|tom\b|aaron|arthur|rishi|oliver|thomas|matthew|justin|joey|brian|russell|lee\b|gordon|google uk english male|-m\d|\bm\d\b/i;
   function devVoices() { try { var vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; var en = vs.filter(function (v) { return /^en/i.test(v.lang || ""); }); return en.length ? en : vs; } catch (e) { return []; } }
@@ -388,17 +348,14 @@
     return pool[hash(who.name) % pool.length];
   }
 
-  /* ---------- reading ---------- */
   var run = null, ui = { status: "", speaker: "", engine: "" };
   function engineNow() { var BV = window.BibleyVoice; if (cloudOk()) return "cloud"; if (BV && BV.useNatural && BV.useNatural()) return "kokoro"; return "device"; }
   function stop() { if (run) { run.alive = false; if (run.ctl) try { run.ctl.abort(); } catch (e) {} run = null; } setUi({ status: "", speaker: "" }); }
   function setUi(p) { Object.assign(ui, p); paintBar(); }
-  // read(paneKey, {bookIdx, chapter, version, book}, verses, from, {alive(), onVerse(verse), onEnd(), onFail(err)})
   function read(paneKey, info, all, from, cb) {
     stop();
     var r = run = { alive: true, ctl: new AbortController() };
     var ok = function () { return r.alive && run === r && (!cb.alive || cb.alive()); };
-    // 10.6: load Bibley Voice at the same time as finding who speaks, not after
     try { var BV0 = window.BibleyVoice; if (BV0 && engineNow() === "kokoro" && BV0.download) BV0.download().catch(function () {}); } catch (e) {}
     info = Object.assign({ vname: C.versionName ? C.versionName(info.version) : info.version }, info);
     from = Math.max(0, Math.min(all.length - 1, from | 0));
@@ -408,7 +365,6 @@
     var plan = on ? partsFor(info, all, null, from) : Promise.resolve({ chunks: [{ lo: 0, hi: all.length, p: Promise.resolve({ verses: [], src: "single" }), done: true }], whole: Promise.resolve(null) });
     plan.then(function (pl) {
       if (!ok()) return;
-      // past 60% of the chapter, the next chapter's speakers are worked out (only when keep-playing is on)
       var fetched = false, onVerse = function (v) {
         if (cb.onVerse) cb.onVerse(v);
         if (!fetched && prefs().cont) { var j = -1; all.forEach(function (x, n) { if (String(x.verse) === String(v)) j = n; }); if (j >= all.length * 0.6) { fetched = true; prefetchNext(info); } }
@@ -418,8 +374,6 @@
         if (!ok()) return;
         if (i >= seq.length) { if (cb.onEnd) cb.onEnd(); return; }
         if (!seq[i].done) setUi({ status: "Finding who speaks\u2026" });
-        // 10.6: never wait on the AI to start: if the first verses' speakers aren't back in 1.2 s, read them with the quick
-        // quotation-mark split (not saved) and let the AI's answer voice the rest of the chapter
         var pr = seq[i].p;
         if (i === 0 && !seq[i].done) pr = Promise.race([pr, new Promise(function (res) { setTimeout(function () {
           var lp = localParts(all.slice(Math.max(seq[i].lo, from), seq[i].hi), info.bookIdx); lp.local = true; res(lp); }, 1200); })]);
@@ -432,7 +386,7 @@
         });
       };
       step(0);
-      pl.whole.then(function (full) {   // the whole chapter's cast, for the Voices sheet
+      pl.whole.then(function (full) {
         if (!full || current !== chap) return;
         var rest = all.filter(function (v, j) { return j < from; });
         var tmp = { info: info, script: [], speakers: chap.speakers.slice(), cast: chap.cast, chars: chap.chars, used: chap.used, src: chap.src, models: chap.models };
@@ -486,14 +440,12 @@
       u.pitch = Math.max(0.1, Math.min(2, who.p || 1)); u.rate = Math.max(0.5, Math.min(2, base * (who.r || 1)));
       var done = false, fin = function () { if (done) return; done = true; next(); };
       u.onstart = function () { mark(line); }; u.onend = fin; u.onerror = function (e) { if (e && (e.error === "interrupted" || e.error === "canceled")) return; fin(); };
-      // some engines never send "end": move on after the time the line should take, plus a margin
       dog = setTimeout(function () { if (!done && ok()) { try { speechSynthesis.cancel(); } catch (e) {} fin(); } }, (line.text.length / (14 * u.rate)) * 1000 * 2 + 4000);
       if (k === 1) mark(line);
       speechSynthesis.speak(u);
     };
     next();
   }
-  // the next chapter's speakers are worked out while this one plays, so it starts at once
   function prefetchNext(info) {
     if (!prefs().on || !navigator.onLine) return;
     var t = nextTarget(info); if (!t) return;
@@ -505,12 +457,11 @@
           if (!vs || !vs.length) return;
           var i2 = { bookIdx: t.bookIdx, chapter: t.chapter, version: info.version, book: C.BOOKS[t.bookIdx][1], vname: info.vname };
           if (Date.now() < aiDownUntil) return;
-          return partsFor(i2, vs, null, 0).then(function (pl) { return pl.whole; });   // saved by partsFor when complete
+          return partsFor(i2, vs, null, 0).then(function (pl) { return pl.whole; });
         });
       }).catch(function () {});
     }, 500);
   }
-  // where "keep playing" goes after this chapter: the next reading in today's plan, else the next chapter
   function nextTarget(info) {
     try {
       var FX = window.BibleyFX, st = FX && FX.plans && FX.plans.state();
@@ -524,7 +475,6 @@
     return null;
   }
 
-  /* ---------- player bar (in the reader) ---------- */
   var SV = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>"; };
   var IC = { play: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
@@ -588,14 +538,12 @@
     paintBar();
   });
   var autoNext = false;
-  // index.html asks this at the end of a chapter: carry on into the next one?
   function continueAfter(info, go) {
     if (!prefs().cont) return false;
     var t = nextTarget(info); if (!t) return false;
     autoNext = true; setTimeout(function () { autoNext = false; }, 4000);
     go(t); return true;
   }
-  // Listen button in the chapter heading
   document.addEventListener("bibley:chapter", function (e) {
     var d = e.detail || {}; if (d.pane !== "a") return;
     var head = document.querySelector('.pane[data-pane="a"] .chapter-heading .right'); if (!head || head.querySelector(".bd-listen")) return;
@@ -606,7 +554,6 @@
   });
   function toast(t) { try { window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast(t); } catch (e) {} }
 
-  /* ---------- Voices sheet ---------- */
   var SAMPLE = { "Narrator": "In the beginning, God created the heavens and the earth.", "God": "I AM WHO I AM. Be still, and know that I am God.", "Jesus": "Come to me, all you who labor and are heavily burdened, and I will give you rest.",
     "Moses": "Who am I, that I should go to Pharaoh?", "David": "The LORD is my shepherd; I shall lack nothing.", "Paul": "Grace to you and peace from God our Father.", "Peter": "You are the Christ, the Son of the living God.",
     "Mary": "My soul magnifies the Lord.", "Martha": "Lord, if you would have been here, my brother wouldn't have died.", "Crowd": "Hosanna! Blessed is he who comes in the name of the Lord!" };
@@ -669,7 +616,6 @@
     body.querySelector(".bd-reset").onclick = function () { setPrefs({ cast: {} }); if (current) current.speakers.forEach(function (n) { current.cast[n] = assign(n, null); }); renderVoices(body); toast("Voices reset"); };
   }
 
-  /* ---------- Settings > Audio section (bibley-settings.js calls this) ---------- */
   function settingsHtml() {
     var p = prefs();
     var sw = function (k, t, s, on) { return '<div class="bs-row bs-static"><span class="bs-t">' + esc(t) + "<small>" + esc(s) + '</small></span><label class="dv-sw bs-sw"><input type="checkbox" data-bdset="' + k + '"' + (on ? " checked" : "") + "><span></span></label></div>"; };

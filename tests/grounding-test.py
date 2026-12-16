@@ -1,8 +1,3 @@
-# Bibley 10.10.3: AI Scripture verification, offline. Each answer in tests/fixtures/ai-answers.json (10 real Bibley Cloud answers
-# from the 2026-12-12 audit + written cases) goes through the app's own formatCited + verifyRefs + quote grounding, exactly what a
-# chat answer gets, with every outside host blocked (texts come from the Bibles bundled in bibles/ and the on-device KJV).
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/grounding-test.py   -> writes tests/out/grounding.json, exit 1 on any failed expectation.
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 
@@ -36,7 +31,6 @@ def judge(r, e):
     if e.get("unchecked") is True and not r["unchecked"]: bad.append("no 'Unchecked AI answer' label")
     if e.get("unchecked") is False and r["unchecked"]: bad.append("unexpected 'Unchecked AI answer' label: " + r["uncheckedText"][:120])
     if e.get("quote_tag") and not any(t.startswith(e["quote_tag"] + ":") for t in r["tags"]): bad.append("quote not tagged " + e["quote_tag"] + " " + str(r["tags"]))
-    # never a green check for a reference alone: every quote-ok chip must have a matching quote in the answer
     if any("quote-ok" in c["cls"] for c in r["chips"]) and not any("q-ok" in q for q in r["quotes"]): bad.append("check without a matching quote")
     if any("ok" in c["cls"] for c in r["chips"]): bad.append("old existence-only 'ok' class still used")
     return bad

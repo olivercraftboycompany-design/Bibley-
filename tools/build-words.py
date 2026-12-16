@@ -66,7 +66,6 @@ STEP = ["Gen", "Exo", "Lev", "Num", "Deu", "Jos", "Jdg", "Rut", "1Sa", "2Sa", "1
         "2Ti", "Tit", "Phm", "Heb", "Jas", "1Pe", "2Pe", "1Jn", "2Jn", "3Jn", "Jud", "Rev"]
 BIDX = {s: i for i, s in enumerate(STEP)}
 
-# ---------- KJV verse counts (Bibley's own KJV, wd-*.json) ----------
 def kjv_counts():
     idx = json.load(open(os.path.join(ROOT, "sx-index.json")))["wd"]
     counts = {}
@@ -76,7 +75,6 @@ def kjv_counts():
             counts[b] = [len(ch) for ch in d[str(b)]]
     return counts
 
-# ---------- lexicons ----------
 def read_lex(path, prefix):
     lex = {}
     for line in open(path, encoding="utf-8"):
@@ -111,16 +109,15 @@ def strong_num(d, lex, prefix):
             return int(m2.group(1))
     return 0
 
-def disp_strong(d):   # "H0430G" -> "H430"
+def disp_strong(d):
     m = re.match(r"^([HG])0*(\d+)", d)
     return m.group(1) + m.group(2) if m else d
 
-# ---------- text clean-up ----------
 HEB_DROP = set(range(0x0591, 0x05B0)) | {0x05BD, 0x05C0, 0x05C3, 0x05C4, 0x05C5, 0x05C6, 0x200D, 0x200C, 0x034F}
 def clean_heb(w):
     w = w.replace("/", "").replace("\\", "")
     w = "".join(ch for ch in w if ord(ch) not in HEB_DROP)
-    w = re.sub(r"(\s+[\u05e1\u05e4])+\s*$", "", w)           # setumah / petuchah paragraph marks
+    w = re.sub(r"(\s+[\u05e1\u05e4])+\s*$", "", w)
     w = re.sub(r"[\s\u05c3\u05c0\u05c6\u2027]+$", "", w).strip()
     return unicodedata.normalize("NFC", w)
 
@@ -129,14 +126,14 @@ def clean_heb_xl(x):
     return re.sub(r"[-\s]+$", "", x)
 
 def clean_gloss(g):
-    g = re.sub(r"[\[\{\(]\d+\.\d+[\]\}\)]\s*", "", g).replace("\u00b6", "")   # "[13.1] And" -> "And"
+    g = re.sub(r"[\[\{\(]\d+\.\d+[\]\}\)]\s*", "", g).replace("\u00b6", "")
     g = g.replace("/", " ").replace("\\", " ")
     g = re.sub(r"\s+", " ", g).strip()
     g = re.sub(r"[\s,.;:!?\u2014\u2013\u00b7]+$", "", g)
     g = re.sub(r"^[\u2014\u2013\s]+", "", g)
     g = g.replace("<obj.>", "[object marker]")
     if re.fullmatch(r"<[^<>]+>", g):
-        g = "(" + g[1:-1] + ")"          # a word the English leaves out, e.g. the Greek article: "(the)"
+        g = "(" + g[1:-1] + ")"
     else:
         g = re.sub(r"<([^<>]*)>", r"\1", g)
     return g
@@ -189,7 +186,6 @@ def translit_grk(w):
 def strip_marks(w):
     return "".join(ch for ch in unicodedata.normalize("NFD", w) if unicodedata.category(ch) != "Mn").lower()
 
-# Greek enclitics: a preceding \u1f10\u03bd takes an acute (\u1f14\u03bd) only before one of these (unaccented) words.
 ENCLITICS = {"\u03c4\u03b5", "\u03c4\u03b9\u03c2", "\u03c4\u03b9", "\u03c4\u03b9\u03bd\u03b1", "\u03c4\u03b9\u03bd\u03b9",
              "\u03c4\u03b9\u03bd\u03bf\u03c2", "\u03c4\u03b9\u03bd\u03b5\u03c2", "\u03c4\u03b9\u03c3\u03b9", "\u03c4\u03b9\u03c3\u03b9\u03bd",
              "\u03c0\u03bf\u03c5", "\u03c0\u03bf\u03c4\u03b5", "\u03c0\u03c9\u03c2", "\u03b3\u03b5", "\u03bc\u03bf\u03c5",
@@ -216,7 +212,6 @@ def fix_en(words):
             n += 1
     return n
 
-# STEP senses that are the noun a participle makes; on a finite verb the verb meaning is used instead (see docstring).
 AGENT_SENSES = {"lover", "friend", "potter", "seer", "overseer", "cupbearer", "relative"}
 def heb_main_morph(ds, morph):
     """The morphology segment of the tagged (braced) word in a TAHOT word: 'H9001/{H0157G}' + 'Hc/Vqq2ms' -> 'Vqq2ms'."""
@@ -247,7 +242,7 @@ def sense_of(sub, gloss):
     elif "@" not in sub:
         s = sub
     s = s.replace("_", " ").strip().lstrip(":").strip()
-    s = re.sub(r"\[[^\]]*\]|\([A-Z ]+\)", "", s)         # "serve[God; temple]", "make(OBJECT)"
+    s = re.sub(r"\[[^\]]*\]|\([A-Z ]+\)", "", s)
     s = re.sub(r"\s+", " ", s).strip(" ;/")
     s = "; ".join([x.strip() for x in s.split(";") if x.strip()][:2])
     if not s or s.lower() == (gloss or "").lower().strip() or s.lower() in (gloss or "").lower().split("/"):
@@ -256,9 +251,8 @@ def sense_of(sub, gloss):
 
 REF = re.compile(r"^([1-3A-Z][a-z]{2}|[1-3][A-Z][a-z])\.(\d+)\.(\d+)((?:[\[\(\{]\d+\.\d+[\]\)\}])*)#(\d+)=(\S+)")
 
-# ---------- Hebrew (TAHOT) ----------
 def parse_tahot(files, lex):
-    out = []   # (b, c, v, word, xl, gloss, dstrong, sense, morph, edition flags, (hebrew c, v))
+    out = []
     skipped = collections.Counter()
     fixed_sense = [0]
     for f in files:
@@ -283,7 +277,6 @@ def parse_tahot(files, lex):
             parts = re.findall(r"H\d+[A-Za-z]?", ds)
             d = mm.group(1) if mm else next((x for x in parts if not x.startswith("H9")), parts[0] if parts else "")
             d = d.upper()
-            # sense in context from the expanded tag: {H7225G=...=: beginning>>first:1_beginning}
             exp = p[11] if len(p) > 11 else ""
             em = re.search(r"\{" + re.escape(d) + r"=[^=]*=([^}]*)\}", exp, re.I)
             e = lex.get(d) or lex.get(re.sub(r"[A-Z]$", "", d)) or {}
@@ -291,8 +284,6 @@ def parse_tahot(files, lex):
             sense = sense_of(em.group(1) if em else "", gl)
             gm = re.match(r"^(to [^:]+):\s*(.+)$", gl)
             if gm and gm.group(2).strip().lower() in AGENT_SENSES and is_finite_verb(heb_main_morph(ds, morph)):
-                # keep the senses STEP gives that are not the participle noun ("overseer; appoint" -> "appoint"),
-                # else the verb meaning ("lover" -> "to love")
                 rest = [x.strip() for x in (sense or gm.group(2)).split(";") if x.strip() and x.strip().lower() not in AGENT_SENSES]
                 sense = "; ".join(rest) if rest else gm.group(1).strip()
                 fixed_sense[0] += 1
@@ -300,7 +291,6 @@ def parse_tahot(files, lex):
     print("Hebrew finite verbs given the verb meaning instead of a participle noun:", fixed_sense[0])
     return out, skipped
 
-# ---------- Greek (TAGNT) ----------
 VAR = re.compile(r"(\S+)\s+\((?:[A-Za-z]=)?([^)]*)\)\s+(.*?)\s+-\s+(G\d+[A-Za-z]?)=(\S+)\s+in:\s*([^;]+)")
 
 def eds_of(s):
@@ -321,7 +311,7 @@ def tr_spelling(col):
     return ""
 def parse_tagnt(files, lex):
     out, types, skipped, swapped = [], [], collections.Counter(), 0
-    other_only = collections.defaultdict(lambda: [0, 0])   # (b, c, v) -> [NA28 words the TR lacks, Byz words the TR lacks]
+    other_only = collections.defaultdict(lambda: [0, 0])
     respelled = [0]
     for f in files:
         for line in open(f, encoding="utf-8"):
@@ -337,9 +327,8 @@ def parse_tagnt(files, lex):
             km = re.search(r"\[(\d+)\.(\d+)\]", extra or "")
             if km:
                 c, v = km.group(1), km.group(2)
-            core = re.sub(r"\([^)]*\)", "", typ)   # letters outside brackets
+            core = re.sub(r"\([^)]*\)", "", typ)
             if "(K)" in typ:
-                # NA word, the KJV's Greek differs: use the TR word from the variants column when given
                 hit = None
                 for vm in VAR.finditer(p[6] if len(p) > 6 else ""):
                     if "TR" in eds_of(vm.group(6)):
@@ -357,7 +346,6 @@ def parse_tagnt(files, lex):
                 continue
             if not ("K" in core or "k" in core or "(k)" in typ):
                 skipped[typ] += 1
-                # a word the TR does not have: counted per verse for the edition note
                 eds = eds_of(p[5] if len(p) > 5 else "")
                 key = (BIDX[bk], int(c), int(v))
                 if "NA28" in eds:
@@ -379,8 +367,6 @@ def parse_tagnt(files, lex):
             out.append((BIDX[bk], int(c), int(v), clean_grk(w), xl.strip(), clean_gloss(p[2]), d, sense, morph,
                         ed_flags(eds_of(p[5] if len(p) > 5 else "")), None))
             types.append(typ)
-    # The KJV's Greek adds a closing note after the last "Amen" of most letters ("written to the Romans from Corinth...").
-    # The KJV prints it after the text, outside the verse, so it is left out.
     last = {}
     for t in out:
         last[t[0]] = max(last.get(t[0], (0, 0)), (t[1], t[2]))
@@ -416,13 +402,13 @@ def write_morph(used):
     for code in sorted(used["he"]):
         lang = code[:1] if code[:1] in ("H", "A") else "H"
         for i, seg in enumerate(code.split("/")):
-            seg = seg if i == 0 else lang + seg          # only the first segment carries the language letter
+            seg = seg if i == 0 else lang + seg
             if seg in heb:
                 out["he"][seg] = heb[seg]
             else:
                 missing.append(seg)
     for code in sorted(used["grc"]):
-        for part in code.split(" + "):              # "A-NUI + G3638=A-NUI": a Strong's number covering two words
+        for part in code.split(" + "):
             part = part.split("=", 1)[-1].strip()
             if part in grk:
                 out["grc"][part] = grk[part]

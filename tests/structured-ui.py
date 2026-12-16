@@ -1,15 +1,3 @@
-# Bibley 10.10.7: structured AI answers through the real app (Playwright, Chromium, service workers blocked, every outside host stubbed).
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/structured-ui.py   -> prints a summary, writes tests/out/structured-ui.json, exit 1 on any failure.
-# Checks (fixtures in tests/fixtures/ai-answers.json "structured" / "labels", no live AI):
-#  - a valid JSON answer renders the reply, then Scripture with the verse text looked up from bibles/kjv.json.gz (compared word for word
-#    with the file), then Interpretation and For your life; verse words the AI typed are never shown;
-#  - made-up references (John 22:1, Hezekiah 3:16, John 3:37, Psalm 151:1) are refused, show no text, and label the answer;
-#  - malformed / incomplete JSON gets the "Unchecked AI answer" label; quotes in the text are replaced by the verse's own words or tagged;
-#  - label variants ("Your Life", "For my life", "FOR YOUR LIFE —", glued ...) are found by the checked formatter;
-#  - a reader with the ESV saved (10.10.11: the ESV is back, keyless from bolls.life, stubbed) opens the ESV, nothing is asked of
-#    api.esv.org, and no ESV words reach any AI request: Bibley Pro (proxy) and Bibley Cloud (stubbed BibleyCloudAI), first questions and follow-ups,
-#    and the checked Scripture is never ESV text.
 import asyncio, gzip, json, os, re, sys
 from playwright.async_api import async_playwright
 
@@ -62,7 +50,7 @@ async def main():
                 seen["esv"] += 1
                 body = " ".join("[%d] %s verse %d words." % (i, ESV_MARK, i) for i in range(1, 37))
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"passages": [body]}))
-            if "bolls.life/get-text/ESV/" in u:   # 10.10.11: the ESV reads from bolls.life (stubbed, never live)
+            if "bolls.life/get-text/ESV/" in u:
                 seen["bolls_esv"] += 1
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps([{"pk": i, "verse": i, "text": "%s verse %d words." % (ESV_MARK, i)} for i in range(1, 37)]))
             if any(h in u for h in ("bibley-ai-proxy.vercel.app", "pollinations.ai", "api.llm7.io")):
@@ -76,7 +64,6 @@ async def main():
         await pg.wait_for_timeout(800)
         NAMES = await pg.evaluate("BibleyCore.BOOKS.map(b=>b[1])")
         await pg.evaluate("BibleyCore.panes.a.version='kjv'")
-        # 1. structured fixtures
         for name, c in FX["structured"].items():
             e = c["expect"]; r = await render(pg, c["raw"]); bad = []
             structured = not any(re.search(r"checked format|incomplete|couldn", w or "") for w in r["jsonBad"])
@@ -107,12 +94,10 @@ async def main():
             if name in ("s:valid", "s:fake_refs", "s:malformed_truncated", "s:quotes_in_text"):
                 os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
                 el = await pg.query_selector("#s"); await el.screenshot(path=os.path.join(HERE, "out", "structured-" + name.replace(":", "-") + ".png"))
-        # 2. label variants in the checked formatter
         for name, c in FX["labels"].items():
             parts = await pg.evaluate("(t) => { const d=document.createElement('div'); d.innerHTML=BibleyCore.ai.formatCited(t); return { kinds: [...d.querySelectorAll('.ai-part')].map(p=> p.classList.contains('ai-scr') ? 'scr' : p.classList.contains('ai-int') ? 'int' : 'life'), reply: (d.querySelector('.ai-reply')||{}).textContent||'' }; }", c["text"])
             ok = parts["kinds"] == c["kinds"] and (not c.get("reply_has") or c["reply_has"] in parts["reply"])
             check("label " + name, ok, parts)
-        # 2b. Explore tab answers (plain text, no JSON): a quote that matches its verse shows the verse's own words; an attributed one with no verse is tagged
         ex = await pg.evaluate("""async () => { let host=document.getElementById('__s'); host.innerHTML=''; const u=document.createElement('div'); u.className='ai-card bst-unit'; u.id='ex';
           u.innerHTML="<div class='bst-body'>"+BibleyCore.ai.formatQuoted('Jesus said, "I am the way the truth and the life, no man comes unto the Father but by me" (John 14:6). Paul said, "Always be cheerful and rich in every single thing" to the church.')+"</div>"; host.appendChild(u); BibleyCore.ai.verify(u);
           for(let i=0;i<100 && u.dataset.grounding!=='done';i++) await new Promise(r=>setTimeout(r,100));
@@ -122,7 +107,6 @@ async def main():
         q1 = ex["quotes"][1] if len(ex["quotes"]) > 1 else {"t": "", "c": ["q-ok"]}
         check("explore: a made-up quote is never shown as checked Scripture (tagged)", "q-ok" not in q1["c"] and len(ex["tags"]) >= 1, ex)
         await pg.evaluate("document.getElementById('__s') && document.getElementById('__s').remove()")
-        # 3. ESV saved (10.10.11: opens the ESV, read from bolls.life): nothing of it reaches an AI (Bibley Pro, then Bibley Cloud), first questions and follow-ups
         await pg.evaluate("""() => { localStorage.setItem('bibley_seen_version', BibleyStudio.APP_VERSION); localStorage.setItem('bible_esv_api_key_v1','test-key'); localStorage.setItem('bible_version_a_v1','esv');
           localStorage.setItem('bible_last_pos_v1', JSON.stringify({bookIdx:42, chapter:3, version:'esv'})); localStorage.setItem('bibley_ai_engine_v1', JSON.stringify({mode:'cloud', tier:'api', cloud:'groq'})); }""")
         await pg.reload()
@@ -157,7 +141,6 @@ async def main():
         check("pro: checked Scripture shown from the KJV file, not ESV", [x["ref"] for x in shown] == ["John 3:3", "John 3:16"] and all(norm(x["text"].strip("\u201c\u201d")) == kjv_text(x["ref"]) for x in shown) and ESV_MARK not in "".join(x["text"] or "" for x in shown), [(x["ref"], (x["text"] or "")[:50]) for x in shown])
         check("pro: AI-typed verse words not shown", "Except a man be born again he cannot see the kingdom (" not in r1["all"], "")
         check("pro: layout reply, Scripture, Interpretation, For your life", r1["parts"] == ["reply", "scr", "int", "life"], r1["parts"])
-        # Bibley Cloud (stubbed client; the Worker's reply shapes from the fixtures)
         await pg.evaluate("""(fx) => { window.__ca = []; let i = 0;
           const replies = [ { ok:true, format:'json', answer:{ reply:'God gives new life.', scripture:['John 3:5','Hezekiah 3:16'], interpretation:'Born of water and the Spirit (John 3:5).', life:'Pray today.' }, text:'God gives new life.\\n\\nScripture:\\nJohn 3:5\\nHezekiah 3:16', suggest:[] },
             { ok:true, format:'text', text: fx, suggest:[] },

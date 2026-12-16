@@ -1,16 +1,3 @@
-/* bibley-maps.js - Bibley 8.1 (2026-11-29): Bible maps & timelines.
-   Maps: an offline SVG map of the Bible lands (Natural Earth coastlines, lakes and rivers, public domain) with
-   1,262 places from OpenBible.info's Bible Geocoding Data (CC BY 4.0), each pin listing the verses that name it.
-   Pan by dragging, zoom by pinching (two fingers), the wheel, double-tap or the +/- buttons. Seven routes: Abraham's
-   journey, the Exodus, Jesus' ministry, Paul's three missionary journeys and his voyage to Rome, each with numbered
-   stops linked to their passages. "Places in this chapter" shows the places named in the chapter you're reading.
-   Timelines: patriarchs, judges, kings of Israel and Judah (colour-coded: did right / did evil / mixed, as the books
-   of Kings and Chronicles judge them), prophets, Jesus' life and the early church; every item opens its passage.
-   Dates are approximate (traditional/conservative chronology; scholars differ), and the app says so.
-   Data: bibley-maps-data.json (~180 KB, loaded the first time a map opens, precached by the service worker).
-   Open from More > Bible maps / Timelines / Places in this chapter (added by bibley-explore.js).
-   Switch: Settings > Maps, images & friends > Maps & timelines (bibley_explore_v1.maps, default on).
-   API: window.BibleyMaps = { open(opts), openTimeline(tab), openChapter(b, c), placesIn(b, c) -> Promise<[...]>, close(), isOpen(), icon } */
 (function () {
   "use strict";
   if (window.BibleyMaps) return;
@@ -29,7 +16,6 @@
   function toast(t) { try { if (window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast) window.BibleyFX.ui.toast(t); } catch (e) {} }
   function base() { return location.hostname === "appassets.androidplatform.net" ? "https://olivercraftboycompany-design.github.io/Bibley-/" : ""; }
 
-  /* ---------- references ---------- */
   var AB = ["Gen","Exod","Lev","Num","Deut","Josh","Judg","Ruth","1 Sam","2 Sam","1 Kgs","2 Kgs","1 Chr","2 Chr","Ezra","Neh","Esth","Job","Ps","Prov","Eccl","Song","Isa","Jer","Lam","Ezek","Dan","Hos","Joel","Amos","Obad","Jonah","Mic","Nah","Hab","Zeph","Hag","Zech","Mal","Matt","Mark","Luke","John","Acts","Rom","1 Cor","2 Cor","Gal","Eph","Phil","Col","1 Thess","2 Thess","1 Tim","2 Tim","Titus","Phlm","Heb","Jas","1 Pet","2 Pet","1 John","2 John","3 John","Jude","Rev"];
   function bookName(b) { try { var B = window.BibleyCore.BOOKS[b]; return B[1] === "Psalm" ? "Psalm" : B[1]; } catch (e) { return AB[b] || ""; } }
   function parseRef(r) { var m = /^(.+?) (\d+)(?::(\d+))?/.exec(String(r || "")); if (!m) return null; var b = AB.indexOf(m[1]); if (b < 0) return null; return { b: b, c: +m[2], v: m[3] ? +m[3] : null }; }
@@ -37,7 +23,6 @@
   function codeRef(n) { var b = Math.floor(n / 1e6) - 1, c = Math.floor(n / 1e3) % 1000, v = n % 1000; return { b: b, c: c, v: v, t: bookName(b) + " " + c + ":" + v }; }
   function jump(b, c, v) { close(); setTimeout(function () { try { if (window.BibleyFX && window.BibleyFX.jumpToVerse) window.BibleyFX.jumpToVerse(b, c, v || null); else window.BibleyCore.goTo(b, c); } catch (e) {} }, 140); }
 
-  /* ---------- data ---------- */
   var D = null, dataP = null, chIdx = null;
   function load() {
     if (D) return Promise.resolve(D);
@@ -59,8 +44,6 @@
   function placesIn(b, c) { return load().then(function () { return (chIdx.get(b * 1000 + c) || []).map(function (i) { return D.places[i]; }).sort(function (x, y) { return y.n - x.n; }); }); }
   var TYPE = { s: "Town or city", r: "Region", m: "Mountain or hill", w: "Water", i: "Island", c: "Camp site", v: "Valley", o: "Place" };
 
-  /* ---------- timelines (dates approximate; negative = BC) ---------- */
-  // [name, start, end, ref, note, rating]  rating: g = did right, e = did evil, m = mixed, "" = not judged
   var TL = {
     patriarchs: { n: "Patriarchs", d: "Early (traditional) dates from the ages in Genesis; many scholars date the patriarchs later.", items: [
       ["Abraham", -2166, -1991, "Gen 12:1", "Called from Ur; God's covenant and promise of a people and a land."],
@@ -148,7 +131,6 @@
   var yr = function (y) { return y < 0 ? -y + " BC" : "AD " + y; };
   var span = function (a, b) { return a === b ? (a < 0 ? "c. " + yr(a) : "c. " + yr(a)) : (a < 0 && b < 0 ? "c. " + (-a) + "\u2013" + (-b) + " BC" : a > 0 && b > 0 ? "c. AD " + a + "\u2013" + b : "c. " + yr(a) + " \u2013 " + yr(b)); };
 
-  /* ---------- shell ---------- */
   var root = null, view = "map", opened = false;
   function build() {
     if (root) return;
@@ -183,8 +165,7 @@
     load().then(drawMap).catch(function (err) { try { console.warn("Bible maps:", err); } catch (e) {} teardownMap(); body().innerHTML = '<div class="bmap-load"><p>Couldn\u2019t open the map. Check your connection and try again.</p><button type="button" class="bmap-btn" data-a="retry">Try again</button></div>'; body().querySelector('[data-a="retry"]').onclick = render; });
   }
 
-  /* ================= MAP ================= */
-  var M = null;   // live map state
+  var M = null;
   function teardownMap() { if (M && M.ro) try { M.ro.disconnect(); } catch (e) {} M = null; }
   function drawMap() {
     teardownMap();
@@ -225,7 +206,7 @@
   }
   function fitCurrent(instant) {
     var pts = M.list && M.list.length ? M.list : null;
-    if (!pts) {   // all places: open on the eastern Mediterranean (Greece to Mesopotamia), centred on the Holy Land
+    if (!pts) {
       var pr = D.proj, X = function (lon) { return (lon - pr.lon0) * pr.k * pr.c; }, Y = function (lat) { return (pr.lat1 - lat) * pr.k; };
       var x0 = X(22), x1 = X(46), y0 = Y(39.5), y1 = Y(27.5), cx = X(35.2), cy = Y(32.2), w = x1 - x0, h = y1 - y0;
       setVB({ x: cx - w / 2, y: cy - h / 2, w: w, h: h }, instant); return;
@@ -236,7 +217,6 @@
     setVB({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w: w, h: h }, instant);
   }
   function stageBox() { var r = M.stage.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height), l: r.left, t: r.top }; }
-  // keep the viewBox at the stage's aspect ratio (so 1 unit is the same on both axes) and inside the map
   function normalize(v) {
     var s = stageBox(), ar = s.w / s.h, cx = v.x + v.w / 2, cy = v.y + v.h / 2, w = v.w, h = v.h;
     if (w / h > ar) h = w / ar; else w = h * ar;
@@ -282,7 +262,7 @@
         moved = true;
         var d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1, d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1, f = d0 / d1;
         var m0x = (a0.x + b0.x) / 2, m0y = (a0.y + b0.y) / 2, m1x = (a1.x + b1.x) / 2, m1y = (a1.y + b1.y) / 2;
-        var ux = start.vb.x + (m0x - s.l) / s.w * start.vb.w, uy = start.vb.y + (m0y - s.t) / s.h * start.vb.h;   // map point under the first midpoint
+        var ux = start.vb.x + (m0x - s.l) / s.w * start.vb.w, uy = start.vb.y + (m0y - s.t) / s.h * start.vb.h;
         var w = start.vb.w * f, h = start.vb.h * f;
         M.vb = normalize({ x: ux - (m1x - s.l) / s.w * w, y: uy - (m1y - s.t) / s.h * h, w: w, h: h });
       }
@@ -305,7 +285,6 @@
     svg.addEventListener("keydown", function (e) { var v = M.vb, st = v.w * 0.12; if (e.key === "+" || e.key === "=") zoomBy(0.7, v.x + v.w / 2, v.y + v.h / 2, true); if (e.key === "-") zoomBy(1 / 0.7, v.x + v.w / 2, v.y + v.h / 2, true); if (/^Arrow/.test(e.key)) { e.preventDefault(); setVB({ x: v.x + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), y: v.y + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0), w: v.w, h: v.h }, true); } });
     svg.setAttribute("tabindex", "0");
   }
-  // label as many pins as fit without overlapping (biggest/earliest first); the rest stay unlabeled until you zoom in
   function fitLabels(list, u, text, dx) {
     var boxes = [], set = new Set();
     list.slice().sort(function (a, b) { return b.n - a.n; }).forEach(function (p) {
@@ -317,12 +296,10 @@
   }
   var paintQ = 0;
   function schedulePaint() { if (paintQ) return; paintQ = requestAnimationFrame(function () { paintQ = 0; paint(); }); }
-  // pins, labels and route lines, sized in screen pixels (u = map units per CSS pixel)
   function paint() {
     if (!M || !M.svg.isConnected) return;
     var s = stageBox(), u = M.vb.w / s.w, v = M.vb, pad = 30 * u;
     var inView = function (p) { return p[1] > v.x - pad && p[1] < v.x + v.w + pad && p[2] > v.y - pad && p[2] < v.y + v.h + pad; };
-    // area labels
     var lh = "";
     D.labels.forEach(function (L) {
       var k = L[3], zoom = M.W / v.w;
@@ -332,13 +309,11 @@
       lh += '<text x="' + L[1] + '" y="' + L[2] + '" class="bmap-al k' + k + '" font-size="' + fs.toFixed(2) + '" letter-spacing="' + (k === 0 || k === 4 ? (fs * 0.18).toFixed(2) : 0) + '">' + esc(L[0]) + "</text>";
     });
     M.svg.querySelector(".bmap-lbl").innerHTML = lh;
-    // route
     var rt = "";
     if (M.route) {
       var pts = M.route.s.map(function (st) { return D.places[st[0]]; });
       var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[1] + " " + p[2]; }).join("");
       rt += '<path d="' + d + '" fill="none" stroke="#0008" stroke-width="' + (5.5 * u).toFixed(2) + '" stroke-linejoin="round" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + esc(M.route.c) + '" stroke-width="' + (3 * u).toFixed(2) + '" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="' + (9 * u).toFixed(2) + " " + (5 * u).toFixed(2) + '"/>';
-      // arrowheads at segment midpoints
       for (var i = 1; i < pts.length; i++) {
         var a = pts[i - 1], b2 = pts[i], dx = b2[1] - a[1], dy = b2[2] - a[2], L = Math.hypot(dx, dy); if (L < 26 * u) continue;
         var mx = a[1] + dx / 2, my = a[2] + dy / 2, ang = Math.atan2(dy, dx) * 180 / Math.PI, z = 5 * u;
@@ -346,7 +321,6 @@
       }
     }
     M.svg.querySelector(".bmap-rt").innerHTML = rt;
-    // pins
     var show = [], labelSet = new Set();
     if (M.mode === "route") {
       var seen = {}; M.route.s.forEach(function (st, n) { var p = D.places[st[0]]; if (!seen[p.i]) { seen[p.i] = []; show.push(p); } seen[p.i].push(n + 1); });
@@ -355,7 +329,6 @@
     else {
       var budget = Math.round(Math.min(110, Math.max(40, s.w * s.h / 4200))), nl = 0;
       for (var j = 0; j < D.rank.length && show.length < budget; j++) { var p = D.rank[j]; if (!inView(p)) continue; show.push(p); }
-      // labels: biggest first, skip ones that would collide
       var boxes = [];
       show.forEach(function (p) { if (nl > 28) return; var w = (p[0].length * 6.6 + 10) * u, h = 15 * u, bx = { x: p[1] + 6 * u, y: p[2] - h / 2, w: w, h: h }; if (boxes.some(function (q) { return bx.x < q.x + q.w && bx.x + bx.w > q.x && bx.y < q.y + q.h && bx.y + bx.h > q.y; })) return; boxes.push(bx); labelSet.add(p.i); nl++; });
     }
@@ -427,7 +400,6 @@
     md.querySelector('[data-a="x"]').onclick = function () { md.remove(); };
   }
 
-  /* ================= TIMELINES ================= */
   var tlTab = "kings";
   function drawTimeline() {
     var T = TL[tlTab];

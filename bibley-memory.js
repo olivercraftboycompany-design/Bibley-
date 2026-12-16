@@ -1,18 +1,3 @@
-/* bibley-memory.js - Bibley 6.4 (2026-10-29): Bibley remembers your chats.
-   10.10.6: the memory list and chats are STORED only on this phone, but they are not private to it: updating the memory sends
-   the new chat to the AI that is picked (Bibley API proxy -> Groq / Gemini, Bibley Cloud, or Bibley on this device), and the
-   list goes with each question to Bibley API / Bibley Cloud. Never to the public keyless services (private:true; bibley-ai.js).
-   Memory is a choice: "bibley_memory_prefs_v1" {on}. With no choice saved it is OFF when signed out and ON when signed in.
-   Turned off: nothing is added and nothing is sent (block() is empty); the saved lines stay until cleared.
-   Storage:
-   - Chats: typed Study Assistant chats and call transcripts live in IndexedDB (bible_reader_db,
-     the same "conversations"/"messages" stores the Chatbot already used; calls have kind:"call").
-     History is capped at 200 chats (oldest removed first).
-   - Memory: a short list of facts about the person (15 lines or fewer) in localStorage
-     "bibley_memory_v1" = {lines:[...], updated, seen:{convoId: lastTs}}.
-     After a chat ends or a call hangs up, one small AI call (through the bibley-ai proxy)
-     returns the updated list. Every AI request then gets this list (see block()).
-   API: window.BibleyMemory { lines, text, set, clear, block, noteChat, noteCall, ready, forget, forgetAll, cap } */
 (function () {
   "use strict";
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
@@ -41,7 +26,7 @@
   function set(t) { var m = load(); m.lines = clean(String(t || "").split(/\n+/)); m.updated = Date.now(); save(m); return m.lines; }
   function clear() { var m = load(); m.lines = []; m.updated = Date.now(); save(m); }
   function block() {
-    if (!enabled()) return "";   // 10.10.6: memory off -> nothing about the person goes to any AI
+    if (!enabled()) return "";
     var l = lines(); if (!l.length) return "";
     return "\n\nWHAT YOU REMEMBER ABOUT THIS PERSON from earlier chats on this phone (use it naturally when it helps, for example \"last time you asked about Psalm 23\" or using their name; never invent other memories, and never read this list out unless they ask what you remember):\n- " + l.join("\n- ");
   }
@@ -58,16 +43,14 @@
     if (t.length > 5200) t = t.slice(t.length - 5200);
     return t;
   }
-  // v8.7.1: Bibley 3.0 only (no cloud). Runs only when its language model is already loaded, so it never starts a download.
   async function ask(sys, user) {
     if (!window.BibleyAI || !window.BibleyAI.generate) throw new Error("noai");
-    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [], background: true, private: true }) || "");   // 10.10.6: never to public AI services
+    return String(await window.BibleyAI.generate(sys, user, 200, { ifLoaded: true, labels: [], background: true, private: true }) || "");
   }
-  // fold a finished conversation into the memory: one small AI call
   function update(id, msgs, kind) {
-    if (!enabled()) return Promise.resolve(false);   // 10.10.6: memory off -> the chat isn't sent anywhere to update it
+    if (!enabled()) return Promise.resolve(false);
     var m = load(), since = m.seen[id] || 0;
-    var SF = window.BibleySafety;   // 10.10.1: a crisis turn and its help card are never sent to the memory AI
+    var SF = window.BibleySafety;
     var fresh = (msgs || []).filter(function (x) { return (x.ts || 0) > since && x.text && !(SF && SF.isSafetyTurn(x)); });
     if (!fresh.some(function (x) { return x.role === "user"; })) return Promise.resolve(false);
     var lastTs = fresh.reduce(function (n, x) { return Math.max(n, x.ts || 0); }, 0);
@@ -92,7 +75,6 @@
     var D = db(); if (!D || !id) return false;
     try { return await update(id, await D.getMessages(id), "chat"); } catch (e) { return false; }
   }
-  // save a finished call (captions of both sides) as a chat, then fold it into the memory
   async function noteCall(log, started) {
     var D = db(); if (!D || !log || !log.some(function (x) { return x.role === "user"; })) return null;
     try {
@@ -113,7 +95,6 @@
     for (var i = 0; i < extra.length; i++) await D.deleteConversation(extra[i].id);
   }
   var STOP = /^(that|this|the|about|what|said|just|thing|things|from|with|have|please|forget|bibley|everything|okay|they|them|their|there|said|told|you|your|and)$/i;
-  // remove memory lines that share a real word with what they asked to forget
   function forget(what) {
     var words = String(what || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
     words = words.filter(function (w) { return !STOP.test(w); });

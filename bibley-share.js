@@ -1,22 +1,3 @@
-/* bibley-share.js - Bibley 8.4.1 (2026-11-30): share links for Writings.
-   Writings live on Bibley's Tab server (bibley.sites.tab.bot, SQLite). A share link is a read-only SNAPSHOT kept by the
-   Supabase function "bibley" (table bw_shares), taken with the sharer's own Bibley token:
-     POST   /api/shares {writing_id}       (author or an editor)   -> {share:{share_id,...}}; returns the active one if there is one
-     PUT    /api/shares/:id/refresh        re-reads the writing from Tab (called after every save of a shared writing)
-     GET    /api/shares?writing_id=...     the active share for a writing you can edit, or {share:null}
-     DELETE /api/shares/:id                the author turns the link off
-     GET    /api/public/:share_id          no sign-in: {title, body, author, date}; 404 = not shared anymore
-   Link: https://olivercraftboycompany-design.github.io/Bibley-/?w=<share_id> (the GitHub Pages copy is the live app: the
-   Android app loads its data from there and the bibley.sites.tab.bot copy is an older build).
-   Opening a ?w= link shows a clean read-only page (no sign-in): title, author, date and the body drawn by the Study
-   Notebook's renderer (everything escaped first), with an Open Bibley button.
-   Stored: "bibley_writing_shares_v1" {writingId: {s: shareId, u: username, at}} (which writings have a link, on this device).
-   9.7 (2026-12-04): readers can share too. For a writing they can't edit, the sheet first asks the server (GET, then the
-   same Create link step as authors, POST); if a public link exists or can be made it shows exactly like the author's,
-   minus Turn off link. If the server refuses (401/403/404) or can't be reached, it offers the in-app link
-   PAGES?wr=<writing_id> instead ("Anyone with Bibley can open this"), which bibley-writings.js opens straight to the
-   writing (signed-out visitors sign in first, then land on it). Refusals are remembered for the session.
-   Public: window.BibleyShare = { sheet(w), afterSave(writingId), dropWriting(writingId), link(shareId), appLink(writingId), shareFor(writingId), showPublic(id) } */
 (() => {
   "use strict";
   if (window.BibleyShare) return;
@@ -35,16 +16,15 @@
     globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>', 18)
   };
   const link = id => PAGES + "?w=" + encodeURIComponent(id);
-  const appLink = wid => PAGES + "?wr=" + encodeURIComponent(wid);     // 9.7: opens the writing inside Bibley
+  const appLink = wid => PAGES + "?wr=" + encodeURIComponent(wid);
 
-  /* ---------- account + API ---------- */
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
   function mkErr(kind, status, msg) { const e = new Error(msg); e.kind = kind; e.status = status; return e; }
   async function call(path, opts) {
     opts = opts || {}; const a = opts.anon ? null : acc();
     if (!opts.anon && !a) throw mkErr("signedout", 401, "Sign in to share writings");
     const h = { "Content-Type": "application/json" };
-    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } h.Authorization = "Bearer " + cred; }   // 10.10.6: see bibley-server.js socialAuth
+    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } h.Authorization = "Bearer " + cred; }
     let r; try { r = await fetch(SHARE_API + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
     catch { throw mkErr("offline", 0, "You're offline. Sharing needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
@@ -54,14 +34,13 @@
   }
   const errText = e => e.kind === "offline" ? "You're offline. Sharing needs a connection." : e.kind === "signedout" ? "Your sign-in has ended. Sign in again to share." : (e.message || "Something went wrong");
 
-  /* ---------- writing -> share map ---------- */
   const mapGet = () => { try { const m = JSON.parse(localStorage.getItem(K_MAP)); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
   const mapSet = m => { try { localStorage.setItem(K_MAP, JSON.stringify(m)); } catch {} };
   const uname = () => { const a = acc(); return a ? a.user.username : ""; };
   function shareFor(wid) { const r = mapGet()[wid]; return r && r.s && r.u === uname() ? r.s : null; }
   function mapPut(wid, sid) { const m = mapGet(); m[wid] = { s: sid, u: uname(), at: Date.now() }; mapSet(m); }
   function mapDrop(wid) { const m = mapGet(); if (m[wid]) { delete m[wid]; mapSet(m); } }
-  const checked = new Map();              // writingId -> share id or "" (looked up on the server this session)
+  const checked = new Map();
   async function lookup(wid) {
     const local = shareFor(wid); if (local) return local;
     if (checked.has(wid)) return checked.get(wid) || null;
@@ -70,7 +49,6 @@
     checked.set(wid, sid); if (sid) mapPut(wid, sid);
     return sid || null;
   }
-  // after every successful save of a writing: if it has a link, re-snapshot it so the shared copy stays current
   async function afterSave(wid) {
     if (!wid || !acc()) return false;
     let sid = null; try { sid = await lookup(wid); } catch { return false; }
@@ -78,13 +56,11 @@
     try { await call("/api/shares/" + encodeURIComponent(sid) + "/refresh", { method: "PUT" }); return true; }
     catch (e) { if (e.kind === "notfound") { mapDrop(wid); checked.set(wid, ""); } return false; }
   }
-  // the writing was deleted: turn its link off too (the server also does this on the next refresh)
   async function dropWriting(wid) {
     const sid = shareFor(wid) || checked.get(wid); mapDrop(wid); checked.set(wid, "");
     if (sid) try { await call("/api/shares/" + encodeURIComponent(sid), { method: "DELETE" }); } catch {}
   }
 
-  /* ---------- share sheet (works over Writings and the Study Notebook) ---------- */
   let sh = null;
   function host() {
     if (sh && sh.isConnected) return sh;
@@ -101,7 +77,7 @@
   }
   const isAuthor = w => !!(w && (w.is_author || (w.author && w.author.username === uname())));
   const isEditor = w => !!(w && (w.can_edit || isAuthor(w)));
-  const refused = new Set();              // 9.7: writings whose public link the server refused this reader (this session)
+  const refused = new Set();
   const refusal = e => e && (e.kind === "signedout" || e.kind === "forbidden" || e.kind === "notfound" || e.status === 405);
   async function sheet(w) {
     if (!w || !w.id) return;
@@ -127,14 +103,13 @@
       };
     });
   }
-  /* ---------- 9.7: a reader (can't edit) shares ---------- */
   async function readerSheet(w) {
     const title = w.title || "Untitled";
     if (refused.has(w.id)) return appSheet(w);
     paint("Share", '<div class="bsh-sk"><i></i><i></i></div>');
     let sid = null;
     try { sid = await lookup(w.id); }
-    catch (e) { if (refusal(e)) refused.add(w.id); return appSheet(w); }      // refused or unreachable: the in-app link still works
+    catch (e) { if (refusal(e)) refused.add(w.id); return appSheet(w); }
     if (!sh || sh.hidden) return;
     if (sid) return showLink(w, sid);
     paint("Share", '<div class="bsh-pv"><b>' + esc(title) + "</b></div>" +
@@ -155,7 +130,6 @@
       };
     });
   }
-  // the in-app link: opens Bibley straight to this writing in the Writings tab
   function appSheet(w, noPublic) {
     const url = appLink(w.id), title = w.title || "Untitled";
     paint("Share", '<div class="bsh-pv"><b>' + esc(title) + "</b>" + (w.author ? "<span>by " + esc(w.author.display_name || w.author.username || "") + "</span>" : "") + "</div>" +
@@ -209,7 +183,6 @@
     toast(ok ? (okMsg || "Link copied") : "Couldn't copy. Press and hold the link to copy it.");
   }
 
-  /* ---------- public read-only view (?w=<share_id>) ---------- */
   let pv = null;
   function fullDate(t) { try { return t ? new Date(+t).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : ""; } catch { return ""; } }
   function render(md) {

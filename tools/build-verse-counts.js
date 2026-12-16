@@ -1,5 +1,3 @@
-// Bibley 10.10.7: verses per chapter for bibley-scripture.js, read from the Bibles bundled in bibles/ (KJV, BSB, WEB; the largest
-// count of the three, so a verse that exists in any of them counts). Run: node tools/build-verse-counts.js  (prints the table)
 const zlib = require("zlib"), fs = require("fs"), path = require("path");
 const R = path.join(__dirname, "..");
 const vs = ["kjv", "bsb", "web"].map(v => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(R, "bibles", v + ".json.gz")))));

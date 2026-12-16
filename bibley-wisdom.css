@@ -1,4 +1,3 @@
-/* bibley-wisdom.css - Bibley 5.5 Daily Dose of Wisdom card. Uses the page's own CSS vars and the fx-* card/button styles. */
 .fx-wis-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fx-wis-eb { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fx-wis-eb svg { width: 14px; height: 14px; flex-shrink: 0; }

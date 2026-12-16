@@ -1,25 +1,3 @@
-/* bibley-studytools.js - Bibley 8.0 study tools, layered on the reader through window.BibleyCore / window.BibleyFX.
-   Tap a verse: Cross-refs, Fathers and Commentary are tiles in the verse actions grid (after Friends, 8.3.1).
-   Word study is opened from Study (Verse tab of the Study panel) > Word study (KJV):
-     Words       - word study (KJV): tap a word to see the Greek or Hebrew behind it, its Strong's number,
-                   transliteration, definition, "appears N times" and the other verses that use it.
-                   Other translations show "Open in KJV to study words".
-     Cross-refs  - related verses (Treasury of Scripture Knowledge via OpenBible.info) with a preview; tap one to go there.
-     Fathers     - what the Church Fathers and Aquinas (Summa) said about the verse: short excerpts with the author's
-                   portrait; tap one to open that spot in the Church Fathers & Summa library. Respects the library
-                   switches (bibley_fathers_v1 {fathers, summa}).
-     Commentary  - Matthew Henry's Concise Commentary (and Jamieson-Fausset-Brown), opened at this verse's section.
-   More (top bar) > Commentary opens the commentary for the chapter.
-   Red letters: the words of Jesus in red. KJV: word by word (from the eBible KJV2006 \wj markup);
-   other translations: whole verses only, and only where the King James verse is entirely His words.
-   Settings > Reading > Study tools: switches for each (localStorage "bibley_study_v1"
-   {words, xref, fathers, red, comm}, all on by default, synced like every bibley_ setting; event "bibley:study-prefs").
-   Data (lazy, never precached; the service worker keeps what was opened): sx-index.json (which file holds which book),
-   wd-N.json (KJV text with Strong's numbers), wl-g/h-N.json (Strong's dictionaries), wc-g/h-N.json (where each
-   Strong's number is used), xr-N.json (cross-references), fv-N.json (verse -> Fathers/Summa passages, built from the
-   Scripture references in the library texts), mh-N.json (Matthew Henry), jf-N.json (JFB), rl-kjv.json (red letters).
-   API: window.BibleyStudyTools.{prefs, setPrefs, openWords(v), openXref(v), openFathers(v), openCommentary(b, c, v), icon}.
-   ASCII only in this file. */
 (() => {
   "use strict";
   if (window.BibleyStudyTools) return;
@@ -41,14 +19,12 @@
     study: sv('<path d="M3 8.5l9-4.5 9 4.5-9 4.5z"/><path d="M7 10.5v4.5c1.4 1.4 3.2 2 5 2s3.6-.6 5-2v-4.5M21 8.5V14"/>')
   };
 
-  /* ---------- settings ---------- */
   function prefs() { let p = {}; try { p = JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch (e) {} const o = {}; Object.keys(DEF).forEach(k => { o[k] = typeof p[k] === "boolean" ? p[k] : DEF[k]; }); return o; }
   function setPrefs(patch) { const p = Object.assign(prefs(), patch || {}); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} fire(); return p; }
   function fire() { try { window.dispatchEvent(new CustomEvent("bibley:study-prefs", { detail: prefs() })); } catch (e) {} }
   const cfa = () => { if (window.BibleyFathers && window.BibleyFathers.prefs) return window.BibleyFathers.prefs(); let p = {}; try { p = JSON.parse(localStorage.getItem("bibley_fathers_v1") || "{}") || {}; } catch (e) {} return { fathers: p.fathers !== false, summa: p.summa !== false }; };
   const fathersOn = () => prefs().fathers && (cfa().fathers || cfa().summa);
 
-  /* ---------- data (lazy) ---------- */
   const files = {};
   function getJSON(f) {
     if (!files[f]) { files[f] = fetch(base() + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); files[f].catch(() => { delete files[f]; }); }
@@ -64,13 +40,11 @@
     list.forEach(x => { if (n >= x[0]) f = x[1]; });
     if (!f) return null; const d = await getJSON(f); return d.e[String(n)] || null;
   }
-  // KJV verse text for previews (and the reader's own translation when it is an offline JSON Bible)
   async function verseText(version, b, c, v) {
     try { const ch = await C.getChapter(version, b, c); const x = ch && ch.find(y => String(y.verse) === String(v)); return x ? String(x.text).replace(/\u00b6\s*/g, "") : ""; } catch (e) { return ""; }
   }
   const previewVersion = ver => (C.jsonBibles && C.jsonBibles[ver]) ? ver : "kjv";
 
-  /* ---------- small UI helpers ---------- */
   function sheet(title, render) { const f = FX(); if (!f || !f.ui) { toast("Still loading"); return; } f.ui.openSheet("study", title, body => { body.classList.add("st8-body"); render(body); }); }
   const isOpenSheet = () => { const f = FX(); return !!(f && f.ui && f.ui.isOpen && f.ui.isOpen("study")); };
   function jump(b, c, v, v2) {
@@ -82,9 +56,6 @@
   const credit = html => '<p class="st8-credit">' + html + "</p>";
   const vid2ref = n => ({ b: Math.floor(n / 1e6) - 1, c: Math.floor(n / 1e3) % 1e3, v: n % 1e3 });
 
-  /* =====================================================================
-     1. Word study (KJV with Strong's numbers)
-     ===================================================================== */
   const TAG = /\{([^|}]*)\|([^}]*)\}/g;
   const greekXlit = s => String(s || "").normalize("NFD").replace(/\u0301/g, "").normalize("NFC");
   function openWords(v) {
@@ -171,11 +142,7 @@
     root.querySelectorAll(".st8-ref:not([data-w])").forEach(b => { b.dataset.w = "1"; b.onclick = () => jump(+b.dataset.b, +b.dataset.c, +b.dataset.v, b.dataset.v2 ? +b.dataset.v2 : 0); });
   }
 
-  /* =====================================================================
-     2. Cross-references (Treasury of Scripture Knowledge via OpenBible.info)
-     ===================================================================== */
   function parseXr(s) {
-    // "b.c.v", "b.c.v-v2", "b.c.v-c2.v2", "b.c.v-b2.c2.v2"
     const [a, z] = s.split("-"); const [b, c, v] = a.split(".").map(Number);
     let v2 = 0; if (z) { const q = z.split(".").map(Number); if (q.length === 1) v2 = q[0]; else if (q.length === 2 && q[0] === c) v2 = q[1]; else if (q.length === 2) v2 = -1; else v2 = -1; }
     return { b, c, v, v2, label: z ? (v2 > 0 ? refOf(b, c, v, v2) : refOf(b, c, v) + "\u2013" + (z.split(".").length === 2 ? z.replace(".", ":") : (BOOKS[+z.split(".")[0]] ? BOOKS[+z.split(".")[0]][1] + " " + z.split(".").slice(1).join(":") : z))) : refOf(b, c, v) };
@@ -205,14 +172,9 @@
   }
   const xrCredit = ver => credit("Cross-references: OpenBible.info (CC BY), drawn from the Treasury of Scripture Knowledge and ranked by readers' votes." + (ver ? " Previews: " + esc(C.versionName ? C.versionName(ver) : ver.toUpperCase()) + "." : ""));
 
-  /* =====================================================================
-     3. Fathers on this verse (Church Fathers + Summa, from their Scripture references; 8.3: Catena Aurea first on Gospel verses)
-     ===================================================================== */
   let CFX = null;
   const cfIndex = () => CFX ? Promise.resolve(CFX) : getJSON("cf-index.json").then(d => (CFX = d));
   const stIndex = () => getJSON("st-index.json");
-  // 8.3: Catena Aurea (Aquinas) on the Gospels: ca-index.json maps book -> [[c1, c2, "cat-xx-N.json"], ...];
-  // a cat file is {p: [[sec, "c:v1-v2", [[para, nameIdx, excerpt], ...]], ...], v: {"c.v": [passage, ...]}}. Follows the Summa switch.
   const caIndex = () => getJSON("ca-index.json");
   async function catenaFor(b, c, v) {
     if (b < 39 || b > 42 || !cfa().summa) return null;
@@ -278,9 +240,6 @@
     });
   }
 
-  /* =====================================================================
-     4. Commentaries (Matthew Henry Concise; Jamieson-Fausset-Brown)
-     ===================================================================== */
   const COMM = {
     mh: { n: "Matthew Henry", full: "Matthew Henry's Concise Commentary", cr: "Matthew Henry's Concise Commentary on the Whole Bible (1706\u20131721, public domain), from the CCEL text via the CrossWire SWORD module MHCC." },
     jf: { n: "JFB", full: "Jamieson, Fausset & Brown", cr: "Jamieson, Fausset and Brown, Commentary Critical and Explanatory on the Whole Bible (1871, public domain), via the CrossWire SWORD module JFB." }
@@ -319,7 +278,6 @@
       out.innerHTML = html + credit(esc(S.cr));
       out.querySelectorAll(".st8-sref").forEach(x => x.onclick = () => jump(b, c, +x.dataset.v));
       if (v && ch) {
-        // the section that covers this verse (the last one starting at or before it)
         let pick = null; out.querySelectorAll(".st8-sec").forEach(s => { if (+s.dataset.v1 <= v && +s.dataset.v1 > 0) pick = s; });
         if (pick) { pick.classList.add("st8-here"); requestAnimationFrame(() => { const sb = body.closest(".fx-sheet-body") || body; sb.scrollTop = Math.max(0, sb.scrollTop + pick.getBoundingClientRect().top - sb.getBoundingClientRect().top - 8); }); setTimeout(() => pick.classList.remove("st8-here"), 2600); }
       }
@@ -327,12 +285,9 @@
     run();
   }
 
-  /* =====================================================================
-     5. Red letters (words of Jesus)
-     ===================================================================== */
   let RL = null, rlLoading = null;
   const WORD = /[\p{L}\p{N}]+(?:['\u2019\u02bc-][\p{L}\p{N}]+)*/gu;
-  const GOSPEL_ETC = b => b >= 39 && b <= 65;   // Matthew..Revelation (Acts 1, 1 Cor 11, Rev 1-3 also carry His words)
+  const GOSPEL_ETC = b => b >= 39 && b <= 65;
   function loadRL() { if (RL) return Promise.resolve(RL); if (!rlLoading) rlLoading = getJSON("rl-kjv.json").then(d => (RL = d)).catch(e => { rlLoading = null; throw e; }); return rlLoading; }
   function clearRed(k) {
     document.querySelectorAll('.pane[data-pane="' + k + '"] .verses-text span.st8-wjv').forEach(s => s.classList.remove("st8-wjv"));
@@ -351,7 +306,6 @@
         const total = r[0], ranges = []; for (let i = 1; i < r.length; i += 2) ranges.push([r[i], r[i + 1]]);
         const whole = ranges.length === 1 && ranges[0][0] === 0 && ranges[0][1] >= total;
         if (whole) { span.classList.add("st8-wjv"); return; }
-        // part of the verse: word by word, KJV only (and not while Compare marks the differences)
         if (!kjv || cmp) return;
         wrapWords(span, total, ranges);
       });
@@ -363,15 +317,15 @@
     const tn = tns[0], text = tn.textContent;
     const words = []; let m; WORD.lastIndex = 0;
     while ((m = WORD.exec(text))) words.push([m.index, m.index + m[0].length]);
-    if (words.length !== total) return;   // not the same wording: leave it plain rather than guess
+    if (words.length !== total) return;
     const frag = document.createDocumentFragment(); let pos = 0;
     ranges.forEach(([s, e]) => {
       if (s >= e || !words[s] || !words[e - 1]) return;
       let a = words[s][0], z = words[e - 1][1];
-      const tail = /^[^\s\p{L}\p{N}]*/u.exec(text.slice(z))[0]; z += tail.length;   // keep the closing punctuation with the words
+      const tail = /^[^\s\p{L}\p{N}]*/u.exec(text.slice(z))[0]; z += tail.length;
       if (a < pos) a = pos;
       let before = text.slice(pos, a);
-      if (a > 0 && /[,.;:?!]/.test(text[a - 1]) && (a === pos ? !/\s$/.test(frag.textContent || "") : true)) before += " ";   // the bundled KJV drops the space where His words begin ("said,It")
+      if (a > 0 && /[,.;:?!]/.test(text[a - 1]) && (a === pos ? !/\s$/.test(frag.textContent || "") : true)) before += " ";
       if (before) frag.appendChild(document.createTextNode(before));
       const el = document.createElement("b"); el.className = "st8-wj"; el.textContent = text.slice(a, z); frag.appendChild(el);
       pos = z;
@@ -383,15 +337,9 @@
   document.addEventListener("bibley:chapter", e => { const d = e.detail || {}; if (d.pane) setTimeout(() => paintRed(d.pane), 0); });
   document.addEventListener("bibley:compare", () => setTimeout(paintAll, 30));
 
-  /* =====================================================================
-     Verse actions: Cross-refs, Fathers and Commentary as tiles in the verse bar's
-     action grid, after Friends (8.3.1; the 8.0 "Study tools" pill row and its Words chip are gone).
-     Word study is still reachable from Study (the Verse tab of the Study panel) > Word study (KJV).
-     ===================================================================== */
   const TILES = [["xref", "Cross-refs"], ["fathers", "Fathers"], ["comm", "Commentary"]];
   function current() { const f = FX(); const t = f && f.selection ? f.selection() : null; if (!t) return null; const p = C.panes[t.paneKey || "a"] || C.panes.a; return Object.assign({}, t, { version: t.version || p.version }); }
   function placeTiles(acts) {
-    // keep the three tiles last, in order, after anything else (Friends) added to the grid
     const mine = TILES.map(([k]) => acts.querySelector('.fx-act[data-st="' + k + '"]')).filter(Boolean);
     const kids = [...acts.children], tail = kids.slice(kids.length - mine.length);
     if (mine.some((el, i) => tail[i] !== el)) mine.forEach(el => acts.appendChild(el));
@@ -429,7 +377,6 @@
   window.BibleyStudyTools = {
     prefs, setPrefs, defaults: Object.assign({}, DEF), key: K, icon: IC.study, icons: IC,
     openWords, openXref, openFathers, openCommentary,
-    // 10.0: the Hebrew & Greek screen (bibley-lexicon.js) shows the same word card for a Strong's number
     wordCard: (el, pre, n, word) => showWord(el, pre, [n], word || "", { bookIdx: -1, chapter: 0, verseNum: 0 }),
     openChapterCommentary: () => { const p = C.panes.a; openCommentary(p.bookIdx, p.chapter, 0); },
     credits: () => sheet("Study tools \u00b7 Sources", body => {

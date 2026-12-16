@@ -1,12 +1,3 @@
-/* bibley-ten-worker.js - Bibley 10.0 (2026-12-05): searches big data files off the page's thread (window.BibleyTen.work).
-   Jobs:
-     bible.search  {tr: "kjv"|"asv", q, limit}   words in bibles/<tr>.json.gz (all words must match)
-     bible.verses  {tr, refs: [[b, c, v], ...]}  verse text for references
-     dict.search   {q, full}                    Bible dictionary titles (ed-index.json); full=true also searches the entries
-     dict.entry    {t}                          one entry's text (ed-N.json)
-     lex.search    {q, limit}                   Hebrew & Greek dictionary (wl-h-1/2.json, wl-g-1.json): a number (H430, G25),
-                                                 a Hebrew/Greek word, a transliteration or English meaning
-   Each file is fetched once and kept for the life of the worker (the service worker caches it for offline). ASCII only. */
 "use strict";
 const mem = {};
 async function gunzip(buf) {
@@ -23,7 +14,6 @@ function json(url) {
 const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f\u0591-\u05c7\u05f3\u05f4]/g, "").toLowerCase();
 const words = q => fold(q).replace(/[^a-z0-9\u0370-\u03ff\u05d0-\u05ea' ]+/g, " ").split(/\s+/).filter(Boolean);
 
-/* ---------- Bible text (KJV / ASV) ---------- */
 const lowCache = {};
 async function bible(tr) {
   if (!/^(kjv|asv)$/.test(tr)) throw new Error("unknown translation");
@@ -42,7 +32,6 @@ async function bibleSearch(a) {
     for (const w of ws) { if (t.indexOf(w) < 0) { ok = false; break; } }
     if (!ok) continue;
     total++;
-    // whole-word / phrase matches first
     const strong = ws.length > 1 ? t.indexOf(phrase) >= 0 : new RegExp("\\b" + ws[0].replace(/[^a-z0-9]/g, "") + "\\b").test(t);
     const hit = { b: r[0], c: r[1], v: r[2], t: clean(d.b[r[0]][r[1] - 1][r[2] - 1]) };
     if (strong) { if (exact.length < lim) exact.push(hit); } else if (out.length < lim) out.push(hit);
@@ -54,7 +43,6 @@ async function bibleVerses(a) {
   return (a.refs || []).slice(0, 200).map(([b, c, v]) => { const t = ((d.b[b] || [])[c - 1] || [])[v - 1]; return { b, c, v, t: t ? clean(t) : "" }; });
 }
 
-/* ---------- Bible dictionary ---------- */
 async function dictIndex() { return json("ed-index.json"); }
 async function dictSearch(a) {
   const ix = await dictIndex(), q = fold(a.q).trim();
@@ -79,7 +67,6 @@ async function dictEntry(a) {
   return e ? { t: e[0], body: e[1], k: row[2] } : null;
 }
 
-/* ---------- Hebrew & Greek (Strong's) ---------- */
 let lex = null;
 async function lexAll() {
   if (lex) return lex;

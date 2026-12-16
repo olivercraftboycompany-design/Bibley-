@@ -1,9 +1,3 @@
-/* bibley-legend.js - Bibley 10.0 (2026-12-05): highlight colour legend (window.BibleyLegend).
-   Each of the five highlight colours has a name you choose ("Promise", "Prayer"...). The names show under the colour
-   dots in the verse bar, in My Bible > Highlights (tap a colour to show only that colour) and on the Highlight colours
-   sheet (More > Highlight colours), where you rename them and see how many verses each colour holds.
-   Stored: "bibley_hl_labels_v1" {yellow: {name, updated}, ...} (synced; newest name wins per colour). Highlights
-   themselves are untouched (bible_highlights_v2). ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -18,7 +12,6 @@
   function setLabel(c, name) { const all = raw(); all[c] = { name: String(name || "").trim().slice(0, 24), updated: Date.now() }; T.save(K, all); refresh(); }
   function counts() { const o = {}; COLORS.forEach(c => o[c] = 0); const hl = C.getHighlights() || {}; Object.keys(hl).forEach(k => { const c = hl[k] && hl[k].color; if (o[c] != null) o[c]++; }); return o; }
 
-  // the verse bar: names under the dots, and the dots' titles
   function decorateSelbar() {
     const bar = document.querySelector(".fx-selbar"); if (!bar) return;
     const sw = bar.querySelector(".fx-selbar-sw"); if (!sw) return;
@@ -32,7 +25,6 @@
   mo.observe(document.body, { childList: true });
   setTimeout(decorateSelbar, 1500);
 
-  // the legend row in My Bible > Highlights (bibley-features.js draws it through html() / wire())
   function legendHtml(active) {
     const n = counts(), L = labels();
     return '<div class="bt-legend" role="group" aria-label="Filter by colour">' + COLORS.map(c => '<button type="button" data-lc="' + c + '" class="' + (active === c ? "on" : "") + '" aria-pressed="' + (active === c) + '"><span class="bt-dot" style="background:' + HEX[c] + '"></span>' + esc(L[c]) + " <small>" + n[c] + "</small></button>").join("") +

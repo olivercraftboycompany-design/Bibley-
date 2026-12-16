@@ -1,16 +1,3 @@
-/* bibley-friends.js - Bibley 8.1 (2026-11-29): Friends & reading groups.
-   Friends: add friends by username, accept or decline requests, remove friends. Feed: what your friends shared (notes they
-   chose to share, and "read John 3" while they have "Share my reading with friends" on), plus encouragement they sent you.
-   Encourage: send a friend a short note or a verse. Reading groups: make a group with a plan (a chapter a day through the
-   books you pick, or your own list of readings), invite friends, join or leave; each day shows the reading, who's done
-   (tick "Done"), and a discussion for that day (delete your own comments; the group's owner can delete any).
-   Server: the "bibley" Supabase Edge Function (/api/social/..., the same function as the 7.7 Writings routes), signed in with
-   the Bibley account token from Accounts & Cloud Sync (bibley-sync.js, localStorage "bibley_account_v1"). Nothing is public:
-   only accepted friends see your activity, and your reading is shared only while the switch is on (default off).
-   Rendering is safe: every name, note, comment and reading is HTML-escaped.
-   Opens from More > Friends & groups and the Friends button in the Writings header. Signed out: a prompt that opens
-   Settings > Account & Cloud Sync. Switch: Settings > Maps, images & friends (bibley_explore_v1.friends / .share).
-   API: window.BibleyFriends = { open(opts), close(), isOpen(), shareVerse(t), postRead(b, c), pushShare(on), badge(), icon } */
 (() => {
   "use strict";
   if (window.BibleyFriends) return;
@@ -38,7 +25,6 @@
   const bookName = b => { try { const B = C().BOOKS[b]; return B[1]; } catch { return ""; } };
   const BOOKS = () => (C() && C().BOOKS) || [];
 
-  /* ---------- account + API (same Bearer token as bibley-sync.js) ---------- */
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
   const me = () => { const a = acc(); return a ? a.user : null; };
   const signedIn = () => !!acc() && (!window.BibleySync || window.BibleySync.isSignedIn());
@@ -47,7 +33,7 @@
     opts = opts || {};
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Friends");
     let r;
-    let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Your sign-in has ended. Sign in again to use Friends."); }   // 10.10.6
+    let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Your sign-in has ended. Sign in again to use Friends."); }
     try { r = await fetch(API + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cred }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
     catch { throw mkErr("offline", 0, "You're offline. Friends needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
@@ -58,7 +44,6 @@
   }
   const errText = e => (e && e.message) || "Something went wrong";
 
-  /* ---------- formatting ---------- */
   function ago(t) {
     if (!t) return ""; const s = (Date.now() - t) / 1000;
     if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + "m ago"; if (s < 86400) return Math.floor(s / 3600) + "h ago"; if (s < 7 * 86400) return Math.floor(s / 86400) + "d ago";
@@ -72,7 +57,6 @@
   function dayToday(g) { const [y, m, d] = g.start_date.split("-").map(Number); const s = new Date(y, m - 1, d), t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((t - s) / 86400000) + 1; }
   const fmtDay = dt => dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
-  /* ================= screen ================= */
   let root = null, stack = [], baseState = "null", sheetOnly = false;
   const S = { tab: "feed", me: null, counts: null, settings: null, friends: null, feed: null, enc: null, groups: null, loading: {}, err: {} };
   let badgeN = 0;
@@ -97,9 +81,8 @@
   function onPop(e) {
     if (!isOpen()) return;
     const s = e.state || {};
-    // back past our first screen (to whatever was under Friends, e.g. Writings or the reader): close
     if (!s.bfr && JSON.stringify(e.state == null ? null : e.state) === baseState) { hide(); return; }
-    if (!s.bfr && (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc || s.bibleyMap)) return;      // a screen above ours moved
+    if (!s.bfr && (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc || s.bibleyMap)) return;
     const d = s.bfr || 0;
     if (d >= stack.length) return;
     if (!d) { hide(); return; }
@@ -127,7 +110,6 @@
   function signIn() { const St = window.BibleySettings; if (St && St.open) St.open("account"); else toast("Open Settings \u203a Account & Cloud Sync to sign in"); }
   function resetData() { Object.assign(S, { me: null, counts: null, settings: null, friends: null, feed: null, enc: null, groups: null, err: {} }); }
 
-  /* ---------- data ---------- */
   async function refresh() {
     if (!signedIn()) { paintHome(); return; }
     if (S.tab === "feed") { try { await api("/api/social/encourage/read", { method: "POST" }); } catch {} }
@@ -137,7 +119,6 @@
   async function loadMe() {
     try {
       const j = await api("/api/social/me"); S.me = j.me; S.counts = j.counts; S.settings = j.settings; setBadge(j.counts);
-      // the switch in Settings is the source of truth; bring the server in line if they differ
       const want = xp().share; if (j.settings.share_reading !== want) { await pushShare(want); S.settings.share_reading = want; }
     } catch (e) { S.err.me = e; if (e.kind === "signedout") { paintHome(); return; } }
     if (top() && top().v === "home") paintHeader();
@@ -153,7 +134,6 @@
   async function loadGroups() { S.loading.groups = true; try { S.groups = await api("/api/social/groups"); S.err.groups = null; } catch (e) { S.err.groups = e; } S.loading.groups = false; paintTab("groups"); }
   function setBadge(c) { badgeN = c ? (c.requests || 0) + (c.invites || 0) + (c.encouragements || 0) : 0; }
 
-  /* ---------- home ---------- */
   function paintHome() {
     const el = $('[data-v="home"]'); if (!el) return;
     const counts = S.counts || {};
@@ -192,7 +172,6 @@
     act("[data-delenc]", async b => { try { await api("/api/social/encourage/" + encodeURIComponent(b.dataset.delenc), { method: "DELETE" }); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
     act("[data-enc]", b => encourageSheet({ to: b.dataset.enc }));
     act('[data-a="encourage"]', () => encourageSheet({}));
-    // friends
     const form = pane.querySelector(".bfr-add");
     if (form) form.onsubmit = async e => {
       e.preventDefault(); const inp = form.querySelector("input"), btn = form.querySelector("button"), u = inp.value.trim().replace(/^@/, "");
@@ -206,7 +185,6 @@
     act("[data-decline]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.decline + "/decline", { method: "POST" }); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
     act("[data-cancel]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.cancel, { method: "DELETE" }); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
     act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/friends/" + encodeURIComponent(u), { method: "DELETE" }); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
-    // groups
     act('[data-a="newgroup"]', () => newGroup());
     act("[data-group]", b => openGroup(b.dataset.group));
     act("[data-join]", async b => { b.disabled = true; try { await api("/api/social/groups/" + b.dataset.join + "/join", { method: "POST" }); bump("invites", -1); toast("You joined the group"); await loadGroups(); openGroup(b.dataset.join); } catch (e) { toast(errText(e)); b.disabled = false; } });
@@ -266,7 +244,6 @@
     return h;
   }
 
-  /* ---------- modal sheet ---------- */
   function modal(title, html) {
     const m = $(".bfr-modal"); m.hidden = false;
     m.innerHTML = '<div class="bfr-mc" role="dialog" aria-label="' + esc(title) + '"><div class="bfr-mh"><b>' + esc(title) + '</b><button type="button" class="bfr-hb" data-a="mx" aria-label="Close">' + I.x + '</button></div><div class="bfr-mb">' + html + "</div></div>";
@@ -279,7 +256,6 @@
   function friendOptions(sel) { const fs = (S.friends && S.friends.friends) || []; return fs.map(f => '<option value="' + esc(f.username) + '"' + (f.username === sel ? " selected" : "") + ">" + esc(nameOf(f)) + " (@" + esc(f.username) + ")</option>").join(""); }
   async function ensureFriends() { if (!S.friends) try { S.friends = await api("/api/social/friends"); } catch {} return (S.friends && S.friends.friends) || []; }
 
-  // share a note to friends' feed; t = {ref, text, b, c, v} (optional verse)
   function shareNoteSheet(t) {
     if (!signedIn()) { signIn(); return; }
     const cur = C() && C().panes ? C().panes.a : null;
@@ -327,13 +303,11 @@
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
-  // the verse text for an encouragement typed by reference: read it from the chapter on screen when it matches
   async function verseText(p) {
     const cur = C() && C().panes ? C().panes.a : null;
     if (cur && cur.bookIdx === p.b && cur.chapter === p.c) { const s = document.querySelector('.pane[data-pane="a"] .verses-text span[data-verse="' + p.v + '"]'); if (s) { const c = s.cloneNode(true); c.querySelectorAll("sup, .bx-inl").forEach(x => x.remove()); return c.textContent.trim(); } }
     return "";
   }
-  // from the verse selection bar
   function shareVerse(t) {
     if (!xp().friends) return;
     if (!signedIn()) { toast("Sign in to share with friends"); signIn(); return; }
@@ -346,7 +320,6 @@
     body.querySelector('[data-a="enc"]').onclick = () => encourageSheet({ ref: t.ref, text: t.text });
   }
 
-  /* ---------- reading groups ---------- */
   async function newGroup() {
     if (!signedIn()) { signIn(); return; }
     const fs = await ensureFriends(), B = BOOKS();
@@ -405,7 +378,6 @@
     const pane = el.querySelector(".bfr-pane");
     if (!g) { pane.innerHTML = G.err ? errHtml(G.err, "group") : '<div class="bfr-load">Loading\u2026</div>'; const r = pane.querySelector("[data-retry]"); if (r) r.onclick = () => { G.err = null; loadGroup(); }; return; }
     el.querySelector('[data-a="gmenu"]') && (el.querySelector('[data-a="gmenu"]').onclick = groupMenu);
-    // 8.5: days you marked done count toward Reading progress (bibley-progress.js keeps them on this device)
     if (g.my_status === "joined" && window.BibleyProgress && Array.isArray(g.plan)) { try { const dn = new Set(g.my_done || []); const DD = G.dayData; if (DD && DD.day) { if (DD.i_done) dn.add(DD.day); else dn.delete(DD.day); } g.my_done = [...dn].sort((a, b) => a - b); window.BibleyProgress.syncGroup(g.id, g.plan, g.my_done); } catch {} }
     if (g.my_status !== "joined") {
       pane.innerHTML = '<div class="bfr-state">' + I.group + "<b>You\u2019re invited to " + esc(g.name) + "</b><span>" + esc(nameOf(g.owner)) + " started this group: " + g.days + " days of reading.</span>" +
@@ -479,7 +451,6 @@
     on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id, { method: "DELETE" }); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
   }
 
-  /* ---------- share my reading ---------- */
   let pendingShare = null;
   async function pushShare(on) {
     if (!signedIn()) { pendingShare = on; return false; }
@@ -494,7 +465,6 @@
     catch (e) { if (e.status === 403 && await pushShare(true)) { try { await api("/api/social/events", { method: "POST", body }); } catch {} } }
   }
 
-  /* ---------- entry: Friends button in the Writings header ---------- */
   function writingsButton(bwr) {
     const h = bwr.querySelector(".bwr-list .bwr-h"); if (!h || h.querySelector(".bfr-wbtn")) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "bwr-hbtn bfr-wbtn"; b.setAttribute("aria-label", "Friends & groups"); b.innerHTML = I.users + "<span>Friends</span>";
@@ -505,7 +475,6 @@
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains("bwr")) setTimeout(() => writingsButton(n), 0); }))).observe(document.body, { childList: true });
   const bw = document.querySelector(".bwr"); if (bw) writingsButton(bw);
   window.addEventListener("bibley:explore-prefs", e => { const p = e.detail || xp(); if (!p.friends && isOpen()) close(); });
-  // learn the badge count quietly once after start (requests + invites + unread encouragement), and send a pending share choice
   setTimeout(async () => { if (!xp().friends || !signedIn()) return; try { const j = await api("/api/social/me"); setBadge(j.counts); const want = xp().share; if (j.settings.share_reading !== want) pushShare(want); } catch {} }, 7000);
 
   window.BibleyFriends = { open, close, isOpen, shareVerse, postRead, pushShare, badge: () => badgeN, icon: I.users, _api: api };

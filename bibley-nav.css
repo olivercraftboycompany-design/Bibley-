@@ -1,5 +1,3 @@
-/* bibley-nav.css - Bibley 5.9 top bar, More menu, Search screen and Books drawer. Flat, hairline, line icons. */
-/* ---------- top bar ---------- */
 html.bn-on body #bookmarkBtn, html.bn-on body #compareBtn, html.bn-on body #fullscreenBtn { display: none !important; }
 html.bn-on body #openNavBtn { --ui-ic: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z'/><path d='M12 6.5v14'/></svg>"); }
 html.bn-on body #headerTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -8,7 +6,6 @@ html.bn-on body #headerTitle { white-space: nowrap; overflow: hidden; text-overf
 .bn-hb .ui-ic { width: 21px; height: 21px; }
 html.bn-on body #versionSelect { margin-right: 2px; }
 .bn-menu { position: fixed; top: 52px; right: 8px; z-index: 70; min-width: 232px;
-  /* 8.6: never runs under the bottom bar; scrolls inside itself (JS sets the exact max-height from the bar) */
   max-height: calc(100vh - 52px - 76px - env(safe-area-inset-bottom)); max-height: calc(100dvh - 52px - 76px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding-bottom: 12px; background: var(--bg-panel); border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .bn-menu::after { content: ""; display: block; height: 8px; }
 .bn-menu button { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; color: var(--ink); font: 15px 'Fraunces', Georgia, serif; text-align: left; padding: 11px 10px; border-radius: 10px; cursor: pointer; }
@@ -17,7 +14,6 @@ html.bn-on body #versionSelect { margin-right: 2px; }
 .bn-menu button.on .ui-ic { fill: var(--gold); fill-opacity: .25; }
 html.theme-sepia .bn-menu, html.theme-light .bn-menu { box-shadow: 0 10px 30px rgba(60,40,10,.18); }
 
-/* ---------- Search screen ---------- */
 .bn-search { position: fixed; inset: 0; z-index: 59; background: var(--bg); color: var(--ink); display: none; flex-direction: column; }
 .bn-search.open { display: flex; }
 .bn-sh { flex: none; height: 60px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; border-bottom: 1px solid var(--ui-hair, var(--border)); background: var(--bg-header); }
@@ -32,7 +28,6 @@ html body .bn-sbody #ssWholeBibleBtn { border-radius: 10px; padding: 7px 11px; f
 html body .bn-sbody #scriptureSearchResults { max-height: none; padding: 0; overflow: visible; }
 html body .bn-sbody #scriptureSearchResults .ss-item { background: var(--ui-surface); border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 
-/* ---------- Books drawer ---------- */
 .bn-gone { display: none !important; }
 html.bn-on body #drawer .chapter-picker { display: none !important; }
 html.bn-on body #drawer { overflow: hidden; }
@@ -45,7 +40,6 @@ html.bn-on body #closeNavBtn .ui-ic { width: 20px; height: 20px; }
 html.bn-on body #drawer .search-wrap { padding: 4px 16px 8px; }
 html.bn-on body #drawer .search-wrap:has(#installDrawerBtn[hidden]) { display: none; }
 html.bn-on body #bookSearch { height: 42px; }
-/* bookmarks as a chip row */
 html.bn-on body #bookmarkList { display: none; border: 0; padding: 2px 16px 8px; max-height: none; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; flex-shrink: 0; }
 html.bn-on body #bookmarkList::-webkit-scrollbar { display: none; }
 html.bn-on body #bookmarkList.has-items { display: block; }
@@ -63,12 +57,10 @@ html.bn-on body #bookmarkList .bm-item:nth-of-type(n+9) { display: none; }
 .bn-tabs button.on { background: var(--gold); color: var(--bg); }
 .bn-tabs .bn-lost { flex: 0 0 auto; padding: 8px 9px; }
 .bn-tabs .bn-lost .ui-ic { width: 15px; height: 15px; }
-/* 8.1.1: four tabs (Old / New / Lost / Fathers) share the bar and fit a 360px phone */
 .bn-tabs { gap: 3px; }
 .bn-tabs button, .bn-tabs .bn-lost { flex: 1 1 auto; min-width: 0; padding: 8px 5px; gap: 4px; }
 .bn-tabs .bn-lost .ui-ic { width: 14px; height: 14px; flex-shrink: 0; }
 .bn-tabs button[hidden] { display: none; }
-/* 8.1.1: Fathers tab list (bibley-fathers.js draws it in the Books drawer's list) */
 .bn-cfrow { justify-content: flex-start; }
 .bn-cfrow .bn-cfpt { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--ui-surface); border: 1px solid var(--ui-hair, var(--panel-border)); }
 .bn-cfrow .bn-cfic { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--gold); background: var(--ui-surface); border: 1px solid var(--ui-hair, var(--panel-border)); }
@@ -97,10 +89,8 @@ html.theme-light .bn-book.on, html.theme-sepia .bn-book.on { color: var(--gold);
 .bn-ch.on { background: var(--gold); color: var(--bg); border-color: var(--gold); }
 .bn-ch.bm::after { content: ""; position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
 .bn-ch.on.bm::after { background: var(--bg); }
-/* never let the verse selection bar sit on top of the open drawer */
 html.bn-drawer-open body .fx-selbar { display: none !important; }
 
-/* 10.9: one reference box - the "Go to Romans 8:28" row on top of the Search screen and the Books search (bibley-refbox.js) */
 .brf-row { margin: 0 0 10px; }
 .brf-go { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: var(--ui-r, 14px); border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 45%, transparent);
   background: var(--ui-surface-2, #ffffff0d); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
@@ -108,18 +98,15 @@ html.bn-drawer-open body .fx-selbar { display: none !important; }
 .brf-go span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brf-go b { color: var(--gold-soft, #e6cf9b); font-weight: 600; }
 .bn-books > .brf-row { margin: 8px 0 6px; }
-/* 10.9: "Back to your place" note with an undo button (bibley-readpos.js) */
 .brp-toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 16px); opacity: 0; transition: .25s; z-index: 85;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; width: max-content; max-width: min(calc(100vw - 24px), 460px); box-sizing: border-box; padding: 10px 10px 10px 14px; border-radius: 14px;
   background: var(--bg-panel, #111a2f); color: var(--ink); border: 1px solid var(--panel-border, #2a3658); box-shadow: 0 8px 28px #0000004d; font-size: 14px; }
 .brp-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .brp-toast span { min-width: 0; }
 .brp-toast button { flex: none; border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 50%, transparent); background: none; color: var(--gold); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-/* 10.9: More menu groups (Read, Listen, Study, Grow, App) */
 .bn-mg + .bn-mg { border-top: 1px solid var(--ui-hair, #c9a86726); margin-top: 4px; padding-top: 4px; }
 .bn-mh { padding: 8px 16px 2px; font: 600 11px/1.3 'Fraunces', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
-.bn-search.brf-has #ssScopeRow, .bn-search.brf-has #scriptureSearchResults, .bn-search.brf-has .bn-shint { display: none; }   /* a reference typed: just the Go row */
-/* 10.10.13: Books search - while the box has text: no tabs, no bookmark chips, no separate Go row; one results card instead */
+.bn-search.brf-has #ssScopeRow, .bn-search.brf-has #scriptureSearchResults, .bn-search.brf-has .bn-shint { display: none; }
 .bn-books.searching .bn-tabs, .bn-books.searching > .brf-row { display: none; }
 html.bn-on body #drawer.bn-q #bookmarkList { display: none; }
 .bn-books.searching .bn-list { padding-top: 2px; }
@@ -137,6 +124,5 @@ html.bn-on body #drawer.bn-q #bookmarkList { display: none; }
 .bn-res .bn-rbook { border-radius: 0; padding: 11px 14px; }
 .bn-res .bn-rbook + .bn-rbook { border-top: 1px solid var(--ui-hair, var(--panel-border)); }
 .bn-res .bn-rbook.on:not(.bn-top) { box-shadow: none; background: transparent; }
-/* the row Enter opens */
 .bn-res .bn-top { background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); box-shadow: inset 1px 0 0 var(--gold); }
 html.theme-light .bn-rt b, html.theme-sepia .bn-rt b { color: var(--gold); }

@@ -1,32 +1,6 @@
-/* bibley-memverse.js - Bibley 8.9 Memory verses (2026-12-02).
-   Flashcards with spaced repetition: each verse comes back right before you'd forget it.
-   - Add: tap a verse (or several) in the reader, then Memorize in the verse bar.
-   - Open: More (three dots) > Memory verses, the "due today" card on Today and in Reading plans,
-     or Settings > Study & notes > Memory verses.
-   - Review: the reference is shown, you recall the verse, tap to check, then grade Again / Hard / Good / Easy.
-     Each button shows when the verse comes back. Practice modes: Flashcard, First letters,
-     Fill in (more words hidden as you learn it) and Type it (forgiving check: case, punctuation and
-     small typos are ignored).
-   - Scheduling: SM-2 style (the scheduler is window.BibleyMemSched, pure functions, unit-tested):
-     new cards go through 1 min and 10 min learning steps, then 1 day (Good) or 4 days (Easy);
-     reviewed cards grow by their ease (start 2.5, min 1.3); a lapse relearns in 10 min and keeps 20% of
-     the interval. Day intervals fall due at local midnight, so "due today" means any time today.
-   - Text: shown in the reader's current translation through BibleyCore.getChapter, with KJV as the
-     fallback and the text saved when the verse was added as the last resort (offline).
-   Stored (localStorage, synced by bibley-sync.js like every bibley_ key, and in backups):
-     "bibley_memverses_v1" = { v:1, cards:{ id:{ id, ref, b, c, vs:[..], ver, text, added, due, state, step,
-        ivl, ease, reps, lapses, last, del } }, log:{ "YYYY-MM-DD": reviews }, imported }
-       (a removed card keeps a tombstone {del: time} so a sync merge can't bring it back)
-     "bibley_memverses_prefs_v1" = { on (default true), goal (0 = off), mode, tr ("reader" | "added") }
-   The v4 Memorize list ("bibley_memorize_v1") is read once and copied in as new cards; that key is
-   never changed. With the switch off, the verse bar's Memorize opens the v4 Memorize sheet as before.
-   ASCII only in this file (symbols are written as escapes). */
 (function () {
   "use strict";
 
-  /* =====================================================================
-     1. SCHEDULER (no DOM; window.BibleyMemSched)
-     ===================================================================== */
   var SCHED = (function () {
     var MIN = 60000, DAY = 86400000;
     var LEARN = [1, 10], RELEARN = 10, EASE0 = 2.5, EASE_MIN = 1.3, MAX_IVL = 3650, MASTERED = 21;
@@ -36,7 +10,6 @@
     function daysBetween(a, b) { return Math.round((dayStart(b) - dayStart(a)) / DAY); }
     function dayKey(t) { var d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() < 9 ? "0" : "") + (d.getMonth() + 1) + "-" + (d.getDate() < 10 ? "0" : "") + d.getDate(); }
     function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-    // +-5% (at least 1 day once the interval is 7+ days), the same for the same card and repetition
     function fuzz(ivl, seed) {
       if (ivl < 3) return ivl;
       var span = Math.max(ivl >= 7 ? 1 : 0, Math.round(ivl * 0.05));
@@ -47,7 +20,6 @@
     function clampIvl(n) { return Math.max(1, Math.min(MAX_IVL, Math.round(n))); }
     function copy(c) { var o = {}; for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) o[k] = Array.isArray(c[k]) ? c[k].slice() : c[k]; return o; }
     function graduate(c, now, ivl) { c.state = "review"; c.step = 0; c.ivl = ivl; c.due = addDays(now, ivl); return c; }
-    // the four outcomes for a card graded now: [again, hard, good, easy]
     function options(card, now) {
       var c0 = copy(card); if (!c0.state) c0.state = "new"; if (!(c0.ease > 0)) c0.ease = EASE0;
       var out = [1, 2, 3, 4].map(function () { var c = copy(c0); c.reps = (c0.reps || 0) + 1; c.last = now; return c; });
@@ -65,7 +37,7 @@
         out[1].due = now + Math.round(RELEARN * 1.5) * MIN;
         graduate(out[2], now, ivl0);
         graduate(out[3], now, clampIvl(ivl0 + 1));
-      } else { // review
+      } else {
         var ivl = Math.max(1, c0.ivl || 1), el = c0.last ? Math.max(0, daysBetween(c0.last, now)) : ivl;
         var late = Math.max(0, el - ivl), early = el < ivl;
         var ag = out[0]; ag.lapses = (c0.lapses || 0) + 1; ag.ease = Math.max(EASE_MIN, c0.ease - 0.2); ag.state = "relearn"; ag.step = 0;
@@ -73,7 +45,7 @@
         var hd = out[1]; hd.ease = Math.max(EASE_MIN, c0.ease - 0.15);
         var gd = out[2], ez = out[3]; ez.ease = c0.ease + 0.15;
         var nh, ng, ne;
-        if (early) { // reviewed before it was due: grow only by the part of the interval that has passed
+        if (early) {
           var f = Math.max(el, 1) / ivl;
           nh = ivl; ng = Math.max(ivl, ivl + (ivl * c0.ease - ivl) * f); ne = Math.max(ng + 1, ivl + (ivl * c0.ease * 1.3 - ivl) * f);
         } else {
@@ -89,7 +61,6 @@
       return out;
     }
     function grade(card, g, now) { return options(card, now)[Math.max(1, Math.min(4, g | 0)) - 1]; }
-    // "1m", "10m", "1d", "4d", "3.2mo", "1.4y"
     function label(card, now) {
       var ms = card.due - now;
       if (card.state === "review") {
@@ -103,7 +74,6 @@
       return Math.round(ms / DAY) + "d";
     }
     function labels(card, now) { return options(card, now).map(function (c) { return label(c, now); }); }
-    // due today = any time before the end of today (new cards are due from the moment they're added)
     function isDueToday(card, now) { return !card.del && card.due <= endOfDay(now); }
     function kind(card) { return card.state === "review" ? (card.ivl >= MASTERED ? "mastered" : "learned") : (card.state === "new" ? "new" : "learning"); }
     return { options: options, grade: grade, label: label, labels: labels, isDueToday: isDueToday, kind: kind, fresh: fresh,
@@ -111,9 +81,6 @@
       MIN: MIN, DAY: DAY, LEARN: LEARN, RELEARN: RELEARN, EASE0: EASE0, EASE_MIN: EASE_MIN, MAX_IVL: MAX_IVL, MASTERED: MASTERED };
   })();
 
-  /* =====================================================================
-     2. TEXT HELPERS (no DOM; exposed for tests)
-     ===================================================================== */
   var TXT = (function () {
     function words(t) { return String(t || "").trim().split(/\s+/).filter(Boolean); }
     function norm(w) {
@@ -121,9 +88,8 @@
       try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
       return s.replace(/[\u2019\u2018'`]/g, "").replace(/[^a-z0-9\u00c0-\u024f]+/g, "");
     }
-    // words of a text for comparing: lower case, no punctuation; "&" counts as "and"
     function toks(t) { return words(String(t || "").replace(/&/g, " and ").replace(/[\u2014\u2013-]+/g, " ")).map(norm).filter(Boolean); }
-    function close1(a, b) { // edit distance <= 1 (one typo) for longer words
+    function close1(a, b) {
       if (a === b) return true;
       if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
       var i = 0, j = 0, e = 0;
@@ -134,7 +100,6 @@
       }
       return e + (a.length - i) + (b.length - j) <= 1;
     }
-    // forgiving comparison: words in order (longest common subsequence), case / punctuation ignored, one typo allowed per long word
     function compare(target, typed) {
       var T = toks(target), Y = toks(typed), m = T.length, n = Y.length;
       var dp = []; for (var i = 0; i <= m; i++) dp.push(new Uint16Array(n + 1));
@@ -146,16 +111,13 @@
       var pct = m ? Math.max(0, Math.round(100 * (hit - extra * 0.5) / m)) : 0;
       return { pct: Math.min(100, pct), ok: ok, hit: hit, total: m, extra: extra };
     }
-    // the grade a typed score suggests: 1 again, 2 hard, 3 good, 4 easy
     function suggest(pct) { return pct >= 100 ? 4 : pct >= 90 ? 3 : pct >= 70 ? 2 : 1; }
-    // "For God so loved" -> "F G s l"
     function firstLetters(t) {
       return words(t).map(function (w) {
         var m = w.match(/^([^A-Za-z0-9\u00c0-\u024f]*)([A-Za-z0-9\u00c0-\u024f])[A-Za-z0-9\u00c0-\u024f'\u2019-]*([\s\S]*)$/);
         return m ? m[1] + m[2] + m[3].replace(/[A-Za-z0-9\u00c0-\u024f]/g, "") : w;
       }).join(" ");
     }
-    // the order words disappear in Fill in: the same for the same verse, each step hides more
     function hideOrder(n, seed) {
       var s = 0, k; seed = String(seed || "x"); for (k = 0; k < seed.length; k++) s = (s * 31 + seed.charCodeAt(k)) >>> 0;
       s = s || 1; var r = function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -175,9 +137,6 @@
   window.BibleyMemSched = SCHED;
   window.BibleyMemText = TXT;
 
-  /* =====================================================================
-     3. STORAGE
-     ===================================================================== */
   var K = "bibley_memverses_v1", KP = "bibley_memverses_prefs_v1", K_OLD = "bibley_memorize_v1";
   var DOT = "\u00b7", LQ = "\u201c", RQ = "\u201d";
   function loadJ(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -197,9 +156,6 @@
   var fireT = 0;
   function fire() { clearTimeout(fireT); fireT = setTimeout(function () { try { window.dispatchEvent(new CustomEvent("bibley-memverses")); } catch (e) {} refreshSlots(); }, 30); }
 
-  /* =====================================================================
-     4. READER BRIDGE
-     ===================================================================== */
   var C = window.BibleyCore, FX = window.BibleyFX;
   function ui() { FX = window.BibleyFX || FX; return FX && FX.ui; }
   function toast(m, ms) { var u = ui(); if (u && u.toast) u.toast(m, ms); else if (window.bibleyToast) window.bibleyToast(m, ms); }
@@ -232,7 +188,6 @@
     };
   })();
 
-  /* ---------- verse text in the reader's translation (KJV fallback, then the saved text) ---------- */
   var textCache = {};
   function trFor(card) { var p = prefs(); if (p.tr === "added" && card.ver) return card.ver; try { return C.panes.a.version || card.ver || "kjv"; } catch (e) { return card.ver || "kjv"; } }
   function withTimeout(p, ms) { return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]); }
@@ -261,12 +216,8 @@
     return p;
   }
 
-  /* =====================================================================
-     5. DECK OPERATIONS
-     ===================================================================== */
   function has(id) { var c = deck().cards[id]; return !!(c && !c.del); }
   function get(id) { var c = deck().cards[id]; return c && !c.del ? c : null; }
-  // from the verse bar's selection (BibleyFX.selection()) or {bookIdx, chapter, verses|verseNum, text, version}
   function fromTarget(t) {
     if (!t || t.bookIdx == null || !t.chapter) return null;
     var vs = (t.verses && t.verses.length ? t.verses : [t.verseNum]).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
@@ -279,7 +230,7 @@
     var id = cardId(x.b, x.c, x.vs), d = deck(), now = Date.now();
     if (d.cards[id] && !d.cards[id].del) return { card: d.cards[id], existed: true };
     var c = SCHED.fresh(now, id);
-    c.ref = refOf(x.b, x.c, x.vs); c.b = x.b; c.c = x.c; c.vs = x.vs; c.ver = x.ver; c.text = x.text.slice(0, 4000); c.added = now; c.del = 0;   // a re-added verse beats an old tombstone when sync merges field by field
+    c.ref = refOf(x.b, x.c, x.vs); c.b = x.b; c.c = x.c; c.vs = x.vs; c.ver = x.ver; c.text = x.text.slice(0, 4000); c.added = now; c.del = 0;
     if (opts && opts.from) c.from = opts.from;
     d.cards[id] = c; saveDeck(d);
     return { card: c, existed: false };
@@ -299,7 +250,6 @@
     var k = SCHED.dayKey(now || Date.now()); if (d.log[k]) d.log[k] = Math.max(0, d.log[k] - 1);
     saveDeck(d);
   }
-  // copy the v4 Memorize list in once (as new cards). The old key is never changed.
   function importOld() {
     var d = deck(); if (d.imported) return 0;
     var old = loadJ(K_OLD, null), vs = old && old.verses && typeof old.verses === "object" ? old.verses : {}, n = 0, now = Date.now();
@@ -317,7 +267,6 @@
     d.imported = now; saveDeck(d);
     return n;
   }
-  // a backup's deck merged in: new verses are added; for a verse on both sides the one reviewed last wins; day counts keep the larger
   function importData(dk, pr) {
     if (!dk || typeof dk !== "object" || !dk.cards || typeof dk.cards !== "object") return 0;
     var d = deck(), n = 0;
@@ -347,7 +296,6 @@
     while (d.log[SCHED.dayKey(day)] > 0) { s.streak++; day = SCHED.addDays(day, -1); }
     return s;
   }
-  // today's review queue: learning cards first (by due), then reviews (by due), then new cards (oldest first)
   function queue(now) {
     var cs = live(deck()).filter(function (c) { return SCHED.isDueToday(c, now); });
     var rank = function (c) { return c.state === "new" ? 2 : c.state === "review" ? 1 : 0; };
@@ -364,9 +312,6 @@
   }
   var plural = function (n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); };
 
-  /* =====================================================================
-     6. VERSE BAR: Memorize
-     ===================================================================== */
   function memorizeTarget(t) {
     if (!t) return;
     if (!enabled()) { if (window.BibleyStudio) window.BibleyStudio.memorize(t); return; }
@@ -377,7 +322,6 @@
     toast("Added " + r.card.ref + " to Memory verses " + DOT + " due today", 2600);
     syncSelbar();
   }
-  // the verse bar's Memorize button shows "Memorizing" when the selection is already in the deck
   function syncSelbar() {
     var bar = document.querySelector(".fx-selbar"); if (!bar) return;
     var b = bar.querySelector('[data-a="mem"]'); if (!b) return;
@@ -387,9 +331,6 @@
     var i = b.querySelector("i"); if (i) i.textContent = on ? "Memorizing" : "Memorize";
   }
 
-  /* =====================================================================
-     7. SHEETS: Memory verses (list + stats), one verse, review session
-     ===================================================================== */
   function openSheet(view, title, render) { var u = ui(); if (!u) { toast("Still loading"); return false; } u.openSheet(view, title, render); return true; }
   function isOpen(view) { var u = ui(); return !!(u && u.isOpen && u.isOpen(view)); }
 
@@ -439,7 +380,6 @@
     });
     wrap.append(addForm());
   }
-  // add a verse by typing its reference ("Psalm 119:11", "John 3:16-18")
   function addForm() {
     var f = h('<form class="mv-add" autocomplete="off"><input class="fx-input" type="text" inputmode="text" placeholder="Add by reference, like Psalm 119:11" aria-label="Add a verse by reference" enterkeyhint="done"><button type="submit" class="fx-btn small">' + IC.plus + "Add</button></form>");
     f.onsubmit = function (e) {
@@ -494,11 +434,9 @@
     });
   }
 
-  /* ---------- the review session ---------- */
   var MODES = [["flash", "Flashcard"], ["letters", "First letters"], ["blanks", "Fill in"], ["type", "Type it"]];
   var GRADES = [[1, "Again"], [2, "Hard"], [3, "Good"], [4, "Easy"]];
   var sess = null;
-  // Fill in: how much is hidden to start with grows as the verse is learned
   function blankFrac(c) {
     if (c.state === "new") return 0.25;
     if (c.state === "learn" || c.state === "relearn") return 0.5;
@@ -530,7 +468,6 @@
   }
   function nextId(now) {
     if (!sess || !sess.ids.length) return null;
-    // learning cards that aren't due yet wait while anything else is due; then they're shown early (learn ahead)
     var pick = 0;
     for (var i = 0; i < sess.ids.length; i++) { var c = get(sess.ids[i]); if (!c) continue; if (c.state === "new" || c.due <= now) { pick = i; break; } pick = -1; }
     if (pick < 0) { var best = 0, bd = Infinity; sess.ids.forEach(function (id, j) { var c = get(id); if (c && c.due < bd) { bd = c.due; best = j; } }); pick = best; }
@@ -560,7 +497,6 @@
       sess.text = r.text || "";
       card.querySelector(".mv-trn").textContent = vname(r.ver) + (r.fb === "kjv" ? " (KJV: your translation didn't load)" : r.fb === "saved" ? " (saved copy)" : "");
       drawFace(c, face, under, gradeBox);
-      // fetch the next verse's text early so it shows straight away
       var nx = sess.ids.filter(function (x) { return x !== id; })[0]; if (nx && get(nx)) getText(get(nx));
     });
   }
@@ -600,7 +536,7 @@
       under.querySelector('[data-a="more"]').onclick = function () { sess.frac = Math.min(1, Math.round((sess.frac + 0.25) * 4) / 4); draw(); };
       under.querySelector('[data-a="reveal"]').onclick = function () { reveal(c, face, gradeBox); under.innerHTML = ""; };
       draw();
-    } else { // type
+    } else {
       face.innerHTML = '<textarea class="fx-textarea mv-type" rows="4" placeholder="Type the verse from memory\u2026" aria-label="Type the verse from memory" autocapitalize="sentences" spellcheck="false"></textarea>';
       under.innerHTML = '<div class="fx-row"><button type="button" class="fx-btn primary" data-a="check" style="flex:1">' + IC.check + 'Check</button><button type="button" class="fx-btn" data-a="giveup">Show it</button></div>';
       var ta = face.querySelector("textarea");
@@ -637,7 +573,6 @@
     var id = sess.cur, now = Date.now(), r = applyGrade(id, g, now); if (!r) return;
     sess.hist.push({ id: id, prev: r.prev, pos: sess.ids.indexOf(id), doneBefore: sess.done });
     sess.ids = sess.ids.filter(function (x) { return x !== id; });
-    // learning steps due within 20 minutes come back in this session
     if (r.card.state !== "review" && r.card.due - now <= 20 * SCHED.MIN) sess.ids.push(id); else sess.done++;
     if (g === 1) sess.again++;
     sess.cur = null;
@@ -663,7 +598,6 @@
     var m = el.querySelector('[data-a="more"]'); if (m) m.onclick = function () { startReview(); };
     if (sess && sess.done && s.goal && s.today >= s.goal && s.today - sess.done < s.goal) toast("Daily goal reached " + DOT + " " + s.goal + " reviews", 2600);
   }
-  // keyboard (Samsung DeX, computers): Space or Enter reveals, 1-4 grade, U undoes
   document.addEventListener("keydown", function (e) {
     if (!sess || !isOpen("memreview") || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target; if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
@@ -672,10 +606,6 @@
     if ((e.key === "u" || e.key === "U") && sess.hist.length) { e.preventDefault(); undo(); }
   });
 
-  /* =====================================================================
-     8. CARDS ON TODAY AND READING PLANS
-     ===================================================================== */
-  // Today: <div class="mv-today" data-a="memlist"> (Settings > Home & navigation > Today cards calls it "Memory verses")
   function renderToday(el, opts) {
     if (!el) return;
     opts = opts || {};
@@ -701,9 +631,6 @@
     syncSelbar();
   }
 
-  /* =====================================================================
-     9. MENU, SETTINGS AND API
-     ===================================================================== */
   function menuLabel() { var s = stats(); return "Memory verses" + (s.due ? " (" + s.due + " due)" : ""); }
   window.addEventListener("storage", function (e) { if (e.key === K || e.key === KP) { textCache = {}; refreshSlots(); } });
 

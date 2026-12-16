@@ -1,8 +1,3 @@
-/* bibley-ui16.css: Bibley app 1.6 UI refresh (v5.6 look).
-   Layered on top of the existing styles. Cleaner spacing and type, flat surfaces,
-   line icons instead of emoji, a proper top bar and bottom bar. Styling only:
-   no storage keys and no behaviour are touched here. Selectors start with
-   "html body" so they win over the feature sheets that load later. */
 :root {
   --ui-r: 14px;
   --ui-r-sm: 10px;
@@ -14,7 +9,6 @@
 }
 html.theme-sepia, html.theme-light { --ui-hair: #8a642026; --ui-surface: #ffffff73; --ui-surface-2: #ffffffa6; --ui-press: #8a64201a; }
 
-/* ---------- icon masks ---------- */
 html body .ui-mask::before,
 html body #openNavBtn::before, html body #bookmarkBtn::before, html body #openAiBtn::before,
 html body #compareBtn::before, html body #fullscreenBtn::before, html body .tts-btn::before,
@@ -33,7 +27,6 @@ html body .tts-btn { --ui-ic: url("data:image/svg+xml,<svg xmlns='http://www.w3.
 html body .pager .prev-btn { --ui-ic: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14.5 6l-6 6 6 6'/></svg>"); }
 html body .pager .next-btn { --ui-ic: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M9.5 6l6 6-6 6'/></svg>"); }
 
-/* ---------- top bar ---------- */
 html body header {
   height: 56px; padding: 0 8px 0 4px; gap: 2px; overflow: hidden; justify-content: flex-start;
   background: var(--bg-header); border-bottom: 1px solid var(--ui-hair); box-shadow: none;
@@ -64,7 +57,6 @@ html body #versionSelect {
 html.theme-sepia body #versionSelect, html.theme-light body #versionSelect { color: var(--gold); }
 @media (max-width: 360px) { html body #fullscreenBtn { display: none; } }
 
-/* ---------- reader ---------- */
 html body .reader-main { padding: 26px 22px 96px; }
 html body .chapter-heading { border-bottom: 0; padding-bottom: 0; margin-bottom: 22px; align-items: flex-end; }
 html body .chapter-heading .left .eyebrow { font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .2em; color: var(--gold); opacity: .75; margin-bottom: 6px; }
@@ -85,7 +77,6 @@ html body .tts-btn.active { color: var(--bg); }
 html body .state-msg .offline-ico { width: 34px; height: 34px; margin: 0 auto 10px; font-size: 0; background: var(--gold); opacity: .8;
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M3 3l18 18'/><path d='M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.4M19 12.6a10 10 0 0 0-2.4-1.7M2 9a14.5 14.5 0 0 1 4.5-2.8M22 9a14.5 14.5 0 0 0-10-4'/><circle cx='12' cy='20' r='.6'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M3 3l18 18'/><path d='M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.4M19 12.6a10 10 0 0 0-2.4-1.7M2 9a14.5 14.5 0 0 1 4.5-2.8M22 9a14.5 14.5 0 0 0-10-4'/><circle cx='12' cy='20' r='.6'/></svg>") center / contain no-repeat; }
 
-/* ---------- bottom bar (pager + dock) ---------- */
 html body .pager {
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 2px;
   background: var(--bg-header); border-top: 1px solid var(--ui-hair);
@@ -114,7 +105,6 @@ html body .fx-dock .fx-streak-b b {
 }
 html body .fx-dock .fx-streak-b { opacity: 1 !important; }
 
-/* ---------- sheets ---------- */
 html body .fx-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4, 7, 15, .5); }
 html body .fx-sheet { background: var(--bg-panel); border-color: var(--ui-hair); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.35); }
 html body .fx-sheet-head { padding: 10px 18px 8px; }
@@ -125,7 +115,6 @@ html body .fx-close::before { content: ""; position: absolute; inset: 0; margin:
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; }
 html body .fx-sheet-body { padding: 6px 18px calc(22px + env(safe-area-inset-bottom)); }
 
-/* cards */
 html body .fx-card { background: var(--ui-surface); border: 1px solid var(--ui-hair); border-radius: var(--ui-r); padding: 16px; margin-bottom: 12px; }
 html body .fx-card.gold { background: var(--ui-press, #c9a86714); border-color: #c9a86766; }
 html body .fx-eyebrow { font-size: 10.5px; letter-spacing: .18em; opacity: 1; color: var(--gold); display: flex; align-items: center; gap: 6px; }
@@ -134,7 +123,6 @@ html body .fx-votd-text { font-size: 19px; line-height: 1.62; margin: 12px 0 10p
 html body .fx-votd-ref { font-size: 14px; letter-spacing: .02em; }
 html body .fx-muted { line-height: 1.55; }
 
-/* buttons */
 html body .fx-btn { border-radius: 12px; border-color: var(--ui-hair); background: var(--ui-surface-2); font-size: 14px; gap: 8px; min-height: 44px; }
 html body .fx-btn .ui-ic { width: 18px; height: 18px; flex-shrink: 0; }
 html body .fx-btn.small { min-height: 38px; border-radius: 10px; font-size: 13px; gap: 6px; }
@@ -146,7 +134,6 @@ html body .fx-continue .fx-cont-ic { width: 38px; height: 38px; border-radius: 1
 html body .fx-continue .fx-cont-ic .ui-ic { width: 20px; height: 20px; }
 html body .fx-continue .t { font-size: 15px; }
 
-/* streak + plans */
 html body .fx-streak { gap: 12px; }
 html body .fx-streak .fire { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #c9a8671f; color: var(--gold); font-size: 0; filter: none; flex-shrink: 0; }
 html body .fx-streak .fire .ui-ic { width: 24px; height: 24px; }
@@ -167,7 +154,6 @@ html body .fx-set label.h { color: var(--ink); font-size: 14.5px; }
 html body .fx-preview { border-style: solid; border-color: var(--ui-hair); background: var(--ui-surface); }
 html body .fx-act { border-color: var(--ui-hair); background: var(--ui-surface); border-radius: 12px; }
 
-/* ---------- drawer ---------- */
 html body #drawer { background: var(--bg-panel); border-right: 1px solid var(--ui-hair); }
 html body .drawer-head { padding: 20px 18px 8px; }
 html body .drawer-head .title { font-size: 22px; font-weight: 500; color: var(--ink); }
@@ -183,7 +169,6 @@ html body #bookSearch, html body #scriptureSearch {
 }
 html body #bookSearch:focus, html body #scriptureSearch:focus { outline: none; border-color: var(--gold); }
 
-/* ---------- small things ---------- */
 html body .pwa-toast, html body .fx-toast { border-radius: 12px; }
 html body .install-pill { border-color: var(--ui-hair); }
 
@@ -210,7 +195,6 @@ html.theme-sepia body #openAiBtn.active, html.theme-light body #openAiBtn.active
 
 html body #aiPanel:not(.open), html body #drawer:not(.open) { box-shadow: none; }
 
-/* flat surfaces: no blur, no gradient text */
 html body .st-wn-wrap { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(4, 7, 15, .6); }
 html body .st-wn { background: var(--bg-panel); border-color: var(--ui-hair); box-shadow: 0 18px 44px rgba(0,0,0,.45); border-radius: 20px; }
 html body .st-wn h2.st-wn-hero { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--gold-soft); }
@@ -224,5 +208,4 @@ html body #closeAiBtn::before { content: ""; position: absolute; inset: 0; margi
 
 html body .fx-dock .fx-streak-b.ui-zero b { display: none; }
 
-/* 10.8.5: the chapter eyebrow (version line) reads clearly on light themes */
 html.theme-sepia body .chapter-heading .left .eyebrow, html.theme-light body .chapter-heading .left .eyebrow { opacity: .92; }

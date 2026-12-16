@@ -1,24 +1,3 @@
-/* bibley-words.js - Bibley 10.10 (2026-12-12): Hebrew and Greek meaning in the verse (window.BibleyWords).
-   Phase 2 step 5. Tap a verse, then Study: the Verse tab shows "In this verse", the original words of that verse in order,
-   each with its English gloss, the Hebrew or Greek word, a transliteration, the Strong's number and a short meaning
-   (the sense the word has here when the data gives one). Tap a word for its full Strong's dictionary card (the same card
-   as Word study and More > Hebrew & Greek: definition, how the KJV renders it, the other verses that use it); Back returns
-   to the verse. Particles that are not Strong's words (Hebrew prefixes and suffixes, H9xxx) are listed but not tappable.
-   Long verses show the first 12 words and a "Show all" button. Psalm titles (KJV verse 0) are shown with verse 1, labelled.
-   Only the 66 books (index 0-65); Lost Books / apocrypha never call this.
-   Data: data/words/<book code>.json (built by tools/build-words.py from STEPBible Data: TAHOT, TAGNT, TBESH, TBESG,
-   Tyndale House, CC BY 4.0), lazy: fetched the first time a verse of that book is studied. The service worker keeps each
-   fetched book in its own cache ("bibley-words-v1", kept across updates), so a book opened once works offline.
-   Missing file or offline-and-not-saved: a calm message instead of the list. ASCII only in this file.
-   10.10.7 (Phase 3, Hebrew and Greek accuracy): the words follow the reader's translation. data/words/versemap.json
-   (tools/build-versemap.py, STEPBible TVTMS) says which KJV verse(s) a verse of another numbering holds (Douay-Rheims and
-   the Clementine Vulgate number the Psalms the Latin way and count Psalm titles as verse 1; the Hebrew Masoretic text has
-   Malachi 3:19-24 for KJV 4:1-6 and Joel 3-4 for KJV 2:28-3:21; Geneva, BSB, ASV, RV, WEB, FBV, T4T, ULB differ in a few
-   places). The card names the text the words come from (Greek: Textus Receptus, Scrivener 1894; Hebrew: Leningrad Codex),
-   shows the Hebrew Bible's own verse number where it differs, the grammar of each word (STEPBible morphology codes,
-   data/words/morph.json), and, for translations made from another Greek text (BSB, ESV: Nestle-Aland critical text; WEB,
-   WEBBE, MSB: Byzantine Majority Text; Douay-Rheims, Clementine: Latin Vulgate), which words here that text does not have
-   and how many words it has that the Textus Receptus does not (from the editions STEPBible's TAGNT lists for each word). */
 (() => {
   "use strict";
   if (window.BibleyWords) return;
@@ -35,10 +14,6 @@
   const fileOf = b => "data/words/" + CODES[b].toLowerCase() + ".json";
   const supported = b => Number.isInteger(b) && b >= 0 && b < CODES.length;
 
-  // Which Greek text a translation's New Testament is made from, when it is not the Textus Receptus. Only translations
-  // whose own prefaces say so are listed (see REPORT): BSB (Berean Bible: Nestle-Aland / SBL / ECM critical text), ESV
-  // (preface: UBS 5 / NA28), WEB and WEBBE (ebible.org preface: Byzantine Majority Text), MSB (majoritybible.com:
-  // Robinson-Pierpont Byzantine Majority Text). bit = the edition flag in data/words (1 = not in NA28, 2 = not in Byz).
   const NT_BASE = {
     bsb: { name: "BSB", text: "the Nestle-Aland critical Greek text", short: "Nestle-Aland", bit: 1, other: 0 },
     esv: { name: "ESV", text: "the Nestle-Aland critical Greek text", short: "Nestle-Aland", bit: 1, other: 0 },
@@ -46,7 +21,6 @@
     webbe: { name: "WEBBE", text: "the Byzantine Majority Text", short: "the Majority Text", bit: 2, other: 1 },
     msb: { name: "MSB", text: "the Byzantine Majority Text", short: "the Majority Text", bit: 2, other: 1 }
   };
-  // Translations made from the Latin Vulgate, not from this Hebrew / Greek.
   const LATIN = { dra: "The Douay-Rheims", clementine: "The Clementine Vulgate" };
   const VNAME = { kjv: "KJV", bsb: "BSB", web: "WEB", msb: "MSB", fbv: "FBV", t4t: "T4T", ulb: "ULB", lsv: "LSV", asv: "ASV", ylt: "YLT",
     darby: "Darby", gnv: "Geneva", dra: "Douay-Rheims", webster: "Webster", rv: "RV", esv: "ESV", net: "NET", webbe: "WEBBE",
@@ -63,7 +37,6 @@
       return r.json();
     });
   }
-  // versemap.json / morph.json: small, fetched once; without them the card still works (KJV numbering, no grammar line)
   function loadMap() { if (!mapP) { mapP = getJSON("data/words/versemap.json").catch(() => { mapP = null; return null; }); } return mapP; }
   function loadMorph() { if (!morphP) { morphP = getJSON("data/words/morph.json").catch(() => { morphP = null; return null; }); } return morphP; }
   function load(b) {
@@ -79,7 +52,6 @@
     return books[f];
   }
 
-  // one verse -> [{w, xl, gl, x:[id, lemma, lemmaXl, gloss, strongNum], sense, m: morphology code, e: edition flags}]
   function wordsOf(d, idxs) {
     return String(idxs || "").split(" ").filter(Boolean).map(k => {
       const f = d.f[parseInt(k, 36)];
@@ -87,8 +59,6 @@
     }).filter(Boolean);
   }
   const ref2 = s => String(s).split(".").map(Number);
-  /* The KJV verse(s) holding the words of verse c:v as `version` numbers it.
-     -> { refs: [[c, v], ...] (v 0 = the Psalm title), mapped: numbering differs, none: no Hebrew/Greek verse behind it } */
   function kjvRefs(map, version, b, c, v, d) {
     const m = map && map.m || {};
     const k = c + "." + v, mine = m[version] && m[version][String(b)];
@@ -102,9 +72,6 @@
     if (t === "") return { refs: [], mapped: true, none: true };
     return { refs: String(t).split(" ").filter(Boolean).map(ref2), mapped: true, none: false };
   }
-  /* verse(b, c, v[, version]) -> { lang, ed, words, title, parts: [{c, v, title, words}], kjv: "c:v, ..." when the numbering
-     differs, heb: the Hebrew Bible's number for it when that differs, none: true when nothing in the Hebrew / Greek
-     behind KJV numbering matches it, other: [NA28-only, Byz-only] word counts }. Without a version: KJV numbering. */
   async function verse(b, c, v, version) {
     if (!supported(b)) return null;
     const vid = String(version || "kjv").toLowerCase();
@@ -113,7 +80,6 @@
     const r = kjvRefs(map, vid, b, c, v, d);
     out.none = r.none;
     let refs = r.refs;
-    // KJV numbering, verse 1 of a titled Psalm: the title comes with it (the KJV text prints no separate title verse)
     if (!r.mapped && v === 1 && refs.length && d.t && d.t[String(c)]) refs = [[c, 0]].concat(refs);
     refs.forEach(([cc, vv]) => {
       const ws = vv === 0 ? (d.t && d.t[String(cc)] ? wordsOf(d, d.t[String(cc)]) : []) : (d.c[cc - 1] && vv <= d.c[cc - 1].length ? wordsOf(d, d.c[cc - 1][vv - 1]) : []);
@@ -131,7 +97,6 @@
     return out;
   }
 
-  // "Hc/Vqq2ms" / "V-PAI-3S" -> "Consecutive Conjunction + Verb: Qal (Simple, Active) ..." ("" when unknown)
   function grammar(code, he, mo) {
     if (!code || !mo) return "";
     const tbl = (he ? mo.he : mo.grc) || {};
@@ -142,18 +107,17 @@
     return String(code).split(" + ").map(p => tbl[p.split("=").pop().trim()] || "").filter(Boolean).join(" + ");
   }
 
-  // "first: beginning" (+ sense "beginning") -> "beginning" with "first" as the root meaning
   function meaning(x, sense) {
     let g = String(x[3] || "").replace(/^[\s:]+/, "");
-    if (/^\[obj\.?\]$/i.test(g)) g = "marks the object of the verb (not translated)";   // Hebrew et
+    if (/^\[obj\.?\]$/i.test(g)) g = "marks the object of the verb (not translated)";
     const m = g.match(/^([^:]+):\s*(.+)$/);
     const main = sense || (m ? m[2].replace(/\//g, " / ") : g), root = m ? m[1] : (sense ? g : "");
     const a = main.toLowerCase(), z = root.toLowerCase();
-    return { main, root: !z || z.includes(a) || a.includes(z) ? "" : root };   // "thus" + "thus(-ly)": one is enough
+    return { main, root: !z || z.includes(a) || a.includes(z) ? "" : root };
   }
 
   function rowHtml(w, i, he, ctx) {
-    const mn = meaning(w.x, w.sense), num = w.x[4], id = num ? (he ? "H" : "G") + num : "";   // the Strong's number the dictionary opens
+    const mn = meaning(w.x, w.sense), num = w.x[4], id = num ? (he ? "H" : "G") + num : "";
     const gram = grammar(w.m, he, ctx && ctx.morph), nb = ctx && ctx.base;
     const notIn = !he && nb && (w.e & nb.bit) ? "Not in " + nb.short + " (the " + nb.name + "'s Greek)" : "";
     const tag = num ? "button" : "div";
@@ -175,7 +139,6 @@
     const r = el.querySelector(".bw-retry"); if (r) r.onclick = retry;
   }
 
-  /* Draw the section into el for {bookIdx, chapter, verseNum, bookName}. Hides el for books without data. */
   async function render(el, v) {
     if (!el) return;
     const b = +v.bookIdx, c = +v.chapter, n = +v.verseNum;
@@ -204,7 +167,6 @@
     if (!r || !r.words.length && !r.title.length) { msg(el, "No " + lang + " words are listed for this verse."); return; }
     const ctx = { morph, base: !he ? NT_BASE[vid] : null };
     const all = r.parts.reduce((a, p) => a.concat(p.words), []);
-    // lines above the list: the text the words come from, and any numbering difference
     let info = '<p class="bw-lead bw-ed">' + esc(EDITION[r.lang] || "") + "</p>";
     if (r.kjv) info += '<p class="bw-lead bw-map">' + tname + " " + bn + " " + c + ":" + n + " = " + bn + " " + esc(r.kjv) + " in the KJV numbering these words follow" +
       (r.heb ? " (Hebrew Bible " + esc(r.heb) + ")" : "") + ".</p>";
@@ -238,7 +200,6 @@
     draw(r.words.length <= FIRST + 2);
   }
 
-  /* The full dictionary card (BibleyStudyTools.wordCard), on its own screen; Back returns to the verse. */
   function openWord(w, v, he, ctx) {
     if (!w || !w.x[4]) return;
     const T = window.BibleyTen, ST = window.BibleyStudyTools, pre = he ? "H" : "G", id = pre + w.x[4];

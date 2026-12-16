@@ -1,5 +1,3 @@
-/* bibley-recap-story.css - Bibley 8.6: the Recap story (full-screen cards), and the Recap card on Today (bibley-recap-story.js).
-   Uses the reader's tokens (--bg, --ink, --gold, --gold-soft ...) so dark, Night (brown), sepia and light all follow. */
 
 html.rcs-noscroll, html.rcs-noscroll body { overflow: hidden; }
 .rcs { position: fixed; inset: 0; z-index: 95; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden;
@@ -7,7 +5,6 @@ html.rcs-noscroll, html.rcs-noscroll body { overflow: hidden; }
 .rcs.in { opacity: 1; }
 .rcs .ui-ic { flex: none; }
 
-/* soft light behind the cards; moves a little from card to card */
 .rcs-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .rcs-bg i { position: absolute; border-radius: 50%; filter: blur(46px); opacity: .5; transition: transform .6s ease, opacity .6s ease; }
 .rcs-bg i:nth-child(1) { width: 300px; height: 300px; right: -90px; top: -70px; background: radial-gradient(circle, color-mix(in srgb, var(--gold) 55%, transparent), transparent 70%); }
@@ -18,7 +15,6 @@ html.rcs-noscroll, html.rcs-noscroll body { overflow: hidden; }
 .rcs[data-card="verse"] .rcs-bg i:nth-child(3), .rcs[data-card="end"] .rcs-bg i:nth-child(3) { transform: translate(-60px, -120px) scale(1.6); opacity: .5; }
 .rcs[data-card="time"] .rcs-bg i:nth-child(1), .rcs[data-card="rhythm"] .rcs-bg i:nth-child(1) { transform: translate(-180px, 40px); }
 
-/* progress segments + top row */
 .rcs-bars { position: relative; z-index: 3; display: flex; gap: 4px; padding: calc(10px + env(safe-area-inset-top)) 14px 0; }
 .rcs-bars i { flex: 1; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
 .rcs-bars i.done, .rcs-bars i.on { background: var(--gold); }
@@ -28,7 +24,6 @@ html.rcs-noscroll, html.rcs-noscroll body { overflow: hidden; }
 .rcs-x { width: 44px; height: 44px; border: 0; background: none; color: var(--ink-dim); display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; cursor: pointer; }
 .rcs-x:active { background: var(--ui-press, #c9a8671f); }
 
-/* the card */
 .rcs-stage { position: relative; z-index: 2; flex: 1; min-height: 0; display: flex; }
 .rcs-card { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 26px calc(26px + env(safe-area-inset-bottom)); min-height: 0; overflow-y: auto;
   transition: opacity .28s ease, transform .28s ease; }
@@ -44,7 +39,6 @@ html.bs-motion-off .rcs-card, html.bs-motion-reduced .rcs-card, html.bs-motion-o
 .rcs-stage { pointer-events: none; }
 .rcs-stage button, .rcs-stage a { pointer-events: auto; }
 
-/* type */
 .rcs-eb { margin: 0 0 14px; font: 600 12px/1.2 'Fraunces', Georgia, serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 .rcs-hero { margin: 0; font: 600 clamp(62px, 22vw, 96px)/.95 'Fraunces', Georgia, serif; color: var(--gold-soft); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .rcs-title { margin: 0 0 6px; font: 600 clamp(32px, 10vw, 44px)/1.08 'Fraunces', Georgia, serif; color: var(--gold-soft); }
@@ -60,7 +54,6 @@ html.bs-motion-off .rcs-card, html.bs-motion-reduced .rcs-card, html.bs-motion-o
 .rcs-pair b { display: block; font: 600 30px/1.05 'Fraunces', Georgia, serif; color: var(--gold-soft); }
 .rcs-pair span { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.3; color: var(--ink-dim); }
 
-/* top books */
 .rcs-books { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 14px; }
 .rcs-books li { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 10px; align-items: center; }
 .rcs-bn { font: 500 22px/1.15 'Fraunces', Georgia, serif; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
@@ -72,20 +65,17 @@ html.bs-motion-off .rcs-card, html.bs-motion-reduced .rcs-card, html.bs-motion-o
 .rcs-bar { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; margin-left: 30px; }
 .rcs-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, var(--gold), var(--gold-soft)); }
 
-/* month bars */
 .rcs-mbars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; height: 130px; margin-top: 22px; }
 .rcs-mbars span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
 .rcs-mbars i { display: block; width: 100%; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--gold) 40%, transparent); min-height: 2px; }
 .rcs-mbars span.top i { background: var(--gold-soft); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 50%, transparent); }
 .rcs-mbars em { font: normal 11px/1 'Source Serif 4', Georgia, serif; color: var(--ink-faint); }
 
-/* verse */
 .rcs-q { margin: 0; padding: 4px 0 4px 18px; border-left: 1px solid var(--gold); font: italic 400 clamp(22px, 6.6vw, 28px)/1.4 'Source Serif 4', Georgia, serif; color: var(--ink); }
 .rcs-q.end { font-size: clamp(21px, 6vw, 25px); }
 .rcs-ref { margin: 16px 0 0 21px; font: 600 18px/1.2 'Fraunces', Georgia, serif; color: var(--gold-soft); }
 .rcs-load { color: var(--ink-faint); font-style: normal; }
 
-/* rows + grid */
 .rcs-rows { display: grid; gap: 10px; margin-top: 22px; }
 .rcs-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 8%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 20%, transparent); }
 .rcs-row .ui-ic { color: var(--gold); }
@@ -98,17 +88,14 @@ html.bs-motion-off .rcs-card, html.bs-motion-reduced .rcs-card, html.bs-motion-o
 .rcs-grid span { display: block; margin-top: 4px; font-size: 13.5px; color: var(--ink-dim); }
 .rcs-grid > div:only-child, .rcs-grid > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-/* end */
 .rcs-acts { display: flex; gap: 10px; margin-top: 30px; }
 .rcs-acts .fx-btn { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; }
 .rcs-acts .rcs-done { flex: .6; }
 
-/* theme touches: light and sepia get a little more contrast on the soft fills */
 html.theme-light .rcs-row, html.theme-light .rcs-grid > div, html.theme-light .rcs-pair > div,
 html.theme-sepia .rcs-row, html.theme-sepia .rcs-grid > div, html.theme-sepia .rcs-pair > div { background: color-mix(in srgb, var(--gold) 7%, #ffffff80); }
 html.theme-light .rcs-bg i, html.theme-sepia .rcs-bg i { opacity: .32; }
 
-/* ---------- Today: the Recap card ---------- */
 .rcs-today[hidden] { display: none !important; }
 .rcs-today .rcs-th { display: flex; align-items: center; justify-content: space-between; margin: -2px 0 6px; }
 .rcs-all { border: 0; background: none; color: var(--gold-soft); font: 13px 'Fraunces', Georgia, serif; display: inline-flex; align-items: center; gap: 2px; padding: 6px 0 6px 8px; cursor: pointer; }

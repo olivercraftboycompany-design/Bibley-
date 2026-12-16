@@ -1,10 +1,3 @@
-/* bibley-wallpaper.js - Bibley 10.0 (2026-12-05): verse wallpapers for the lock screen and home screen (window.BibleyWallpaper).
-   More > Verse wallpaper opens Image Maker (bibley-studio.js) on Lock screen, sized for this phone's screen in real pixels,
-   with the verses you have selected or else today's verse. Image Maker shows where the clock, status bar, app icons and
-   dock go (only in the preview), keeps the words clear of them, and saves or shares the picture. A web app can't change
-   the phone's wallpaper itself, so Settings > Tips > Verse wallpapers explains how to set it (Android: Photos / Gallery >
-   Set as wallpaper; iPhone: Photos > Share > Use as Wallpaper). A future Android app build that offers
-   BibleyDeviceNative.setWallpaper gets a "Set as wallpaper" button. Nothing is stored here. ASCII only. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;

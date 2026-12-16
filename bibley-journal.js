@@ -1,12 +1,3 @@
-/* bibley-journal.js - Bibley 10.0 (2026-12-05): Journal (window.BibleyJournal).
-   A private journal for prayers and reflections. Entries have a date, a title, your words and any verses you link
-   (type a reference, add the chapter you're reading, or tap verses and choose Journal in the verse bar).
-   Open it from More > Journal, the Journal card on Today, or the Journal tab (add it in Settings > Home & navigation).
-   Saved on this device as you type, so it works offline. Signed in to your Bibley account, it syncs to your other
-   devices through the existing account sync: each entry carries an `updated` time and the newest copy of an entry
-   wins (last write wins per entry); a deleted entry leaves a small tombstone so it stays deleted everywhere.
-   Stored: "bibley_journal_v1" {<id>: {id, date, title, body, verses:[{b,c,v,v2}], created, updated} | {id, deleted, updated}}.
-   ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -89,7 +80,6 @@
       } });
   }
 
-  // the verse bar: Journal (link the selected verses to a new entry)
   function addSelbarAction() {
     const acts = document.querySelector(".fx-selbar .fx-selbar-acts"); if (!acts || acts.querySelector('[data-a="journal"]')) return;
     const b = T.h('<button type="button" class="fx-act" data-a="journal"><span class="e">' + T.IC.journal + "</span><i>Journal</i></button>");

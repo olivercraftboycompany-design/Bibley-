@@ -1,7 +1,4 @@
-/* bibley-reading.css - Bibley 7.3 reading tools (bibley-reading.js): chapter history arrows in the top bar,
-   Compare differences (word marks + the % chip in the second pane's toolbar), and the print / Save as PDF page. */
 
-/* ---------- chapter history: back / forward in the top bar ---------- */
 .bx-hist { display: flex; align-items: center; flex-shrink: 0; margin: 0 2px 0 -2px; }
 .bx-hist[hidden] { display: none; }
 .bx-hist .bx-hb { width: 32px; }
@@ -9,12 +6,9 @@
 .bx-hist .bx-hb:disabled { color: var(--ink-faint); opacity: .55; cursor: default; }
 .bx-hist .bx-hb:disabled:active { background: transparent; }
 @media (hover: hover) { .bx-hist .bx-hb:not(:disabled):hover { background: var(--ui-press); } }
-/* phones: the forward arrow only shows once you've gone back, leaving the chapter title room */
 @media (max-width: 640px) { .bx-hist.bx-nofwd .bx-hb[data-h="fwd"] { display: none; } }
 @media (max-width: 380px) { .bx-hist .bx-hb { width: 28px; } }
 
-/* ---------- Compare differences ---------- */
-/* marks, not spans: the reader styles every span inside .verses-text as a verse */
 .verses-text mark.bx-dw, .bxp mark.bx-dw {
   background: var(--ui-press, #c9a8671f); color: inherit; border-radius: 3px; padding: 0 1px;
   text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1.5px; text-underline-offset: 3px;
@@ -29,8 +23,6 @@
 .bx-dchip:active { background: var(--ui-press, #c9a8671f); }
 .bx-dchip + .tts-btn { margin-left: 0; }
 .bx-tbreak { display: none; }
-/* phones: each compare pane is about 190px wide, so both toolbars wrap to two rows that line up:
-   reference + version on top, the differences chip and read-aloud below */
 @media (max-width: 640px) {
   body.compare-mode .pane-toolbar { flex-wrap: wrap; justify-content: flex-start; column-gap: 6px; row-gap: 6px; padding: 7px 8px; }
   body.compare-mode .bx-tbreak { display: block; flex-basis: 100%; height: 0; }
@@ -40,7 +32,6 @@
   body.compare-mode .bx-dchip { margin-left: 0; }
 }
 
-/* ---------- print chapter / Save as PDF ---------- */
 #bxPrint { display: none; }
 @media print {
   @page { margin: 16mm 15mm; }

@@ -1,8 +1,3 @@
-/* bibley-focus.js - Bibley 6.6: Focus mode switch for the Bibley app 2.3 bridge (window.BibleyFocus).
-   Focus mode only turns on the phone's Do Not Disturb and full screen (the app hides the status bar).
-   It changes nothing inside Bibley. Without the bridge (website, PWA, app 2.2 or older) there is no
-   Focus control at all: window.BibleyFocusUI stays undefined and Settings / the More menu show nothing.
-   No storage keys: the app keeps the on/off state itself (it survives restarts). */
 (() => {
   "use strict";
   const F = window.BibleyFocus;
@@ -42,7 +37,6 @@
   function set(v, opts) { if (v) enable(opts); else disable(); }
   function requestAccess() { call("requestAccess", false); }
 
-  // One quiet line with an Allow button, shown when Focus is on but DND access isn't granted.
   let barEl = null;
   function bar(show) {
     if (!show) { if (barEl) { barEl.remove(); barEl = null; } return; }
@@ -60,7 +54,6 @@
     const d = parse(e && e.detail);
     access = typeof d.access === "boolean" ? d.access : !!call("hasAccess", access);
     if (typeof d.on === "boolean") on = d.on;
-    // Granted while Focus is on: make sure DND is applied (the app usually does it itself at this moment).
     if (access && on && !(d.dnd === "applied" || d.dnd === "already_on" || d.dndByBibley || d.dndActive)) read(parse(call("enable", "{}")));
     if (access) bar.wanted = false;
     emit();

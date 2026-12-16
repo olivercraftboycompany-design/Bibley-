@@ -1,26 +1,3 @@
-/* bibley-versefind.js - Bibley 7.5 (2026-11-27): Find a verse with AI.
-   Describe a verse in your own words ("the one where God so loved the world", "verse about not
-   worrying about tomorrow", "be strong and courageous") and Bibley lists the matching verses in a
-   pop-up sheet. Tap a verse to open it in the reader; "Add to notebook" starts a Study Notebook note.
-
-   How it works:
-     1. A plain reference typed in ("John 3:16", "Ps 23:1-3") is looked up directly, no AI.
-     2. Otherwise the description goes to Bibley's AI engine (window.BibleyAI.raw, same provider chain
-        as the rest of the app: Groq through Oliver's proxy first, then the free services). The AI
-        answers ONLY with references in a strict format: "REF: <Book> <ch>:<v>[-<v>] | <first words>".
-     3. Every reference is checked against the real King James text (window.BibleyLocalAI.ensureKJV:
-        IndexedDB "bibley_bibles" or /bibles/kjv.json.gz). A reference that does not exist is dropped.
-        If the AI's quoted first words clearly belong to a verse next to the one it named (off-by-one
-        numbering), the reference is moved to that verse. The verse text shown is always the KJV
-        text from the app's data, never text written by the AI.
-     3b. Bibley 9.0: with Smart verse search on (Settings > AI Engine, bibley-vsearch.js), Bibley Search answers instead of
-        the language model: it finds verses by meaning blended with the keyword search, on this device and offline. When it is
-        off or can't start, steps 2-4 run exactly as before.
-     4. If the AI can't be reached (offline, every provider busy) the on-device keyword + topic search
-        (BibleyLocalAI.searchKJV) fills in, clearly labelled as keyword matches, with "Try again".
-   Public: window.BibleyVerseFind = { open(query, opts), find(query), icon, version }.
-     opts.from: "notebook" | "books" (only changes the wording and closes the notebook before a jump).
-   Stores nothing on the device (answers are kept in memory for this visit only). ASCII only in this file. */
 (function () {
   "use strict";
   var VIEW = "versefind", MAX = 5, MAX_RANGE = 6;
@@ -45,7 +22,6 @@
   function err(msg) { return new Error(msg); }
   function toast(m, ms) { var f = FX(); if (f && f.ui && f.ui.toast) f.ui.toast(m, ms); }
 
-  /* ---------------- references ---------------- */
   function bookIndex(name) {
     var n = String(name || "").replace(/[*_"\u201c\u201d]/g, "").replace(/\s+/g, " ").trim(), c = C();
     if (!n) return -1;
@@ -63,7 +39,6 @@
   function bookName(b) { var B = C() && C().BOOKS; return B && B[b] ? B[b][1] : ""; }
   function label(r) { return bookName(r.b) + " " + r.c + ":" + r.v1 + (r.v2 > r.v1 ? "-" + r.v2 : ""); }
 
-  // "REF: John 3:16 | For God so loved the world" -> [{ name, c, v1, v2, quote }]
   var LINE_RE = /^\s*(?:(?:\d{1,2}[.)]|[-*\u2022])\s+)?(?:REF\s*[:\-]\s*)?\**\s*((?:[1-3]|I{1,3})?\s*[A-Za-z][A-Za-z .']*?)\s*(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-\u2013\u2014]\s*(?:\d{1,3}\s*:\s*)?(\d{1,3}))?\**\s*(?:[|:\-\u2013\u2014]\s*(.*))?$/;
   function parseAnswer(text) {
     var t = String(text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\r/g, "");
@@ -75,7 +50,6 @@
     return out;
   }
 
-  /* ---------------- verification against the KJV ---------------- */
   var STOP = {}; "the and of to a in that is was for unto with be his he it not i shall as by they them but are which this all my thy thee me you your ye from or so our at have hath on there".split(" ").forEach(function (w) { STOP[w] = 1; });
   function words(s) { return (String(s || "").toLowerCase().match(/[a-z]+/g) || []).filter(function (w) { return w.length > 2 && !STOP[w]; }); }
   function overlap(quote, text) {
@@ -88,14 +62,13 @@
     var Lx = L(); if (!Lx || !Lx.passage) throw err("no-bible");
     return Lx.passage(b, c, v1, v2);
   }
-  // A parsed AI reference -> { b, c, v1, v2, ref, text } with the real KJV text, or null if it doesn't exist.
   async function resolve(p) {
     var b = bookIndex(p.name), B = C() && C().BOOKS;
     if (b < 0 || !B || !B[b] || p.c < 1 || p.c > B[b][2] || p.v1 < 1) return null;
     var v1 = p.v1, v2 = Math.max(v1, p.v2 || v1); if (v2 - v1 >= MAX_RANGE) v2 = v1 + MAX_RANGE - 1;
     var vs = await verses(b, p.c, v1, v2);
-    if (!vs.length || vs[0].v !== v1) return null;               // the verse doesn't exist in that chapter
-    if (vs.length === 1 && p.quote) {                              // fix an off-by-a-few verse number
+    if (!vs.length || vs[0].v !== v1) return null;
+    if (vs.length === 1 && p.quote) {
       var s0 = overlap(p.quote, vs[0].text);
       if (s0 >= 0 && s0 < 0.34) {
         var near = await verses(b, p.c, Math.max(1, v1 - 3), v1 + 3), best = null, bs = 0;
@@ -113,7 +86,6 @@
     return out;
   }
 
-  /* ---------------- finding ---------------- */
   function directRef(q) {
     var c = C(); if (!c || !c.parseRef) return null;
     var m = String(q || "").trim().replace(/[.]+$/, "");
@@ -126,15 +98,12 @@
       return dedupe(hits.map(function (h) { var v = Lx.findByReference(h.ref)[0]; if (!v) return null; var r = { b: v.b, c: v.c, v1: v.v, v2: v.v, text: v.text }; r.ref = label(r); return r; }));
     } catch (e) { return []; }
   }
-  // find(query) -> { results, source: "reference" | "ai" | "none", keyword: [...], error, provider }
   async function find(query) {
     var q = String(query || "").replace(/\s+/g, " ").trim();
     if (!q) return { results: [], source: "none", keyword: [] };
     if (memo[q.toLowerCase()]) return memo[q.toLowerCase()];
     var Lx = L(); if (!Lx || !Lx.ensureKJV) throw err("no-bible");
-    // 9.0: Bibley Search (meaning + keywords) when Smart verse search is on and the text isn't a reference. It runs before the
-    // Bible is opened on this page (its worker has its own copy of the text); null = not available, carry on exactly as before.
-    { var SF0 = window.BibleySafety, sc0 = SF0 ? SF0.check(q) : null; if (sc0 && sc0.level === "crisis") return { results: [], source: "safety", keyword: [], safety: sc0.kind }; }   // 10.10.1
+    { var SF0 = window.BibleySafety, sc0 = SF0 ? SF0.check(q) : null; if (sc0 && sc0.level === "crisis") return { results: [], source: "safety", keyword: [], safety: sc0.kind }; }
     var SS = window.BibleySmartSearch;
     if (SS && SS.isOn() && !directRef(q)) {
       var sm = null; try { sm = await SS.search(q, { k: MAX }); } catch (e) { sm = null; }
@@ -155,7 +124,7 @@
       for (var i = 0; i < parsed.length; i++) { try { resolved.push(await resolve(parsed[i])); } catch (e) {} }
       out.results = dedupe(resolved).slice(0, MAX);
       out.dropped = parsed.length - out.results.length;
-      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }   // 10.2: Bibley names only
+      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }
       try { console.info("[Bibley Find] AI gave " + parsed.length + " reference(s), " + out.results.length + " verified"); } catch (e) {}
     } catch (e) {
       out.error = (e && e.message) || "error";
@@ -166,10 +135,8 @@
     return out;
   }
 
-  /* ---------------- sheet ---------------- */
   function hookKeys() {
     if (keyHooked) return; keyHooked = true;
-    // Escape closes this sheet first (before the notebook or drawer see the key).
     window.addEventListener("keydown", function (e) {
       var f = FX(); if (e.key !== "Escape" || !f || !f.ui || !f.ui.isOpen(VIEW)) return;
       e.stopImmediatePropagation(); e.preventDefault(); f.ui.closeSheet();
@@ -218,7 +185,6 @@
       });
       function run() {
         var my = ++runId;
-        // 10.10.1: crisis first (bibley-safety.js): help options, not verses
         var SF = window.BibleySafety, sc = SF ? SF.check(state.q) : null;
         if (sc && sc.level === "crisis") { state.res = []; state.kw = []; outEl.innerHTML = SF.html(sc.kind); return; }
         outEl.innerHTML = '<p class="bvf-status"><span class="bvf-spin" aria-hidden="true"></span>' + (L() && L().kjvReady && !L().kjvReady() ? "Opening the King James Bible\u2026" : smartOn() ? (window.BibleySmartSearch.isReady() ? "Searching with Bibley Search\u2026" : "Opening Bibley Search\u2026") : "Searching Scripture with AI\u2026") + '</p>' + skeleton();
@@ -249,7 +215,6 @@
       if (state.q) run();
       else { outEl.innerHTML = '<p class="bvf-hint">For example: \u201cthe one where God so loved the world\u201d, \u201cdon\u2019t worry about tomorrow\u201d or \u201cbe strong and courageous\u201d.</p>'; setTimeout(function () { try { input.focus(); } catch (e) {} }, 200); }
     });
-    // Above the full-page Study Notebook while open.
     document.documentElement.classList.add("bvf-on");
     f.ui.onClose(function () { runId++; document.documentElement.classList.remove("bvf-on"); });
   }

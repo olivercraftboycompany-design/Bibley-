@@ -1,12 +1,3 @@
-/* bibley-scroll.js - Bibley 6.0: the Scroll verse feed and the verse AI sheet.
-   Scroll: a full-screen feed, one verse per screen, snapping as you swipe. Today's Daily Wisdom
-   passage comes first, wisdom passages return about every 8 cards, and the rest is a mix of
-   well-known verses and random ones, in the version picked in the reader.
-   Verse AI sheet: Explain, Simple, Ask, Related, Prayer and Words for any verse, streamed as it
-   is written and kept on the device so a repeat opens at once.
-   Stored on the device, NEW keys: localStorage "bibley_likes_v1" (liked verses) and
-   "bibley_ai6_cache_v1" (saved AI answers). Bookmarks use the existing "bibley_vbm_v1".
-   ASCII only in this file. */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -31,7 +22,6 @@
   const keyOf = (b, c, v, verses) => BOOKS[b][0] + "-" + c + "-" + (verses && verses.length > 1 ? verses.join(".") : v);
   const refOf = (b, c, v, to) => BOOKS[b][1] + " " + c + ":" + v + (to && to !== v ? "-" + to : "");
 
-  /* ================= verse sources ================= */
   const POPULAR = ("John 3:16|Jeremiah 29:11|Philippians 4:13|Romans 8:28|Proverbs 3:5|Isaiah 41:10|Psalm 23:1|Matthew 11:28|Joshua 1:9|2 Timothy 1:7|" +
     "Psalm 46:1|Romans 12:2|Isaiah 40:31|Matthew 6:33|1 Corinthians 13:4|Galatians 5:22|Psalm 119:105|Hebrews 11:1|Romans 5:8|Ephesians 2:8|" +
     "John 14:6|Psalm 27:1|Lamentations 3:22|Micah 6:8|1 Peter 5:7|James 1:5|Psalm 34:18|2 Corinthians 5:17|Matthew 5:16|John 16:33|" +
@@ -82,7 +72,6 @@
   }
   const itemKey = it => keyOf(it.bookIdx, it.chapter, it.verseNum, it.verses);
 
-  /* ================= likes and bookmarks ================= */
   const likes = () => load(K_LIKES, {});
   const isLiked = it => !!likes()[itemKey(it)];
   const isMarked = it => !!load(K_VBM, {})[itemKey(it)];
@@ -106,7 +95,6 @@
   }
   const quote = it => '"' + it.text + '" - ' + it.ref + " (" + vname(it.version) + ")";
 
-  /* ================= the feed ================= */
   let root = null, feed = null, io = null, busy = false, current = null, pushed = false;
   function build() {
     root = document.createElement("section");
@@ -233,7 +221,6 @@
     });
   }
 
-  /* ================= verse AI ================= */
   const SYS = "You are Bibley's Bible study helper. Hold a traditional, non-denominational Christian view. Say \"the Lord\", never \"Yahweh\". " +
     "Plain text only: no markdown, no emoji, no headings other than the labels asked for. Be accurate and brief. Never invent facts, quotes or verses. " +
     "Write Hebrew or Greek words in English letters only, and only words you are sure of.";
@@ -253,7 +240,6 @@
     const ks = Object.keys(c); if (ks.length > 150) ks.sort((a, b) => c[a].at - c[b].at).slice(0, ks.length - 150).forEach(k => delete c[k]);
     if (!save(K_CACHE, c)) { save(K_CACHE, {}); }
   }
-  // 10.10.4: the ESV API terms forbid AI processing of ESV text: with the ESV the AI gets the reference only
   const aiSee = v => !(window.BibleyLicense && !window.BibleyLicense.aiMaySeeText(v));
   const verseLine = it => aiSee(it.version) ? it.ref + " (" + vname(it.version) + "): \"" + it.text + "\"" : it.ref + " (the reader has the ESV open; its words are not shared with AI)";
   const inflight = {};
@@ -333,13 +319,11 @@
     draw();
     form.onsubmit = async e => {
       e.preventDefault(); const q = input.value.trim(); if (!q) return; input.value = "";
-      // 10.10.1: crisis first (bibley-safety.js): help options, no AI, and the turn is never sent to an AI later
       const SF = window.BibleySafety, sc = SF ? SF.check(q) : null;
       if (sc && sc.level === "crisis") { chat.msgs.push({ role: "user", content: q, crisis: true }, { role: "assistant", content: "", safety: sc.kind }); draw(); return; }
       chat.msgs.push({ role: "user", content: q }); const a = { role: "assistant", content: "" }; chat.msgs.push(a); draw();
       list.lastElementChild.innerHTML = SKEL;
       const hist = chat.msgs.slice(0, -1).filter(m => !m.crisis && !m.safety).slice(-6).map(m => ({ role: m.role, content: m.content }));
-      // v7.8: not only about the verse - word meanings, follow-ups and general questions get a real answer too
       const sys = SYS + " The user is reading " + verseLine(it) + " Answer their question in under 120 words, using the verse and the conversation so far as context." +
         " If they ask what a word means, start with the plain meaning of the word, then how it is used in this verse. Follow-up and general questions are welcome: answer them directly.";
       try {
@@ -349,7 +333,6 @@
     };
   }
 
-  /* ================= entry points ================= */
   function addHeaderButton() {
     const hr = document.querySelector("header .header-right"); if (!hr || document.getElementById("bscBtn")) return;
     const b = document.createElement("button"); b.type = "button"; b.id = "bscBtn"; b.className = "bn-hb"; b.setAttribute("aria-label", "Scroll verses"); b.title = "Scroll verses"; b.innerHTML = IC.feed;

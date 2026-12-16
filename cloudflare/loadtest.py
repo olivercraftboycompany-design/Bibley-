@@ -73,7 +73,6 @@ res = {"run": RUN, "base": a.base, "target_rps": a.rps, "secs": round(dur, 1), "
        "cloudflare_error_codes": stats["cf_codes"], "latency_ms": {"p50": q(.5), "p90": q(.9), "p99": q(.99), "max": round(lat[-1], 1) if lat else None}, "per_minute": stats["per_min"], "first_errors": stats["errors"]}
 print(json.dumps(res, indent=1), flush=True)
 json.dump(res, open(a.out, "w"), indent=1)
-# clean up: the load-test accounts, their sessions and their rate-limit rows (never anything else)
 d1("DELETE FROM sessions WHERE user_id LIKE 'lt-%s-%%'" % RUN)
 d1("DELETE FROM daily_active WHERE user_id LIKE 'lt-%s-%%'" % RUN)
 d1("DELETE FROM users WHERE id LIKE 'lt-%s-%%'" % RUN)

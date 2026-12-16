@@ -1,50 +1,10 @@
-/* bibley-ai.js - Bibley's AI engine (v4, 2026-10-14; streaming added in v6, 2026-10-27).
-   One job: get a COMPLETE, honest answer from a free AI provider, or fail clearly.
-
-   v6.1 (2026-10-27): "Groq" comes first everywhere. It is Oliver's own Groq account
-   (openai/gpt-oss-120b), reached through his private proxy https://bibley-ai.sites.tab.bot,
-   which holds the key server-side (no key in this file) and limits requests per visitor and
-   per day. If the proxy errors, times out or says it is at its limit, the free services
-   below take over automatically.
-
-   Provider chain, tried in order (each with its own timeout and retries):
-     1. "PollinationsKey"  gen.pollinations.ai with Oliver's publishable pk_ key.
-        Found 2026-10-14: the key itself is valid, but no models are granted to it
-        on his Pollinations account (their key check shows permissions.models = []),
-        so every call answers HTTP 200 with "this key isn't allowed to use ...".
-        That notice is never shown as an answer: the key is skipped for this
-        browser session and picked up again automatically once models are granted.
-     2. "Pollinations"     text.pollinations.ai keyless (model openai-fast). No key,
-        no signup. Identical requests are cached by them, so retries send a fresh seed.
-     3. "LLM7"             api.llm7.io keyless. Has a small daily quota per visitor;
-        when it says the quota is used up, it is skipped until the quota resets.
-
-   Every answer is checked before it is returned:
-     - for labelled formats (MEANING:/CONTEXT:/APPLICATION:, OVERVIEW:/KEY POINTS:/...)
-       every label must be present and filled in,
-     - it must not stop mid-sentence (cut off by a token limit, open bracket, etc.),
-     - Hebrew/Greek script is removed (models invent words in it), and empty brackets left
-       behind are tidied.
-   A bad answer is retried with a fresh seed, then the next provider is tried. If every
-   provider fails, the error is thrown so the page shows "Try again" instead of saving garbage.
-
-   10.10.6 privacy: Pollinations (gen./text.pollinations.ai) and LLM7 (api.llm7.io) are public, keyless services Bibley has no
-   agreement with ("pub" below). They only ever get the current question: never personal memory, chat history or summaries.
-   opts.private = true skips them entirely (memory updates, chat summaries); opts.publicUser is the question-only text a caller
-   wants them to get; anything else is scrubbed of the memory / summary / history blocks (scrubPersonal) and, if anything
-   personal is still there, they are skipped. Streams send them only the system prompt (scrubbed) and the newest question.
-
-   window.BibleyAI.last holds { provider, model, at, ms, attempts } of the last answer.
-   Stored on the device: sessionStorage "bibley_ai_keypause", localStorage "bibley_ai_pause_v1",
-   localStorage "bibley_ai_last_v1". No notifications. ASCII only in this file. */
 (function () {
   "use strict";
-  var KEY = ""; // Removed from public code (was a Pollinations publishable key). PollinationsKey skips itself while KEY is empty.
+  var KEY = "";
   var PROXY = "https://bibley-ai-proxy.vercel.app/";
   var LS_PAUSE = "bibley_ai_pause_v1", LS_LAST = "bibley_ai_last_v1", SS_KEYPAUSE = "bibley_ai_keypause";
   var lastKeylessAt = 0;
 
-  // 10.10.6: what a public keyless provider may get. Removes the blocks that carry personal data; returns null if any is left.
   var PERSONAL_RE = /WHAT YOU REMEMBER ABOUT THIS PERSON|What you remember about this ongoing conversation|Recent conversation:|Our conversation so far:|Current memory:|What Bibley remembers/i;
   function scrubPersonal(t) {
     var s = String(t == null ? "" : t);
@@ -70,7 +30,6 @@
     "- Do not invent historical facts, dates, names or quotes. If unsure, say less.\n" +
     "- Finish every section with a complete sentence. Keep each section short (under 70 words) so the whole answer fits.";
 
-  // v9.3: which cloud is main (the proxy uses the other as backup)
   function cloudPref() { try { return window.BibleyLocalAI.getConfig().cloud || "groq"; } catch (e) { return "groq"; } }
   function now() { return Date.now(); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -99,15 +58,12 @@
     } finally { clearTimeout(t); }
   }
   function choice(data) { return data && data.choices && data.choices[0]; }
-  // 10.10.12: the smaller backup models (they make up Scripture more often; index.html strips their unchecked quotes)
   function isSmallModel(m) { return /gpt-oss-20b|gpt-oss:20b|\b(?:8|7|3|1)b\b|mini|lite|nano|fast/i.test(String(m || "")); }
 
-  // Pollinations answers some problems with HTTP 200 and a plain-text notice.
   function isProviderNotice(text) {
     return /isn['\u2019]t allowed to use|allow it for this key|enter\.pollinations\.ai|API key (?:used|budget)|insufficient pollen|PAYMENT_REQUIRED|rate limit(?:ed)? (?:exceeded|reached)|queue (?:is )?full|IMPORTANT NOTICE/i.test(String(text || ""));
   }
 
-  /* ---------------- providers ---------------- */
   var PROVIDERS = [
     {
       name: "Groq", timeout: 45000, attempts: 1,
@@ -118,7 +74,6 @@
         if (!r.ok) throw err("api-" + r.status, { noRetry: true });
         var c = choice(r.data), content = c && c.message && c.message.content;
         if (!content) throw err("empty-response");
-        // 10.10.12: the proxy names the model and whether it is a smaller backup (bibley.small; older proxies: only "model", checked here)
         var bm = (r.data && r.data.bibley) || {}, model = bm.model || (r.data && r.data.model) || "groq";
         return { text: content, finish: c.finish_reason, model: model, fallback: bm.small != null ? !!bm.small : isSmallModel(model) };
       }
@@ -146,11 +101,7 @@
     {
       name: "Pollinations", timeout: 45000, attempts: 2, pub: true,
       call: async function (msgs, maxTokens, seed, ctx) {
-        var fast = !!(ctx && ctx.fast);   // 10.10.12: a chat question never waits out the free tier's gaps (on-device answers instead)
-        // Keyless tier: only "openai-fast"; it answers 402 to temperature/max_tokens/private.
-        // It also allows only about one request every 20-30 s per visitor (measured 2026-10-14:
-        // HTTP 402 "Payment required" for ~25 s after an answer). So space requests out, and on a
-        // 402 wait and try again (up to ~45 s) instead of failing the summary.
+        var fast = !!(ctx && ctx.fast);
         var gap = 20000 - (now() - lastKeylessAt);
         if (gap > 0) { if (fast) throw err("api-429", { noRetry: true }); await sleep(gap); }
         var waits = fast ? [] : [5000, 7000, 9000, 11000, 13000], r;
@@ -193,16 +144,12 @@
     }
   ];
 
-  /* ---------------- answer checks ---------------- */
-  // Labels the system prompt asks for, e.g. "MEANING:", "KEY POINTS:".
   function labelsOf(system) {
     var out = [], re = /^([A-Z][A-Z ]{2,30}):/gm, m;
     var fmt = String(system).split("MODE INSTRUCTIONS").pop();
     while ((m = re.exec(fmt))) { var l = m[1].trim(); if (out.indexOf(l) < 0 && !/^(ACCURACY RULES|HOW YOU ANSWER|WHAT YOU REFUSE|IMPORTANT|NOTE|MODE INSTRUCTIONS|RULES)$/.test(l)) out.push(l); }
     return out;
   }
-  // 10.10.12: a JSON answer is cleaned inside its string values only. Tidying the whole text turned "scripture":[] into
-  // "scripture":, (invalid JSON), so correct answers with no verses were shown as "Unchecked AI answer".
   function stripScripts(text) {
     var raw = String(text || ""), body = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
     if (body.charAt(0) === "{") {
@@ -216,13 +163,12 @@
         };
         return JSON.stringify(walk(o), null, 2);
       }
-      return stripText(raw, true);   // broken / cut-off JSON: never touch its brackets
+      return stripText(raw, true);
     }
     return stripText(raw);
   }
   function stripText(text, jsonSafe) {
     var t = String(text || "");
-    // Hebrew (incl. points), Greek and Greek Extended, Syriac: models make words up in these.
     t = t.replace(/[\u0590-\u05FF\uFB1D-\uFB4F\u0370-\u03FF\u1F00-\u1FFF\u0700-\u074F]+/g, "");
     if (!jsonSafe) t = t.replace(/\(\s*[,;:\/\-\u2013\u2014]?\s*\)/g, "").replace(/\[\s*\]/g, "");
     t = t.replace(/\(\s*,\s*/g, "(").replace(/[ \t]{2,}/g, " ").replace(/ +([,.;:!?])/g, "$1");
@@ -262,23 +208,20 @@
       var lastS = sectionText(text, labels, labels.length - 1);
       if (lastS && !endsCleanly(lastS)) problems.push("ends mid-sentence");
       labels.forEach(function (l, i) { var s = sectionText(text, labels, i); if (s && !balanced(s)) problems.push("unclosed bracket in " + l); });
-    } else if (!/^\s*(?:```(?:json)?\s*)?\{[\s\S]*\}\s*(?:```)?\s*$/.test(text) && !endsCleanly(text.replace(/[\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, "")) && finish !== "stop") {   // 10.10.7: a closed JSON answer ends cleanly
+    } else if (!/^\s*(?:```(?:json)?\s*)?\{[\s\S]*\}\s*(?:```)?\s*$/.test(text) && !endsCleanly(text.replace(/[\s\u{1F300}-\u{1FAFF}\u2600-\u27BF]+$/u, "")) && finish !== "stop") {
       problems.push("ends mid-sentence");
     }
     return problems;
   }
 
-  /* ---------------- main ---------------- */
   async function generate(system, userMessage, maxTokens, opts) {
     opts = opts || {};
     maxTokens = maxTokens || 500;
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
     var labels = opts.labels || labelsOf(system);
     var msgs = [{ role: "system", content: system + ACCURACY_RULES }, { role: "user", content: userMessage }];
-    var pubM = publicMsgs(msgs, opts);   // 10.10.6: what Pollinations / LLM7 may get (null = skip them)
+    var pubM = publicMsgs(msgs, opts);
     var started = now(), attempts = 0, lastErr = null, best = null, networkFails = 0, tried = 0;
-    // 10.10.12: opts.budgetMs (Study Assistant chat) = the most time every cloud together may take; past it the caller answers on
-    // this device instead (all clouds down took ~55 s before). opts.fast also skips the free tier's waits and retries.
     var deadline = opts.budgetMs ? started + opts.budgetMs : 0, fast = !!opts.fast || !!deadline;
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p];
@@ -306,7 +249,7 @@
           lastErr = err("malformed-response");
         } catch (e) {
           lastErr = e;
-          if (e && e.name === "AbortError") { /* timed out: one more try may work */ }
+          if (e && e.name === "AbortError") {  }
           if (e instanceof TypeError) provNet = true;
           if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
           if (e && e.noRetry) break;
@@ -322,11 +265,6 @@
   }
 
 
-  /* ---------------- streaming (v6) ----------------
-     stream(system, user, { maxTokens, onText, signal }) returns the full text and calls
-     onText(textSoFar) as words arrive. Order: Groq via Oliver's proxy (streams, well under 1 s to the first word), LLM7 (streams, about 2-3 s to the first word),
-     then keyless Pollinations (streams, but allows one request every ~20 s per visitor),
-     then the non-streaming generate() above. Reasoning tokens are skipped; only the answer shows. */
   async function readSSE(res, onDelta, signal) {
     var reader = res.body.getReader(), dec = new TextDecoder(), buf = "", done = false, finish = null;
     while (!done) {
@@ -355,12 +293,9 @@
     return stripScripts(String(t || "").replace(/\bYahweh\b/g, "the Lord").replace(/\bYHWH\b/g, "the Lord").replace(/\*+/g, "").replace(/__/g, "").replace(/[\u202f\u00a0]/g, " ").replace(/[\u2010\u2011]/g, "-"));
   }
   var queue = Promise.resolve();
-  // v6.7: chat questions ("ask" mode) go to On-Device AI (Bibley 2.1, bibley-local-ai.js) when it is
-  // switched on in Settings > AI Engine; if it can't run here, the cloud answers instead.
   function localOn() { var L = window.BibleyLocalAI; return !!(L && L.isLocal()); }
   async function streamLocal(system, user, opts) {
     var q = Array.isArray(user) ? ((user.filter(function (m) { return m.role === "user"; }).pop() || {}).content || "") : String(user || "");
-    // v7.8: the on-device model gets the same context the cloud does: what is on screen (opts.context) and the chat so far
     var ctx = Object.assign({}, opts.context || {});
     if (!ctx.history && Array.isArray(user)) ctx.history = user.slice(0, -1);
     try {
@@ -382,7 +317,7 @@
     var max = opts.maxTokens || 900, started = now(), lastErr = null;
     for (var p = 0; p < STREAMERS.length; p++) {
       var S = STREAMERS[p];
-      var sMsgs = S.pub ? publicMsgs(msgs, opts) : msgs;   // 10.10.6: public services get only the newest question
+      var sMsgs = S.pub ? publicMsgs(msgs, opts) : msgs;
       if (!sMsgs) continue;
       if (pausedUntil(S.name) > now()) continue;
       if (S.gap && now() - lastKeylessAt < 20000) await sleep(20000 - (now() - lastKeylessAt));
@@ -412,7 +347,7 @@
       } catch (e) {
         clearTimeout(kill); lastErr = e;
         if (opts.signal && opts.signal.aborted) throw err("aborted");
-        if (S.name === "Groq" && !raw && pausedUntil("Groq") < now()) pause("Groq", 60000); // proxy down: use the backups for a minute
+        if (S.name === "Groq" && !raw && pausedUntil("Groq") < now()) pause("Groq", 60000);
         if (raw && tidy(raw).length > 60) { api.last = { provider: S.name, model: "stream", partial: true, at: new Date().toISOString(), ms: now() - started, firstWordMs: first }; return tidy(raw); }
         if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
       }
@@ -425,14 +360,11 @@
   }
 
 
-  /* v7.1: raw(system, user, { maxTokens, accept }) - one plain completion with the text exactly as the model
-     wrote it: no Markdown stripping, no Bible accuracy rules, no answer-shape checks. Used by the Study
-     Notebook's Grammar Fix, which must keep the author's Markdown. Same provider chain and pauses as generate(). */
   async function raw(system, user, opts) {
     opts = opts || {};
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
     var msgs = [{ role: "system", content: system }, { role: "user", content: user }], started = now(), lastErr = null, tried = 0, netFails = 0;
-    var pubM = publicMsgs(msgs, opts);   // 10.10.6
+    var pubM = publicMsgs(msgs, opts);
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p], net = false;
       if (prov.pub && !pubM) continue;

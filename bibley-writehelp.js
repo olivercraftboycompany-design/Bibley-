@@ -1,29 +1,3 @@
-/* bibley-writehelp.js - Bibley 8.4 (2026-11-30): Writing helper ("Get feedback") and Proverb maker.
-   Oliver asked: "add ai writer opinion helper" and "add proverb maker to the notebook it takes verses related to
-   the paragraph that you made and finds verses and makes them into a unified proverb".
-
-   Writing helper: the Study Notebook (toolbar Feedback, More > Get feedback) and the Writings editor (Feedback)
-   send the note (or the selected part) to Bibley's AI and show a sheet with: Overall (strengths), What's unclear
-   or weak, Suggestions and (optional) Scripture that supports or challenges the point, with tappable refs that
-   were checked against the real KJV. Chips pick the kind of feedback: General, Clarity, Theology check, Tone,
-   Grammar. Suggestion-only: nothing in the text changes unless the writer taps Insert on a suggestion, which adds
-   it as a callout at the end (one Undo removes it).
-
-   Proverb maker (notebook only): takes the paragraph the caret is in (or the selected text), finds 3-6 related
-   verses with the 7.5 verse finder (BibleyVerseFind.find: AI picks references, every one checked against the
-   real KJV; keyword search fills in), then asks the AI for ONE short saying in the style of Proverbs (2-4 lines)
-   drawing them together. The sheet shows the saying, the verse refs (tap to open), Regenerate, Copy and Insert
-   into note (a quote block with the refs). Always labelled "AI-written saying inspired by these verses, not
-   Scripture". Verse previews use the reader's translation when it is an offline (local JSON) Bible, else KJV.
-
-   AI path: ask() follows Settings > AI Engine. On-Device AI selected and the model already loaded or downloaded
-   on this device -> that model (BibleyLocalAI.loadModel(...).gen); it never starts a fresh model download.
-   Otherwise (or if the on-device model fails) -> Cloud AI, BibleyAI.raw (Groq through Oliver's proxy, then the
-   free services). Offline with no on-device model -> a clear "you're offline" message.
-
-   Settings > Study & notes: "Writing helper" and "Proverb maker" switches (on by default).
-   Stored: localStorage "bibley_write_v1" {helper, proverb}. Nothing else is stored (answers stay in memory).
-   Public: window.BibleyWriteHelp = { version, prefs(), setPrefs(p), on(fn), feedback(opts), proverb(opts), ask(), icons, _test } */
 (function () {
   "use strict";
   if (window.BibleyWriteHelp) return;
@@ -44,12 +18,10 @@
     redo: sv('<path d="M19 8.5A7.5 7.5 0 1 0 19.5 15"/><path d="M19.5 4v4.5H15"/>', 16), ins: sv('<path d="M12 5v14M5 12h14"/>', 16)
   };
 
-  /* ---------- switches ---------- */
   var subs = [];
   function prefs() { var p = {}; try { p = JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch (e) {} var o = {}; Object.keys(DEF).forEach(function (k) { o[k] = typeof p[k] === "boolean" ? p[k] : DEF[k]; }); return o; }
   function setPrefs(patch) { var p = Object.assign(prefs(), patch || {}); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} subs.forEach(function (f) { try { f(p); } catch (e) {} }); return p; }
 
-  /* ---------- AI: the engine picked in Settings > AI Engine ---------- */
   function stripThink(t) { return String(t || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/<\/?think>/g, "").trim(); }
   async function localEngine() {
     var L = LAI(); if (!L || !L.isLocal || !L.isLocal() || !L.loadModel) return null;
@@ -58,11 +30,9 @@
     if (!ready) return null;
     return { L: L, cfg: cfg };
   }
-  // ask(system, user, { maxTokens, accept, onStage }) -> { text, by, local }
-  // v8.7.1: Bibley 3.0 only (window.BibleyAI is Bibley 3.0's language model now; no cloud). Lite mode gives a clear message.
   async function ask(system, user, opts) {
     opts = opts || {};
-    if (window.BibleySafety && window.BibleySafety.intercept(user)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
+    if (window.BibleySafety && window.BibleySafety.intercept(user)) throw window.BibleySafety.error();
     var A = window.BibleyAI; if (!A || !A.raw) throw err("no-ai");
     if (opts.onStage) opts.onStage("local");
     var out = await A.raw(system, user, { maxTokens: Math.min(480, opts.maxTokens || 480), accept: opts.accept });
@@ -77,14 +47,12 @@
     return "Couldn't reach the AI (" + m.slice(0, 80) + "). Try again.";
   }
 
-  /* ---------- Markdown -> plain text for the prompt ---------- */
   function plain(md) {
     return String(md || "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2")
       .replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, "").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "")
       .replace(/^\s*[-*]\s\[[ xX]\]\s?/gm, "- ").replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  /* ---------- references: parse "John 3:16-17" and check it against the real KJV ---------- */
   function bookIndex(name) {
     var VF = window.BibleyVerseFind; if (VF && VF._test && VF._test.bookIndex) return VF._test.bookIndex(name);
     var B = C() && C().BOOKS || [], n = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -104,14 +72,12 @@
     var L = LAI(); if (!L || !L.passage) return null;
     try { var vs = await L.passage(r.b, r.c, r.v1, r.v2); if (!vs.length || vs[0].v !== r.v1) return null; r.text = vs.map(function (x) { return x.text; }).join(" "); r.ref = refLabel(r); return r; } catch (e) { return null; }
   }
-  // the reader's translation when it is a local JSON Bible, else KJV (same rule as the 8.0 study tools)
   function readerVersion() { var c = C(), p = c && c.panes && c.panes.a, v = p && p.version ? String(p.version) : "kjv"; return c && c.jsonBibles && c.jsonBibles[v] ? v : "kjv"; }
   async function textIn(ver, r) {
     if (ver === "kjv") return r.text;
     try { var out = []; for (var v = r.v1; v <= r.v2; v++) { var ch = await C().getChapter(ver, r.b, r.c), x = ch && ch.find(function (y) { return String(y.verse) === String(v); }); if (x) out.push(String(x.text).replace(/\u00b6\s*/g, "")); } return out.join(" ") || r.text; } catch (e) { return r.text; }
   }
 
-  /* ---------- the sheet ---------- */
   var host = null, runId = 0, onKey = null;
   function closeSheet() {
     runId++;
@@ -144,7 +110,6 @@
     if (ok !== false) toast("Copied");
   }
 
-  /* ================= Writing helper ================= */
   var KINDS = [["general", "General"], ["clarity", "Clarity"], ["theology", "Theology check"], ["tone", "Tone"], ["grammar", "Grammar"]];
   var FOCUS = {
     general: "Give balanced, overall feedback on the ideas, structure and clarity.",
@@ -187,7 +152,6 @@
     out.ok = !!(out.overall && (out.unclear.length || out.suggestions.length));
     return out;
   }
-  // opts: { getText() -> {text, title, sel}, onInsert(md) (optional), where: "notebook" | "writings" }
   function feedback(opts) {
     opts = opts || {};
     if (!prefs().helper) { toast("Writing helper is off (Settings > Study & notes)"); return; }
@@ -230,7 +194,6 @@
     run(false);
   }
 
-  /* ================= Proverb maker ================= */
   var PV_SYS = "You write short sayings in the style of the book of Proverbs (King Solomon's wisdom sayings): 2 to 4 short lines, using Hebrew parallelism " +
     "(the second line echoes, contrasts or completes the first), concrete images, plain dignified English. " +
     "Write ONE new saying that draws the given Bible verses together into a single unified thought and fits the theme of the writer's paragraph. " +
@@ -244,7 +207,6 @@
     if (lines.length > 4) lines = lines.slice(0, 4);
     return lines.length >= 2 && lines.every(function (l) { return l.length <= 160; }) ? lines : null;
   }
-  // 3-6 related verses: the 7.5 verse finder (AI refs checked against the KJV), keyword search to fill in
   async function findVerses(text) {
     var q = plain(text).replace(/\s+/g, " ").trim().slice(0, 400), out = [], seen = {};
     var add = function (r) { if (!r || out.length >= 6) return; var k = r.b + "." + r.c + "." + r.v1; if (seen[k]) return; seen[k] = 1; out.push({ b: r.b, c: r.c, v1: r.v1, v2: r.v2 || r.v1, text: r.text, ref: r.ref || refLabel(r) }); };
@@ -264,7 +226,6 @@
   function proverbMd(lines, verses) {
     return lines.map(function (l) { return "> *" + l.replace(/\*/g, "") + "*"; }).join("\n") + "\n>\n> \u2014 AI-written saying inspired by " + verses.map(function (v) { return v.ref; }).join("; ") + " (not Scripture)";
   }
-  // opts: { getText() -> {text, sel}, onInsert(md) }
   function proverb(opts) {
     opts = opts || {};
     if (!prefs().proverb) { toast("Proverb maker is off (Settings > Study & notes)"); return; }
@@ -313,13 +274,12 @@
     run();
   }
 
-  // the paragraph the caret is in (Markdown + offsets), or the selection; used by the notebook
   function paragraphAt(md, s, e) {
     md = String(md || "");
     if (e > s && md.slice(s, e).trim()) return { text: md.slice(s, e), sel: true, end: e };
     var a = md.lastIndexOf("\n\n", Math.max(0, s - 1)), b = md.indexOf("\n\n", s);
     var from = a < 0 ? 0 : a + 2, to = b < 0 ? md.length : b, t = md.slice(from, to);
-    if (!t.trim()) { // caret on a blank line: use the paragraph just above
+    if (!t.trim()) {
       var before = md.slice(0, s).replace(/\s+$/, ""), p = before.lastIndexOf("\n\n");
       t = before.slice(p < 0 ? 0 : p + 2); to = before.length;
     }

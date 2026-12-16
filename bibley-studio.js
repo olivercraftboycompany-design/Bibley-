@@ -1,13 +1,3 @@
-/* bibley-studio.js - Bibley v4 extras (2026-10-14):
-   1. Verse Image Maker: turn any verse into a phone wallpaper (1080x1920) or a square post
-      (1080x1080). 21 built-in backgrounds drawn on the device (v4.1: classic Night/Dawn/Parchment + 6 new scenes) (no downloaded images, works
-      offline), 4 fonts, alignment, text size. Download or Share.
-   2. Memorize mode: hide words step by step, peek by tapping, then a "type it from memory" test
-      with a score. Your memory verses are listed with progress.
-   3. (Page turn animation: removed in v4.2.)
-   4. What's new: an updates log shown once per version (X closes it for good until the next update).
-   Stored on the device only: "bibley_memorize_v1", "bibley_imagemaker_v1", "bibley_seen_version".
-   No notifications. ASCII only in this file (symbols are written as escapes). */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -27,12 +17,8 @@
     check: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
   };
 
-  // small deterministic random so a background looks the same every time
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
-  /* ===================================================================
-     1. VERSE IMAGE MAKER
-     =================================================================== */
   const lin = (ctx, x0, y0, x1, y1, stops) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
   const rad = (ctx, x, y, r0, r1, stops) => { const g = ctx.createRadialGradient(x, y, r0, x, y, r1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
   function fill(ctx, W, H, style) { ctx.fillStyle = style; ctx.fillRect(0, 0, W, H); }
@@ -45,7 +31,6 @@
   }
   function vignette(ctx, W, H, a) { fill(ctx, W, H, rad(ctx, W / 2, H / 2, Math.min(W, H) * .35, Math.max(W, H) * .8, [[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0," + a + ")"]])); }
 
-  // Each background: draw(ctx,W,H), ink (verse colour), accent (reference colour), shade (text panel strength)
   const OLD_BGS = {
     midnight: { name: "Midnight", ink: "#f3ecda", accent: "#e2c07e", draw(c, W, H) { fill(c, W, H, lin(c, 0, 0, W * .3, H, [[0, "#1d2747"], [1, "#070b17"]])); fill(c, W, H, rad(c, W * .82, H * .12, 10, W * .9, [[0, "rgba(226,192,126,.30)"], [1, "rgba(226,192,126,0)"]])); stars(c, W, H * .55, 90, 7, 1.6, .7); } },
     sunrise: { name: "Sunrise", ink: "#fffaf0", accent: "#fff0c8", draw(c, W, H) { fill(c, W, H, lin(c, 0, 0, 0, H, [[0, "#2b1f4f"], [.45, "#b2486b"], [.75, "#f08a4b"], [1, "#ffd27a"]])); fill(c, W, H, rad(c, W * .5, H * .78, 10, W * .55, [[0, "rgba(255,240,200,.95)"], [.25, "rgba(255,210,140,.55)"], [1, "rgba(255,180,120,0)"]])); ridge(c, W, H, H * .86, H * .05, 3, "rgba(60,20,50,.55)", 7); ridge(c, W, H, H * .92, H * .04, 9, "rgba(35,12,35,.75)", 6); } },
@@ -61,7 +46,6 @@
     cross: { name: "Cross", ink: "#fbf5e6", accent: "#f0cf8a", draw(c, W, H) { fill(c, W, H, lin(c, 0, 0, 0, H, [[0, "#0d1222"], [1, "#1c1630"]])); const cx = W / 2, cy = H * .2; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; c.fillStyle = "rgba(240,207,138," + (i % 2 ? .035 : .06) + ")"; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * W * 2, cy + Math.sin(a) * W * 2); c.lineTo(cx + Math.cos(a + .13) * W * 2, cy + Math.sin(a + .13) * W * 2); c.closePath(); c.fill(); } fill(c, W, H, rad(c, cx, cy, 5, W * .5, [[0, "rgba(255,230,170,.55)"], [1, "rgba(255,230,170,0)"]])); const s = Math.min(W, H) * .07; c.fillStyle = "rgba(255,240,210,.9)"; c.fillRect(cx - s * .13, cy - s, s * .26, s * 2.1); c.fillRect(cx - s * .65, cy - s * .45, s * 1.3, s * .26); } }
   };
 
-  // ---- v4.1 backgrounds (2026-10-14): the 3 classic share-card styles + 6 new scenes ----
   let _grain = null;
   function grain(ctx, W, H, a) {
     try {
@@ -69,7 +53,6 @@
       ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "overlay"; ctx.fillStyle = ctx.createPattern(_grain, "repeat"); ctx.fillRect(0, 0, W, H); ctx.restore();
     } catch {}
   }
-  // classic card look (the old "share as image" styles): diagonal gradient, corner glow, double gold frame
   function classic(s) {
     return function (c, W, H) {
       fill(c, W, H, lin(c, 0, 0, W * .4, H, [[0, s.bg[0]], [1, s.bg[1]]]));
@@ -176,7 +159,6 @@
       grain(c, W, H, .04);
     } }
   };
-  // ---- v8.1 backgrounds: two patterns drawn on the canvas (nothing downloaded) ----
   const PATTERN_BGS = {
     tiles: { name: "Tiles", isNew: true, ink: "#fbf4e2", accent: "#e8c987", scrim: .5, draw(c, W, H) {
       fill(c, W, H, lin(c, 0, 0, W, H, [[0, "#13304a"], [1, "#0a1a2c"]]));
@@ -208,18 +190,14 @@
     modern: { name: "Modern", css: (px) => "700 " + px + "px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", load: null }
   };
   const SIZES = { wall: { name: "Wallpaper", w: 1080, h: 1920 }, square: { name: "Square", w: 1080, h: 1080 } };
-  // 10.0: lock-screen and home-screen wallpapers sized for this phone's screen (physical pixels), with clock-safe zones
   function phoneSize() {
     const dpr = Math.min(4, window.devicePixelRatio || 1), sw = (screen && screen.width) || innerWidth, sh = (screen && screen.height) || innerHeight;
     let w = Math.round(Math.min(sw, sh) * dpr), hh = Math.round(Math.max(sw, sh) * dpr);
-    // a computer or tablet: use a common phone size (20:9, 1080 x 2400)
     if (hh / w < 1.6 || w < 640 || Math.min(sw, sh) > 600) { w = 1080; hh = 2400; }
     const k = Math.min(1, 3200 / hh); return { w: Math.round(w * k), h: Math.round(hh * k) };
   }
   SIZES.lock = { name: "Lock screen", get w() { return phoneSize().w; }, get h() { return phoneSize().h; }, phone: true };
   SIZES.home = { name: "Home screen", get w() { return phoneSize().w; }, get h() { return phoneSize().h; }, phone: true };
-  // the text area as fractions of the height: lock keeps the clock (top) and shortcuts (bottom) clear; home keeps the status bar
-  // and the app grid / dock clear by sitting in the upper middle
   const ZONES = { wall: [.30, .76], square: [.14, .74], lock: [.36, .80], home: [.10, .46] };
   const IMG_DEF = { bg: "midnight", font: "classic", align: "center", size: 100, format: "wall", mark: true, shadow: true, text: "auto" };
   const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; if (!/^(auto|light|dark)$/.test(p.text)) p.text = "auto"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
@@ -233,13 +211,10 @@
     const f = FONTS[fontKey]; const list = ["600 40px Fraunces"]; if (f && f.load) list.push(f.load);
     try { await Promise.race([Promise.all(list.map(x => document.fonts.load(x))), new Promise(r => setTimeout(r, 1500))]); } catch {}
   }
-  // Renders verse d = {text, ref, version} onto canvas with options o. Returns the canvas.
   async function renderImage(canvas, d, o) {
     o = Object.assign({}, imgPrefs(), o || {});
     const S = SIZES[o.format], font = FONTS[o.font];
-    // 10.0: draw on a 1080-wide layout and scale to the real size (phone wallpapers can be 1440 x 3200)
     const scale = (o.scale || 1) * S.w / 1080, W = 1080, H = S.h * 1080 / S.w;
-    // 8.1: Text colour Auto (the background's own) / Light / Dark; the readability panel follows the text colour
     const bg0 = BGS[o.bg], tc = o.text === "light" || o.text === "dark" ? o.text : "auto";
     const bg = tc === "auto" ? bg0 : Object.assign({}, bg0, tc === "dark" ? { light: true, ink: "#1f1a14", accent: "#7a5418" } : { light: false, ink: "#fffaf2", accent: "#f3d8a0" });
     if (tc !== "auto" && !!bg0.light !== !!bg.light) bg.scrim = Math.max(bg0.scrim != null ? bg0.scrim : .5, .55);
@@ -248,7 +223,6 @@
     const ctx = canvas.getContext("2d");
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.save(); bg0.draw(ctx, W, H); ctx.restore(); ctx.globalAlpha = 1;
-    // text box: on a wallpaper keep clear of the lock-screen clock (top) and the home bar (bottom)
     const Z = ZONES[o.format] || ZONES.wall, padX = 110, top = H * Z[0], bottom = H * Z[1];
     const maxW = W - padX * 2;
     const text = LQ + String(d.text || "").trim().replace(/^["\u201C]+|["\u201D]+$/g, "") + RQ;
@@ -258,7 +232,6 @@
     const blockH = lines.length * lh;
     const x = o.align === "left" ? padX : o.align === "right" ? W - padX : W / 2;
     ctx.textAlign = o.align; ctx.textBaseline = "alphabetic";
-    // soft panel behind the words for readability on busy backgrounds
     const y0 = top + (bottom - top - blockH) / 2;
     const sa = bg.scrim != null ? bg.scrim : bg.light ? .55 : .42;
     const panel = rad(ctx, W / 2, y0 + blockH / 2, 10, Math.max(maxW, blockH) * .75, bg.light ? [[0, "rgba(255,255,255," + sa + ")"], [1, "rgba(255,255,255,0)"]] : [[0, "rgba(0,0,0," + sa + ")"], [1, "rgba(0,0,0,0)"]]);
@@ -269,7 +242,6 @@
     ctx.shadowColor = bg.light ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.45)"; ctx.shadowBlur = sh ? 18 : 0; ctx.shadowOffsetY = sh ? 2 : 0;
     let y = y0 + px;
     for (const l of lines) { ctx.fillText(l, x, y); y += lh; }
-    // reference
     const refY = y0 + blockH + Math.max(70, px * .9);
     ctx.shadowBlur = sh ? 10 : 0; ctx.fillStyle = bg.accent;
     const lineX = o.align === "left" ? padX : o.align === "right" ? W - padX - 90 : W / 2 - 45;
@@ -279,7 +251,6 @@
     if (d.version) { ctx.globalAlpha = .82; ctx.fillStyle = bg.ink; ctx.font = "400 " + Math.round(Math.max(28, px * .4)) + "px 'Source Serif 4', Georgia, serif"; ctx.fillText(vname(d.version), x, refY + 12 + Math.max(50, px * .62)); ctx.globalAlpha = 1; }
     if (o.mark && !bg.classic) { ctx.shadowBlur = 0; ctx.globalAlpha = .6; ctx.fillStyle = bg.accent; ctx.textAlign = "center"; ctx.font = "600 28px Fraunces, Georgia, serif"; ctx.fillText("B I B L E Y", W / 2, o.format === "home" ? H * .52 : H - (o.format === "square" ? 70 : o.format === "lock" ? H * .14 : 150)); ctx.globalAlpha = 1; }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    // 10.0: preview only, the areas the phone covers (clock, status bar, app icons and dock), never in the saved picture
     if (o.zones && SIZES[o.format].phone) {
       ctx.save(); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3; ctx.setLineDash([14, 12]);
       const box = (y, hh, label) => { ctx.fillRect(0, y, W, hh); ctx.strokeRect(24, y + 12, W - 48, hh - 24); ctx.setLineDash([]); ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "500 34px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(label, W / 2, y + hh / 2 + 12); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.setLineDash([14, 12]); };
@@ -298,7 +269,7 @@
 
   function imageMaker(d, init) {
     if (!d || !d.text) { toast("Pick a verse first"); return; }
-    let o = Object.assign(imgPrefs(), init || {});   // 10.0: init.format opens on Lock screen / Home screen
+    let o = Object.assign(imgPrefs(), init || {});
     openSheet("image", "Make a verse image", body => {
       const seg = (k, opts) => '<div class="fx-seg st-seg" data-k="' + k + '">' + opts.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (String(o[k]) === String(v) ? "on" : "") + '">' + l + "</button>").join("") + "</div>";
       const el = h('<div class="st-maker">' +
@@ -317,15 +288,13 @@
         '<button class="fx-btn" data-a="dl" type="button" style="flex:1">' + ICON.download + " Download</button></div></div>");
       body.append(el);
       const cv = el.querySelector(".st-preview canvas"), pv = el.querySelector(".st-preview");
-      // thumbnails
-      el.querySelectorAll(".st-bg canvas").forEach((t, n) => setTimeout(() => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); }, 40 + n * 12));   // 10.0: one thumbnail per task, so opening Image Maker never blocks
+      el.querySelectorAll(".st-bg canvas").forEach((t, n) => setTimeout(() => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); }, 40 + n * 12));
       let busy = null, again = false, zones = true;
-      // 10.0: the preview draws at half size (fast); Share / Download draw the full-size picture without the zone guides
       const redraw = async () => { if (busy) { again = true; return busy; } busy = renderImage(cv, d, Object.assign({}, o, { scale: .5, zones })).catch(e => console.warn(e)); await busy; busy = null; if (again) { again = false; redraw(); } };
       const full = async () => { const c = document.createElement("canvas"); await renderImage(c, d, Object.assign({}, o, { scale: 1, zones: false })); return c; };
       const zi = el.querySelector("[data-z]"); zi.onchange = () => { zones = zi.checked; redraw(); };
       const persist = () => save(K_IMG, o);
-      let made = false; const madeOne = () => { if (made) return; made = true; try { document.dispatchEvent(new CustomEvent("bibley:image-made", { detail: { ref: d.ref } })); } catch (e) {} };   // 8.6: counted in the Recap
+      let made = false; const madeOne = () => { if (made) return; made = true; try { document.dispatchEvent(new CustomEvent("bibley:image-made", { detail: { ref: d.ref } })); } catch (e) {} };
       el.querySelectorAll(".st-seg").forEach(s => s.querySelectorAll("button").forEach(b => b.onclick = () => {
         o[s.dataset.k] = b.dataset.v; s.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
         if (s.dataset.k === "format") { pv.dataset.format = o.format; el.querySelector(".st-zones").hidden = !SIZES[o.format].phone; } persist(); redraw();
@@ -344,7 +313,6 @@
       };
       el.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Verse wallpapers"); };
       el.querySelectorAll(".st-seg[data-k=format] button").forEach(b => b.addEventListener("click", () => { el.querySelector(".st-wphow").hidden = !SIZES[o.format].phone; }));
-      // the Android app (a future build) can set the wallpaper directly; the website saves or shares the picture
       const NATW = window.BibleyDeviceNative && typeof window.BibleyDeviceNative.setWallpaper === "function" ? window.BibleyDeviceNative : null;
       if (NATW) { const sb = h('<button class="fx-btn" data-a="setwp" type="button" style="flex:1">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
         sb.onclick = async () => { const c = await full(); madeOne(); let r = ""; try { r = NATW.setWallpaper(c.toDataURL("image/png"), o.format === "home" ? "home" : o.format === "lock" ? "lock" : "both"); } catch (e) { r = "error"; } toast(r === "ok" ? "Wallpaper set" : "Couldn't set it here; use Download instead"); }; }
@@ -352,9 +320,6 @@
     });
   }
 
-  /* ===================================================================
-     2. MEMORIZE MODE
-     =================================================================== */
   const LEVELS = ["Read it", "A few hidden", "Half hidden", "Most hidden", "First letters", "All hidden"];
   const memAll = () => { const d = load(K_MEM, {}); return d && typeof d === "object" && d.verses && typeof d.verses === "object" ? d : { v: 1, verses: {} }; };
   const memKey = d => d.key || ("ref:" + String(d.ref || "").replace(/\s+/g, "_"));
@@ -366,7 +331,6 @@
   function memDel(k) { const all = memAll(); delete all.verses[k]; save(K_MEM, all); }
   const words = t => String(t || "").trim().split(/\s+/).filter(Boolean);
   const norm = w => String(w).toLowerCase().replace(/[\u2019']/g, "").replace(/[^a-z0-9]/g, "");
-  // order in which words disappear (same every time for a verse, each level hides more)
   function hideOrder(n, seedStr) { let s = 0; for (const ch of seedStr) s = (s * 31 + ch.charCodeAt(0)) >>> 0; const r = rng(s || 1); const idx = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } return idx; }
   function maskedHtml(text, level, seed) {
     const ws = words(text), n = ws.length, ord = hideOrder(n, seed);
@@ -381,7 +345,6 @@
   }
   function score(target, typed) {
     const T = words(target).map(norm).filter(Boolean), Y = words(typed).map(norm).filter(Boolean);
-    // longest common subsequence: words in the right order count as correct
     const m = T.length, n = Y.length, dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
     for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) dp[i][j] = T[i] === Y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     const ok = new Array(m).fill(false); let i = 0, j = 0;
@@ -454,15 +417,9 @@
     });
   }
 
-  /* 3. (page turn animation removed in v4.2; chapter changes use the reader's own swipe slide) */
   try { localStorage.removeItem("bibley_page_anim"); } catch {}
   document.documentElement.classList.remove("st-pageturn");
 
-  /* ===================================================================
-     4. WHAT'S NEW (updates log)
-     Shows once per version: closes with the X or a tap outside, then stays hidden
-     until APP_VERSION changes. Stored: localStorage "bibley_seen_version".
-     =================================================================== */
   const APP_VERSION = "10.10.20";
   const K_SEEN_VER = "bibley_seen_version";
   const CHANGELOG = [
@@ -854,7 +811,6 @@
       ["Install as an app", "Add Bibley to your home screen. Chapters you've opened work offline."]
     ] }
   ];
-  // 10.8.3: Phase banner at the top of What's new (progress through the phase's steps)
   function phaseBanner(ph) {
     if (!ph || !ph.steps) return "";
     const done = ph.steps.filter(x => x[1]).length, all = ph.steps.length, nextI = ph.steps.findIndex(x => !x[1]);
@@ -889,8 +845,6 @@
     setTimeout(() => { try { wrap.querySelector(".st-wn-x").focus({ preventScroll: true }); } catch {} }, 300);
     if (cur.release) setTimeout(confetti, 250);
   }
-  // Full-release celebration: a short confetti burst drawn on a canvas (no library).
-  // Skipped when the phone asks for reduced motion.
   function confetti() {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const old = document.querySelector(".st-confetti"); if (old) old.remove();
@@ -926,22 +880,16 @@
   function maybeWhatsNew() {
     let seen = null; try { seen = localStorage.getItem(K_SEEN_VER); } catch {}
     if (seen === APP_VERSION) return;
-    // 9.6: a brand-new install gets the "Help me build a plan" welcome (bibley-planmaker.js) instead of the updates log
     const go = () => { const PM = window.BibleyPlanMaker; if (PM && PM.firstRun && PM.firstRun()) { try { localStorage.setItem(K_SEEN_VER, APP_VERSION); } catch {} return; } whatsNew(); };
-    // 10.2: What's new waits until the welcome screen (and a new user's tour) is done (bibley-welcome.js)
     setTimeout(() => { const W = window.BibleyWelcome; if (W && W.busy && W.busy()) W.after(() => setTimeout(go, 300)); else go(); }, 900);
   }
 
-  /* ===================================================================
-     public
-     =================================================================== */
   const api = window.BibleyStudio = {
     imageMaker, memorize, memoryList, renderImage, score, maskedHtml,
     whatsNew, confetti, APP_VERSION, CHANGELOG,
     backgrounds: Object.keys(BGS), fonts: Object.keys(FONTS), ICON, _lastBlob: null
   };
   maybeWhatsNew();
-  // v5.2: Lost Books (separate, passkey-locked section; lostbooks.js adds its own drawer button).
   if (!document.querySelector("script[data-lostbooks]")) {
     const lb = document.createElement("script"); lb.src = "lostbooks.js"; lb.defer = true; lb.dataset.lostbooks = "1"; document.body.appendChild(lb);
   }

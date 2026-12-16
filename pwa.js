@@ -1,5 +1,3 @@
-/* Bibley PWA: service worker, Install button, offline banner, update notice.
-   Kept separate from the reader script so the reader works with or without it. */
 (() => {
   const $ = id => document.getElementById(id);
   const isStandalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true;
@@ -13,32 +11,25 @@
   }
   window.bibleyToast = toast;
 
-  /* ---------- service worker ---------- */
   if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
-    // v8.9.1: registered as soon as the page has loaded, or 2 s after this script at the latest (a slow image or font no
-    // longer holds it back), so a first visit's worker - and the one quiet reload into multi-threading - comes sooner.
     let regd = false;
     const register = () => { if (regd) return; regd = true;
       navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
-        // v8.8: sw.js adds COOP/COEP headers (cross-origin isolation, for Bibley 3.0's multi-threaded engine) except inside
-        // the Android app's WebView; tell it which one this is. Kept by the worker, so it applies from the next page load.
         const inApp = !!(window.AndroidApp || window.__isAndroidApp || /; wv\)|OliverApp\//.test(navigator.userAgent || ''));
-        navigator.serviceWorker.ready.then(r => { if (r.active) { r.active.postMessage({ type: 'coi', off: inApp }); r.active.postMessage({ type: 'warm' }); } }).catch(() => {});   // v8.9.1 warm: cache the big data files
-        // Check for a new version whenever the app comes back to the foreground.
+        navigator.serviceWorker.ready.then(r => { if (r.active) { r.active.postMessage({ type: 'coi', off: inApp }); r.active.postMessage({ type: 'warm' }); } }).catch(() => {});
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
       }).catch(err => console.warn('Service worker not registered', err));
     };
     if (document.readyState === 'complete') register(); else { window.addEventListener('load', register); setTimeout(register, 2000); }
     let refreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || refreshed) return;   // first install: nothing to announce (v8.9.1: index.html may reload once into multi-threading)
+      if (!hadController || refreshed) return;
       refreshed = true;
       toast('Bibley updated ✓');
     });
   }
 
-  /* ---------- install button ---------- */
   const pill = $('installPill'), pillBtn = $('installPillBtn'), pillClose = $('installPillClose'), drawerBtn = $('installDrawerBtn');
   function dismissedRecently() { try { return Date.now() - Number(localStorage.getItem(DISMISS_KEY) || 0) < 3 * 864e5; } catch { return false; } }
   function showInstall(show) {
@@ -63,7 +54,6 @@
   if (mq.addEventListener) mq.addEventListener('change', () => { if (isStandalone()) showInstall(false); });
   showInstall(false);
 
-  /* ---------- offline banner ---------- */
   const bar = $('offlineBar');
   function updOnline() {
     if (!bar) return;
@@ -75,7 +65,6 @@
   updOnline();
 })();
 
-/* Download-the-Android-app pill: only in Android browsers, never inside the app itself. Dismiss is remembered. */
 ;(function () {
   var KEY = 'bibley_apk_pill_dismissed', HREF = 'https://oliver-apps.sites.tab.bot/apks/Bibley.apk';
   try {
@@ -109,7 +98,6 @@
     place();
     setTimeout(place, 1500);
     window.addEventListener('resize', place);
-    // 10.10.12: never over the Study Assistant (its question box and Send sit at the bottom on phones) or a field being typed in
     var ai = document.getElementById('aiPanel');
     if (ai && window.MutationObserver) new MutationObserver(busy).observe(ai, { attributes: true, attributeFilter: ['class', 'style'] });
     document.addEventListener('focusin', busy); document.addEventListener('focusout', function () { setTimeout(busy, 50); });
@@ -121,7 +109,6 @@
     var typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
     w.style.display = (ai && ai.classList.contains('open')) || typing ? 'none' : 'flex';
   }
-  /* Sit above anything already pinned to the bottom of the screen (tab bars, players, round + buttons). */
   function place() {
     var w = document.getElementById('apk-pill');
     if (!w) return;

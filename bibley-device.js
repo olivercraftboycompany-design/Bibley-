@@ -1,12 +1,3 @@
-/* bibley-device.js - Bibley 5.8 "Device" settings.
-   Settings > Device: home-screen widgets, notification quiet hours / pause, and "Time with God"
-   (a focus mode: calm full-screen view, prayer timer, app notifications muted and, in the Android app,
-   the phone's own Do Not Disturb for the session).
-   Native parts live in the Android app (window.BibleyDeviceNative). On the website those controls are shown
-   disabled with "Available in the Android app"; the Time with God timer itself works everywhere.
-   New storage only: localStorage "bibley_device_v1" (choices), "bibley_focus_v1" (the running session) and
-   "bibley_push_v1" (daily verse push on the website).
-   Nothing older is read-modified-written. ASCII only in this file (symbols are written as escapes). */
 (() => {
   "use strict";
   if (window.BibleyDevice) return;
@@ -43,7 +34,6 @@
   const BE_STILL = { t: "Be still, and know that I am God.", r: "Psalm 46:10" };
   const APP_ONLY = '<span class="dv-apponly">' + IC.phone + "Available in the Android app</span>";
 
-  /* ---------------- daily verse push on the website (Home Screen app on iPhone, Chrome on Android) ---------------- */
   const PUSH_API = "https://bibley-push.sites.tab.bot";
   const PUSH_KEY = "BCHMTIZQJiXZFoXckXjYJzJFCqCnbM1EXEYbpon1pcf0VM-MjCX8zkrf7-o6mR29-AasFKBRO6w4izZckO4NaPc";
   const K_PUSH = "bibley_push_v1";
@@ -115,7 +105,6 @@
     try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await pushSend(sub, time); savePush(Object.assign(pushPrefs(), { synced: today() })); toast("Daily verse at " + nice(fromHM(time))); } } catch { toast("Couldn't save the time. Try again."); }
   }
 
-  /* ---------------- verse of the day (reads the app's own daily cache, else fetches it) ---------------- */
   function votdRef() { try { return FX._test.votdRef(); } catch { return "John 3:16"; } }
   async function votd() {
     const ref = votdRef();
@@ -139,13 +128,11 @@
     if (p.v) FX.jumpToVerse(p.b, p.c, p.v); else C.goTo(p.b, p.c);
   }
 
-  /* ---------------- small UI parts ---------------- */
   const sw = (id, on, dis) => '<label class="dv-sw' + (dis ? " dis" : "") + '"><input type="checkbox" data-k="' + id + '"' + (on ? " checked" : "") + (dis ? " disabled" : "") + '><span></span></label>';
   function row(icon, title, sub, right) {
     return '<div class="dv-line"><span class="dv-ic">' + icon + '</span><span class="dv-t">' + esc(title) + (sub ? "<small>" + sub + "</small>" : "") + "</span>" + (right || "") + "</div>";
   }
 
-  /* ---------------- Settings > Device (inline section) ---------------- */
   function summary() {
     if (!NAT) { const p = pushPrefs(); return { w: "Verse of the Day, Quick actions", n: !WRAPPED && p.on ? "Daily verse at " + nice(fromHM(p.time)) : "Daily verse, quiet hours and pause", f: "Do not disturb my relationship with God" }; }
     const s = nstate(); const f = s.focus || {};
@@ -164,7 +151,6 @@
     slot.querySelectorAll(".dv-row").forEach(b => b.onclick = () => deviceSheet(b.dataset.a));
   }
 
-  /* ---------------- the Device sheet ---------------- */
   function widgetMock(kind) {
     if (kind === "verse") return '<div class="dv-wmock v"><div class="dv-wm-eb">' + IC.sun + 'Verse of the day</div><div class="dv-wm-tx" data-votd>&nbsp;</div><div class="dv-wm-ref" data-votdref>' + esc(votdRef()) + " \u00b7 WEB</div></div>";
     const pos = lastPosLabel(), st = streakN();
@@ -175,13 +161,11 @@
       const s = nstate(), d = dev();
       const notifOff = NAT && s.notifAllowed === false;
       const el = h('<div class="dv-sheet">' +
-        // Widgets
         '<section class="fx-card dv-card" id="dv-widgets"><div class="fx-eyebrow dv-eb">' + IC.grid + 'Home-screen widgets</div>' +
         '<div class="dv-wgrid"><div class="dv-wcol">' + widgetMock("verse") + '<div class="dv-wname">Verse of the Day</div><button type="button" class="fx-btn small block" data-pin="verse"' + (NAT ? "" : " disabled") + ">Add to home screen</button></div>" +
         '<div class="dv-wcol">' + widgetMock("quick") + '<div class="dv-wname">Bibley Quick</div><button type="button" class="fx-btn small block" data-pin="quick"' + (NAT ? "" : " disabled") + ">Add to home screen</button></div></div>" +
         (NAT ? "" : '<p class="dv-hint">' + APP_ONLY + "</p>") +
         "</section>" +
-        // Notifications
         '<section class="fx-card dv-card" id="dv-notif"><div class="fx-eyebrow dv-eb">' + IC.bellOff + "Notifications</div>" +
         (notifOff ? '<div class="dv-warn"><span>Notifications are turned off for Bibley in your phone settings.</span><button type="button" class="fx-btn small" data-a="nset">Open settings</button></div>' : "") +
         (WRAPPED ? "" : pushSection()) +
@@ -192,7 +176,6 @@
         '<div class="dv-times one' + (s.reminderOn ? "" : " off") + '" data-g="rem"><label>At<input type="time" class="fx-input" data-t="rt" value="' + toHM(s.reminderTime != null ? s.reminderTime : 420) + '"' + (NAT ? "" : " disabled") + "></label></div>") : "") +
         (NAT ? "" : '<p class="dv-hint">' + APP_ONLY + "</p>") +
         "</section>" +
-        // Time with God
         '<section class="fx-card dv-card" id="dv-focus"><div class="fx-eyebrow dv-eb">' + IC.moon + "Time with God</div>" +
         '<div class="dv-ftitle">Do not disturb my relationship with God</div>' +
         '<p class="fx-muted dv-p">Today\'s verse and a prayer timer, in a calm screen.</p>' +
@@ -202,7 +185,6 @@
         "</section></div>");
       if (!NAT) { const w = el.querySelector("#dv-widgets"); if (w) w.remove(); }
       body.append(el);
-      // verse text in the widget preview
       votd().then(v => { const t = el.querySelector("[data-votd]"); if (t && v.text) t.textContent = "\u201c" + v.text + "\u201d"; });
       el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => pin(b.dataset.pin));
       const nb = el.querySelector('[data-a="nset"]'); if (nb) nb.onclick = () => { try { NAT.openNotificationSettings(); } catch {} };
@@ -255,14 +237,12 @@
     wrap.querySelector('[data-a="go"]').onclick = () => {
       setDev("dndExplained", true); close();
       try { NAT.openDndAccess(); } catch {}
-      // when they come back, refresh what was open
       const back = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", back); if (after) setTimeout(after, 250); } };
       document.addEventListener("visibilitychange", back);
     };
     void d;
   }
 
-  /* ---------------- Time with God ---------------- */
   function webSession() { const s = load(K_FOCUS, null); return s && s.endAt > Date.now() ? s : null; }
   function session() {
     if (NAT) { const f = nstate().focus || {}; return f.active ? { endAt: f.endAt, startAt: f.startAt, minutes: f.minutes, chime: f.chime, dnd: !!f.dndApplied, native: true } : null; }
@@ -283,7 +263,6 @@
   }
   let popGuard = 0;
   function openFocus() {
-    // Close an open sheet first; its history.back() must land before this view adds its own history entry.
     if (document.querySelector(".fx-sheet.open")) { popGuard = Date.now() + 700; try { closeSheet(); } catch {} setTimeout(showFocus, 350); return; }
     showFocus();
   }
@@ -388,7 +367,6 @@
     refreshSlots();
   }
 
-  /* ---------------- Today quick toggle ---------------- */
   function renderToday(slot) {
     if (!slot) return;
     const s = session();
@@ -401,10 +379,8 @@
     document.querySelectorAll(".dv-settings-slot").forEach(mountSettings);
   }
 
-  /* ---------------- widgets: data + launch actions ---------------- */
   function lastPosLabel() { const p = load(K_POS, null); try { return p && C.BOOKS[p.bookIdx] ? FX.ui.refOf(p.bookIdx, p.chapter) : ""; } catch { return ""; } }
   function streakN() { try { return FX._test.streak().n || 0; } catch { return 0; } }
-  // 10.0: one full payload for every widget (bibley-tenwidgets.js), so this no longer drops the plan Settings sent
   function pushWidgetData() { if (!NAT) return; try { if (window.BibleyWidgetData && window.BibleyWidgetData.send(true)) return; NAT.setWidgetData(JSON.stringify({ cont: lastPosLabel(), streak: streakN() })); } catch {} }
   function pullAction() {
     if (!NAT) return;
@@ -431,8 +407,6 @@
   openFromLink();
   setTimeout(pushSync, 3000);
 
-  /* v6.3: daily verse time by voice (Call Bibley). Same storage and calls as the Notifications settings.
-     Returns { ok, on, time, note } so the caller can say what really happened. */
   async function setReminderTime(hm) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || "")); if (!m || +m[1] > 23 || +m[2] > 59) return { ok: false, note: "bad_time" };
     const time = pad(+m[1]) + ":" + m[2], mins = fromHM(time);
@@ -456,6 +430,5 @@
   if (!NAT) document.documentElement.classList.add("dv-web");
   refreshSlots();
   setTimeout(() => { pushWidgetData(); pullAction(); }, 900);
-  // a web session that was running when the page closed comes back
   if (webSession() && !NAT) refreshSlots();
 })();

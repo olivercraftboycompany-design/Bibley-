@@ -34,13 +34,9 @@ STEP = ["Gen", "Exo", "Lev", "Num", "Deu", "Jos", "Jdg", "Rut", "1Sa", "2Sa", "1
         "Hag", "Zec", "Mal", "Mat", "Mrk", "Luk", "Jhn", "Act", "Rom", "1Co", "2Co", "Gal", "Eph", "Php", "Col", "1Th", "2Th", "1Ti",
         "2Ti", "Tit", "Phm", "Heb", "Jas", "1Pe", "2Pe", "1Jn", "2Jn", "3Jn", "Jud", "Rev"]
 BIDX = {s.lower(): i for i, s in enumerate(STEP)}
-BIDX.update({"esg": 16, "1sam": 8, "2sam": 9})   # Greek Esther: Bibley's 66-book Bibles have one Esther (index 16)
+BIDX.update({"esg": 16, "1sam": 8, "2sam": 9})
 
-# Bundled Bibles (bibles/<id>.json.gz) - versification is tested on their own text.
 BUNDLED = ["kjv", "bsb", "web", "msb", "fbv", "t4t", "ulb", "lsv", "asv", "ylt", "darby", "gnv", "dra", "webster", "rv"]
-# Live translations whose text is not bundled: their tradition is fixed by what they are, not tested.
-#   clementine = the Clementine Latin Vulgate -> TVTMS "Latin" column (TVTMS: "Latin by Vulgate")
-#   hbomas     = Hebrew Masoretic Old Testament -> TVTMS "Hebrew" column (TVTMS: "Hebrew by MT")
 DECLARED = {"clementine": "Latin", "hbomas": "Hebrew"}
 
 def load_bibles():
@@ -49,7 +45,6 @@ def load_bibles():
         out[vid] = json.load(gzip.open(os.path.join(ROOT, "bibles", vid + ".json.gz")))["b"]
     return out
 
-# ---------- references ----------
 REFRX = re.compile(r"^([1-4]?[A-Za-z]{2,4})\.(\d+|Title|[A-F]):?(.*)$")
 
 def book_of(code):
@@ -67,7 +62,7 @@ def parse_cell(cell):
             r = parse_list(m.group(1))
             return ("absent", r) if r is not None else ("bad", [])
         return "absent", []
-    c = re.sub(r"\s*\[[^\]]*\].*$", "", c).strip()     # "1Ki.2:9 [=1Ki.2:35.14]" -> "1Ki.2:9"
+    c = re.sub(r"\s*\[[^\]]*\].*$", "", c).strip()
     c = re.sub(r"\s*\[Empty\]$", "", c)
     r = parse_list(c)
     return ("refs", r) if r is not None else ("bad", [])
@@ -75,24 +70,23 @@ def parse_cell(cell):
 def parse_list(s):
     """'Gen.32:2-33' / 'Rev.12:18-13:1' / 'Exo.37:17; 38:20' / 'Psa.9:Title' / 'Gen.5:31.1' / 'Rev.12:17b-13:1' -> refs"""
     s = s.strip()
-    m = re.match(r"^([1-4]?[A-Za-z][A-Za-z0-9]{1,3})\.(.+)$", s)      # "Psa", "1Ki", "S3Y" (Song of the Three), "Ps2"
+    m = re.match(r"^([1-4]?[A-Za-z][A-Za-z0-9]{1,3})\.(.+)$", s)
     if not m:
         return None
     b = book_of(m.group(1))
     if b is None:
-        return []          # a book outside the 66 (Ade, Sus, 4Es, Ps2, ...): no verse here
+        return []
     out, chap = [], None
     for part in re.split(r"\s*[;,]\s*", m.group(2)):
         if not part:
             continue
         pm = re.match(r"^(?:(\d+|[A-F]|Title):)?(Title|\d+)([ab]?)(?:\.(\d+))?(?:-(?:(\d+):)?(\d+)([ab]?)(?:\.(\d+))?)?$", part)
         if not pm:
-            # "Exo.37:1, 2.1" style continuation without chapter -> treat "2.1" as verse.sub in the same chapter
             return None
         c0, v0, _, s0, c1, v1, _, s1 = pm.groups()
         if c0 is not None:
             if not c0.isdigit():
-                return []      # Esther letter chapters (Est.C:3): Greek additions, not one of Bibley's chapters
+                return []
             chap = int(c0)
         if chap is None:
             return None
@@ -101,7 +95,6 @@ def parse_list(s):
             out.append((b, chap, v0, int(s0) if s0 is not None else None))
             continue
         if c1 is None and s0 is not None:
-            # "Exo.28:22.1-6": subverses 1-6 of verse 22
             for sv in range(int(s0), int(v1) + 1):
                 out.append((b, chap, v0, sv))
             continue
@@ -111,14 +104,12 @@ def parse_list(s):
             for v in range(v0, vend + 1):
                 out.append((b, chap, v, None))
         else:
-            # cross-chapter range ("Rev.12:18-13:1"): the rest of chap from v0 is unknown here -> v0 only + next chapter 1..vend
             out.append((b, chap, v0, None))
             for v in range(1, vend + 1):
                 out.append((b, cend, v, None))
         chap = cend
     return out
 
-# ---------- tests ----------
 def verse_text(bible, b, c, v):
     try:
         if c < 1 or v < 1:
@@ -158,7 +149,6 @@ def run_test(bible, t):
         return True
     m = re.match(r"^([1-4]?[A-Za-z]{2,4})\.(\d+):TextBeforeV1=(Exist|NotExist)$", t, re.I)
     if m:
-        # Bibley's JSON Bibles have no text before verse 1: a Psalm title is either dropped (KJV) or verse 1 (DRA).
         return m.group(3).lower() == "notexist"
     m = re.match(r"^(.+?)=(Last|Exist|NotExist)$", t, re.I)
     if m:
@@ -167,20 +157,17 @@ def run_test(bible, t):
         if r is None:
             return None
         if not r:
-            return what == "notexist"         # a book or letter chapter Bibley's 66-book Bibles never have
+            return what == "notexist"
         b, c, v, s = r[0]
         if what == "last":
             return last_verse(bible, b, c) == v and s is None
         if s not in (None, 0):
-            # subverses: Bibley's Bibles have none
             return what == "notexist"
         ex = all(verse_text(bible, bb, cc, vv).strip() for (bb, cc, vv, ss) in r)
         if what == "exist":
             return ex
         if len(r) > 1:
             return not any(verse_text(bible, bb, cc, vv).strip() for (bb, cc, vv, ss) in r)
-        # NotExist: no verse v with text. (TVTMS adds "and text in v-1", which only matters for verses some manuscripts
-        # leave out; those rows are not used here, and the extra condition would fail tests like "Psa.9:30=NotExist".)
         return not ex
     m = re.match(r"^(.+?)([<>])(.+)$", t)
     if m:
@@ -192,7 +179,6 @@ def run_test(bible, t):
 def split_tests(cell):
     return [x for x in re.split(r"\s*&\s*", cell.strip()) if x.strip()]
 
-# ---------- TVTMS sections ----------
 def read_sections(path):
     lines = open(path, encoding="utf-8").read().split("\n")
     i0 = next(i for i, l in enumerate(lines) if l.startswith("#DataStart(Condensed)"))
@@ -220,20 +206,13 @@ def read_sections(path):
             cur["cols"] = [x.strip() for x in p[1:]]
             continue
         if len(p) > 1 and p[1].strip().startswith("&"):
-            # Psalms layout: "<column names joined by +>\t & test & test"
             cur.setdefault("named", []).append(([n.strip() for n in h.split("+")], p[1]))
             continue
         cur["rows"].append((h, p[1:]))
     return secs
 
-# TVTMS errata found while building (the test contradicts the section's own mapping rows and every other Psalm section):
-#   Psa.19:1-19:14, "Latin + Greek": "Psa.18:15=NotExist" should be "Psa.18:15=Last" (Latin Psalm 18 = KJV Psalm 19 + title,
-#   15 verses; the Psalm 20 section uses "Psa.19:10=Last" the same way).
 TVTMS_FIXES = {("Psa.19:1-19:14", "Psa.18:15=NotExist"): "Psa.18:15=Last"}
 
-# A place TVTMS describes only in its notes ("PassageMoved occurs only at Rom.16:25-27 which is found at Rom.14:24-26 in some
-# manuscripts"; TAGNT tags those words "Rom.16.25{14.24}"). A Bible that prints the doxology as Romans 14:24-26 (the WEB does)
-# gets it mapped back to KJV 16:25-27. (name, tests that must all pass, [(their verses, KJV verses)])
 EXTRA_RULES = [("Rom.14:24-26 (doxology moved)", ["Rom.14:26=Last", "Rom.16:25=NotExist"], [("Rom.14:24-26", "Rom.16:25-27")])]
 
 def column_tests(sec):
@@ -293,10 +272,7 @@ def kjv_targets(cell):
         return [], kind
     return None, kind
 
-# Rows that do not renumber anything: a verse some manuscripts leave out (its number stays), or a passage missing in some.
 SKIP_ROWS = {"TextMayBeMissing", "PassageMissing"}
-# Columns whose numbers are the KJV's: "EngTitleMerged" is the KJV with the Psalm title joined to verse 1 (how Bibley's
-# JSON KJV prints it; the card already shows the title with verse 1).
 SAME_AS_KJV = {"engtitlemerged", "englishkjv", "englishkjvhebrew"}
 
 def rows_mapping(sec, j):
@@ -313,13 +289,11 @@ def rows_mapping(sec, j):
         if tkind == "bad":
             continue
         if tkind == "absent":
-            # KJV verse(s) e_cell are merged into their verse(s) given in [=...]
             for (b, c, v, s) in trefs:
                 out.append(((b, c, v), kv, "merge"))
             continue
         if tkind != "refs":
             continue
-        # their verses (subverse -> whole verse); keep order, drop duplicates
         tv = []
         for (b, c, v, s) in trefs:
             if (b, c, v) not in tv:
@@ -327,7 +301,6 @@ def rows_mapping(sec, j):
         if not tv:
             continue
         if ekind == "absent" and "[" in e_cell:
-            # their verse holds text the KJV keeps elsewhere: "Absent [=Mrk.12:40]"
             k2 = [(b, c, v) for (b, c, v, s) in parse_cell(e_cell)[1] if s in (None, 0)]
             for t in tv:
                 out.append((t, k2, "set"))
@@ -341,16 +314,10 @@ def rows_mapping(sec, j):
         elif len(tv) == 1:
             out.append((tv[0], kv, "set"))
         else:
-            # unequal ranges (rare): pair in order, the last of theirs takes the rest
             for i, t in enumerate(tv):
                 out.append((t, kv[i:i + 1] if i < len(tv) - 1 else kv[i:], "set"))
     return out
 
-# ---------- check on the text itself ----------
-# TVTMS's tests count words, and an English Bible's word counts can sit on the wrong side of a test that was written for
-# another language (the KJV's own Php 1:16 is shorter than 1:17, so a bare test would swap them). For Bibley's English
-# Bibles the mapping is also checked against the KJV text: a column is used only when its verses read more like the KJV
-# verses it points to than like the KJV verses with the same numbers.
 STOP = set("the and that unto with which shall they them their this from have will were when there what then upon your thou thee thy hath into".split())
 def wordset(t):
     t = (t or "").lower().replace("v", "u").replace("j", "i")
@@ -374,11 +341,11 @@ def better_than_kjv(rows, bible, kjv):
         same += sim(txt, verse_text(kjv, b, c, v))
         mapped += sim(txt, " ".join(verse_text(kjv, kb, kc, kv) for (kb, kc, kv) in ks if kv > 0)) if any(k[2] > 0 for k in ks) else 0.0
     if n == 0:
-        return True          # nothing to compare (e.g. only merges): trust TVTMS
+        return True
     return mapped > same
 
 def build_map(secs, bible=None, declared=None, kjv=None):
-    m = {}              # (b,c,v) theirs -> list of kjv (b,c,v)
+    m = {}
     chosen, unresolved, rejected = [], [], []
     for sec in secs:
         if not sec["rows"] or not sec["cols"]:
@@ -394,12 +361,12 @@ def build_map(secs, bible=None, declared=None, kjv=None):
                 unresolved.append(sec["name"])
                 continue
             if any(jj == 0 or norm(sec["cols"][jj]) in SAME_AS_KJV for jj in js):
-                continue                              # this Bible numbers this place like the KJV
+                continue
             j, rows = None, None
             for jj in js:
                 rr = rows_mapping(sec, jj)
                 if is_identity(rr):
-                    j = -1                            # same numbers as the KJV within Bibley's 66 books
+                    j = -1
                     break
                 if kjv is None or better_than_kjv(rr, bible, kjv):
                     j, rows = jj, rr
@@ -409,7 +376,7 @@ def build_map(secs, bible=None, declared=None, kjv=None):
                 continue
         chosen.append((sec["name"], sec["cols"][j]))
         seen = set()
-        for t, ks, how in rows:                       # their verse -> KJV verse(s); a verse named twice gets both
+        for t, ks, how in rows:
             if how == "merge":
                 continue
             if t in seen:
@@ -417,7 +384,7 @@ def build_map(secs, bible=None, declared=None, kjv=None):
             else:
                 m[t] = list(ks)
                 seen.add(t)
-        for t, ks, how in rows:                       # then KJV verses this Bible joins onto one of its verses
+        for t, ks, how in rows:
             if how != "merge":
                 continue
             cur = m.get(t, [t])
@@ -429,12 +396,10 @@ def build_map(secs, bible=None, declared=None, kjv=None):
                 for theirs, kjvs in pairs:
                     for t, k in zip(parse_list(theirs), parse_list(kjvs)):
                         m[t[:3]] = [k[:3]]
-    # keep only real differences
     out = {}
     for t, ks in m.items():
         if ks == [t]:
             continue
-        # a KJV target in another book would be wrong for a one-book lookup: keep same-book targets only
         ks2 = [k for k in ks if k[0] == t[0]]
         out[t] = ks2
     return out, chosen, unresolved, rejected
@@ -442,13 +407,9 @@ def build_map(secs, bible=None, declared=None, kjv=None):
 def encode(m):
     books = collections.defaultdict(dict)
     for (b, c, v), ks in sorted(m.items()):
-        books[str(b)]["%d.%d" % (c, v)] = " ".join("%d.%d" % (kc, kv) for (_, kc, kv) in sorted(ks))   # a title (v 0) first
+        books[str(b)]["%d.%d" % (c, v)] = " ".join("%d.%d" % (kc, kv) for (_, kc, kv) in sorted(ks))
     return dict(books)
 
-# Live translations with no bundled text and no declared tradition keep KJV numbering, except where they number a verse
-# the KJV does not have (both are in TVTMS: 3Jn.14:15 "Greek+NRSV" and Rev.12:17-13.1a "English2 (NRSV etc)"; the ESV and
-# NET both end 3 John at verse 15 and Revelation 12 at verse 18). Only verses past the KJV's last verse are mapped, so a
-# KJV-numbered translation is never moved.
 DEFAULT_PAST_END = {"63": {"1.15": "1.14"}, "65": {"12.18": "13.1"}}
 
 def main():
@@ -461,7 +422,7 @@ def main():
         mp, chosen, unresolved, rejected = build_map(secs, bible=bibles[vid], kjv=bibles["kjv"])
         if mp:
             maps[vid] = encode(mp)
-        unresolved = [u for u in unresolved if book_of(u.split(".")[0]) is not None]   # sections in the 66 books only
+        unresolved = [u for u in unresolved if book_of(u.split(".")[0]) is not None]
         report[vid] = (len(mp), collections.Counter(c for _, c in chosen), unresolved, rejected)
     for vid, col in DECLARED.items():
         mp, chosen, _, _ = build_map(secs, declared=col)

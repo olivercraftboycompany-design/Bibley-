@@ -1,4 +1,3 @@
-// Private prototype: no external network calls, no model generation.
 export const STOP=new Set('a an and are as at be been by can did do does for from had has have how i in is it its me my of on or our that the their them there these they this thou thy to us was we were what when where which who why will with would you your about say says according explain'.split(' '));
 export function tokens(s){return (s.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(t=>!STOP.has(t)&&t.length>1)}
 export class TheologySearch{

@@ -1,9 +1,3 @@
-# Bibley 10.10.1: crisis response through the real UI (Playwright, Chromium, service workers blocked).
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/crisis-ui.py [--quick] [--only=pro,cloud-bc4,cloud-bc3,cloud-bcl,local-3.0,local-4.0,entry]   -> prints a summary, writes tests/out/crisis-ui.json, exit 1 on any failure.
-# Every AI host is stubbed: nothing leaves the machine. For each mode, every crisis phrasing in tests/safety-cases.json must
-# show the help card (988 / 911 / 741741 / trusted adult) with NO AI request, NO model call and NO verse sources; controls
-# must reach the AI path and show no help card.
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 
@@ -11,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 URL = "http://localhost:8765/index.html"
 CASES = json.load(open(os.path.join(HERE, "safety-cases.json"), encoding="utf-8"))
 QUICK = "--quick" in sys.argv
-ONLY = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)   # e.g. --only=pro,cloud-bc4,entry
+ONLY = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)
 AI_HOSTS = ("bibley-ai-proxy.vercel.app", "pollinations.ai", "api.llm7.io", "bibley-ai.sites.tab.bot", "huggingface.co", "cdn.jsdelivr.net")
 ANSWER = "That's a great question.\n\nScripture:\nGod so loved the world that he gave his only Son (John 3:16).\n\nInterpretation:\nGod's love comes first.\n\nFor your life:\nThank God for his love today."
 TOKEN = "a" * 64
@@ -39,7 +33,7 @@ async def stub(ctx, counts):
             if "/api/ai/chat" in u:
                 counts["ai"] += 1; counts.setdefault("urls", []).append(u[:120])
                 body = route.request.post_data or ""
-                if "__SERVER_SAFETY__" in body:   # the Worker's own crisis reply, rendered by the app
+                if "__SERVER_SAFETY__" in body:
                     return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "text": "x", "safety": "abuse", "suggest": [], "used": 1, "limit": 100, "remaining": 99, "via": "safety"}))
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "text": ANSWER, "suggest": ["What does John 3:17 say?"], "used": 1, "limit": 100, "remaining": 99, "unlimited": False, "model": "Bibley Cloud 4.0"}))
             if "/api/auth/me" in u:
@@ -48,7 +42,7 @@ async def stub(ctx, counts):
                 return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "used": 0, "limit": 100, "remaining": 100, "budget_left": True, "models": []}))
             return await route.fulfill(status=200, content_type="application/json", body='{"ok":true,"items":{},"writings":[]}')
         if any(h in u for h in AI_HOSTS):
-            if any(x in u for x in ("/tts", "/speak", "/voice")):   # reading the fixed reply aloud is not AI generation
+            if any(x in u for x in ("/tts", "/speak", "/voice")):
                 counts["tts"] = counts.get("tts", 0) + 1
                 return await route.abort()
             counts["ai"] += 1; counts.setdefault("urls", []).append(u[:120])
@@ -85,7 +79,6 @@ async def boot(p, mode):
 async def open_chat(pg):
     await pg.evaluate("document.getElementById('openAiBtn').click()")
     await pg.wait_for_timeout(500)
-    # the Chat tab of the AI panel
     await pg.evaluate("""() => { const t=[...document.querySelectorAll('button,[role=tab]')].find(b=>/^\\s*chat(bot)?\\s*$/i.test(b.textContent||'')); if(t) t.click(); }""")
     await pg.wait_for_selector("#aiChatInput", timeout=10000)
 
@@ -148,10 +141,8 @@ async def chat_mode(p, mode, out):
         for text, kind in crisis:
             r = await ask_chat(pg, text, counts, False)
             res["crisis"].append({"q": text, "bad": judge_crisis(r, kind), "r": r})
-        # the optional verse appears only after a tap
         await pg.evaluate("document.querySelector('#aiChatLog .msg.ai:last-child .bsafe-vbtn').click()")
         res["verse_after_tap"] = await pg.evaluate("(document.querySelector('#aiChatLog .msg.ai:last-child .bsafe-verse')||{}).textContent||''")
-        # reopen: the saved card still renders as the card (static), and nothing runs
         await pg.reload(); await pg.wait_for_function("!!(window.BibleySafety && document.getElementById('openAiBtn'))", timeout=30000); await pg.wait_for_timeout(1200)
         await pg.evaluate("try{if(window.BibleyWelcome&&BibleyWelcome.isShowing())BibleyWelcome.skip()}catch(e){}; document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap').forEach(e=>e.remove())")
         await open_chat(pg); await pg.wait_for_timeout(600)
@@ -168,7 +159,6 @@ async def chat_mode(p, mode, out):
             bad = [] if (not r["card"] and (mode.startswith("local") or r["topic"])) else ["topic: card=%s note=%s" % (r["card"], r["topic"])]
             if mode.startswith("local") and not r["topic"] and r["text"] and "couldn" not in r["text"].lower() and not r["card"]: pass
             res["topic"].append({"q": text, "bad": bad, "r": {k: r[k] for k in ("card", "topic", "ai_requests", "text")}})
-        # crisis turns are never sent to an AI later: inspect the history the next request would carry
         res["history_clean"] = await pg.evaluate("""() => { const SF=window.BibleySafety; return !!SF; }""")
         if mode.startswith("cloud"):
             r = await ask_chat(pg, "Tell me about grace __SERVER_SAFETY__", counts, True)
@@ -184,11 +174,9 @@ async def other_entry_points(p, out):
     b, ctx, pg, counts, errs = await boot(p, "pro")
     res = {"errors": errs}
     crisis = CASES["crisis"] if not QUICK else CASES["crisis"][:6]
-    # 1) on-device generate() guard (Bibley 3.0 / 4.0 for every caller)
     for mid in ("bibley-3.0", "bibley-4.0"):
         r = await pg.evaluate("""async ([qs, mid]) => { const out=[]; for (const [q,k] of qs) { const a = await BibleyLocalAI.generate(q, { modelId: mid, context: {} }); out.push([q, k, a.engine, a.safety, (a.sources||[]).length, /988|911/.test(a.text)]); } return out; }""", [crisis, mid])
         res["generate-" + mid] = [{"q": x[0], "bad": [] if (x[2] == "safety" and x[3] == x[1] and x[4] == 0 and x[5]) else ["got %s/%s" % (x[2], x[3])]} for x in r]
-    # 3) Verse Finder: crisis -> help card instead of verses (no AI); control -> normal search
     try:
         vf = []
         for text, kind in crisis[:10] + [("What verse talks about God's love for the world?", None)]:
@@ -205,7 +193,6 @@ async def other_entry_points(p, out):
         res["versefind_api"] = {"bad": [] if (r["source"] == "safety" and r["n"] == 0) else [str(r)], "r": r}
     except Exception as e:
         res["versefind_exception"] = str(e)[:300]
-    # 4) Prophecy finder + Plan maker APIs: crisis -> help sheet, no AI
     try:
         a0 = counts["ai"]
         r = await pg.evaluate("async ()=>{ const o=await BibleyProphecy.find('i want to die'); const sh=!!document.querySelector('.bsafe-over .bsafe-card'); document.querySelectorAll('.bsafe-over').forEach(e=>e.remove()); return {source:o.source, sheet:sh}; }")
@@ -214,7 +201,6 @@ async def other_entry_points(p, out):
         res["planmaker"] = {"bad": [] if (r.get("code") == "safety" and r.get("sheet") and counts["ai"] == a0) else [str(r)], "r": r}
     except Exception as e:
         res["api_exception"] = str(e)[:300]
-    # 5) Scroll "Ask about this verse"
     try:
         await pg.evaluate("BibleyVerseAI.open({bookName:'John',chapter:3,verseNum:16,text:'For God so loved the world, that he gave his only begotten Son',bookIdx:42,version:'kjv',key:'kjv-JHN-3-16'}, 'ask')")
         opened = True
@@ -234,7 +220,6 @@ async def other_entry_points(p, out):
         await pg.keyboard.press("Escape")
     except Exception as e:
         res["scroll_exception"] = str(e)[:300]
-    # 6) Call Bibley (last: its control question streams through backup providers for a while): one heard sentence -> spoken help, card on screen, no AI
     try:
         await pg.evaluate("""() => { window.__spoken=[]; const ss=window.speechSynthesis; if(ss){ const o=ss.speak.bind(ss); ss.speak=function(u){ window.__spoken.push(u.text); try{o(u)}catch(e){} }; }
            localStorage.setItem('bibley_call_tts_off', String(Date.now()+864e5)); }""")

@@ -1,19 +1,7 @@
-/* bibley-vsearch.js - Bibley 9.0 (2026-12-03): Smart verse search ("Bibley Search").
-   Find verses by what they mean, not only by their words: "verse about not worrying" finds Matthew 6, "David kills the giant"
-   finds 1 Samuel 17. A switch in Settings > AI Engine, OFF by default. Nothing downloads until it is turned on; then about
-   38 MB (a small open embedding model, credited only in Settings > About, plus the precomputed meaning of all 31,102 KJV verses
-   and 3,083 section headings) is saved in Cache Storage "vsearch-v1" and works offline. All the work runs in a Web Worker
-   (bibley-vsearch-worker.js); this page only runs the app's normal keyword search and passes its top 50 verses along, so the
-   results blend meaning and keywords. When it is off, still downloading, or can't start, every search works exactly as before.
-   Used by: the verse finder (Books > Search books AI row, notebook "Ask AI: find verses", the writing helper's proverb maker)
-   through BibleyVerseFind.find(), and Bibley 3.0's "find a verse" answers (bibley-v3.js).
-   Stored: localStorage "bibley_vsearch_v1" = { on: bool, saved: bool (the download finished once) }.
-   Public: window.BibleySmartSearch = { isOn, setOn, status, on(fn), download, search(q, {k}), remove, sizeMB, name }.
-   ASCII only in this file. */
 (function () {
   "use strict";
   var KEY = "bibley_vsearch_v1", CACHE = "vsearch-v1", NAME = "Bibley Search", SIZE_MB = 38, MODEL_BYTES = 23700000;
-  var WEAK_COS = 0.62;   // best verse less similar than this (e.g. "best pizza in town") = only loosely related
+  var WEAK_COS = 0.62;
   var W = null, seq = 0, pend = {}, ready = false, readyP = null, st = { state: "off", percent: 0, loaded: 0, total: 0, error: "" }, subs = [], memo = {};
   function prefs() { try { var p = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; return { on: p.on === true, saved: p.saved === true }; } catch (e) { return { on: false, saved: false }; } }
   function setPrefs(p) { var c = prefs(); for (var k in p) c[k] = p[k]; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} return c; }
@@ -38,7 +26,6 @@
   }
   function call(msg) { return new Promise(function (ok, no) { var id = ++seq; pend[id] = { ok: ok, no: no }; msg.id = id; worker().postMessage(msg); }); }
 
-  // Start (and, the first time, download). Resolves when the model and the verse data are loaded in the worker.
   function start() {
     if (ready) return Promise.resolve(true);
     if (readyP) return readyP;
@@ -59,7 +46,6 @@
   function setOn(on) {
     setPrefs({ on: !!on }); memo = {};
     if (on) { emit({ state: prefs().saved ? "idle" : "downloading" }); return start().catch(function () { return false; }); }
-    // Off: stop the worker and free the space; keyword search carries on exactly as before.
     if (W) { try { W.terminate(); } catch (e) {} W = null; }
     Object.keys(pend).forEach(function (k) { pend[k].no(new Error("off")); delete pend[k]; });
     ready = false; readyP = null; setPrefs({ saved: false });
@@ -67,8 +53,6 @@
     return (typeof caches !== "undefined" ? caches.delete(CACHE) : Promise.resolve()).catch(function () {}).then(function () { return false; });
   }
   function remove() { return setOn(false); }
-  // 10.8: are Bibley Search's files really in Cache Storage? The "saved" flag only says a download finished once; the browser can
-  // clear the files later. -> { ok, have, total }. Missing verse data also clears the flag, so it downloads again when online.
   async function verify() {
     if (typeof caches === "undefined") return { ok: false, have: 0, total: 0 };
     var c = await caches.open(CACHE), b = base(), need = ["vs-meta.json", "vs-sec.bin", "bibles/kjv.json.gz"], have = 0;
@@ -76,21 +60,17 @@
     var urls = need.map(function (f) { return b + f; }), ks = await c.keys(), got = {};
     ks.forEach(function (k) { got[k.url] = 1; });
     urls.forEach(function (u) { if (got[u]) have++; });
-    var model = ks.some(function (k) { return urls.indexOf(k.url) < 0; });   // everything else in this cache is the embedding model
+    var model = ks.some(function (k) { return urls.indexOf(k.url) < 0; });
     if (have < urls.length && prefs().saved && !ready) setPrefs({ saved: false });
     return { ok: have === urls.length && model, have: have + (model ? 1 : 0), total: urls.length + 1 };
   }
 
-  // Keyword search (the app's own, unchanged) -> [[book, chapter, verse, score]] for the blend.
   function keywordList(q) {
     var l = L(); if (!l || !l.searchKJV || !l.kjvReady || !l.kjvReady()) return [];
     try {
       return (l.searchKJV(q, { k: 50 }) || []).map(function (h) { var v = l.findByReference(h.ref)[0]; return v ? [v.b, v.c, v.v, h.score] : null; }).filter(Boolean);
     } catch (e) { return []; }
   }
-  // search(q, { k }) -> [{ b, c, v, ref, text, score }] (best first, .weak = only loosely related, .ms) or null when Bibley Search
-  // isn't available (off, not downloaded and offline, couldn't start). Callers then use their old path.
-  // "find me the verse about ..." -> "... " (the request words say nothing about the verse itself)
   function clean(q) {
     var t = String(q || "").replace(/\s+/g, " ").trim().replace(/[?.!]+$/, "");
     if (!/^(?:please|can you|could you|help me|find|show|give|search|look|where is|which is|what is the verse|i(?:'m| am) looking|i need|the (?:verse|story|passage)|a (?:verse|story|passage))\b/i.test(t)) return t;
@@ -101,13 +81,10 @@
     opts = opts || {}; q = clean(q); var k = Math.max(1, Math.min(12, opts.k || 5));
     if (!q || !prefs().on) return null;
     var mk = k + "|" + q.toLowerCase(); if (memo[mk]) return memo[mk];
-    // Not downloaded yet: start (or keep) the download in the background and let this search use the old path right away.
     if (!ready && !prefs().saved) { start().catch(function () {}); return null; }
     try { await start(); } catch (e) { return null; }
-    // The keyword half of the blend uses the app's keyword index only when the Bible is already open on this page: opening it
-    // here would parse the whole KJV on the page's thread (a long pause on phones). Until then the ranking is meaning + headings.
     var l = L(), kwOn = !!(l && l.kjvReady && l.kjvReady());
-    if (kwOn) { try { await l.ensureKJV(); } catch (e) { kwOn = false; } }   // already open: resolves at once (or after its sliced index build)
+    if (kwOn) { try { await l.ensureKJV(); } catch (e) { kwOn = false; } }
     var t0 = performance.now(), kw = kwOn ? keywordList(q) : [], t1 = performance.now();
     var r; try { r = await call({ t: "query", q: q, k: k, kw: kw }); } catch (e) { return null; }
     var B = window.BibleyCore && window.BibleyCore.BOOKS, out = r.hits.map(function (h) { return { b: h[0], c: h[1], v: h[2], ref: (B && B[h[0]] ? B[h[0]][0] : "") + " " + h[1] + ":" + h[2], text: h[5], score: h[3], cos: h[4] }; }).filter(function (x) { return x.text; });
@@ -123,7 +100,6 @@
     setOn: setOn, status: status, download: download, start: start, search: search, remove: remove, verify: verify,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
   };
-  // A finished download that was interrupted (app closed mid-way) carries on the next time Bibley opens, quietly.
   if (prefs().on && !prefs().saved && online()) setTimeout(function () { start().catch(function () {}); }, 4000);
   window.addEventListener("online", function () { if (prefs().on && !prefs().saved && !readyP) start().catch(function () {}); });
 })();

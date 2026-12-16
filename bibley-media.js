@@ -1,16 +1,3 @@
-/* bibley-media.js - Bibley 10.0 (2026-12-05): lock-screen and notification controls for read-aloud and Recap music
-   (window.BibleyMedia), with the Media Session API.
-   - Read aloud (device voice or Bibley Voice): the title is the book and chapter ("John 3"), the artist the translation,
-     the artwork the Bibley icon. Play / pause, previous / next chapter, and seek: the bar shows how far through the
-     chapter you are (estimated from the length of the verses), seek back / forward goes a verse, and dragging the bar
-     jumps to that verse. Pause keeps the verse, so play carries on from it.
-   - Recap music (bibley-hymns.js): the hymn title and tune, play / pause, previous / next hymn. No seek (the music is
-     played live by Bibley, it has no fixed timeline).
-   - Speech and Web Audio don't count as "media" to most phones, so while something plays Bibley also plays a looping,
-     almost silent sound in an <audio> element (made here, no file). That is what makes Android show the controls and
-     keeps the page running with the screen locked where the browser allows it. It stops a moment after playback stops.
-   - Where the browser has no Media Session (older browsers, the Android app's WebView), nothing changes.
-   Nothing is stored. ASCII only. */
 (() => {
   "use strict";
   if (window.BibleyMedia) return;
@@ -20,9 +7,8 @@
     { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
     { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }
   ];
-  const CPS = 14.5;   // spoken characters per second at normal speed (an estimate for the seek bar)
+  const CPS = 14.5;
 
-  /* ---------- the keep-alive sound: 4 s of near-silence (a tiny dither, below hearing), looped ---------- */
   let el = null, url = "", stopT = 0, owner = "";
   function silentWav() {
     const sr = 8000, n = sr * 4, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
@@ -40,12 +26,10 @@
       if (el.src !== url) el.src = url;
       if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
     } else if (el && !el.paused) {
-      // a short grace period, so a chapter change or the next hymn doesn't drop the controls
       stopT = setTimeout(() => { try { el.pause(); } catch (e) {} }, 1500);
     }
   }
 
-  /* ---------- Media Session helpers ---------- */
   const ACTIONS = ["play", "pause", "stop", "previoustrack", "nexttrack", "seekbackward", "seekforward", "seekto"];
   function handlers(map) {
     if (!MS) return;
@@ -62,8 +46,7 @@
   }
   function clear() { meta(null); playState("none"); position(0); handlers({}); owner = ""; }
 
-  /* ---------- read aloud ---------- */
-  let tts = null;   // last detail from index.html
+  let tts = null;
   const T = () => C && C.tts;
   const rate = () => { try { return (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95; } catch (e) { return 0.95; } };
   function timeline(d) {
@@ -89,7 +72,7 @@
   document.addEventListener("bibley:tts", e => {
     const d = e.detail || {}; tts = d;
     if (d.state === "stopped") { keepAlive(false); if (owner === "tts") setTimeout(() => { if (owner === "tts" && !(T() && (T().state().playing || T().state().paused))) clear(); }, 1600); return; }
-    if (window.BibleyHymns && window.BibleyHymns.isPlaying()) window.BibleyHymns.stop(true);   // one sound at a time
+    if (window.BibleyHymns && window.BibleyHymns.isPlaying()) window.BibleyHymns.stop(true);
     if (owner !== "tts") { owner = "tts"; ttsHandlers(); }
     meta({ title: d.book + " " + d.chapter, artist: "Read aloud \u00b7 " + vname(d.version), album: "Bibley" });
     const tl = timeline(d); position(tl.dur, tl.pos);
@@ -97,7 +80,6 @@
     else { playState("paused"); keepAlive(false); }
   });
 
-  /* ---------- Recap music ---------- */
   function hymnHandlers() {
     const H = window.BibleyHymns; if (!H) return;
     handlers({ play: () => H.play(), pause: () => H.stop(true), stop: () => H.stop(true), previoustrack: () => H.prev(), nexttrack: () => H.next() });

@@ -1,5 +1,3 @@
-/* Bibley 10.10.1: unit test of the shared crisis detector (bibley-safety.js) and its server copy (cloudflare/worker.js).
-   Run: node tests/safety-detector.test.js   (no network, no AI) */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = path.join(__dirname, "..");

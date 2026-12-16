@@ -1,18 +1,3 @@
-/* bibley-mdedit.js - Bibley 7.5 (2026-11-27): live formatting editor for the Study Notebook.
-   A contenteditable editor that SHOWS formatting (bold is bold, headings are headings, lists are lists,
-   checklists have boxes) while the note is still SAVED as the same Markdown Bibley has always stored:
-     # / ## / ### headings, **bold**, *italic* (and _italic_), > quotes, > [!NOTE] callouts,
-     - bullets, 1. numbered lists, - [ ] / - [x] checklists, --- dividers, ``` code blocks.
-   One Markdown line = one line in the editor (a paragraph, a heading, a list item, a quote line), and a
-   blank line is an empty paragraph, so Markdown -> editor -> Markdown gives the same text back.
-   Block changes (toolbar headings, lists, quotes, code) are made on the Markdown and redrawn, with the
-   caret carried through as two private-use marker characters (U+E000 / U+E001) that never reach storage.
-   Typing shortcuts: "# " "## " "### " "- " "* " "1. " "> " "[] " at the start of a line, **bold**, *italic*,
-   ``` or --- then Enter. Paste is plain text (Markdown in it is formatted). No libraries, no network.
-   Public: window.BibleyMdEditor = { version, mdToHtml(md), domToMd(el), create(el, opts) }.
-   create(el, { md, placeholder, onChange(md), onUndo(), onRedo(), onState(state) }) returns
-   { getMd, setMd(md, caretMdOffset), selectionMd(), exec("b" | "i"), focus(), hasFocus(), connected(), state() }.
-   ASCII only in this file. */
 (function () {
   "use strict";
   var MS = "\uE000", ME = "\uE001", ZW = /[\u200B\uE000\uE001]/g, MARKS = /[\uE000\uE001]/g;
@@ -26,8 +11,6 @@
   };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
-  /* ---------------- Markdown -> editor HTML ---------------- */
-  // Same inline rules as the notebook's Preview (bibley-studynb.js inline()).
   function inl(t) {
     return esc(t).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>")
       .replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1<i>$2</i>")
@@ -79,7 +62,6 @@
     return out || "<p><br></p>";
   }
 
-  /* ---------------- editor DOM -> Markdown ---------------- */
   var BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|HR|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|SECTION|ARTICLE|HEADER|FOOTER|ASIDE|NAV|FIGURE|FIGCAPTION|DL|DT|DD|ADDRESS|MAIN|CENTER)$/;
   function isBlock(n) { return n.nodeType === 1 && BLOCK.test(n.tagName); }
   function isBold(el) { if (/^(B|STRONG)$/.test(el.tagName)) return true; var w = el.style && el.style.fontWeight; return w === "bold" || +w >= 600; }
@@ -105,7 +87,7 @@
     if (b) s = wrap("**", s);
     return s;
   }
-  function lineOf(el) { var s = inline(el); return s.replace(/\n$/, ""); }       // a trailing <br> is the empty-line placeholder
+  function lineOf(el) { var s = inline(el); return s.replace(/\n$/, ""); }
   function pushLines(s, out, pre) { s.split("\n").forEach(function (l) { out.push((pre || "") + l); }); }
   function listMd(el, out) {
     var cl = el.tagName === "UL" && (el.classList.contains("snb-cl") || el.hasAttribute("data-cl")), ol = el.tagName === "OL";
@@ -158,7 +140,7 @@
     var line = null;
     var flush = function () { if (line !== null) { pushLines(line.replace(/\n$/, ""), out); line = null; } };
     for (var n = container.firstChild; n; n = n.nextSibling) {
-      if (n.nodeType === 3 && line === null && !n.data.replace(/[\s\u200B]/g, "")) continue;   // whitespace between blocks
+      if (n.nodeType === 3 && line === null && !n.data.replace(/[\s\u200B]/g, "")) continue;
       if (isBlock(n)) { flush(); blockMd(n, out); }
       else line = (line || "") + inline(n);
     }
@@ -166,8 +148,6 @@
   }
   function domToMd(root) { var out = []; blocks(root, out); return out.join("\n"); }
 
-  /* ---------------- caret markers ---------------- */
-  // Move a Markdown offset to where a caret can live in the editor (not inside "# ", "- [ ] ", a fence or "**").
   function clampPos(md, pos) {
     pos = Math.max(0, Math.min(md.length, pos | 0));
     for (var guard = 0; guard < 3; guard++) {
@@ -175,7 +155,7 @@
       var line = md.slice(ls, le);
       if (RX.hr.test(line) || RX.fence.test(line)) {
         var fencesBefore = (md.slice(0, ls).match(/^\s*```/gm) || []).length;
-        if (RX.fence.test(line) && fencesBefore % 2 === 1) { pos = ls > 0 ? ls - 1 : 0; continue; }   // closing fence: end of the code
+        if (RX.fence.test(line) && fencesBefore % 2 === 1) { pos = ls > 0 ? ls - 1 : 0; continue; }
         if (le < md.length) { pos = le + 1; continue; }
         pos = ls > 0 ? ls - 1 : 0; break;
       }
@@ -193,7 +173,6 @@
     return e > s ? md.slice(0, s) + MS + md.slice(s, e) + ME + md.slice(e) : md.slice(0, s) + MS + md.slice(s);
   }
 
-  /* ---------------- the editor ---------------- */
   function create(el, opts) {
     opts = opts || {};
     var last = "", lastRange = null, composing = false, stateT = null;
@@ -209,14 +188,12 @@
       if (sel && sel.rangeCount && inEl(sel.getRangeAt(0).startContainer)) return sel.getRangeAt(0);
       return null;
     }
-    // The block that holds a node: a paragraph, heading, list item, quote line or code block.
     function lineEl(node) {
       for (var n = node && node.nodeType === 3 ? node.parentNode : node; n && n !== el; n = n.parentNode) {
         if (n.nodeType === 1 && /^(P|DIV|H[1-6]|LI|PRE)$/.test(n.tagName)) return n;
       }
       return null;
     }
-    // A caret between blocks (directly in the editor) is moved into the nearest block.
     function fixRange(r) {
       if (r.startContainer !== el) return r;
       var kids = el.childNodes, k = kids[r.startOffset] || kids[r.startOffset - 1], atEnd = !kids[r.startOffset];
@@ -235,7 +212,6 @@
       var ts = document.createTextNode(MS); s.insertNode(ts); nodes.push(ts);
       return nodes;
     }
-    // Markdown of the editor with the caret / selection marked, or null when the caret isn't here.
     function markedMd(useLast) {
       var r = curRange() || (useLast && lastRange && inEl(lastRange.startContainer) ? lastRange : null);
       if (!r) return null;
@@ -277,7 +253,6 @@
       try { var b = (sPos.node.nodeType === 3 ? sPos.node.parentNode : sPos.node); if (b && b.scrollIntoView && b.getBoundingClientRect) { var rc = b.getBoundingClientRect(); if (rc.bottom > innerHeight - 60 || rc.top < 60) b.scrollIntoView({ block: "nearest" }); } } catch (e) {}
       return true;
     }
-    // Redraw from Markdown (which may carry markers); emits a change if the clean text differs.
     function render(mdMarked, focus) {
       el.innerHTML = mdToHtml(mdMarked);
       restoreCaret(focus);
@@ -293,7 +268,6 @@
       if (caret != null) restoreCaret(true);
       emptyCheck(); pushState();
     }
-    // Edit the Markdown lines around the caret: fn(lines, index of the caret line) changes lines in place.
     function editLines(fn) {
       var md = markedMd(false); if (md == null) return false;
       var lines = md.split("\n"), idx = -1;
@@ -304,7 +278,6 @@
       return true;
     }
 
-    /* toolbar state */
     function state() {
       var r = curRange(), s = {};
       if (!r) return s;
@@ -343,7 +316,6 @@
       emit(); pushState();
     }
 
-    /* typing shortcuts */
     function blockShortcut() {
       var r = curRange(); if (!r || !r.collapsed) return false;
       var p = lineEl(r.startContainer); if (!p || p.tagName !== "P" || p.parentNode !== el) return false;
@@ -372,7 +344,6 @@
       return true;
     }
 
-    /* events */
     el.addEventListener("compositionstart", function () { composing = true; });
     el.addEventListener("compositionend", function () { composing = false; setTimeout(function () { if (!composing) { emit(); } }, 0); });
     el.addEventListener("input", function (e) {
@@ -381,7 +352,7 @@
         if (/ $/.test(e.data) && blockShortcut()) return;
         if (/[*_]$/.test(e.data) && inlineShortcut()) { emit(); return; }
       }
-      if (e.inputType === "insertParagraph") {   // a new checklist item starts unticked
+      if (e.inputType === "insertParagraph") {
         var r = curRange(), li = r && lineEl(r.startContainer);
         if (li && li.tagName === "LI" && li.getAttribute("data-done") === "1" && !li.textContent.replace(ZW, "").trim()) li.setAttribute("data-done", "0");
       }
@@ -400,15 +371,15 @@
         e.preventDefault();
         editLines(function (lines, i) {
           var line = lines[i], k = line.indexOf(MS);
-          if (!line.replace(MARKS, "") && i + 1 < lines.length && RX.fenceEnd.test(lines[i + 1])) {   // Enter on an empty last code line: leave the code block
+          if (!line.replace(MARKS, "") && i + 1 < lines.length && RX.fenceEnd.test(lines[i + 1])) {
             lines.splice(i, 1); lines.splice(i + 1, 0, MS); return;
           }
           lines[i] = line.slice(0, k); lines.splice(i + 1, 0, line.slice(k));
         });
         return;
       }
-      if (ln.tagName === "LI" && !text.trim()) { e.preventDefault(); editLines(function (lines, i) { lines[i] = MS; }); return; }   // empty item: end the list
-      if (ln.tagName === "P" && ln.parentNode && ln.parentNode.tagName === "BLOCKQUOTE" && !text.trim()) {   // empty quote line: leave the quote
+      if (ln.tagName === "LI" && !text.trim()) { e.preventDefault(); editLines(function (lines, i) { lines[i] = MS; }); return; }
+      if (ln.tagName === "P" && ln.parentNode && ln.parentNode.tagName === "BLOCKQUOTE" && !text.trim()) {
         e.preventDefault(); editLines(function (lines, i) { lines[i] = MS; }); return;
       }
       if (ln.tagName === "P" && ln.parentNode === el && (/^```[\w+-]*$/.test(text.trim()) || RX.hr.test(text))) {
@@ -430,7 +401,6 @@
         if (ln && ln.tagName === "PRE") { e.preventDefault(); document.execCommand("insertText", false, "  "); }
       }
     });
-    // paste: plain text only; Markdown in it is formatted like typed Markdown
     el.addEventListener("paste", function (e) {
       var cd = e.clipboardData || window.clipboardData; if (!cd) return;
       e.preventDefault();
@@ -446,7 +416,6 @@
       });
     });
     el.addEventListener("drop", function (e) { e.preventDefault(); });
-    // checklist boxes: a tap on the box ticks it (the box is drawn by CSS in the item's left padding)
     function boxHit(e) {
       var li = e.target && e.target.closest ? e.target.closest("ul.snb-cl > li") : null;
       if (!li || !inEl(li)) return null;

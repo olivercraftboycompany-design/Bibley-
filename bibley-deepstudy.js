@@ -1,18 +1,3 @@
-/* bibley-deepstudy.js - Bibley 10.4 (2026-12-08): original manuscripts in Compare translations
-   (window.BibleyMSS). Replaces the 10.3 Deep study screen.
-   The version pickers list "Hebrew - Westminster Leningrad Codex (Old Testament)" and
-   "Greek - Byzantine Textform (New Testament)" under "Original manuscripts" (wired in index.html).
-   Pick one in either reader pane - on its own, or side by side with any translation in Compare -
-   and the pane reads the manuscript text. Tap any Hebrew or Greek word for its full Strong's
-   dictionary card (the same card Word study shows): lemma, transliteration, pronunciation, the
-   dictionary definition, how the KJV renders it, and the other verses it appears in - dictionary
-   data, never a meaning written here. Old Testament books load in Hebrew, New Testament in Greek;
-   the other testament reports it isn't included. Notes: More > Split screen notes stays open
-   beside Compare, so notes are open at the same time.
-   Data (lazy, kept offline by the service worker once opened): b3-heb-1..4.json (Open Scriptures
-   Hebrew Bible / Westminster Leningrad Codex, CC BY 4.0), b3-grk-1..2.json (Robinson-Pierpont
-   Byzantine Textform 2018, public domain); dictionary cards via BibleyStudyTools.wordCard.
-   ASCII only in this file: Hebrew and Greek come from the data files, never literals here. */
 (() => {
   "use strict";
   const T = window.BibleyTen, C = window.BibleyCore;
@@ -35,7 +20,7 @@
     return d[String(b)] || null;
   }
   const stripPunct = w => String(w || "").replace(/^[\s.,;:!\u00b7\u00b6\u2014\u2013\u2019'"()-]+|[\s.,;:!\u00b7\u00b6\u2014\u2013\u2019'"()-]+$/g, "");
-  function wordsOf(line) {   // "word|num word|num" -> [{w, n}]
+  function wordsOf(line) {
     return String(line || "").split(/\s+/).map(t => {
       const i = t.lastIndexOf("|");
       if (i <= 0) return { w: t, n: 0 };
@@ -44,7 +29,6 @@
     }).filter(x => stripPunct(x.w));
   }
 
-  /* Chapter fetch for the reader. index.html externalChapter hands hebmss/grkmss here. */
   async function chapter(version, bookIdx, ch) {
     const bk = await bookData(version, bookIdx);
     const arr = bk && bk[ch - 1];
@@ -55,7 +39,6 @@
     return out;
   }
 
-  /* After a pane renders a manuscript chapter, rebuild its verses as tappable words. */
   document.addEventListener("bibley:chapter", e => {
     const d = (e && e.detail) || {};
     if (!isMss(d.version)) return;
@@ -115,5 +98,5 @@
   }
 
   window.BibleyMSS = { chapter, isMss };
-  window.BibleyDeepStudy = window.BibleyMSS;   // the 10.3 name, kept so nothing old breaks
+  window.BibleyDeepStudy = window.BibleyMSS;
 })();

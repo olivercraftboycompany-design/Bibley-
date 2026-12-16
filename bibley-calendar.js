@@ -1,18 +1,3 @@
-/* bibley-calendar.js - Bibley 10.0 (2026-12-05): Calendar (window.BibleyCalendar).
-   A month calendar with three layers:
-   - the church year, worked out for any year: Advent, Christmas, Epiphany, the season after Epiphany, Lent, Holy Week,
-     Easter, Pentecost and the season after Pentecost (each day carries its season's colour), plus Ash Wednesday, Palm
-     Sunday, Good Friday, Easter, Ascension, Pentecost, Trinity Sunday, All Saints, Christ the King and the Sundays of
-     Advent; Orthodox Easter can be shown too;
-   - your reading plan's reading on each date;
-   - your own events and reminders (a time, a note, a verse, weekly or yearly repeats).
-   Reminders: while Bibley is open (or in the background, where the browser keeps it running) a reminder shows as a
-   notification when you allowed notifications, otherwise as a message in the app; one missed while Bibley was closed
-   shows the next time you open it. A web app can't wake itself at an exact time, so Settings > Tips says how to get
-   the most reliable reminders. Events sync with your Bibley account (newest copy wins per event).
-   Stored: "bibley_calendar_v1" {<id>: {id, date, time, title, note, ref, remind, repeat, updated} | tombstone} (synced),
-   "bibley_cal_prefs_v1" {orthodox} (synced), "bibley_cal_fired_v1" (reminders already shown; this device only).
-   ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -22,14 +7,12 @@
   const K_FIRED = "bibley_cal_fired_v1";
   let month = D.dayStr().slice(0, 7), sel = D.dayStr();
 
-  /* ---------- events on a date (with repeats) ---------- */
   function eventsOn(day) {
     return S.list().filter(e => { if (!e.date) return false; if (e.date === day) return true; if (day < e.date) return false;
       if (e.repeat === "weekly") return D.diffDays(e.date, day) % 7 === 0;
       if (e.repeat === "yearly") return e.date.slice(5) === day.slice(5);
       return false; }).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
   }
-  /* ---------- the reading plan's reading for a date ---------- */
   function planOn(day) {
     const P = FX.plans; if (!P || !P.state) return null;
     const st = P.state(); if (!st || !st.p || !st.p.started) return null;
@@ -66,7 +49,6 @@
     body.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { sel = b.dataset.d; body.querySelectorAll(".bt-cd.sel").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); dayPanel(body.querySelector(".bt-calday")); });
     const tb = body.querySelector('[data-a="today"]'); if (tb) tb.onclick = () => { sel = today; month = today.slice(0, 7); scr.rerender(); };
     body.querySelector('[data-a="orth"]').onchange = e => { PR.set({ orthodox: e.target.checked }); scr.rerender(); };
-    // swipe between months
     let sx = null; const g = body.querySelector(".bt-calg");
     g.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
     g.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) body.querySelector('[data-m="' + (dx < 0 ? 1 : -1) + '"]').click(); }, { passive: true });
@@ -116,7 +98,6 @@
     });
   }
 
-  /* ---------- reminders ---------- */
   const notifOk = () => "Notification" in window && Notification.permission === "granted";
   function fireAt(e, day) { const [h, m] = (e.time || "08:00").split(":").map(Number); const t = D.toDate(day); t.setHours(h || 0, m || 0, 0, 0); return t.getTime() - (+e.remind || 0) * 60000; }
   async function notify(title, body, tag) {

@@ -17,7 +17,7 @@ A = ARGS[0] if ARGS else "https://bibley-api.bibley.workers.dev"
 LOCAL, LIMITS = "--local" in sys.argv, "--limits" in sys.argv
 TAB = "https://bibley.sites.tab.bot"
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES, MADE = [], []          # results; usernames to delete at the end
+RES, MADE = [], []
 
 
 def call(base, path, method="GET", body=None, tok=None):
@@ -36,7 +36,7 @@ def check(name, ok, info=""):
     RES.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name + (("  -> " + str(info)[:300]) if not ok else ""))
 
 
-def ckey(username, pw):     # what bibley-server.js key() makes on the phone
+def ckey(username, pw):
     return base64.b64encode(hashlib.pbkdf2_hmac("sha256", pw.encode(), ("bibley-v2:" + username.lower()).encode(), 100000, 32)).decode()
 
 
@@ -64,7 +64,6 @@ PW, PW2 = "Key-pass-1", "Key-pass-2"
 
 s, j = call(A, "/api/health"); check("health says auth 2 (key sign-in)", s == 200 and j.get("auth") == 2, j)
 
-# --- new app: register + sign in with the key ---
 U1 = "kt_new" + sfx; K1 = ckey(U1, PW)
 s, j = call(A, "/api/auth/register", "POST", {"username": U1, "key": K1, "kv": 2, "display_name": "Key Test"}); MADE.append(U1)
 check("register with a key (10.2.1 app)", s == 200 and len(j.get("token", "")) == 64, j)
@@ -76,7 +75,6 @@ s, j = call(A, "/api/auth/login", "POST", {"username": U1, "password": PW}); che
 s, j = call(A, "/api/auth/login", "POST", {"username": U1, "password": "wrong-pass"}); check("older app wrong password -> 401", s == 401, j)
 s, j = call(A, "/api/auth/login", "POST", {"username": "kt_nobody" + sfx, "key": K1, "kv": 2}); check("unknown user -> 401 no_user (app then tries the old server)", s == 401 and j.get("code") == "no_user", j)
 
-# --- older app registers with a password: stored as v2, and a 10.2.1 app's key works for it ---
 U2 = "kt_old" + sfx
 s, j = call(A, "/api/auth/register", "POST", {"username": U2, "password": PW}); MADE.append(U2)
 check("older app registers (password)", s == 200 and j.get("token"), j)
@@ -84,7 +82,6 @@ check("  stored as v2 (key made on the server once)", pwv(U2) == 2)
 s, j = call(A, "/api/auth/login", "POST", {"username": U2, "key": ckey(U2, PW), "kv": 2}); check("  10.2.1 app signs in with its key (server and phone make the same key)", s == 200, j)
 s, j = call(A, "/api/auth/register", "POST", {"username": "kt_sh" + sfx, "password": "abc"}); check("older app: short password refused", s == 400, j)
 
-# --- legacy row (made before 10.2.1) ---
 U3 = "kt_leg" + sfx; plant_legacy(U3, PW)
 check("legacy row planted (pw_v 1)", pwv(U3) == 1)
 s, j = call(A, "/api/auth/login", "POST", {"username": U3, "password": PW}); check("older app signs in to a legacy row", s == 200, j)
@@ -97,7 +94,6 @@ s, j = call(A, "/api/auth/login", "POST", {"username": U3, "key": ckey(U3, PW), 
 s, j = call(A, "/api/auth/login", "POST", {"username": U3, "password": PW}); check("  older app still signs in after the upgrade", s == 200, j)
 T3 = j.get("token")
 
-# --- change password ---
 s, j = call(A, "/api/auth/password", "POST", {"current_key": ckey(U3, "nope-nope"), "new_key": ckey(U3, PW2), "kv": 2}, T3); check("change password: wrong current key -> 401", s == 401, j)
 s, j = call(A, "/api/auth/password", "POST", {"current_key": ckey(U3, PW), "new_key": ckey(U3, PW2), "kv": 2}, T3); check("change password with keys (10.2.1)", s == 200, j)
 s, j = call(A, "/api/auth/login", "POST", {"username": U3, "key": ckey(U3, PW2), "kv": 2}); check("  new password's key signs in", s == 200, j); T3 = j.get("token")
@@ -110,7 +106,6 @@ s, j = call(A, "/api/auth/password", "POST", {"current_key": ckey(U4, PW), "new_
 s, j = call(A, "/api/auth/password", "POST", {"current_key": ckey(U4, PW), "new_key": ckey(U4, PW2), "kv": 2, "current_password": PW}, T4); check("  retry with current_password -> changed, v2", s == 200 and pwv(U4) == 2, j)
 s, j = call(A, "/api/auth/login", "POST", {"username": U4, "key": ckey(U4, PW2), "kv": 2}); check("  signs in with the new key", s == 200, j)
 
-# --- delete account ---
 s, j = call(A, "/api/auth/account", "DELETE", {"key": ckey(U4, "nope-nope"), "kv": 2}, T4); check("delete: wrong key -> 401", s == 401, j)
 s, j = call(A, "/api/auth/account", "DELETE", {"key": ckey(U4, PW2), "kv": 2}, T4); check("delete with the key (10.2.1)", s == 200 and pwv(U4) is None, j)
 U5 = "kt_ldel" + sfx; plant_legacy(U5, PW)
@@ -121,7 +116,6 @@ U6 = "kt_odel" + sfx
 s, j = call(A, "/api/auth/register", "POST", {"username": U6, "key": ckey(U6, PW), "kv": 2}); MADE.append(U6); T6 = j.get("token")
 s, j = call(A, "/api/auth/account", "DELETE", {"password": PW}, T6); check("older app deletes a v2 account (password)", s == 200 and pwv(U6) is None, j)
 
-# --- Move my account (needs the Tab server) ---
 TU = "kt_mv" + sfx
 s, j = call(TAB, "/api/auth/register", "POST", {"username": TU, "password": PW, "display_name": "Key Move"})
 if s == 200:
@@ -131,7 +125,6 @@ if s == 200:
     s, j = call(A, "/api/migrate/account", "POST", {"username": TU, "key": ckey(TU, PW2), "kv": 2, "tab_token": TK}); check("move again with another password -> 401 moved_other_password", s == 401 and j.get("code") == "moved_other_password", j)
     s, j = call(A, "/api/auth/login", "POST", {"username": TU, "key": ckey(TU, PW), "kv": 2}); check("moved account signs in with the key", s == 200, j); TN = j.get("token")
     s, j = call(A, "/api/auth/account", "DELETE", {"key": ckey(TU, PW), "kv": 2}, TN); check("  new-server copy deleted", s == 200, j)
-    # a legacy row for a moved account (moved with a 10.1/10.2 app), then the 10.2.1 app moves again from another phone
     plant_legacy(TU, PW, TUID)
     s, j = call(A, "/api/migrate/account", "POST", {"username": TU, "key": ckey(TU, PW), "kv": 2, "tab_token": TK}); check("move onto a legacy row, key only -> 409 upgrade_needed", s == 409 and j.get("code") == "upgrade_needed", j)
     s, j = call(A, "/api/migrate/account", "POST", {"username": TU, "key": ckey(TU, PW), "kv": 2, "password": PW, "tab_token": TK}); check("  retry with the password -> OK, row now v2", s == 200 and pwv(TU) == 2, j); TN = j.get("token")
@@ -143,7 +136,6 @@ if s == 200:
 else:
     check("move: could make a Tab test account", False, j)
 
-# --- limits ---
 if LIMITS:
     U7 = "kt_lim" + sfx; K7 = ckey(U7, PW)
     s, j = call(A, "/api/auth/register", "POST", {"username": U7, "key": K7, "kv": 2}); MADE.append(U7)
@@ -155,7 +147,6 @@ if LIMITS:
     check("server-side PBKDF2 (older apps) limited per address -> 429", any(s == 429 and "10 minutes" in j.get("error", "") and "sign-ins" not in j.get("error", "") for s, j in out), [s for s, _ in out])
     s, j = call(A, "/api/auth/login", "POST", {"username": KA, "key": ckey(KA, PW), "kv": 2}); check("  10.2.1 keys still sign in meanwhile", s == 200, j)
 
-# --- clean up every user this test made (never anyone else) ---
 for u in MADE:
     r = d1("SELECT id FROM users WHERE username_lower='%s'" % u.lower())
     for row in r:

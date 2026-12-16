@@ -1,9 +1,3 @@
-# Bibley 10.10.12: Bibley Cloud (the Worker) as the backup for Bibley API (the Vercel proxy) in the Study Assistant chat.
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/worker-backup-ui.py   -> prints each case, writes tests/out/worker-backup-ui.json, exit 1 on any failure.
-# Every AI host is stubbed: nothing leaves the machine. Cases: proxy down + signed in -> Bibley Cloud answers (and says why);
-# proxy down + signed out -> Bibley 3.0 on this device (no Worker call); proxy hanging -> Bibley Cloud still answers inside the 20 s
-# cap; proxy and Worker hanging -> on-device at about 20 s; proxy fine -> no Worker call; Bibley Cloud picked and down -> not asked twice.
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 
@@ -16,7 +10,6 @@ PROXY_JSON = json.dumps({"reply": "Proxy answer: God loves the world.", "scriptu
 WORKER_ANSWER = {"reply": "Worker answer: God loves the world.", "scripture": ["John 3:16"], "interpretation": "God's love comes first (John 3:16).", "life": "Thank God today."}
 
 CASES = [
-    # name, localStorage, proxy mode, worker mode, expectations
     ("api-down-signed-in", {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "api", "cloud": "groq"}, "bibley_account_v1": ACC}, "502", "ok",
      {"worker": 1, "has": ["Worker answer", "so Bibley Cloud on Bibley\u2019s server answered"], "max_ms": 12000}),
     ("api-down-signed-out", {"bibley_ai_engine_v1": {"mode": "cloud", "tier": "api", "cloud": "groq"}}, "502", "ok",

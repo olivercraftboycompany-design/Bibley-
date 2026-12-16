@@ -1,15 +1,3 @@
-/* bibley-ten.js - Bibley 10.0 (2026-12-05): shared parts for the 10.0 screens (window.BibleyTen).
-   - Full-screen screens (same look as Settings: back arrow, title, actions), one history entry each, so the phone's
-     Back button and Esc close them.
-   - A synced record store: every record keeps an `updated` time and a deleted record stays as a small tombstone
-     ({id, deleted:true, updated}). The keys start with "bibley_", so the existing account sync (bibley-sync.js) carries
-     them; its merge keeps the newest copy of each record (last write wins per entry), and the tombstone stops a deleted
-     entry coming back from another device. Works offline; nothing here talks to the network.
-   - The church year (computed for any year): Advent, Christmas, Epiphany, Lent, Holy Week, Easter, Pentecost and the
-     seasons after Epiphany and Pentecost, plus the main feasts (Orthodox Easter on request).
-   - A shared worker (bibley-ten-worker.js) for searching the big data files off the main thread.
-   - Registries for More menu items and Today cards (bibley-nav.js / bibley-features.js / bibley-settings.js ask here).
-   ASCII only in this file. */
 (() => {
   "use strict";
   if (window.BibleyTen) return;
@@ -21,7 +9,6 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Couldn't save: storage is full"); return false; } };
   const BOOKS = C.BOOKS;
 
-  /* ---------- icons (line, 24 grid) ---------- */
   const sv = (d, s) => '<svg class="ui-ic" viewBox="0 0 24 24" width="' + (s || 20) + '" height="' + (s || 20) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const IC = {
     back: sv('<path d="M14.5 6l-6 6 6 6"/>'), close: sv('<path d="M6 6l12 12M18 6L6 18"/>'), chev: sv('<path d="M9.5 6l6 6-6 6"/>', 18),
@@ -46,7 +33,6 @@
     sparkle: sv('<path d="M12 3.5l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z"/>'), info: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>')
   };
 
-  /* ---------- dates ---------- */
   const pad = n => String(n).padStart(2, "0");
   const dayStr = (d = new Date()) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   const toDate = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
@@ -58,21 +44,20 @@
   const fmtTime = ms => { const d = new Date(ms); const h = d.getHours(); return (h % 12 || 12) + ":" + pad(d.getMinutes()) + (h < 12 ? " AM" : " PM"); };
   const dur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + " h " + (m ? m + " min" : "") : m ? m + " min" : s + " s"; };
 
-  /* ---------- the church year (Western; Orthodox Easter as an extra) ---------- */
-  function easter(y) {   // Anonymous Gregorian algorithm (Meeus/Jones/Butcher)
+  function easter(y) {
     const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
       h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
       mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
     return y + "-" + pad(mo) + "-" + pad(da);
   }
-  function orthodoxEaster(y) {   // Julian computus (Meeus), shown on the Gregorian calendar (+13 days, 1900-2099)
+  function orthodoxEaster(y) {
     const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, mo = Math.floor((d + e + 114) / 31), da = ((d + e + 114) % 31) + 1;
     return addDays(y + "-" + pad(mo) + "-" + pad(da), 13);
   }
-  function adventSunday(y) { const d = toDate(y + "-11-27"); return addDays(dayStr(d), (7 - d.getDay()) % 7); }   // the Sunday on or after Nov 27
+  function adventSunday(y) { const d = toDate(y + "-11-27"); return addDays(dayStr(d), (7 - d.getDay()) % 7); }
   const SEASON_COLOR = { advent: "#7b6cc2", christmas: "#e2c46b", epiphany: "#e2c46b", ordinary: "#6fa577", lent: "#8a5fa8", holy: "#b5524a", easter: "#efd98c", pentecost: "#d0573f" };
   const yearCache = {};
-  function churchYear(y) {   // everything that touches calendar year y
+  function churchYear(y) {
     if (yearCache[y]) return yearCache[y];
     const E = easter(y), ash = addDays(E, -46), palm = addDays(E, -7), pent = addDays(E, 49), adv = adventSunday(y), advPrev = adventSunday(y - 1);
     const seasons = [
@@ -106,7 +91,7 @@
     if (o && o.orthodox && cy.orthodox === day && cy.orthodox !== cy.easter) out.push("Orthodox Easter");
     return out;
   }
-  function nextFeast(day, o) {   // the next feast or season start after `day` (looks up to 400 days ahead)
+  function nextFeast(day, o) {
     const y = +day.slice(0, 4); let best = null;
     [y, y + 1].forEach(yy => { const cy = churchYear(yy);
       cy.feasts.forEach(f => { if (f.day > day && (!best || f.day < best.day)) best = { day: f.day, name: f.name }; });
@@ -114,7 +99,6 @@
     return best;
   }
 
-  /* ---------- synced record store (last write wins per record, tombstones) ---------- */
   const uid = p => (p || "r") + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const TOMB_DAYS = 400;
   function store(key, evName) {
@@ -127,7 +111,6 @@
       get: id => { const x = raw()[id]; return x && !x.deleted ? x : null; },
       put(rec) {
         const all = raw(), now = Date.now();
-        // the stamp must move forward even when two saves land in the same millisecond, so the newest edit always wins
         const prev = rec.id && all[rec.id];
         const r = Object.assign({}, rec, { id: rec.id || uid(key.slice(7, 8)), updated: Math.max(now, prev && prev.updated ? prev.updated + 1 : 0) });
         if (!r.created) r.created = (prev && prev.created) || now;
@@ -136,7 +119,6 @@
       del(id) {
         const all = raw(); if (!all[id]) return;
         all[id] = { id, deleted: true, updated: Math.max(Date.now(), (all[id].updated || 0) + 1) };
-        // tombstones older than ~13 months are forgotten (every device has synced by then)
         const cut = Date.now() - TOMB_DAYS * 864e5; Object.keys(all).forEach(k => { const x = all[k]; if (x && x.deleted && x.updated < cut) delete all[k]; });
         if (save(key, all)) fire();
       },
@@ -144,15 +126,12 @@
     };
     return api;
   }
-  // small settings object (one key, merged by field; synced)
   function prefs(key, def) {
     return { get: () => Object.assign({}, def, load(key, {})), set: patch => { const v = Object.assign(load(key, {}), patch, { updated: Date.now() }); save(key, v); return v; } };
   }
 
-  /* ---------- verse references ---------- */
   const bookName = b => BOOKS[b] ? (BOOKS[b][1] === "Psalm" ? "Psalms" : BOOKS[b][1]) : "";
   const refOf = (b, c, v, v2) => (BOOKS[b] ? (BOOKS[b][1]) : "?") + " " + c + (v ? ":" + v + (v2 && v2 !== v ? "\u2013" + v2 : "") : "");
-  // "John 3:16", "1 Cor 13:4-7", "Ps 23" -> {b, c, v, v2} (null when it isn't a reference)
   function parseRef(t) {
     const m = String(t || "").trim().match(/^((?:[1-3]\s?)?[A-Za-z][A-Za-z .]*?)\s*(\d{1,3})(?:\s*[:.]\s*(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?)?$/);
     if (!m) return null;
@@ -161,7 +140,6 @@
     const c = +m[2]; if (c < 1 || c > BOOKS[b][2]) return null;
     return { b, c, v: m[3] ? +m[3] : 0, v2: m[4] ? +m[4] : (m[3] ? +m[3] : 0) };
   }
-  // references inside free text -> escaped HTML with tappable references
   const REF_RX = /\b((?:[1-3]\s?)?(?:Genesis|Gen|Exodus|Exod?|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut|Joshua|Josh|Judges|Judg|Ruth|Samuel|Sam|Kings|Kgs|Chronicles|Chron|Chr|Ezra|Nehemiah|Neh|Esther|Esth|Job|Psalms?|Ps|Proverbs|Prov|Ecclesiastes|Eccl|Song of Solomon|Song|Isaiah|Isa|Jeremiah|Jer|Lamentations|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Hos|Joel|Amos|Obadiah|Obad|Jonah|Micah|Mic|Nahum|Nah|Habakkuk|Hab|Zephaniah|Zeph|Haggai|Hag|Zechariah|Zech|Malachi|Mal|Matthew|Matt|Mt|Mark|Mk|Luke|Lk|John|Jn|Acts|Romans|Rom|Corinthians|Cor|Galatians|Gal|Ephesians|Eph|Philippians|Phil|Colossians|Col|Thessalonians|Thess|Timothy|Tim|Titus|Philemon|Phlm|Hebrews|Heb|James|Jas|Peter|Pet|Jude|Revelation|Rev)\.?\s\d{1,3}(?::\d{1,3}(?:[-\u2013]\d{1,3})?)?)/g;
   function linkRefs(text) {
     const s = String(text == null ? "" : text); let out = "", i = 0; REF_RX.lastIndex = 0; let m;
@@ -176,7 +154,6 @@
     closeAll(() => { try { FX.jumpToVerse(b, c, v || null, vs); } catch (e) { C.goTo(b, c); } });
   }
 
-  /* ---------- lazy JSON + the shared worker ---------- */
   const jsonCache = {};
   function getJSON(url) {
     if (!jsonCache[url]) jsonCache[url] = fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))).catch(e => { delete jsonCache[url]; throw e; });
@@ -193,10 +170,8 @@
     return new Promise((res, rej) => { wkWait[id] = { res, rej }; wk.postMessage({ id, type, args: args || {} }); });
   }
 
-  /* ---------- full-screen screens ---------- */
   const stack = [];
   function closeOverlays(then, keepSearch) {
-    // a bottom sheet or Settings may hold a history entry: let it go first
     const sh = document.querySelector(".fx-sheet.open");
     if (sh) { let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); setTimeout(then, 20); }; window.addEventListener("popstate", fin); setTimeout(fin, 420); try { ui.closeSheet(); } catch (e) { fin(); } return; }
     if (!keepSearch && document.querySelector(".bn-search.open")) { let done = false; const fin = () => { if (done) return; done = true; window.removeEventListener("popstate", fin); const x = document.querySelector(".bn-search.open"); if (x) x.classList.remove("open"); setTimeout(() => closeOverlays(then), 20); }; window.addEventListener("popstate", fin); setTimeout(fin, 420); try { history.back(); } catch (e) { fin(); } return; }
@@ -206,7 +181,6 @@
     then();
   }
   function screen(o) {
-    // o: {id, title, render(body, scr), actions:[{ic,label,act}], onClose, wide}
     const open = () => {
       const el = document.createElement("section");
       el.className = "bt-root" + (o.cls ? " " + o.cls : ""); el.dataset.screen = o.id; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", o.title);
@@ -250,18 +224,15 @@
   const isOpen = id => stack.some(s => s.id === id);
   const top = () => stack[stack.length - 1] || null;
 
-  /* ---------- small UI builders ---------- */
   const h = html => { const t = document.createElement("template"); t.innerHTML = String(html).trim(); return t.content.firstElementChild; };
   const seg = (name, val, opts) => '<div class="fx-seg bt-seg" data-seg="' + name + '">' + opts.map(([v, l]) => '<button type="button" data-v="' + esc(v) + '" class="' + (String(v) === String(val) ? "on" : "") + '">' + l + "</button>").join("") + "</div>";
   function wireSeg(el, fn) { el.querySelectorAll("[data-seg]").forEach(sg => sg.querySelectorAll("button").forEach(b => b.onclick = () => { sg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(sg.dataset.seg, b.dataset.v); })); }
   const empty = (ic, t, s) => '<div class="bt-empty">' + (ic || "") + "<b>" + esc(t) + "</b>" + (s ? "<span>" + esc(s) + "</span>" : "") + "</div>";
-  // a long task broken into slices so no main-thread task runs 100 ms or more
   function chunked(items, fn, size) {
     size = size || 400; let i = 0;
     return new Promise(res => { const step = () => { const end = Math.min(items.length, i + size); for (; i < end; i++) fn(items[i], i); if (i < items.length) setTimeout(step, 0); else res(); }; step(); });
   }
 
-  /* ---------- registries: More menu items and Today cards ---------- */
   const MENU = [], TODAY = [];
   const menu = () => MENU.filter(m => !m.show || m.show()).map(m => [m.k, m.ic, typeof m.label === "function" ? m.label() : m.label]);
   function menuGo(k) { const m = MENU.find(x => x.k === k); if (m) { m.go(); return true; } return false; }
@@ -272,7 +243,6 @@
   }
   const todayNames = () => { const o = {}; TODAY.forEach(c => o[c.key] = c.name); return o; };
 
-  /* ---------- the native app bridge (Android app), feature-detected ---------- */
   const NAT = () => { const n = window.BibleyDeviceNative; return n && typeof n.state === "function" ? n : null; };
   const nativeHas = fn => { const n = NAT(); return !!(n && typeof n[fn] === "function"); };
 

@@ -1,23 +1,10 @@
-/* bibley-dialog.js (Bibley 10.0.2): in-app dialogs instead of the browser's native confirm / alert / prompt.
-   The native ones show a gray "The page at https://appassets.androidplatform.net says:" box in the Android app,
-   which doesn't look like Bibley. These use the app's own sheet colours, fonts and .fx-btn buttons (bibley-dialog.css),
-   so they follow all four themes, accents, corner and density settings.
-
-     await bConfirm(msg, { title, okLabel, cancelLabel, danger })  -> true | false
-     await bAlert(msg, { title, okLabel })                         -> undefined
-     await bPrompt(msg, default, { title, okLabel, cancelLabel, placeholder, type }) -> string | null
-
-   Like the native ones: Cancel, Esc, the Android back button and tapping outside all count as Cancel
-   (null for bPrompt). Only one dialog shows at a time; a second call waits for the first to close.
-   Focus stays inside the dialog while it is open and goes back where it was afterwards. */
 (function () {
   "use strict";
   if (window.bConfirm) return;
   let queue = Promise.resolve();
-  let active = null;          // { cancel, popPending }
-  let swallowPop = 0;         // popstate events caused by our own history.back()
+  let active = null;
+  let swallowPop = 0;
 
-  // Capture-phase popstate so our own history entries never reach other listeners (the sheet would close).
   window.addEventListener("popstate", e => {
     if (swallowPop > 0) { swallowPop--; e.stopImmediatePropagation(); if (active && active.onPop) active.onPop(); return; }
     if (active && active.pushed) { active.pushed = false; e.stopImmediatePropagation(); active.cancel(); }
@@ -63,7 +50,6 @@
           resolve(val);
         };
         if (st.pushed && !fromPop) {
-          // drop our history entry first, then resolve, so a dialog opened right after doesn't race the back()
           st.pushed = false; swallowPop++;
           let t = setTimeout(() => { st.onPop = null; end(); }, 400);
           st.onPop = () => { clearTimeout(t); st.onPop = null; end(); };
@@ -78,7 +64,6 @@
       box.querySelector('[data-b="ok"]').onclick = ok;
       const cb = box.querySelector('[data-b="cancel"]'); if (cb) cb.onclick = cancel;
       wrap.addEventListener("click", e => { e.stopPropagation(); if (e.target === wrap) cancel(); });
-      // keep taps from reaching the page behind
       ["pointerdown", "touchstart", "mousedown"].forEach(t => wrap.addEventListener(t, e => e.stopPropagation()));
       if (input) input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); ok(); } });
 
@@ -91,12 +76,10 @@
           if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
           else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
         }
-        // keys typed in the dialog still reach it (Enter in the text field); the page behind never sees them (wrap listener below)
         if (!wrap.contains(e.target)) e.stopPropagation();
       }
       document.addEventListener("keydown", onKey, true);
       wrap.addEventListener("keydown", e => e.stopPropagation());
-      // focusin trap (screen readers / taps moving focus behind the dialog)
       wrap.addEventListener("focusout", () => setTimeout(() => { if (!done && !box.contains(document.activeElement)) (input || box.querySelector('[data-b="ok"]')).focus(); }, 0));
 
       try { history.pushState({ bibleyDlg: 1 }, ""); st.pushed = true; } catch {}

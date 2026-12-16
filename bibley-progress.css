@@ -1,18 +1,12 @@
-/* bibley-progress.css - Bibley 8.5 Reading progress (bibley-progress.js): the Reading progress sheet (overall ring,
-   Old / New Testament tiles, book list with a mark-the-book circle, chapter grid, verse grid), the card on Today and in
-   Reading plans, the row at the top of the Books drawer and read / part-read chapters in the drawer's chapter grid.
-   Uses the reader's tokens (--gold, --ink, --ui-surface ...) so dark, true black, night (brown), sepia and light all follow. */
 
 .bpg { --bpg-hair: var(--ui-hair, #c9a86726); --bpg-surface: var(--ui-surface, #ffffff08); --bpg-on: var(--gold, #c9a867); }
 .bpg .ui-ic { flex-shrink: 0; }
 
-/* rings and bars */
 .bpg-ring-bg { fill: none; stroke: var(--ui-hair, #c9a86726); }
 .bpg-ring-fg { fill: none; stroke: var(--gold, #c9a867); stroke-linecap: round; transition: stroke-dashoffset .35s ease; }
 .bpg-bar { display: block; height: 6px; border-radius: 6px; background: var(--ui-hair, #c9a86726); overflow: hidden; }
 .bpg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gold, #c9a867); }
 
-/* hero */
 .bpg-hero { display: flex; align-items: center; gap: 16px; margin: 2px 0 14px; }
 .bpg-ring-box { position: relative; width: 132px; height: 132px; flex: none; }
 .bpg-ring-box .bpg-ring { display: block; }
@@ -23,7 +17,6 @@
 .bpg-hero-t b { font: 500 18px/1.25 'Fraunces', Georgia, serif; color: var(--ink); margin-bottom: 3px; }
 .bpg-hero-t span { font-size: 13.5px; line-height: 1.35; color: var(--ink-dim); }
 
-/* OT / NT tiles */
 .bpg-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .bpg-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 11px 12px; text-align: left; border-radius: 14px;
   border: 1px solid var(--bpg-hair); background: var(--bpg-surface); color: var(--ink); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -40,7 +33,6 @@
 .bpg-tabs { margin-bottom: 6px; }
 .bpg-foot { margin: 16px 2px 4px; font-size: 12.5px; line-height: 1.45; }
 
-/* the way into Mark what I've read */
 .bpg-markbtn { width: 100%; display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 45%, transparent);
   background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bpg-markbtn-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--gold, #c9a867); color: var(--bg, #141b2e); }
@@ -56,7 +48,6 @@ html.theme-light .bpg-markbtn-ic, html.theme-sepia .bpg-markbtn-ic { color: #fff
 .bpg-sec-top { margin-top: 4px; }
 .bpg-ro .bpg-open { padding-left: 4px; }
 
-/* book list */
 .bpg-sec { margin: 14px 2px 4px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
 .bpg-book { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--bpg-hair); }
 .bpg-book:last-child { border-bottom: 0; }
@@ -72,7 +63,6 @@ html.theme-light .bpg-markbtn-ic, html.theme-sepia .bpg-markbtn-ic { color: #fff
 .bpg-book.st-full .bpg-pct { color: var(--gold-soft, #e6cf9b); }
 .bpg-open > .ui-ic { width: 16px; height: 16px; color: var(--ink-faint); }
 
-/* book / chapter header */
 .bpg-sub { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; }
 .bpg-back { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--bpg-hair); background: var(--bpg-surface); color: var(--gold-soft, #e6cf9b); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bpg-sub-t { min-width: 0; }
@@ -82,7 +72,6 @@ html.theme-light .bpg-markbtn-ic, html.theme-sepia .bpg-markbtn-ic { color: #fff
 .bpg-acts .fx-btn { flex: 1; min-width: 0; justify-content: center; }
 .bpg-mode { margin-bottom: 10px; }
 
-/* chapter and verse grids */
 .bpg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; }
 .bpg-vgrid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
 .bpg-cell { position: relative; height: 46px; border-radius: 12px; border: 1px solid var(--bpg-hair); background: var(--bpg-surface); color: var(--ink); font: 500 15px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -98,11 +87,9 @@ html.theme-light .bpg-markbtn-ic, html.theme-sepia .bpg-markbtn-ic { color: #fff
 .bpg-legend i.st-full { background: var(--gold, #c9a867); border-color: var(--gold, #c9a867); }
 .bpg-legend i.st-part { border-color: var(--gold, #c9a867); background: linear-gradient(0deg, var(--gold, #c9a867) 30%, transparent 30%); }
 
-/* light and sepia: the gold fill needs dark-on-gold text too, the accent is darker there */
 html.theme-light .bpg-cell.st-full, html.theme-sepia .bpg-cell.st-full { color: #fff; }
 html.theme-light .bpg-book.st-full .bpg-chk .ui-ic, html.theme-sepia .bpg-book.st-full .bpg-chk .ui-ic { color: #fff; }
 
-/* card on Today / Reading plans */
 .pg-slot:empty { display: none; }
 .pg-slot { margin-top: 12px; }
 .bpg-card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ui-hair, #c9a86726); background: var(--ui-surface, #ffffff08); color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -113,7 +100,6 @@ html.theme-light .bpg-book.st-full .bpg-chk .ui-ic, html.theme-sepia .bpg-book.s
 .bpg-card-t small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-dim); }
 .bpg-card > .ui-ic { width: 16px; height: 16px; color: var(--ink-faint); }
 
-/* Books drawer: row above the book list, read chapters in the chapter grid */
 .bpg-drow { width: 100%; display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ui-hair, #c9a86726); background: var(--ui-surface, #ffffff08); color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bpg-drow-ring { width: 30px; height: 30px; flex: none; }
 .bpg-drow-ring .bpg-ring { display: block; }

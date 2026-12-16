@@ -1,13 +1,8 @@
-/* Bibley 10.10.12: Worker overflow AI after Groq's free-tier cut (2026-12-14: 100 requests/day per model). Fake D1 / Workers AI /
-   fetch, no network. Run: node tests/worker-overflow.test.mjs
-   Checks: Groq 429 -> Gemini (GEMINI_API_KEY, GEMINI_MODEL default gemini-3.5-flash-lite, native API, minimal thinking), Groq rests
-   after a 429, Gemini's own daily cap (GEMINI_DAILY_MAX), Groq's default cap 80, no key -> skipped, all out -> fallback local. */
 import fs from "fs"; import path from "path"; import os from "os"; import crypto from "crypto"; import { fileURLToPath, pathToFileURL } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(os.tmpdir(), "bibley-worker-ovf-" + process.pid + ".mjs");
 fs.copyFileSync(path.join(here, "..", "cloudflare", "worker.js"), tmp);
 let W = (await import(pathToFileURL(tmp).href)).default, nW = 0;
-// a fresh copy of the Worker = a fresh instance (its in-memory 429 rest is per instance)
 async function fresh() { const f = tmp.replace(/\.mjs$/, "-" + (++nW) + ".mjs"); fs.copyFileSync(tmp, f); W = (await import(pathToFileURL(f).href)).default; }
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL " + m); } };
 const RAW_IP = "203.0.113.77";
@@ -48,7 +43,6 @@ async function chat(E, body, opt = {}) {
 const msg = (t) => [{ role: "user", content: t }];
 
 
-// Bibley 10.10.12 tests below: Worker overflow after the Groq free-tier cut (Workers AI -> LIGHT_URL -> Groq -> Gemini)
 const NEURONS = "4006: you have used up your daily free allocation of 10,000 neurons";
 function upstream(mode) {
   const calls = { groq: 0, gemini: 0, gemBody: null, gemUrl: "", gemKey: "" }; const realFetch = globalThis.fetch;
@@ -63,7 +57,6 @@ function upstream(mode) {
 }
 const ask = (E, u) => chat(E, { model: "bc4", messages: msg("What does Psalm 23 mean?") }, { user: u || 1 });
 
-// 1. Groq 429 -> Gemini answers (JSON shaped like a Workers AI reply), thought parts dropped, persona as systemInstruction
 { await fresh(); const E = makeEnv({ GROQ_API_KEY: "gq", GEMINI_API_KEY: "gm-secret" }); E.ai.fail = NEURONS; const c = upstream({ groq: 429 });
   const [st, j] = await ask(E); c.restore();
   ok(st === 200 && j.via === "gemini" && c.groq === 1 && c.gemini === 1, "Groq 429 -> Gemini overflow answers: " + st + " " + j.via);
@@ -73,31 +66,24 @@ const ask = (E, u) => chat(E, { model: "bc4", messages: msg("What does Psalm 23 
   ok(c.gemBody.systemInstruction && /^You are Bibley/.test(c.gemBody.systemInstruction.parts[0].text) && c.gemBody.contents[0].role === "user", "persona sent as systemInstruction, user turn first");
   ok(c.gemBody.generationConfig.thinkingConfig.thinkingLevel === "minimal", "minimal thinking");
   ok(c.gemBody.generationConfig.responseMimeType === "application/json" && c.gemBody.generationConfig.responseSchema.properties.life.type === "STRING", "JSON persona -> Gemini held to the answer schema (life is a string)");
-  // the 429 rests Groq in this instance: the next question goes straight to Gemini
   const c2 = upstream({ groq: 429 }); const [st2, j2] = await ask(E, 2); c2.restore();
   ok(st2 === 200 && j2.via === "gemini" && c2.groq === 0, "Groq resting after its 429 (no call): groq=" + c2.groq); }
-// 2. Groq ok -> Gemini never called
 { await fresh(); const E = makeEnv({ GROQ_API_KEY: "gq", GEMINI_API_KEY: "gm" }); E.ai.fail = NEURONS; const c = upstream({});
   const [st, j] = await ask(E); c.restore(); ok(st === 200 && j.via === "groq" && c.gemini === 0, "Groq still first when it answers"); }
-// 3. Gemini has its own daily cap
 { await fresh(); const E = makeEnv({ GEMINI_API_KEY: "gm", GEMINI_DAILY_MAX: "2" }); E.ai.fail = NEURONS; const c = upstream({});
   const sts = []; for (let u = 1; u <= 4; u++) { const [st, j] = await ask(E, u); sts.push(st + ":" + (j.via || j.code)); } c.restore();
   ok(c.gemini === 2 && sts[0] === "200:gemini" && sts[1] === "200:gemini" && sts[2] === "429:budget", "Gemini overflow stops at GEMINI_DAILY_MAX: " + sts.join(",")); }
-// 4. Groq's default daily cap is 80 now (fits the 100/day free tier)
 { await fresh(); const E = makeEnv({ GROQ_API_KEY: "gq" }); E.ai.fail = NEURONS; const c = upstream({});
   E.rl.set("ovf:groq:" + new Date().toISOString().slice(0, 10), { count: 80, window_start: Date.now() });
   const [st, j] = await ask(E); c.restore(); ok(st === 429 && j.code === "budget" && c.groq === 0, "GROQ_DAILY_MAX default 80: 81st overflow not sent to Groq");
   const E2 = makeEnv({ GROQ_API_KEY: "gq" }); E2.ai.fail = NEURONS; const c2 = upstream({});
   E2.rl.set("ovf:groq:" + new Date().toISOString().slice(0, 10), { count: 79, window_start: Date.now() });
   const [st2] = await ask(E2); c2.restore(); ok(st2 === 200 && c2.groq === 1, "80th still goes to Groq"); }
-// 5. no GEMINI_API_KEY -> skipped (same as before 10.10.12); both 429 -> budget, app answers on the device
 { await fresh(); const E = makeEnv({ GROQ_API_KEY: "gq" }); E.ai.fail = NEURONS; const c = upstream({ groq: 429 });
   const [st, j] = await ask(E); c.restore(); ok(st === 429 && j.code === "budget" && j.fallback === "local" && c.gemini === 0, "no Gemini key: skipped, budget -> local"); }
 { await fresh(); const E = makeEnv({ GROQ_API_KEY: "gq2", GEMINI_API_KEY: "gm" }); E.ai.fail = NEURONS; const c = upstream({ groq: 429, gemini: 429 });
   const [st, j] = await ask(E, 3); c.restore(); ok(st === 429 && j.fallback === "local", "Groq and Gemini both out -> 429 fallback local"); }
-// 6. a Workers AI error that isn't the budget also overflows to Gemini; GEMINI_MODEL is honoured
 { await fresh(); const E = makeEnv({ GEMINI_API_KEY: "gm", GEMINI_MODEL: "gemini-3-flash-preview" }); E.ai.fail = "5028: model unavailable"; const c = upstream({});
   const [st, j] = await ask(E); c.restore(); ok(st === 200 && j.via === "gemini" && /gemini-3-flash-preview:generateContent/.test(c.gemUrl), "Workers AI error -> Gemini (GEMINI_MODEL honoured)"); }
-// 7. health version
 { const r = await W.fetch(new Request("https://x/api/health"), makeEnv().env, ctx); const j = await r.json(); ok(j.version === "10.10.10" && j.auth === 2, "health: version 10.10.10, auth 2"); }
 console.log(pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);

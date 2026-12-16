@@ -1,10 +1,4 @@
-/* bibley-timepicker.css - 10.10.12 Bibley's own time picker (bibley-timepicker.js).
-   Same sheet as the translation picker (bibley-vpicker.css): --bg-panel -> --bg-header surface, --panel-border edge,
-   20px top corners, a grab handle; Fraunces numbers, the app's .fx-seg for AM / PM and .fx-btn buttons.
-   Colours only from the theme variables, so dark, true black, sepia, light, Night mode and every accent apply.
-   No blur / glass anywhere. */
 
-/* the time fields themselves: Bibley text with a clock mark instead of the system arrow */
 input[type="time"].btp-field { cursor: pointer; -webkit-appearance: none; appearance: none; text-align: left; caret-color: transparent;
   padding-right: 40px; background-repeat: no-repeat; background-position: right 12px center; background-size: 18px 18px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a867' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
@@ -17,7 +11,6 @@ input[type="time"].btp-field::-webkit-datetime-edit-ampm-field:focus { backgroun
 input[type="time"].btp-field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 input[type="time"].btp-field:disabled { cursor: default; }
 
-/* sheet */
 .btp-wrap { position: fixed; inset: 0; z-index: 2147483600; }
 .btp-scrim { position: absolute; inset: 0; background: rgba(4, 7, 15, .5); opacity: 0; transition: opacity .2s; }
 .btp-wrap.open .btp-scrim { opacity: 1; }
@@ -46,14 +39,12 @@ html.theme-sepia .btp-title, html.theme-light .btp-title { color: var(--gold); }
 .btp-mode[aria-pressed="true"] { background: var(--ui-press, #c9a8671a); }
 .btp-mode:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-/* big readout */
 .btp-read { display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 4px 0 10px; font-family: 'Fraunces', Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
 .btp-read button { border: 0; background: none; padding: 0 2px; font: inherit; font-size: 54px; font-weight: 400; line-height: 1.1; color: var(--ink); cursor: pointer; letter-spacing: -.01em; }
 .btp-colon { font-size: 50px; line-height: 1.1; color: var(--gold); padding: 0 1px; }
 .btp-rap { margin-left: 10px; font-size: 20px; letter-spacing: .08em; color: var(--gold-soft); cursor: pointer; }
 html.theme-sepia .btp-rap, html.theme-light .btp-rap { color: var(--gold); }
 
-/* wheels + AM / PM */
 .btp-body { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .btp-wheels { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; flex: 0 1 230px; min-width: 0; }
 .btp-wheels[hidden], .btp-type[hidden] { display: none; }
@@ -76,7 +67,6 @@ html.theme-sepia .btp-wheel li.on, html.theme-light .btp-wheel li.on { color: va
 .btp-ampm button { min-height: 48px; font-size: 15px; letter-spacing: .06em; }
 .btp-ampm button:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 1px; }
 
-/* typed entry */
 .btp-type { display: flex; align-items: flex-end; justify-content: center; gap: 6px; flex: 0 1 230px; min-width: 0; padding: 18px 0; }
 .btp-type label { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-dim); text-align: center; }
 .btp-type .fx-input { text-align: center; font-family: 'Fraunces', Georgia, serif; font-size: 30px; padding: 10px 6px; min-height: 64px; font-variant-numeric: lining-nums tabular-nums; }
@@ -85,7 +75,6 @@ html.theme-sepia .btp-wheel li.on, html.theme-light .btp-wheel li.on { color: va
 html.theme-sepia .btp-type .fx-input.bad, html.theme-light .btp-type .fx-input.bad { border-color: #a63d3d; }
 .btp-tcolon { font-family: 'Fraunces', Georgia, serif; font-size: 30px; color: var(--gold); padding-bottom: 14px; }
 
-/* buttons */
 .btp-actions { display: flex; align-items: center; gap: 10px; padding-top: 16px; }
 .btp-sp { flex: 1; }
 .btp-actions .fx-btn { min-height: 46px; min-width: 92px; text-align: center; }
@@ -93,6 +82,5 @@ html.theme-sepia .btp-type .fx-input.bad, html.theme-light .btp-type .fx-input.b
 .btp-actions .btp-clear { min-width: 0; background: none; color: var(--ink-dim); border-color: transparent; padding-left: 8px; padding-right: 8px; }
 @media (max-width: 360px) { .btp-actions .fx-btn { min-width: 0; flex: 1; } .btp-sp { display: none; } .btp-read button { font-size: 46px; } }
 
-/* reduced motion: Bibley's own switch (Accessibility / Low data mode) and the system setting */
 html.bs-motion-off .btp-sheet, html.bs-motion-off .btp-scrim, html.bs-motion-off .btp-wheel li { transition: none; }
 @media (prefers-reduced-motion: reduce) { .btp-sheet, .btp-scrim, .btp-wheel li { transition: none; } .btp-wheel { scroll-behavior: auto; } }

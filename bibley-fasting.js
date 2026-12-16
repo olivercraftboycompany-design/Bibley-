@@ -1,10 +1,3 @@
-/* bibley-fasting.js - Bibley 10.0 (2026-12-05): fasting tracker (window.BibleyFasting).
-   More > Fasting. Start a fast (a kind, a goal and what you're praying about), watch the timer, end it with a note,
-   and look back at your history (how many, the longest, total hours). While a fast is running a card on Today shows it.
-   When the goal is reached Bibley says so (a notification if you allowed them, otherwise a message in the app).
-   Synced with your Bibley account like the Journal (newest copy wins per fast; deletes kept as tombstones).
-   Stored: "bibley_fasts_v1" {<id>: {id, start, end, goal (hours), kind, focus, notes, verse, told, updated} | tombstone}.
-   ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -74,7 +67,6 @@
       body.querySelector('[data-a="del"]').onclick = async () => { if (!(await bConfirm("Delete this fast from your history?", { title: "Delete fast?", okLabel: "Delete", danger: true }))) return; S.del(f.id); FX.ui.closeSheet(); setTimeout(() => scr.rerender(), 300); };
     });
   }
-  // goal reached: tell once (a notification when allowed)
   async function check() {
     const a = active(); if (!a || !a.goal || a.told) return;
     if (Date.now() - a.start < a.goal * 3600e3) return;

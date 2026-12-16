@@ -1,20 +1,8 @@
-/* bibley-timepicker.js (Bibley 10.10.12): Bibley's own time picker for every <input type="time">.
-   In the Android app a time field opened the phone's grey clock dialog (navy CLEAR / CANCEL / SET), which didn't look
-   like Bibley. Every time field (in the page now or added later) is made read-only, so the system picker never opens,
-   and a tap / Enter / Space opens this sheet instead: the sheet surface and Fraunces type of the translation picker
-   (bibley-vpicker.css), two scroll wheels for hours and minutes, AM / PM as the app's .fx-seg, the real .fx-btn buttons.
-   The input keeps its "HH:MM" (24-hour) value, so existing code works unchanged: Set writes the value and fires
-   `input` + `change` (bubbling), Cancel / Esc / Back / tap outside leave it as it was.
-   Clear shows only on fields that may be empty: data-tp-clear on the input, or "optional" in its label.
-   12 / 24 hour follows the device locale (override: BibleyTimePicker.use24 = true | false).
-   Keyboard: wheels are spinbuttons (arrows +-1, Page Up / Down +-5 minutes or +-3 hours, wrapping), A / P switch AM / PM,
-   Enter sets, Esc cancels; the keyboard button swaps the wheels for typed hour / minute fields.
-   API: BibleyTimePicker.open(input) -> Promise<boolean>, .pick(value, {title, clear}) -> Promise<"HH:MM" | "" | null>. */
 (function () {
   "use strict";
   if (window.BibleyTimePicker) return;
   const SEL = 'input[type="time"]';
-  const ITEM = 44;              // wheel row height (px); keep in step with .btp-wheel li in the CSS
+  const ITEM = 44;
   const pad = n => String(n).padStart(2, "0");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const reduced = () => document.documentElement.classList.contains("bs-motion-off") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -24,11 +12,10 @@
   const KB = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg>';
   const CLOCK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 
-  /* ---------------- enhancing the time fields ---------------- */
   function enhance(inp) {
     if (!inp || inp.dataset.btp) return;
     inp.dataset.btp = "1";
-    inp.readOnly = true;                       // no system picker, no on-screen keyboard
+    inp.readOnly = true;
     inp.classList.add("btp-field");
     inp.setAttribute("aria-haspopup", "dialog");
   }
@@ -45,7 +32,6 @@
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 
   const timeTarget = e => { const t = e.target; return t && t.matches && t.matches(SEL) ? t : null; };
-  // a field that slipped past the observer is still caught before the browser acts on it
   ["pointerdown", "mousedown", "touchstart", "focusin"].forEach(t => document.addEventListener(t, e => { const i = timeTarget(e); if (i) enhance(i); }, true));
   document.addEventListener("click", e => {
     const i = timeTarget(e); if (!i) return;
@@ -78,14 +64,12 @@
     return true;
   }
 
-  /* ---------------- history: Back closes the picker only (same idea as bibley-dialog.js) ---------------- */
   let swallowPop = 0;
   window.addEventListener("popstate", e => {
     if (swallowPop > 0) { swallowPop--; e.stopImmediatePropagation(); if (active && active.onPop) active.onPop(); return; }
     if (active && active.pushed) { active.pushed = false; e.stopImmediatePropagation(); active.cancel(true); }
   }, true);
 
-  /* ---------------- the picker ---------------- */
   function pick(value, o) {
     o = o || {};
     if (active) return Promise.resolve(null);
@@ -136,7 +120,7 @@
       let typing = false;
       document.body.appendChild(wrap);
 
-      const hIndex = () => use24 ? h : (h % 12);              // index into hours[] (12 is index 0)
+      const hIndex = () => use24 ? h : (h % 12);
       const isPM = () => h >= 12;
       function paint(skipWheels) {
         const hh = use24 ? pad(h) : String(h % 12 || 12);
@@ -161,7 +145,6 @@
         else m = Math.max(0, Math.min(59, i));
         paint(true);
       }
-      // wheels: live highlight while scrolling, value settles when the scroll stops
       [wh, wm].forEach(w => {
         let raf = 0;
         const settle = () => { if (w._prog) return; setFromWheel(w, Math.round(w.scrollTop / ITEM)); };
@@ -187,7 +170,6 @@
       wrap.querySelector(".btp-rm").onclick = () => (typing ? tM : wm).focus();
       const rap = wrap.querySelector(".btp-rap"); if (rap) rap.onclick = () => setPM(!isPM());
 
-      // typed entry
       function readTyped() {
         const a = tH.value.replace(/\D/g, ""), b = tM.value.replace(/\D/g, "");
         let ok = true;
@@ -214,7 +196,6 @@
       }
       modeBtn.onclick = () => setTyping(!typing);
 
-      // closing
       let done = false;
       const st = { pushed: false, onPop: null };
       function finish(val, fromPop) {
@@ -266,7 +247,7 @@
       try { history.pushState(Object.assign({}, history.state || {}, { bibleyTime: 1 }), ""); st.pushed = true; } catch {}
       paint();
       requestAnimationFrame(() => {
-        paint();                                   // layout is ready: put both wheels on the value
+        paint();
         wrap.classList.add("open");
         wh.focus({ preventScroll: true });
       });

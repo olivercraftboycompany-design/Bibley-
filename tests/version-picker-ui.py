@@ -1,12 +1,3 @@
-# Bibley 10.10.11: the in-app translation picker (bibley-vpicker.js) through the real app (Playwright, Chromium, service workers
-# blocked, every outside host stubbed or blocked; bolls.life answers with a stub chapter).
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)   (BIBLEY_URL= to point elsewhere)
-# Run: python3 tests/version-picker-ui.py   -> prints a summary, writes tests/out/version-picker-ui.json, exit 1 on any failure.
-# At 360x740 and 1920x1080, in the dark, Night and light themes: the version button opens a dialog (bottom sheet on the phone,
-# centred panel on the wide screen) with the current translation checked; search filters by code or name; Esc, the backdrop
-# and Back close it; picking a row sets the hidden <select> (change event) and the choice survives a reload; arrow keys + Enter
-# pick on the wide screen; the compare pane's picker sets the second translation; text contrast is readable in each theme.
-# Screenshots of the open picker: shots/picker-<theme>-<w>.png (SHOTS= to change the folder).
 import asyncio, json, os, re, sys
 from playwright.async_api import async_playwright
 
@@ -66,7 +57,6 @@ async def main():
                 base = await pg.evaluate("""() => { const s = document.getElementById('versionSelect'), b = document.getElementById('versionBtn');
                   return { selHidden: getComputedStyle(s).display === 'none', btn: b.textContent.trim(), btnVisible: b.getBoundingClientRect().width > 0, popup: b.getAttribute('aria-haspopup') }; }""")
                 check(tag + ": native select hidden, version button shows KJV", base["selHidden"] and base["btnVisible"] and base["btn"] == "KJV" and base["popup"] == "dialog", base)
-                # open
                 await pg.click("#versionBtn")
                 await pg.wait_for_selector(".vp-wrap.open .vp-sheet", timeout=5000); await pg.wait_for_timeout(350)
                 o = await pg.evaluate("""() => { const d = document.querySelector('.vp-sheet'), r = d.getBoundingClientRect(), cur = document.querySelector('.vp-row.cur');
@@ -87,7 +77,6 @@ async def main():
                 check(tag + ": readable contrast (code, name, header)", ct["code"] >= 4.5 and ct["name"] >= 3.0 and ct["head"] >= 3.0, ct)
                 if w == 360 or theme == "dark":
                     await pg.screenshot(path=os.path.join(SHOTS, "picker-%s-%d.png" % (theme, w)))
-                # search: by code and by name
                 await pg.fill(".vp-in", "esv")
                 vis = await pg.evaluate("[...document.querySelectorAll('.vp-row')].filter(r => !r.hidden && !r.closest('.vp-group').hidden).map(r => r.dataset.id)")
                 check(tag + ": search by code", vis == ["esv"], vis)
@@ -98,21 +87,17 @@ async def main():
                 none = await pg.evaluate("!document.querySelector('.vp-none').hidden")
                 check(tag + ": no-match message", none, "")
                 if w == 360 and theme == "dark": await pg.fill(".vp-in", "good news"); await pg.screenshot(path=os.path.join(SHOTS, "picker-search-dark-360.png"))
-                # Esc closes
                 await pg.keyboard.press("Escape"); await pg.wait_for_timeout(350)
                 closed = await pg.evaluate("!document.querySelector('.vp-wrap') && document.getElementById('versionBtn').getAttribute('aria-expanded') === 'false'")
                 check(tag + ": Esc closes", closed, "")
-                # backdrop closes
                 await pg.click("#versionBtn"); await pg.wait_for_selector(".vp-wrap.open", timeout=5000); await pg.wait_for_timeout(300)
                 await pg.mouse.click(w // 2, 8) if w < 960 else await pg.mouse.click(30, h // 2)
                 await pg.wait_for_timeout(350)
                 check(tag + ": backdrop closes", await pg.evaluate("!document.querySelector('.vp-wrap')"), "")
-                # Back closes (and the page stays)
                 url0 = pg.url
                 await pg.click("#versionBtn"); await pg.wait_for_selector(".vp-wrap.open", timeout=5000); await pg.wait_for_timeout(300)
                 await pg.go_back(); await pg.wait_for_timeout(500)
                 check(tag + ": Back closes, page kept", await pg.evaluate("!document.querySelector('.vp-wrap') && !!document.getElementById('versionBtn')") and pg.url == url0, pg.url)
-                # pick: by tap (phone) or keyboard (wide)
                 await pg.click("#versionBtn"); await pg.wait_for_selector(".vp-wrap.open", timeout=5000); await pg.wait_for_timeout(300)
                 await pg.evaluate("window.__chg = 0; document.getElementById('versionSelect').addEventListener('change', () => window.__chg++)")
                 if w < 960:
@@ -133,7 +118,6 @@ async def main():
                 await pg.evaluate("(() => { try { if (window.BibleyFX && BibleyFX.ui && BibleyFX.ui.closeSheet) BibleyFX.ui.closeSheet(); } catch (e) {} document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap,.bdlg-wrap,.bdlg-scrim,.bd-wrap,.btour-wrap').forEach(e=>e.remove()); })()"); await pg.wait_for_timeout(400)
                 after = await pg.evaluate("({ v: document.getElementById('versionSelect').value, btn: document.getElementById('versionBtn').textContent.trim() })")
                 check(tag + ": choice persists after reload", after["v"] == want and after["btn"].lower() == want, after)
-                # the compare pane's picker
                 await pg.evaluate("(() => { try { if (window.BibleyFX && BibleyFX.ui && BibleyFX.ui.closeSheet) BibleyFX.ui.closeSheet(); } catch (e) {} document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap,.bdlg-wrap,.bdlg-scrim,.bd-wrap,.btour-wrap').forEach(e=>e.remove()); })()"); await pg.wait_for_timeout(400); await pg.evaluate("document.getElementById('compareBtn').click()")
                 await pg.wait_for_timeout(800)
                 bb = await pg.evaluate("(() => { const b = document.getElementById('versionBtnB'); return b ? { t: b.textContent.trim(), v: b.getBoundingClientRect().width > 0 } : null; })()")

@@ -1,6 +1,3 @@
-// tests/words-accuracy.test.js - Bibley 10.10.7 (Phase 3, Hebrew and Greek accuracy) "In this verse" card.
-// No network: data/words/*.json, versemap.json, morph.json and bibles/*.json.gz are read from disk, bibley-words.js runs in a
-// vm with a fake fetch and a tiny fake element. Run: node tests/words-accuracy.test.js
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), zlib = require("zlib");
 const ROOT = path.join(__dirname, "..");
@@ -12,7 +9,6 @@ const book = code => W[code] || (W[code] = readJSON("data/words/" + code + ".jso
 const vwords = (code, c, v) => { const d = book(code); return String(v === 0 ? d.t[String(c)] : d.c[c - 1][v - 1]).split(" ").filter(Boolean).map(k => d.f[parseInt(k, 36)]); };
 const strip = w => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-// ---------- load bibley-words.js ----------
 const fetched = [];
 const ctx = {
   console, Promise, JSON, Math, String, Number, Array, Object, Error, parseInt, setTimeout,
@@ -40,11 +36,9 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
 (async () => {
   const B = { GEN: 0, DEU: 4, EST: 16, PSA: 18, PRO: 19, DAN: 26, JOL: 28, MAL: 38, MAT: 39, ACT: 43, ROM: 44, PHP: 49, "1JN": 61, "3JN": 63, REV: 65 };
 
-  // ===== 1. word lookup follows the translation's verse numbering =====
   const map = readJSON("data/words/versemap.json");
   ok(!map.m.kjv, "KJV has no remapped verses");
   const cases = [
-    // [version, book, c, v, expected KJV parts]
     ["dra", "PSA", 50, 3, [[51, 1]]], ["dra", "PSA", 50, 1, [[51, 0]]], ["dra", "PSA", 50, 2, [[51, 0]]], ["dra", "PSA", 50, 21, [[51, 19]]],
     ["dra", "PSA", 9, 22, [[10, 1]]], ["dra", "PSA", 9, 39, [[10, 18]]], ["dra", "PSA", 3, 1, [[3, 0]]], ["dra", "PSA", 3, 2, [[3, 1]]],
     ["dra", "PSA", 22, 2, [[23, 2]]], ["dra", "PSA", 22, 1, [[23, 0], [23, 1]]], ["dra", "PSA", 113, 9, [[115, 1]]], ["dra", "PSA", 146, 1, [[147, 1]]], ["dra", "PSA", 147, 1, [[147, 12]]],
@@ -71,10 +65,8 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
     const r = await BW.verse(B[bk], c, v, ver);
     ok(r.none && !r.words.length, `${ver} ${bk} ${c}:${v} (Vulgate-only text) has no Hebrew words`, r.parts);
   }
-  // without a version (old callers): KJV numbering exactly as before
   { const r = await BW.verse(B.PSA, 51, 1); ok(r.title.length > 0 && sameWords(r.words, vwords("psa", 51, 1)), "verse(b,c,v) with no version keeps KJV numbering + title with verse 1"); }
 
-  // the DRA Psalm map is right on the text itself: DRA verses read like the KJV verse they map to
   {
     const gz = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "bibles", f + ".json.gz"))).toString("utf8")).b;
     const dra = gz("dra"), kjv = gz("kjv");
@@ -93,7 +85,6 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
     ok(better > 2000 && worse < better / 50, "DRA Psalms: mapped KJV verses match the DRA text far better than same-numbered ones", { better, worse });
   }
 
-  // ===== 2. Malachi 4 and Joel 3: Hebrew numbering =====
   const mal = book("mal"), jol = book("jol");
   ok(mal.c.length === 4 && mal.c[3].length === 6, "Malachi data is in KJV numbering (4 chapters, 6 verses in chapter 4)");
   ok(mal.h["4.1"] === "3.19" && mal.h["4.6"] === "3.24", "Malachi 4:1-6 = Hebrew 3:19-24", mal.h);
@@ -105,7 +96,6 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
   { const h = await card({ bookIdx: B.PSA, chapter: 50, verseNum: 3, bookName: "Psalms", version: "dra" }); ok(/Psalms 50:3 = Psalms 51:1 in the KJV numbering/.test(h) && /Hebrew Bible 51:3/.test(h), "DRA Psalm 50:3 card: KJV 51:1, Hebrew 51:3"); ok(/Latin Vulgate/.test(h), "DRA card says it is translated from the Vulgate"); }
   { const h = await card({ bookIdx: B.DAN, chapter: 13, verseNum: 1, bookName: "Daniel", version: "dra" }); ok(/no matching verse in the Hebrew text/.test(h), "DRA Daniel 13 explains there are no Hebrew words"); }
 
-  // ===== 3. Greek is labelled as the Scrivener 1894 Textus Receptus =====
   for (let b = 39; b < 66; b++) { const d = book(BW.fileOf(b).split("/").pop().replace(".json", "")); ok(d.ed === "TR1894" && d.lang === "grc", "Greek book " + b + " is marked TR1894"); }
   for (let b = 0; b < 39; b++) { const d = book(BW.fileOf(b).split("/").pop().replace(".json", "")); ok(d.ed === "WLC" && d.lang === "he", "Hebrew book " + b + " is marked WLC"); }
   { const h = await card({ bookIdx: B.MAT, chapter: 1, verseNum: 1, bookName: "Matthew", version: "kjv" }); ok(/Greek text: Textus Receptus \(Scrivener 1894\)/.test(h), "Greek card is labelled Textus Receptus (Scrivener 1894)"); }
@@ -113,7 +103,6 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
   ok(vwords("mat", 1, 1).some(f => f[0] === "\u0394\u03b1\u03b2\u1f76\u03b4") && !vwords("mat", 1, 1).some(f => f[0] === "\u0394\u03b1\u03c5\u1f76\u03b4"), "Matthew 1:1 uses the TR spelling \u0394\u03b1\u03b2\u1f76\u03b4, not NA28's \u0394\u03b1\u03c5\u1f76\u03b4");
   ok(vwords("act", 1, 8).some(f => f[0] === "\u03bb\u03ae\u03c8\u03b5\u03c3\u03b8\u03b5" && f[1] === "l\u0113psesthe"), "Acts 1:8 uses the TR spelling \u03bb\u03ae\u03c8\u03b5\u03c3\u03b8\u03b5 with its transliteration");
 
-  // ===== 4. translations that follow another Greek text =====
   {
     const kj = await card({ bookIdx: B["1JN"], chapter: 5, verseNum: 7, bookName: "1 John", version: "kjv" });
     ok(!/follows the Nestle|Majority Text/.test(kj), "KJV 1 John 5:7: no edition note (the KJV follows the TR)");
@@ -132,7 +121,6 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
     ok(/1 of the words here is not in it/.test(j316), "BSB John 3:16: the TR's \u03b1\u1f50\u03c4\u03bf\u1fe6 (his) is named as not in Nestle-Aland");
   }
 
-  // ===== 5. Deuteronomy 6:5 gloss =====
   {
     const f = vwords("deu", 6, 5)[0];
     ok(f[0] === "\u05d5\u05b0\u05d0\u05b8\u05d4\u05b7\u05d1\u05b0\u05ea\u05bc\u05b8".normalize("NFC") && f[2] === "and you will love", "Deut 6:5 first word is \u05d5\u05b0\u05d0\u05b8\u05d4\u05b7\u05d1\u05b0\u05ea\u05bc\u05b8 'and you will love'", f);
@@ -142,13 +130,11 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
     ok(/Consecutive Perfect/.test(h) && /Second Singular Masculine/.test(h), "Deut 6:5 card shows the grammar (consecutive perfect, 2nd masc. sing.)");
     const p = vwords("pro", 8, 17).find(x => x[5] && /Vqr/.test(x[5]) && book("pro").x[x[3]][0] === "H0157G");
     ok(p && p[4] === "lover", "Prov 8:17 participle 'those who love me' keeps STEP's sense (lover)", p);
-    // no finite verb anywhere keeps a participle-noun sense
     let bad = 0;
     for (let b = 0; b < 39; b++) { const d = book(BW.fileOf(b).split("/").pop().replace(".json", "")); d.f.forEach(x => { const seg = String(x[5] || "").split("/").find(sg => /^[HA]?V/.test(sg)); if (seg && !/^[HA]?V.[rs]/.test(seg) && /^to [^:]+: (lover|friend|potter|seer|overseer|cupbearer|relative)$/.test(d.x[x[3]][3]) && (!x[4] || /\b(lover|friend|potter|seer|overseer|cupbearer|relative)\b/i.test(x[4]))) bad++; }); }
     ok(bad === 0, "no finite Hebrew verb is glossed with a participle noun (lover, friend, potter, seer ...)", bad);
   }
 
-  // ===== 6. G1722 surface forms =====
   {
     const forms = {}, badAcute = [];
     for (let b = 39; b < 66; b++) {
@@ -172,7 +158,6 @@ const sameWords = (a, b) => a.length === b.length && a.every((w, i) => w.w === b
     ok(vwords("act", 1, 8).some(f => f[0] === "\u1f14\u03bd") , "Acts 1:8 \u1f14\u03bd \u03c4\u03b5 keeps its acute before the enclitic");
   }
 
-  // ===== 7. morphology everywhere the data has it =====
   {
     const morph = readJSON("data/words/morph.json");
     ok(/Consecutive Perfect/.test(BW.grammar("Hc/Vqq2ms", true, morph)) && /^Consecutive Conjunction \+ Verb/.test(BW.grammar("Hc/Vqq2ms", true, morph)), "grammar(Hc/Vqq2ms)", BW.grammar("Hc/Vqq2ms", true, morph));

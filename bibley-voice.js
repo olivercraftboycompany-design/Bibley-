@@ -1,12 +1,3 @@
-/* bibley-voice.js - Bibley 9.9.1 (2026-12-05): Bibley Voice. 10.7: prewarm() - when a chapter opens (and the voice is already
-   downloaded) the model is loaded and the first short phrase is made ahead, kept in memory for that chapter + voice + speed, so
-   read() starts playing it at once. 10.6: starts within about a second (warm-up while idle,
-   a short first phrase). 10.4: per-line voices / makers for the Dramatized Audio Bible (bibley-drama.js).
-   A natural, human-sounding voice for "Read this chapter aloud", made on the phone (no account, no server):
-   Kokoro-82M in bibley-voice-worker.js. The next verse is made while the current one plays, so reading flows.
-   Settings > Audio > Voice: "Bibley Voice" (natural, ~92 MB one-time download) or "Device voice" (the phone's own
-   text-to-speech, now picking the most natural voice it has). Key "bibley_voice_v1" {mode, voice, asked}.
-   If Bibley Voice can't run (old browser, download fails), reading carries on with the device voice. */
 (function () {
   "use strict";
   var K = "bibley_voice_v1";
@@ -15,7 +6,6 @@
     ["af_heart", "Grace", "Warm · American"], ["am_michael", "Michael", "Calm · American"], ["bf_emma", "Emma", "Gentle · British"],
     ["bm_george", "George", "Deep · British"], ["af_bella", "Bella", "Bright · American"], ["am_fenrir", "Caleb", "Strong · American"]
   ];
-  // 10.4: every Kokoro v1.0 English voice (kokoro-js 1.2.1), for the Dramatized Audio Bible cast: [id, gender, accent, quality grade from the model card]
   var KOKORO = [["af_heart","f","US","A"],["af_bella","f","US","A-"],["af_nicole","f","US","B-"],["af_aoede","f","US","C+"],["af_kore","f","US","C+"],["af_sarah","f","US","C+"],
     ["af_alloy","f","US","C"],["af_nova","f","US","C"],["af_sky","f","US","C-"],["af_jessica","f","US","D"],["af_river","f","US","D"],
     ["am_fenrir","m","US","C+"],["am_michael","m","US","C+"],["am_puck","m","US","C+"],["am_echo","m","US","D"],["am_eric","m","US","D"],["am_liam","m","US","D"],["am_onyx","m","US","D"],["am_santa","m","US","D-"],["am_adam","m","US","F+"],
@@ -26,7 +16,6 @@
   function setPrefs(patch) { var p = Object.assign(load(), patch); try { localStorage.setItem(K, JSON.stringify(p)); } catch (e) {} emit(); }
   var supported = typeof Worker !== "undefined" && typeof WebAssembly !== "undefined" && !!(window.AudioContext || window.webkitAudioContext);
 
-  /* ---------- state ---------- */
   var st = { state: "idle", pct: 0, error: "" }, subs = [];
   function emit() { subs.slice().forEach(function (f) { try { f(st); } catch (e) {} }); }
   function setSt(patch) { Object.assign(st, patch); emit(); }
@@ -39,7 +28,6 @@
     return caches.open("transformers-cache").then(function (c) { return c.match(MODEL_URL); }).then(function (r) { cached = !!r; return cached; }, function () { return false; });
   }
 
-  /* ---------- worker ---------- */
   var worker = null, jobs = {}, nextId = 1, gen = 1, readyWaiters = [];
   function getWorker() {
     if (worker) return worker;
@@ -70,20 +58,18 @@
     });
   }
   function speed() { var r = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95; return Math.max(0.7, Math.min(1.5, r / 0.95)); }
-  function make(text, voice, keep) {   // keep: a prewarm job that stop() must not cancel (10.7)
+  function make(text, voice, keep) {
     var id = nextId++, j;
     return new Promise(function (res, rej) { j = jobs[id] = [res, rej]; if (keep) j.keep = true; getWorker().postMessage({ type: "speak", id: id, gen: keep ? Number.MAX_SAFE_INTEGER : gen, text: text, voice: voice || prefs().voice, speed: speed() }); });
   }
-  // 10.4 Dramatized Audio Bible: make one line in a given Kokoro voice once the model is ready (bibley-drama.js)
   function makeReady(text, voice) { return ensure().then(function () { return make(clean(text), voice); }); }
 
-  /* ---------- text ---------- */
   function clean(t) {
     return String(t || "").replace(/<[^>]+>/g, " ").replace(/[\u00b6\u2020\u2021*#_\[\]{}|<>]/g, " ").replace(/\u2014|\u2013/g, ", ")
       .replace(/\b(\d?\s?[A-Z][a-z]+)\s(\d+):(\d+)(?:[-\u2013](\d+))?/g, function (m, b, c, v, v2) { return b + " chapter " + c + " verse " + v + (v2 ? " to " + v2 : ""); })
       .replace(/\s+/g, " ").trim();
   }
-  function chunks(t) {   // Kokoro reads up to ~500 phonemes per pass; split long verses at sentence, then clause breaks
+  function chunks(t) {
     t = clean(t); if (!t) return [];
     var out = [], parts = t.match(/[^.!?;:]+[.!?;:]*["'\u201d\u2019)]*\s*/g) || [t], cur = "";
     parts.forEach(function (s) { if ((cur + s).length > 260 && cur) { out.push(cur.trim()); cur = ""; } cur += s; });
@@ -92,14 +78,13 @@
     return fin;
   }
 
-  function headSplit(t) {   // 10.6: "In the beginning God created the heaven and the earth." -> a short head (<= ~70 chars) + the rest
+  function headSplit(t) {
     t = String(t || ""); if (t.length <= 80) return null;
     var best = -1, re = /[,;:]\s/g, m; while ((m = re.exec(t)) && m.index <= 70) if (m.index >= 18) best = m.index + 1;
     if (best < 0) { best = t.lastIndexOf(" ", 55); if (best < 20) return null; }
     var a = t.slice(0, best).trim(), b = t.slice(best).trim(); return a && b ? [a, b] : null;
   }
 
-  /* ---------- playback ---------- */
   var ac = null, src = null, reading = null;
   function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state === "suspended") ac.resume().catch(function () {}); return ac; }
   function play(a, r) {
@@ -117,19 +102,13 @@
     Object.keys(jobs).forEach(function (k) { if (jobs[k].keep) return; jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
     if (src) { try { src.stop(); } catch (e) {} src = null; }
   }
-  /* read([{text, ...}], {onItem(item, i), onEnd(), onFail(err, i)}): items play in order; the next is made while one plays
-     10.4: an item may carry its own Kokoro voice (item.voice) or its own maker (item.make() -> Promise<{audio: Float32Array, sr}>,
-     e.g. a studio voice from the cloud); o.ahead = how many items to make ahead (default 2); o.kokoro === false skips loading
-     the Kokoro model up front (when every item brings its own maker). */
   function read(items, o) {
     stop(); o = o || {}; audioCtx();
     var r = { alive: true }; reading = r;
     var q = []; items.forEach(function (it, i) { if (typeof it.make === "function") q.push({ text: it.text, i: i, first: true, mk: it.make }); else chunks(it.text).forEach(function (c, k) { q.push({ text: c, i: i, first: k === 0, voice: it.voice }); }); });
-    // 10.6: speak within about a second - the very first piece is only a short phrase, the rest follows while it plays
     if (q.length && !q[0].mk) { var hs = headSplit(q[0].text); if (hs) q.splice(0, 1, { text: hs[0], i: q[0].i, first: true, voice: q[0].voice }, { text: hs[1], i: q[0].i, first: false, voice: q[0].voice }); }
     if (o.kokoro !== false && !load().used) setPrefs({ used: true });
     var made = {}, AHEAD = o.ahead > 0 ? o.ahead : 2;
-    // 10.7: the first phrase was made when the chapter opened (prewarm) - play it at once
     if (q.length && !q[0].mk && pre && pre.text === q[0].text && pre.voice === (q[0].voice || prefs().voice) && pre.speed === speed()) { made[0] = pre.p; pre.used = true; }
     var want = function (k) { if (k < q.length && !made[k]) { made[k] = q[k].mk ? Promise.resolve().then(q[k].mk) : make(q[k].text, q[k].voice); made[k].catch(function () {}); } return made[k]; };
     (o.kokoro === false ? Promise.resolve() : ensure()).then(function () {
@@ -148,9 +127,6 @@
     }, function (e) { if (!r.alive) return; r.alive = false; reading = null; if (o.onFail) o.onFail(e, 0); });
     return r;
   }
-  /* ---------- 10.7: pre-made first phrase for the open chapter ---------- */
-  /* prewarm(chapterKey, firstVerseText): only when Bibley Voice is the chosen voice and its model is already on the phone
-     (never starts the 92 MB download); one short phrase, made once per chapter + voice + speed. A new chapter drops the old one. */
   var pre = null, preWant = null;
   function firstPiece(t) { var c = chunks(t)[0]; if (!c) return ""; var hs = headSplit(c); return hs ? hs[0] : c; }
   function prewarm(chapterKey, text) {
@@ -163,7 +139,7 @@
     return isCached().then(function (c) {
       if (!c || preWant !== k) return false;
       return ensure().then(function () {
-        if (preWant !== k) return false;   // the reader moved on to another chapter meanwhile
+        if (preWant !== k) return false;
         if (pre && pre.key === k) return pre.p;
         var cur = { key: k, text: t, voice: p.voice, speed: speed(), p: null }; pre = cur;
         cur.p = make(t, p.voice, true); cur.p.catch(function () { if (pre === cur) pre = null; });
@@ -180,7 +156,6 @@
     return r;
   }
 
-  /* ---------- the device's own voice, the most natural one it has ---------- */
   var devVoice = null;
   function scoreVoice(v) {
     var n = (v.name || "") + " " + (v.voiceURI || ""), s = 0;
@@ -198,7 +173,6 @@
   }
   try { if (window.speechSynthesis) { bestDeviceVoice(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener("voiceschanged", bestDeviceVoice) : (speechSynthesis.onvoiceschanged = bestDeviceVoice); } } catch (e) {}
 
-  /* ---------- small progress pill while the voice downloads ---------- */
   var pill = null;
   function showPill(text, onCancel) {
     if (!pill) { pill = document.createElement("div"); pill.className = "bv-pill"; pill.setAttribute("role", "status"); document.body.appendChild(pill); }
@@ -214,9 +188,6 @@
     else if (s.state === "ready" || s.state === "error") hidePill();
   });
 
-  /* useNatural(): should read-aloud use Bibley Voice? The first time, ask before the ~92 MB download. */
-  /* 10.0.2: the first-time question is an in-app dialog now, so it can't block: needsAsk() says whether to ask,
-     askNatural() asks (Promise<boolean>) and saves the answer; useNatural() then answers straight away. */
   function needsAsk() {
     var p = prefs(); if (!supported || p.mode !== "natural") return false;
     return !(st.state === "ready" || cached === true || p.asked);
@@ -231,9 +202,8 @@
   function useNatural() {
     var p = prefs(); if (!supported || p.mode !== "natural") return false;
     if (st.state === "ready" || cached === true || p.asked) return true;
-    return false;   // not asked yet: callers ask first with askNatural()
+    return false;
   }
-  // 10.6: someone who has used Bibley Voice gets it loaded quietly while the app is idle, so Play starts at once
   function warm() {
     var p = prefs(); if (!supported || p.mode !== "natural" || st.state === "ready" || st.state === "loading" || st.state === "downloading") return Promise.resolve(false);
     return isCached().then(function (c) { if (!c) return false; return ensure().then(function () { return true; }, function () { return false; }); });

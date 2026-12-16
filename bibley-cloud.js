@@ -1,22 +1,3 @@
-/* bibley-cloud.js - Bibley 10.1 (2026-12-06): Cloud AI on Bibley's own server, Request unlimited, Admin dashboard.
-   window.BibleyCloudAI answers Study Assistant questions through Bibley's server on Cloudflare (bibley-server.js,
-   POST /api/ai/chat: Workers AI, kept lean: ~500 tokens in, up to 220 out, answers of about 160 words, recent history
-   trimmed by the server) and returns 2-3 follow-up question chips written by a second small model. Each person gets
-   50 Cloud AI replies a day (10.2: 100 Bibley Cloud replies; counted on the server, resets 00:00 UTC). When they are used, or the server's free
-   daily AI budget runs out, the Study Assistant answers with Bibley 3.0 on this device instead (index.html), and Cloud AI
-   comes back after the reset. Any other server problem falls back to the existing Groq/Gemini proxy (bibley-ai.js).
-   Only accounts on the new server use it (the count needs an account); everyone else keeps the existing Cloud AI.
-   Request unlimited: a short reason, stored on the server; an admin approves or denies it. Unlimited = the shared daily
-   pool until it runs out, then Bibley 3.0 on this device.
-   Admin dashboard: only for usernames in the server's ADMIN_USERS setting (the server checks; /api/auth/me says is_admin).
-   Stored: "bibley_cloud_ai_pause_v1" {until, code} (device-only, not synced): Cloud AI is resting until the reset.
-   10.2 (2026-12-06): Bibley Cloud. The Study Assistant picks "Bibley Cloud 3.0" (lighter, faster) or "Bibley Cloud 4.0"
-   (fuller answers) in the AI picker (bibley-local-ai.js). ask(.., {model:"bc3"|"bc4"|"bcl", context}) sends only the reading
-   context; the server writes the Bibley persona (the same voice as on-device Bibley 3.0 / 4.0). Everyone gets 100 Bibley
-   Cloud replies a day shared by both models (the server's AI_DAILY_LIMIT); the old Gemma "Cloud AI" is now only what 10.1
-   apps still get, so in 10.2 Bibley Cloud is the one cloud on Bibley's own server. Request unlimited and the admin
-   dashboard are unchanged (the dashboard now also shows replies per model).
-   Public: window.BibleyCloudAI = { available(), ask(system, messages, {model, context}), quota(force), openUnlimited(), openAdmin(), isAdmin(), resetText(t), MODELS, modelName(id), status() } */
 (() => {
   "use strict";
   if (window.BibleyCloudAI) return;
@@ -41,16 +22,13 @@
     return j;
   }
 
-  /* ---------- Cloud AI ---------- */
   const pause = () => { try { const p = JSON.parse(localStorage.getItem(K_PAUSE)); return p && p.until > Date.now() ? p : null; } catch { return null; } };
   function available() { const a = acc(); return !!(a && S.onNew(a)) && navigator.onLine !== false && !pause(); }
   let q = null, qAt = 0;
   async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api("/api/ai/quota"); qAt = Date.now(); return q; }
   function resetText(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return "midnight UTC"; } }
-  // messages: [{role, content}], newest last (the question). Resolves {text, suggest, remaining, limit, unlimited}.
-  const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }, { id: "bcl", name: "Bibley Xeon", about: "Bibley's own small AI \u00b7 fast" }];   // 10.10.7: Bibley Xeon
+  const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }, { id: "bcl", name: "Bibley Xeon", about: "Bibley's own small AI \u00b7 fast" }];
   const modelName = id => (MODELS.find(m => m.id === id) || MODELS[0]).name;
-  // where Bibley Cloud stands for this person: "ok" | "signedout" | "tab" (not moved yet) | "offline" | "paused"
   function status() { const a = acc(); if (!a) return "signedout"; if (!S.onNew(a)) return "tab"; if (navigator.onLine === false) return "offline"; if (pause()) return "paused"; return "ok"; }
   async function ask(system, messages, opts) {
     opts = opts || {};
@@ -67,12 +45,11 @@
   function note(r) { const n = r.model && r.model !== "Bibley Cloud" ? r.model : "Bibley Cloud"; return r.unlimited ? n + " \u00b7 unlimited" : n + " \u00b7 " + r.remaining + " of " + r.limit + " left today"; }
   function capNote(e) {
     const t = resetText(e && e.data && e.data.reset_at || (pause() || {}).until);
-    if (e && e.code === "ip_cap") return "A lot of Bibley Cloud questions came from your network today, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";   // 10.10.5
+    if (e && e.code === "ip_cap") return "A lot of Bibley Cloud questions came from your network today, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
     if (e && e.code === "budget") return "Bibley Cloud has used today's free budget, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
     return "You've used today's " + ((e && e.data && e.data.limit) || 100) + " Bibley Cloud replies, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
   }
 
-  /* ---------- a full-screen sheet (same look as Move my account, bibley-move.css) ---------- */
   function sheet(title, cls) {
     const el = document.createElement("section"); el.className = "bmv " + (cls || ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", title);
     el.innerHTML = '<header class="bmv-h"><button type="button" class="bmv-hb" data-x aria-label="Back">' + I.back + '</button><div class="bmv-ht">' + esc(title) + '</div><span class="bmv-hr"></span></header><div class="bmv-scroll"><div class="bmv-body"></div></div>';
@@ -86,13 +63,12 @@
     return { el, body: el.querySelector(".bmv-body"), right: el.querySelector(".bmv-hr"), close };
   }
 
-  /* ---------- Request unlimited ---------- */
   async function openUnlimited() {
     const a = acc();
     if (!a || !S.onNew(a)) { await bAlert(a ? "Move your account to Bibley's new server first (Settings > Account & Cloud Sync > Move my account). Then you can ask for unlimited Bibley Cloud." : "Sign in first in Settings > Account & Cloud Sync.", { title: "Request unlimited" }); return; }
     const sh = sheet("Request unlimited", "bcl-unl");
     const paint = (qq, err) => {
-      const prevTa = sh.body.querySelector("textarea"), typed = prevTa ? prevTa.value : null;   // a repaint never loses what they typed
+      const prevTa = sh.body.querySelector("textarea"), typed = prevTa ? prevTa.value : null;
       const r = qq && qq.request, st = r && r.status;
       const used = qq ? (qq.unlimited ? "Unlimited" : qq.used + " of " + qq.limit + " used today") : "Checking\u2026";
       const pct = qq && !qq.unlimited ? Math.min(100, Math.round(qq.used / qq.limit * 100)) : qq && qq.unlimited ? 100 : 0;
@@ -121,7 +97,6 @@
     try { paint(await quota(true)); } catch (e) { paint(null, e.offline ? "You're offline." : String(e.message || e)); }
   }
 
-  /* ---------- Admin dashboard ---------- */
   let admin = null, adminAt = 0;
   async function isAdmin(force) {
     const a = acc(); if (!a || !S.onNew(a)) return false;
@@ -167,7 +142,6 @@
     load();
   }
 
-  // the AI panel's engine pill says "Bibley Cloud" while it answers (bibley-local-ai.js)
   const pillSoon = () => setTimeout(() => { try { window.BibleyLocalAI && window.BibleyLocalAI.refreshPill && window.BibleyLocalAI.refreshPill(); } catch {} }, 0);
   window.addEventListener("bibley-sync-status", pillSoon); pillSoon();
   window.BibleyCloudAI = { available, ask, quota, note, capNote, openUnlimited, openAdmin, isAdmin, resetText, paused: pause, MODELS, modelName, status };

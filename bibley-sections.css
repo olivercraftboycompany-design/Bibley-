@@ -1,4 +1,3 @@
-/* bibley-sections.css - Bibley 6.5 section headings and section context */
 body .verses-text .bx-sec { display: block; margin: 1.15em 0 .35em; line-height: 1.35; cursor: default; }
 body .verses-text .bx-sec.bx-sec-first { margin-top: 0; }
 body .verses-text .bx-sec-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; margin: 0; border: 0; background: none; text-align: left; color: var(--ink); font: inherit; -webkit-tap-highlight-color: transparent; }
@@ -16,7 +15,6 @@ body .verses-text .bx-sec-load i { display: block; height: 9px; border-radius: 5
 body .verses-text .bx-sec-load i:last-child { width: 62%; }
 @keyframes bxSecPulse { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { body .verses-text .bx-sec-load i { animation: none; } }
-/* Phase 3 (Scripture integrity): what is not verse text is drawn apart from it (index.html renderVerses) */
 body .verses-text .bx-vhead, body .verses-text .bx-vtail { display: block; line-height: 1.4; color: var(--ink-dim); font-style: italic; font-size: .82em; margin: .9em 0 .3em; }
 body .verses-text .bx-vtail { margin: .4em 0 .9em; color: var(--ink-faint); }
 body .verses-text .bx-ptitle { margin: .2em 0 .55em; }

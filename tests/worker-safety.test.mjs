@@ -1,5 +1,3 @@
-/* Bibley 10.10.1: the Worker answers a crisis message on /api/ai/chat with the fixed safety text and never calls a model.
-   Runs cloudflare/worker.js in node with a fake D1 + Workers AI (no network, no AI). Run: node tests/worker-safety.test.mjs */
 import fs from "fs"; import path from "path"; import os from "os"; import { fileURLToPath, pathToFileURL } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(os.tmpdir(), "bibley-worker-" + process.pid + ".mjs");

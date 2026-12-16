@@ -1,12 +1,3 @@
-# Bibley translation licensing through the real UI (Playwright, Chromium, service workers blocked, hosts stubbed).
-# 10.10.4 first version; 10.10.10: bolls.life translations are back and the ESV (reader's own API key) is removed.
-# 10.10.11: the ESV is back, keyless from bolls.life (stubbed); a saved ESV opens as the ESV again.
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)
-# Run: python3 tests/licensing-ui.py   -> prints a summary, writes tests/out/licensing-ui.json, exit 1 on any failure.
-# Checks: a saved NKJV / NABRE stays and reads from bolls.life (stubbed) with its credit line, no notice, saved position and
-# search index kept; every bolls.life translation and the ESV are offered; a saved ESV (even with an old key stored) opens as the
-# ESV from bolls.life in both panes with its Crossway label, position and search index kept, nothing goes to api.esv.org, no key
-# prompt, the stored key is left alone, and none of its words reach an AI request; the NET shows "(NET)" linked to netbible.org.
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 
@@ -47,7 +38,6 @@ async def main():
         await pg.goto(URL)
         await pg.wait_for_function("!!(window.BibleyStudio && BibleyStudio.APP_VERSION)", timeout=30000)
         ver = await pg.evaluate("BibleyStudio.APP_VERSION")
-        # 1. a reader who had the NKJV (and NABRE in the second pane): kept, read from bolls.life, no notice
         await pg.evaluate("""(v) => { localStorage.clear(); localStorage.setItem('bibley_seen_version', v); localStorage.setItem('bible_version_a_v1','nkjv'); localStorage.setItem('bible_version_b_v1','nabre');
           localStorage.setItem('bible_last_pos_v1', JSON.stringify({bookIdx:42, chapter:3, version:'nkjv'})); localStorage.setItem('bible_search_index_v1', JSON.stringify({nkjv:{x:1}, kjv:{y:1}}));
           localStorage.setItem('bibley_ai_engine_v1', JSON.stringify({mode:'cloud', tier:'api', cloud:'groq'})); localStorage.setItem('bibley_planquiz_v1', JSON.stringify({seen:'2026-01-01', auto:'existing'})); }""", ver)
@@ -73,7 +63,6 @@ async def main():
         check("esv-offered-after-nkjv-net-offered", "esv" in st["opts"] and st["opts"].index("esv") == st["opts"].index("nkjv") + 1 and "net" in st["opts"], "")
         so = await pg.evaluate("BibleyCore.offline.status('nkjv')")
         check("nkjv-chapters-kept-as-opened", so.get("kind") == "live" and so.get("state") != "never", so)
-        # 2. a reader who had the ESV (and an old key): opens as the ESV from bolls.life, both panes; nothing to api.esv.org; key left alone
         await pg.evaluate("localStorage.setItem('bible_esv_api_key_v1','test-key'); localStorage.setItem('bible_version_a_v1','esv'); localStorage.setItem('bible_version_b_v1','esv'); localStorage.setItem('bible_last_pos_v1', JSON.stringify({bookIdx:42, chapter:3, version:'esv'})); localStorage.setItem('bible_search_index_v1', JSON.stringify({esv:{x:1}, kjv:{y:1}}))")
         nb = len(seen["bolls"])
         await pg.reload()
@@ -94,7 +83,6 @@ async def main():
         check("esv-key-left-alone", e["key"] == "test-key", e["key"])
         so = await pg.evaluate("BibleyCore.offline.status('esv')")
         check("esv-live-not-bulk", so.get("kind") == "live", so)
-        # 2b. with the ESV open, an AI question (Bibley API / public backups, stubbed) carries no ESV words; the chat runs from the open chapter
         await pg.evaluate("document.querySelectorAll('.st-wn-wrap,.pm-quiz-wrap,.bdlg-wrap,.bd-wrap').forEach(e=>e.remove()); document.querySelector('.verses-text span[data-verse=\"16\"]').click()")
         await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelectorAll('.fx-sheet-wrap,.vs-wrap').forEach(e=>e.remove()); document.getElementById('openAiBtn').click()")
@@ -109,7 +97,6 @@ async def main():
         bodies = seen["ai_bodies"][n0:]
         check("esv-ai-request-made", len(bodies) >= 1, len(bodies))
         check("esv-no-words-to-ai", bodies and not any(ESV_MARK in x for x in bodies), [x[:160] for x in bodies if ESV_MARK in x][:1])
-        # 2c. 10.10.11 partial Bibles: AUV (New Testament only) at Genesis 1 says "Not in this translation" and asks bolls.life nothing
         await pg.evaluate("document.querySelectorAll('.vp-wrap').forEach(e=>e.remove()); localStorage.setItem('bible_version_a_v1','auv'); localStorage.setItem('bible_version_b_v1','kjv'); localStorage.setItem('bible_last_pos_v1', JSON.stringify({bookIdx:0, chapter:1, version:'auv'}))")
         nb2 = len(seen["bolls"])
         await pg.reload()
@@ -118,7 +105,6 @@ async def main():
         check("partial-bible-missing-book", "Not in this translation." in pt and "Genesis" in pt and "failed" not in pt and not any("/AUV/1/" in u for u in seen["bolls"][nb2:]), pt[:120])
         st3 = await pg.evaluate("BibleyCore.offline.status('auv')")
         check("partial-bible-chapter-total", st3.get("total") == 260, st3)
-        # 3. NET: "(NET)" linked to netbible.org, chapter not kept
         await pg.evaluate("localStorage.setItem('bible_version_a_v1','net')"); await pg.reload()
         await pg.wait_for_function("document.querySelector('.verses-text span[data-verse]')", timeout=30000)
         n = await pg.evaluate("""() => ({ link: !![...document.querySelectorAll('.reader-inner a')].find(a=>a.href.startsWith('https://netbible.org') && /\\(NET\\)/.test(a.textContent)), txt: document.querySelector('.reader-inner').textContent })""")

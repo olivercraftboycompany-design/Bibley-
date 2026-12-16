@@ -1,19 +1,8 @@
-/* bibley-family.js - Bibley 10.0 (2026-12-05): family tree from Adam to Jesus (window.BibleyFamily).
-   More > Family tree. An interactive tree drawn as SVG: drag to move, pinch / mouse wheel / + and - to zoom, Fit to see
-   it all, Find to jump to a person. Tap a person for the verses that name them (each opens the verse), their parents
-   and children, and their Bible dictionary entry.
-   The line follows the Bible's own genealogies: Genesis 5 and 11 (Adam to Abraham), Genesis 21-38 and Ruth 4 / 1
-   Chronicles 2 (Abraham to David), Matthew 1 (David through Solomon to Joseph, the husband of Mary) and Luke 3 (David
-   through Nathan to Heli; Luke 3:23 "as was supposed, the son of Joseph"). Luke 3:36 adds Cainan between Arphaxad and
-   Shelah, and Luke 3:33 names Admin and Arni where Ruth and Matthew have Ram; both are noted on the person.
-   Names follow the Berean Standard Bible spelling. Written for Bibley from the Bible text; nothing is downloaded.
-   ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
   if (!T || !FX || !C) return;
   const esc = T.esc;
-  // [id, name, parent id, verses ("; " between references), note, kind] kind: m = main line, b = branch, w = Matthew's women
   const P = [
     ["adam", "Adam", "", "Gen 2:7; Gen 5:1-5; Luke 3:38", "The first man, made by God from the dust of the ground."],
     ["cain", "Cain", "adam", "Gen 4:1-17", "Adam and Eve's firstborn.", "b"], ["abel", "Abel", "adam", "Gen 4:2-8; Heb 11:4", "Offered a pleasing sacrifice; killed by Cain.", "b"],
@@ -45,7 +34,6 @@
     ["boaz", "Boaz", "salmon", "Ruth 2:1; Ruth 4:13; Matt 1:5", "The kinsman-redeemer who married Ruth the Moabitess."], ["obed", "Obed", "boaz", "Ruth 4:13-17; Matt 1:5", "Son of Boaz and Ruth."],
     ["jesse", "Jesse", "obed", "Ruth 4:22; 1 Sam 16:1-13; Isa 11:1; Matt 1:5-6", "\"A shoot will spring up from the stump of Jesse.\""],
     ["david", "David", "jesse", "1 Sam 16:13; 2 Sam 7:12-16; Ps 23:1; Matt 1:6; Luke 3:31", "The shepherd king; God promised him a forever throne."],
-    // Matthew 1: the royal line through Solomon
     ["solomon", "Solomon", "david", "2 Sam 12:24; 1 Kgs 3:5-14; Matt 1:6-7", "Son of David and Bathsheba (\"Uriah's wife\", Matthew 1:6); built the temple."], ["rehoboam", "Rehoboam", "solomon", "1 Kgs 12:1-24; Matt 1:7"],
     ["abijah", "Abijah", "rehoboam", "2 Chr 13:1-22; Matt 1:7"], ["asa", "Asa", "abijah", "1 Kgs 15:9-24; Matt 1:7-8"], ["jehoshaphat", "Jehoshaphat", "asa", "1 Kgs 22:41-50; Matt 1:8"],
     ["joram", "Joram", "jehoshaphat", "2 Kgs 8:16-24; Matt 1:8", "Matthew moves from Joram to Uzziah, leaving out three kings (2 Kings 8-14)."], ["uzziah", "Uzziah", "joram", "2 Chr 26:1-23; Isa 6:1; Matt 1:8-9"],
@@ -57,7 +45,6 @@
     ["eleazar", "Eleazar", "eliud", "Matt 1:15"], ["matthan", "Matthan", "eleazar", "Matt 1:15"], ["jacobm", "Jacob", "matthan", "Matt 1:15-16", "Father of Joseph (Matthew 1:16)."],
     ["joseph", "Joseph", "jacobm", "Matt 1:16-25; Matt 2:13-23; Luke 2:4", "The husband of Mary; a righteous man who obeyed God's dream."],
     ["jesus", "Jesus", "joseph", "Matt 1:16; Matt 1:21-23; Luke 1:31-35; Luke 3:23; John 1:14", "Born of the virgin Mary; called Christ. \"He will save His people from their sins.\"", "j"],
-    // Luke 3: through Nathan
     ["nathan", "Nathan", "david", "2 Sam 5:14; 1 Chr 3:5; Luke 3:31", "Son of David and Bathsheba; Luke traces the line through him.", "l"]
   ];
   const LUKE = ["Mattatha", "Menna", "Melea", "Eliakim", "Jonam", "Joseph", "Judah", "Simeon", "Levi", "Matthat", "Jorim", "Eliezer", "Joshua", "Er", "Elmadam", "Cosam", "Addi", "Melchi", "Neri", "Shealtiel", "Zerubbabel", "Rhesa",
@@ -70,10 +57,8 @@
 
   const byId = {}; P.forEach(p => byId[p[0]] = { id: p[0], name: p[1], parent: p[2], refs: p[3] ? p[3].split("; ") : [], note: p[4] || "", kind: p[5] || "m", kids: [] });
   Object.values(byId).forEach(n => { if (n.parent && byId[n.parent]) byId[n.parent].kids.push(n); });
-  // main line children first (the line to Jesus in the middle), branches to the sides
   Object.values(byId).forEach(n => n.kids.sort((a, b) => (a.kind === "b") - (b.kind === "b")));
 
-  /* ---------- layout: a tidy top-down tree ---------- */
   const NW = 112, NH = 40, GX = 14, GY = 34;
   let laidOut = null;
   function layout() {
@@ -82,11 +67,9 @@
     const place = (n, d) => {
       if (!n.kids.length) { pos[n.id] = { x: nextX, y: d }; nextX += NW + GX; return; }
       n.kids.forEach(k => place(k, d + 1));
-      pos[n.id] = { x: pos[n.kids[0].id].x, y: d };   // straight down the line: a parent sits over its first (main-line) child
+      pos[n.id] = { x: pos[n.kids[0].id].x, y: d };
     };
     place(byId.adam, 0);
-    // Mary beside Joseph; Luke's Joseph links to Jesus with a dashed line
-    // Jesus at the bottom, below both lines (Luke's is longer); Mary beside Joseph on the left
     pos.jesus.y = Math.max(pos.joseph.y, pos.lkjoseph.y) + 1;
     Object.keys(pos).forEach(k => pos[k].x += NW + GX);
     pos.mary = { x: pos.joseph.x - NW - GX, y: pos.joseph.y };
@@ -105,7 +88,6 @@
     return '<svg class="bt-ftree" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + edges + nodes + "</svg>";
   }
 
-  /* ---------- the screen: pan + zoom ---------- */
   function open(focusId) {
     T.screen({ id: "family", title: "Family tree", cls: "bt-fam", actions: [{ ic: T.IC.search, label: "Find a person", act: () => find() }], render(body, scr) {
       body.innerHTML = '<div class="bt-fview"><div class="bt-fcanvas">' + svg() + '</div><div class="bt-fctl"><button type="button" class="bt-hb" data-z="in" aria-label="Zoom in">' + T.IC.plus + '</button><button type="button" class="bt-hb" data-z="out" aria-label="Zoom out"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button type="button" class="bt-hb" data-z="fit" aria-label="Fit the whole tree">Fit</button></div>' +
@@ -118,7 +100,6 @@
       const center = id => { const p = pos[id]; if (!p) return; s = Math.max(s, 0.9); tx = view.clientWidth / 2 - (p.px + NW / 2) * s; ty = view.clientHeight / 3 - (p.py + NH / 2) * s; clamp(); apply(); flash(id); };
       const fit = () => { s = Math.min(view.clientWidth / W, view.clientHeight / H); tx = (view.clientWidth - W * s) / 2; ty = 10; apply(); };
       scr.center = center;
-      // pointers: one finger drags, two pinch
       const pts = new Map(); let last = null, moved = 0, pinch = null, downG = null;
       view.addEventListener("pointerdown", e => { downG = e.target.closest ? e.target.closest("g.n") : null; if (e.target.closest && e.target.closest("button")) return; view.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; last = { x: e.clientX, y: e.clientY };
         if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; } });

@@ -1,10 +1,3 @@
-# Bibley 10.10.14: The Potter's Wheel as a hub (bibley-settings.js PAGES.potter + PAGES["potter:<group>"]).
-# Serve the repo on :8765 first:  (nohup python3 -m http.server 8765 >/dev/null 2>&1 &)   (BIBLEY_URL= to point elsewhere)
-# Run: python3 tests/potter-ui.py  -> prints a summary, exit 1 on any failure. Screenshots: SHOTS= (default ../bib-potter-shots).
-# Dark and light themes at 390x844: the hub lists the groups with a summary line; each group opens on its own screen and Back
-# returns to the hub; Settings search "font" / "welcome" opens the right group with the setting in view; open("appearance"),
-# open("welcome"), open("layout"), open("potter","dock"), the Reading page's "How the page looks" row and the Tester row land in
-# the right group; search labels read "The Potter's Wheel · <group>"; no page errors; nothing wider than the screen.
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 
@@ -50,7 +43,6 @@ async def main():
             cls = await pg.evaluate("document.documentElement.className")
             check(t + ": theme applied", ("theme-light" in cls) == (theme == "light"), cls)
 
-            # hub
             await pg.evaluate("BibleySettings.open('potter')"); await pg.wait_for_timeout(500)
             hub = await pg.evaluate("""() => [...document.querySelectorAll('.bs-pw-hub .bs-row')].map(r => ({ go: r.dataset.go, t: r.querySelector('.bs-t').childNodes[0].textContent, s: (r.querySelector('small') || {}).textContent }))""")
             st = await pg.evaluate(STATE)
@@ -82,7 +74,6 @@ async def main():
                 await pg.click(".bs-root .bs-back"); await pg.wait_for_timeout(400)
                 st = await pg.evaluate(STATE)
                 check(t + ": back from " + go + " returns to hub", st["page"] == "potter" and st["title"] == "The Potter\u2019s Wheel", st)
-            # a setting changed inside a group re-renders in place and the hub summary follows
             await pg.click('.bs-pw-hub [data-go="potter:look"]'); await pg.wait_for_timeout(300)
             await pg.click('.bs-root [data-accent="sage"]'); await pg.wait_for_timeout(300)
             st = await pg.evaluate(STATE)
@@ -91,7 +82,6 @@ async def main():
             check(t + ": change stays in group, summary updates", st["page"] == "potter:look" and "Sage" in (s or ""), [st, s])
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
 
-            # search
             for q, label, page, anc in [("font", "The Potter\u2019s Wheel \u00b7 Text & reading", "potter:text", "font"), ("welcome", "The Potter\u2019s Wheel \u00b7 Opening & wallpaper", "potter:open", "wlon"),
                                         ("verse numbers", "The Potter\u2019s Wheel \u00b7 Text & reading", "potter:text", "vnum"), ("bottom bar", "The Potter\u2019s Wheel \u00b7 Home screen", "potter:home", "dock")]:
                 await pg.evaluate("BibleySettings.open()"); await pg.wait_for_timeout(400)
@@ -113,7 +103,6 @@ async def main():
             check(t + ": search 'potter' opens the hub", st["page"] == "potter", [lab, st])
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
 
-            # aliases and deep links
             for args, page, anc in [(["appearance"], "potter:look", None), (["welcome"], "potter:open", None), (["layout"], "potter:home", None), (["potter", "dock"], "potter:home", "dock"),
                                     (["potter", "pw-readview"], "potter:text", "pw-readview"), (["potter", "reset"], "potter", "reset"), (["appbg"], "potter", None)]:
                 await pg.evaluate("a => BibleySettings.open(...a)", args); await pg.wait_for_timeout(700)
@@ -123,26 +112,21 @@ async def main():
                     await pg.click(".bs-root .bs-back"); await pg.wait_for_timeout(400)
                     check(t + ": open" + json.dumps(args) + " back -> hub", (await pg.evaluate(STATE))["page"] == "potter")
                 await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
-            # Reading page row
             await pg.evaluate("BibleySettings.open('reading')"); await pg.wait_for_timeout(400)
             await pg.click('.bs-root [data-ga="pw-readview"]'); await pg.wait_for_timeout(700)
             st = await pg.evaluate(STATE)
             check(t + ": Reading > How the page looks -> Text & reading at Reading view", st["page"] == "potter:text" and await pg.evaluate(INVIEW, "pw-readview"), st)
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
-            # Settings home > Look & feel row
             await pg.evaluate("BibleySettings.open()"); await pg.wait_for_timeout(400)
             await pg.click('.bs-root .bs-groups [data-go="potter"]'); await pg.wait_for_timeout(500)
             check(t + ": Settings > Look & feel row opens the hub", (await pg.evaluate(STATE))["page"] == "potter")
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
-            # nav menu item
             nm = await pg.evaluate("""() => { const s = document.body.innerHTML; return /The Potter\\u2019s Wheel|The Potter’s Wheel/.test(s); }""")
-            # tips: welcome tip opens its group
             await pg.evaluate("BibleySettings.open('tips')"); await pg.wait_for_timeout(500)
             tg = await pg.evaluate("[...document.querySelectorAll('.bs-root .bs-tip-go')].filter(b => b.dataset.go === 'potter').map(b => [b.textContent, b.dataset.ga || ''])")
             check(t + ": tips still link to The Potter's Wheel", len(tg) > 0, tg)
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
 
-            # Tester unlocked
             await pg.evaluate("() => { const f = JSON.parse(localStorage.getItem('bibley_flags_v1') || '{}'); f.unlocked = true; f.flags = f.flags || {}; localStorage.setItem('bibley_flags_v1', JSON.stringify(f)); }")
             await pg.evaluate("BibleySettings.open('potter')"); await pg.wait_for_timeout(500)
             gos = await pg.evaluate("[...document.querySelectorAll('.bs-pw-hub .bs-row')].map(r => r.dataset.go)")

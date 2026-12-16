@@ -39,14 +39,8 @@ HAO = {'asv': 'eng_asv', 'bsb': 'BSB', 'darby': 'eng_dby', 'dra': 'eng_dra', 'fb
 EBIBLE = {'asv': 'eng-asv', 'bsb': 'engbsb', 'darby': 'engDBY', 'dra': 'engDRA', 'fbv': 'engfbv', 'gnv': 'enggnv',
           'kjv': 'eng-kjv2006', 'lsv': 'englsv', 'msb': 'engmsb', 'rv': 'eng-rv', 't4t': 'eng-t4t', 'ulb': 'engULB',
           'web': 'engwebp', 'webster': 'engwebster', 'ylt': 'engylt'}
-# Translations whose files change. dra, gnv, lsv, webster and ylt have nothing to fix here (their Psalm titles
-# are already part of verse 1 in the source, and they have no glued items, pilcrows or gaps), so they are left
-# byte-for-byte as they were.
 BUILD = ['asv', 'bsb', 'darby', 'fbv', 'kjv', 'msb', 'rv', 't4t', 'ulb', 'web']
 DV = 2
-# Hand-checked fixes for spots the source data cannot settle on its own. Each one is an exact match on the old
-# text (logged and skipped if the text is different) and only inserts a space or moves a glued subscription out.
-#   (id, book index, chapter, verse, old words, new words, moved heading or None)
 MANUAL = [
     ('bsb', 34, 3, 19, 'upon the heights!For the choirmaster. With stringed instruments.', 'upon the heights!', 'For the choirmaster. With stringed instruments.'),
     ('t4t', 2, 8, 20, 'hind legs.Then', 'hind legs. Then', None),
@@ -101,7 +95,6 @@ def strip_pilcrow(t):
     return re.sub(r'\s+', ' ', res).strip(), marks
 
 
-# ---------------------------------------------------------------- helloao pieces
 def pieces_of(v, bi, ch, vn, content):
     """[(text, kind)] kind None = Scripture text; otherwise a heading-like item that is not verse text."""
     out = []
@@ -143,13 +136,12 @@ def rebuild(cur, pieces, glued):
     want = ''.join(ds(s) for i, (s, k) in enumerate(pieces) if k is None or i in glued)
     if ds(cur) != want:
         return None
-    # map: position in cur of each non-space char
     pos = [i for i, c in enumerate(cur) if not c.isspace()]
     p = 0
     text = ''
     extras = []
-    prev_text_piece = None   # last Scripture piece emitted
-    gap_ws = False           # whitespace seen in cur since the last emitted Scripture char
+    prev_text_piece = None
+    gap_ws = False
     last_cur_end = None
     for i, (s, k) in enumerate(pieces):
         n = len(ds(s))
@@ -176,7 +168,6 @@ def rebuild(cur, pieces, glued):
         gap_ws = False
         p += n
     text = re.sub(r'\s+', ' ', text).strip()
-    # an extra recorded just before a space we added belongs after that space
     for e in extras:
         e[0] = min(e[0], len(text))
     return text, extras
@@ -197,7 +188,6 @@ def best_rebuild(cur, pieces):
     return None
 
 
-# ---------------------------------------------------------------- USFM
 def usfm_clean(s):
     s = re.sub(r'\\f .*?\\f\*', '', s)
     s = re.sub(r'\\x .*?\\x\*', '', s)
@@ -212,7 +202,7 @@ def note_text(s):
     s = re.sub(r'\\\+?[a-z0-9]+\*?', ' ', s)
     s = re.sub(r'\s+', ' ', s).strip()
     s = re.sub(r'\s+([,.;:!?])', r'\1', s)
-    return re.sub(r'^[+\-*]\s+', '', s)   # the footnote caller sign
+    return re.sub(r'^[+\-*]\s+', '', s)
 
 
 def parse_usfm(folder):
@@ -224,7 +214,7 @@ def parse_usfm(folder):
             continue
         bk = {'verses': set(), 'ranges': {}, 'notes': collections.defaultdict(list), 'events': [], 'text': collections.defaultdict(str), 'd': {}}
         ch, cur = 0, None
-        pend = []   # events waiting to know whether text follows inside the same verse
+        pend = []
         for line in txt.split('\n'):
             line = line.rstrip()
             mc = re.match(r'\\c (\d+)', line)
@@ -239,7 +229,7 @@ def parse_usfm(folder):
                 bk['d'].setdefault(ch, []).append(re.sub(r'\s+', ' ', usfm_clean(md.group(1))).strip())
                 continue
             if re.match(r'\\(s\d?|r|ms\d?|mr|cl|cp|mt\d?|mte\d?|h|toc\d|id|ide|rem|is\d?|ip|imt\d?|io\d?|iot|sr|sd\d?|usfm|sts)\b', line):
-                continue   # headings and book matter are not verse text
+                continue
             me = re.match(r'\\(sp|qa) (.*)', line)
             if me and ch:
                 pend.append({'ch': ch, 'v': cur, 'kind': 'sp' if me.group(1) == 'sp' else 'acr', 'text': re.sub(r'\s+', ' ', usfm_clean(me.group(2))).strip(),
@@ -250,7 +240,6 @@ def parse_usfm(folder):
                 mv = re.match(r'\\v (\d+)(?:-(\d+))?', part)
                 if mv:
                     a, b = int(mv.group(1)), int(mv.group(2) or mv.group(1))
-                    # \sp / \qa lines since the last verse text belong before this verse
                     for e in pend:
                         bk['events'].append(dict(e, v=a, prefix='', start=True))
                     pend = []
@@ -292,7 +281,6 @@ def offset_in(text, prefix):
     return None
 
 
-# ---------------------------------------------------------------- one translation
 def build(v, hao_dir, usfm_dir, log):
     path = os.path.join('bibles', v + '.json.gz')
     old = json.load(gzip.open(path))
@@ -322,13 +310,13 @@ def build(v, hao_dir, usfm_dir, log):
                 for c in hb['chapters']:
                     if c['chapter']['number'] == cn:
                         hch = c['chapter']
-            heads_before = []   # heading items waiting for the next verse
+            heads_before = []
             verse_items = {}
             if hch:
                 for it in hch['content']:
                     if it['type'] == 'hebrew_subtitle' and bi in (PSA,):
                         if re.match(r'^Psalms \d+', ' '.join(s for s in it['content'] if isinstance(s, str)).strip()):
-                            continue   # the BSB's "Psalms 1-41" book division line, not a superscription
+                            continue
                         title.append(' '.join(s if isinstance(s, str) else s.get('text', '') for s in it['content']).strip())
                     elif it['type'] == 'heading':
                         htext = ' '.join(s for s in it['content'] if isinstance(s, str)).strip()
@@ -343,7 +331,6 @@ def build(v, hao_dir, usfm_dir, log):
             else:
                 trailing_heads = []
             n = len(chv)
-            # ---- verse text
             last_real = 0
             for vi in range(n):
                 vn = vi + 1
@@ -371,18 +358,15 @@ def build(v, hao_dir, usfm_dir, log):
                         log.append('%s %s %d:%d words differ from the source structure, text kept' % (v, code, cn, vn))
                 if text != cur:
                     st['spacing'] += 1 if ds(text) == ds(cur) else 0
-                # extras -> title / headings
                 for off, et, kind in extras:
                     if kind == 'title':
                         title.append(et)
                         continue
                     addh(bi, cn, vn, off, et, kind)
                 newB[bi][ci][vi] = text
-            # headings after the last verse (KJV/RV epistle subscriptions)
             for htext, kind in trailing_heads:
                 if last_real:
                     addh(bi, cn, last_real, len(newB[bi][ci][last_real - 1]), htext, kind)
-            # heading-like extras sitting at the very end of a verse belong before the next verse
             for vi in range(n):
                 key = '%d.%d.%d' % (bi, cn, vi + 1)
                 lst = X['h'].get(key)
@@ -404,7 +388,6 @@ def build(v, hao_dir, usfm_dir, log):
             if title:
                 X['t']['%d.%d' % (bi, cn)] = re.sub(r'\s+', ' ', ' '.join(title)).strip()
                 st['title'] += 1
-            # ---- USFM: ranges, omissions, \sp / \qa lines
             ub = U.get(code)
             if not ub:
                 continue
@@ -438,7 +421,6 @@ def build(v, hao_dir, usfm_dir, log):
                 X['o']['%d.%d.%d' % (bi, cn, vn)] = note[:400]
                 st['omitted'] += 1
                 omitted_run = True
-            # an omission running to the end of a chapter that is shorter than the KJV chapter (WEB Romans 16:25-27)
             if omitted_run and v != 'dra':
                 kj = KJV_LEN[bi][ci] if ci < len(KJV_LEN[bi]) else n
                 for vn in range(n + 1, kj + 1):
@@ -482,7 +464,6 @@ def build(v, hao_dir, usfm_dir, log):
             X['h'].setdefault('%d.%d.%d' % (mb, mc, mvs), []).append([len(newB[mb][mc - 1][mvs - 1]), head, 'd'])
         st['manual'] += 1
 
-    # MSB: its Psalm titles are the first words of verse 1 (as in the BSB, which it follows); split them out
     if v == 'msb':
         bsb_new = json.load(gzip.open(os.path.join('bibles', 'bsb.json.gz')))
         bt = bsb_new.get('x', {}).get('t', {})
@@ -496,14 +477,12 @@ def build(v, hao_dir, usfm_dir, log):
                 X['t'][k] = v1[:off].strip()
                 newB[b_][c_ - 1][0] = v1[off:].strip()
                 st['msb_title_split'] += 1
-                # headings stored against verse 1 move with the text
                 hk = '%d.%d.1' % (b_, c_)
                 for e in X['h'].get(hk, []):
                     e[0] = max(0, e[0] - off - 1)
             else:
                 log.append('msb Psalm %d title not split (verse 1 does not start with the BSB title words)' % c_)
 
-    # sanity: same shape, and every verse equals the old one without spaces, pilcrows and moved heading words
     for bi in range(66):
         assert len(newB[bi]) == len(B[bi]), (v, bi)
         for ci in range(len(B[bi])):

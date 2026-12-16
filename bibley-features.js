@@ -1,10 +1,3 @@
-/* bibley-features.js — Bibley's study features, layered on the reader through window.BibleyCore.
-   Highlights + notes + verse bookmarks (tap a verse), My Bible (search, jump, backup),
-   reading plans with a streak, Verse of the Day, share-as-image, reader comfort settings,
-   swipe to change chapter, continue reading, chapter-done check.
-   8.5: the chapter-done check also reads Reading progress (bibley-progress.js): a chapter ticked there shows as read, un-marking
-   it here clears it there too, and a chapter with some verses ticked says so; Today and Reading plans show the progress card.
-   Everything is stored on the device (localStorage). No notifications. */
 (() => {
   "use strict";
   const C = window.BibleyCore;
@@ -14,7 +7,7 @@
     HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", NOTES: "bibley_notes_v1", VBM: "bibley_vbm_v1",
     PLAN: "bibley_plan_v1", READ: "bibley_read_v1", ACT: "bibley_activity_v1", PREFS: "bibley_prefs_v1",
     SEEN: "bibley_today_seen_v1", VOTD: "bibley_votd_v1", POS: "bible_last_pos_v1", NB: "bibley_notebook_v1",
-    MY: "bibley_myplans_v1", STASH: "bibley_plan_stash_v1"   // 9.6 Make your own plan (bibley-planmaker.js) + saved progress of plans you switched away from
+    MY: "bibley_myplans_v1", STASH: "bibley_plan_stash_v1"
   };
   const COLORS = ["yellow", "green", "blue", "pink", "purple"];
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -33,7 +26,6 @@
     t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms || 2600);
   }
 
-  /* ================= reader comfort ================= */
   const PREF_DEF = { size: (window.matchMedia && matchMedia("(max-width:700px)").matches) ? 17 : 19, font: "serif", lh: 1.78, theme: "dark" };
   const prefs = () => Object.assign({}, PREF_DEF, load(K.PREFS, {}));
   const THEME_COLOR = { dark: "#0f1524", sepia: "#ebdfc3", light: "#f1ede4" };
@@ -50,7 +42,6 @@
   function setPref(k, v) { const p = load(K.PREFS, {}); p[k] = v; save(K.PREFS, p); applyPrefs(); }
   applyPrefs();
 
-  /* ================= data helpers ================= */
   const notes = () => load(K.NOTES, {});
   const vbms = () => load(K.VBM, {});
   function setHighlight(v, color) {
@@ -77,11 +68,9 @@
   }
   const verseQuote = v => `"${v.text}" — ${refOf(v.bookIdx, v.chapter, v.verseNum)} (${vname(v.version)})`;
 
-  /* ================= activity, streak, read chapters ================= */
   function markActive(day = dayStr()) { const a = load(K.ACT, []); if (!a.includes(day)) { a.push(day); a.sort(); save(K.ACT, a.slice(-800)); } }
   function streak() {
     const set = new Set(load(K.ACT, [])); const today = dayStr();
-    // 9.6: a rest day of the active custom plan (a weekday it skips, on or after its start) doesn't break the streak
     const rest = restTest();
     let d = set.has(today) || rest(today) ? today : addDays(today, -1), n = 0, guard = 0;
     while ((set.has(d) || rest(d)) && guard++ < 1200) { if (set.has(d)) n++; d = addDays(d, -1); }
@@ -95,14 +84,11 @@
     return s => { if (s < from) return false; const [y, m, d] = s.split("-").map(Number); return !wd.includes(new Date(y, m - 1, d).getDay()); };
   }
   const readMap = () => load(K.READ, {});
-  const PG = () => window.BibleyProgress || null;   // 8.5 Reading progress
+  const PG = () => window.BibleyProgress || null;
   const isRead = (b, c) => { if (readMap()[chKey(b, c)]) return true; const P = PG(); if (!P) return false; try { const x = P.chapter(b, c); return !!(x && x.full); } catch { return false; } };
 
-  /* ================= reading plans ================= */
   const range = (b0, b1) => { const out = []; for (let b = b0; b <= b1; b++) for (let c = 1; c <= BOOKS[b][2]; c++) out.push([b, c]); return out; };
   const split = (list, days) => Array.from({ length: days }, (_, d) => list.slice(Math.floor(d * list.length / days), Math.floor((d + 1) * list.length / days)));
-  // 9.9.1 Advent: Road to Christmas. 27 days from the First Sunday of Advent to Christmas Day (the 2026 season is
-  // exactly 27 days, Sun Nov 29 - Fri Dec 25). Each day: [title, label, [book, chapter, part?]...]; part=1 = only part of the chapter.
   const bix = n => BOOKS.findIndex(b => b[0] === n);
   const ADVENT = [
     ["First Sunday of Advent: Hope", "Isaiah 2:1-5 · Romans 13:11-14", [["Isaiah", 2, 1], ["Romans", 13, 1]]],
@@ -133,7 +119,6 @@
     ["Christmas Eve: born in Bethlehem", "Luke 2:1-20", [["Luke", 2, 1]]],
     ["Christmas Day: the Light has come", "Isaiah 9:2-7 · Matthew 2:1-12 · Titus 2:11-14", [["Isaiah", 9, 1], ["Matthew", 2, 1], ["Titus", 2, 1]]]
   ];
-  // First Sunday of Advent = the 4th Sunday before Christmas. Returns "YYYY-MM-DD" for the season around `d`.
   function adventStart(d) {
     d = d || dayStr(); let y = +d.slice(0, 4); if (d.slice(5) <= "01-06") y -= 1;
     const xmas = new Date(y, 11, 25), w = xmas.getDay(), sun = new Date(y, 11, 25 - (w === 0 ? 7 : w) - 21);
@@ -149,8 +134,6 @@
     nt90: { name: "New Testament in 90 days", ico: "📜", icon: "scroll", blurb: "Matthew → Revelation · ~3 chapters a day", days: () => split(range(39, 65), 90) },
     year365: { name: "Bible in a year", ico: "📖", icon: "book", blurb: "Genesis → Revelation · ~3–4 chapters a day", days: () => split(range(0, 65), 365) }
   };
-  // 9.6: plans you made (bibley-planmaker.js) live in "bibley_myplans_v1" as [{ id: "my-...", name, days: [[[b,c(,1 = part of the chapter)],...],...],
-  // labels?: [text per day], titles?: [text per day], weekdays?: [0-6], start?: "YYYY-MM-DD", blurb, created, updated }] and act like the built-in ones.
   const PEN_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/></svg>';
   const myPlans = () => { const a = load(K.MY, []); return Array.isArray(a) ? a.filter(x => x && x.id && Array.isArray(x.days) && x.days.length) : []; };
   function planDef(id) {
@@ -175,7 +158,6 @@
       parts.push(BOOKS[b][1] + " " + chs[i][1] + (j > i ? "–" + chs[j][1] : "")); i = j + 1; }
     return parts.join(" · ");
   }
-  // 9.6: switching plans keeps the old plan's progress (resume it later); restart starts from Day 1.
   const stash = () => { const s = load(K.STASH, {}); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; };
   function stashCurrent() { const cur = load(K.PLAN, null); if (!cur || !cur.id || !Object.keys(cur.done || {}).length) return; const s = stash(); s[cur.id] = { started: cur.started, done: cur.done, at: dayStr() }; save(K.STASH, s); }
   function startPlan(id, opts) {
@@ -186,8 +168,6 @@
     else { const st = def.start && def.start > dayStr() ? def.start : dayStr(); save(K.PLAN, { id, started: st, done: {} }); toast(def.name + " started"); }
     updateDock(); refreshDoneButton();
   }
-  // 9.9.1: Advent is tied to the calendar. Starting it after the First Sunday offers to jump to today's reading;
-  // the days skipped are kept as "skip" (not counted as chapters read).
   async function adventCatchUp() {
     const p = load(K.PLAN, null); if (!p || p.id !== "advent") return;
     const i = adventDayIdx(); if (i <= 0) return;
@@ -199,13 +179,12 @@
   function completeDay(silent) {
     const st = planState(); if (!st || st.finished && st.p.done[st.idx]) return;
     const p = st.p; p.done = p.done || {}; p.done[st.idx] = dayStr(); save(K.PLAN, p);
-    const rm = readMap(); st.today.forEach(([b, c, part]) => { if (!part && !rm[chKey(b, c)]) rm[chKey(b, c)] = dayStr(); }); save(K.READ, rm);   // 9.6: a passage that is only part of a chapter doesn't mark the chapter read
+    const rm = readMap(); st.today.forEach(([b, c, part]) => { if (!part && !rm[chKey(b, c)]) rm[chKey(b, c)] = dayStr(); }); save(K.READ, rm);
     markActive();
     const s = streak().n; const after = planState();
     if (!silent) toast(after.finished ? "Plan complete: " + st.def.name : `Day ${st.idx + 1} done ✓ · ${s}-day streak`, 3200);
     updateDock(); refreshDoneButton();
   }
-  // A chapter checked as read: count it toward today's plan reading; finish the day when all are read.
   function onChapterRead(b, c) {
     markActive();
     const st = planState(); if (!st || st.finished && st.p.done[st.idx]) return false;
@@ -215,7 +194,6 @@
     return true;
   }
 
-  /* ================= sheet ================= */
   let scrim, sheet, sheetTitle, sheetBody, sheetView = null, pushed = false, onSheetClose = null;
   function ensureSheet() {
     if (sheet) return;
@@ -226,7 +204,6 @@
     sheetTitle = sheet.querySelector(".fx-sheet-title"); sheetBody = sheet.querySelector(".fx-sheet-body");
     scrim.addEventListener("click", () => closeSheet());
     sheet.querySelector(".fx-close").addEventListener("click", () => closeSheet());
-    // swipe the sheet down to close
     let sy = null;
     sheet.querySelector(".fx-sheet-head").addEventListener("touchstart", e => { sy = e.touches[0].clientY; }, { passive: true });
     sheet.querySelector(".fx-sheet-head").addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) closeSheet(); sy = null; }, { passive: true });
@@ -250,16 +227,11 @@
   }
   const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
-  /* ================= jump to verse ================= */
   let pendingJump = null;
-  // v5.1: jumpTo(b, c, v, verses) opens the chapter, scrolls the verse to just under the top of the
-  // reader (clear of the header) and pulses it ~1.8s; with a verses array (a range bookmark) the
-  // first verse is scrolled to and every verse in the range pulses. Works when the chapter is already open.
   function jumpTo(b, c, v, verses) {
     closeSheet(); C.closeAi && C.closeAi();
     pendingJump = v ? { b, c, v, verses: (verses && verses.length) ? verses.slice() : null, at: Date.now() } : null;
     C.goTo(b, c);
-    // already-open chapter: the reader may not re-render, so run the jump once the verse is on screen
     if (pendingJump) setTimeout(() => { const p = C.panes.a; if (pendingJump && p.bookIdx === b && p.chapter === c && verseSpan(b, c, v)) doPendingJump("a", { bookIdx: b, chapter: c }); }, 80);
   }
   const verseSpan = (b, c, n) => BOOKS[b] ? document.querySelector(`.pane[data-pane="a"] .verses-text span[data-key="${vKey(b, c, n)}"]`) : null;
@@ -286,15 +258,12 @@
       requestAnimationFrame(() => {
         scrollToVerse(first);
         pulseVerses(want.map(q).filter(Boolean));
-        // the reader can re-settle once fonts/notes load; correct once if the verse drifted out of place
         setTimeout(() => { const box = first.closest(".reader-main"); if (!box || !first.isConnected) return; const d = first.getBoundingClientRect().top - box.getBoundingClientRect().top; if (d < 0 || d > box.clientHeight * 0.6) scrollToVerse(first); }, 650);
       });
     };
     go();
   }
 
-  // Study Assistant answers: "Open chapter" under a cited verse opens that chapter and jumps
-  // straight to the verse (scrolls to it and pulses it). Runs before the reader's own handler.
   document.addEventListener("click", e => {
     const o = e.target.closest && e.target.closest(".vref-open"); if (!o) return;
     const m = /^(.+?)\s+(\d+):(\d+)/.exec(String(o.dataset.ref || "").trim()); if (!m) return;
@@ -309,36 +278,25 @@
     setTimeout(() => { const p = C.panes.a; if (pendingJump && p.bookIdx === b && p.chapter === c && verseSpan(b, c, v)) doPendingJump("a", { bookIdx: b, chapter: c }); }, 60);
   }, true);
 
-  /* ================= v4 studio hooks (bibley-studio.js: image maker, memorize, page turn) ================= */
   const SVG_IMG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L5 21"/></svg>';
   const SVG_MEM = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 5 3 3 0 0 0 3 4.5A3 3 0 0 0 12 19z"/><path d="M12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 5 3 3 0 0 1-3 4.5A3 3 0 0 1 12 19z"/><path d="M12 5v14"/></svg>';
-  /* v5.6 UI refresh: line icons (no emoji icons) */
   const IC_EXTRA = { scrollfeed: "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"6\" y=\"3.5\" width=\"12\" height=\"17\" rx=\"2.5\"/><path d=\"M10.5 9.5l3.5 2.5-3.5 2.5z\"/></svg>" };
   const IC = {"sun": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4\"/></svg>", "bookmark": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 3.5h11v17l-5.5-4-5.5 4z\"/></svg>", "flame": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/></svg>", "book": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z\"/><path d=\"M12 6.5v14\"/></svg>", "cross": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v18M7 8h10\"/></svg>", "music": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 18V5.5l11-2V16\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/></svg>", "scroll": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 4h11a2 2 0 0 1 2 2v1h-4\"/><path d=\"M16 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10\"/><path d=\"M7 4a2 2 0 0 0-2 2v11\"/><path d=\"M9 9h4M9 12.5h4\"/></svg>", "download": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11M7.5 10.5L12 15l4.5-4.5\"/><path d=\"M5 19.5h14\"/></svg>", "upload": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 15V4M7.5 8.5L12 4l4.5 4.5\"/><path d=\"M5 19.5h14\"/></svg>", "share": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 15V3.5M8 7.5l4-4 4 4\"/><path d=\"M6 11H5v9.5h14V11h-1\"/></svg>", "check": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>", "type": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 18l4.5-12L13 18M5.6 14h5.8\"/><path d=\"M15.5 11.2c.6-.8 1.5-1.2 2.5-1.2 1.6 0 2.5.9 2.5 2.5V18M20.5 14.2c-.7-.3-1.4-.4-2.2-.4-1.6 0-2.8.8-2.8 2.1s1 2.1 2.3 2.1c1.3 0 2.2-.8 2.7-1.7\"/></svg>", "notes": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z\"/><path d=\"M6 3v18\"/><path d=\"M10 8h6M10 12h6M10 16h4\"/></svg>", "copy": "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"8.5\" y=\"8.5\" width=\"11.5\" height=\"11.5\" rx=\"2\"/><path d=\"M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5\"/></svg>"};
   const studio = () => window.BibleyStudio || null;
   function openImageMaker(d) { const s = studio(); if (s) s.imageMaker(d); else shareSheet(d); }
   function openMemorize(d) { const s = studio(); if (s) s.memorize(d); else toast("Memorize is still loading"); }
 
-  /* ================= verse selection (v5.1: select several verses at once) ================= */
-  // Tap a verse: it is selected and the action bar appears. Tap more verses (same chapter) to add or
-  // remove them. Every action works on the whole selection: highlight colours each verse; copy and share
-  // give one passage in verse order with a proper reference ("John 3:16-18", "John 3:16, 18");
-  // bookmark and note save ONE entry for the range (bibley_vbm_v1 / bibley_notes_v1, key "JHN-3-16.17.18",
-  // with verses:[16,17,18]); Image Maker and Memorize get the combined text + reference.
-  // The selection clears on chapter change and with the X.
   const ICON = {
     note: "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/></svg>", bm: "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 3.5h11v17l-5.5-4-5.5 4z\"/></svg>", copy: "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"8.5\" y=\"8.5\" width=\"11.5\" height=\"11.5\" rx=\"2\"/><path d=\"M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5\"/></svg>", study: "<svg class=\"ui-ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z\"/><path d=\"M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z\"/></svg>",
     share: '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>'
   };
   let sel = null, selBar = null;
-  // "16-18, 20, 22-23" from a sorted list of verse numbers
   function verseLabel(nums) {
     const out = []; let i = 0;
     while (i < nums.length) { let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++; out.push(j > i ? nums[i] + "-" + nums[j] : String(nums[i])); i = j + 1; }
     return out.join(", ");
   }
   function selList() { return sel ? [...sel.verses.values()].sort((a, b) => a.verseNum - b.verseNum) : []; }
-  // the selection as one passage target: single verse = the verse itself (old keys, old behaviour)
   function selTarget() {
     const vs = selList(); if (!vs.length) return null;
     if (vs.length === 1) { const v = vs[0]; return Object.assign({}, v, { ref: refOf(v.bookIdx, v.chapter, v.verseNum), verses: [v.verseNum], single: true }); }
@@ -409,7 +367,6 @@
       toast(await copyText(txt) ? "Copied (sharing isn't available here)" : "Couldn't share");
     });
     act("img", () => { const t = selTarget(); if (t) openImageMaker({ text: t.text, ref: t.ref, version: t.version }); });
-    // 8.9: Memorize adds the verse (or range) to Memory verses (bibley-memverse.js); with its switch off it opens the v4 Memorize sheet
     act("mem", () => { const t = selTarget(); if (!t) return; const M = window.BibleyMemVerse; if (M && M.enabled()) { M.memorize(t); return; } openMemorize({ key: t.key, text: t.text, ref: t.ref, version: t.version, bookIdx: t.bookIdx, chapter: t.chapter, verseNum: t.verseNum }); });
     act("snb", () => { const t = selTarget(); if (!t) return; clearSel(); if (window.BibleyStudyNB) window.BibleyStudyNB.newFromVerse(t); else toast("Notebook is still loading"); });
     act("ai", () => { const t = selTarget(); if (!t) return; if (!window.BibleyVerseAI) { toast("Still loading"); return; } clearSel(); window.BibleyVerseAI.open(t, "explain"); });
@@ -432,12 +389,11 @@
     const note = notes()[t.key], bm = !!vbms()[t.key];
     const nb = selBar.querySelector('[data-a="note"]'); nb.classList.toggle("on", !!note); nb.querySelector("i").textContent = note ? "Edit note" : "Note";
     const bb = selBar.querySelector('[data-a="bm"]'); bb.classList.toggle("on", bm); bb.querySelector("i").textContent = bm ? "Saved" : "Bookmark";
-    if (window.BibleyMemVerse) { try { window.BibleyMemVerse.syncSelbar(); } catch {} }   // 8.9: "Memorizing" when it's already a memory verse
+    if (window.BibleyMemVerse) { try { window.BibleyMemVerse.syncSelbar(); } catch {} }
     document.body.classList.add("fx-selecting");
     placeSelBar();
     selBar.classList.add("open");
   }
-  // sit just above the chapter pager (Prev / dock / Next) when it is at the bottom of the screen
   function placeSelBar() {
     if (!selBar) return;
     const pg = document.querySelector('.pane[data-pane="' + ((sel && sel.pane) || "a") + '"] .pager');
@@ -447,7 +403,6 @@
     selBar.classList.toggle("fx-above-pager", !!off);
   }
   window.addEventListener("resize", () => { if (sel) placeSelBar(); });
-  // note on one verse (old key) or on the selected range (range key); back to the bar afterwards
   function noteSheet(t) {
     const note = notes()[t.key];
     openSheet("verse", (t.single ? refOf(t.bookIdx, t.chapter, t.verseNum) : t.ref) + " \u00b7 " + vname(t.version), body => {
@@ -462,15 +417,13 @@
       box.querySelector('[data-a="back"]').onclick = back;
     });
   }
-  // kept for callers that still open the old one-verse sheet: it now selects that verse
   function verseSheet(v, mode) {
     sel = { pane: v.paneKey || "a", bookIdx: v.bookIdx, chapter: v.chapter, version: v.version, verses: new Map([[v.verseNum, v]]) };
     paintSel(); renderSelBar();
     if (mode === "note") noteSheet(selTarget());
   }
 
-  /* ================= My Bible ================= */
-  let mbFilter = "all", mbQuery = "", mbColor = "";   // 10.0: mbColor = highlight colour filter (bibley-legend.js)
+  let mbFilter = "all", mbQuery = "", mbColor = "";
   function myBibleItems() {
     const out = [];
     const hls = C.getHighlights(), ns = notes(), bms = vbms();
@@ -502,14 +455,12 @@
       const draw = () => {
         const q = mbQuery.trim().toLowerCase();
         let items = all.filter(i => mbFilter === "all" || (mbFilter === "hl" && i.color && (!mbColor || i.color === mbColor)) || (mbFilter === "notes" && i.note) || (mbFilter === "bm" && i.bm));
-        // 10.0 highlight legend: the colour names, tap one to show only that colour
         const lg = top.querySelector(".fx-mb-legend"), LG = window.BibleyLegend;
         if (lg) { lg.innerHTML = LG && mbFilter === "hl" ? LG.legendHtml(mbColor) : "";
           lg.querySelectorAll("[data-lc]").forEach(b => b.onclick = () => { if (b.dataset.lc === "edit") { LG.open(); return; } mbColor = mbColor === b.dataset.lc ? "" : b.dataset.lc; draw(); }); }
         if (q) items = items.filter(i => (i.ref + " " + i.text + " " + (i.note || "")).toLowerCase().includes(q));
         items.sort((a, b) => b.t - a.t);
         let html = "";
-        // a typed reference ("john 3:16", "ps 23") becomes a jump
         const jr = parseJump(mbQuery);
         if (jr) html += `<div class="fx-item" data-jb="${jr.b}" data-jc="${jr.c}" data-jv="${jr.v || ""}"><div class="k chap"></div><div class="b"><div class="r">↪ Go to ${esc(refOf(jr.b, jr.c, jr.v))}</div></div></div>`;
         if (!items.length) html += all.length ? `<div class="fx-empty">Nothing matches "${esc(mbQuery)}".</div>` : `<div class="fx-empty">Nothing saved yet.<br>Tap any verse while you read to highlight it, add a note, or bookmark it.</div>`;
@@ -554,9 +505,7 @@
     const c = +m[2]; if (c < 1 || c > BOOKS[b][2]) return null;
     return { b, c, v: m[3] ? +m[3] : null };
   }
-  // 5.7: the Study Notebook keys ride along; older backups without them import exactly as before.
   const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta"];
-  // 7.4: the recap day log (time in Bibley, chapters opened) rides along too.
   const K_DAYLOG = "bibley_daylog_v1";
   const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1", K.MY, K.STASH]);
   function exportBackup() {
@@ -575,19 +524,18 @@
     };
     merge(K.HL, "obj"); merge(K.NOTES, "obj"); merge(K.VBM, "obj"); merge(K.READ, "obj"); merge(K.ACT, "set");
     if (Array.isArray(d[K.BM])) { const cur = load(K.BM, []); d[K.BM].forEach(x => { if (!cur.some(y => y.bookIdx === x.bookIdx && y.chapter === x.chapter)) cur.push(x); }); save(K.BM, cur); }
-    if (Array.isArray(d[K.MY])) { const cur = myPlans(); d[K.MY].forEach(x => { if (x && x.id && !cur.some(y => y.id === x.id)) cur.push(x); }); save(K.MY, cur); }   // 9.6
+    if (Array.isArray(d[K.MY])) { const cur = myPlans(); d[K.MY].forEach(x => { if (x && x.id && !cur.some(y => y.id === x.id)) cur.push(x); }); save(K.MY, cur); }
     if (d[K.STASH] && typeof d[K.STASH] === "object") save(K.STASH, Object.assign({}, d[K.STASH], stash()));
     if (d[K.PLAN]) { const cur = getPlan(); if (!cur || Object.keys(d[K.PLAN].done || {}).length > Object.keys(cur.done || {}).length) save(K.PLAN, d[K.PLAN]); }
     if (d[K.PREFS] && !localStorage.getItem(K.PREFS)) { save(K.PREFS, d[K.PREFS]); applyPrefs(); }
     if (d[K.NB] && window.BibleyNotes && window.BibleyNotes.importData) window.BibleyNotes.importData(d[K.NB]);
     if (d[K_DAYLOG]) { if (window.BibleyRecap) window.BibleyRecap.importLog(d[K_DAYLOG]); else if (!localStorage.getItem(K_DAYLOG)) save(K_DAYLOG, d[K_DAYLOG]); }
-    if (d.bibley_memverses_v1 && window.BibleyMemVerse) window.BibleyMemVerse.importData(d.bibley_memverses_v1, d.bibley_memverses_prefs_v1);   // 8.9
+    if (d.bibley_memverses_v1 && window.BibleyMemVerse) window.BibleyMemVerse.importData(d.bibley_memverses_v1, d.bibley_memverses_prefs_v1);
     if ((d[SNB_KEYS[0]] || d[SNB_KEYS[1]]) && window.BibleyStudyNB) window.BibleyStudyNB.importData({ notebooks: d[SNB_KEYS[0]], notes: d[SNB_KEYS[1]], meta: d[SNB_KEYS[2]] });
     C.rerender(); C.refreshLists(); updateDock(); toast("Backup imported ✓");
     return true;
   }
 
-  /* ================= plans sheet ================= */
   function streakCard() {
     const s = streak();
     return `<div class="fx-streak"><span class="fire ${s.n ? "" : "off"}">${IC.flame}</span><div><div class="n">${s.n} day${s.n === 1 ? "" : "s"}</div><div class="fx-muted">${s.n ? (s.today ? "You read today. Keep it going!" : "Read today to keep your streak") : "Read a chapter to start a streak"}</div></div></div>`;
@@ -595,7 +543,6 @@
   function todayPlanHtml(st) {
     const rm = readMap(), def = st.def || planDef(st.p.id);
     if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(def.name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
-    // 9.6: custom plans can carry a label (verse ranges) and a title per day, rest days and a later start date
     const label = def.labels && def.labels[st.idx], title = def.titles && def.titles[st.idx];
     let note = "";
     if (st.p.started && st.p.started > dayStr()) note = `Starts ${new Date(st.p.started + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}. You can read ahead.`;
@@ -616,12 +563,11 @@
     openSheet("plans", "Reading plans", body => {
       const sc = h(`<div class="fx-card">${streakCard()}<div class="rc-slot"></div><div class="pg-slot"></div><div class="mv-slot mv-plans"></div></div>`); body.append(sc);
       if (PG()) PG().renderCard(sc.querySelector(".pg-slot")); else sc.querySelector(".pg-slot").remove();
-      if (window.BibleyMemVerse) window.BibleyMemVerse.renderToday(sc.querySelector(".mv-plans"), { plans: true }); else sc.querySelector(".mv-plans").remove();   // 8.9 Memory verses due
+      if (window.BibleyMemVerse) window.BibleyMemVerse.renderToday(sc.querySelector(".mv-plans"), { plans: true }); else sc.querySelector(".mv-plans").remove();
       if (window.BibleyRecap) window.BibleyRecap.renderToday(sc.querySelector(".rc-slot")); else sc.querySelector(".rc-slot").remove();
       const st = planState();
       if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
       body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">${st ? "Switch plan" : "Pick a plan"}</div>`));
-      // 9.6 Make your own plan (bibley-planmaker.js): the buttons sit at the top of the list, your plans first
       const PM = window.BibleyPlanMaker;
       if (PM) { const mk = h(`<div class="fx-row pm-entry"><button class="fx-btn primary" data-a="pmnew" style="flex:1">+ Make your own plan</button><button class="fx-btn" data-a="pmhelp" style="flex:1">Help me build a plan</button></div>`); body.append(mk);
         mk.querySelector('[data-a="pmnew"]').onclick = () => PM.open(); mk.querySelector('[data-a="pmhelp"]').onclick = () => PM.quiz(); }
@@ -646,7 +592,6 @@
     });
   }
 
-  /* ================= verse of the day ================= */
   const VOTD = ["Jeremiah 29:11", "Philippians 4:13", "Isaiah 41:10", "Joshua 1:9", "Romans 8:28", "Proverbs 3:5", "Proverbs 3:6", "Psalm 23:1", "Matthew 11:28", "John 3:16",
     "2 Corinthians 5:17", "Psalm 46:1", "Romans 15:13", "Isaiah 40:31", "Psalm 118:24", "Lamentations 3:22", "Lamentations 3:23", "Philippians 4:6", "Philippians 4:7", "1 Peter 5:7",
     "Psalm 27:1", "Hebrews 11:1", "Romans 8:38", "Romans 8:39", "Galatians 6:9", "Psalm 119:105", "Matthew 6:33", "John 14:27", "John 16:33", "Deuteronomy 31:6",
@@ -687,47 +632,39 @@
     });
   }
 
-  /* ================= today (open screen) ================= */
   function lastPos() { const p = load(K.POS, null); const a = C.panes.a; return p && BOOKS[p.bookIdx] ? p : { bookIdx: a.bookIdx, chapter: a.chapter }; }
   function todaySheet() {
     const hr = new Date().getHours(); const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
     openSheet("today", greet, body => {
       const v = h(`<div class="fx-card gold fx-votd"></div>`); body.append(v); votdCard(v);
-      // v5.5: Daily Dose of Wisdom (bibley-wisdom.js fills this slot; if it is still loading it fills it when it arrives).
       const wz = h(`<div class="fx-wis-slot"></div>`); body.append(wz); if (window.BibleyWisdom) window.BibleyWisdom.render(wz);
       const pos = lastPos();
       const cont = h(`<button class="fx-btn primary block fx-continue" data-a="continue"><span class="fx-cont-ic">${IC.book}</span><span class="t">Continue reading<small style="color:inherit;opacity:.8">${esc(refOf(pos.bookIdx, pos.chapter))} · ${esc(vname(C.panes.a.version))}</small></span><span>→</span></button>`);
       body.append(cont);
       cont.onclick = () => { const a = C.panes.a; closeSheet(); if (a.bookIdx !== pos.bookIdx || a.chapter !== pos.chapter) C.goTo(pos.bookIdx, pos.chapter); };
       body.append(h(`<div style="height:12px"></div>`));
-      // v5.8: Time with God quick toggle (bibley-device.js).
       const tw = h(`<div class="dv-today-slot"></div>`); body.append(tw); if (window.BibleyDevice) window.BibleyDevice.renderToday(tw);
       const st = planState();
       const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div style="height:12px"></div>${todayPlanHtml(st)}` : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
       body.append(pc); wirePlanCard(pc);
-      // v7.4: this week at a glance + the way into the recap (bibley-recap.js)
       if (window.BibleyRecap) window.BibleyRecap.renderToday(pc.querySelector(".rc-slot")); else pc.querySelector(".rc-slot").remove();
-      if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();   // 8.5 Reading progress
-      // 8.6: the Recap card (Today so far / Yesterday, last month, your year; bibley-recap-story.js fills it)
+      if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();
       const rcs = h(`<div class="rcs-today" hidden></div>`); body.append(rcs); if (window.BibleyRecapStory) window.BibleyRecapStory.renderToday(rcs);
       const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
       const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
       body.append(links);
-      // 8.9: the Memory verses card ("N due today"; bibley-memverse.js). Switch off: the v4 "My memory verses" button as before.
       const MV = window.BibleyMemVerse;
       if (MV && MV.enabled()) { const mv = h(`<div class="mv-slot mv-today" data-a="memlist"></div>`); body.append(mv); MV.renderToday(mv); }
       else {
         const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin:12px 0">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
         memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
       }
-      if (window.BibleyTen) window.BibleyTen.renderToday(body);   // 10.0 Today cards: church season, fasting, journal, progress
+      if (window.BibleyTen) window.BibleyTen.renderToday(body);
       links.querySelector('[data-a="mb"]').onclick = myBible; links.querySelector('[data-a="pl"]').onclick = plansSheet; links.querySelector('[data-a="aa"]').onclick = settingsSheet;
     });
     try { localStorage.setItem(K.SEEN, dayStr()); } catch {}
   }
 
-  /* ================= settings ================= */
-  // v5.9: Settings opens the full Settings screen (bibley-settings.js); the classic sheet stays as the fallback.
   function settingsSheet() { if (window.BibleySettings) return window.BibleySettings.open(); return readingSheet(); }
   function readingSheet() {
     openSheet("settings", "Reading settings", body => {
@@ -750,13 +687,11 @@
         setPref(k, k === "lh" ? +b.dataset.v : b.dataset.v);
       }));
       el.querySelector('[data-a="reset"]').onclick = () => { save(K.PREFS, {}); applyPrefs(); readingSheet(); };
-      // v5.8: Settings > Device (bibley-device.js fills this slot; if it is still loading it fills it when it arrives).
       if (window.BibleyDevice) window.BibleyDevice.mountSettings(el.querySelector(".dv-settings-slot"));
       el.querySelector('[data-a="wn"]').onclick = () => { const s = studio(); if (s) { closeSheet(); s.whatsNew(); } else toast("Still loading"); };
     });
   }
 
-  /* ================= share as image ================= */
   const CARD_STYLES = {
     night: { name: "Night", bg: ["#1b2440", "#0b1020"], ink: "#efe7d4", gold: "#d8b673", glow: "#c9a86733" },
     dawn: { name: "Dawn", bg: ["#3a2a5e", "#e08a5b"], ink: "#fff7ec", gold: "#ffe2a8", glow: "#ffd9a044" },
@@ -808,7 +743,6 @@
     });
   }
 
-  /* ================= dock, chapter-done, decorations, swipe ================= */
   let dock;
   function buildDock() {
     const pager = document.querySelector('.pane[data-pane="a"] .pager'); if (!pager || pager.querySelector(".fx-dock")) return;
@@ -816,9 +750,7 @@
     const label = pager.querySelector(".pager-label"); pager.insertBefore(dock, label.nextSibling); pager.classList.add("fx-has-dock");
     dock.querySelector('[data-a="today"]').onclick = todaySheet; dock.querySelector('[data-a="scroll"]').onclick = () => { if (window.BibleyScroll) window.BibleyScroll.open(); else toast("Scroll is still loading"); }; dock.querySelector('[data-a="mb"]').onclick = myBible;
     dock.querySelector('[data-a="plans"]').onclick = plansSheet; dock.querySelector('[data-a="aa"]').onclick = settingsSheet;
-    // 7.7: Writings (bibley-writings.js) - posts from the notebook, comments, friends who can edit
     dock.querySelector('[data-a="writings"]').onclick = () => { if (window.BibleyWritings) window.BibleyWritings.open(); else toast("Writings is still loading"); };
-    // 10.0: Progress (full screen stats, bibley-stats.js); Journal and Calendar (shown when added in Settings > Home & navigation)
     const ten = (k, name) => () => { const M = window[name]; if (M) M.open(); else toast("Still loading"); };
     dock.querySelector('[data-a="progress"]').onclick = ten("progress", "BibleyStats");
     dock.querySelector('[data-a="journal"]').onclick = ten("journal", "BibleyJournal");
@@ -829,7 +761,6 @@
   function updateDock() { if (!dock) return; const s = streak(); const b = dock.querySelector(".fx-streak-b b"); b.textContent = s.n; dock.querySelector(".fx-streak-b").style.opacity = s.n ? 1 : .75; dock.querySelector(".fx-streak-b").classList.toggle("ui-zero", !s.n); }
   function decorate(k) {
     const ns = notes(), bm = vbms();
-    // range bookmarks/notes (v5.1) mark every verse they cover
     const spread = all => { const o = {}; Object.keys(all).forEach(key => { const x = all[key]; o[key] = 1; if (x && Array.isArray(x.verses) && BOOKS[x.bookIdx]) x.verses.forEach(n => { o[vKey(x.bookIdx, x.chapter, n)] = 1; }); }); return o; };
     const nsAll = spread(ns), bmAll = spread(bm);
     document.querySelectorAll(`.pane[data-pane="${k}"] .verses-text span[data-key]`).forEach(s => { s.classList.toggle("fx-has-note", !!nsAll[s.dataset.key]); s.classList.toggle("fx-has-bm", !!bmAll[s.dataset.key]); });
@@ -861,10 +792,9 @@
     const nx = box.querySelector('[data-a="next"]'); if (nx) nx.onclick = () => C.goNext("a");
     refreshDoneButton();
   }
-  window.addEventListener("bibley:progress", () => { try { refreshDoneButton(); } catch {} });   // 8.5
+  window.addEventListener("bibley:progress", () => { try { refreshDoneButton(); } catch {} });
   let swipeDir = { a: null, b: null };
   function onChapter(k, info) {
-    // the selection belongs to one chapter: a different chapter (or version) clears it, a re-render keeps it
     if (sel && sel.pane === k) { if (sel.bookIdx !== info.bookIdx || sel.chapter !== info.chapter || (info.version && sel.version !== info.version)) clearSel(); else paintSel(); }
     cur[k] = info; decorate(k);
     if (k === "a") { addDone(info); doPendingJump(k, info); }
@@ -884,80 +814,67 @@
     });
   }
 
-  /* ================= public hooks ================= */
   window.BibleyFX = {
     onVerseTap(v, span) { onVerseTap(v, span); },
     jumpToVerse: (b, c, v, verses) => jumpTo(b, c, v, verses),
     clearSelection: () => clearSel(),
     redecorate: () => decorateAll(),
-    // v6.3: used by Call Bibley voice control (bibley-call.js); same keys and functions as the verse menu
     voice: { notes: () => notes(), vbms: () => vbms(), toggleVbm: v => { const on = toggleVbm(v); decorateAll(); C.refreshLists(); return on; }, setNote: (v, t) => { setNote(v, t); decorateAll(); C.refreshLists(); }, setHighlight: (v, c) => { setHighlight(v, c); C.rerender && C.rerender(); C.refreshLists(); }, colors: COLORS.slice(), vKey: (b, c, v) => vKey(b, c, v), refOf: (b, c, v) => refOf(b, c, v), prefs: () => prefs(), setPref: (k, v) => setPref(k, v), closeSheet: () => closeSheet(), sheetOpen: () => !!sheetView },
     selection: () => selTarget(),
     onChapter,
     open: { today: todaySheet, myBible, plans: plansSheet, settings: settingsSheet, share: shareSheet, makePlan: o => window.BibleyPlanMaker && window.BibleyPlanMaker.open(o), planQuiz: o => window.BibleyPlanMaker && window.BibleyPlanMaker.quiz(o) },
-    // used by bibley-notes.js (the paged Notes notebook)
     ui: { openSheet, closeSheet, toast, jumpTo, copyText, h, esc, refOf, vname, isOpen: view => sheetView === view, onClose: fn => { onSheetClose = fn; } },
     legacyNotes: {
       key: K.NOTES,
       all: () => notes(),
       set(key, text) { const n = notes()[key]; if (!n) return false; setNote({ key, bookIdx: n.bookIdx, chapter: n.chapter, verseNum: n.verseNum, text: n.verseText, version: n.version }, text); decorateAll(); C.refreshLists(); return true; }
     },
-    // v5.9: used by bibley-settings.js (the Settings screen); same keys, same functions as the classic sheet
     prefs: { get: () => prefs(), set: (k, v) => setPref(k, v), apply: () => applyPrefs(), key: K.PREFS, defaults: PREF_DEF },
     backup: { exportFile: () => exportBackup(), importText: t => importBackup(t), keys: () => BACKUP_KEYS.slice() },
     plan: () => { const s = planState(); return s ? { name: s.def.name, day: s.idx + 1, total: s.total, pct: s.pct, done: s.doneCount } : null; },
     readingSheet: () => readingSheet(),
-    votd: version => getVotd(version || C.panes.a.version),   // 10.0: verse wallpaper (bibley-wallpaper.js)
-    // 9.6: used by bibley-planmaker.js (Make your own plan)
+    votd: version => getVotd(version || C.panes.a.version),
     advent: { start: d => adventStart(d), dayIdx: d => adventDayIdx(d), days: () => ADVENT.map(d => ({ title: d[0], label: d[1] })), catchUp: () => adventCatchUp() },
     plans: { key: K.MY, activeKey: K.PLAN, stashKey: K.STASH, builtIn: () => Object.keys(PLANS).map(id => ({ id, name: PLANS[id].name })), def: id => planDef(id), state: () => planState(), start: (id, o) => startPlan(id, o), open: () => plansSheet(), summarize: chs => summarize(chs), refresh: () => { updateDock(); refreshDoneButton(); }, stash: () => stash(), dayStr: () => dayStr(), isRead: (b, c) => isRead(b, c) },
     _test: { votdRef, planDays, streak, importBackup, exportData: () => { const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
   };
   buildDock(); wireSwipe();
-  // Paged Notes notebook (bibley-notes.js) loads after the core features.
   (function loadNotes() {
     if (document.querySelector('script[data-bibley-notes]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-notes.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-notes.js"; s.defer = true; s.dataset.bibleyNotes = "1"; document.body.appendChild(s);
   })();
-  // v5.8: Device settings - widgets, quiet hours, Time with God (bibley-device.js).
   (function loadDevice() {
     if (document.querySelector('script[data-bibley-device]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-device.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-device.js"; s.defer = true; s.dataset.bibleyDevice = "1"; document.body.appendChild(s);
   })();
-  // v5.9: Settings screen (modes, appearance, Tester) and the Books drawer / top bar (bibley-settings.js, bibley-nav.js).
   ["settings", "nav"].forEach(n => {
     if (document.querySelector('script[data-bibley-' + n + ']')) return;
     if (!document.querySelector('link[href="bibley-' + n + '.css"]')) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-" + n + ".css"; document.head.appendChild(l); }
     const s = document.createElement("script"); s.src = "bibley-" + n + ".js"; s.defer = true; s.setAttribute("data-bibley-" + n, "1"); document.body.appendChild(s);
   });
-  // v6.0: Scroll verse feed and the verse AI sheet (bibley-scroll.js).
   (function loadScroll() {
     if (document.querySelector('script[data-bibley-scroll]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-scroll.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-scroll.js"; s.defer = true; s.dataset.bibleyScroll = "1"; document.body.appendChild(s);
   })();
-  // v5.7: Study Notebook (bibley-studynb.js) - notebooks, templates, linked verses, highlights in one place.
   (function loadStudyNB() {
     if (document.querySelector('script[data-bibley-snb]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-studynb.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-studynb.js"; s.defer = true; s.dataset.bibleySnb = "1"; document.body.appendChild(s);
   })();
-  // v4: Verse Image Maker, Memorize mode and the page turn animation (bibley-studio.js).
   (function loadStudio() {
     if (document.querySelector('script[data-bibley-studio]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-studio.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-studio.js"; s.defer = true; s.dataset.bibleyStudio = "1"; document.body.appendChild(s);
   })();
-  // v5.5: Daily Dose of Wisdom card on the Today screen (bibley-wisdom.js).
   (function loadWisdom() {
     if (document.querySelector('script[data-bibley-wisdom]')) return;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-wisdom.css"; document.head.appendChild(l);
     const s = document.createElement("script"); s.src = "bibley-wisdom.js"; s.defer = true; s.dataset.bibleyWisdom = "1"; document.body.appendChild(s);
   })();
   ["a", "b"].forEach(k => { const p = C.panes[k]; const el = document.querySelector(`.pane[data-pane="${k}"] .verses-text`); if (el) onChapter(k, { bookIdx: p.bookIdx, chapter: p.chapter, version: p.version }); });
-  // Open screen: once a day show Today (verse of the day, continue reading, plan) unless opened from a shortcut.
   const fromShortcut = /^#(search|ask)$/.test(location.hash) || /[?&]src=shortcut/.test(location.search);
   if (!fromShortcut && load(K.SEEN, "") !== dayStr() && localStorage.getItem(K.SEEN) !== dayStr()) setTimeout(() => { if (!document.querySelector("#aiPanel.open, #drawer.open")) todaySheet(); }, 450);
 })();

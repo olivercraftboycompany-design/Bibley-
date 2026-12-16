@@ -1,17 +1,3 @@
-/* bibley-tenwidgets.js - Bibley 10.0 (2026-12-05): data for the Android app's home-screen widgets (window.BibleyWidgetData).
-   How the widgets get their data (found in the installed app, com.olivercraftboy.bibley 2.2): the app's WebView adds a
-   JS bridge, window.BibleyDeviceNative, and the page calls BibleyDeviceNative.setWidgetData(json). The native widgets
-   (Verse, Quick, Streak, Wisdom, Focus) read "cont" (where you are reading), "streak", "plan", "planDay", "planTotal" and
-   "planPct" from it; Verse and Wisdom fetch their own text. Before 10.0 two places sent that JSON (Settings with the plan,
-   the device module with only cont + streak), so the last one to run could drop the plan. Now both send the one full
-   payload made here, plus the new 10.0 data (existing native code ignores keys it doesn't know):
-     season: church season today {name, color, feast, next, nextDay, nextIn}
-     journal: {count, today, last}       fast: running fast {kind, start, goal, hours} or null
-     memDue / mem: memory verses due today {due, total}
-   plus flat copies (seasonName, seasonColor, journalCount, fastRunning, fastHours, memDue) for a simple native reader.
-   A future app build can show them as widgets; until then the four Today cards show the same things in the app.
-   Sent when Bibley goes to the background (the usual moment), when a journal entry, fast, calendar event or memory
-   verse changes, and every 15 minutes while open. Only in the Android app; on the website this does nothing. ASCII only. */
 (() => {
   "use strict";
   if (window.BibleyWidgetData) return;

@@ -1,23 +1,3 @@
-/* bibley-studynb.js - Bibley 7.1 Study Notebook (7.1: phone layout with notebook pills, Write | Preview tabs, one-row toolbar, AI Grammar Fix): a full-page study workspace (was a bottom sheet, 5.7).
-   Desktop/tablet (>= 840px): sidebar (All Notes, Pinned, Highlights & Bookmarks, notebooks, tags, paper)
-   + notes list + editor. Phone: stacked full-screen views (notebooks -> notes -> editor) with back buttons.
-   Editor: H1/H2, bold, italic, quote, callout, bullets, numbers, checklists, divider, undo/redo,
-   Write / Split / Preview, Insert Verse (KJV by reference or keyword), verse preview popovers,
-   word / character count + read time, autosave, paper styles, focus mode, dictation, .md/.txt export, print.
-   New data lives ONLY under new keys (unchanged since 5.7; 7.0 adds optional meta fields paper + mode):
-     bibley_nb_v1_notebooks  [{id,name,color,created}]
-     bibley_nb_v1_notes      [{id,nb,title,body,tags,pinned,tpl,created,updated,from}]
-     bibley_nb_v1_meta       {sort, converted:{srcId:{to,at}}, pins:{srcId:1}, paper, mode}
-   Older notes are READ ONLY from their own keys and shown as imported notebooks:
-     bibley_notes_v1 (verse notes from the reader), bibley_notebook_v1 (the paged notebook),
-     bible_highlights_v2, bible_bookmarks_v2, bibley_vbm_v1. Those keys are never written here.
-   8.4 (2026-11-30): toolbar Feedback (Writing helper) and Proverb (Proverb maker), also in More; see bibley-writehelp.js.
-   7.7 (2026-11-27): Post (editor header and More) publishes the note to Writings (bibley-writings.js).
-   7.5 (2026-11-27): Write mode is a live formatting editor (bibley-mdedit.js): bold shows bold, headings,
-     lists, checklists, quotes, code and dividers show as they are, and no ** marks are seen. The note is
-     still stored as the same Markdown (the hidden textarea stays the source of truth for save, Preview,
-     search, export and sync). New: ``` code blocks (toolbar Code). Notes search offers
-     "Ask AI: find verses about ..." (bibley-versefind.js). */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -33,7 +13,6 @@
   const colorOf = c => (COLORS.find(x => x[0] === c) || COLORS[0])[1];
   const HLC = { yellow: "#e9cf7a", green: "#9fcfae", blue: "#9dbde6", pink: "#e3a9c3", purple: "#b9addf" };
 
-  /* ---------- icons (line, 24 grid) ---------- */
   const sv = (p, s) => `<svg class="ui-ic" viewBox="0 0 24 24" width="${s || 18}" height="${s || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const I = {
     plus: sv('<path d="M12 5v14M5 12h14"/>'),
@@ -87,7 +66,6 @@
     t_devo: sv('<path d="M12 3v4M5.6 6.6l2.8 2.8M3 13h4M17 13h4M15.6 9.4l2.8-2.8M7 18h10M9 21h6M8 13a4 4 0 0 1 8 0"/>', 22)
   });
 
-  /* ---------- verse references ---------- */
   const norm = s => String(s).toLowerCase().replace(/^(iii|ii|i)\s+/, m => ({ "iii ": "3", "ii ": "2", "i ": "1" }[m.replace(/\s+/, " ")] || m)).replace(/^(1st|2nd|3rd)/, m => m[0]).replace(/[.\s]/g, "");
   const ALIAS = {};
   BOOKS.forEach((b, i) => { ALIAS[norm(b[0])] = i; ALIAS[norm(b[1])] = i; });
@@ -109,7 +87,6 @@
     return hits.length === 1 ? hits[0] : -1;
   }
   const RX = /((?:[1-3]|I{1,3})\s?)?([A-Z][a-zA-Z]*\.?)((?:\s+of\s+[A-Z][a-z]+)?)\s?(\d{1,3})(?:\s?:\s?(\d{1,3})(?:\s?[-\u2013]\s?(\d{1,3}))?)?(?![\d:])/g;
-  // Finds verse references in plain text: "John 3:16", "Rom 8:28-30", "1 Cor 13", "Psalm 23".
   function findRefs(text) {
     const out = []; const s = String(text || ""); RX.lastIndex = 0; let m;
     while ((m = RX.exec(s))) {
@@ -119,7 +96,7 @@
       const b = bookFrom(name.replace(/\s+of\s+/i, " of "));
       const c = +m[4], v = m[5] ? +m[5] : null, ve = m[6] ? +m[6] : null;
       if (b < 0 || c < 1 || c > BOOKS[b][2] || (!v && !/[A-Z]/.test(m[2][0]))) continue;
-      if (!v && m[2].replace(".", "").length < 3 && !m[1]) continue; // "Ps 3" ok, but bare 2-letter + chapter only is too loose
+      if (!v && m[2].replace(".", "").length < 3 && !m[1]) continue;
       out.push({ i: start, len: m[0].length, raw: m[0], b, c, v, ve: ve && ve > v ? ve : null, label: BOOKS[b][1] + " " + c + (v ? ":" + v + (ve && ve > v ? "\u2013" + ve : "") : "") });
     }
     return out;
@@ -131,9 +108,7 @@
     FX.jumpToVerse(r.b, r.c, r.v || null, verses);
   }
 
-    /* ---------- formatting: # / ## headings, **bold**, *italic*, > quote, > [!NOTE] callout, lists, - [ ] checklist, --- ---------- */
   function inline(t) {
-    // t is plain text; returns HTML with refs linked and bold/italic applied
     const refs = findRefs(t); let html = "", at = 0;
     const fmt = x => esc(x).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1<i>$2</i>").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1<i>$2</i>");
     refs.forEach(r => { html += fmt(t.slice(at, r.i)); html += `<button type="button" class="snb-ref" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(r.raw)}</button>`; at = r.i + r.len; });
@@ -171,14 +146,12 @@
   const plain = body => String(body || "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2").replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, (x, k) => (CALL[k.toUpperCase()] || k) + ": ").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "\u2014\u2014\u2014").replace(/^\s*[-*]\s\[( )\]\s?/gm, "\u2610 ").replace(/^\s*[-*]\s\[[xX]\]\s?/gm, "\u2611 ").replace(/^\s*[-*]\s+/gm, "\u2022 ");
   const snippet = body => plain(body).replace(/\s+/g, " ").trim().slice(0, 140);
 
-/* ---------- data ---------- */
   const books = () => { const a = rd(KN, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
   const own = () => { const a = rd(KT, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
   const meta = () => { const m = rd(KM, {}); const o = m && typeof m === "object" && !Array.isArray(m) ? m : {}; o.converted = o.converted || {}; o.pins = o.pins || {}; return o; };
   function ensureDefault() { const b = books(); if (!b.length) { b.push({ id: "nb_main", name: "My Study", color: "gold", created: Date.now() }); wr(KN, b); } return b; }
   function oldPages() { const d = rd(OLD.NB, null); if (!d || typeof d !== "object") return { pages: [], notes: [] };
     return { pages: Array.isArray(d.pages) ? d.pages.filter(p => p && p.id) : [], notes: Array.isArray(d.notes) ? d.notes.filter(n => n && n.id) : [] }; }
-  // Imported (read-only) notes from earlier versions, as notebook items.
   function imported() {
     const out = [], m = meta();
     const conv = (id, upd) => { const c = m.converted[id]; return c && (!upd || upd <= c.at); };
@@ -207,7 +180,6 @@
   function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated };
     if (n.from) clean.from = n.from; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
 
-    /* ---------- templates ---------- */
   const today = () => new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const vq = v => v ? (v.text ? `> "${v.text}" \u2014 ${v.ref}` : v.ref) : "";
   const TPL = [
@@ -223,7 +195,6 @@
   ];
   const tplOf = id => TPL.find(t => t.id === id) || TPL[0];
 
-/* ---------- share / copy ---------- */
   function noteText(it) {
     const lines = [it.title || "Untitled", bookName(it.nb) + " \u00b7 " + fmtDate(it.updated)];
     if (it.verseText && it.ref0) lines.push("", `"${it.verseText}" (${refLabel(it.ref0)}${it.version ? ", " + vname(it.version) : ""})`);
@@ -242,7 +213,6 @@
     if (d.toDateString() === now.toDateString()) return "Today " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return d.toLocaleDateString(undefined, sameY ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" }); }
 
-  /* ---------- state ---------- */
   const st = { tab: "notes", nb: "all", tag: null, q: "", hl: "all", hlTab: "hl" };
   const sortMode = () => meta().sort || "recent";
   function filtered() {
@@ -257,7 +227,6 @@
     return items;
   }
 
-    /* ---------- 7.0 full-page workspace ---------- */
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
@@ -296,7 +265,6 @@
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
       if (popEl && !e.target.closest(".snbx-pop")) closePop();
     }, true);
-    // keep the editor above the on-screen keyboard
     const vv = window.visualViewport;
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
@@ -317,7 +285,6 @@
   const jumpRef = r => { close(); jump(r); };
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
-  /* sidebar */
   function drawSide() {
     const side = $(".snbx-side"), nbs = books(), vb = virtBooks(), items = allItems();
     const count = id => items.filter(i => i.nb === id).length;
@@ -343,7 +310,6 @@
   }
   function setPaper(p) { setMeta({ paper: p }); if (root) root.dataset.paper = p; drawSide(); toast("Paper: " + PAPERS.find(x => x[0] === p)[1]); }
 
-  /* notes list */
   function listTitle() { if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; return bookName(st.nb); }
   function drawList() {
     const pane = $(".snbx-list"), own_ = books().some(b => b.id === st.nb) && st.tab === "notes";
@@ -368,7 +334,6 @@
       const x = pane.querySelector(".snbx-pills").scrollLeft; drawSide(); drawList(); const p = $(".snbx-pills"); if (p) p.scrollLeft = x; });
     drawItems();
   }
-  /* phones: notebooks as one row of pills (one tap to switch, no drawer) */
   function pills() {
     const items = allItems(), cnt = id => items.filter(i => i.nb === id).length, tags = [...new Set(items.flatMap(i => i.tags))].sort();
     const on = (tab, nb) => !st.tag && st.tab === tab && (tab === "hl" || st.nb === nb) ? " on" : "";
@@ -380,7 +345,6 @@
     const box = $(".snbx-items"); if (!box) return; box.innerHTML = "";
     if (st.tab === "hl") { (st.hlTab === "saved" ? savedPane : hlPane)(box); return; }
     const list = filtered(), VF = window.BibleyVerseFind, aq = st.q.replace(/\s+/g, " ").trim();
-    // 7.5: "Ask AI: find verses about ..." (bibley-versefind.js) for the text in the search box
     const ai = VF && aq.length >= 3 ? `<button type="button" class="bvf-entry" data-a="aifind">${VF.icon || ""}<span>Ask AI: find verses about \u201c${esc(aq)}\u201d</span></button>` : "";
     box.innerHTML = (list.length ? "" : ai) + (list.length ? list.map(card).join("") + ai : `<div class="snb-empty">${st.q || st.tag ? "Nothing matches that search." : st.nb === "pinned" ? "No pinned notes yet." : "No notes here yet."}</div>`);
     const aib = box.querySelector('[data-a="aifind"]'); if (aib) aib.onclick = () => VF.open(aq, { from: "notebook" });
@@ -396,7 +360,6 @@
     </article>`;
   }
 
-  /* editor */
   function drawEmpty() {
     const ed = $(".snbx-ed"); if (!ed) return;
     ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Pick a note or start a new one</b><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
@@ -473,13 +436,10 @@
     refresh(true);
   }
   let rt;
-  /* 7.5 live editor glue: the textarea holds the Markdown; the editor (wys) shows it formatted */
   let wys = null, pendingCaret = null;
   const MDE = () => window.BibleyMdEditor;
   const wysOn = () => !!(wys && wys.connected() && root && $(".snbx-work") && $(".snbx-work").dataset.mode !== "preview");
-  // copy the editor's caret / selection onto the textarea (as Markdown offsets) before a textarea-based action
   function wysToTa() { const ta = root && $(".snb-ta"); if (!ta || !wysOn()) return false; const r = wys.selectionMd(); if (!r) return false; if (r.md !== ta.value) ta.value = r.md; ta.setSelectionRange(r.s, r.e); return true; }
-  // redraw the editor when the Markdown changed outside it (toolbar, undo, verse insert, grammar, preview ticks)
   function syncWys() {
     if (!wys || !wys.connected()) return; const ta = $(".snb-ta"); if (!ta) return;
     const nv = ta.value, ov = wys.getMd(); let caret = pendingCaret; pendingCaret = null;
@@ -514,7 +474,6 @@
     if (saveNote(n) && isNew && n.from) { const m = meta(); m.converted[n.from] = { to: n.id, at: Date.now() }; wr(KM, m); }
     n._p0 = n.pinned; cur.saved = true; return n.id;
   }
-  /* undo / redo */
   function snap() { const ta = root && $(".snb-ta"); if (!ta || !cur) return; const c = cur, v = ta.value; if (c.hist[c.hi] && c.hist[c.hi].v === v) return;
     c.hist = c.hist.slice(0, c.hi + 1); c.hist.push({ v, s: ta.selectionStart }); if (c.hist.length > 200) c.hist.shift(); c.hi = c.hist.length - 1; }
   function step(d) { const ta = $(".snb-ta"); snap(); const c = cur, j = c.hi + d; if (j < 0 || j >= c.hist.length) { toast(d < 0 ? "Nothing to undo" : "Nothing to redo"); return; }
@@ -532,7 +491,6 @@
     else ta.setRangeText("\n" + (m[2] ? (+m[2] + 1) + ". " : m[1].replace(/\[[xX]\]/, "[ ]").replace(/^>\s?\[!\w+\]\s*/, "> ")), s, ta.selectionEnd, "end");
     snap(); dirty(); refresh();
   }
-  /* toolbar */
   function insertAt(text, block) {
     const ta = $(".snb-ta"); if (!ta) return; snap();
     const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
@@ -547,11 +505,10 @@
     if (f === "fb") return noteFeedback();
     if (f === "pv") return noteProverb();
     const W = wysOn();
-    if (W && (f === "b" || f === "i")) { wys.exec(f); return; }   // live editor: real bold / italic, no ** marks
+    if (W && (f === "b" || f === "i")) { wys.exec(f); return; }
     if (W) wysToTa();
     ta.focus(); snap();
     const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
-    // live editor: keep the caret on its line through a line-prefix change (heading, list, quote...)
     const keep = W && ["h1", "h2", "quote", "callout", "ul", "ol", "cl"].includes(f), kLine = v.slice(0, s).split("\n").length - 1, kEnd = (v.indexOf("\n", s) < 0 ? v.length : v.indexOf("\n", s)) - s;
     const wrapSel = (a, b) => { const mid = v.slice(s, e) || "text"; ta.setRangeText(a + mid + b, s, e, "select"); ta.setSelectionRange(s + a.length, s + a.length + mid.length); };
     const prefix = (p, num) => { const ls = v.lastIndexOf("\n", s - 1) + 1; let le = v.indexOf("\n", e); if (le < 0) le = v.length;
@@ -568,7 +525,6 @@
     else if (W) pendingCaret = ta.selectionEnd;
     snap(); dirty(); refresh();
   }
-  // ``` code block: wrap the selected lines, or unwrap the block the caret is in
   function codeBlock(ta, s, e, v) {
     const L = v.split("\n"), at = p => v.slice(0, p).split("\n").length - 1, a = at(s), b = at(e), F = /^\s*```/;
     const before = L.slice(0, a).filter(l => F.test(l)).length, startPos = k => L.slice(0, k).reduce((n, l) => n + l.length + 1, 0);
@@ -576,7 +532,7 @@
     if (before % 2 === 1) { for (let k = a - 1; k >= 0; k--) if (F.test(L[k])) { open = k; break; } }
     else if (F.test(L[a])) open = a;
     if (open >= 0) { for (let k = Math.max(open + 1, a); k < L.length; k++) if (/^\s*```\s*$/.test(L[k]) && k > open) { close = k; break; } }
-    if (open >= 0) {   // unwrap
+    if (open >= 0) {
       const keepS = s - (s > startPos(open) ? L[open].length + 1 : 0);
       if (close >= 0) L.splice(close, 1); L.splice(open, 1);
       ta.value = L.join("\n"); const p = Math.max(0, Math.min(keepS, ta.value.length)); ta.setSelectionRange(p, p); return;
@@ -591,10 +547,8 @@
   }
   function toggleFocus(on) { if (!root) return; const v = on == null ? !root.classList.contains("focus") : on; root.classList.toggle("focus", v); if (v) setView("ed"); toast(v ? "Focus mode \u00b7 Esc or the corners button to exit" : "Focus mode off"); }
 
-  /* Insert Verse: a reference ("John 3:16", "Ps 23:1-3", "Rom 8:28") or keywords ("peace", "love one another") */
   const groupVerses = vs => { const g = []; vs.forEach(v => { const l = g[g.length - 1]; if (l && l[0].b === v.b && l[0].c === v.c && l[l.length - 1].v === v.v - 1) l.push(v); else g.push([v]); }); return g; };
   const quoteOf = (vs, tr) => { const ref = vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref; return `> "${vs.map(v => v.text).join(" ")}" \u2014 ${ref} (${(tr || "kjv").toUpperCase()})`; };
-  // 10.0: Insert Verse in the ASV too (American Standard Version 1901, public domain, bibles/asv.json.gz), searched in a worker
   const insTr = () => (rd(KM, {}).insTr === "asv" ? "asv" : "kjv");
   const setInsTr = t => { const m = rd(KM, {}); m.insTr = t; wr(KM, m); };
   async function lookupVersesIn(q, tr) {
@@ -640,7 +594,6 @@
     setTimeout(() => q.focus(), 30);
   }
 
-  /* verse preview popover */
   function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
   async function showPop(anchor, r) {
     closePop();
@@ -663,7 +616,6 @@
     } catch (e) { if (popEl === p) $(".snbx-pop-t", p).textContent = "Couldn't load the verse (" + String(e && e.message || e).slice(0, 80) + ")."; }
   }
 
-  /* dictation */
   function stopDictation() { if (rec) { try { rec.stop(); } catch {} rec = null; } }
   function dictate(btn) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -678,7 +630,6 @@
   }
 
 
-  /* ---------- 7.1: AI Grammar Fix (selection, or the whole note). Never writes until you tap Apply. ---------- */
   const G_SYS = "You are a careful proofreader for a personal Bible-study notebook. Fix ONLY spelling, punctuation, capitalization and grammar. " +
     "Do NOT rewrite, reword, shorten or expand the author's sentences, voice or ideas. Do NOT add commentary, notes, explanations or a preamble. " +
     "Keep every line break and blank line exactly where it is. Keep all Markdown exactly as it is: # and ## headings, **bold**, *italic*, > quotes, > [!NOTE] callouts, - and 1. lists, - [ ] and - [x] checklists, --- dividers, ``` code blocks. " +
@@ -693,17 +644,14 @@
     t = t.replace(/^\s*```[a-z]*\s*\n/i, "").replace(/\n\s*```\s*$/, "");
     return t.replace(/^\n+|\s+$/g, "");
   }
-  // v8.7.1: Bibley 3.0 only (window.BibleyAI runs on Bibley 3.0's language model; no cloud)
   async function gAsk(text) {
-    if (window.BibleySafety && window.BibleySafety.intercept(text)) throw window.BibleySafety.error();   // 10.10.1: crisis -> help sheet, no AI
+    if (window.BibleySafety && window.BibleySafety.intercept(text)) throw window.BibleySafety.error();
     const user = "Proofread this text:\n<text>\n" + text + "\n</text>";
     const A = window.BibleyAI; if (!A || !A.raw) throw new Error("The AI isn't available here");
     const raw = await A.raw(G_SYS, user, { maxTokens: Math.min(480, Math.ceil(text.length / 2.6) + 120) });
     return { text: gClean(raw), by: "Bibley 3.0" };
   }
-  // the corrected text must keep every protected verse token and not be wildly different in length
   const gOk = (a, b) => (a.match(/\[\[Q\d+\]\]/g) || []).every(q => b.includes(q)) && b.length > a.length * 0.6 && b.length < a.length * 1.5 + 40;
-  // word-level diff (LCS) -> [[op, text]] with op "=", "+", "-"
   function diff(a, b) {
     const A = a.split(/(\s+)/), B = b.split(/(\s+)/), n = A.length, m = B.length;
     if (n * m > 4e6) return [["-", a], ["+", b]];
@@ -723,13 +671,11 @@
     const orig = ta.value.slice(s, e);
     if (!orig.trim()) { toast("Write something first to check grammar"); return; }
     if (orig.length > 12000) { toast("That's a long note: select a part (up to 12,000 characters) to check", 4000); return; }
-    // protect quoted Bible verses ("> \"...\"" lines): the AI never sees or changes them
     const Q = []; const masked = orig.split("\n").map(l => /^\s*>\s*["\u201c]/.test(l) ? (Q.push(l), "[[Q" + Q.length + "]]") : l).join("\n");
     if (!masked.replace(/\[\[Q\d+\]\]/g, "").trim()) { toast("Only Bible quotes here: nothing to check"); return; }
     const btn = $('[data-a="grammar"]'); gBusy = true; if (btn) { btn.classList.add("busy"); btn.disabled = true; }
     modal("Grammar Check", `<div class="snbx-gm"><div class="snbx-gload"><span class="snbx-spin"></span>Checking grammar\u2026</div></div>`, () => {});
     try {
-      // long notes go in chunks of whole paragraphs
       const parts = [], paras = masked.split(/(\n{2,})/); let buf = "";
       paras.forEach(p => { if ((buf + p).length > 2500 && buf.trim()) { parts.push(buf); buf = ""; } buf += p; }); if (buf) parts.push(buf);
       let fixed = "", by = "";
@@ -767,15 +713,11 @@
       toast(n + " change" + (n === 1 ? "" : "s") + " applied \u00b7 Undo reverts them", 3500);
     };
   }
-  /* modal */
-  /* ---------- 8.4: Writing helper (Get feedback) and Proverb maker (bibley-writehelp.js). Suggestion-only: the note changes
-     only when you tap Insert, and one Undo removes the insert. ---------- */
   const WH = () => window.BibleyWriteHelp;
   function whTools(tb) {
     const w = WH(); if (!w) return ""; const p = w.prefs();
     return (p.helper || p.proverb ? '<span class="sep"></span>' : "") + (p.helper ? tb("fb", w.icons.feedback, "Get feedback (Writing helper)", "Feedback") : "") + (p.proverb ? tb("pv", w.icons.proverb, "Proverb maker", "Proverb") : "");
   }
-  // where the caret / selection is, as Markdown offsets in the textarea
   function caretMd() { const ta = $(".snb-ta"); if (!ta) return null; wysToTa(); return { md: ta.value, s: ta.selectionStart, e: ta.selectionEnd }; }
   function insertBlockAt(pos, md) { const ta = $(".snb-ta"); if (!ta || !cur || cur.imp) return; ta.focus(); ta.setSelectionRange(pos, pos); insertAt(md, true); }
   function noteFeedback() {
@@ -789,7 +731,6 @@
     const c = caretMd(); if (!c) return; const p = w.paragraphAt(c.md, c.s, c.e), md0 = c.md;
     w.proverb({ getText: () => p, onInsert: md => { const ta = $(".snb-ta"); if (!ta) return; insertBlockAt(ta.value === md0 ? p.end : ta.value.replace(/\s+$/, "").length, md); } });
   }
-  // 7.7: Post this note to Writings (bibley-writings.js): confirm sheet, then "Open in Writings"; posted again = "Update post"
   function postNote() {
     const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
     const it = curItem(); if (!it || cur.imp) return;
@@ -804,7 +745,6 @@
   }
   function closeModal() { const m = root && $(".snbx-modal"); if (m) { m.hidden = true; m.innerHTML = ""; } }
 
-  /* export / print */
   const mdOf = it => { const lines = ["# " + (it.title || "Untitled"), "", "_" + bookName(it.nb) + " \u00b7 " + fmtDate(it.updated || Date.now()) + "_", ""];
     if (it.verseText && it.ref0) lines.push(`> "${it.verseText}" \u2014 ${refLabel(it.ref0)}`, "");
     lines.push(String(it.body || "").trim()); if (it.tags && it.tags.length) lines.push("", it.tags.map(t => "#" + t).join(" ")); return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n"; };
@@ -856,7 +796,6 @@
       }); });
   }
 
-  /* notebooks */
   function editBook(id) {
     const nbs = books(), b = id ? nbs.find(x => x.id === id) : null; if (id && !b) return;
     const items = b ? allItems().filter(i => i.nb === b.id) : [];
@@ -892,7 +831,6 @@
     });
   }
 
-/* ---------- highlights and saved ---------- */
   function hlPane(pane) {
     const all = C.getHighlights ? C.getHighlights() : rd(OLD.HL, {}); const q = st.q.trim().toLowerCase();
     let list = Object.keys(all || {}).map(k => Object.assign({ key: k }, all[k])).filter(x => x && BOOKS[x.bookIdx]);
@@ -928,7 +866,6 @@
     el.querySelectorAll(".snb-row[data-i]").forEach(r => r.onclick = () => { const x = cl[+r.dataset.i]; jumpRef({ b: x.bookIdx, c: x.chapter, v: null }); });
   }
 
-    /* ---------- templates picker ---------- */
   function pickTemplate(verse) {
     if (!isOpen()) open({});
     modal("New note", `<div>${verse ? `<div class="snb-attach">${I.link}<span>${esc(verse.ref)}</span></div>` : ""}
@@ -944,7 +881,6 @@
     });
   }
 
-/* ---------- backup ---------- */
   function exportData() { return { notebooks: books(), notes: own(), meta: meta() }; }
   function importData(src) {
     if (!src || typeof src !== "object") return;

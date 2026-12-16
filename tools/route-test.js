@@ -1,16 +1,7 @@
-#!/usr/bin/env node
-/* tools/route-test.js - Bibley 10.8: checks that Study Assistant questions reach the right Bibley 3.0 / 4.0 handler.
-   Runs bibley-v3.js understand() (follow-ups, people, facts, then the rules + classifier router) on a fresh conversation in
-   Node, with the real KJV and router data from this folder. Each case lists the handler(s) that are right for it.
-   Handlers: ref (read verses), search (find verses on a topic), define (word / Strong's dictionary), original (Hebrew / Greek of
-   a verse), explain (what a verse or passage means), ask (open Bible question -> language model with KJV verses), person,
-   fact, chat, clarify, compare.
-   Usage: node tools/route-test.js [-v]   (exit code 1 when any case fails) */
 "use strict";
 const SEL = { ref: "Romans 8:28", text: "And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", chapterRef: "Romans 8" };
-const OPEN = { chapterRef: "Romans 8" };   // a chapter open, no verse tapped
+const OPEN = { chapterRef: "Romans 8" };
 const CASES = [
-  // explain a verse
   ["explain John 3:16", "explain"],
   ["what does John 3:16 mean", "explain"],
   ["What does John 3:16 mean?", "explain"],
@@ -25,7 +16,6 @@ const CASES = [
   ["what does this mean", "explain", SEL],
   ["can you explain this verse", "explain", SEL],
   ["what does this chapter mean", ["explain", "ask"], OPEN],
-  // open Bible questions
   ["who wrote Romans", "ask"],
   ["who wrote the book of Romans", "ask"],
   ["who is the author of Hebrews", "ask"],
@@ -36,7 +26,6 @@ const CASES = [
   ["explain the parable of the prodigal son", "ask"],
   ["is it a sin to be angry", "ask"],
   ["how can I be saved", "ask"],
-  // define a word
   ["define agape", "define"],
   ["what does agape mean", "define"],
   ["what is the meaning of agape", "define"],
@@ -47,12 +36,10 @@ const CASES = [
   ["what is the Greek word for love", "define"],
   ["G26", "define"],
   ["H7965", "define"],
-  // the original language of a verse / word in a verse
   ["what is the Greek of John 1:1", "original"],
   ["show me Romans 8:28 in Greek", "original"],
   ["Genesis 1:1 in Hebrew", "original"],
   ["what does love mean in 1 John 4:8", "original"],
-  // find verses
   ["find verses about hope", "search"],
   ["verses about forgiveness", "search"],
   ["Bible verses about strength", "search"],
@@ -61,7 +48,6 @@ const CASES = [
   ["where in the Bible does it say love is patient", "search"],
   ["which verse says God is love", "search"],
   ["find verses about hope in Romans", "search"],
-  // more phrasings (Bibley 10.8)
   ["what's the meaning of John 3:16", "explain"],
   ["explain Romans 8", "explain"],
   ["break down John 3:16", "explain"],
@@ -85,24 +71,20 @@ const CASES = [
   ["verse for comfort", "search"],
   ["verses about love in 1 John", "search"],
   ["who is Paul", "person"],
-  // numbered books after another word, and the passage each lands on (4th item = the first verse it must pick)
   ["what does 1 John 4:8 say", "ref", null, "1 John 4:8"],
   ["show me 1 Corinthians 13:4", "ref", null, "1 Corinthians 13:4"],
   ["explain 2 Timothy 3:16 for me", "explain", null, "2 Timothy 3:16"],
   ["what does 1 Peter 5:7 mean", "explain", null, "1 Peter 5:7"],
   ["tell me about Psalm 23", "explain", null, "Psalms 23:1"],
   ["what does love mean in 1 John 4:8", "original", null, "1 John 4:8"],
-  // must NOT turn into "explain a verse"
   ["tell me about Moses", "person"],
   ["tell me about grace", ["ask", "define"]],
   ["summarize the book of Romans", "ask"],
   ["what does it mean to me", "ask"],
-  // read a reference
   ["John 3:16", "ref"],
   ["read Psalm 23", "ref"],
   ["Romans 8:28-30", "ref"],
   ["show me 1 Cor 13:4", "ref"],
-  // people, facts, chat
   ["who was Moses", "person"],
   ["how many books are in the Bible", "fact"],
   ["hello", "chat"],

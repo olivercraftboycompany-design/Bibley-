@@ -1,24 +1,3 @@
-/* bibley-move.js - Bibley 10.1 (2026-12-06): Move my account (window.BibleyMove).
-   Bibley's accounts, Cloud Sync and Writings move from the Tab server (bibley.sites.tab.bot, retiring after Sunday,
-   December 20, 2026) to Bibley's own server on Cloudflare (bibley-server.js). The person types their password once:
-     1. sign in to the Tab server (same API as always)            4. set up the same username + password on the new server
-     2. read every synced item (/api/sync)                         5. copy the synced items (same cloud times) and the
-     3. list their Writings (/api/writings?scope=mine, all pages)     Writings (the new server reads each one from Tab
-        and read each one in full (kept for the backup file)          itself with the Tab sign-in, so nothing is forged)
-                                                                   6. check the counts match, then switch this device
-   Nothing is deleted on Tab. Running it again (another phone, a retry) is safe: the new server merges by newest time.
-   Also here: Download my backup (a JSON file: synced items + Writings, from whichever server the account is on, or
-   this device's own data when no server answers), Restore from a backup (into an account on the new server), and the
-   banner with the countdown that shows while this device is signed in to an account still on Tab.
-   Stored: "bibley_move_banner_v1" (when the banner was last closed; device-only, not synced). No native pop-ups:
-   bConfirm/bAlert (bibley-dialog.js) and this file's own full-screen sheet (bibley-move.css).
-   10.1: other devices switch by themselves. A device still signed in to an account on Tab asks the new server
-   (POST /api/migrate/adopt with its Tab sign-in) on startup, when it comes back online and every 30 minutes; once that
-   account has moved, the server answers with a new-server sign-in and the device adopts it (same user id, no second merge)
-   and shows the welcome screen once (bibley-welcome.js). Not moved yet: the banner stays. Old server down: the banner
-   stays and it asks again later. The old server refused the sign-in: it stops asking until the app is opened again.
-   Public: window.BibleyMove = { open(), close(), moveFromTab(opts), downloadBackup(), pickRestore(), restoreText(text),
-   needsMove(), autoSwitch(), banner: { refresh() } } */
 (() => {
   "use strict";
   if (window.BibleyMove) return;
@@ -39,7 +18,6 @@
     shield: sv('<path d="M12 3.5l7 3v5.5c0 4.2-3 7.4-7 8.5-4-1.1-7-4.3-7-8.5V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>', 18)
   };
 
-  /* ---------- network ---------- */
   async function req(base, path, opts) {
     opts = opts || {};
     const h = { "Content-Type": "application/json" }; if (opts.token) h.Authorization = "Bearer " + opts.token;
@@ -54,7 +32,6 @@
   const neu = (path, opts) => req(S.NEW, path, opts);
   async function pool(list, n, fn) { const out = new Array(list.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); } })); return out; }
 
-  /* ---------- reading everything from the Tab server ---------- */
   async function readTab(token, onStep) {
     const pull = await tab("/api/sync", { token });
     const items = pull.items || {};
@@ -75,8 +52,6 @@
       user: user ? { id: user.id, username: user.username, display_name: user.display_name } : null, sync: items, writings: writings || [] };
   }
 
-  /* ---------- the move ---------- */
-  // opts: { username, password, tabToken?, tabUser?, onStep(step, state, info) }. Resolves { token, user, srv:"cf", counts, backup }.
   async function moveFromTab(opts) {
     const step = (k, st, info) => { try { opts.onStep && opts.onStep(k, st, info || {}); } catch {} };
     const username = String(opts.username || "").trim(), password = String(opts.password || "");
@@ -96,8 +71,6 @@
     step("writings", "ok", { n: data.ids.length });
     step("account", "run");
     let moved;
-    // 10.2.1: the password only signed in to Tab (above); the new server gets the key made on this device (and the password
-    // once more only if the account is already there with its old kind of hash: see BibleyServer.withKey)
     const mv = f => neu("/api/migrate/account", { method: "POST", body: Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f) });
     try { moved = S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
     catch (e) { step("account", "fail"); throw kind(e, "new-account"); }
@@ -114,7 +87,7 @@
         const ids = data.ids.slice(i, i + 20);
         try { await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { tab_token: token, ids } }); }
         catch (e) {
-          if (e.code !== "tab_unreachable") throw e;      // the new server can't reach Tab: send what this phone read (own words only)
+          if (e.code !== "tab_unreachable") throw e;
           const ws = data.writings.filter(w => ids.indexOf(w.id) >= 0);
           for (let k = 0; k < ws.length; k += 25) await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { restore: true, writings: ws.slice(k, k + 25) } });
         }
@@ -148,7 +121,6 @@
     return out;
   }
 
-  /* ---------- backup + restore ---------- */
   let lastBackup = null;
   function localBackup() {
     const B = SY(), items = {}, lt = (B && B._test && B._test.meta && B._test.meta().lt) || {};
@@ -215,7 +187,6 @@
     } catch (e) { await bAlert(e.offline ? "You're offline. Connect to the internet and try again." : "The restore stopped: " + String(e.message || e).slice(0, 140), { title: "Couldn't restore" }); return false; }
   }
 
-  /* ---------- the screen ---------- */
   let root = null, running = false, view = { steps: null, result: null, error: null };
   const STEPS = [["signin", "Sign in to the old server"], ["sync", "Read your synced data"], ["writings", "Read your Writings"], ["account", "Set up your account on the new server"], ["copy", "Copy everything over"], ["check", "Check everything arrived"], ["switch", "Switch this device"]];
   const isOpen = () => !!(root && root.classList.contains("open"));
@@ -285,12 +256,12 @@
     if (!/^[A-Za-z0-9_-]{3,24}$/.test(username)) { view.error = { kind: "other", message: "Type your Bibley username (3-24 letters, numbers, _ or -)." }; paint(); return; }
     if (password.length < 6) { view.error = { kind: "tab-password" }; paint(); return; }
     running = true; view = { steps: {}, result: null, error: null }; paint();
-    try { const W = window.BibleyWelcome; if (W && W.prime) W.prime(); } catch {}   // this tap lets the welcome music play later
-    const a = acc(), useTok = null;   // always sign in fresh to Tab: it checks the password before the new server gets it
+    try { const W = window.BibleyWelcome; if (W && W.prime) W.prime(); } catch {}
+    const a = acc(), useTok = null;
     try {
       const r = await moveFromTab({ username, password, tabToken: useTok, onStep: (k, st, info) => {
         const s = view.steps[k] = { st, note: "" };
-        if (k === "sync" && st === "ok") s.note = info.n + " item" + (info.n === 1 ? "" : "s");   // counts items that hold something
+        if (k === "sync" && st === "ok") s.note = info.n + " item" + (info.n === 1 ? "" : "s");
         if (k === "writings" && info.n != null) s.note = st === "ok" ? info.n + " writing" + (info.n === 1 ? "" : "s") : info.d ? info.d + " of " + info.n : "";
         if (k === "copy" && info.n) s.note = (info.d || 0) + " of " + info.n;
         if (k === "check" && st === "ok") s.note = "Everything matches";
@@ -305,7 +276,6 @@
     } catch (e) { running = false; view.error = e; paint(); }
   }
 
-  /* ---------- the banner (while this device is signed in to an account still on Tab) ---------- */
   const banner = {
     el: null,
     refresh() {
@@ -320,8 +290,7 @@
       document.body.appendChild(el);
     }
   };
-  /* ---------- other devices switch by themselves (10.1) ---------- */
-  let auto = { busy: false, last: 0, stop: false }, holdBanner = true;   // at startup: ask the server first (up to 4 s), then show the banner
+  let auto = { busy: false, last: 0, stop: false }, holdBanner = true;
   async function autoSwitch(force) {
     const a = acc();
     if (!a || S.onNew(a) || auto.busy || auto.stop || running) return { state: a && S.onNew(a) ? "moved" : "idle" };
@@ -330,8 +299,8 @@
     auto.busy = true; auto.last = Date.now();
     try {
       const r = await neu("/api/migrate/adopt", { method: "POST", body: { tab_token: a.token } });
-      if (!r.moved || !r.token || !r.user) return { state: "not-moved" };          // not moved yet: the banner stays
-      const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };   // signed out / in meanwhile
+      if (!r.moved || !r.token || !r.user) return { state: "not-moved" };
+      const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
       try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
       banner.refresh(); if (isOpen()) paint();
@@ -339,8 +308,8 @@
       if (!(W && W.show && W.show({ user: r.user, how: "auto" }))) toast("Your account is on Bibley's new server now. This device switched by itself \u2713", 4500);
       return { state: "switched" };
     } catch (e) {
-      if (e.status === 401 || e.status === 400) auto.stop = true;                   // the old server refused this sign-in: Move my account (password) is the way
-      return { state: e.offline || e.code === "tab_unreachable" || e.status >= 500 ? "retry" : "error", error: e.message };   // Tab or the network is down: ask again later
+      if (e.status === 401 || e.status === 400) auto.stop = true;
+      return { state: e.offline || e.code === "tab_unreachable" || e.status >= 500 ? "retry" : "error", error: e.message };
     } finally { auto.busy = false; }
   }
   function boot() {

@@ -1,22 +1,3 @@
-/* bibley-nav.js - Bibley 5.9 (app 1.9): refined top bar and Books drawer.
-   7.5 (2026-11-27): book search offers "Find verses about ... with AI" (bibley-versefind.js) when the text isn't a book name or is 3+ words; Enter opens it when no book matches.
-   9.5 (2026-12-04): book search also offers "Find prophecies about ..." (bibley-prophecy.js) when the text mentions prophecy, the Messiah or the end times.
-   Top bar: Books (top-left) | chapter title | Study | version | Search (top-right) | More.
-   Compare, fullscreen, bookmark and read aloud live in the More menu (the original buttons stay
-   in the page, hidden, and the menu presses them, so their behaviour is unchanged).
-   Books drawer: one book search, Old / New Testament tabs plus Lost Books (and, since 8.1.1, Fathers), bookmarks as a chip row,
-   tidy book rows with chapter counts, and a chapter view with a back arrow.
-   8.1.1 (2026-11-29): a 4th tab, Fathers (Church Fathers & Summa, bibley-fathers.js draws its list via BibleyFathers.drawer()),
-   replaces the separate Fathers & Summa row; short labels Old / New / Lost / Fathers so all four fit at 360px. The tab follows
-   "bibley_fathers_v1" {fathers, summa} (hidden when both are off) and the "bibley:fathers-prefs" event; like the other tabs it is
-   remembered while the app is open (Fathers stays selected when the drawer is reopened).
-   Verse search moved to its own Search screen (the original search box and results are moved
-   there with their handlers). No storage keys are added or changed here.
-   8.5 (2026-12-02): Reading progress (bibley-progress.js): a row at the top of the Old / New lists, read and part-read chapters
-   marked in the chapter grid with a "Mark read" link, More > Reading progress and More > Mark what I've read. All follow its Settings switch.
-   10.10.13 (2026-12-12): Books search shows one results card (Go to / books / search verse text / AI / prophecies); the tabs and the
-   bookmark chips hide while the box has text; Enter takes the top row.
-   8.9 (2026-12-02): More > Memory verses (bibley-memverse.js; "(N due)" when verses are due), shown while its Settings switch is on. */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -43,7 +24,6 @@
   const bname = b => b[1] === "Psalm" ? "Psalms" : b[1];
   const GROUP_NAMES = { law: "Law", history: "History", "history-nt": "History", poetry: "Poetry & Wisdom", wisdom: "Poetry & Wisdom", prophets: "Prophets", "major-prophets": "Major prophets", "minor-prophets": "Minor prophets", gospels: "Gospels", letters: "Letters", "pauline": "Paul's letters", "general": "General letters", prophecy: "Prophecy" };
 
-  /* ================= top bar ================= */
   const hr = header.querySelector(".header-right");
   const vs = $("versionSelect");
   const mk = (id, label, ic) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "bn-hb"; b.setAttribute("aria-label", label); b.title = label; b.innerHTML = ic; return b; };
@@ -52,18 +32,14 @@
   document.documentElement.classList.add("bn-on");
   const openNav = $("openNavBtn"); if (openNav) { openNav.setAttribute("aria-label", "Books"); openNav.title = "Books"; }
 
-  // More menu
-  // 10.9.1: The Potter's Wheel (Settings page with every customization), in the App group
   const POTTER_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="19" rx="8.5" ry="2"/><path d="M9 16.8c-1.6-1.4-2.5-3.3-2.5-5.3 0-1.7.9-3 2.2-3.8.5-.3.8-.8.8-1.4V4.5h5v1.8c0 .6.3 1.1.8 1.4 1.3.8 2.2 2.1 2.2 3.8 0 2-.9 3.9-2.5 5.3"/><path d="M9.5 4.5h5"/></svg>';
   let menu = null;
   function menuItems() {
     const bm = $("bookmarkBtn"), cmp = $("compareBtn"), fs = $("fullscreenBtn");
     const marked = bm && bm.classList.contains("active"), comparing = cmp && cmp.classList.contains("active"), full = fs && fs.classList.contains("active");
     return [["scroll", IC.scroll, "Scroll verses"], ["liked", IC.heart, "Liked verses"], ["bm", IC.bookmark, marked ? "Remove chapter bookmark" : "Bookmark this chapter", marked], ["tts", IC.audio, window.BibleyDrama && window.BibleyDrama.prefs().on ? "Listen (dramatized)" : "Read this chapter aloud"], ["cmp", IC.compare, comparing ? "Stop comparing" : "Compare translations", comparing]].concat(window.BibleyReading ? [["print", IC.print, comparing ? "Print both translations" : "Print chapter"]] : []).concat([
-      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat(window.BibleySettings ? [["potter", POTTER_IC, "The Potter\u2019s Wheel"]] : []).concat([["set", IC.gear, "Settings"]]);   // 10.0: Journal, Calendar, Fasting, dictionary, Hebrew & Greek, family tree, wallpaper (bibley-ten.js registry)
+      ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat(window.BibleySettings ? [["potter", POTTER_IC, "The Potter\u2019s Wheel"]] : []).concat([["set", IC.gear, "Settings"]]);
   }
-  // 10.9: the More menu in labelled groups instead of one long list. Every row keeps its own button and handler; rows this file
-  // does not know (added by other files later) go under "More". The order of groups and rows is this one constant.
   const MENU_GROUPS = [
     ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus", "split"]],
     ["Listen", ["tts"]],
@@ -89,7 +65,6 @@
     menu.style.visibility = ""; fitMenu();
   }
   function closeMenu() { if (menu) { menu.remove(); menu = null; document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", fitMenu); } }
-  // 8.6 (Oliver: "Make it to where you can scroll on the side panel"): the menu stops above the bottom bar and scrolls inside itself.
   function bottomLimit() {
     let lim = window.innerHeight;
     document.querySelectorAll(".fx-dock, .pager, .bs-dock, .bottom-bar, .tab-bar").forEach(el => {
@@ -108,13 +83,13 @@
     if (menu) { closeMenu(); return; }
     menu = document.createElement("div"); menu.className = "bn-menu"; menu.setAttribute("role", "menu");
     menu.innerHTML = menuItems().map(([k, ic, t, on]) => '<button type="button" role="menuitem" data-k="' + k + '" class="' + (on ? "on" : "") + '">' + ic + "<span>" + esc(t) + "</span></button>").join("");
-    menu.style.visibility = "hidden";   // 10.9: shown once grouped (other files add their rows when the menu appears)
+    menu.style.visibility = "hidden";
     document.body.appendChild(menu);
     fitMenu(); window.addEventListener("resize", fitMenu);
     setTimeout(groupMenu, 0);
     menu.querySelectorAll("button").forEach(b => b.onclick = () => {
       const k = b.dataset.k; closeMenu();
-      if (window.BibleyTen && window.BibleyTen.menuGo(k)) return;   // 10.0
+      if (window.BibleyTen && window.BibleyTen.menuGo(k)) return;
       if (k === "bm") { const x = $("bookmarkBtn"); if (x) x.click(); }
       if (k === "cmp") { const x = $("compareBtn"); if (x) x.click(); }
       if (k === "fs") { const x = $("fullscreenBtn"); if (x) x.click(); }
@@ -123,13 +98,13 @@
       if (k === "tts") { const x = document.querySelector('.tts-btn[data-pane="a"]'); if (x) x.click(); }
       if (k === "today") FX.open.today();
       if (k === "recap" && window.BibleyRecap) window.BibleyRecap.open();
-      if (k === "memv" && window.BibleyMemVerse) window.BibleyMemVerse.open();   // 8.9 Memory verses
+      if (k === "memv" && window.BibleyMemVerse) window.BibleyMemVerse.open();
       if (k === "pg" && window.BibleyProgress) window.BibleyProgress.open();
       if (k === "pgmark" && window.BibleyProgress) window.BibleyProgress.openMark();
       if (k === "cfa" && window.BibleyFathers) window.BibleyFathers.open();
       if (k === "comm" && window.BibleyStudyTools) window.BibleyStudyTools.openChapterCommentary();
       if (k === "set") FX.open.settings();
-      if (k === "potter" && window.BibleySettings) window.BibleySettings.open("potter");   // 10.9.1 every customization in one place
+      if (k === "potter" && window.BibleySettings) window.BibleySettings.open("potter");
       if (k === "scroll" && window.BibleyScroll) window.BibleyScroll.open();
       if (k === "liked" && window.BibleyScroll) window.BibleyScroll.likedSheet();
     });
@@ -137,7 +112,6 @@
   }
   moreBtn.onclick = openMenu;
 
-  /* ================= Search screen (verse text) ================= */
   const ss = $("scriptureSearch"), ssRow = $("ssScopeRow"), ssRes = $("scriptureSearchResults");
   let sp = null;
   function buildSearch() {
@@ -148,7 +122,6 @@
     if (ss) { ss.placeholder = "Search verse text"; box.appendChild(ss); }
     if (ssRow) body.appendChild(ssRow);
     if (ssRes) body.appendChild(ssRes);
-    // tidy: the drawer's emptied verse-search wrapper
     drawer.querySelectorAll(".search-wrap").forEach(w => { if (!w.children.length) w.classList.add("bn-gone"); });
     sp.querySelector(".bn-sback").onclick = () => history.back();
     if (ssRes) ssRes.addEventListener("click", e => { if (e.target.closest(".ss-item, [data-key], button:not(#ssWholeBibleBtn)")) setTimeout(() => { if (sp.classList.contains("open")) history.back(); }, 60); });
@@ -161,10 +134,8 @@
     setTimeout(() => { try { ss && ss.focus(); } catch {} }, 120);
   }
   searchBtn.onclick = openSearch;
-  // move the verse search out of the drawer now (one search field left in the drawer)
   buildSearch();
 
-  /* ================= Books drawer ================= */
   const head = drawer.querySelector(".drawer-head");
   if (head) { const t = head.querySelector(".title"); if (t) t.innerHTML = 'Books<small class="bn-cur"></small>'; }
   const closeBtn = $("closeNavBtn"); if (closeBtn) { closeBtn.innerHTML = IC.close; closeBtn.setAttribute("aria-label", "Close"); }
@@ -180,7 +151,6 @@
   if (bml && nav.parentNode) nav.parentNode.insertBefore(bml, nav);
   let tab = "ot";
   const marks = () => { try { return C.getBookmarks() || []; } catch { return []; } };
-  // 8.1.1: the Fathers tab shows only while bibley-fathers.js is loaded and at least one of its switches is on
   const cfOn = () => { const F = window.BibleyFathers; return !!(F && F.drawer && F.visible()); };
   function syncCf() {
     const b = nav.querySelector('.bn-tabs [data-t="cf"]'), on = cfOn(), F = window.BibleyFathers;
@@ -194,11 +164,8 @@
     nav.classList.toggle("searching", !!q); drawer.classList.toggle("bn-q", !!q);
     if (!q && tab === "cf") { window.BibleyFathers.drawer(list); return; }
     const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
-    const PGr = !q && window.BibleyProgress ? window.BibleyProgress.drawerRow() : "";   // 8.5 Reading progress row
+    const PGr = !q && window.BibleyProgress ? window.BibleyProgress.drawerRow() : "";
     let html = "", last = "";
-    // 10.10.13: while the search box has text the tabs and bookmarks hide (CSS: .bn-books.searching, #drawer.bn-q) and everything
-    // the text could mean is one results card: Go to (a reference) first, then matching books, then search verse text / AI / prophecies.
-    // The first row is what Enter does. The refbox's own "Go to" row above the tabs is hidden in the drawer (bibley-nav.css).
     if (q) { drawResults(list, q); return; }
     BOOKS.forEach((b, i) => {
       if ((tab === "ot") !== (i < 39)) return;
@@ -216,11 +183,9 @@
     const cur = C.panes.a.bookIdx, bmSet = new Set(marks().map(m => m.bookIdx));
     const qt = (bs.value || "").replace(/\s+/g, " ").trim(), words = qt.split(" ").length;
     const RB = window.BibleyRefBox; let ref = null; try { ref = RB && RB.parse(qt); } catch {}
-    // matching books: name contains the text; for a reference ("John 3") the book it names
     let hits = []; BOOKS.forEach((b, i) => { if (b[1].toLowerCase().includes(q) || b[0].toLowerCase().includes(q)) hits.push(i); });
     if (!hits.length && ref) hits = [ref.b];
     const VF = window.BibleyVerseFind, PF = window.BibleyProphecy;
-    // AI only when the text reads like a topic, not a reference or a book name (7.5 rule: no book match, or 3+ words)
     const aiOn = VF && qt.length >= 3 && !ref && (!hits.length || words >= 3);
     const pfOn = PF && qt.length >= 3 && !ref && (PF.wants(qt) || /\b(messiah|fulfil)/i.test(qt));
     const vsOn = qt.length >= 2;
@@ -244,7 +209,7 @@
   }
   function showChapters(b) {
     const book = BOOKS[b]; const cur = C.panes.a; const bm = new Set(marks().filter(m => m.bookIdx === b).map(m => m.chapter));
-    const P = window.BibleyProgress, pm = P ? P.bookMarks(b) : null;   // 8.5: read / part-read chapters
+    const P = window.BibleyProgress, pm = P ? P.bookMarks(b) : null;
     let g = ""; for (let c = 1; c <= book[2]; c++) g += '<button type="button" class="bn-ch' + (cur.bookIdx === b && cur.chapter === c ? " on" : "") + (bm.has(c) ? " bm" : "") + (pm && pm[c - 1] === 2 ? " bpg-rd" : pm && pm[c - 1] === 1 ? " bpg-pt" : "") + '" data-c="' + c + '">' + c + "</button>";
     const nRead = pm ? pm.filter(x => x === 2).length : 0;
     if (pm) g += '</div><div class="bn-ch-prog"><span>' + (nRead ? nRead + " of " + book[2] + " read" : "None marked read yet") + '</span><button type="button" class="fx-btn small" data-a="bpg">Mark read</button>';
@@ -253,7 +218,7 @@
     chap.querySelector(".bn-cback").onclick = backToBooks;
     const pgb = chap.querySelector('[data-a="bpg"]'); if (pgb) pgb.onclick = () => { try { C.closeDrawer(); } catch {} setTimeout(() => window.BibleyProgress.open({ book: b }), 120); };
     chap.querySelectorAll("[data-c]").forEach(x => x.onclick = () => { const c = +x.dataset.c; C.goTo(b, c); setTimeout(backToBooks, 300); });
-    if (book[2] === 1) { /* one chapter: still let them confirm, it's one tap */ }
+    if (book[2] === 1) {  }
   }
   function backToBooks() { chap.hidden = true; drawer.classList.remove("bn-in-chap"); }
   nav.querySelectorAll(".bn-tabs button").forEach(b => b.onclick = () => {
@@ -262,7 +227,7 @@
   });
   if (bs) bs.addEventListener("input", drawList);
   window.addEventListener("bibley:fathers-prefs", () => drawList());
-  if (bs) bs.addEventListener("keydown", e => { if (e.key !== "Enter" || e.isComposing) return; const t = nav.querySelector(".bn-list .bn-top"); if (t) { e.preventDefault(); t.click(); } });   // 10.10.13: Enter = the top row of the results card
+  if (bs) bs.addEventListener("keydown", e => { if (e.key !== "Enter" || e.isComposing) return; const t = nav.querySelector(".bn-list .bn-top"); if (t) { e.preventDefault(); t.click(); } });
   function onOpen() {
     try { FX.clearSelection(); } catch {}
     document.querySelectorAll(".verses-text span.selected").forEach(s => s.classList.remove("selected"));
@@ -274,13 +239,11 @@
   }
   let wasOpen = false;
   new MutationObserver(() => { const o = drawer.classList.contains("open"); document.documentElement.classList.toggle("bn-drawer-open", o); if (o && !wasOpen) onOpen(); wasOpen = o; }).observe(drawer, { attributes: true, attributeFilter: ["class"] });
-  // swipe the drawer left to close
   let sx = null;
   drawer.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
   drawer.addEventListener("touchend", e => { if (sx != null && sx - e.changedTouches[0].clientX > 70) { try { C.closeDrawer(); } catch {} } sx = null; }, { passive: true });
   drawList();
 
   window.BibleyNav = { openSearch, openMenu, closeMenu, showChapters, backToBooks, drawList };
-  // 10.9: one reference box ("rom 8 28", "ps23") in the Search screen and the Books search (bibley-refbox.js needs the boxes above)
   if (!document.querySelector("script[data-bibley-refbox]")) { const s = document.createElement("script"); s.src = "bibley-refbox.js"; s.dataset.bibleyRefbox = "1"; document.body.appendChild(s); }
 })();

@@ -1,8 +1,4 @@
-/* bibley-versefind.css - Bibley 7.5 (2026-11-27): Find a verse with AI (bibley-versefind.js).
-   The pop-up is the app's shared bottom sheet (.fx-sheet); these rules style its contents and the
-   "Find verses with AI" rows in the Books drawer and the Study Notebook search. */
 
-/* above the full-page Study Notebook (.snbx, z-index 70) while the finder is open */
 html.bvf-on .fx-scrim { z-index: 76; }
 html.bvf-on .fx-sheet { z-index: 77; }
 
@@ -36,7 +32,6 @@ html.bvf-on .fx-sheet { z-index: 77; }
 .bvf-sk i:last-child { width: 74%; }
 @keyframes bvf-sh { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 
-/* entry rows: Books drawer search and Study Notebook search */
 .bvf-entry { display: flex; width: 100%; align-items: center; gap: 10px; border: 1px dashed var(--border); background: rgba(201,168,103,.07); color: var(--gold-soft); border-radius: 12px; padding: 10px 12px; margin: 6px 0; font: 15px 'Source Serif 4', Georgia, serif; text-align: left; cursor: pointer; }
 .bvf-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bvf-entry:active { transform: scale(.99); }

@@ -1,24 +1,3 @@
-/* bibley-recap-story.js - Bibley 8.6 (2026-12-02): the Recap as a story, plus a Share image and the Recap cards on Today.
-   Oliver: "Add a yearly recap" and "Monthly and daily recap". This is not a second feature: it plays the period the Recap sheet
-   (bibley-recap.js, Day | Week | Month | Year) is showing, as full-screen cards you swipe or tap through, like a year-in-review.
-   Every number comes from what bibley-recap.js already reads (window.BibleyRecap.data), so the story and the sheet always agree:
-     chapters read      - "bibley_read_v1" (the day a chapter was marked read in the reader or by a plan day)
-     verses / % Bible   - those chapters' KJV verse counts (bibley-progress.js), out of 31,102
-     streaks, days      - "bibley_activity_v1" (streak days) and every dated record (the sheet's "active days")
-     time, opened       - "bibley_daylog_v1" (7.4 on); Fathers/Summa time, sections, verse images, finished plans (8.6 on)
-     notes, highlights  - the time stamps on verse notes, notebook pages, highlights, saved, liked and memory verses
-     writings           - "bibley_writings_posts_v1" (when a note was first posted)
-     questions to AI    - the chat history on this device (IndexedDB, BibleyCore.chatDB), user messages with a time stamp
-   Reading marked in Mark what I've read (8.5) has no dates, so it never counts toward a period; the reading card adds one line
-   labelled "Overall" with the whole-Bible percent from Reading progress, which does include it.
-   Cards only appear when they have something to show. The last card has a verse, Share image and Done.
-   Share image: a 1080 x 1350 PNG drawn on a canvas in the current theme's colours (dark, Night or light), shared with the Web
-   Share API when the device can share files, otherwise downloaded.
-   Today: one small card ("Recap") with up to three rows: your year (Dec 1 - Jan 15), last month (the first 7 days of a month)
-   and Today so far, or Yesterday when today has nothing yet. Settings > Study & notes > Recap > "Recap cards on Today"
-   (stored as "today" in "bibley_recap_v1", default on).
-   API: window.BibleyRecapStory = { play(period), shareImage(period), makeImage(period), renderToday(el), prefs(), setPrefs(p), isOpen(), close() }
-   ASCII only in this file. */
 (() => {
   "use strict";
   if (window.BibleyRecapStory) return;
@@ -38,7 +17,6 @@
   const pctStr = v => v >= 10 || v === 0 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : v > 0 ? v.toFixed(2) : "0";
   const plural = (n, one, many) => nf(n) + " " + (n === 1 ? one : many);
   const PLAN_NAMES = D.PLAN_NAMES;
-  // closing verses (KJV, public domain)
   const CLOSE = {
     year: ["Psalm 65:11", "Thou crownest the year with thy goodness; and thy paths drop fatness."],
     month: ["Psalm 90:12", "So teach us to number our days, that we may apply our hearts unto wisdom."],
@@ -46,12 +24,10 @@
     day: ["Lamentations 3:22-23", "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness."]
   };
 
-  /* ---------- prefs: Recap cards on Today ---------- */
   const prefs = () => { const p = load(K_PREF, {}) || {}; return { today: p.today !== false }; };
   function setPrefs(o) { const p = load(K_PREF, {}) || {}; if (o && typeof o.today === "boolean") p.today = o.today; save(K_PREF, p); document.querySelectorAll(".rcs-today").forEach(el => renderToday(el)); }
 
-  /* ---------- the period's records ---------- */
-  function periodOf(o) {   // accepts what BibleyRecap's sheet passes, or {tab, day|month|year}
+  function periodOf(o) {
     const today = D.dayStr();
     o = Object.assign({}, o || {});
     if (!o.tab) o.tab = "day";
@@ -72,7 +48,6 @@
     const d = td(o.from), isT = o.from === today, isY = o.from === D.addDays(today, -1);
     return { big: isT ? "Today so far" : isY ? "Yesterday" : fmt(d, { weekday: "long" }), sub: fmt(d, { weekday: isT || isY ? "long" : undefined, month: "long", day: "numeric", year: "numeric" }), short: isT ? "Today" : isY ? "Yesterday" : fmt(d, { month: "long", day: "numeric", year: "numeric" }), live: isT };
   }
-  // the verse you kept most in the period: highlighted, noted, saved, liked or memorized (each counts once per kind)
   function favorite(a) {
     const m = new Map();
     const add = (x, kind) => { if (!x || x.b == null || !BOOKS[x.b] || !x.v) return; const k = x.b + ":" + x.c + ":" + x.v; let e = m.get(k); if (!e) { e = { b: x.b, c: x.c, v: x.v, ref: x.ref, kinds: new Set(), n: 0, t: 0, q: "", color: null }; m.set(k, e); }
@@ -82,7 +57,6 @@
     all.sort((p, q) => q.kinds.size - p.kinds.size || q.n - p.n || q.t - p.t);
     const f = all[0]; f.count = all.length; return f;
   }
-  // questions you asked Bibley AI on this device in the period (chat history keeps a time stamp on every message)
   async function aiQuestions(o) {
     const db = C.chatDB; if (!db || !db.listConversations || !db.getMessages) return 0;
     const lo = D.toDate(o.from).getTime(), hi = D.toDate(D.addDays(o.to, 1)).getTime();
@@ -104,7 +78,6 @@
     return { o, idx, a, tt, fav, topHl: topHl != null ? [topHl, hlBooks[topHl]] : null, streak: s };
   }
 
-  /* ---------- cards ---------- */
   const card = (kind, inner) => ({ kind, html: '<section class="rcs-card rcs-k-' + kind + '"><div class="rcs-in">' + inner + "</div></section>" });
   const eb = t => '<p class="rcs-eb">' + esc(t) + "</p>";
   const big = (n, l) => '<div class="rcs-big"><b>' + n + "</b><span>" + esc(l) + "</span></div>";
@@ -122,7 +95,6 @@
   function buildCards(x, ai) {
     const { o, a, tt, fav, streak } = x, out = [], dur = D.dur;
     if (o.tab === "day") {
-      // 1. the day in one card
       let h = eb(tt.sub) + '<h2 class="rcs-title">' + esc(tt.big) + "</h2>";
       if (a.read.length) h += big(nf(a.read.length), a.read.length === 1 ? "chapter read" : "chapters read") + '<p class="rcs-sub">' + esc(D.summarize(a.read)) + (a.verses ? " \u00b7 " + plural(a.verses, "verse", "verses") : "") + "</p>";
       else if (a.openedOnly.length) h += big(nf(a.openedOnly.length), a.openedOnly.length === 1 ? "chapter opened" : "chapters opened") + '<p class="rcs-sub">' + esc(D.summarize(a.openedOnly)) + "</p>";
@@ -144,10 +116,8 @@
       return out;
     }
     const unit = o.tab === "year" ? "year" : o.tab === "month" ? "month" : "week";
-    // 1. intro
     out.push(card("intro", eb("Bibley recap") + '<h2 class="rcs-hero">' + esc(tt.big) + '</h2><p class="rcs-sub">' + esc(tt.sub) + (tt.live ? " \u00b7 so far" : "") + "</p>" +
       (a.active ? '<p class="rcs-lead">You were in the Word on <b>' + esc(plural(a.active, "day", "days")) + "</b>" + (a.read.length ? " and read <b>" + esc(plural(a.read.length, "chapter", "chapters")) + "</b>" : "") + ".</p>" : "") + '<p class="rcs-hint">Tap to continue</p>'));
-    // 2. reading
     const ov = overall();
     if (a.read.length) {
       out.push(card("read", eb("Reading") + big(nf(a.read.length), a.read.length === 1 ? "chapter read" : "chapters read") +
@@ -158,21 +128,18 @@
       out.push(card("read", eb("Reading") + big(nf(a.openedOnly.length), a.openedOnly.length === 1 ? "chapter opened" : "chapters opened") + '<p class="rcs-sub">Chapters you stayed with for 30 seconds or more</p>' +
         (ov ? '<p class="rcs-note">Overall: ' + pctStr(ov.pct) + "% of the Bible read, counting what you marked yourself.</p>" : "")));
     }
-    // 3. top books
     if (a.top.length) {
       const hi = a.top[0][1];
       out.push(card("books", eb(a.top.length === 1 ? "Your book" : "Top books") + '<ol class="rcs-books">' + a.top.slice(0, 5).map(([b, n], i) =>
         '<li><span class="rcs-bn"><em>' + (i + 1) + "</em>" + esc(D.bookName(b)) + (a.finished.includes(b) ? ' <i class="rcs-fin">' + IC.check + "</i>" : "") + '</span><span class="rcs-bar"><i style="width:' + Math.max(8, Math.round(n / hi * 100)) + '%"></i></span><span class="rcs-bc">' + nf(n) + "</span></li>").join("") + "</ol>" +
         (a.top.length > 5 ? '<p class="rcs-note">' + esc(plural(a.top.length, "book", "books")) + " in all</p>" : "")));
     }
-    // 4. streak + days in the Word
     if (a.active) {
       out.push(card("streak", eb("Showing up") + big(nf(a.best || 0), (a.best === 1 ? "day" : "days") + " longest streak") +
         '<div class="rcs-pair"><div><b>' + nf(a.active) + "</b><span>days in the Word</span></div><div><b>" + Math.round(a.active / Math.max(1, a.total) * 100) + "%</b><span>of " + esc(plural(a.total, "day", "days")) + (tt.live ? " so far" : "") + "</span></div></div>" +
         (streak && streak.n ? '<p class="rcs-note">Current streak: ' + esc(plural(streak.n, "day", "days")) + (streak.today ? "" : ". Read today to keep it going.") + "</p>" : "")));
     }
-    // 5. rhythm
-    const wdName = i => D.fmt(new Date(2023, 0, 1 + i), { weekday: "long" });   // 2023-01-01 was a Sunday
+    const wdName = i => D.fmt(new Date(2023, 0, 1 + i), { weekday: "long" });
     const wdBest = a.wdays.reduce((bi, n, i, arr) => n > arr[bi] ? i : bi, 0);
     if (o.tab === "year" && a.read.length) {
       const ms = Object.keys(a.months).filter(k => a.months[k] > 0).sort((p, q) => a.months[q] - a.months[p] || (p < q ? -1 : 1));
@@ -186,14 +153,11 @@
       out.push(card("rhythm", eb("Best day") + '<h2 class="rcs-title">' + esc(D.fmt(D.toDate(a.bestDay[0]), { weekday: "long", month: "long", day: "numeric" })) + '</h2><p class="rcs-sub">' + esc(plural(a.bestDay[1], "chapter", "chapters")) + " read</p>" +
         (o.tab === "month" && a.wdays[wdBest] ? '<p class="rcs-note">Your best weekday: ' + esc(wdName(wdBest)) + " (" + esc(plural(a.wdays[wdBest], "chapter", "chapters")) + ")</p>" : "")));
     }
-    // 6. favorite verse
     if (fav) out.push(verseCard(fav, o.tab === "year" ? "Your verse of the year" : o.tab === "month" ? "Your verse of the month" : "Your verse of the week"));
-    // 7. notes and writing
     const it = [[IC.note, a.notes.length, "notes", "note"], [IC.hl, a.hls.length, "highlights", "highlight"], [IC.mark, a.saved.length, "saved verses", "saved verse"], [IC.heart, a.likes.length, "liked verses", "liked verse"],
       [IC.brain, a.memAdded.length, "memory verses", "memory verse"], [IC.note, a.wr, "writings posted", "writing posted"], [IC.img, a.im, "verse images", "verse image"]].filter(z => z[1] > 0);
     if (it.length) out.push(card("notes", eb("What you wrote and kept") + '<div class="rcs-grid">' + it.map(([ic, n, many, one]) => "<div>" + ic + "<b>" + nf(n) + "</b><span>" + esc(n === 1 ? one : many) + "</span></div>").join("") + "</div>" +
       (x.topHl && x.topHl[1] > 1 ? '<p class="rcs-note">Most highlighted book: ' + esc(D.bookName(x.topHl[0])) + " (" + nf(x.topHl[1]) + ")</p>" : "")));
-    // 8. time, Fathers, AI
     if (a.secs >= 60 || a.fs >= 60 || a.fo || ai) {
       let h = eb("Time well spent");
       if (a.secs >= 60) h += big(esc(D.durShort(a.secs)), "in Bibley");
@@ -203,7 +167,6 @@
       if (ai) L.push(row(IX.ai, plural(ai, "question", "questions") + " for Bibley AI", "On this device"));
       out.push(card("time", h + (L.length ? '<div class="rcs-rows">' + L.join("") + "</div>" : "") + '<p class="rcs-note">Time is counted while Bibley is open and in use.</p>'));
     }
-    // 9. plans
     if (a.pf.length || a.plan.length) {
       out.push(card("plans", eb(a.pf.length ? (a.pf.length === 1 ? "Plan finished" : "Plans finished") : "Reading plan") +
         (a.pf.length ? '<div class="rcs-rows">' + a.pf.map(t => row(IC.check, PLAN_NAMES[t.split("@")[0]] || t.split("@")[0], "")).join("") + "</div>" : "") +
@@ -213,13 +176,12 @@
     return out;
   }
 
-  /* ---------- the story player ---------- */
   let ov = null, cards = [], at = 0, cur = null, pushed = false;
   const isOpen = () => !!(ov && ov.isConnected);
   async function play(o) {
     const x = collect(o);
     if (!x.a.any) { toast("Nothing recorded for this period yet"); return; }
-    const reuse = pushed; if (ov) { ov.remove(); ov = null; }   // a story already open: replace it, keep its history entry
+    const reuse = pushed; if (ov) { ov.remove(); ov = null; }
     cur = x; cards = buildCards(x, 0); at = 0;
     ov = document.createElement("div"); ov.className = "rcs"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Recap: " + x.tt.short);
     ov.innerHTML = '<div class="rcs-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="rcs-bars" aria-hidden="true"></div><div class="rcs-top"><span class="rcs-brand">Bibley \u00b7 ' + esc(x.tt.short) + '</span><button type="button" class="rcs-x" data-a="close" aria-label="Close">' + IX.x + "</button></div>" +
@@ -232,7 +194,6 @@
     if (!reuse) { try { history.pushState({ bibleyStory: 1 }, ""); pushed = true; } catch (e) { pushed = false; } }
     show(0);
     requestAnimationFrame(() => ov && ov.classList.add("in"));
-    // the AI count is read from the device's chat history; add it when it arrives
     const n = await aiQuestions(x.o);
     if (n && isOpen() && cur === x) { cards = buildCards(x, n); show(Math.min(at, cards.length - 1), 0, true); }
   }
@@ -258,7 +219,6 @@
     if (pushed) { pushed = false; swallow = true; try { history.back(); } catch (e) { swallow = false; } }
   }
   let swallow = false;
-  // Back closes the story only (capture: runs before the sheet's own popstate handler, which would close the Recap sheet too)
   window.addEventListener("popstate", e => {
     if (swallow) { swallow = false; e.stopImmediatePropagation(); return; }
     if (ov && pushed && !(history.state && history.state.bibleyStory)) { pushed = false; close(); e.stopImmediatePropagation(); }
@@ -275,7 +235,6 @@
     el.addEventListener("touchend", e => { if (!ok) return; ok = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { e.preventDefault(); go(dx < 0 ? 1 : -1); } else if (dy > 110 && Math.abs(dy) > Math.abs(dx) * 1.6) close(); }, { passive: false });
   }
-  // fill in verse text that was not stored with the highlight, and the verse of the day
   async function fillVerses(el) {
     const q = el.querySelector(".rcs-q[data-ref] .rcs-load");
     if (q) { const ref = q.parentElement.dataset.ref; try { const t = String(await C.fetchVerseText(ref, "kjv") || "").replace(/\s+/g, " ").trim(); if (q.isConnected) q.parentElement.textContent = t ? "\u201c" + t + "\u201d" : ""; } catch (e) { if (q.isConnected) q.parentElement.textContent = ""; } }
@@ -293,7 +252,6 @@
     }
   }
 
-  /* ---------- Share image ---------- */
   function themeColors() {
     const cs = getComputedStyle(document.documentElement), g = k => (cs.getPropertyValue(k) || "").trim();
     return { bg: g("--bg") || "#141b2e", panel: g("--bg-panel") || "#111a2f", ink: g("--ink") || "#e8e1d0", dim: g("--ink-dim") || "#e8e1d0a6", gold: g("--gold") || "#c9a867", soft: g("--gold-soft") || "#e8d9a8", line: g("--panel-border") || "#2a3658" };
@@ -322,7 +280,6 @@
     ctx.fillText(tt.big, P, 270);
     ctx.fillStyle = col.dim; ctx.font = "400 38px 'Source Serif 4', Georgia, serif";
     ctx.fillText(tt.sub + (tt.live && x.o.tab !== "day" ? " \u00b7 so far" : ""), P, 330);
-    // four stat boxes
     const st = [];
     if (a.read.length || x.o.tab !== "day") st.push([nf(a.read.length), a.read.length === 1 ? "chapter read" : "chapters read"]);
     if (a.verses) st.push([pctStr(a.verses / D.TOTAL_VERSES * 100) + "%", "of the Bible"]);
@@ -345,14 +302,12 @@
       ctx.fillStyle = col.dim; ctx.font = "400 30px 'Source Serif 4', Georgia, serif"; wrap(ctx, l, bw - 68, 2).forEach((ln, k) => ctx.fillText(ln, bx + 34, by + 134 + k * 32));
     });
     let y = 380 + Math.ceil(boxes.length / 2) * (bh + 24) + 44;
-    // top books or the day's chapters
     const books = x.o.tab === "day" ? (a.read.length ? D.summarize(a.read) : "") : a.top.slice(0, 3).map(([b]) => D.bookName(b)).join(" \u00b7 ");
     if (books) {
       ctx.fillStyle = col.gold; ctx.font = "600 26px Fraunces, Georgia, serif"; ctx.fillText((x.o.tab === "day" ? "READ" : "TOP BOOKS").split("").join(String.fromCharCode(8202)), P, y);
       ctx.fillStyle = col.ink; ctx.font = "500 44px Fraunces, Georgia, serif"; wrap(ctx, books, W - 2 * P, 2).forEach((ln, k) => ctx.fillText(ln, P, y + 58 + k * 54));
       y += 58 + 54 * Math.min(2, wrap(ctx, books, W - 2 * P, 2).length) + 30;
     }
-    // a verse: the one you kept most, else the closing verse
     let vref = "", vtxt = "";
     if (fav) { vref = fav.ref; vtxt = fav.q; if (!vtxt) { try { vtxt = String(await Promise.race([C.fetchVerseText(fav.ref, "kjv"), new Promise(r => setTimeout(() => r(""), 2500))]) || "").replace(/\s+/g, " ").trim(); } catch (e) {} } }
     if (!vtxt) { const c = CLOSE[x.o.tab] || CLOSE.year; vref = c[0] + " (KJV)"; vtxt = c[1]; }
@@ -368,7 +323,7 @@
     ctx.fillText("B I B L E Y", W / 2, H - 82);
     return cv;
   }
-  function hexA(c, al) {   // "#rrggbb" or "#rrggbbaa" -> rgba with alpha al
+  function hexA(c, al) {
     const m = /^#([0-9a-f]{6})/i.exec(String(c).trim()); if (!m) return c;
     const n = parseInt(m[1], 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + al + ")";
   }
@@ -388,7 +343,6 @@
     toast("Recap image saved to Downloads");
   }
 
-  /* ---------- Today: the Recap card ---------- */
   function todayRows() {
     const today = D.dayStr(), [y, m, d] = today.split("-").map(Number), idx = D.buildIndex(), rows = [];
     const one = (o, title, ic, strong) => { o = periodOf(o); const a = D.aggregate(idx, o.from, o.to); if (!a.any) return;
@@ -414,6 +368,5 @@
   }
 
   window.BibleyRecapStory = { play, shareImage, makeImage, renderToday, prefs, setPrefs, isOpen, close: () => close(), api, _test: { collect, buildCards: (o, ai) => buildCards(collect(o), ai || 0), todayRows, favorite, periodOf, cards: () => cards.map(c => c.kind), at: () => at, go } };
-  // Today may already be open (it opens on launch): fill its slot now
   document.querySelectorAll(".rcs-today").forEach(el => renderToday(el));
 })();

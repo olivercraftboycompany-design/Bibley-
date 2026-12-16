@@ -1,4 +1,3 @@
-/* bibley-studynb.css: Study Notebook (Bibley 5.7 / app 1.7). Flat cards, hairline borders, line icons. */
 .snb { --snb-hair: var(--ui-hair, #c9a86726); --snb-surf: var(--ui-surface, #ffffff08); --snb-surf2: var(--ui-surface-2, #ffffff0d); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: var(--ink); }
 .snb .ui-ic { flex-shrink: 0; }
 .snb-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--snb-hair); background: var(--snb-surf); border-radius: 12px; padding: 0 12px; color: var(--ink-dim); }
@@ -113,15 +112,12 @@ html body .fx-sheet[data-view^="snb"] { height: 88vh; }
 html body .fx-sheet[data-view="snb-view"] .fx-sheet-title, html body .fx-sheet[data-view="snb-edit"] .fx-sheet-title,
 html body .fx-sheet[data-view="snb-view"] .fx-close, html body .fx-sheet[data-view="snb-edit"] .fx-close { display: none; }
 html body .fx-sheet[data-view="snb-view"] .fx-sheet-head, html body .fx-sheet[data-view="snb-edit"] .fx-sheet-head { min-height: 22px; padding-top: 6px; padding-bottom: 0; }
-/* 8 actions in the verse bar now (Notebook added) */
 html body .fx-selbar-acts { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
 html body .fx-selbar-acts .fx-act { padding-left: 0; padding-right: 0; }
 html body .fx-selbar-acts .fx-act i { font-size: 8.6px; letter-spacing: -.035em; overflow: visible; }
 
-/* web: the Android download pill must not cover notebook buttons (Save sits at the bottom of the editor) */
 body:has(.snb) #apk-pill{display:none!important}
 
-/* ---------- Bibley 7.0: full-page Study Notebook workspace ---------- */
 html.snbx-on, html.snbx-on body { overflow: hidden; }
 .snbx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 70; display: grid; grid-template-columns: 1fr; background: var(--bg, #0b1020); color: var(--ink); overflow: hidden; font-size: 15px; }
 .snbx > section, .snbx > aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -189,7 +185,6 @@ html.snbx-on, html.snbx-on body { overflow: hidden; }
 .snbx .snb-live { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 16px 0 6px; }
 .snbx-empty { margin: auto; max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--ink-dim); padding: 30px; }
 .snbx-empty .ui-ic { width: 34px; height: 34px; color: var(--gold); } .snbx-empty b { color: var(--ink); font-size: 17px; } .snbx-empty span { font-size: 14px; line-height: 1.5; }
-/* insert verse + popover + modal */
 .snbx-ins { margin: 8px 12px 0; padding: 10px; border: 1px solid var(--snb-hair); border-radius: 14px; background: var(--bg-panel, #0d1326); box-shadow: 0 12px 30px rgba(0,0,0,.3); z-index: 3; }
 .snbx-ins-res { max-height: 40vh; overflow-y: auto; margin-top: 8px; display: grid; gap: 6px; }
 .snbx-ins-r { text-align: left; border: 1px solid var(--snb-hair); background: var(--snb-surf); color: var(--ink); border-radius: 10px; padding: 9px 11px; cursor: pointer; display: grid; gap: 3px; font: 14px/1.45 system-ui, -apple-system, sans-serif; }
@@ -206,7 +201,6 @@ html.snbx-on, html.snbx-on body { overflow: hidden; }
 .snbx-menu { display: grid; gap: 2px; } .snbx-mt { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 12px 2px 4px; }
 .snbx-mi { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--ink); font: 15px/1.2 system-ui, -apple-system, sans-serif; padding: 11px 8px; border-radius: 10px; cursor: pointer; text-align: left; }
 .snbx-mi:hover { background: var(--snb-surf2); } .snbx-mi[data-m="del"] { color: #ff8a7a; }
-/* phones: one full-screen view at a time */
 .snbx-mob { display: inline-grid; }
 @media (max-width: 839.98px) {
   .snbx[data-view="list"] > :not(.snbx-list):not(.snbx-modal):not(.snbx-pop), .snbx[data-view="side"] > :not(.snbx-side):not(.snbx-modal):not(.snbx-pop), .snbx[data-view="ed"] > :not(.snbx-ed):not(.snbx-modal):not(.snbx-pop) { display: none; }
@@ -214,7 +208,6 @@ html.snbx-on, html.snbx-on body { overflow: hidden; }
   .snbx .snb-tin { font-size: 23px; } .snbx-page { padding: 14px 16px 30px; }
   .snbx-eh .snbx-seg.sm button { padding: 6px 6px; }
 }
-/* desktop / tablet: sidebar + list + editor */
 @media (min-width: 840px) {
   .snbx { grid-template-columns: 250px 330px minmax(0, 1fr); }
   .snbx-mob { display: none !important; }
@@ -226,12 +219,10 @@ html.snbx-on, html.snbx-on body { overflow: hidden; }
   .snbx:has(.snbx-work[data-mode="split"]) .snbx-page { max-width: 1200px; }
 }
 @media (min-width: 840px) and (max-width: 1099.98px) { .snbx { grid-template-columns: 220px 290px minmax(0, 1fr); } }
-/* focus mode: nothing but the page */
 .snbx.focus { grid-template-columns: 1fr !important; }
 .snbx.focus > .snbx-side, .snbx.focus > .snbx-list, .snbx.focus .snbx-meta, .snbx.focus .snb-live, .snbx.focus .snb-lbl, .snbx.focus .snb-tags-in,  .snbx.focus .snbx-eh [data-a="pin"], .snbx.focus .snbx-eh [data-a="more"], .snbx.focus .snbx-eh [data-a="back"] { display: none !important; }
 .snbx.focus > .snbx-ed { display: flex !important; } .snbx.focus [data-a="focus"] { color: var(--gold); background: var(--snb-surf2); }
 .snbx.focus .snbx-eh, .snbx.focus .snbx-tools, .snbx.focus .snbx-foot { background: transparent; border-color: transparent; }
-/* paper styles (dark default, light and sepia themes) */
 .snbx[data-paper="parchment"] .snbx-paper { background: radial-gradient(120% 80% at 50% 0%, #3a2f1c55, transparent 70%), #1d1810; }
 .snbx[data-paper="parchment"] .snbx-page { color: #eadfc4; }
 .snbx[data-paper="lined"] .snb-ta, .snbx[data-paper="lined"] .snbx-pv { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #8fa4c833 27px, #8fa4c833 28px); background-attachment: local; }
@@ -240,7 +231,6 @@ html.theme-light .snbx[data-paper="parchment"] .snbx-paper, html.theme-sepia .sn
 html.theme-light .snbx[data-paper="parchment"] .snbx-page, html.theme-sepia .snbx[data-paper="parchment"] .snbx-page { color: #3b2f1c; }
 html.theme-light .snbx[data-paper="lined"] .snb-ta, html.theme-light .snbx[data-paper="lined"] .snbx-pv, html.theme-sepia .snbx[data-paper="lined"] .snb-ta, html.theme-sepia .snbx[data-paper="lined"] .snbx-pv { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #6a86b430 27px, #6a86b430 28px); }
 html.theme-light .snbx-seg button.on, html.theme-sepia .snbx-seg button.on { color: #fff; }
-/* print / save as PDF */
 #snbx-print { display: none; }
 @media print {
   html.snbx-printing body > *:not(#snbx-print) { display: none !important; }
@@ -253,7 +243,6 @@ html.theme-light .snbx-seg button.on, html.theme-sepia .snbx-seg button.on { col
   #snbx-print .snb-cb svg { width: 9pt; height: 9pt; } #snbx-print .snb-cl { list-style: none; padding-left: 4pt; } #snbx-print hr { border: 0; border-top: 1pt solid #ccc; }
 }
 
-/* ---------- Bibley 7.1: header buttons, pills, grammar check ---------- */
 .snbx-hb { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 11px; border: 1px solid var(--snb-hair); border-radius: 10px; background: var(--snb-surf); color: var(--ink); font: 600 13px/1 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
 .snbx-hb .ui-ic { width: 16px; height: 16px; color: var(--gold); }
 .snbx-hb:hover { border-color: #c9a86766; } .snbx-hb.busy { opacity: .6; pointer-events: none; }
@@ -269,7 +258,6 @@ html.theme-light .snbx-seg button.on, html.theme-sepia .snbx-seg button.on { col
 .snbx-pill.add { color: var(--gold); border-style: dashed; } .snbx-pill .ui-ic { width: 15px; height: 15px; }
 .snbx-lt { flex: 1; min-width: 0; display: none; align-items: center; gap: 2px; font: 600 14px/1.2 system-ui, -apple-system, sans-serif; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .snbx-meta .snbx-mdate { flex: 1; min-width: 0; }
-/* grammar check */
 .snbx-gm { padding: 4px 0 6px; }
 .snbx-gload { display: flex; align-items: center; gap: 10px; padding: 22px 4px; color: var(--ink-dim); font-size: 15px; }
 .snbx-spin { width: 18px; height: 18px; border: 1px solid var(--snb-hair); border-top-color: var(--gold); border-radius: 50%; animation: snbx-spin .8s linear infinite; }
@@ -314,8 +302,6 @@ html.theme-light .snbx-seg button.on, html.theme-sepia .snbx-seg button.on { col
 .snbx-mpaper { display: flex; } .snbx-mpaper button { flex: 1; }
 .snbx-gtext del { margin-right: 3px; }
 
-/* 7.5 (2026-11-27): live formatting editor in Write mode (bibley-mdedit.js). The textarea stays as the
-   hidden Markdown source; .snb-wys shows the note formatted. Also ``` code blocks in Preview. */
 .snbx-work.has-wys .snb-ta { display: none !important; }
 .snbx-work[data-mode="preview"] .snb-wys { display: none; }
 .snb-wys { position: relative; min-height: 46vh; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; caret-color: var(--gold); font: 400 16.5px/28px Georgia, "Iowan Old Style", serif; color: var(--ink); padding: 0 0 24px; }

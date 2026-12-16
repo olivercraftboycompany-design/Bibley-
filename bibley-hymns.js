@@ -1,18 +1,9 @@
-/* bibley-hymns.js - Bibley 10.0 (2026-12-05): music to play on Recap (window.BibleyHymns).
-   Calm instrumental hymns, played by Bibley itself with the Web Audio API (a soft organ-like tone with a little room
-   reverb), so there are no audio files to download and it works offline.
-   Tracks (each tune is public domain; the arrangement and sound are Bibley's own, released CC0):
-     - Old Hundredth (Genevan Psalter, Louis Bourgeois, 1551) - "Praise God, from whom all blessings flow"
-     - New Britain (American folk tune, 1829) - "Amazing Grace"
-     - Hymn to Joy (Ludwig van Beethoven, 1824) - "Joyful, Joyful, We Adore Thee"
-   Play / pause and next on the Recap sheet (and on the lock screen, 10.0: bibley-media.js); the music stops when Recap closes. Nothing is stored. ASCII only. */
 (() => {
   "use strict";
   const T = window.BibleyTen;
   if (!T) return;
   const esc = T.esc;
   const AC = window.AudioContext || window.webkitAudioContext;
-  // notes: "G4:1" = G in octave 4 for 1 beat; "-:1" = rest
   const TRACKS = [
     { id: "oldhundredth", title: "Old Hundredth", sub: "Praise God, from whom all blessings flow", composer: "Louis Bourgeois, 1551", license: "Tune public domain; arrangement CC0", bpm: 66, key: 0,
       seq: "G4:2 G4:1 F#4:1 E4:1 D4:1 G4:1 A4:1 B4:2 -:1 B4:1 B4:1 B4:1 A4:1 G4:1 C5:1 B4:1 A4:2 -:1 G4:1 A4:1 B4:1 A4:1 G4:1 E4:1 F#4:1 G4:2 -:1 D5:1 B4:1 G4:1 A4:1 C5:1 B4:1 A4:1 G4:3 -:2",
@@ -33,7 +24,6 @@
     if (ac) { if (ac.state === "suspended") ac.resume(); return ac; }
     if (!AC) return null;
     ac = new AC(); master = ac.createGain(); master.gain.value = 0.0001;
-    // a small room: decaying noise as the impulse response
     verb = ac.createConvolver(); const len = ac.sampleRate * 2.2, ir = ac.createBuffer(2, len, ac.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.35; const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
@@ -71,7 +61,6 @@
   }
   function next() { const was = playing; stop(false); idx = (idx + 1) % TRACKS.length; if (was) setTimeout(play, 320); else paint(); }
   function prev() { const was = playing; stop(false); idx = (idx + TRACKS.length - 1) % TRACKS.length; if (was) setTimeout(play, 320); else paint(); }
-  // 10.0: lock-screen controls (bibley-media.js) follow the music
   let lastSig = "";
   function emit() {
     const tr = TRACKS[idx], open = [...ui].some(el => el.isConnected && el.closest(".fx-sheet.open")), sig = playing + "|" + idx + "|" + open;
@@ -92,10 +81,7 @@
     el.querySelector('[data-a="nx"]').onclick = next;
     ui.add(el); paint();
   }
-  // stop when the Recap sheet closes (or its music bar leaves the page)
   setInterval(() => { if (!playing) return; const live = [...ui].some(el => el.isConnected && el.closest(".fx-sheet.open")); if (!live) stop(true); }, 800);
-  // 10.0: the music keeps playing with the screen locked where the browser has lock-screen controls (Media Session);
-  // elsewhere it stops when Bibley goes to the background, as before
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && playing && !("mediaSession" in navigator)) stop(false); });
 
   window.BibleyHymns = { TRACKS: TRACKS.map(t => ({ id: t.id, title: t.title, sub: t.sub, composer: t.composer, license: t.license })), mount, play, stop, next, prev, isPlaying: () => playing, _test: { parse, freq } };

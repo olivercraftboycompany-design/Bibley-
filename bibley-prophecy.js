@@ -1,31 +1,3 @@
-/* bibley-prophecy.js - Bibley 9.5 (2026-12-04): Prophecy Finder.
-   Browse and search the prophecies of the Bible in a pop-up sheet. Each prophecy shows its reference and King James text,
-   who spoke it and roughly when, a one-line summary, where Scripture records its fulfillment (tap to open), and a status
-   tag: Fulfilled / Partly fulfilled / Future / Interpretations differ.
-
-   1. The library: bibley-prophecies.json (precached by sw.js, so it works offline) holds 242 prophecies in 10 categories
-      (the Messiah's first coming, Christ's return, God's coming kingdom, the Spirit and the Gentiles, Israel and Judah, the
-      nations, Daniel's visions, spoken by Jesus, fulfilled within the Old Testament, the apostles and the last days), each
-      { id, ref, speaker, date, cat, status, ful[], summary, tags }. Every reference in it was checked against the KJV text
-      before shipping. The home view lists the categories with counts; every list can be filtered by status; typing searches
-      the library instantly by keyword or by reference ("Daniel 9", "Isaiah 53:7"), with no network.
-   2. AI search (Find / Enter, or when opened with a query): the text goes to Bibley's AI engine (window.BibleyAI.raw: the
-      user's Cloud AI pick - Groq, Gemini or Qwen with their backups - falling back to the on-device Bibley Agents, see
-      bibley-local-ai.js). The AI answers ONLY with lines in a strict format:
-        "PROPHECY: <Book> <ch>:<v>[-<v>] | <speaker>, <when> | <STATUS> | <fulfillment refs; ...> | <summary>"
-      Every reference is checked against the real King James text (window.BibleyLocalAI.ensureKJV / passage): a reference
-      that does not exist is dropped, and a prophecy whose own reference is wrong is dropped entirely. An AI result that
-      overlaps a library entry is shown as the library entry; the rest are marked "AI". Verse text shown is always the KJV
-      text from the app's data, never text written by the AI. If the AI can't be reached, "Try again"; the library still works.
-   3. Neutral on the end times: the AI is told to use "Interpretations differ" for end-times prophecy unless every major
-      view agrees, and any end-times passage (Daniel 7-12, the Olivet Discourse, 2 Thessalonians 2, Revelation...) not
-      marked fulfilled carries the line "Christians read the timing and details of this differently."
-   Entry points: More menu > "Prophecy Finder" (added here when the menu opens, like bibley-explore.js);
-   Books > Search books offers "Find prophecies about ..." when the text mentions prophecy, the Messiah or the end times
-   (bibley-nav.js / index.html); the Study Assistant offers "Open Prophecy Finder" under an answer to a prophecy question.
-   Public: window.BibleyProphecy = { open(query, opts), find(query), search(query), library(), wants(text), icon, version }.
-     opts: { cat: "<category id>" | "all" } opens a category; { ai: false } searches only the library.
-   Stores nothing on the device (AI answers are kept in memory for this visit only). ASCII only in this file. */
 (function () {
   "use strict";
   if (window.BibleyProphecy) return;
@@ -63,7 +35,6 @@
   function toast(m, ms) { var f = FX(); if (f && f.ui && f.ui.toast) f.ui.toast(m, ms); }
   function clip(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "\u2026" : s; }
 
-  /* ---------------- references ---------------- */
   function bookIndex(name) {
     var n = String(name || "").replace(/[*_"\u201c\u201d]/g, "").replace(/\s+/g, " ").trim(), c = C();
     if (!n) return -1;
@@ -83,7 +54,6 @@
   function label(r) { return bookName(r.b) + " " + r.c + ":" + r.v1 + (r.v2 > r.v1 ? "-" + r.v2 : ""); }
   function normDash(s) { return String(s || "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\u00a0/g, " "); }
 
-  // "Matthew 2:1-6" -> { name, c, v1, v2 }; "9:15" (no book) uses the previous book name
   var REF_RE = /^\s*((?:[1-3]|I{1,3})?\s*[A-Za-z][A-Za-z .']*?)?\s*(\d{1,3})\s*:\s*(\d{1,3})(?:\s*-\s*(?:\d{1,3}\s*:\s*)?(\d{1,3}))?\s*[a-c]?\s*\.?\s*$/;
   function parseRef(s, prevName) {
     var m = REF_RE.exec(normDash(s).replace(/\*\*/g, "").replace(/\(.*?\)/g, "")); if (!m) return null;
@@ -107,7 +77,6 @@
     return "differ";
   }
 
-  // "PROPHECY: Micah 5:2 | Micah, c. 700 BC | FULFILLED | Matthew 2:1-6; Luke 2:4-7 | summary" -> [{ p, who, status, ful[], summary }]
   function parseAnswer(text) {
     var t = normDash(String(text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\r/g, ""));
     var lines = t.split("\n"), tagged = lines.filter(function (l) { return /^\s*(?:(?:\d{1,2}[.)]|[-*\u2022])\s+)?\**\s*PROPHECY\s*\**\s*[:\-]/i.test(l); });
@@ -128,9 +97,7 @@
     return out;
   }
 
-  /* ---------------- verification against the KJV ---------------- */
   var kjvOk = false;
-  // A parsed reference -> { b, c, v1, v2, ref, text, more } with the real KJV text, or null if it doesn't exist.
   async function resolve(p) {
     if (!p) return null;
     var b = bookIndex(p.name), B = C() && C().BOOKS;
@@ -138,7 +105,7 @@
     var v1 = p.v1, v2 = Math.max(v1, p.v2 || v1);
     if (!kjvOk) { var r0 = { b: b, c: p.c, v1: v1, v2: v2, text: "", more: false }; r0.ref = label(r0); return r0; }
     var Lx = L(), vs = await Lx.passage(b, p.c, v1, v2);
-    if (!vs.length || vs[0].v !== v1) return null;               // the verse doesn't exist in that chapter
+    if (!vs.length || vs[0].v !== v1) return null;
     var r = { b: b, c: p.c, v1: v1, v2: vs[vs.length - 1].v };
     r.ref = label(r);
     r.text = vs.slice(0, SHOW_VERSES).map(function (x) { return (vs.length > 1 ? x.v + " " : "") + String(x.text).replace(/\u00b6\s*/g, ""); }).join(" ");
@@ -158,7 +125,6 @@
     o.endTimes = endTimes(pr);
     return o;
   }
-  // End-times passages: shown with a "Christians read this differently" line unless marked fulfilled.
   function endTimes(r) {
     var n = bookName(r.b), c = r.c;
     return n === "Revelation" || (n === "Daniel" && c >= 7) || (n === "Matthew" && (c === 24 || c === 25)) || (n === "Mark" && c === 13) ||
@@ -171,7 +137,6 @@
     return out;
   }
 
-  /* ---------------- the built-in library (bibley-prophecies.json) ---------------- */
   var libP = null, LIB = null;
   function libUrl() { return (location.hostname === "appassets.androidplatform.net" ? "https://olivercraftboycompany-design.github.io/Bibley-/" : "") + "bibley-prophecies.json"; }
   function catName(id) { var c = LIB && LIB.cats.filter(function (x) { return x.id === id; })[0]; return c ? c.name : ""; }
@@ -195,7 +160,6 @@
     libP.catch(function () { libP = null; });
     return libP;
   }
-  // Fill in the KJV text of library entries (and their fulfillment refs) once the Bible is open; light refs before that.
   async function fillTexts(list) {
     if (!kjvOk) {
       for (var j = 0; j < list.length; j++) { var it0 = list[j]; if (!it0.lib || it0.ful.length || !it0.fulRefs.length) continue; var fl0 = []; for (var k = 0; k < it0.fulRefs.length; k++) { var f0 = await resolve(it0.fulRefs[k]); if (f0) fl0.push(f0); } it0.ful = fl0; }
@@ -208,12 +172,10 @@
     }
   }
 
-  /* ---------------- instant keyword search of the library ---------------- */
   var SSTOP = {}; "the and of to a in that is was for about with be his he it not i shall as by they them but are which this all my what who when where how did does do find show me any prophecy prophecies prophesy prophesied prophet prophets prophetic bible scripture scriptures verse verses tell list from on concerning regarding".split(" ").forEach(function (w) { SSTOP[w] = 1; });
   function qwords(s) { return (String(s || "").toLowerCase().match(/[a-z0-9]+/g) || []).filter(function (w) { return (w.length > 2 || /^\d+$/.test(w)) && !SSTOP[w]; }); }
   function stem(w) { var s = w.replace(/(ies)$/, "y").replace(/(es|s|ed|ing)$/, ""); return s.length >= 4 ? s : w; }
   var END_RE = /\b(end\s*times?|last\s+days|end\s+of\s+(?:the\s+)?(?:world|age)|apocalyp\w*|eschatolog\w*)\b/i;
-  // "Daniel", "Daniel 9", "Isaiah 53:7" -> { b, c, v }
   function refQuery(q) {
     var m = /^\s*((?:[1-3]\s*)?[a-z][a-z .']*?)\s*(\d{1,3})?(?:\s*:\s*(\d{1,3}))?\s*$/i.exec(q); if (!m) return null;
     var b = bookIndex(m[1]); if (b < 0) return null;
@@ -243,14 +205,12 @@
     return scored.filter(function (x) { return x.sc >= need; }).map(function (x) { return x.it; });
   }
 
-  /* ---------------- AI search ---------------- */
   async function openBible() {
     var Lx = L();
     if (!Lx || !Lx.ensureKJV || !Lx.passage) { kjvOk = false; return false; }
     try { await Lx.ensureKJV(); kjvOk = true; } catch (e) { kjvOk = false; }
     return kjvOk;
   }
-  // AI items that match a library entry are swapped for that entry (lib: true); the rest are marked ai: true.
   function mergeAI(results) {
     var out = [];
     results.forEach(function (o) {
@@ -259,11 +219,10 @@
     });
     return dedupe(out);
   }
-  // find(query) -> { results: [library + AI items], source: "ai", error, provider, bible, none }
   async function find(query) {
     var q = String(query || "").replace(/\s+/g, " ").trim();
     if (!q) return { results: [], source: "none" };
-    if (window.BibleySafety && window.BibleySafety.intercept(q)) return { results: [], source: "safety", safety: true, error: "safety" };   // 10.10.1: crisis -> help sheet, no AI
+    if (window.BibleySafety && window.BibleySafety.intercept(q)) return { results: [], source: "safety", safety: true, error: "safety" };
     var key = q.toLowerCase(); if (memo[key]) return memo[key];
     var bible = await openBible();
     try { await loadLib(); } catch (e) {}
@@ -281,7 +240,7 @@
       out.none = !parsed.length;
       out.results = mergeAI(dedupe(res));
       out.dropped = parsed.length - out.results.length;
-      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }   // 10.2: Bibley names only
+      out.provider = AI.last && AI.last.provider; if (out.provider && !/^Bibley/.test(out.provider)) { try { out.provider = /^Groq$/.test(out.provider) && window.BibleyLocalAI ? window.BibleyLocalAI.cloudName() : "Bibley API"; } catch (e) { out.provider = "Bibley API"; } }
       try { console.info("[Bibley Prophecy] AI gave " + parsed.length + " prophecy line(s), " + out.results.length + " verified"); } catch (e) {}
     } catch (e) {
       out.error = (e && e.message) || "error";
@@ -291,7 +250,6 @@
     return out;
   }
 
-  /* ---------------- sheet ---------------- */
   function hookKeys() {
     if (keyHooked) return; keyHooked = true;
     window.addEventListener("keydown", function (e) {
@@ -324,7 +282,7 @@
   function errText(e) {
     if (e === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "You're offline, so the AI can't be reached.";
     if (e === "no-ai") return "The AI engine isn't available here.";
-    if (e === "safety") return "Bibley showed help options instead of searching. You matter: in the US, call or text 988 any time.";   // 10.10.1
+    if (e === "safety") return "Bibley showed help options instead of searching. You matter: in the US, call or text 988 any time.";
     return "Couldn't reach the AI right now.";
   }
   var EXAMPLES = ["Messiah born in Bethlehem", "Babylon", "End times", "Daniel 9", "Cyrus", "Temple destroyed"];
@@ -335,7 +293,6 @@
     var f = FX();
     if (!f || !f.ui || !f.ui.openSheet) { try { console.warn("[Bibley Prophecy] app is still loading"); } catch (e) {} return; }
     hookKeys();
-    // view: "home" (categories) | "cat" | "search"; status: "all" | fulfilled | partly | future | differ
     var st = { view: "home", cat: opts.cat || "", status: "all", q: String(query || "").replace(/\s+/g, " ").trim(), lib: [], ai: null, aiRun: 0, shown: PAGE, rows: [] };
     if (st.cat) st.view = "cat";
     if (st.q) st.view = "search";
@@ -351,7 +308,6 @@
         if (!v) { st.view = "home"; st.q = ""; draw(); input.focus(); return; }
         st.q = v; st.view = "search"; st.status = "all"; st.shown = PAGE; runLib(); runAI(); try { input.blur(); } catch (x) {}
       });
-      // typing searches the library instantly (offline); Find / Enter also asks the AI
       input.addEventListener("input", function () {
         clearTimeout(typeT);
         typeT = setTimeout(function () {
@@ -390,7 +346,6 @@
         return '<p class="bpf-foot">' + (kjvOk ? "Every reference is checked against the Bible text; verse text from the King James Version. " : "") +
           "Dates are traditional and approximate." + (ai ? " Speakers, dates and summaries marked AI are written by the AI." : "") + " Christians differ on many prophecies, especially about the end times.</p>";
       }
-      // home: the categories with counts
       function drawHome() {
         var n = {}; LIB.items.forEach(function (it) { n[it.cat] = (n[it.cat] || 0) + 1; });
         var h = '<p class="bpf-hint">' + LIB.items.length + " prophecies in Bibley's library, with where Scripture records them fulfilled. Type to search them instantly (works offline); tap Find to ask the AI for more.</p>";
@@ -400,7 +355,6 @@
         outEl.innerHTML = h + "</div>";
       }
       function catList() { return st.cat === "all" ? LIB.items.slice() : LIB.items.filter(function (it) { return it.cat === st.cat; }); }
-      // category or search results (library part), paged, with status filter; fills in KJV text for the shown rows
       function showList() {
         if (!LIB) return;
         var my = ++runId, base = st.view === "cat" ? catList() : st.lib, ai = st.view === "search" ? st.ai : null;
@@ -455,7 +409,6 @@
           if (!kjvOk) openBible().then(function (ok) { if (ok && live() && st.view !== "home") showList(); });
         }, function () {
           if (!live()) return;
-          // no library (first visit offline): AI search still works for a typed query
           outEl.innerHTML = '<div class="fx-empty bpf-empty"><b>Couldn\'t open the prophecy library.</b><span>Check the connection and try again.</span><button type="button" class="fx-btn small primary" data-a="reload">Try again</button></div>';
         });
       }
@@ -481,11 +434,9 @@
     toast(ok ? "Copied " + o.p.ref : "Couldn't copy");
   }
 
-  // Does this text ask about prophecy? (Books search offer and the Study Assistant's "Open Prophecy Finder" button.)
   var WANT_RE = /\b(prophec(?:y|ies)|prophes(?:y|ied|ies)|foretold|foretell|messianic|fulfil(?:l|led|ment|s)?\s+(?:prophec|scripture|of)|end\s*times?|last\s+days|second\s+coming|antichrist|rapture|millenni(?:um|al)|tribulation|seventy\s+weeks|70\s+weeks)\b/i;
   function wants(text) { return WANT_RE.test(String(text || "")); }
 
-  /* ---------- More menu entry (bibley-nav.js builds the menu each time it opens) ---------- */
   function addMenu(menu) {
     if (menu.querySelector('[data-k="bpf"]')) return;
     var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.dataset.k = "bpf";

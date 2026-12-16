@@ -1,12 +1,3 @@
-/* bibley-appbg.js - Bibley 10.2 (2026-12-06): app backgrounds, a Tester experiment (window.BibleyAppBg).
-   Settings > The Potter's Wheel > Tester (10.9.1; was Settings > Tester > App background) (the Tester menu appears after tapping the version in About 7 times).
-   Picks a background drawn behind the whole app: a few built-in gradients and colours, or a photo from this device.
-   A photo is scaled down on the phone (longest side 1600 px, JPEG) and kept only on this device in IndexedDB
-   ("bibley_appbg", store "img"); it is never uploaded or synced. A see-through layer in the theme's colour (dark themes:
-   deep navy, light / sepia: paper) sits over it so text stays readable; its strength is adjustable (40-92%).
-   Only while the Tester menu is on: hiding the Tester menu (or "Reset all tester flags") turns the background off.
-   Stored (device-only): "bibley_appbg_v1" {id, dim}. Public: window.BibleyAppBg = { PRESETS, get(), set(patch), setPhoto(file),
-   removePhoto(), hasPhoto(), apply(), active(), thumb(id) } */
 (() => {
   "use strict";
   if (window.BibleyAppBg) return;
@@ -29,14 +20,12 @@
   const tester = () => { try { return !!(JSON.parse(localStorage.getItem(K_FLAGS)) || {}).unlocked; } catch { return false; } };
   const active = () => tester() && get().id !== "none";
 
-  /* ---------- the photo (IndexedDB, this device only) ---------- */
   let dbP = null;
   function db() { if (dbP) return dbP; dbP = new Promise((ok, no) => { try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }); return dbP; }
   async function idb(mode, fn) { const d = await db(); return new Promise((ok, no) => { const tx = d.transaction(STORE, mode), st = tx.objectStore(STORE), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
   const getPhoto = () => idb("readonly", st => st.get("custom")).catch(() => null);
   let photoUrl = "", photoInfo = null;
   async function hasPhoto() { const b = await getPhoto(); return !!b; }
-  // scale on the device: longest side 1600 px, JPEG 0.85 (a 12 MP phone photo becomes about 200-400 KB)
   async function setPhoto(file) {
     if (!file || !/^image\//.test(file.type || "")) throw new Error("Pick a picture (JPEG, PNG, WebP or HEIC)");
     let bmp; try { bmp = await createImageBitmap(file); } catch { throw new Error("Couldn't open that picture"); }
@@ -51,13 +40,11 @@
   }
   async function removePhoto() { await idb("readwrite", st => st.delete("custom")).catch(() => {}); if (photoUrl) { URL.revokeObjectURL(photoUrl); photoUrl = ""; } if (get().id === "custom") set({ id: "none" }); else apply(); }
 
-  /* ---------- drawing it behind the app ---------- */
   let layer = null, css = null, seq = 0;
   function ensure() {
     if (!css) { css = document.createElement("style"); css.id = "bbgCss"; css.textContent =
       "#bibleyAppBg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:#0a0f1d}#bibleyAppBg i{position:absolute;inset:0;background-size:cover;background-position:center}" +
       "#bibleyAppBg .bbg-scrim{background:rgba(12,17,32,var(--bbg-dim,.72))}html.theme-light #bibleyAppBg .bbg-scrim,html.theme-sepia #bibleyAppBg .bbg-scrim{background:rgba(250,247,240,var(--bbg-dim,.72))}" +
-      // let the picture show through the page itself; panels, sheets, bars and cards keep their own colour for contrast
       "html.bbg-on,html.bbg-on body,html.bbg-on .pane,html.bbg-on .pager,html.bbg-on .reader,html.bbg-on .chapter,html.bbg-on main,html.bbg-on .app,html.bbg-on #app,html.bbg-on .panes{background:transparent!important;background-color:transparent!important}";
       document.head.appendChild(css); }
     if (!layer) { layer = document.createElement("div"); layer.id = "bibleyAppBg"; layer.setAttribute("aria-hidden", "true"); layer.innerHTML = '<i class="bbg-img"></i><i class="bbg-scrim"></i>'; document.body.prepend(layer); }

@@ -1,10 +1,3 @@
-/* Bibley 10.10.15 (first 10.10.7): Lightning keeps itself going (cloudflare/worker.js) with a fake D1 + Workers AI + fetch. No network, no real AI.
-   Run: node tests/worker-light.test.mjs
-   Checks: POST /api/light/register (good secret stored, bad / unset secret refused, only https://*.trycloudflare.com accepted),
-   the registered address wins over LIGHT_URL and D1 is read once per request, GET /api/light/status shows no address,
-   auto-wake (once on a Lightning failure, 10.10.15: OIDC token from platform.lightning.ai (client credentials), cached in D1 kv
-   "light_token" and reused until 60 s before expiry, then the start call with Bearer <token>; rate-limited to once per 10 minutes, skipped without config,
-   not on success, run in ctx.waitUntil, neither key nor token ever logged). */
 import fs from "fs"; import path from "path"; import os from "os"; import crypto from "crypto"; import { fileURLToPath, pathToFileURL } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(os.tmpdir(), "bibley-worker-light-" + process.pid + ".mjs");
@@ -41,8 +34,6 @@ function makeEnv(extra) {
     AI: { run: async (model, opts) => { ai.calls.push({ model }); return { response: "Workers AI answer about John 3:16.", usage: { neurons: 1 } }; } } }, extra || {});
   return { env, ai, rl, kv, log };
 }
-// fake fetch: Lightning tunnel answers per `mode` ("ok" | 530 | 502 | 404 | "throw"); platform.lightning.ai's token endpoint answers
-// per opts.token ("ok" | a status number; expires_in opts.ttl, default 3600) and its start API per opts.start (default 200)
 function fakeFetch(mode, opts = {}) {
   const f = { light: [], wake: [], token: [] }, real = globalThis.fetch;
   globalThis.fetch = async (u, o) => {
@@ -55,7 +46,7 @@ function fakeFetch(mode, opts = {}) {
       if (typeof opts.token === "number") return new Response("no", { status: opts.token });
       return new Response(JSON.stringify({ access_token: TOKEN, expires_in: opts.ttl == null ? 3600 : opts.ttl, token_type: "Bearer" }), { status: 200 }); }
     if (u.startsWith("https://platform.lightning.ai/v1/")) { f.wake.push({ url: u, headers: o.headers, body: JSON.parse(o.body), method: o.method }); return new Response("{}", { status: opts.start || 200 }); }
-    if (/lightning\.ai/.test(u)) { f.old = (f.old || 0) + 1; return new Response("moved", { status: 404 }); }   // the old lightning.ai API must not be used
+    if (/lightning\.ai/.test(u)) { f.old = (f.old || 0) + 1; return new Response("moved", { status: 404 }); }
     return real(u, o);
   };
   f.restore = () => { globalThis.fetch = real; };
@@ -74,7 +65,6 @@ const reg = (E, url, secret) => call(E, "POST", "/api/light/register", { body: {
 const Q = { model: "bcl", chips: false, messages: [{ role: "user", content: "What does John 3:16 mean?" }] };
 const chat = (E, user = 1, body = Q) => call(E, "POST", "/api/ai/chat", { body, user });
 
-// ---- register
 { const E = makeEnv({ LIGHT_REGISTER_SECRET: SECRET });
   const [st, j] = await reg(E, "https://brave-otter-abc.trycloudflare.com/some/path", SECRET);
   ok(st === 200 && j.ok && E.kv.get("light_url") && E.kv.get("light_url").v === "https://brave-otter-abc.trycloudflare.com", "good secret: stored origin " + st + " " + JSON.stringify(E.kv.get("light_url")));
@@ -88,13 +78,11 @@ const chat = (E, user = 1, body = Q) => call(E, "POST", "/api/ai/chat", { body, 
 { const E = makeEnv(); const [st] = await reg(E, "https://brave-otter-abc.trycloudflare.com", "");
   ok(st === 403 && !E.kv.has("light_url"), "LIGHT_REGISTER_SECRET unset: register refused"); }
 
-// ---- registered URL wins over LIGHT_URL, one D1 read per request; status hides the URL
 { const E = makeEnv({ LIGHT_REGISTER_SECRET: SECRET, LIGHT_URL: "https://env-light.example" });
   await reg(E, "https://brave-otter-abc.trycloudflare.com", SECRET); E.log.kvReads = 0;
   const F = fakeFetch("ok"); const [st, j] = await chat(E); F.restore();
   ok(st === 200 && j.via === "light" && F.light[0] === "https://brave-otter-abc.trycloudflare.com/v1/chat/completions", "bcl uses the registered URL: " + F.light[0]);
   ok(E.log.kvReads === 1, "D1 light_url read once in the request: " + E.log.kvReads);
-  // bc3 overflow path reads it too (Workers AI out of budget)
   E.env.AI.run = async () => { throw new Error("4006: daily free allocation"); };
   E.log.kvReads = 0; const F2 = fakeFetch("ok"); const [, j2] = await chat(E, 2, { model: "bc3", chips: false, messages: Q.messages }); F2.restore();
   ok(j2.via === "light" && F2.light[0].startsWith("https://brave-otter-abc.trycloudflare.com/") && E.log.kvReads === 1, "bc3 overflow uses the registered URL, one read: " + j2.via + " reads=" + E.log.kvReads);
@@ -105,7 +93,6 @@ const chat = (E, user = 1, body = Q) => call(E, "POST", "/api/ai/chat", { body, 
   ok(j.via === "light" && F.light[0] === "https://env-light.example/v1/chat/completions", "no registered URL: LIGHT_URL used");
   const [, sj] = await call(E, "GET", "/api/light/status"); ok(sj.has_url === true && sj.url_age_seconds === null && sj.last_wake_at === null, "status with env URL only: " + JSON.stringify(sj)); }
 
-// ---- auto-wake
 const warns = []; const realWarn = console.warn; console.warn = (...a) => warns.push(a.join(" "));
 for (const mode of [530, 502, 500, "throw"]) {
   const E = makeEnv(Object.assign({ LIGHT_URL: "https://env-light.example" }, WAKE)); const F = fakeFetch(mode);
@@ -121,11 +108,10 @@ for (const mode of [530, 502, 500, "throw"]) {
   const kt = E.kv.get("light_token"); let kto = null; try { kto = JSON.parse(kt.v); } catch (e) {}
   ok(kto && kto.t === TOKEN && kto.exp > Date.now() + 3500e3 && kto.exp <= Date.now() + 3600e3, mode + ": token cached in kv light_token with expiry");
 }
-// token reuse: a cached token is used until 60 s before it expires, then exchanged again
 { const E = makeEnv(Object.assign({ LIGHT_URL: "https://env-light.example" }, WAKE)); const F = fakeFetch(530);
   await chat(E, 1); E.rl.get("light:wake").window_start -= 601e3; await chat(E, 2); F.restore();
   ok(F.wake.length === 2 && F.token.length === 1 && F.wake[1].headers.Authorization === "Bearer " + TOKEN, "second wake reuses the cached token: token=" + F.token.length + " wake=" + F.wake.length);
-  const o = JSON.parse(E.kv.get("light_token").v); o.exp = Date.now() + 59e3; E.kv.set("light_token", { v: JSON.stringify(o), at: Date.now() });   // 59 s left
+  const o = JSON.parse(E.kv.get("light_token").v); o.exp = Date.now() + 59e3; E.kv.set("light_token", { v: JSON.stringify(o), at: Date.now() });
   E.rl.get("light:wake").window_start -= 601e3; const F2 = fakeFetch(530); await chat(E, 3); F2.restore();
   ok(F2.token.length === 1 && F2.wake.length === 1, "token within 60 s of expiry: exchanged again");
   o.exp = Date.now() + 120e3; E.kv.set("light_token", { v: JSON.stringify(Object.assign(o, { t: "at-OTHER" })), at: Date.now() });
@@ -141,7 +127,7 @@ for (const mode of [530, 502, 500, "throw"]) {
   await chat(E, 1); await chat(E, 2); await chat(E, 3); F.restore();
   ok(F.light.length === 3 && F.wake.length === 1, "wake rate-limited to once per 10 minutes: light=" + F.light.length + " wake=" + F.wake.length);
   const [, sj] = await call(E, "GET", "/api/light/status"); ok(typeof sj.last_wake_at === "number", "status shows last_wake_at"); ok(!JSON.stringify(sj).includes(TOKEN), "status never shows the token");
-  const r = E.rl.get("light:wake"); r.window_start -= 601e3;   // 10 minutes later
+  const r = E.rl.get("light:wake"); r.window_start -= 601e3;
   const F2 = fakeFetch(530); await chat(E, 4); F2.restore(); ok(F2.wake.length === 1, "wakes again after 10 minutes"); }
 { const E = makeEnv(Object.assign({ LIGHT_URL: "https://env-light.example" }, WAKE, { LIGHT_USER_ID: "user-9" })); const F = fakeFetch("throw"); await chat(E); F.restore();
   ok(F.wake.length === 1 && F.wake[0].headers.Authorization === "Bearer " + TOKEN && !/Basic/.test(JSON.stringify(F.wake[0].headers)), "a leftover LIGHT_USER_ID is ignored: never Basic auth"); }

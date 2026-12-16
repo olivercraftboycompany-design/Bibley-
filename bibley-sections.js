@@ -1,13 +1,3 @@
-/* bibley-sections.js - Bibley 6.5 (2026-10-31): section headings and section context.
-   Headings: the Berean Standard Bible's section headings (public domain), stored in
-   sections.json as b[bookIdx][chapter-1] = [[firstVerse, heading, subheading...], ...]. They are
-   keyed by verse number, so they show over every translation (Psalms are skipped for the
-   Douay-Rheims, whose psalm numbering differs).
-   Context: tap a heading for a short note about the section, written by Bibley AI on first open
-   and kept on this phone. Headings are not part of the verse spans, so verse tap, highlights,
-   bookmarks, notes, read-aloud and search are untouched.
-   Stored on the device, NEW keys: "bibley_sections_v1" {head, ctx} and "bibley_sec_ctx_v1"
-   (saved notes). ASCII only in this file. */
 (() => {
   "use strict";
   const K_PREF = "bibley_sections_v1", K_CTX = "bibley_sec_ctx_v1", MAX_NOTES = 800;
@@ -107,7 +97,6 @@
       } else {
         el.innerHTML = '<div class="bx-sec-h"><b>' + esc(h[1]) + "</b></div>" + subs;
       }
-      // Phase 3: a Psalm title or speaker line drawn just above the verse stays between the section heading and the verse
       let anchor = at; while (anchor.previousElementSibling && anchor.previousElementSibling.classList.contains("bx-vhead")) anchor = anchor.previousElementSibling;
       vEl.insertBefore(el, anchor);
     });

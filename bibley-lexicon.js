@@ -1,20 +1,8 @@
-/* bibley-lexicon.js - Bibley 10.0 (2026-12-05): Hebrew & Greek (window.BibleyLexicon).
-   More > Hebrew & Greek has two tabs:
-   - Words: search every Hebrew and Greek word in Strong's dictionaries by English meaning ("love", "shepherd"), by the
-     word itself (in Hebrew or Greek letters, with or without vowel marks), by its transliteration ("agape") or by its
-     number (H430, G25). A word opens the same card as Word study: meaning, how the KJV renders it, where it comes from
-     and every KJV verse that uses it. Reading the KJV, tapping a word in Study > Word study still works as before.
-   - Alphabet: the 22 Hebrew and 24 Greek letters with their names, sounds and number values, and a quiz that brings
-     each letter back just before you would forget it (the same spaced repetition as Memory verses).
-   Data: Strong's Hebrew and Greek dictionaries (public domain; openscriptures JSON, CC BY-SA) already in Bibley
-   (wl-h-1/2.json, wl-g-1.json), searched in bibley-ten-worker.js. Stored: "bibley_alpha_v1" {<letter id>: card} (synced,
-   newest card wins). ASCII only in this file: the letters are written as \u escapes. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
   if (!T || !FX || !C) return;
   const esc = T.esc;
-  // [letter, name, sound, value, final form]
   const HEB = [["\u05d0", "Alef", "silent (carries a vowel)", 1], ["\u05d1", "Bet", "b / v", 2], ["\u05d2", "Gimel", "g", 3], ["\u05d3", "Dalet", "d", 4], ["\u05d4", "He", "h", 5], ["\u05d5", "Vav", "v / w", 6],
     ["\u05d6", "Zayin", "z", 7], ["\u05d7", "Chet", "ch (as in Bach)", 8], ["\u05d8", "Tet", "t", 9], ["\u05d9", "Yod", "y", 10], ["\u05db", "Kaf", "k / kh", 20, "\u05da"], ["\u05dc", "Lamed", "l", 30],
     ["\u05de", "Mem", "m", 40, "\u05dd"], ["\u05e0", "Nun", "n", 50, "\u05df"], ["\u05e1", "Samekh", "s", 60], ["\u05e2", "Ayin", "silent (throat stop)", 70], ["\u05e4", "Pe", "p / f", 80, "\u05e3"],
@@ -41,7 +29,6 @@
   }
   function draw(box) { if (tab === "words") words(box); else alpha(box); }
 
-  /* ---------- Words ---------- */
   function words(box) {
     box.innerHTML = '<div class="bt-search">' + T.IC.search + '<input type="search" placeholder="love, shepherd, agape, H430" aria-label="Search Hebrew and Greek words" value="' + esc(q) + '" enterkeyhint="search"></div>' +
       T.seg("lang", lang, [["all", "Both"], ["H", "Hebrew (OT)"], ["G", "Greek (NT)"]]) + '<div class="bt-lres" aria-live="polite"></div><p class="bt-credit">Strong\'s Hebrew and Greek dictionaries (public domain), from the Open Scriptures Strong\'s data (CC BY-SA).</p>';
@@ -70,7 +57,6 @@
     } });
   }
 
-  /* ---------- Alphabet ---------- */
   const now = () => Date.now();
   function due(langId) {
     const S = SCHED(), t = now(), mine = LETTERS.filter(l => l.lang === langId);
@@ -110,7 +96,7 @@
     T.screen({ id: "alpha-quiz", title: (langId === "he" ? "Hebrew" : "Greek") + " quiz", onClose: () => done && done(), render(body) {
       const next = () => {
         if (i >= queue.length) { body.innerHTML = '<div class="bt-wrap">' + T.empty(T.IC.check, "Well done", right + " of " + queue.length + " right. Your letters will come back when they're due.") + '<div class="bt-row"><button type="button" class="fx-btn primary" data-a="end">Done</button></div></div>'; body.querySelector('[data-a="end"]').onclick = () => T.back(); return; }
-        const l = queue[i], rev = Math.random() < 0.35;   // letter -> name, or name -> letter
+        const l = queue[i], rev = Math.random() < 0.35;
         const opts = [l].concat(pool.filter(x => x !== l).sort(() => Math.random() - 0.5).slice(0, 3)).sort(() => Math.random() - 0.5);
         body.innerHTML = '<div class="bt-wrap bt-quiz"><div class="bt-muted">' + (i + 1) + " of " + queue.length + '</div><div class="bt-bar" style="margin:6px 0 18px"><i style="width:' + Math.round(i / queue.length * 100) + '%"></i></div>' +
           (rev ? '<p class="bt-muted">Which letter is</p><div class="bt-letterbig" style="font-size:34px">' + esc(l.name) + "</div>" : '<p class="bt-muted">What is this letter called?</p><div class="bt-letterbig" lang="' + (langId === "he" ? "he" : "el") + '">' + l.ch + "</div>") +

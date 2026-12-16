@@ -1,9 +1,3 @@
-/* bibley-vpicker.js - 10.10.11 translation picker.
-   Replaces the native <select> dropdown (grey Android list) for #versionSelect (pane A) and #versionSelectB (compare pane)
-   with an in-app sheet: search, short group headers, one row per translation (code + name), a check on the current one.
-   The <select> elements stay in the page (hidden) and remain the source of truth: picking sets .value and dispatches
-   "change", so index.html, bibley-readpos.js, bibley-call.js, bibley-studytools.js and saved settings work unchanged.
-   Bottom sheet on phones, centred panel at >= 960px. Esc / back / backdrop close; focus stays inside; arrow keys move. */
 (function () {
   "use strict";
   if (window.BibleyVPicker) return;
@@ -14,21 +8,18 @@
   const CARET = '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const SEARCH = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 
-  // short group headers ("Offline JSON \u00b7 modern" -> "Modern", "Popular modern (live)" -> "Popular modern")
   function groupName(label) {
     let g = String(label || "");
     const off = /^Offline JSON\s*\u00b7\s*(.+)$/i.exec(g); if (off) g = off[1];
     g = g.replace(/\s*\(live\)\s*$/i, "").replace(/\s*\u00b7.*$/, "");
     return g.charAt(0).toUpperCase() + g.slice(1);
   }
-  // "BSB \u2014 Berean Standard Bible (modern)" -> code "BSB", name "Berean Standard Bible"
   function splitLabel(t) {
     const i = t.indexOf(" \u2014 ");
     const code = i > 0 ? t.slice(0, i) : t, name = i > 0 ? t.slice(i + 3) : "";
     return { code, name: name.replace(/\s*\((?:modern|classic|literal|easy)\)\s*$/i, "") };
   }
   function model(sel) {
-    // "offline" only on the whole Bibles really saved on this device (Settings > Reading > Offline Bibles)
     const C = window.BibleyCore || {}, saved = id => { try { return !!(C.jsonBibles && C.jsonBibles[id] && C.isJsonBibleSaved && C.isJsonBibleSaved(id)); } catch (e) { return false; } };
     return [...sel.querySelectorAll("optgroup")].map(og => ({
       name: groupName(og.label),
@@ -36,7 +27,6 @@
     })).filter(g => g.items.length);
   }
 
-  /* ---------- the trigger buttons (the selects are hidden but stay the source of truth) ---------- */
   const triggers = {};
   function codeOf(sel) { const o = sel.options[sel.selectedIndex]; return o ? splitLabel(o.textContent).code : ""; }
   function refresh(sel) {
@@ -55,7 +45,6 @@
     sel.insertAdjacentElement("afterend", b);
     sel.classList.add("vp-native"); sel.setAttribute("aria-hidden", "true"); sel.tabIndex = -1;
     triggers[selId] = b;
-    // every way the value changes (our picker, other files setting .value, a rebuilt option list) updates the button
     try { Object.defineProperty(sel, "value", { configurable: true, get() { return VDESC.get.call(this); }, set(v) { VDESC.set.call(this, v); refresh(this); } }); } catch (e) {}
     sel.addEventListener("change", () => refresh(sel));
     new MutationObserver(() => refresh(sel)).observe(sel, { childList: true, subtree: true });
@@ -63,8 +52,7 @@
     refresh(sel);
   }
 
-  /* ---------- the sheet ---------- */
-  let st = null;          // { sel, btn, wrap, list, input, prevFocus, pushed }
+  let st = null;
   let swallowPop = 0;
   window.addEventListener("popstate", e => {
     if (swallowPop > 0) { swallowPop--; e.stopImmediatePropagation(); return; }
@@ -131,7 +119,6 @@
     st.list.addEventListener("mousemove", e => { const r = e.target.closest(".vp-row"); if (r && !r.classList.contains("act")) setActive(r, false); });
     st.input.addEventListener("input", () => filter(st.input.value));
     wrap.addEventListener("keydown", onKey);
-    // swipe the sheet head down to close (phones)
     let sy = null; const head = wrap.querySelector(".vp-head");
     head.addEventListener("touchstart", e => { sy = e.touches[0].clientY; }, { passive: true });
     head.addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) close(); sy = null; }, { passive: true });
@@ -141,7 +128,6 @@
     requestAnimationFrame(() => {
       if (!st) return; wrap.classList.add("open");
       const cur = st.list.querySelector(".vp-row.cur"); if (cur) cur.scrollIntoView({ block: "center" });
-      // phones: don't pop the keyboard over the list; desktop / DeX: type straight away
       const fine = window.matchMedia && matchMedia("(pointer: fine)").matches;
       (fine ? st.input : st.list).focus({ preventScroll: true });
     });
@@ -167,16 +153,14 @@
     }
     if ((e.key === "Home" || e.key === "End") && e.target !== st.input) { e.preventDefault(); setActive(vr[e.key === "Home" ? 0 : vr.length - 1], true); return; }
     if (e.key === "Enter" || (e.key === " " && e.target !== st.input)) { if (act) { e.preventDefault(); pick(act.dataset.id); } return; }
-    if (e.key === "Tab") {   // focus trap: search box, close button, list
+    if (e.key === "Tab") {
       const f = [st.input, st.wrap.querySelector(".vp-x"), st.list];
       const k = f.indexOf(document.activeElement);
       e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
       return;
     }
-    // typing while the list has focus goes to the search box
     if (e.target !== st.input && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { st.input.focus(); }
   }
-  // keep focus inside while open (a click elsewhere in the page can't reach it: the scrim covers it)
   document.addEventListener("focusin", e => { if (st && !st.wrap.contains(e.target)) { e.stopPropagation(); st.input.focus({ preventScroll: true }); } }, true);
 
   function init() { SELS.forEach(s => attach(s[0], s[1], s[2])); }

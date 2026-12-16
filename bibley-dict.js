@@ -1,10 +1,3 @@
-/* bibley-dict.js - Bibley 10.0 (2026-12-05): Bible dictionary (window.BibleyDict).
-   About 4,000 entries on the people, places, customs and words of the Bible, from Easton's Bible Dictionary (1897,
-   public domain), with its verse links (entries as linked by the Theographic Bible Metadata project, CC BY-SA 4.0).
-   Open it from More > Bible dictionary, or type a word in Search: matching entries show above the verse results.
-   Every verse reference in an entry opens the verse. People in the family tree link to it.
-   Data: ed-index.json (titles, ~66 KB) and ed-1..5.json (the entries), loaded only when used and searched in
-   bibley-ten-worker.js so the app never stalls. Nothing is stored. ASCII only in this file. */
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;
@@ -15,7 +8,6 @@
   const osisIdx = {}; OSIS.forEach((o, i) => osisIdx[o] = i);
   let q = "", full = false, letter = "", tk = 0;
 
-  // entry text -> HTML: [[label|Book.c.v]] become verse links, paragraphs kept
   function bodyHtml(t) {
     return String(t).split("\n").filter(Boolean).map(par => {
       let out = "", i = 0; const rx = /\[\[([^\]|]+)\|([A-Za-z0-9]+)\.(\d+)\.(\d+)\]\]/g; let m;
@@ -71,7 +63,6 @@
     } });
   }
 
-  // Search screen: dictionary entries for the word you typed
   function hookSearch() {
     const ss = document.getElementById("scriptureSearch"), bodyEl = document.querySelector(".bn-search .bn-sbody");
     if (!ss || !bodyEl || ss.dataset.btDict) return; ss.dataset.btDict = "1";

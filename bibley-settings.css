@@ -1,7 +1,4 @@
-/* bibley-settings.css - Bibley 5.9 Settings screen, modes, appearance options, Tester flags.
-   Flat surfaces, hairline borders, line icons. No gradients, no blur. */
 
-/* ---------- appearance: true black, accents ---------- */
 html.theme-black { --bg: #000; --bg-header: #000; --bg-panel: #0b0b0c; --panel-border: #1f2126; --ui-surface: #ffffff07; --ui-surface-2: #ffffff0c; --ui-hair: #ffffff1c; }
 html.theme-black body, html.theme-black #app { background: #000; }
 html[data-accent="sage"] { --gold: #9cb79a; --gold-soft: #d3e2cf; --border: #9cb79a33; --ui-press: #9cb79a1f; }
@@ -13,7 +10,6 @@ html.theme-light[data-accent="slate"], html.theme-sepia[data-accent="slate"] { -
 html.theme-light[data-accent="rose"], html.theme-sepia[data-accent="rose"] { --gold: #95544a; --gold-soft: #733e36; --border: #95544a40; }
 html.theme-light[data-accent="lavender"], html.theme-sepia[data-accent="lavender"] { --gold: #64568f; --gold-soft: #4b406e; --border: #64568f40; }
 
-/* ---------- reading layout ---------- */
 html.bs-w-narrow body .reader-inner { max-width: 30em; margin-left: auto; margin-right: auto; }
 html.bs-w-wide body .reader-inner { max-width: none; }
 html.bs-m-s body .reader-main { padding-left: 8px !important; padding-right: 8px !important; }
@@ -24,7 +20,6 @@ html.bs-verse-lines body .verses-text span[data-key] { display: block; margin: 0
 html.bs-study-marks body .verses-text span.has-note, html.bs-study-marks body .verses-text span[class*="hl-"] { box-shadow: inset 0 -1px 0 var(--gold); }
 html.bs-study-marks body .verses-text sup { font-weight: 700; color: var(--gold); }
 
-/* ---------- density, corners, motion ---------- */
 html.bs-compact body .fx-card { padding: 11px 12px; margin-bottom: 8px; }
 html.bs-compact body .fx-item { padding-top: 7px; padding-bottom: 7px; }
 html.bs-compact body .fx-btn { min-height: 38px; padding-top: 7px; padding-bottom: 7px; }
@@ -38,7 +33,6 @@ html.bs-motion-reduced *, html.bs-motion-reduced *::before, html.bs-motion-reduc
 html.bs-motion-off *, html.bs-motion-off *::before, html.bs-motion-off *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 html.bs-nolabels body .fx-dock button span { display: none; }
 
-/* ---------- modes ---------- */
 html.bs-hide-dock body .pager .fx-dock { display: none; }
 html.bs-hide-top body #openAiBtn, html.bs-hide-top body #compareBtn, html.bs-hide-top body #fullscreenBtn, html.bs-hide-top body #bookmarkBtn, html.bs-hide-top body .bn-hide-focus { display: none !important; }
 html.mode-night { --bg: #120d09; --bg-header: #0f0b07; --bg-panel: #15100b; --ink: #dcc6a3; --ink-dim: #dcc6a3a6; --ink-faint: #dcc6a366; --gold: #c99a5c; --gold-soft: #e6c79a; --border: #c99a5c33; --panel-border: #2b2116; --ui-hair: #c99a5c26; }
@@ -51,7 +45,6 @@ html.bs-contrast { --ink: #ffffff; --ink-dim: #ffffffd9; --ink-faint: #ffffffa6;
 html.bs-contrast.theme-light, html.bs-contrast.theme-sepia { --ink: #000; --ink-dim: #000000d9; --ink-faint: #000000a6; --panel-border: #00000059; --ui-hair: #00000047; --gold: #6b4705; }
 html.bs-sysfonts body, html.bs-sysfonts body * { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; }
 
-/* ---------- Tester flags ---------- */
 html.flag-reader body .reader-inner { max-width: 31em; margin: 0 auto; }
 html.flag-reader body .chapter-heading { text-align: center; border-bottom: 0; }
 html.flag-reader body .verses-text { letter-spacing: .005em; }
@@ -63,7 +56,6 @@ html.flag-newtoday body .fx-sheet[data-view="today"] .fx-today-links { display: 
 html.flag-newtoday body .fx-sheet[data-view="today"] .fx-votd { padding: 20px; }
 html.flag-newtoday body .fx-sheet[data-view="today"] .fx-votd .fx-vt, html.flag-newtoday body .fx-sheet[data-view="today"] .fx-votd p { font-size: 1.12em; }
 
-/* ---------- the Settings screen ---------- */
 .bs-root { position: fixed; inset: 0; z-index: 58; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .26s ease, visibility 0s linear .26s; }
 .bs-root.open { transform: none; visibility: visible; transition: transform .26s ease; }
 .bs-head { flex: none; height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 6px; border-bottom: 1px solid var(--ui-hair, var(--border)); background: var(--bg-header); }
@@ -112,7 +104,6 @@ button.bs-row:active { background: var(--ui-press); }
 .bs-quiet { border-color: transparent !important; background: transparent !important; color: var(--ink-dim) !important; }
 .bs-page > .fx-btn.block { margin-bottom: 10px; }
 
-/* live preview (sticks to the top while you change things) */
 .bs-preview { position: sticky; top: -14px; z-index: 2; margin: -14px -14px 16px; padding: 14px 14px 12px; background: var(--bg); border-bottom: 1px solid var(--ui-hair, var(--panel-border)); }
 .bs-pv-card { border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: var(--ui-r, 14px); background: var(--ui-surface); padding: 12px 14px; }
 .bs-pv-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -147,7 +138,6 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-font span { font-size: 11.5px; color: var(--ink-dim); text-align: center; line-height: 1.2; }
 .bs-font.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 
-/* modes */
 .bs-modes { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
 .bs-mode { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: var(--ui-r, 14px); background: var(--ui-surface); padding: 12px 12px 0 12px; }
 .bs-mode.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
@@ -166,7 +156,6 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-times label { flex: 1; font-size: 12.5px; color: var(--ink-dim); display: flex; flex-direction: column; gap: 4px; }
 .bs-times input { padding: 8px 10px; }
 
-/* layout ordering */
 .bs-ord { min-height: 50px; }
 .bs-ordb { display: flex; gap: 2px; }
 .bs-mini { width: 34px; height: 34px; border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 10px; background: transparent; color: var(--gold); display: grid; place-items: center; cursor: pointer; padding: 0; }
@@ -177,7 +166,6 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-dockpv { display: flex; justify-content: space-around; border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: var(--ui-r, 14px); padding: 12px 6px; margin-bottom: 18px; font: 12.5px 'Fraunces', Georgia, serif; color: var(--ink-dim); }
 .bs-dockpv span:first-child { color: var(--gold); }
 
-/* widgets */
 .bs-wm { border: 1px solid var(--ui-hair, var(--panel-border)); border-radius: 16px; background: var(--bg-panel); color: var(--ink); padding: 10px 11px; font-size: 11.5px; text-align: left; overflow: hidden; }
 .bs-wm .ui-ic { width: 14px; height: 14px; }
 .bs-wm.v .eb { display: flex; align-items: center; gap: 5px; color: var(--gold); font: 9.5px 'Fraunces', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
@@ -215,7 +203,6 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-wc-it em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 12px; margin-top: -4px; }
 .bs-wc-it em .ui-ic { width: 14px; height: 14px; }
 
-/* about, tester */
 .bs-about { text-align: center; margin: 10px 0 22px; }
 .bs-logo { width: 64px; height: 64px; border-radius: 18px; border: 1px solid var(--border); color: var(--gold); display: grid; place-items: center; margin: 0 auto 10px; }
 .bs-logo .ui-ic { width: 30px; height: 30px; }
@@ -230,7 +217,7 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-kv b { font-weight: 500; text-align: right; word-break: break-all; }
 .bs-kv.mono span { font-family: ui-monospace, monospace; font-size: 12px; color: var(--ink); word-break: break-all; }
 .bs-kv.mono b { flex: none; color: var(--ink-dim); font-size: 12px; }
-.bs-card + .bs-group, .bs-card + .bs-card { margin-top: 14px; }   /* 10.8.4: a card right before another card or group (Privacy > Data & backup) no longer touches it */
+.bs-card + .bs-group, .bs-card + .bs-card { margin-top: 14px; }
 .bs-prose { padding: 4px 14px; }
 .bs-prose p { font-size: 14px; line-height: 1.55; color: var(--ink-dim); margin: 10px 0; }
 .bs-prose b { color: var(--ink); font-family: 'Fraunces', Georgia, serif; font-weight: 500; }
@@ -240,7 +227,6 @@ html.bs-verse-lines .bs-pv-t sup:not(:first-child) { display: block; height: .3e
 .bs-row.bs-static .bs-t small { white-space: normal; }
 html body .fx-dock button.bs-off, html body .fx-sheet-body > .bs-off { display: none !important; }
 
-/* 6.4: Chat history and What Bibley remembers */
 .bs-row.bs-hrow { padding: 0; gap: 0; cursor: default; }
 .bs-hopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 6px 11px 14px; border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bs-hdel { flex: none; width: 44px; height: 44px; margin-right: 4px; display: grid; place-items: center; border: 0; background: transparent; color: var(--ink-dim); border-radius: 10px; cursor: pointer; }
@@ -257,7 +243,6 @@ html body .fx-dock button.bs-off, html body .fx-sheet-body > .bs-off { display: 
 .bs-cmsg small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
 .bs-chat .fx-btn.block { margin-top: 10px; }
 
-/* v6.7 AI Engine: Cloud AI or On-Device Bibley 2.1 */
 .ai-engine-pill { display: inline-block; margin-top: 5px; padding: 2px 9px; border: 1px solid var(--panel-border); border-radius: 999px; background: transparent; color: var(--ink-dim); font: 600 10.5px/1.6 system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ai-engine-pill::before { content: "\2601\FE0E  "; }
 .ai-engine-pill.local { color: var(--gold); border-color: var(--gold); }
@@ -269,13 +254,11 @@ html body .fx-dock button.bs-off, html body .fx-sheet-body > .bs-off { display: 
 .ai-prog i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s; }
 .ai-btns { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 14px 14px; }
 
-/* v6.8 Account & Cloud Sync */
 .bs-acct-form { display: flex; flex-direction: column; gap: 12px; margin: 14px 4px 10px; }
 .bs-acct-pw { margin: 4px 14px 14px; }
 .bs-acct-l { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-dim); }
 .bs-acct-l i { font-style: normal; opacity: .7; }
 .bs-acct-err { margin: 0; font-size: 13px; color: #e2867a; }
-/* 10.2.1: "Signing in…" while the password is stretched on this phone (about 0.2-1 s) and the server answers */
 .bs-busy { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 .bs-busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; opacity: .85; animation: bsSpin .8s linear infinite; }
 @keyframes bsSpin { to { transform: rotate(360deg); } }
@@ -283,7 +266,6 @@ html body .fx-dock button.bs-off, html body .fx-sheet-body > .bs-off { display: 
 .bs-acb.on { color: var(--ink-dim); }
 .bs-root .fx-seg.bs-seg[data-seg="acctab"] { margin: 0 4px; }
 
-/* v7.0: AI Engine model cards */
 .ai-models { display: grid; gap: 10px; margin: 6px 0 4px; }
 .ai-model { border: 1px solid var(--ui-hair, #c9a86726); border-radius: 14px; padding: 12px 14px; background: var(--ui-surface, #ffffff08); }
 .ai-model.on { border-color: var(--gold); background: var(--ui-press, #c9a8671a); }
@@ -296,7 +278,6 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .ai-mst { font-size: 12.5px; color: var(--ink-dim); margin: 8px 0 6px; }
 .ai-model .ai-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* v7.1 Tips */
 .bs-root[data-page="tips"] .bs-search { margin-bottom: 10px; }
 .bs-search input::-webkit-search-cancel-button { display: none; }
 .bs-tclr { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--ui-press, #c9a8671f); color: var(--ink-dim); cursor: pointer; flex-shrink: 0; padding: 0; }
@@ -315,7 +296,6 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .bs-tip mark { background: #c9a86740; color: var(--ink); border-radius: 3px; padding: 0 1px; }
 .bs-tip-go { display: inline-flex; align-items: center; gap: 2px; margin-top: 8px; border: 0; background: none; color: var(--gold); font: 13px system-ui, -apple-system, sans-serif; padding: 4px 0; cursor: pointer; }
 .bs-tip-go .bs-chev { width: 15px; height: 15px; }
-/* 8.7 Bibley 3.0 card extras */
 .ai-v3 { margin: 6px 0 8px; border-top: 1px solid var(--ui-hair, #c9a86726); padding-top: 6px; }
 .ai-v3 .bs-row { padding-left: 0; padding-right: 0; }
 .ai-v3d { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
@@ -327,25 +307,20 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .ai-v3 .bs-t small { white-space: normal; overflow-wrap: anywhere; }
 .ai-v3 .bs-note { overflow-wrap: anywhere; }
 
-/* v8.7.1: Bibley Agents section heading in Settings > AI Engine */
 .ai-agents-h { margin-top: 18px; }
 .ai-agents-sub { margin: -2px 4px 8px; }
 
-/* 9.0 Smart verse search (Bibley Search) status under its switch in AI Engine */
 .bs-vs { padding: 0 14px 12px; }
 .bs-vs .bs-vs-st { margin: 0 0 8px; }
 .bs-vs .ai-prog { margin: 0 0 8px; }
 .bs-vs-btns { display: flex; gap: 8px; }
 .bs-vs-btns[hidden], .bs-vs .ai-prog[hidden] { display: none; }
-/* 10.8 Offline Bibles */
 .ob-row .ob-btns { flex-shrink: 0; margin-left: 8px; display: flex; gap: 6px; }
 .ob-row .ob-st { white-space: normal; }
-/* 10.9.1 The Potter's Wheel: every customization in one page, in labelled groups */
 .bs-pw-intro { display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px; }
 .bs-pw-mark { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--gold); border: 1px solid var(--ui-hair, var(--panel-border)); background: var(--ui-surface); }
 .bs-pw-intro .bs-t b { display: block; font-weight: 500; font-size: 19px; }
 .bs-pw-intro .bs-t small { white-space: normal; font-style: italic; line-height: 1.4; }
-/* 10.10.14: The Potter's Wheel hub: one row per group, then Start over as a quiet button */
 .bs-pw-hub .bs-t small { white-space: normal; overflow: visible; line-height: 1.35; }
 .bs-pw-reset .fx-btn.bs-reset { margin-top: 4px; }
 .bs-pw-sec { padding-top: 6px; margin-bottom: 26px; scroll-margin-top: 8px; }

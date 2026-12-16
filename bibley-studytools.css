@@ -1,16 +1,12 @@
-/* bibley-studytools.css - Bibley 8.0 study tools (word study, cross-references, Fathers on this verse, commentaries, red letters) */
 :root { --st8-red: #ff8a80; }
 html.theme-light, html.theme-sepia { --st8-red: #b3261e; }
 
-/* red letters: whole verses (class on the verse) and parts of verses (b.st8-wj) */
 .verses-text span.st8-wjv, .verses-text b.st8-wj { color: var(--st8-red); }
 .verses-text b.st8-wj { font-weight: inherit; }
 .verses-text span.st8-wjv sup { color: var(--gold); }
 
-/* 8.3.1: Cross-refs, Fathers, Commentary are tiles in the verse actions grid (same .fx-act look); the 8.0 pill strip is gone */
 html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 
-/* sheets */
 .st8-body { overflow-wrap: anywhere; }
 .st8-load { padding: 26px 4px; text-align: center; color: var(--ink-dim); font-size: 14px; }
 .st8-eyebrow { font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); opacity: .9; margin: 6px 0 8px; }
@@ -22,7 +18,6 @@ html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 .st8-hint .st8-hic .ui-ic { width: 28px; height: 28px; }
 .st8-hint .fx-btn { margin-top: 6px; }
 
-/* word study */
 .st8-wverse { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); font-size: 18px; line-height: 1.85; color: var(--ink); margin-bottom: 12px; }
 .st8-w { font: inherit; color: inherit; background: none; border: 0; padding: 0 1px; margin: 0; cursor: pointer; border-bottom: 1.5px dotted #c9a86799; border-radius: 3px; }
 .st8-w:hover { color: var(--gold-soft); }
@@ -44,7 +39,6 @@ html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 .st8-conc { margin-top: 6px; }
 .st8-more { margin-top: 4px; width: 100%; }
 
-/* verse rows (word study + cross-references) */
 .st8-ref { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--panel-border); padding: 10px 2px; color: var(--ink); cursor: pointer; font: inherit; }
 .st8-ref:last-of-type { border-bottom: 0; }
 .st8-ref b { display: block; font-family: 'Fraunces', Georgia, serif; font-weight: 500; color: var(--gold-soft); font-size: 14px; margin-bottom: 2px; }
@@ -52,7 +46,6 @@ html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 .st8-ref:active { background: #c9a86714; }
 .st8-xlist { background: #c9a8670b; border: 1px solid var(--panel-border); border-radius: var(--fx-radius, 14px); padding: 0 12px; }
 
-/* Fathers on this verse */
 .st8-falist { display: flex; flex-direction: column; gap: 8px; }
 .st8-fa { display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left; padding: 12px; border: 1px solid var(--panel-border); border-radius: 14px; background: #c9a8670b; color: var(--ink); cursor: pointer; font: inherit; }
 .st8-fa:active { border-color: var(--gold); }
@@ -62,7 +55,6 @@ html body .fx-selbar .fx-selbar-acts .fx-act[hidden] { display: none; }
 .st8-fat small { font-size: 12px; color: var(--ink-dim); line-height: 1.35; }
 .st8-ex { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); font-size: 14.5px; line-height: 1.55; color: var(--ink); margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* commentaries */
 .st8-ctabs { margin-top: 2px; }
 .st8-cbody { font-family: var(--fx-verse-font, 'Source Serif 4', Georgia, serif); }
 .st8-intro p, .st8-sec p { font-size: 15.5px; line-height: 1.65; color: var(--ink); margin: 0 0 10px; }
@@ -82,15 +74,12 @@ html.theme-light .st8-pt, html.theme-sepia .st8-pt { background: #e6dcc8; }
 html.theme-light .st8-w.on, html.theme-sepia .st8-w.on { background: #c9a86744; color: inherit; }
 .bs-redl { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 17px; color: var(--st8-red); line-height: 1; }
 
-/* 8.3: Catena Aurea section on Fathers on this verse */
 .st8-cat[hidden] { display: none; }
 .st8-sec2 { margin-top: 18px; }
 .st8-catmore { margin-bottom: 4px; }
-/* 13 tiles: 7 + 6 in two rows, so every label (Commentary, Bookmark, Memorize...) fits on a phone at 360-430px */
 html body .fx-selbar .fx-selbar-acts:has(.st8-act) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 html body .fx-selbar .fx-selbar-acts:has(.st8-act) .fx-act i { font-size: 9px; letter-spacing: -.03em; overflow: hidden; text-overflow: clip; }
 html body .fx-selbar .fx-selbar-acts .fx-act.st8-act[data-st="comm"] i { letter-spacing: -.065em; }
-/* two rows of tiles: keep the last verse clear of the verse sheet (was the 8.0 strip's padding) */
 body.fx-selecting .reader-main { padding-bottom: 236px; }
 body.fx-selecting .fx-toast, body.fx-selecting .pwa-toast { bottom: 246px; }
 @media (max-width: 380px) { html body .fx-selbar .fx-selbar-acts:has(.st8-act) { gap: 2px; } html body .fx-selbar .fx-selbar-acts:has(.st8-act) .fx-act i { font-size: 8.4px; } }

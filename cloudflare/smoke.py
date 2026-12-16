@@ -48,7 +48,6 @@ s, j, _ = call(A, "/api/sync", "POST", {"items": items}, TA); check("sync push",
 s, j, _ = call(A, "/api/sync", tok=TA2); check("sync pull from a 2nd session", s == 200 and j["items"]["bibley_prefs_v1"]["value"] == items["bibley_prefs_v1"]["value"], j)
 s, j, _ = call(A, "/api/sync", "POST", {"items": {"bibley_prefs_v1": {"value": "old", "updated_at": 5}}}, TA); check("older push gets a newer server time", s == 200 and j["items"]["bibley_prefs_v1"]["updated_at"] > 1700000000000, j)
 s, j, _ = call(A, "/api/sync", "POST", {"items": {"bad key!": {"value": "1", "updated_at": 1}}}, TA); check("bad key refused", s == 400 and j["error"].startswith("Bad key"), j)
-# writings
 s, j, _ = call(A, "/api/writings", "POST", {"title": "Smoke post", "body": "Hello **world** John 3:16"}, TA); W = (j or {}).get("writing") or {}
 check("writing create", s == 200 and W.get("id") and W["is_author"] and W["version"] == 1, j)
 s, j, _ = call(A, "/api/writings?scope=mine&limit=5", tok=TA); check("writings list mine", s == 200 and any(x["id"] == W.get("id") for x in j["items"]), j)
@@ -71,7 +70,6 @@ BK = j
 s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TB); check("non-author delete -> 403", s == 403, j)
 s, j, _ = call(A, "/api/writings/" + W["id"], "DELETE", tok=TA); check("author deletes writing", s == 200, j)
 s, j, _ = call(A, "/api/migrate/writings", "POST", {"restore": True, "writings": BK["writings"]}, TA); check("restore writings from backup", s == 200 and len(j["imported"]) == 1, j)
-# AI
 if NOAI: print("(--no-ai: Cloud AI checks skipped)")
 else:
     s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI quota (10.2: 100 a day, Bibley Cloud models listed)", s == 200 and j["limit"] == 100 and j["used"] == 0 and [m["id"] for m in j.get("models", [])] == ["bc3", "bc4"], j)
@@ -81,7 +79,6 @@ else:
     check("AI follow-up chips (Granite) 2-3", s == 200 and 2 <= len(j.get("suggest", [])) <= 3, j.get("suggest") if s == 200 else j)
     if s == 200: print("   answer words:", len(j["text"].split()), "| chips:", j["suggest"]); AIJ = j
     s, j, _ = call(A, "/api/ai/quota", tok=TA); check("AI usage counted", s == 200 and j["used"] == 1 and j["remaining"] == 99, j)
-    # 10.2 Bibley Cloud 3.0 / 4.0: persona on the server, the same daily count for every model
     for mid, nm in (("bc3", "Bibley Cloud 3.0"), ("bc4", "Bibley Cloud 4.0")):
         t0 = time.time()
         s, j, _ = call(A, "/api/ai/chat", "POST", {"model": mid, "context": "The reader has John 3 (KJV) open.", "messages": [{"role": "user", "content": "What does John 3:16 mean?"}], "chips": True}, TA)
@@ -90,7 +87,6 @@ else:
     s, j, _ = call(A, "/api/ai/chat", "POST", {"model": "gpt-9", "messages": [{"role": "user", "content": "hi"}]}, TA); check("unknown Bibley Cloud model refused (400)", s == 400, j)
     s, j, _ = call(A, "/api/ai/quota", tok=TA); check("one shared count across models (3 used, 97 left)", s == 200 and j["used"] == 3 and j["remaining"] == 97, j)
 s, j, _ = call(A, "/api/ai/unlimited", "POST", {"reason": "I lead a youth Bible study"}, TA); check("request unlimited", s == 200 and j["status"] == "pending", j)
-# admin
 s, j, _ = call(A, "/api/admin/stats", tok=TA); check("admin stats refused for normal users (403)", s == 403, j)
 s, j, _ = call(A, "/api/auth/register", "POST", K(ADM, "Smoke-admin-1"))
 if s != 200: s, j, _ = call(A, "/api/auth/login", "POST", K(ADM, "Smoke-admin-1"))
@@ -105,10 +101,8 @@ else:
     s, j, _ = call(A, "/api/admin/requests", tok=TADM); uid = next((r["user_id"] for r in j.get("items", []) if r["username"] == UA), None); check("pending requests list", s == 200 and uid, j)
     s, j, _ = call(A, "/api/admin/requests/" + str(uid), "POST", {"decision": "approve"}, TADM); check("approve unlimited", s == 200 and j["status"] == "approved", j)
     s, j, _ = call(A, "/api/ai/quota", tok=TA); check("approved user is unlimited", s == 200 and j["unlimited"] is True, j)
-# cap: user B, fake 50 uses straight in D1 is not possible from here, so the cap test runs with AI_DAILY_LIMIT via wrangler (see cap.sh)
-# other devices switch by themselves (POST /api/migrate/adopt): a Tab account, two Tab sessions (two devices)
 TU, TPW = "smoke_ad" + sfx, "Smoke-adopt-1"
-s, j, _ = call(TAB, "/api/auth/register", "POST", {"username": TU, "password": TPW, "display_name": "Smoke Adopt"})   # Tab still takes the password
+s, j, _ = call(TAB, "/api/auth/register", "POST", {"username": TU, "password": TPW, "display_name": "Smoke Adopt"})
 if s == 200:
     TK1, TUID = j["token"], j["user"]["id"]
     s, j, _ = call(TAB, "/api/auth/login", "POST", {"username": TU, "password": TPW}); TK2 = j.get("token")
@@ -122,7 +116,6 @@ if s == 200:
     s, j, _ = call(A, "/api/auth/me", tok=TN2); check("adopted session works (me)", s == 200 and j["user"]["username"] == TU and j["server"] == "cloudflare", j)
     s, j, _ = call(A, "/api/sync", "POST", {"items": {"bibley_prefs_v1": {"value": "{\"from\":\"device2\"}", "updated_at": int(time.time() * 1000)}}}, TN2); check("adopted device syncs to the new server", s == 200, j)
     s, j, _ = call(A, "/api/sync", tok=TN1); check("device 1 sees device 2's change", s == 200 and "device2" in (j["items"].get("bibley_prefs_v1") or {}).get("value", ""), j)
-    # clean up: the Tab test account and the new-server copy
     s, j, _ = call(TAB, "/api/auth/account", "DELETE", {"password": TPW}, TK1); check("clean up: Tab test account deleted", s == 200, j)
     s, j, _ = call(A, "/api/migrate/adopt", "POST", {"tab_token": TK2}); check("adopt with a Tab session that no longer exists -> 401", s == 401, j)
     s, j, _ = call(A, "/api/auth/account", "DELETE", {"key": key(TU, TPW), "kv": 2}, TN1); check("clean up: new-server test account deleted (key)", s == 200, j)
@@ -130,7 +123,6 @@ else:
     check("adopt: could make a Tab test account", False, j)
 call(A, "/api/auth/logout", "POST", tok=TA2)
 s, j, _ = call(A, "/api/sync", tok=TA2); check("logout ends the session", s == 401, j)
-# 10.2.1: clean up every account this test made (A, B and the admin) with the key, the way a 10.2.1 app deletes
 for tok, u, pw in ((TA, UA, "Smoke-pass-1"), (TB, UB, "Smoke-pass-2"), (TADM, ADM, "Smoke-admin-1")):
     s, j, _ = call(A, "/api/auth/account", "DELETE", {"key": key(u, pw), "kv": 2}, tok); check("clean up: %s deleted" % u, s == 200, j)
 print("\n%d/%d passed" % (sum(1 for _, o in RES if o), len(RES)))

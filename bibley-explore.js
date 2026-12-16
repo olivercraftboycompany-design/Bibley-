@@ -1,15 +1,3 @@
-/* bibley-explore.js - Bibley 8.1 (2026-11-29): the switches and entry points for Maps & timelines, Verse images and
-   Friends & groups, so the feature files stay separate from the reader.
-   Stored: localStorage "bibley_explore_v1" {maps, images, friends, share} - maps/images/friends default ON, share (Share my
-   reading with friends) default OFF; syncs with the account like every bibley_ setting. Every change fires the window event
-   "bibley:explore-prefs".
-   - More menu (bibley-nav.js builds it each time it opens): adds Bible maps, Timelines, Places in this chapter (only when the
-     chapter names mapped places) and Friends & groups, just above Settings.
-   - Verse selection bar: adds "Friends" (share the verse to your friends' feed or send it to a friend) when Friends is on;
-     Verse images off hides the bar's Image button and the verse-of-the-day Make image button.
-   - Share my reading: while it's on and you're signed in, a chapter you stay on for 30 seconds is posted as "read <chapter>"
-     to your friends (bibley-friends.js; the server keeps one per chapter per 12 hours).
-   API: window.BibleyExplore = { prefs(), setPrefs(patch), on(fn) } */
 (function () {
   "use strict";
   if (window.BibleyExplore) return;
@@ -37,7 +25,6 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   function cur() { try { return window.BibleyCore.panes.a; } catch (e) { return null; } }
 
-  /* ---------- More menu ---------- */
   function addMenu(menu) {
     var p = prefs(), set = menu.querySelector('[data-k="set"]');
     var mk = function (k, ic, t) { var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.dataset.k = k; b.innerHTML = ic + "<span>" + esc(t) + "</span>"; menu.insertBefore(b, set || null); return b; };
@@ -56,7 +43,6 @@
       fb.onclick = function () { close(); window.BibleyFriends.open(); };
     }
   }
-  /* ---------- verse selection bar: Friends ---------- */
   function addSelbar(bar) {
     var acts = bar.querySelector(".fx-selbar-acts"); if (!acts || acts.querySelector('[data-a="bxfr"]')) return;
     var b = document.createElement("button"); b.type = "button"; b.className = "fx-act"; b.dataset.a = "bxfr"; b.title = "Share with friends";
@@ -66,7 +52,6 @@
     syncSelbar();
   }
   function syncSelbar() { var b = document.querySelector('.fx-selbar [data-a="bxfr"]'); if (b) b.hidden = !(prefs().friends && window.BibleyFriends); }
-  // read the current selection from the page (the selection bar's reference + the selected verse spans)
   function selection() {
     var bar = document.querySelector(".fx-selbar"); if (!bar) return null;
     var head = (bar.querySelector(".t span") || {}).textContent || "", ref = head.split(" \u00b7 ")[0].trim();
@@ -83,14 +68,12 @@
   on(syncSelbar);
   var sb = document.querySelector(".fx-selbar"); if (sb) addSelbar(sb);
 
-  /* ---------- Share my reading: post "read <chapter>" after 30 s on a chapter ---------- */
   var readT = 0;
   document.addEventListener("bibley:chapter", function (e) {
     clearTimeout(readT);
     var d = e.detail || {}; if (d.pane !== "a") return;
     var p = prefs(); if (!p.share || !p.friends) return;
     var b = d.bookIdx, c = d.chapter, t0 = Date.now(), seen = 0, last = Date.now();
-    // count only time on screen (a hidden tab doesn't count)
     var tick = function () {
       var a = cur(); if (!a || a.bookIdx !== b || a.chapter !== c) return;
       var now = Date.now(); if (document.visibilityState === "visible") seen += now - last; last = now;
@@ -102,6 +85,5 @@
   document.addEventListener("bibley:navigate", function () { clearTimeout(readT); });
 
   window.BibleyExplore = { prefs: prefs, setPrefs: setPrefs, on: on, selection: selection, friendsIcon: FR_IC };
-  // warm the map data in the background so "Places in this chapter" is ready when the menu opens
   setTimeout(function () { if (prefs().maps && window.BibleyMaps) { var go = function () { window.BibleyMaps.load().catch(function () {}); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 }); else go(); } }, 4000);
 })();

@@ -1,10 +1,3 @@
-/* bibley-notes.js - Bibley's paged Notes notebook.
-   - "Add to notes" button under every AI verse summary and chapter summary (Study panel).
-   - Notes are kept in pages like a notebook: create, rename, delete, flip (arrows or swipe).
-   - Note cards open to edit, add your own thoughts, jump to the verse, move page, delete.
-   - Notes written from the tap-verse sheet (bibley_notes_v1) show up too; that key is
-     read and written exactly as before, nothing is copied or removed.
-   Stored on the device only, in localStorage "bibley_notebook_v1". No notifications. */
 (() => {
   "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
@@ -19,7 +12,6 @@
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch { return ""; } };
 
-  /* ================= storage ================= */
   function load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -45,7 +37,6 @@
   const pageOf = (d, id) => d.pages.find(p => p.id === id);
   function legacyPageId(d, key) { const p = d.legacyPage[key]; return pageOf(d, p) ? p : homePage(d); }
 
-  // Everything on one page: notebook notes plus tap-verse notes placed there.
   function pageItems(d, pageId) {
     const out = d.notes.filter(n => n.pageId === pageId).map(n => Object.assign({ legacy: false }, n));
     const leg = (LEG && LEG.all()) || {};
@@ -70,7 +61,6 @@
     return p;
   }
 
-  /* ================= "Add to notes" under AI results ================= */
   const aiContent = document.getElementById("aiContent");
   const txt = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim();
   function bookIdxByName(name) { const i = BOOKS.findIndex(b => b[1] === name); return i; }
@@ -137,10 +127,8 @@
   }
   if (aiContent) { new MutationObserver(() => scan()).observe(aiContent, { childList: true, subtree: true }); scan(); }
 
-  /* ================= notebook ================= */
   let flipDir = 0;
   function open(pageId) {
-    // 5.7: the Study Notebook is the Notes screen now; it shows these pages as imported notebooks.
     if (window.BibleyStudyNB) { window.BibleyStudyNB.open(pageId ? { nb: "old:" + pageId } : {}); return; }
     openClassic(pageId);
   }
@@ -228,7 +216,6 @@
       if (navigator.share) { try { await navigator.share({ title: "Bibley Notes: " + page.name, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
       toast(await copyText(text) ? "Sharing isn't available here, so the page was copied" : "Couldn't share");
     });
-    // swipe to flip pages
     let sx = null, sy = null;
     wrap.addEventListener("touchstart", e => { if (e.target.closest("textarea, input, select")) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
     wrap.addEventListener("touchend", e => {
@@ -250,7 +237,6 @@
     return lines.join("\n").replace(/\n---\n\n$/, "\n").trim();
   }
 
-  /* ================= one note ================= */
   function openNote(it) {
     const d0 = load();
     const pageId0 = it.legacy ? legacyPageId(d0, it.key) : it.pageId;
@@ -320,7 +306,6 @@
     });
   }
 
-  /* ================= backup import (from My Bible) ================= */
   function importData(src) {
     if (!src || typeof src !== "object") return;
     const d = load(); const pids = new Set(d.pages.map(p => p.id)); const nids = new Set(d.notes.map(n => n.id));

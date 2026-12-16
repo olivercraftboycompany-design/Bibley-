@@ -1,5 +1,3 @@
-# Bibley cited answers (copied into the repo in 10.10.3, with the 10.10.3 verification checks): 10.8 (Scripture / Interpretation, references checked) + 10.8.6 (labels in any form, verse ranges,
-# chat-style reply first, For your life advice, muted chips only in Scripture). Run with the app served on :8765.
 import asyncio, json, sys, os
 URL = os.environ.get('BIBLEY_URL', 'http://localhost:8765/index.html')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
@@ -7,7 +5,6 @@ from playwright.async_api import async_playwright
 M7_BODY = 'Matthew 7:21-23 says, \u201cNot everyone who says to me, \'Lord, Lord,\' will enter the kingdom of heaven, but the one who does the will of my Father who is in heaven. Many will say to me on that day, \'Lord, Lord, did we not prophesy in your name and in your name drive out demons and in your name perform many miracles?\' Then I will tell them plainly, \'I never knew you. Away from me, you evildoers!\'\u201d'
 M7_INT = "This passage suggests that true commitment to Jesus is not just about saying the right words, but about living out one's faith in practical ways, such as obeying God's will and doing good works. One common reading among Christians is that this passage emphasizes the importance of genuine faith and action, rather than just verbal profession."
 CASES = {
- # the exact answer from Oliver's screenshot, in the forms the model may have used
  "m7_bold":    "**Scripture**\n" + M7_BODY + "\n\n**Interpretation**\n" + M7_INT,
  "m7_heading": "### Scripture\n" + M7_BODY + "\n\n### Interpretation\n" + M7_INT,
  "m7_ownline": "Scripture\n" + M7_BODY + "\n\nInterpretation\n" + M7_INT,
@@ -16,11 +13,9 @@ CASES = {
  "m7_caps_bold_colon": "**SCRIPTURE:**\n" + M7_BODY + "\n\n## INTERPRETATION:\n" + M7_INT,
  "what_scripture_says": "What Scripture says: God so loved the world that he gave his Son (John 3:16).\nWhat it means: God's love comes first.",
  "scripture_says_inline": "Scripture says: Love is patient and kind (1 Corinthians 13:4).\nInterpretation: Love is shown in how we act.",
- # verse ranges and forms
  "range_endash": "Scripture: Matthew 7:21\u201323 warns against empty words.\nInterpretation: Faith shows itself in obedience.",
  "range_comma": "Scripture: John 3:16,17 shows God sent his Son to save the world.\nInterpretation: God's purpose is rescue.",
  "paren_abbrev": "Scripture: All things work together for good to those who love God (Rom. 8:28).\nInterpretation: God is at work even in hard things.",
- # the 10.8.6 shape: a chat reply, then the three parts
  "full": "That's a really honest question, and you're not alone in asking it. God hasn't forgotten you, even on the hard days. What's been weighing on you most?\n\nScripture:\nGod is close to the brokenhearted (Psalm 34:18).\n\"Come unto me, all ye that labour and are heavy laden, and I will give you rest\" (Matthew 11:28).\n\nInterpretation:\nMany Christians read these as a promise that God draws near in suffering (Psalm 34:18), and Jesus invites the weary to himself (Matthew 11:28).\n\nFor your life:\nTake five quiet minutes today and tell God plainly how you feel. Read Psalm 34 slowly tonight. Text one friend you trust and let them pray with you.",
  "no_reply": "Scripture: Jesus said \"I am the way, the truth, and the life\" (John 14:6).\nInterpretation: Jesus is the way to the Father.\nFor your life: Talk to Jesus today like a friend.",
  "out_of_order": "Here's the short answer: yes, God forgives.\nFor your life: Ask him for forgiveness today and accept it.\nInterpretation: Forgiveness is a gift, not a wage (Ephesians 2:8).\nScripture: If we confess our sins, he is faithful and just to forgive us (1 John 1:9).",
@@ -73,7 +68,6 @@ def check(k, r):
         if not any("bad" in x for x in r['refs']): bad.append("made-up refs not flagged %s" % r['refs'])
         if r['chips']['int']: bad.append("chip in Interpretation")
     if r['chips']['int'] or r['chips']['life'] or r['chips']['reply']: bad.append("chip outside Scripture %s" % r['chips'])
-    # 10.10.3: a reference that exists is a neutral chip; a check only for quoted words that match; made-up Scripture is labelled
     if any(x.split(" [",1)[-1].rstrip("]").split(",").count("ok") for x in r['refs']): bad.append("old existence-only 'ok' class %s" % r['refs'])
     if k.startswith("m7"):
         m7 = [x for x in r['refs'] if x.startswith("Matthew 7:21-23")]

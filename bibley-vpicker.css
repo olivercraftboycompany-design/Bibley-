@@ -1,7 +1,5 @@
-/* bibley-vpicker.css - 10.10.11 translation picker (bibley-vpicker.js). Theme colours only from the app's variables. */
 select.vp-native { display: none !important; }
 
-/* the version pill in the top bar (was the native select: same look) */
 .vp-trigger { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: 4px; height: 32px; max-width: 6.4em; padding: 0 9px 0 10px;
   border-radius: 999px; border: 1px solid var(--ui-hair, var(--border)); background: var(--ui-surface, transparent); color: var(--gold-soft);
   font-family: 'Fraunces', Georgia, serif; font-size: 12.5px; letter-spacing: .04em; cursor: pointer; white-space: nowrap; }
@@ -9,11 +7,9 @@ select.vp-native { display: none !important; }
 .vp-trigger svg { flex-shrink: 0; color: var(--gold); }
 .vp-trigger:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 html.theme-sepia .vp-trigger, html.theme-light .vp-trigger { color: var(--gold); }
-/* the compare pane's smaller pill */
 .vp-trigger.vp-trigger-b { height: 26px; margin-left: 0; padding: 0 8px; font-size: 11px; color: var(--ink-dim); border-color: var(--border); background: transparent; max-width: none; }
 @media (max-width: 640px) { body.compare-mode .vp-trigger-b { flex: 0 1 auto; min-width: 0; } }
 
-/* sheet */
 .vp-wrap { position: fixed; inset: 0; z-index: 100000; }
 .vp-scrim { position: absolute; inset: 0; background: rgba(4, 7, 15, .5); opacity: 0; transition: opacity .2s; }
 .vp-wrap.open .vp-scrim { opacity: 1; }

@@ -1,33 +1,3 @@
-/* bibley-recap.js - Bibley 7.4 recaps, built into the reader (window.BibleyRecap).
-   One Recap sheet with Day | Week | Month tabs, opened from More (three-dot menu) > Recap, from the
-   streak card on Today and in Reading plans, and from Settings > Study & notes > Recap.
-   - Day: chapters read, time in Bibley, the streak, reading-plan progress, notes, highlights,
-     saved and liked verses, memory verses; browse back day by day.
-   - Week: chapters, active days, time, best streak, a day-by-day strip (tap a day to open it),
-     most-read books, books finished, study counts and last week for comparison.
-   - Month: the same for a month, with a calendar of the days you were in the Word.
-   Each can be copied or shared as plain text. Swipe left / right (or the arrow keys) moves between
-   days, weeks and months.
-   Honest by design: recaps only count what Bibley recorded (chapters marked read, the activity
-   days behind the streak, plan days, and the time stamps on notes, highlights, saved, liked and
-   memory verses). Days with no records stay empty; nothing is estimated or back-filled.
-   New in 7.4, recorded from now on (nothing before it exists, so nothing is shown for it):
-     time in Bibley - counted while Bibley is on screen and being used (a tap, scroll or key in the
-       last 2 minutes, or read-aloud playing); saved every 2 minutes and when the app is hidden.
-     chapters opened - a chapter you stayed with for 30 seconds of that time.
-   Stored: localStorage "bibley_daylog_v1" {v:1, d:{"YYYY-MM-DD":{<device id>:{s:seconds, o:[chapter
-   keys]}}}} (synced and in backups; one record per device per day, so two phones never overwrite
-   each other, the recap adds them up), "bibley_recap_v1" {ws:"auto"|"0"|"1"} (week start; synced)
-   and "bibley_recap_device_v1" (this device's id; never synced). ASCII only in this file.
-   8.6 (2026-12-02; Oliver: "Add a yearly recap", "Monthly and daily recap"): a Year tab (Day | Week | Month | Year), a picker
-   behind the period label (a day, a month or a year that has records), a "Play" story (bibley-recap-story.js, window.BibleyRecapStory)
-   and a Share image for every period. More > Recap opens on the period that fits the date (Dec 1 - Jan 15 the year, the first
-   week of a month last month, otherwise the day). New in 8.6, recorded from now on in the same per-device day record:
-     fs - seconds reading the Church Fathers / Summa (the library's reader on screen and in use),
-     fo - Fathers sections / Summa articles you stayed with for 30 seconds ("w:<work>:<section>", "st:<part>:<q>:<art>"),
-     im - verse images made (one per Image Maker you downloaded or shared from; event "bibley:image-made"),
-     pf - reading plans finished that day ("<plan id>@<start day>"), so a finished plan still counts after you switch plans.
-   Writings posted are counted from "bibley_writings_posts_v1" (first post time; 8.6 keeps it as "first"). */
 (() => {
   "use strict";
   if (window.BibleyRecap) return;
@@ -81,9 +51,6 @@
     down: sv('<path d="M7 10l5 5 5-5"/>')
   };
 
-  /* =====================================================================
-     Words (English, plus Spanish when the page language is Spanish)
-     ===================================================================== */
   const ES = {
     "Recap": "Resumen", "Day": "D\u00eda", "Week": "Semana", "Month": "Mes", "Today": "Hoy", "Yesterday": "Ayer", "This week": "Esta semana", "Last week": "La semana pasada",
     "so far": "hasta ahora", "Previous": "Anterior", "Next": "Siguiente", "Chapters read": "Cap\u00edtulos le\u00eddos", "Time in Bibley": "Tiempo en Bibley", "Study marks": "Marcas de estudio",
@@ -129,9 +96,6 @@
   }
   const durShort = sec => { const m = Math.round((sec || 0) / 60); if (m < 60) return m + "m"; const hh = Math.floor(m / 60), mm = m % 60; return hh + "h" + (mm ? " " + mm + "m" : ""); };
 
-  /* =====================================================================
-     Preferences: week start
-     ===================================================================== */
   const prefs = () => Object.assign({ ws: "auto" }, load(K.PREF, {}));
   function localeWeekStart() {
     try { const L = new Intl.Locale(navigator.language || "en-US"); const wi = (typeof L.getWeekInfo === "function" ? L.getWeekInfo() : L.weekInfo); if (wi && wi.firstDay) return wi.firstDay % 7; } catch (e) {}
@@ -141,9 +105,6 @@
   const weekOf = day => { const ws = weekStartDay(); const dow = toDate(day).getDay(); return addDays(day, -((dow - ws + 7) % 7)); };
   function setWeekStart(v) { const p = load(K.PREF, {}); p.ws = v === "0" || v === "1" ? v : "auto"; save(K.PREF, p); if (isOpen()) { state.week = weekOf(state.week); draw(); } }
 
-  /* =====================================================================
-     Recording (time in Bibley, chapters opened) - new in 7.4
-     ===================================================================== */
   const ACTIVE_MS = 120000, FLUSH_S = 120, OPENED_S = 30;
   const devId = (() => {
     let id = null; try { id = localStorage.getItem(K.DEV); } catch (e) {}
@@ -162,7 +123,7 @@
     save(K.LOG, l);
   }
   let lastAct = Date.now(), lastTick = Date.now(), pend = 0, pendDay = dayStr(), curCh = null, curChS = 0, curChLogged = false;
-  let fPend = 0, fCur = null, fCurS = 0, fLogged = false, planCheck = 0;   // 8.6: Church Fathers / Summa time and sections
+  let fPend = 0, fCur = null, fCurS = 0, fLogged = false, planCheck = 0;
   const fathersKey = () => { const x = load(K.FLAST, null); if (!x || typeof x !== "object") return null; return x.k === "w" && x.w ? "w:" + x.w + ":" + (x.s | 0) : x.k === "st" && x.p ? "st:" + x.p + ":" + x.q + ":" + (x.a | 0) : null; };
   const fathersReading = () => { const r = document.querySelector(".cfa-root.open"); return !!(r && r.querySelector(".cfa-read")); };
   const poke = () => { lastAct = Date.now(); };
@@ -190,7 +151,6 @@
     if (pend >= FLUSH_S) flush();
     if (++planCheck % 12 === 1) notePlanDone();
   }
-  // 8.6: a reading plan that is finished is written into the day it was finished, so it still counts after a switch.
   function notePlanDone() {
     const p = load(K.PLAN, null); if (!p || !PLAN_LEN[p.id] || !p.done || typeof p.done !== "object") return;
     const ds = Object.keys(p.done).map(i => p.done[i]).filter(isDay);
@@ -199,17 +159,15 @@
     const l = readLog(); if (Object.keys(l.d).some(d => { const dd = l.d[d]; return dd && typeof dd === "object" && Object.keys(dd).some(dev => dd[dev] && Array.isArray(dd[dev].pf) && dd[dev].pf.includes(tag)); })) return;
     writeDev(day, r => { r.pf = Array.isArray(r.pf) ? r.pf : []; r.pf.push(tag); });
   }
-  // 8.6: verse images (bibley-studio.js fires this once per Image Maker that was downloaded or shared)
   document.addEventListener("bibley:image-made", () => { writeDev(dayStr(), r => { r.im = Math.max(0, +r.im || 0) + 1; }); });
   setInterval(tick, 5000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { tick(); flush(); } else { lastTick = Date.now(); poke(); } });
   window.addEventListener("pagehide", () => { tick(); flush(); });
   document.addEventListener("bibley:chapter", e => {
     const d = e.detail || {}; if (d.pane !== "a" || !BOOKS[d.bookIdx]) return;
-    const vs = C.paneVerses ? C.paneVerses("a") : null; if (!vs || !vs.length) return;   // an error or offline page is not a chapter you read
+    const vs = C.paneVerses ? C.paneVerses("a") : null; if (!vs || !vs.length) return;
     const k = chKey(d.bookIdx, d.chapter); if (k !== curCh) { curCh = k; curChS = 0; curChLogged = false; }
   });
-  // Merge a backup's day log into this device's (per day, per device; the larger time wins, opened chapters are unioned).
   function importLog(data) {
     if (!data || typeof data !== "object" || !data.d || typeof data.d !== "object") return false;
     flush();
@@ -232,9 +190,6 @@
     return save(K.LOG, l);
   }
 
-  /* =====================================================================
-     Reading the records
-     ===================================================================== */
   function buildIndex() {
     const days = new Map();
     const D = day => { let x = days.get(day); if (!x) { x = { read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], act: false, fs: 0, fo: new Set(), im: 0, pf: new Set(), wr: [] }; days.set(day, x); } return x; };
@@ -250,7 +205,6 @@
       Object.keys(dd).forEach(dev => { const r = dd[dev]; if (!r || typeof r !== "object") return; const x = D(day); x.secs += Math.max(0, +r.s || 0); (Array.isArray(r.o) ? r.o : []).forEach(k => { if (parseCh(k)) x.opened.add(k); });
         x.fs += Math.max(0, +r.fs || 0); x.im += Math.max(0, +r.im || 0); (Array.isArray(r.fo) ? r.fo : []).forEach(k => x.fo.add(String(k))); (Array.isArray(r.pf) ? r.pf : []).forEach(k => x.pf.add(String(k))); });
     });
-    // verses that point at a place in the Bible: {ref, bookIdx, chapter, verseNum}
     const at = (o, extra) => Object.assign({ ref: o.ref || (BOOKS[o.bookIdx] ? refOf(o.bookIdx, o.chapter) + (o.verseNum ? ":" + o.verseNum : "") : ""), b: BOOKS[o.bookIdx] ? o.bookIdx : null, c: o.chapter, v: o.verseNum, verses: o.verses, q: o.verseText != null ? o.verseText : o.text }, extra || {});
     const notes = obj(K.NOTES); Object.keys(notes).forEach(k => { const n = notes[k]; if (!n || !n.text) return; const d = tsDay(n.added || n.updated); if (d) D(d).notes.push(at(n, { kind: "verse", t: n.added || n.updated, q: n.verseText || "", body: n.text })); });
     const snb = load(K.SNB, []); (Array.isArray(snb) ? snb : []).forEach(n => { if (!n || !n.id) return; const d = tsDay(n.created); if (d) D(d).notes.push({ kind: "nb", ref: String(n.title || "").trim() || T("Note"), t: n.created }); });
@@ -260,8 +214,6 @@
     const lk = obj(K.LIKES); Object.keys(lk).forEach(k => { const x = lk[k]; if (!x) return; const d = tsDay(x.added); if (d) D(d).likes.push(at(x, { t: x.added })); });
     const mem = load(K.MEM, null), mv = mem && mem.verses && typeof mem.verses === "object" ? mem.verses : {};
     Object.keys(mv).forEach(k => { const x = mv[k]; if (!x) return; const a = tsDay(x.added), p = tsDay(x.practiced); if (a) D(a).memAdded.push(at(x, { t: x.added })); if (p) D(p).memPr.push(at(x, { t: x.practiced })); });
-    // 8.9 Memory verses ("bibley_memverses_v1", bibley-memverse.js): verses added and the day each was last reviewed. Verses copied in
-    // from the v4 list above are counted there only (same key), so nothing is counted twice.
     const md = load(K.MEMV, null), mc = md && md.cards && typeof md.cards === "object" ? md.cards : {};
     Object.keys(mc).forEach(k => { const x = mc[k]; if (!x || x.del || !x.ref || mv[k]) return; const o = { ref: x.ref, bookIdx: x.b, chapter: x.c, verseNum: x.vs && x.vs[0], verses: x.vs && x.vs.length > 1 ? x.vs : undefined, text: x.text };
       const a = tsDay(x.added), p = tsDay(x.last); if (a) D(a).memAdded.push(at(o, { t: x.added })); if (p) D(p).memPr.push(at(o, { t: x.last })); });
@@ -277,7 +229,6 @@
     while (has(d)) { n++; d = addDays(d, -1); }
     return { n, today: has(today) };
   }
-  // Everything recorded from `from` to `to` (inclusive; days after today are left out).
   function aggregate(idx, from, to) {
     const today = dayStr(), last = to < today ? to : today;
     const out = { from, to, list: [], read: [], opened: new Set(), secs: 0, notes: [], hls: [], saved: [], likes: [], memAdded: [], memPr: [], plan: [], active: 0, best: 0, total: 0, fs: 0, fo: 0, im: 0, pf: [], wr: 0, months: {}, wdays: [0, 0, 0, 0, 0, 0, 0], wact: [0, 0, 0, 0, 0, 0, 0], bestDay: null };
@@ -302,7 +253,6 @@
     out.openedOnly = [...out.opened].filter(k => !readSet.has(k)).map(parseCh).filter(Boolean);
     const counts = {}; out.read.forEach(([b]) => { counts[b] = (counts[b] || 0) + 1; });
     out.top = Object.keys(counts).map(Number).sort((a, b) => counts[b] - counts[a] || a - b).map(b => [b, counts[b]]);
-    // books finished: every chapter marked read, and the last one of them marked in this period
     out.finished = [];
     const books = [...new Set(out.read.map(r => r[0]))].sort((a, b) => a - b);
     books.forEach(b => {
@@ -315,22 +265,16 @@
     out.any = out.active > 0;
     return out;
   }
-  // verses per chapter (KJV counts, from bibley-progress.js); null if it has not loaded
   const verseCounts = () => { const P = window.BibleyProgress; return P && P._test && Array.isArray(P._test.VC) ? P._test.VC : null; };
   const TOTAL_VERSES = 31102;
-  function summarize(chs) {   // [[b,c],...] -> "John 1-3 - Psalms 23"
+  function summarize(chs) {
     const s = chs.slice().sort((x, y) => x[0] - y[0] || x[1] - y[1]), parts = []; let i = 0;
     while (i < s.length) { const b = s[i][0]; let j = i; while (j + 1 < s.length && s[j + 1][0] === b && s[j + 1][1] === s[j][1] + 1) j++;
       parts.push(bookName(b).replace(/^Psalms$/, s[i][1] === s[j][1] ? "Psalm" : "Psalms") + " " + s[i][1] + (j > i ? "\u2013" + s[j][1] : "")); i = j + 1; }
     return parts.join(" \u00b7 ");
   }
 
-  /* =====================================================================
-     The Recap sheet
-     ===================================================================== */
   const state = { tab: "day", day: dayStr(), week: weekOf(dayStr()), month: monthOf(dayStr()), year: dayStr().slice(0, 4), pick: false, pickYear: dayStr().slice(0, 4) };
-  // 8.6: the period More > Recap opens on: Dec 1 - Jan 15 the year (last year in January), the first 7 days of a month last month,
-  // otherwise the day. Only when that period has records; otherwise the day.
   function defaultPeriod(idx) {
     const today = dayStr(), [y, m, d] = today.split("-").map(Number);
     idx = idx || buildIndex();
@@ -364,9 +308,9 @@
         '<div class="rc-view"></div>' +
         '<div class="rc-actions"><button type="button" class="fx-btn" data-a="copy">' + IC.copy + "<span>" + esc(T("Copy")) + "</span></button>" +
         '<button type="button" class="fx-btn" data-a="share">' + IC.img + "<span>" + esc(T("Share image")) + "</span></button></div>" +
-        '<button type="button" class="fx-muted rc-foot rc-howlink" data-a="how" style="border:0;background:none;cursor:pointer;text-decoration:underline;font:inherit;padding:0">' + esc(T("How Recap counts")) + "</button></div>");   // 10.0: the long explanation moved to Settings > Tips
+        '<button type="button" class="fx-muted rc-foot rc-howlink" data-a="how" style="border:0;background:none;cursor:pointer;text-decoration:underline;font:inherit;padding:0">' + esc(T("How Recap counts")) + "</button></div>");
       body.append(root);
-      if (window.BibleyHymns) window.BibleyHymns.mount(root.querySelector(".rc-music"));   // 10.0: music to play on Recap
+      if (window.BibleyHymns) window.BibleyHymns.mount(root.querySelector(".rc-music"));
       root.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Recap counts"); };
       root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.pick = false; draw(); });
       root.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => move(+b.dataset.nav));
@@ -386,14 +330,12 @@
     const f = FX(); if (f && f.ui && f.ui.copyText) return f.ui.copyText(t);
     try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; }
   }
-  // the period being shown: [from, to]
   function period() {
     if (state.tab === "day") return [state.day, state.day];
     if (state.tab === "week") return [state.week, addDays(state.week, 6)];
     if (state.tab === "year") return [state.year + "-01-01", state.year + "-12-31"];
     return [monthStart(state.month), monthEnd(state.month)];
   }
-  // what the story and the share image need: the period, its label and its records
   function current() {
     const idx = idxCache || buildIndex(), [from, to] = period(), [main, sub] = labels();
     return { tab: state.tab, from, to, label: main, sub, day: state.day, month: state.month, year: state.year };
@@ -418,7 +360,6 @@
   function showMonth(m) { state.tab = "month"; state.month = m; state.year = m.slice(0, 4); state.pick = false; draw(); }
   function showYear(y) { state.tab = "year"; state.year = String(y); state.pick = false; draw(); }
 
-  /* ---------- 8.6: the picker behind the period label ---------- */
   function yearsWithData(idx) {
     const cur = +dayStr().slice(0, 4), first = idx.first ? +idx.first.slice(0, 4) : cur, out = [];
     for (let y = cur; y >= first; y--) { const a = aggregate(idx, y + "-01-01", y + "-12-31"); if (y === cur || a.any) out.push([y, a]); }
@@ -506,7 +447,7 @@
     const [from, to] = period();
     const a = aggregate(idx, from, to);
     view.append(state.tab === "day" ? dayView(idx, a) : state.tab === "week" ? weekView(idx, a) : state.tab === "year" ? yearView(idx, a) : monthView(idx, a));
-    try { const more = window.BibleyRecapMore && window.BibleyRecapMore(a, state.tab); if (more) view.append(more); } catch (e) { console.warn("Recap more", e); }   // 10.0: top verses, themes, notes, highlights, time
+    try { const more = window.BibleyRecapMore && window.BibleyRecapMore(a, state.tab); if (more) view.append(more); } catch (e) { console.warn("Recap more", e); }
     const pl = root.querySelector(".rc-play"); pl.hidden = !a.any || !window.BibleyRecapStory;
     pl.querySelector("span").textContent = T("Play") + " \u00b7 " + (state.tab === "day" ? main : state.tab === "week" ? T("Week") : state.tab === "year" ? state.year : main);
     root.querySelector('[data-a="share"]').hidden = !a.any;
@@ -515,7 +456,6 @@
     if (dir) { void view.offsetWidth; view.classList.add(dir > 0 ? "rc-in-r" : "rc-in-l"); }
     wireView(view);
   }
-  // taps inside a view: open a verse or chapter, or a day from the strip / calendar
   function wireView(view) {
     view.querySelectorAll("[data-day]").forEach(b => b.onclick = () => showDay(b.dataset.day));
     view.querySelectorAll("[data-month]").forEach(b => b.onclick = () => showMonth(b.dataset.month));
@@ -527,7 +467,6 @@
     const cont = view.querySelector('[data-a="continue"]'); if (cont) cont.onclick = () => { const f = FX(); if (f && f.ui) f.ui.closeSheet(); };
   }
 
-  /* ---------- pieces ---------- */
   const chip = (b, c, done, v) => '<button type="button" class="fx-chip' + (done ? " done" : "") + '" data-b="' + b + '" data-c="' + c + '"' + (v ? ' data-v="' + v + '"' : "") + ' aria-label="' + esc(T("Open {s}", { s: refOf(b, c) })) + '">' + esc(refOf(b, c)) + "</button>";
   function refLink(x) {
     const dot = x.color ? '<i class="rc-dot hl-' + esc(String(x.color).replace(/[^a-z]/g, "")) + '"></i>' : "";
@@ -553,13 +492,11 @@
   }
 
 
-  /* ---------- Journal: a written summary, a timeline and the verses you kept ---------- */
   const em = s => "<em>" + esc(s) + "</em>";
-  const nb = s => String(s).replace(/ /g, "\u00a0");   // keep "30 min" or "5 days" on one line
+  const nb = s => String(s).replace(/ /g, "\u00a0");
   const andList = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " " + (isEs() ? "y" : "and") + " " + xs[xs.length - 1];
   const quoteOf = x => { const q = String(x.q || "").trim(); return q.replace(/[.\s\u2026]/g, "").length >= 3 ? q : ""; };
   const clock = t => { try { return fmt(new Date(t), { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
-  // "You read 13 chapters across 5 days, and spent 1 h 35 min in Bibley."
   function headline(a, isDay) {
     const days = nb(P(a.active, "{n} day", "{n} days")), t = a.secs >= 60 ? em(nb(dur(a.secs))) : "";
     let s;
@@ -582,7 +519,6 @@
     return L.length ? '<p class="rj-lede">' + L.join(" ") + "</p>" : "";
   }
   const KIND = { hls: "Highlighted", saved: "Saved", likes: "Liked", notes: "Note", memAdded: "Memorizing" };
-  // verses kept in the period, newest first, one card per verse
   function keptVerses(a, max) {
     const seen = new Set(), out = [];
     ["hls", "notes", "saved", "likes", "memAdded"].forEach(f => a[f].forEach(x => out.push(Object.assign({ f }, x))));
@@ -596,7 +532,6 @@
         (body ? '<span class="rj-note">' + esc(body) + "</span>" : "") + '<span class="rj-ref"><b>' + esc(x.ref) + "</b><small>" + esc(T(KIND[x.f])) + "</small></span></" + tag.split(" ")[0] + ">";
     }).join("") + "</div></div>";
   }
-  // one line of what a day held, for the timeline
   function dayLine(d) {
     const x = d.x, bits = [];
     if (!x || !d.active) return '<p class="rj-none">' + esc(T("Nothing recorded")) + "</p>";
@@ -623,9 +558,8 @@
     }).join("") + "</ol></div>";
   }
 
-  /* ---------- Dashboard pieces: compact tiles with deltas, rings and heat squares ---------- */
   const lvlOf = d => d.n >= 4 ? 4 : d.n >= 2 ? 3 : d.n === 1 ? 2 : d.active ? 1 : 0;
-  function tile(icon, n, label, delta) {   // delta: number vs the period before (null = nothing to compare)
+  function tile(icon, n, label, delta) {
     const dl = delta == null || delta === 0 ? "" : '<em class="' + (delta > 0 ? "up" : "down") + '">' + (delta > 0 ? "\u2191" : "\u2193") + Math.abs(delta) + "</em>";
     return '<div class="rd-tile"><span class="rd-ti">' + icon + '</span><div class="rd-tv"><b>' + n + dl + "</b><span>" + esc(label) + "</span></div></div>";
   }
@@ -636,22 +570,19 @@
   }
   function dayTip(d) { return fmt(toDate(d.day), { weekday: "long", month: "short", day: "numeric" }) + ": " + P(d.n, "{n} chapter", "{n} chapters") + (d.secs >= 60 ? ", " + dur(d.secs) : ""); }
   const legend = left => '<div class="rd-legend"><span>' + esc(left) + '</span><span class="rd-lg">' + esc(T("Less")) + ' <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> ' + esc(T("More")) + "</span></div>";
-  // GitHub-style squares, one column per week, ending with the week that holds `to`
   function heatGrid(idx, from, to, weeks) {
     const end = addDays(weekOf(to), 6), start = addDays(weekOf(to), -7 * (weeks - 1)), a = aggregate(idx, start, end), today = dayStr();
     const ws = weekStartDay(), rows = [];
-    for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + ((ws + i) % 7)); rows.push('<span class="rd-hl">' + (i % 2 ? "" : esc(fmt(d, { weekday: "narrow" }))) + "</span>"); }   // 2023-01-01 was a Sunday
+    for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + ((ws + i) % 7)); rows.push('<span class="rd-hl">' + (i % 2 ? "" : esc(fmt(d, { weekday: "narrow" }))) + "</span>"); }
     const cells = a.list.map(d => '<button type="button" class="rd-hc l' + lvlOf(d) + (d.day >= from && d.day <= to ? " in" : "") + (d.day === today ? " today" : "") + '"' + (d.future ? " disabled" : ' data-day="' + d.day + '"') +
       ' aria-label="' + esc(dayTip(d)) + '" title="' + esc(dayTip(d)) + '"></button>').join("");
     return '<div class="rd-heat" style="--wk:' + weeks + '"><div class="rd-hrows">' + rows.join("") + '</div><div class="rd-hgrid">' + cells + "</div></div>" + legend(fmt(toDate(start), { month: "short", day: "numeric" }));
   }
-  // a week as seven heat squares with the chapter count in each (tap one to open that day)
   function weekSquares(a, sel) {
     const today = dayStr();
     return '<div class="rd-wk" role="list">' + a.list.map(d => '<button type="button" role="listitem" class="rd-wd l' + lvlOf(d) + (d.day === today ? " today" : "") + (d.day === sel ? " sel" : "") + '"' + (d.future ? " disabled" : ' data-day="' + d.day + '"') +
       ' aria-label="' + esc(dayTip(d)) + '" title="' + esc(dayTip(d)) + '"><small>' + esc(fmt(toDate(d.day), { weekday: "narrow" })) + "</small><b>" + (d.n ? d.n : d.active ? IC.check : "") + "</b><span>" + toDate(d.day).getDate() + "</span></button>").join("") + "</div>";
   }
-  // study counts as one compact strip of six
   function studyGrid(a) {
     const it = [[IC.note, a.notes.length, T("Notes")], [IC.hl, a.hls.length, T("Highlights")], [IC.mark, a.saved.length, T("Saved verses")], [IC.heart, a.likes.length, T("Liked verses")],
       [IC.brain, a.memAdded.length, T("Memory verses")], [IC.plan, a.plan.length, T("Plan days")]];
@@ -668,7 +599,6 @@
       '<div class="rd-books">' + a.top.slice(0, max).map(([b, n]) => '<div class="rd-book"><span class="rd-bn">' + esc(bookName(b)) + (a.finished.includes(b) ? '<i title="' + esc(T("Finished")) + '">' + IC.check + "</i>" : "") + '</span><span class="rd-bar"><i style="width:' + Math.max(6, Math.round(n / hi * 100)) + '%"></i></span><span class="rd-bc">' + n + '</span><span class="rd-bp">' + Math.round(n / tot * 100) + "%</span></div>").join("") + "</div>" +
       (a.finished.length ? '<p class="rc-fin">' + IC.check + "<span>" + esc(T("Finished")) + ": " + esc(a.finished.map(bookName).join(", ")) + "</span></p>" : "") + "</div>";
   }
-  // Week / Month: four tiles (with the change against the period before), then the rings
   function periodTiles(a, p) {
     return '<div class="rd-tiles">' + tile(IC.book, esc(a.read.length), T("Chapters read"), p ? a.read.length - p.read.length : null) +
       tile(IC.clock, esc(durShort(a.secs)), T("Time in Bibley"), null) + tile(IC.flame, esc(P(a.best, "{n} day", "{n} days")), T("Best streak"), null) +
@@ -682,7 +612,6 @@
       p ? T(kind === "week" ? "Last week: {s}" : "Last month: {s}", { s: T("{a} of {b}", { a: p.active, b: p.total }) }) : "") + r2 + "</div>";
   }
 
-  // 8.6: what else the period held (only lines with records)
   function extrasSec(a) {
     const L = [];
     if (a.fo || a.fs >= 60) L.push([IC.book, T("Church Fathers & Summa"), [a.fo ? P(a.fo, "{n} section read", "{n} sections read") : "", a.fs >= 60 ? dur(a.fs) : ""].filter(Boolean).join(" \u00b7 ")]);
@@ -693,7 +622,6 @@
     return '<div class="rj-sec"><h4 class="rj-h">' + esc(T("Also")) + '</h4><div class="rc-extras">' + L.map(([ic, t, s2]) => '<div class="rc-ex">' + ic + "<span><b>" + esc(t) + "</b>" + (s2 ? "<small>" + esc(s2) + "</small>" : "") + "</span></div>").join("") + "</div></div>";
   }
 
-  /* ---------- Year (8.6) ---------- */
   function yearView(idx, a) {
     const el = h('<div class="rc-year rj"></div>');
     const months = [];
@@ -714,7 +642,6 @@
   }
   const pctStr = v => v >= 10 || v === 0 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : v > 0 ? v.toFixed(2) : "0";
 
-  /* ---------- Day ---------- */
   function dayView(idx, a) {
     const el = h('<div class="rc-day rj"></div>');
     const isToday = state.day === dayStr();
@@ -724,13 +651,11 @@
     if (a.read.length || a.openedOnly.length) html += '<div class="fx-chips rj-chips">' + a.read.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([b, c]) => chip(b, c, true)).join("") + a.openedOnly.slice(0, 12).map(([b, c]) => chip(b, c, false)).join("") + "</div>";
     html += '<div class="rd-tiles">' + tile(IC.book, esc(a.read.length), T("Chapters read"), null) + tile(IC.clock, esc(durShort(a.secs)), T("Time in Bibley"), null) +
       tile(IC.hl, esc(a.marks), T("Study marks"), null) + (s ? tile(IC.flame, esc(P(s.n, "{n} day", "{n} days")), T("Streak"), null) : tile(IC.check, esc(a.opened.size), T("Chapters opened"), null)) + "</div>";
-    // the plan ring and this week's squares, the selected day outlined
     const pl = isToday && FX() && FX().plan ? FX().plan() : null, wk = weekOf(state.day);
     html += '<div class="fx-card rc-card rb-glance">';
     if (pl || a.plan.length) html += '<div class="rd-rings">' + ring(pl ? pl.pct : 0, pl ? esc(pl.pct) + "<small>%</small>" : esc(a.plan.length), pl ? pl.name : PLAN_NAMES[idx.planId] || T("Reading plan"),
       [pl ? T("Day {a} of {b}", { a: pl.day, b: pl.total }) : "", a.plan.length ? a.plan.slice().sort((p, q) => p - q).map(n => T("Day {n} completed", { n })).join(", ") : ""].filter(Boolean).join(" \u00b7 ")) + "</div>";
     html += '<div class="rb-wk"><div class="rd-h"><span class="fx-eyebrow">' + esc(T("This week")) + "</span></div>" + weekSquares(aggregate(idx, wk, addDays(wk, 6)), state.day) + "</div></div>";
-    // through the day: everything with a time stamp, in order, with the verse itself
     const ev = [];
     [["hls", "Highlighted"], ["notes", "Note"], ["saved", "Saved"], ["likes", "Liked"], ["memAdded", "Memorizing"], ["memPr", "Practised"]].forEach(([f, l]) => a[f].forEach(x => ev.push(Object.assign({ f, l }, x))));
     ev.sort((p, q) => (p.t || 0) - (q.t || 0));
@@ -748,7 +673,6 @@
     return '<div class="rc-streak' + (s.n ? "" : " off") + '"><span class="rc-fl">' + IC.flame + "</span><span><b>" + esc(s.n ? T("{n}-day streak", { n: s.n }) : T("No streak yet")) + "</b><small>" + esc(s.n ? (s.today ? T("You read today") : T("Read today to keep it going")) : T("Mark a chapter read to start one")) + "</small></span></div>";
   }
 
-  /* ---------- Week ---------- */
   const WEEKS = 18;
   function rhythm(idx, a) {
     return '<div class="rj-sec"><h4 class="rj-h">' + esc(T("Last {n} weeks", { n: WEEKS })) + "</h4>" + heatGrid(idx, a.from, a.to, WEEKS) + "</div>";
@@ -763,13 +687,11 @@
     return el;
   }
 
-  /* ---------- Month ---------- */
   function monthView(idx, a) {
     const el = h('<div class="rc-month rj"></div>');
     const cal = '<div class="fx-card rc-card rb-cal">' + calendar(a) + "</div>";
     if (!a.any) { el.innerHTML = cal + empty("Nothing recorded this month"); return el; }
     const prev = aggregate(idx, monthStart(shiftMonth(state.month, -1)), monthEnd(shiftMonth(state.month, -1))), p = prev.any ? prev : null;
-    // week by week
     const weeks = [];
     for (let w = weekOf(a.from); w <= a.to; w = addDays(w, 7)) {
       const f = w < a.from ? a.from : w, t = addDays(w, 6) > a.to ? a.to : addDays(w, 6);
@@ -784,22 +706,20 @@
       cal + wk + booksTable(a, 5) + keptVerses(a, 6) + studySec(a) + extrasSec(a);
     return el;
   }
-  // the month as heat squares under weekday letters, with the chapter count in each
   function calendar(a) {
     const ws = weekStartDay(), first = toDate(a.from), lead = (first.getDay() - ws + 7) % 7, today = dayStr();
-    const hdr = []; for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + ((ws + i) % 7)); hdr.push('<span class="rc-ch">' + esc(fmt(d, { weekday: "narrow" })) + "</span>"); }   // 2023-01-01 was a Sunday
+    const hdr = []; for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + ((ws + i) % 7)); hdr.push('<span class="rc-ch">' + esc(fmt(d, { weekday: "narrow" })) + "</span>"); }
     const cells = []; for (let i = 0; i < lead; i++) cells.push('<span class="rd-cd pad"></span>');
     a.list.forEach(d => cells.push('<button type="button" class="rd-cd l' + lvlOf(d) + (d.day === today ? " today" : "") + '"' + (d.future ? " disabled" : ' data-day="' + d.day + '"') + ' aria-label="' + esc(dayTip(d)) + '" title="' + esc(dayTip(d)) + '"><span>' + toDate(d.day).getDate() + "</span>" + (d.n ? "<b>" + d.n + "</b>" : "") + "</button>"));
     return '<div class="rd-h"><span class="fx-eyebrow">' + esc(T("Your month")) + "</span></div>" +
       '<div class="rc-cal"><div class="rc-cal-h">' + hdr.join("") + '</div><div class="rd-calg">' + cells.join("") + "</div></div>" + legend(T("Tap a day to see it."));
   }
 
-  /* ---------- copy / share text ---------- */
   function recapText() {
     const idx = idxCache || buildIndex(), [from, to] = period(), a = aggregate(idx, from, to), [main, sub] = labels();
     const L = [];
     const title = state.tab === "day" ? (state.day === dayStr() || state.day === addDays(dayStr(), -1) ? sub : fmt(toDate(state.day), { weekday: "long", month: "long", day: "numeric", year: "numeric" })) :
-      state.tab === "week" ? T("Week of {s}", { s: rangeLabel(from, to, true) }) : main;   // month and year: the label
+      state.tab === "week" ? T("Week of {s}", { s: rangeLabel(from, to, true) }) : main;
     L.push(T("Bibley recap") + " \u00b7 " + title + (state.tab !== "day" && to >= dayStr() ? " (" + T("so far") + ")" : ""));
     if (!a.any) { L.push(state.tab === "day" ? T("Nothing recorded for this day") : state.tab === "week" ? T("Nothing recorded this week") : state.tab === "year" ? T("Nothing recorded this year") : T("Nothing recorded this month")); return L.join("\n"); }
     L.push("");
@@ -822,10 +742,6 @@
     return L.join("\n");
   }
 
-  /* =====================================================================
-     Entry points: Today / Plans streak card
-     ===================================================================== */
-  // The streak card on Today: this week as seven dots and a button into the recap.
   function renderToday(slot) {
     if (!slot) return;
     const idx = buildIndex(), today = dayStr(), ws = weekOf(today), a = aggregate(idx, ws, addDays(ws, 6));
@@ -837,7 +753,6 @@
 
   window.BibleyRecap = {
     open, icon: IC.recap, renderToday, importLog, setWeekStart, defaultPeriod: () => defaultPeriod(), close: () => { const f = FX(); if (isOpen() && f && f.ui) f.ui.closeSheet(); }, isOpen,
-    // 8.6: the data layer the story (bibley-recap-story.js) reads
     data: { buildIndex, aggregate, summarize, currentStreak, isActive, dayStr, addDays, toDate, monthOf, monthStart, monthEnd, shiftMonth, weekOf, bookName, refOf, parseCh, dur, durShort, fmt, T, P, isEs, esc, quoteOf: x => quoteOf(x), notePlanDone, PLAN_NAMES, TOTAL_VERSES, IC },
     weekStart: () => prefs().ws, weekStartResolved: weekStartDay,
     keys: { log: K.LOG, pref: K.PREF, device: K.DEV },
