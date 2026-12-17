@@ -501,8 +501,7 @@
       } catch (e) { if (e.code === "hangup") throw e; if (isBusy(e)) busy = e; tries = tries.concat((e.tries || [why(e)]).map(function (s) { return "x" + s; })); }
       if (!S) throw { code: "hangup" };
     }
-    var n = (cloud && navigator.onLine !== false) ? 1 : 2;
-    for (var i = 0; i < n && L && L.generate; i++) {
+    if (L && L.generate) {
       try {
         var r = await withTimeout(Promise.resolve().then(function () { return L.generate(text, { context: { history: hist.map(function (m) { return { role: m.role, content: m.content }; }) } }); }), T_LOCAL_MS);
         var out = String(r && r.text || "").replace(/\n\n\((?:Lite mode is on|The Bibley 3\.0 language model)[^)]*\)\s*$/, "").trim();

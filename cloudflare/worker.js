@@ -328,6 +328,15 @@ const SCOPE_RULE = " Help only with the Bible, Christian faith, church history a
 const PERSONA = "You are Bibley, a friendly Bible study partner. Talk like a real person in a conversation: warm, plain words, short sentences, no lectures; you may end with one short question back. Use the conversation to understand follow-ups (why?, him, that verse). Ground every answer in Scripture with verses. Be truthful: only say what you are sure of, say so if you don't know. Be fair: when Christians disagree, give the main views evenly without picking a side. Use only the Bible; no theologians, commentaries or pastors except these approved ones: Strong's Concordance, Treasury of Scripture Knowledge, Easton's Bible Dictionary, Josephus (history only), the Nicene Creed, Matthew Henry (named as one Protestant view). No Markdown. ";
 const AI_SYSTEM = PERSONA + JSON_RULE + SCOPE_RULE;
 const BC_PERSONA = { bc3: AI_SYSTEM, bc4: AI_SYSTEM, bcl: AI_SYSTEM };
+const NEXT_RULE = " Also put \"next\":[\"3 different short follow-up questions the reader could ask next, under 10 words each, each ending with ?\"] in the same JSON object.";
+function followUps(raw) {
+  const t = String(raw || ""), i = t.indexOf("{"), j = t.lastIndexOf("}");
+  if (i < 0 || j < i) return [];
+  let o; try { o = JSON.parse(t.slice(i, j + 1)); } catch (e) { return []; }
+  const list = o && (o.next || o.followups || o.follow_ups || o.suggest);
+  return (Array.isArray(list) ? list : []).map((s) => String(s || "").replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, "").replace(/^["']|["']$/g, "").trim())
+    .filter((s, k, a) => s.length > 6 && s.length < 90 && /\?$/.test(s) && a.indexOf(s) === k).slice(0, 3);
+}
 function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
 function leanMessages(sys, msgs, model, persona) {
   const BUDGET = 3200;
@@ -520,7 +529,7 @@ async function overflowReply(env, me, q, msgs, max, bc, code, lr) {
   if (!o) return null;
   await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, q.day).run();
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(q.day, "overflow-" + o.via).run(); } catch (e) {}
-  return [200, Object.assign({ ok: true }, shaped(o.text), { suggest: [], used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", via: o.via })];
+  return [200, Object.assign({ ok: true }, shaped(o.text), { suggest: followUps(o.text), used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", via: o.via })];
 }
 /* BIBLEY-SAFETY-CORE BEGIN (keep identical in cloudflare/worker.js) */
 var BSAFE_CORE = (function () {
@@ -744,12 +753,13 @@ async function aiChat(env, me, b, ip, lr) {
   if (!env.AI) fail(503, "Cloud AI isn't set up on this server");
   const bc = b.model == null || b.model === "" ? null : BC[b.model] ? String(b.model) : fail(400, "Unknown model");
   let MODEL = bc ? bcModel(env, bc) : (env.AI_MODEL || DEFAULT_MODEL);
-  const msgs = bc ? leanMessages(b.context, b.messages, MODEL, BC_PERSONA[bc]) : leanMessages(null, b.messages, MODEL), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
-  const maxTok = bc ? BC[bc].max : 300;
+  const chips = b.chips !== false, persona = (bc ? BC_PERSONA[bc] : AI_SYSTEM) + (chips ? NEXT_RULE : "");
+  const msgs = bc ? leanMessages(b.context, b.messages, MODEL, persona) : leanMessages(null, b.messages, MODEL, persona), inChars = msgs.reduce((n, m) => n + m.content.length, 0);
+  const maxTok = (bc ? BC[bc].max : 300) + (chips ? 40 : 0);
   if (!q.budget_left) return (await overflowReply(env, me, q, msgs, maxTok, bc, null, lr)) || [429, { ok: false, code: "budget", fallback: "local", error: "Cloud AI has used today's free budget.", reset_at: q.reset_at }];
   let r;
   try {
-    const opts = { messages: msgs, max_tokens: bc ? BC[bc].max : 300, temperature: bc ? 0.4 : 0.5 };
+    const opts = { messages: msgs, max_tokens: maxTok, temperature: bc ? 0.4 : 0.5 };
     if (!bc) opts.chat_template_kwargs = { enable_thinking: false };
     try { r = await env.AI.run(MODEL, opts); }
     catch (e1) { if (!bc || outOfNeurons(e1) || BC[bc].alt === MODEL) throw e1; console.warn("Bibley Cloud: " + MODEL + " failed, trying " + BC[bc].alt, e1 && e1.message); MODEL = BC[bc].alt; r = await env.AI.run(MODEL, opts); }
@@ -762,18 +772,7 @@ async function aiChat(env, me, b, ip, lr) {
   const raw = stripThink(aiText(r));
   if (!raw) return [502, { ok: false, code: "ai_error", error: "Cloud AI sent an empty answer" }];
   const sh = shaped(raw), text = sh.text;
-  let n = neurons(MODEL, r.usage, inChars, raw.length), suggest = [];
-  if (b.chips !== false) {
-    try {
-      const cm = [{ role: "system", content: "You suggest follow-up questions for a Bible study app." },
-        { role: "user", content: "A reader asked: " + clip(msgs[msgs.length - 1].content.replace(/ \/no_think$/, ""), 300) + "\nThe app answered: " + clip(text, 600) +
-          "\n\nWrite 3 different short follow-up questions the reader could ask next (under 10 words each). Output them as 3 lines, each ending with a question mark. No numbering, no extra text." }];
-      const g = await env.AI.run(GRANITE, { messages: cm, max_tokens: 70, temperature: 0.4 });
-      const gt = aiText(g);
-      suggest = gt.split(/\n+/).map((s) => s.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, "").replace(/^["']|["']$/g, "").trim()).filter((s) => s.length > 6 && s.length < 90 && /\?$/.test(s)).slice(0, 3);
-      n += neurons(GRANITE, g.usage, cm[0].content.length + cm[1].content.length, gt.length);
-    } catch (e) { if (outOfNeurons(e)) suggest = []; }
-  }
+  const n = neurons(MODEL, r.usage, inChars, raw.length), suggest = chips ? followUps(raw) : [];
   await env.DB.batch([
     env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,?) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1, neurons=neurons+excluded.neurons").bind(me.id, day, n),
     env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons, calls=calls+1").bind(day, n)

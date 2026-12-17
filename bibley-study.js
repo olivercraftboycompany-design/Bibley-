@@ -380,8 +380,7 @@
       const level = d === "simple" ? "easy" : d === "deep" ? "challenging" : "medium";
       const sys = "You write Bible reading quizzes. Reply with JSON only, no other text.";
       const user = ps.book[1] + " chapter " + ps.p.chapter + ":\n" + text + "\n\nWrite 5 " + level + " multiple-choice questions that test understanding of THIS chapter only, answerable from the text above. JSON format exactly: {\"questions\":[{\"q\":\"question\",\"choices\":[\"A\",\"B\",\"C\",\"D\"],\"answer\":0,\"verse\":3,\"why\":\"one short sentence\"}]} where answer is the index of the correct choice and verse is the verse number in this chapter that shows the answer.";
-      let qs = null;
-      for (let i = 0; i < 2 && !qs; i++) qs = parseQuiz(await C.ai.generate(sys, user + (i ? "\nIMPORTANT: valid JSON only." : ""), 1100), vs);
+      const qs = parseQuiz(await C.ai.generate(sys, user + "\nIMPORTANT: valid JSON only.", 1100), vs);
       if (!qs) throw new Error("bad-quiz");
       let done = 0, right = 0;
       const body = unit.querySelector(".bst-body"); body.innerHTML = "";

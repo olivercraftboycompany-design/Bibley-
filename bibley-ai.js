@@ -244,9 +244,10 @@
             try { console.info("[Bibley AI] answered by " + prov.name + " (" + r.model + ") in " + info.ms + " ms, attempt " + attempts); } catch (e) {}
             return clean;
           }
-          try { console.info("[Bibley AI] " + prov.name + " answer rejected: " + problems.join(", ")); } catch (e) {}
-          if (!best || problems.length < best.problems.length) best = { text: clean, problems: problems, provider: prov.name };
+          try { console.info("[Bibley AI] " + prov.name + " answer has issues: " + problems.join(", ")); } catch (e) {}
+          if (!best || problems.length < best.problems.length) best = { text: clean, problems: problems, provider: prov.name, model: r.model };
           lastErr = err("malformed-response");
+          if (problems.indexOf("empty") < 0) break;
         } catch (e) {
           lastErr = e;
           if (e && e.name === "AbortError") {  }
@@ -258,6 +259,11 @@
         if (a < prov.attempts - 1 && !fast) await sleep(600 * Math.pow(2, a) + Math.random() * 300);
       }
       if (provNet) networkFails++;
+      if (best && best.problems.indexOf("empty") < 0) {
+        var bi = { provider: best.provider, model: best.model, at: new Date().toISOString(), ms: now() - started, attempts: attempts, issues: best.problems };
+        api.last = bi; writeJSON(localStorage, LS_LAST, bi);
+        return best.text;
+      }
     }
     if (tried && networkFails === tried) throw err("offline");
     api.lastFailure = { at: new Date().toISOString(), error: lastErr && lastErr.message, best: best && best.problems };
@@ -363,7 +369,7 @@
   async function raw(system, user, opts) {
     opts = opts || {};
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
-    var msgs = [{ role: "system", content: system }, { role: "user", content: user }], started = now(), lastErr = null, tried = 0, netFails = 0;
+    var msgs = [{ role: "system", content: system }, { role: "user", content: user }], started = now(), lastErr = null, tried = 0, netFails = 0, answered = false;
     var pubM = publicMsgs(msgs, opts);
     for (var p = 0; p < PROVIDERS.length; p++) {
       var prov = PROVIDERS[p], net = false;
@@ -380,6 +386,7 @@
             return t;
           }
           lastErr = err("malformed-response");
+          if (t.trim() && !isProviderNotice(t)) { answered = true; break; }
         } catch (e) {
           lastErr = e; if (e instanceof TypeError) net = true;
           if (typeof navigator !== "undefined" && navigator.onLine === false) throw err("offline");
@@ -388,6 +395,7 @@
         }
       }
       if (net) netFails++;
+      if (answered) break;
     }
     if (tried && netFails === tried) throw err("offline");
     throw lastErr || err("malformed-response");

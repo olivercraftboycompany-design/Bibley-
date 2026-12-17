@@ -44,12 +44,25 @@
     "Be factual and neutral, in line with traditional Christian understanding. Refer to God as \"the Lord\" or \"God\", never \"Yahweh\". " +
     "No preaching, no application, no questions, no lists, no headings, no quotation marks, and do not repeat the heading.";
 
+  const SYS_MANY = SYS + " You get several sections at once: answer with one line per section, in the same order, each line starting with the section's number and a full stop, like \"1. ...\".";
+  const secRef = (info, h, endV) => info.bookName + " " + info.chapter + ":" + h[0] + (endV > h[0] ? "-" + endV : "");
+  function getNotes(list) {
+    const need = list.filter(x => !(notes()[x.key] || {}).t && !pending[x.key]);
+    if (need.length < 2 || !window.BibleyAI || !window.BibleyAI.generate) return;
+    const user = need.map((x, i) => (i + 1) + ". Section: " + secRef(x.info, x.h, x.endV) + ", headed \"" + x.h[1] + "\"." + (x.firstText ? " It begins: " + x.firstText.slice(0, 160) : "")).join("\n");
+    const all = window.BibleyAI.generate(SYS_MANY, user, Math.min(900, 90 * need.length + 60), { labels: [] }).then(t => {
+      const out = {}; String(t || "").split(/\n+/).forEach(l => { const m = /^\s*(\d{1,2})[.)]\s*(.+)$/.exec(l); if (m) out[+m[1]] = m[2]; });
+      return out;
+    });
+    need.forEach((x, i) => {
+      pending[x.key] = all.then(o => { const c = clean(o[i + 1] || ""); if (c.length < 20) throw new Error("short"); saveNote(x.key, c); return c; }).finally(() => { delete pending[x.key]; });
+    });
+  }
   function getNote(key, info, h, endV, firstText) {
     const hit = notes()[key]; if (hit && hit.t) return Promise.resolve(hit.t);
     if (pending[key]) return pending[key];
     if (!window.BibleyAI || !window.BibleyAI.generate) return Promise.reject(new Error("noai"));
-    const ref = info.bookName + " " + info.chapter + ":" + h[0] + (endV > h[0] ? "-" + endV : "");
-    const user = "Section: " + ref + ", headed \"" + h[1] + "\"." + (firstText ? " It begins: " + firstText.slice(0, 220) : "");
+    const user = "Section: " + secRef(info, h, endV) + ", headed \"" + h[1] + "\"." + (firstText ? " It begins: " + firstText.slice(0, 220) : "");
     pending[key] = window.BibleyAI.generate(SYS, user, 160, { labels: [] }).then(t => {
       const out = clean(t); if (out.length < 20) throw new Error("short");
       saveNote(key, out); return out;
@@ -80,6 +93,8 @@
     const spans = Array.from(vEl.querySelectorAll("span[data-verse]")); if (!spans.length) return;
     const num = s => parseInt(s.dataset.verse, 10) || 0;
     const lastV = num(spans[spans.length - 1]);
+    const textAt = v => { const s = spans.find(x => num(x) >= v); if (!s) return ""; const c = s.cloneNode(true); c.querySelectorAll("sup, .bx-inl").forEach(x => x.remove()); return c.textContent.trim(); };
+    if (pr.ctx) getNotes(heads.map((h, i) => ({ key: info.bookIdx + "." + info.chapter + "." + h[0], info, h, endV: i + 1 < heads.length ? heads[i + 1][0] - 1 : lastV })).filter(x => open.has(x.key)).map(x => Object.assign(x, { firstText: textAt(x.h[0]) })));
     heads.forEach((h, i) => {
       const at = spans.find(s => num(s) >= h[0]); if (!at) return;
       const endV = i + 1 < heads.length ? heads[i + 1][0] - 1 : lastV;
@@ -90,7 +105,7 @@
       if (pr.ctx) {
         el.innerHTML = '<button type="button" class="bx-sec-h" aria-expanded="false"><b>' + esc(h[1]) + "</b>" + CHEV + "</button>" + subs + '<div class="bx-sec-note" hidden></div>';
         const btn = el.querySelector(".bx-sec-h"), box = el.querySelector(".bx-sec-note");
-        const firstText = () => { const s = spans.find(x => num(x) >= h[0]); if (!s) return ""; const c = s.cloneNode(true); c.querySelectorAll("sup, .bx-inl").forEach(x => x.remove()); return c.textContent.trim(); };
+        const firstText = () => textAt(h[0]);
         const show = on => { btn.setAttribute("aria-expanded", on ? "true" : "false"); el.classList.toggle("open", on); box.hidden = !on; if (on) fill(box, key, info, h, endV, firstText()); };
         btn.addEventListener("click", ev => { ev.stopPropagation(); const on = !el.classList.contains("open"); if (on) open.add(key); else open.delete(key); show(on); });
         if (open.has(key)) show(true);
