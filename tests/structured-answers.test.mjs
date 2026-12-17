@@ -55,7 +55,7 @@ function makeEnv(reply, extra, opt = {}) {
     run: async () => { if (/INSERT OR REPLACE INTO rate_limits/.test(sql)) rl.set(args[0], { count: 1, window_start: args[1] }); else if (/UPDATE rate_limits SET count=count\+1/.test(sql)) { const r = rl.get(args[0]); if (r) r.count++; } return {}; },
     all: async () => ({ results: [] }) });
   const ai = { calls: [] };
-  const env = Object.assign({ DB: { prepare: (sql) => stmt(sql), batch: async (l) => l.map(() => ({})) },
+  const env = Object.assign({ IP_HASH_SALT: "test-ip-salt", DB: { prepare: (sql) => stmt(sql), batch: async (l) => l.map(() => ({})) },
     AI: { run: async (model, o) => { ai.calls.push({ model, opts: o }); return { response: reply, usage: { neurons: 1 } }; } } }, extra || {});
   return { env, ai };
 }

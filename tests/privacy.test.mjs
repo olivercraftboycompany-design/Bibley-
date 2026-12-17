@@ -91,7 +91,7 @@ ok(/swRow\("memOn", "Remember things about me"/.test(settings), "Settings has th
   const sha = (s) => crypto.createHash("sha256").update(s).digest("hex"), TOK = "7".repeat(64);
   const user = { id: "u7", username: "ruth", username_lower: "ruth", display_name: "Ruth", expires_at: Date.now() + 1e9, last_seen_at: Date.now() };
   const stmt = (sql) => ({ bind: (...a) => ({ first: async () => (/FROM sessions s JOIN users/.test(sql) && a[0] === sha(TOK) ? user : null), run: async () => ({}), all: async () => ({ results: [] }) }), first: async () => null, run: async () => ({}) });
-  const env = { DB: { prepare: stmt, batch: async () => [] }, SOCIAL_TOKEN_SECRET: "test-secret" };
+  const env = { DB: { prepare: stmt, batch: async () => [] }, SOCIAL_TOKEN_SECRET: "test-secret", IP_HASH_SALT: "test-ip-salt" };
   const call = async (aud, e) => { const r = await W.fetch(new Request("https://x/api/auth/scoped", { method: "POST", headers: { Authorization: "Bearer " + TOK, "Content-Type": "application/json" }, body: JSON.stringify({ aud }) }), e || env, { waitUntil() {} }); return [r.status, await r.json()]; };
   const [st, j] = await call("social");
   const [pl, sig] = String(j.token || "").split(".");
@@ -100,7 +100,7 @@ ok(/swRow\("memOn", "Remember things about me"/.test(settings), "Settings has th
   ok(st === 200 && sig === good, "scoped token verifies with the shared secret");
   ok(claims.sub === "u7" && claims.u === "ruth" && claims.aud === "social" && claims.exp - claims.iat === 15 * 60e3 && !JSON.stringify(claims).includes(TOK), "scoped token says only who you are, 15 minutes, no session token inside");
   ok((await call("everything"))[0] === 400, "unknown audience refused");
-  ok((await call("social", { DB: env.DB }))[0] === 501, "not configured -> 501");
+  ok((await call("social", { DB: env.DB, IP_HASH_SALT: "test-ip-salt" }))[0] === 501, "not configured -> 501");
   ok(/const SCOPED_SOCIAL = false;/.test(read("bibley-server.js")) && /socialAuth\(a\)/.test(read("bibley-friends.js")) && /socialAuth\(a\)/.test(read("bibley-share.js")), "Friends / share links get their credential from socialAuth (switch documented)"); }
 
 console.log(pass + " passed, " + fail + " failed");

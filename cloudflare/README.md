@@ -52,7 +52,7 @@ npx wrangler deploy
 | `LIGHT_PROJECT_ID` | *(unset: no auto-wake)* | 10.10.7: the Lightning AI project (teamspace) id of the Studio |
 | `LIGHT_STUDIO_ID` | *(unset: no auto-wake)* | 10.10.7: the Studio (cloudspace) id to start |
 | `SOCIAL_TOKEN_SECRET` | *(unset: /api/auth/scoped answers 501)* | 10.10.6: secret for the 15-minute scoped tokens the Supabase Friends / share-link function can accept instead of the session token (see docs/PRIVACY-DATA-FLOWS.md). Set the same value in Supabase. |
-| `IP_HASH_SALT` | `bibley-ip-v1` | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT` |
+| `IP_HASH_SALT` | required (no default) | 10.10.5: network addresses are stored only as SHA-256(salt + address), 32 hex characters, in `rate_limits` / `auth_failures`. Set your own random secret: `openssl rand -hex 16 \| npx wrangler secret put IP_HASH_SALT`. Without it the Worker answers 503 (`not_configured`) instead of using a public default. |
 
 `keep_vars = true` keeps dashboard-set variables on each deploy.
 

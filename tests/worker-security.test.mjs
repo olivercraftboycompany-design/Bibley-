@@ -28,7 +28,7 @@ function makeEnv(extra) {
     all: async () => ({ results: [] })
   });
   const ai = { calls: [], fail: null };
-  const env = Object.assign({ DB: { prepare: (sql) => stmt(sql), batch: async (list) => list.map(() => ({ results: [{ count: 1 }] })) },
+  const env = Object.assign({ IP_HASH_SALT: "test-ip-salt", DB: { prepare: (sql) => stmt(sql), batch: async (list) => list.map(() => ({ results: [{ count: 1 }] })) },
     AI: { run: async (model, opts) => { if (ai.fail) throw new Error(ai.fail); ai.calls.push({ model, opts }); return { response: "Bible answer about John 3:16.", usage: { neurons: 1 } }; } } }, extra || {});
   return { env, ai, bound, rl };
 }
@@ -85,6 +85,9 @@ ok((await acao("null", "Mozilla/5.0 (Linux; Android 14; wv) Chrome/131 OliverApp
 ok((await acao("https://olivercraftboycompany-design.github.io")) === "https://olivercraftboycompany-design.github.io", "github.io allowed");
 ok((await acao("https://appassets.androidplatform.net")) === "https://appassets.androidplatform.net", "Android app origin allowed");
 ok((await acao("https://evil.example")) === null, "unknown origin refused");
+{ const E = makeEnv(); delete E.env.IP_HASH_SALT; const err = console.error; console.error = () => {}; const [st, j] = await chat(E, { messages: msg("Who wrote the book of Acts?") }); console.error = err;
+  ok(st === 503 && j.code === "not_configured" && E.ai.calls.length === 0, "no IP_HASH_SALT -> 503, no public default salt, no model call"); }
+{ const src = fs.readFileSync(path.join(here, "..", "cloudflare", "worker.js"), "utf8"); ok(!src.includes("bibley-ip-v1"), "no public IP salt fallback in the Worker"); }
 fs.unlinkSync(tmp);
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

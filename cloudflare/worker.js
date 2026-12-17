@@ -24,7 +24,11 @@ const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
 const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
 const uuid = () => crypto.randomUUID();
-const ipTag = async (env, ip) => "h" + (await sha256(String(env.IP_HASH_SALT || "bibley-ip-v1") + "|" + String(ip || "?"))).slice(0, 32);
+const ipTag = async (env, ip) => {
+  const salt = String(env.IP_HASH_SALT || "");
+  if (!salt) { console.error("Bibley: IP_HASH_SALT is not set; refusing requests that need it"); fail(503, "Bibley's server isn't set up right now. Try again later.", { code: "not_configured" }); }
+  return "h" + (await sha256(salt + "|" + String(ip || "?"))).slice(0, 32);
+};
 class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 const fail = (status, msg, extra) => { throw new HttpError(status, msg, extra); };
 
@@ -769,11 +773,11 @@ async function adminStats(env) {
 
 async function route(req, env, ctx) {
   const url = new URL(req.url), p = url.pathname.replace(/\/+$/, "") || "/", M = req.method;
-  const ip = await ipTag(env, req.headers.get("CF-Connecting-IP") || "?");
   if (p === "/" || p === "/api/health") {
     let db = "ok"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "down"; }
     return { ok: true, db, version: "10.10.10", auth: 2, server: "cloudflare", ai: Object.keys(BC).map((id) => ({ id, name: BC[id].name })) };
   }
+  const ip = await ipTag(env, req.headers.get("CF-Connecting-IP") || "?");
   if (p === "/api/light/register" && M === "POST") {
     if (!env.LIGHT_REGISTER_SECRET) fail(403, "Lightning registration is off");
     if (await limited(env, "lightreg:" + ip, 30, 3600e3)) fail(429, "Too many tries");

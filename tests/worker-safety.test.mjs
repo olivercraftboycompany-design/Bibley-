@@ -7,7 +7,7 @@ let aiCalls = 0, fail = 0, pass = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL " + m); } };
 const stmt = (sql) => ({ bind: () => stmt(sql), first: async () => /FROM sessions/.test(sql) ? { id: "u1", username: "t", expires_at: Date.now() + 1e9, last_seen_at: Date.now() } : /FROM ai_usage/.test(sql) ? { count: 3 } : /FROM rate_limits/.test(sql) ? null : null,
   run: async () => ({}), all: async () => ({ results: [] }) });
-const env = { DB: { prepare: stmt, batch: async () => [] }, AI: { run: async () => { aiCalls++; return { response: "A normal model answer about John 3:16.", usage: { neurons: 1 } }; } } };
+const env = { IP_HASH_SALT: "test-ip-salt", DB: { prepare: stmt, batch: async () => [] }, AI: { run: async () => { aiCalls++; return { response: "A normal model answer about John 3:16.", usage: { neurons: 1 } }; } } };
 const ctx = { waitUntil() {} };
 async function ask(text, model) {
   const req = new Request("https://x/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + "a".repeat(64), Origin: "https://olivercraftboycompany-design.github.io" },

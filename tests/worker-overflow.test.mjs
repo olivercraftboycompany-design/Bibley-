@@ -29,7 +29,7 @@ function makeEnv(extra) {
     all: async () => ({ results: [] })
   });
   const ai = { calls: [], fail: null };
-  const env = Object.assign({ DB: { prepare: (sql) => stmt(sql), batch: async (list) => list.map(() => ({ results: [{ count: 1 }] })) },
+  const env = Object.assign({ IP_HASH_SALT: "test-ip-salt", DB: { prepare: (sql) => stmt(sql), batch: async (list) => list.map(() => ({ results: [{ count: 1 }] })) },
     AI: { run: async (model, opts) => { if (ai.fail) throw new Error(ai.fail); ai.calls.push({ model, opts }); return { response: "Bible answer about John 3:16.", usage: { neurons: 1 } }; } } }, extra || {});
   return { env, ai, bound, rl };
 }

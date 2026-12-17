@@ -30,7 +30,7 @@ function makeEnv(extra) {
     all: async () => ({ results: [] })
   });
   const ai = { calls: [] };
-  const env = Object.assign({ DB: { prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); return list.map(() => ({})); } },
+  const env = Object.assign({ IP_HASH_SALT: "test-ip-salt", DB: { prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); return list.map(() => ({})); } },
     AI: { run: async (model, opts) => { ai.calls.push({ model }); return { response: "Workers AI answer about John 3:16.", usage: { neurons: 1 } }; } } }, extra || {});
   return { env, ai, rl, kv, log };
 }
