@@ -3,7 +3,7 @@
   if (window.BibleyMove) return;
   const S = window.BibleyServer;
   if (!S) return;
-  const K_ACC = "bibley_account_v1", K_BAN = "bibley_move_banner_v1";
+  const K_ACC = "bibley_account_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
   const acc = () => { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } };
@@ -72,7 +72,7 @@
     step("account", "run");
     let moved;
     const mv = f => neu("/api/migrate/account", { method: "POST", body: Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f) });
-    try { moved = S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
+    try { moved = !password ? await mv({}) : S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
     catch (e) { step("account", "fail"); throw kind(e, "new-account"); }
     step("account", "ok");
     step("copy", "run");
@@ -198,16 +198,16 @@
     root.querySelector("[data-x]").onclick = () => close();
   }
   function open() {
-    build(); if (!running) view = { steps: null, result: null, error: null };
+    build(); if (!running && !view.steps) view = { steps: null, result: null, error: null };
     paint(); root.classList.add("open"); document.documentElement.classList.add("bmv-on");
     try { history.pushState({ bmv: 1 }, ""); } catch {}
+    if (needsMove() && !running) silentMove(true);
   }
   function close(fromPop) {
-    if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("bmv-on"); banner.refresh();
+    if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("bmv-on");
     if (!fromPop) { try { if (history.state && history.state.bmv) history.back(); } catch {} }
   }
   window.addEventListener("popstate", () => { if (isOpen()) close(true); });
-  const daysTxt = () => { const d = S.daysLeft(); return d > 1 ? d + " days left" : d === 1 ? "1 day left" : "Last day"; };
   function stepsHtml() {
     if (!view.steps) return "";
     return '<ol class="bmv-steps">' + STEPS.map(([k, t]) => { const s = view.steps[k] || { st: "wait" }; const ic = s.st === "ok" ? I.ok : s.st === "fail" ? I.warn : s.st === "run" ? '<i class="bmv-spin"></i>' : "<i class=\"bmv-dot\"></i>";
@@ -216,9 +216,9 @@
   function errorHtml(e) {
     const k = e.kind;
     const t = k === "tab-down" ? ["The old server isn't answering right now", "Nothing is lost: your notes and highlights are still on this device. Try again in a little while. If it keeps not answering, download a backup from this device below, then create your account on the new server and restore it."] :
-      k === "tab-password" ? ["That password didn't work on the old server", "Type the password you use for Bibley now. The username has to match too."] :
+      k === "tab-password" ? ["The old server signed this device out", "Sign in again in Settings > Account & Cloud Sync with your usual username and password. Bibley moves the account while you sign in."] :
       k === "moved-other" ? ["Your account is already on the new server", "It has a different password there. Sign in with that password in Settings > Account & Cloud Sync."] :
-      k === "offline" ? ["You're offline", "Connect to the internet and tap Move my account again. Nothing has changed yet."] :
+      k === "offline" ? ["You're offline", "Bibley finishes moving your account by itself once you're back online. Nothing has changed yet."] :
       k === "verify" ? ["Not everything arrived yet", String(e.message || "")] :
       ["The move stopped", String(e.message || e) + " Nothing was switched, so you can safely try again."];
     return '<div class="bmv-card bmv-err" role="alert"><b>' + esc(t[0]) + "</b><p>" + esc(t[1]) + "</p></div>";
@@ -234,11 +234,8 @@
     } else if (moved && !running) {
       h += '<div class="bmv-card bmv-done"><span class="bmv-big">' + I.ok + '</span><b>Your account is on the new server</b><p>@' + esc(a.user.username) + " already uses Bibley's own server. There's nothing left to move.</p></div>";
     } else {
-      h += '<div class="bmv-hero"><span class="bmv-hic">' + I.move + '</span><h2>Bibley is moving to a new server</h2><p>Your account, Cloud Sync and Writings are moving to Bibley\'s own server. Move before <b>' + esc(S.deadlineText()) + "</b>. It takes about a minute and nothing is lost.</p><span class=\"bmv-pill\">" + esc(daysTxt()) + "</span></div>";
-      h += '<form class="bmv-form" autocomplete="on" novalidate><label class="bmv-l">Username<input class="fx-input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" value="' + esc(a ? a.user.username : "") + '"' + (a ? " readonly" : "") + '></label>' +
-        '<label class="bmv-l">Password<input class="fx-input" name="password" type="password" autocomplete="current-password" maxlength="200" placeholder="Your Bibley password"></label>' +
-        '<p class="bmv-fine">' + I.shield + "<span>Your password is used once to sign in to the old server and set up the same account on the new one. Use the same username and password afterwards.</span></p>" +
-        '<button type="submit" class="fx-btn primary block bmv-go"' + (running ? " disabled" : "") + ">" + (running ? "Moving\u2026" : "Move my account") + "</button></form>";
+      h += '<div class="bmv-hero"><span class="bmv-hic">' + I.move + '</span><h2>' + (running ? "Moving your account\u2026" : "Bibley moves your account for you") + "</h2><p>Your account, Cloud Sync and Writings move to Bibley's own server by themselves. There's nothing you need to do, and nothing is lost.</p></div>";
+      if (view.error && !running) h += '<button type="button" class="fx-btn primary block bmv-go" data-a="retry">Try again now</button>';
       if (view.error) h += errorHtml(view.error);
       h += stepsHtml();
     }
@@ -246,51 +243,43 @@
       '<button type="button" class="bmv-item" data-a="backup">' + I.down + "<span>Download my backup<small>A file with your synced data and Writings, to keep</small></span></button>" +
       '<button type="button" class="bmv-item" data-a="restore">' + I.up + "<span>Restore from a backup<small>Put a backup file into your account on the new server</small></span></button></div>";
     body.innerHTML = h;
-    const f = body.querySelector(".bmv-form"); if (f) f.onsubmit = e => { e.preventDefault(); start(f); };
-    body.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const x = b.dataset.a; if (x === "backup") downloadBackup(b); if (x === "restore") pickRestore(); if (x === "savecopy" && view.result) { saveFile(view.result.backup); toast("Backup saved"); } });
+    body.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const x = b.dataset.a; if (x === "retry") silentMove(true); if (x === "backup") downloadBackup(b); if (x === "restore") pickRestore(); if (x === "savecopy" && view.result) { saveFile(view.result.backup); toast("Backup saved"); } });
     const d = body.querySelector("[data-x2]"); if (d) d.onclick = () => close();
   }
-  async function start(f) {
-    if (running) return;
-    const username = f.username.value.trim(), password = f.password.value;
-    if (!/^[A-Za-z0-9_-]{3,24}$/.test(username)) { view.error = { kind: "other", message: "Type your Bibley username (3-24 letters, numbers, _ or -)." }; paint(); return; }
-    if (password.length < 6) { view.error = { kind: "tab-password" }; paint(); return; }
-    running = true; view = { steps: {}, result: null, error: null }; paint();
-    try { const W = window.BibleyWelcome; if (W && W.prime) W.prime(); } catch {}
-    const a = acc(), useTok = null;
-    try {
-      const r = await moveFromTab({ username, password, tabToken: useTok, onStep: (k, st, info) => {
-        const s = view.steps[k] = { st, note: "" };
-        if (k === "sync" && st === "ok") s.note = info.n + " item" + (info.n === 1 ? "" : "s");
-        if (k === "writings" && info.n != null) s.note = st === "ok" ? info.n + " writing" + (info.n === 1 ? "" : "s") : info.d ? info.d + " of " + info.n : "";
-        if (k === "copy" && info.n) s.note = (info.d || 0) + " of " + info.n;
-        if (k === "check" && st === "ok") s.note = "Everything matches";
-        paint();
-      } });
-      view.steps.switch = { st: "run" }; paint();
-      const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
-      try { if (a && a.token && !S.onNew(a)) tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
-      view.steps.switch = { st: "ok" }; view.result = r; running = false; paint();
-      const W = window.BibleyWelcome;
-      if (W && W.show && W.show({ user: r.user, how: "move" })) {} else toast("Your account moved to Bibley's new server \u2713", 4000);
-    } catch (e) { running = false; view.error = e; paint(); }
-  }
-
-  const banner = {
-    el: null,
-    refresh() {
-      const show = !holdBanner && needsMove() && !isOpen() && !(Number(localStorage.getItem(K_BAN) || 0) > Date.now() - 20 * 3600e3) && !document.querySelector(".bwr.open, .snb.open");
-      if (!show) { if (this.el) { this.el.remove(); this.el = null; } return; }
-      if (this.el && this.el.isConnected) { const p = this.el.querySelector(".bmv-bd"); if (p) p.textContent = daysTxt(); return; }
-      const el = this.el = document.createElement("div"); el.className = "bmv-ban"; el.setAttribute("role", "status");
-      el.innerHTML = '<span class="bmv-bi">' + I.move.replace('width="26" height="26"', 'width="22" height="22"') + '</span><span class="bmv-bt"><b>Bibley is moving to a new server</b><small>Move your account before ' + esc(S.deadlineText()) + ' \u00b7 <span class="bmv-bd">' + esc(daysTxt()) + '</span></small></span>' +
-        '<button type="button" class="fx-btn small primary bmv-bgo">Move my account</button><button type="button" class="bmv-bx" aria-label="Remind me later">' + I.x + "</button>";
-      el.querySelector(".bmv-bgo").onclick = () => open();
-      el.querySelector(".bmv-bx").onclick = () => { try { localStorage.setItem(K_BAN, String(Date.now())); } catch {} el.remove(); this.el = null; toast("Bibley will remind you tomorrow. Move my account is also in Settings."); };
-      document.body.appendChild(el);
-    }
+  const stepNote = (k, st, info) => {
+    const s2 = view.steps[k] = { st, note: "" };
+    if (k === "sync" && st === "ok") s2.note = info.n + " item" + (info.n === 1 ? "" : "s");
+    if (k === "writings" && info.n != null) s2.note = st === "ok" ? info.n + " writing" + (info.n === 1 ? "" : "s") : info.d ? info.d + " of " + info.n : "";
+    if (k === "copy" && info.n) s2.note = (info.d || 0) + " of " + info.n;
+    if (k === "check" && st === "ok") s2.note = "Everything matches";
+    if (isOpen()) paint();
   };
-  let auto = { busy: false, last: 0, stop: false }, holdBanner = true;
+  let lastSilent = 0;
+  async function silentMove(force) {
+    const a = acc();
+    if (!a || S.onNew(a) || running || auto.stop) return { state: a && S.onNew(a) ? "moved" : "idle" };
+    if (!force && Date.now() - lastSilent < 5 * 60e3) return { state: "wait" };
+    if (navigator.onLine === false) return { state: "offline" };
+    lastSilent = Date.now();
+    const adopted = await autoSwitch(true);
+    if (adopted.state === "switched" || adopted.state === "moved") return adopted;
+    const now0 = acc(); if (!now0 || S.onNew(now0) || now0.token !== a.token) return { state: "changed" };
+    running = true; view = { steps: {}, result: null, error: null }; if (isOpen()) paint();
+    try {
+      const r = await moveFromTab({ username: a.user.username, password: "", tabToken: a.token, tabUser: a.user, onStep: stepNote });
+      const cur = acc(); if (!cur || cur.token !== a.token) { running = false; return { state: "changed" }; }
+      view.steps.switch = { st: "run" }; if (isOpen()) paint();
+      const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
+      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      view.steps.switch = { st: "ok" }; view.result = r; running = false; if (isOpen()) paint();
+      return { state: "switched" };
+    } catch (e) {
+      running = false; view.error = e; if (isOpen()) paint();
+      if (e && e.kind === "tab-password") auto.stop = true;
+      return { state: "error", error: e && e.message };
+    }
+  }
+  let auto = { busy: false, last: 0, stop: false };
   async function autoSwitch(force) {
     const a = acc();
     if (!a || S.onNew(a) || auto.busy || auto.stop || running) return { state: a && S.onNew(a) ? "moved" : "idle" };
@@ -303,9 +292,7 @@
       const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
       try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
-      banner.refresh(); if (isOpen()) paint();
-      const W = window.BibleyWelcome;
-      if (!(W && W.show && W.show({ user: r.user, how: "auto" }))) toast("Your account is on Bibley's new server now. This device switched by itself \u2713", 4500);
+      if (isOpen()) paint();
       return { state: "switched" };
     } catch (e) {
       if (e.status === 401 || e.status === 400) auto.stop = true;
@@ -313,16 +300,14 @@
     } finally { auto.busy = false; }
   }
   function boot() {
-    Promise.race([autoSwitch(true), new Promise(r => setTimeout(r, 4000))]).then(() => { holdBanner = false; banner.refresh(); });
-    window.addEventListener("online", () => autoSwitch(true));
-    setInterval(() => autoSwitch(true), 30 * 60e3);
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoSwitch(false); });
-    banner.refresh();
-    const B = SY(); if (B && B.on) B.on(() => { banner.refresh(); autoSwitch(false); });
-    setInterval(() => banner.refresh(), 60000);
+    silentMove(true);
+    window.addEventListener("online", () => silentMove(true));
+    setInterval(() => silentMove(true), 30 * 60e3);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") silentMove(false); });
+    const B = SY(); if (B && B.on) B.on(() => { if (needsMove()) silentMove(false); });
     try { const u = new URLSearchParams(location.search); if (u.get("move") === "1") open(); } catch {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 1200)); else setTimeout(boot, 1200);
 
-  window.BibleyMove = { open, close, isOpen, moveFromTab, downloadBackup, pickRestore, restoreText, needsMove, autoSwitch, banner, _test: { buildBackup, localBackup, readTab } };
+  window.BibleyMove = { open, close, isOpen, moveFromTab, downloadBackup, pickRestore, restoreText, needsMove, autoSwitch, silentMove, _test: { buildBackup, localBackup, readTab } };
 })();

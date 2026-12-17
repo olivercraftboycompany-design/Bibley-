@@ -362,7 +362,7 @@
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
     ["Offline Bibles", "offline bibles save for offline download translation saved no internet storage kjv bsb web", "offline", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
-    ["Move my account", "move my account new server moving migrate migration transfer tab cloudflare deadline december 20 backup download restore", "account", "acctmove"],
+    ["Download or restore a backup", "backup download restore move my account new server moving migrate migration transfer", "account", "acct"],
     ["Request unlimited Bibley Cloud", "request unlimited bibley cloud ai limit 100 replies per day quota daily ai budget", "account", "acctai"],
     ["Sync now", "sync now cloud backup database refresh", "account", "acct"], ["Auto-sync", "auto sync automatic cloud", "account", "acct"],
     ["Change password", "change password account login", "account", "acct"], ["Sign out", "sign out log out logout account", "account", "acct"], ["Delete account", "delete account remove cloud data database privacy", "account", "acct"],
@@ -423,7 +423,6 @@
     const s = S(), fl = flagsState(), p = prefs();
     const th = (THEMES.find(t => t[0] === currentTheme()) || THEMES[0])[1];
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search settings" aria-label="Search settings"></div><div class="bs-results" hidden></div><div class="bs-groups">' +
-      (window.BibleyMove && window.BibleyMove.needsMove() ? '<div class="bs-banner bs-movebn">' + IC.sync + "<span>Bibley is moving to a new server \u00b7 " + esc(moveDays()) + '</span><button type="button" class="fx-btn small primary" data-act="movenow">Move</button></div>' : "") +
       (s.mode ? '<div class="bs-banner">' + (MODES.find(m => m.id === s.mode) || {}).ic + "<span>" + esc(modeName()) + '</span><button type="button" class="fx-btn small" data-act="modeoff">Turn off</button></div>' : "") +
       group("Account", row({ ic: IC.user, t: "Account & Cloud Sync", s: acctSub(), go: "account", right: acctBadge() + IC.chev })) +
       group("Help", row({ ic: IC.bulb, t: "Tips", s: "Search features, guides & shortcuts", go: "tips" })) +
@@ -773,11 +772,9 @@
     const B = window.BibleySync, s = B ? B.status() : null;
     return '<span class="bs-tag bs-acb' + (s && s.signedIn ? " on" : "") + '">' + (s && s.signedIn ? esc(syncWord(s)) : "Sign in") + "</span>";
   }
-  const moveDays = () => { const d = window.BibleyServer ? window.BibleyServer.daysLeft() : 0; return d > 1 ? d + " days left" : d === 1 ? "1 day left" : "last day"; };
   function acctExtras(s) {
     const MV = window.BibleyMove, CA = window.BibleyCloudAI, onTab = s.signedIn && s.server === "tab";
     let h = "";
-    if (onTab && MV) h += group("Moving to the new server", row({ ic: IC.sync, t: "Move my account", s: "Before " + (window.BibleyServer ? window.BibleyServer.deadlineText() : "December 20") + " \u00b7 takes about a minute, nothing is lost", act: "move", anchor: "acctmove", right: '<span class="bs-tag on">' + esc(moveDays()) + "</span>" + IC.chev }));
     if (MV) h += group("Backup", row({ ic: IC.data, t: "Download my backup", s: "A file with your synced data and Writings", act: "bkdown" }) + row({ ic: IC.refresh, t: "Restore from a backup", s: "Put a backup file into your account on the new server", act: "bkup" }));
     if (s.signedIn && !onTab && CA) h += group("Bibley Cloud", row({ ic: IC.chip, t: "Request unlimited", s: "100 Bibley Cloud replies a day \u00b7 checking\u2026", act: "unl", anchor: "acctai" }) + '<div class="bs-acadm" hidden>' + row({ ic: IC.shield, t: "Admin dashboard", s: "Users, sign-ups, activity, AI use, requests", act: "adm" }) + "</div>");
     return h;
@@ -882,7 +879,7 @@
         (on ? "" : '<button type="button" class="fx-btn small primary" data-act="use-' + m.id + '">Use this model</button>') +
         '<button type="button" class="fx-btn small' + (on ? " primary" : "") + '" data-act="dl-' + m.id + '">Download &amp; Load</button><button type="button" class="fx-btn small" data-act="test-' + m.id + '">Test</button><button type="button" class="fx-btn small" data-act="clear-' + m.id + '">Clear</button></div></div>'; };
     const tier = L.cloudTier ? L.cloudTier(c) : "api", pickTier = c.tier === "auto" ? tier : c.tier, bst = L.bcStatus ? L.bcStatus() : "signedout";
-    const bcNote = bst === "tab" ? '<div class="bs-banner bs-movebn" style="margin:8px 0 2px">' + IC.sync + '<span>Move your account to Bibley\'s new server to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-act="movenow">Move</button></div>'
+    const bcNote = bst === "tab" ? '<div class="bs-banner bs-movebn" style="margin:8px 0 2px">' + IC.sync + '<span>Bibley is moving your account to its new server by itself. Bibley Cloud works as soon as that finishes.</span></div>'
       : bst === "signedout" ? '<div class="bs-banner" style="margin:8px 0 2px">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
     const cloudHtml = local ? "" : '<div class="bs-gl" style="margin:10px 4px 4px">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
       (pickTier === "bcloud" ? '<div class="bs-gl" style="margin:10px 4px 4px">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"], ["bcl", "Bibley Xeon"]]) + bcNote +

@@ -90,6 +90,7 @@ async function setCred(env, u, ckey) {
   u.password_salt = h.salt; u.password_hash = h.hash; u.pw_v = h.v;
 }
 async function checkCred(env, u, c, ip) {
+  if (u.pw_v === 0) return checkPending(env, u, c, ip);
   const v = u.pw_v || 1;
   if (v >= 2) {
     let ckey = c.key;
@@ -107,6 +108,17 @@ async function checkCred(env, u, c, ip) {
   const ok = sameHex((await hashPassword(c.pw, u.password_salt)).hash, u.password_hash);
   if (ok && c.key) await setCred(env, u, c.key);
   return ok;
+}
+async function checkPending(env, u, c, ip) {
+  if (!c.pw) { if (c.key) fail(409, "One moment - Bibley is updating your sign-in", { code: "upgrade_needed" }); return false; }
+  await kdfGate(env, ip);
+  const tr = await tabFetch("/api/auth/login", null, { method: "POST", body: { username: u.username, password: c.pw } });
+  if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
+  const tu = tr.status === 200 && tr.j && tr.j.user;
+  if (!tu || String(tu.id) !== String(u.id) || String(tu.username || "").toLowerCase() !== u.username_lower) return false;
+  if (tr.j.token) tabFetch("/api/auth/logout", tr.j.token, { method: "POST" }).catch(() => {});
+  await setCred(env, u, await clientKeyFor(u.username_lower, c.pw));
+  return true;
 }
 async function newCred(env, lower, c, ip) {
   if (c.key) return makeCred(env, c.key);
@@ -849,7 +861,9 @@ async function route(req, env, ctx) {
     const b = await body(req), username = String(b.username || "").trim(), lower = username.toLowerCase(), c = creds(b, "key", "password");
     if (await authBlocked(env, "u:" + lower) || await authBlocked(env, "ip:" + ip)) fail(429, "Too many tries. Wait 15 minutes and try again.");
     if (!/^[a-f0-9]{64}$/i.test(String(b.tab_token || ""))) fail(400, "Sign in to the old server first");
-    if (!c.key && (!c.pw || c.pw.length < 6)) fail(400, "Password must be at least 6 characters");
+    const silent = !c.key && !c.pw;
+    if (!silent && !c.key && c.pw.length < 6) fail(400, "Password must be at least 6 characters");
+    if (silent && await limited(env, "msil:" + ip, 120, 3600e3)) fail(429, "Too many tries. Try again later.");
     const tr = await tabFetch("/api/auth/me", b.tab_token);
     if (tr.status === 0 || tr.status >= 500) fail(503, "Bibley's old server isn't answering right now", { code: "tab_unreachable" });
     if (tr.status !== 200 || !tr.j || !tr.j.user) fail(401, "The old server didn't accept that sign-in", { code: "tab_refused" });
@@ -859,9 +873,9 @@ async function route(req, env, ctx) {
     const t = now();
     if (u) {
       if (u.id !== tu.id) fail(409, "Someone already uses that username on the new server. Contact Bibley support.", { code: "taken" });
-      if (!(await checkCred(env, u, c, ip))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
+      if (!silent && !(await checkCred(env, u, c, ip))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
     } else {
-      const h = await newCred(env, lower, c, ip);
+      const h = silent ? { salt: "", hash: "", v: 0 } : await newCred(env, lower, c, ip);
       await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
         .bind(tu.id, tu.username, lower, clip(tu.display_name || tu.username, 60), h.salt, h.hash, h.v, Number(tu.created_at) || t, t).run();
       u = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(tu.id).first();
@@ -905,7 +919,7 @@ async function route(req, env, ctx) {
     const cur = creds(b, "current_key", "current_password"), nw = creds(b, "new_key", "new_password");
     if (!nw.key && (!nw.pw || nw.pw.length < 6)) fail(400, "Password must be at least 6 characters");
     if (await authBlocked(env, "u:" + me.username_lower)) fail(429, "Too many tries. Wait 15 minutes and try again.");
-    if (!(await checkCred(env, me, cur, ip))) { await authFailed(env, "u:" + me.username_lower); fail(401, "Wrong username or password"); }
+    if (me.pw_v !== 0 && !(await checkCred(env, me, cur, ip))) { await authFailed(env, "u:" + me.username_lower); fail(401, "Wrong username or password"); }
     const h = await newCred(env, me.username_lower, nw, ip);
     await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=?, updated_at=? WHERE id=?").bind(h.salt, h.hash, h.v, now(), me.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").bind(me.id, me.token_hash)]);
