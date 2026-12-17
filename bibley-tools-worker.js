@@ -43,7 +43,7 @@ async function bibleVerses(a) {
   return (a.refs || []).slice(0, 200).map(([b, c, v]) => { const t = ((d.b[b] || [])[c - 1] || [])[v - 1]; return { b, c, v, t: t ? clean(t) : "" }; });
 }
 
-async function dictIndex() { return json("ed-index.json"); }
+async function dictIndex() { return json("eastons-dictionary-index.json"); }
 async function dictSearch(a) {
   const ix = await dictIndex(), q = fold(a.q).trim();
   if (!q) return { hits: [] };
@@ -54,7 +54,7 @@ async function dictSearch(a) {
   if (a.full && q.length >= 3 && hits.length < 60) {
     const seen = new Set(hits.map(x => x.t)), ws = words(q);
     for (let i = 1; i <= ix.files && hits.length < 80; i++) {
-      const ch = await json("ed-" + i + ".json");
+      const ch = await json("eastons-dictionary-" + i + ".json");
       for (const [t, body] of ch.e) { if (seen.has(t)) continue; const fb = fold(body); if (ws.every(w => fb.indexOf(w) >= 0)) { hits.push({ t, k: 0, s: 3, inText: true }); seen.add(t); if (hits.length >= 80) break; } }
     }
   }
@@ -63,14 +63,14 @@ async function dictSearch(a) {
 async function dictEntry(a) {
   const ix = await dictIndex(), row = ix.t.find(x => x[0] === a.t) || ix.t.find(x => fold(x[0]) === fold(a.t));
   if (!row) return null;
-  const ch = await json("ed-" + row[1] + ".json"), e = ch.e.find(x => x[0] === row[0]);
+  const ch = await json("eastons-dictionary-" + row[1] + ".json"), e = ch.e.find(x => x[0] === row[0]);
   return e ? { t: e[0], body: e[1], k: row[2] } : null;
 }
 
 let lex = null;
 async function lexAll() {
   if (lex) return lex;
-  const [h1, h2, g1] = await Promise.all([json("wl-h-1.json"), json("wl-h-2.json"), json("wl-g-1.json")]);
+  const [h1, h2, g1] = await Promise.all([json("strongs-lexicon-hebrew-1.json"), json("strongs-lexicon-hebrew-2.json"), json("strongs-lexicon-greek-1.json")]);
   const rows = [];
   const add = (pre, e) => Object.keys(e).forEach(n => { const x = e[n]; rows.push({ id: pre + n, pre, n: +n, w: x[0], xl: x[1], def: x[3] || "", kjv: x[4] || "", fw: fold(x[0]), fx: fold(x[1]), fd: fold((x[3] || "") + " " + (x[4] || "")) }); });
   add("H", h1.e); add("H", h2.e); add("G", g1.e);

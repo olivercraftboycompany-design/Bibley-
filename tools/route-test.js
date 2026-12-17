@@ -92,7 +92,7 @@ const CASES = [
 ];
 (async function () {
   const verbose = process.argv.includes("-v");
-  const env = await require("./b3-node-env")({ quiet: true });
+  const env = await require("./offline-assistant-node-env")({ quiet: true });
   let pass = 0; const fails = [];
   for (const c of CASES) {
     const q = c[0], want = [].concat(c[1]), ctx = Object.assign({ history: [] }, c[2] || {});

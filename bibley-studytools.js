@@ -30,7 +30,7 @@
     if (!files[f]) { files[f] = fetch(base() + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); files[f].catch(() => { delete files[f]; }); }
     return files[f];
   }
-  const idx = () => getJSON("sx-index.json");
+  const idx = () => getJSON("study-data-index.json");
   async function bookData(fam, b) {
     const m = await idx(); const e = (m[fam] || []).find(x => b >= x[0] && b <= x[1]);
     if (!e) return null; const d = await getJSON(e[2]); return d[String(b)] || null;
@@ -176,9 +176,9 @@
   const xrCredit = ver => credit("Cross-references: OpenBible.info (CC BY), drawn from the Treasury of Scripture Knowledge and ranked by readers' votes." + (ver ? " Previews: " + esc(C.versionName ? C.versionName(ver) : ver.toUpperCase()) + "." : ""));
 
   let CFX = null;
-  const cfIndex = () => CFX ? Promise.resolve(CFX) : getJSON("cf-index.json").then(d => (CFX = d));
-  const stIndex = () => getJSON("st-index.json");
-  const caIndex = () => getJSON("ca-index.json");
+  const cfIndex = () => CFX ? Promise.resolve(CFX) : getJSON("church-fathers-index.json").then(d => (CFX = d));
+  const stIndex = () => getJSON("summa-theologica-index.json");
+  const caIndex = () => getJSON("catena-aurea-index.json");
   async function catenaFor(b, c, v) {
     if (b < 39 || b > 42 || !cfa().summa) return null;
     const ix = await caIndex(); const e = ((ix.fv || {})[String(b)] || []).find(x => c >= x[0] && c <= x[1]);
@@ -192,7 +192,7 @@
     if (!cat) return "";
     const items = []; cat.ps.forEach(P => P[2].forEach(x => items.push([P, x])));
     const card = ([P, x], i) => {
-      const nm = cat.ix.n[x[1]] || ["Catena Aurea", "fp-aquinas.jpg"];
+      const nm = cat.ix.n[x[1]] || ["Catena Aurea", "portrait-aquinas.jpg"];
       return '<button type="button" class="st8-fa st8-cat" data-k="c" data-w="' + esc(cat.w.id) + '" data-s="' + P[0] + '" data-p="' + x[0] + '"' + (i >= CAT_SHOW ? " hidden" : "") + '><img class="st8-pt" src="' + esc(base() + nm[1]) + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>' + esc(nm[0]) + "</b><small>Catena Aurea \u00b7 " + esc(cat.w.g + " " + P[1]) + '</small><span class="st8-ex">' + esc(x[2]) + "</span></span></button>";
     };
     const fathers = new Set(items.map(([, x]) => x[1])).size;
@@ -221,7 +221,7 @@
             return '<button type="button" class="st8-fa" data-k="f" data-w="' + esc(x[1]) + '" data-s="' + x[2] + '" data-p="' + x[3] + '"><img class="st8-pt" src="' + esc(base() + o.f.img) + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>' + esc(o.f.n) + "</b><small>" + esc(o.w.t) + (sec ? " \u00b7 " + esc(grp + sec[0]) : "") + '</small><span class="st8-ex">' + esc(x[4]) + "</span></span></button>";
           }
           const P = st.parts.find(p => p.id === x[1]); const Q = P && P.q.find(q => String(q[0]) === String(x[2]));
-          return '<button type="button" class="st8-fa" data-k="s" data-part="' + esc(x[1]) + '" data-q="' + esc(x[2]) + '" data-a="' + x[3] + '" data-p="' + x[4] + '"><img class="st8-pt" src="' + esc(base() + "fp-aquinas.jpg") + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>Thomas Aquinas</b><small>Summa ' + esc(x[1]) + ", Q. " + esc(x[2]) + ", Art. " + esc(x[3]) + (Q && Q[2][x[3] - 1] ? " \u00b7 " + esc(Q[2][x[3] - 1]) : "") + '</small><span class="st8-ex">' + esc(x[5]) + "</span></span></button>";
+          return '<button type="button" class="st8-fa" data-k="s" data-part="' + esc(x[1]) + '" data-q="' + esc(x[2]) + '" data-a="' + x[3] + '" data-p="' + x[4] + '"><img class="st8-pt" src="' + esc(base() + "portrait-aquinas.jpg") + '" alt="" loading="lazy" width="44" height="44"><span class="st8-fat"><b>Thomas Aquinas</b><small>Summa ' + esc(x[1]) + ", Q. " + esc(x[2]) + ", Art. " + esc(x[3]) + (Q && Q[2][x[3] - 1] ? " \u00b7 " + esc(Q[2][x[3] - 1]) : "") + '</small><span class="st8-ex">' + esc(x[5]) + "</span></span></button>";
         };
         body.innerHTML = catH + (!list.length ? "" : '<div class="st8-eyebrow' + (catH ? " st8-sec2" : "") + '">' + list.length + (more > list.length ? " of " + more : "") + " passage" + (list.length === 1 ? "" : "s") + " citing this verse</div>" +
           (v.bookIdx === 18 ? '<p class="fx-muted st8-note">Some writers number the Psalms by the old Greek and Latin Psalter, so a citation can be one psalm or verse off.</p>' : "") +
@@ -291,7 +291,7 @@
   let RL = null, rlLoading = null;
   const WORD = /[\p{L}\p{N}]+(?:['\u2019\u02bc-][\p{L}\p{N}]+)*/gu;
   const GOSPEL_ETC = b => b >= 39 && b <= 65;
-  function loadRL() { if (RL) return Promise.resolve(RL); if (!rlLoading) rlLoading = getJSON("rl-kjv.json").then(d => (RL = d)).catch(e => { rlLoading = null; throw e; }); return rlLoading; }
+  function loadRL() { if (RL) return Promise.resolve(RL); if (!rlLoading) rlLoading = getJSON("kjv-red-letter.json").then(d => (RL = d)).catch(e => { rlLoading = null; throw e; }); return rlLoading; }
   function clearRed(k) {
     document.querySelectorAll('.pane[data-pane="' + k + '"] .verses-text span.st8-wjv').forEach(s => s.classList.remove("st8-wjv"));
     document.querySelectorAll('.pane[data-pane="' + k + '"] .verses-text b.st8-wj').forEach(el => { const t = document.createTextNode(el.textContent); el.replaceWith(t); });

@@ -26,7 +26,7 @@ module.exports = async function load(opts) {
   g.fetch = async function (url) { if (/kjv\.json\.gz$/.test(url)) { const s = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "bibles/kjv.json.gz"))); return { ok: true, status: 200, arrayBuffer: async () => s.buffer.slice(s.byteOffset, s.byteOffset + s.byteLength) }; } return realFetch(url); };
   g.window = g; g.self = g; g.globalThis = g;
   vm.createContext(g);
-  ["bibley-local-ai.js", "bibley-v3.js"].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f }));
+  ["bibley-local-ai.js", "bibley-offline-assistant.js"].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f }));
   await g.BibleyLocalAI.ensureKJV();
   return { win: g, L: g.BibleyLocalAI, V3: g.BibleyV3 };
 };

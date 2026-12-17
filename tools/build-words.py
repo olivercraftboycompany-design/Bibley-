@@ -18,7 +18,7 @@ Versification: every word goes to its KJV verse.
   - TAHOT gives the English (KJV) reference first: "Mal.4.1(3.19)#01" -> Malachi 4:1. Psalm titles are English verse 0
     ("Psa.3.0(3.1)"): they are kept apart under "t" (the app shows them with verse 1, labelled as the title).
   - TAGNT gives the NRSV reference with the KJV one in square brackets: "Rev.12.18[13.1]#01" -> Revelation 13:1.
-  - Anything past the last KJV verse of a chapter (KJV verse counts read from Bibley's wd-*.json) is joined onto that
+  - Anything past the last KJV verse of a chapter (KJV verse counts read from Bibley's kjv-strongs-*.json) is joined onto that
     last verse; the build prints every such case.
 Which words:
   - Hebrew: Leningrad words (types L.., Q (read as qere), R); not X/V (words added from other manuscripts).
@@ -67,7 +67,7 @@ STEP = ["Gen", "Exo", "Lev", "Num", "Deu", "Jos", "Jdg", "Rut", "1Sa", "2Sa", "1
 BIDX = {s: i for i, s in enumerate(STEP)}
 
 def kjv_counts():
-    idx = json.load(open(os.path.join(ROOT, "sx-index.json")))["wd"]
+    idx = json.load(open(os.path.join(ROOT, "study-data-index.json")))["wd"]
     counts = {}
     for a, z, fn in idx:
         d = json.load(open(os.path.join(ROOT, fn)))

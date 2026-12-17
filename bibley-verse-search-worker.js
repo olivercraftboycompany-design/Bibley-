@@ -23,7 +23,7 @@ async function cached(url, onBytes) {
 
 async function init(m) {
   const base = m.base;
-  const metaBuf = await cached(base + "vs-meta.json");
+  const metaBuf = await cached(base + "vector-meta.json");
   META = JSON.parse(new TextDecoder().decode(metaBuf)); DIMS = META.dims;
   const dataTotal = META.shards.reduce((a, s) => a + s.bytes, 0) + META.sec.bytes + (META.kjvBytes || 1220079);
   const modelTotal = m.modelBytes || 23700000;

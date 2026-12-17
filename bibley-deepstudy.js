@@ -4,8 +4,8 @@
   if (!T || !C) return;
   const esc = T.esc;
   const IDX = {
-    hebmss: [[0, 5, "b3-heb-1.json"], [6, 14, "b3-heb-2.json"], [15, 24, "b3-heb-3.json"], [25, 38, "b3-heb-4.json"]],
-    grkmss: [[39, 50, "b3-grk-1.json"], [51, 65, "b3-grk-2.json"]]
+    hebmss: [[0, 5, "hebrew-ot-strongs-1.json"], [6, 14, "hebrew-ot-strongs-2.json"], [15, 24, "hebrew-ot-strongs-3.json"], [25, 38, "hebrew-ot-strongs-4.json"]],
+    grkmss: [[39, 50, "greek-nt-strongs-1.json"], [51, 65, "greek-nt-strongs-2.json"]]
   };
   const META = {
     hebmss: { P: "H", lang: "he", rtl: true },

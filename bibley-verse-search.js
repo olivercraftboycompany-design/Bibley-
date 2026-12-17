@@ -15,7 +15,7 @@
 
   function worker() {
     if (W) return W;
-    W = new Worker("bibley-vsearch-worker.js", { type: "module" });
+    W = new Worker("bibley-verse-search-worker.js", { type: "module" });
     W.onmessage = function (e) {
       var m = e.data || {}, p = pend[m.id];
       if (m.t === "prog") { emit({ state: "downloading", loaded: m.loaded, total: m.total, percent: m.total ? Math.min(99, Math.round(m.loaded / m.total * 100)) : 0 }); return; }
@@ -58,8 +58,8 @@
   function remove() { return setOn(false); }
   async function verify() {
     if (typeof caches === "undefined") return { ok: false, have: 0, total: 0 };
-    var c = await caches.open(CACHE), b = base(), need = ["vs-meta.json", "vs-sec.bin", "bibles/kjv.json.gz"], have = 0;
-    for (var i = 1; i <= 12; i++) need.push("vs-" + (i < 10 ? "0" : "") + i + ".bin");
+    var c = await caches.open(CACHE), b = base(), need = ["vector-meta.json", "vector-headings.bin", "bibles/kjv.json.gz"], have = 0;
+    for (var i = 1; i <= 12; i++) need.push("vector-verses-" + (i < 10 ? "0" : "") + i + ".bin");
     var urls = need.map(function (f) { return b + f; }), ks = await c.keys(), got = {};
     ks.forEach(function (k) { got[k.url] = 1; });
     urls.forEach(function (u) { if (got[u]) have++; });

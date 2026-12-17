@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""b3-people-build.py - builds b3-people.json (Bibley 9.0 people facts) from Theographic Bible Metadata.
+"""bible-people-build.py - builds bible-people.json (Bibley 9.0 people facts) from Theographic Bible Metadata.
 
 Source:  https://github.com/robertrouse/theographic-bible-metadata  (json/people.json, json/verses.json, json/events.json,
          json/places.json, data-quality/issues.yaml), pinned to SHA below. Licence: CC BY-SA 4.0.
          The output file is a derived work and is CC BY-SA 4.0 too (stated in its header and in CREDITS.md).
-Also:    the 91 hand-written people notes from Bibley 9.0 (tools/b3-people-curated.json, every relation with a KJV verse that
+Also:    the 91 hand-written people notes from Bibley 9.0 (tools/bible-people-curated.json, every relation with a KJV verse that
          names it); they win over Theographic where both say something (nicer "who" lines, chosen key verses, in-law kinds).
 
-Usage:   python3 tools/b3-people-build.py <dir with the Theographic files> [out=b3-people.json]
+Usage:   python3 tools/bible-people-build.py <dir with the Theographic files> [out=bible-people.json]
          (download the six files from raw.githubusercontent.com/robertrouse/theographic-bible-metadata/<SHA>/...)
 
 Output (one flat JSON object, keys kept short so it stays well under 2 MB and gzips well):
@@ -27,7 +27,7 @@ SHA = "4886c5adb73e2237463cc35d3e97cb4a8614fabd"
 SRC = "https://github.com/robertrouse/theographic-bible-metadata"
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = sys.argv[1] if len(sys.argv) > 1 else "theo"
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "b3-people.json")
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "bible-people.json")
 
 BOOKS = "Genesis,Exodus,Leviticus,Numbers,Deuteronomy,Joshua,Judges,Ruth,1 Samuel,2 Samuel,1 Kings,2 Kings,1 Chronicles,2 Chronicles,Ezra,Nehemiah,Esther,Job,Psalms,Proverbs,Ecclesiastes,Song of Solomon,Isaiah,Jeremiah,Lamentations,Ezekiel,Daniel,Hosea,Joel,Amos,Obadiah,Jonah,Micah,Nahum,Habakkuk,Zephaniah,Haggai,Zechariah,Malachi,Matthew,Mark,Luke,John,Acts,Romans,1 Corinthians,2 Corinthians,Galatians,Ephesians,Philippians,Colossians,1 Thessalonians,2 Thessalonians,1 Timothy,2 Timothy,Titus,Philemon,Hebrews,James,1 Peter,2 Peter,1 John,2 John,3 John,Jude,Revelation".split(",")
 
@@ -87,7 +87,7 @@ for f in R.values():
     for k in ["father", "mother", "children", "siblings", "partners", "halfSiblingsSameFather", "halfSiblingsSameMother"]:
         f[k] = list(dict.fromkeys(alias_of.get(x, x) for x in f.get(k, []) if alias_of.get(x, x) in R and alias_of.get(x, x) != None))
 
-CUR = json.load(open(os.path.join(HERE, "b3-people-curated.json")))
+CUR = json.load(open(os.path.join(HERE, "bible-people-curated.json")))
 cur_people = CUR["people"]
 CMAP = {
     "joseph-ot": "joseph_1710", "joseph-nt": "joseph_1715", "mary-mother": "mary_1938", "mary-bethany": "mary_1939", "mary-magdalene": "mary_1943",
@@ -330,7 +330,7 @@ amb["judas"] = {"q": "Do you mean Judas Iscariot, who betrayed Jesus, or another
 doc = {"v": 2, "src": SRC, "sha": SHA, "license": "CC BY-SA 4.0",
        "note": "Bible people data: Theographic Bible Metadata (viz.bible) by Robert Rouse, CC BY-SA 4.0, at commit " + SHA +
                ", with Easton's Bible Dictionary (1897, public domain) excerpts from the same dataset and Bibley's 91 KJV-checked people notes. "
-               "This derived file is shared under CC BY-SA 4.0. Built by tools/b3-people-build.py. Data-quality fixes: " + " | ".join(fixes),
+               "This derived file is shared under CC BY-SA 4.0. Built by tools/bible-people-build.py. Data-quality fixes: " + " | ".join(fixes),
        "people": out, "amb": amb, "bookperson": CUR.get("bookperson", {})}
 s = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
 open(OUT, "w").write(s)

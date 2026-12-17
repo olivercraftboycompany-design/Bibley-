@@ -27,7 +27,7 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
 ## Study data
 - STEPBible Data (TAHOT, TAGNT, TBESH, TBESG, TVTMS, TEHMC, TEGMC) by Tyndale House, Cambridge: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Derived files `data/words/*.json` are CC BY 4.0. Credit line: "Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0".
-- Theographic Bible Metadata by Robert Rouse (viz.bible): CC BY-SA 4.0. Derived `b3-people.json` is CC BY-SA 4.0.
+- Theographic Bible Metadata by Robert Rouse (viz.bible): CC BY-SA 4.0. Derived `bible-people.json` is CC BY-SA 4.0.
 - Easton's Bible Dictionary (1897): public domain.
 - Strong's Hebrew and Greek dictionaries (1890): public domain; JSON edition by Open Scriptures: CC BY-SA.
 - Webster's Revised Unabridged Dictionary (1913): public domain (Project Gutenberg).

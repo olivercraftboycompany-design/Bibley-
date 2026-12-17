@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "..");
 let pass = 0, fail = 0;
 function ok(cond, name, extra) { if (cond) pass++; else { fail++; console.log("FAIL: " + name + (extra !== undefined ? "  -> " + JSON.stringify(extra) : "")); } }
-const SRC = ["bibley-local-ai.js", "bibley-v3.js", "bibley-vsearch.js"].map((f) => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
+const SRC = ["bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-verse-search.js"].map((f) => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
 
 function boot(nav, opts) {
   opts = opts || {};
@@ -59,7 +59,7 @@ const CASES = [
     ok(rej, name + ": smart search start refuses");
     await new Promise((r) => setTimeout(r, 20));
     ok(!workers.some((w) => /bibley-ai-worker|vsearch-worker/.test(w)), name + ": no model worker started", workers);
-    ok(!fetched.some((u) => /vs-\d+\.bin|vs-sec\.bin|vs-meta\.json|\.gguf|huggingface/.test(u)), name + ": no model or vs-*.bin fetched", fetched);
+    ok(!fetched.some((u) => /vector-verses-\d+\.bin|vector-headings\.bin|vector-meta\.json|\.gguf|huggingface/.test(u)), name + ": no model or vector-*.bin fetched", fetched);
   }
   console.log(pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

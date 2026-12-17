@@ -2029,12 +2029,12 @@ try {
   var GH = "https://olivercraftboycompany-design.github.io/Bibley-/";
   var base = function () { return location.hostname === "appassets.androidplatform.net" ? GH : ""; };
   var IDX = {
-    heb: [[0, 5, "b3-heb-1.json"], [6, 14, "b3-heb-2.json"], [15, 24, "b3-heb-3.json"], [25, 38, "b3-heb-4.json"]],
-    grk: [[39, 50, "b3-grk-1.json"], [51, 65, "b3-grk-2.json"]],
-    web: [["a", "b3-web-1.json"], ["deceit", "b3-web-2.json"], ["influence", "b3-web-3.json"], ["prussian", "b3-web-4.json"], ["tuck", "b3-web-5.json"]]
+    heb: [[0, 5, "hebrew-ot-strongs-1.json"], [6, 14, "hebrew-ot-strongs-2.json"], [15, 24, "hebrew-ot-strongs-3.json"], [25, 38, "hebrew-ot-strongs-4.json"]],
+    grk: [[39, 50, "greek-nt-strongs-1.json"], [51, 65, "greek-nt-strongs-2.json"]],
+    web: [["a", "webster-dictionary-1.json"], ["deceit", "webster-dictionary-2.json"], ["influence", "webster-dictionary-3.json"], ["prussian", "webster-dictionary-4.json"], ["tuck", "webster-dictionary-5.json"]]
   };
-  var ALL_FILES = ["b3-router-v9.json", "b3-people.json", "b3-tr.json", "b3-fh.json", "b3-fg.json"].concat(IDX.heb.map(function (x) { return x[2]; }), IDX.grk.map(function (x) { return x[2]; }), IDX.web.map(function (x) { return x[1]; }),
-    ["sx-index.json", "wl-h-1.json", "wl-h-2.json", "wl-g-1.json", "wc-h-1.json", "wc-g-1.json", "wd-1.json", "wd-2.json", "wd-3.json", "wd-4.json", "wd-5.json", "wd-6.json", "wd-7.json", "wd-8.json", "wd-9.json", "wd-10.json", "wd-11.json"]);
+  var ALL_FILES = ["question-router.json", "bible-people.json", "strongs-transliterations.json", "hebrew-word-forms.json", "greek-word-forms.json"].concat(IDX.heb.map(function (x) { return x[2]; }), IDX.grk.map(function (x) { return x[2]; }), IDX.web.map(function (x) { return x[1]; }),
+    ["study-data-index.json", "strongs-lexicon-hebrew-1.json", "strongs-lexicon-hebrew-2.json", "strongs-lexicon-greek-1.json", "strongs-concordance-hebrew-1.json", "strongs-concordance-greek-1.json", "kjv-strongs-1.json", "kjv-strongs-2.json", "kjv-strongs-3.json", "kjv-strongs-4.json", "kjv-strongs-5.json", "kjv-strongs-6.json", "kjv-strongs-7.json", "kjv-strongs-8.json", "kjv-strongs-9.json", "kjv-strongs-10.json", "kjv-strongs-11.json"]);
   var SIZE_MB = 32;
   function L() { return window.BibleyLocalAI; }
   function prefs() { var p = {}, la = L(); try { p = JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) {} return { lite: p.lite === true || (p.lite == null && autoLite()) || !!(la && la.localAllowed && !la.localAllowed()) }; }
@@ -2078,7 +2078,7 @@ try {
     return n;
   }
   async function clearData() { files = {}; try { if (window.caches) await caches.delete(DATA_CACHE); } catch (e) {} }
-  async function sx() { return getJSON("sx-index.json"); }
+  async function sx() { return getJSON("study-data-index.json"); }
   var LEX_SCRIPT = { H: /[\u0590-\u05FF]/, G: /[\u0370-\u03FF\u1F00-\u1FFF]/ }, LEX_MAX = { H: 8674, G: 5624 };
   function parseStrongs(id) { var m = /^\s*([HhGg])\s?0*(\d{1,4})[a-z]?\s*$/.exec(String(id || "")); if (!m) return null; var p = m[1].toUpperCase(), n = +m[2]; return n > 0 && n <= LEX_MAX[p] ? { p: p, n: n, id: p + n } : null; }
   async function lex(p, n) {
@@ -2114,7 +2114,7 @@ try {
   var RT = null;
   async function router() {
     if (RT) return RT;
-    var j = await getJSON("b3-router-v9.json"), bin = atob(j.w), w = new Int8Array(bin.length);
+    var j = await getJSON("question-router.json"), bin = atob(j.w), w = new Int8Array(bin.length);
     for (var i = 0; i < bin.length; i++) { var c = bin.charCodeAt(i); w[i] = c > 127 ? c - 256 : c; }
     var books = {}; j.books.forEach(function (b) { books[b] = 1; });
     RT = { labels: j.labels, nb: j.nb, scale: j.scale, bias: j.bias, w: w, books: books };
@@ -2251,7 +2251,7 @@ try {
   }
   function cleanDef(e) { return firstSense(String(e[3] || "").replace(/[{}]/g, "")); }
   function trCount(p, n) { return TRX && TRX.cnt && TRX.cnt[p] ? (TRX.cnt[p][String(n)] || 0) : 0; }
-  var TRX = null; async function trx() { if (!TRX) TRX = await getJSON("b3-tr.json"); return TRX; }
+  var TRX = null; async function trx() { if (!TRX) TRX = await getJSON("strongs-transliterations.json"); return TRX; }
   var FAMOUS = ["John 3:16", "1 John 4:8", "1 Corinthians 13:4", "1 Corinthians 13:13", "Romans 5:8", "Genesis 1:1", "John 1:1", "Psalms 23:1", "Romans 3:24", "Ephesians 2:8", "Hebrews 11:1", "Matthew 5:6", "Romans 1:17", "Galatians 5:22", "Deuteronomy 6:4", "Psalms 136:1", "Micah 6:8", "Genesis 15:6", "Isaiah 53:5", "Matthew 6:33"];
   function vid2(vid) { var b = Math.floor(vid / 1e6) - 1, c = Math.floor(vid / 1e3) % 1e3, v = vid % 1e3; return { b: b, c: c, v: v }; }
   async function exampleVerse(p, n) {
@@ -2373,7 +2373,7 @@ try {
   async function answerScript(text, P) {
     var raw = String(text).match(P === "H" ? /[\u05D0-\u05EA\u0591-\u05C7\u05F0-\u05F4]+/g : /[\u0370-\u03FF\u1F00-\u1FFF]+/g) || [];
     if (!raw.length) return null;
-    var idx = await getJSON(P === "H" ? "b3-fh.json" : "b3-fg.json"), map = P === "H" ? idx.h : idx.g;
+    var idx = await getJSON(P === "H" ? "hebrew-word-forms.json" : "greek-word-forms.json"), map = P === "H" ? idx.h : idx.g;
     function lookup(w) {
       if (P === "G") return map[gnorm(w)] || null;
       var k = hcons(w); if (map[k]) return map[k];
@@ -2518,11 +2518,11 @@ try {
     if (PEO) return PEO;
     if (PEO_P) return PEO_P;
     PEO_P = (async function () {
-      var d = await getJSON("b3-people.json");
+      var d = await getJSON("bible-people.json");
       if (!d || !(d.v >= 2)) {
-        delete files["b3-people.json"];
-        try { if (window.caches) { var c = await caches.open(DATA_CACHE); await c.delete(base() + "b3-people.json"); } } catch (e) {}
-        d = await getJSON("b3-people.json");
+        delete files["bible-people.json"];
+        try { if (window.caches) { var c = await caches.open(DATA_CACHE); await c.delete(base() + "bible-people.json"); } } catch (e) {}
+        d = await getJSON("bible-people.json");
       }
       var yieldNow = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
       await yieldNow();

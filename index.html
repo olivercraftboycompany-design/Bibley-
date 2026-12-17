@@ -1067,7 +1067,7 @@ api.state="off";check();
       return { id:v, name, kind:"json", state:"not", have:0, total:ALL_CHAPTERS, canSave:true, error: jsonBibleStore[v] && jsonBibleStore[v].error || "", edition: editionLine(v) };
     }
     if(v==="hebmss" || v==="grkmss"){
-      const files = v==="hebmss" ? ["b3-heb-1.json","b3-heb-2.json","b3-heb-3.json","b3-heb-4.json"] : ["b3-grk-1.json","b3-grk-2.json"];
+      const files = v==="hebmss" ? ["hebrew-ot-strongs-1.json","hebrew-ot-strongs-2.json","hebrew-ot-strongs-3.json","hebrew-ot-strongs-4.json"] : ["greek-nt-strongs-1.json","greek-nt-strongs-2.json"];
       let have=0; try { const ks=await (await caches.open("b3-data-v1")).keys(), got=new Set(ks.map(k=> k.url.split("/").pop())); have=files.filter(f=> got.has(f)).length; } catch(e){}
       return { id:v, name, kind:"mss", state: have>=files.length ? "saved" : have ? "partial" : "not", have, total:files.length, unit:"files", canSave:false, note:"Saved with Bibley 3.0's word brain (Settings > AI Engine > Download for offline)." };
     }

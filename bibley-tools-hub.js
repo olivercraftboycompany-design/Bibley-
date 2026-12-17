@@ -162,7 +162,7 @@
   let wk = null, wkId = 0; const wkWait = {};
   function work(type, args) {
     if (!wk) {
-      try { wk = new Worker("bibley-ten-worker.js"); } catch (e) { return Promise.reject(e); }
+      try { wk = new Worker("bibley-tools-worker.js"); } catch (e) { return Promise.reject(e); }
       wk.onmessage = e => { const m = e.data || {}, p = wkWait[m.id]; if (!p) return; delete wkWait[m.id]; if (m.error) p.rej(new Error(m.error)); else p.res(m.result); };
       wk.onerror = e => { Object.keys(wkWait).forEach(k => { wkWait[k].rej(new Error(e.message || "worker error")); delete wkWait[k]; }); };
     }

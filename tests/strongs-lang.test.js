@@ -1,7 +1,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const load = require(path.join(ROOT, "tools", "b3-node-env.js"));
+const load = require(path.join(ROOT, "tools", "offline-assistant-node-env.js"));
 let pass = 0, fail = 0;
 function ok(cond, name, extra) { if (cond) pass++; else { fail++; console.log("FAIL: " + name + (extra !== undefined ? "  -> " + JSON.stringify(extra).slice(0, 300) : "")); } }
 const HEB = /[\u0590-\u05FF]/, GRK = /[\u0370-\u03FF\u1F00-\u1FFF]/;
@@ -29,7 +29,7 @@ const HEB = /[\u0590-\u05FF]/, GRK = /[\u0370-\u03FF\u1F00-\u1FFF]/;
   g2.self = g2;
   g2.fetch = async (url) => { const f = path.join(ROOT, String(url)); if (!fs.existsSync(f)) return { ok: false, status: 404 }; const t = fs.readFileSync(f, "utf8"); return { ok: true, status: 200, json: async () => JSON.parse(t) }; };
   vm.createContext(g2);
-  const wsrc = fs.readFileSync(path.join(ROOT, "bibley-ten-worker.js"), "utf8");
+  const wsrc = fs.readFileSync(path.join(ROOT, "bibley-tools-worker.js"), "utf8");
   vm.runInContext(wsrc, g2);
   const job = (args) => new Promise((res) => { g2.postMessage = (m) => res(m.result || m); g2.onmessage({ data: { id: 1, type: "lex.search", args } }); });
   const r1 = await job({ q: "H976" });

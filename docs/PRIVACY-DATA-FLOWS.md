@@ -13,7 +13,7 @@ every outbound host found in the code is named there. Update both when a flow ch
 | labs.bible.org | NET Bible | passage requested, IP (JSONP fallback loads a script) | `index.html` `netRequest` |
 | bolls.life | NKJV, NLT, NASB and the other copyrighted live translations (10.10.10; the ESV-key option and api.esv.org were removed) | chapter requested, IP | `index.html` `fetchBollsChapter` |
 | github.com (release assets) | recorded BSB / WEB narration | chapter being played, IP | `bibley-narration.js` |
-| huggingface.co, cdn.jsdelivr.net, GitHub | on-device AI / Bibley Voice / Bibley Search downloads | IP only | `bibley-local-ai.js`, `bibley-voice.js`, `bibley-vsearch.js` |
+| huggingface.co, cdn.jsdelivr.net, GitHub | on-device AI / Bibley Voice / Bibley Search downloads | IP only | `bibley-local-ai.js`, `bibley-voice.js`, `bibley-verse-search.js` |
 
 ## AI, by mode
 

@@ -18,7 +18,7 @@ Rules (so the Scripture words never change):
     must equal the old verse minus the pilcrows and moved headings, or it is left exactly as it was.
   * The number of verses in every chapter array stays the same (verse keys and IDs do not change).
 
-x block (all keys optional; book index is 0-based like rl-kjv.json and sections.json):
+x block (all keys optional; book index is 0-based like kjv-red-letter.json and sections.json):
   x.t  {"18.51": "To the chief Musician..."}         Psalm title (superscription) shown above verse 1
   x.h  {"21.1.4": [[offset, "Friends", "sp"], ...]}  heading inside/before a verse; offset is a character
                                                      index into that verse's text (0 = before the verse,

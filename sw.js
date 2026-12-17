@@ -9,7 +9,7 @@ const TEXT_LIMIT = 1500;
 const SHELL = [
   './', './index.html', './manifest.json',
   './bundle-styles.css', './bundle-panels.css', './bundle-core.js', './bundle-features.js', './bundle-panels.js',
-  './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-vsearch-worker.js', './bibley-voice-worker.js', './bibley-ten-worker.js', './kokoro.web.js',
+  './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
   './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
   './sections.json', './bibley-prophecies.json', './bibley-maps-data.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
@@ -152,7 +152,7 @@ self.addEventListener('fetch', e => {
   if (!url.pathname.startsWith(new URL('./', self.location).pathname)) return;
   if (url.pathname.indexOf('/bibles/') >= 0) return;
   if (/\/data\/words\/[a-z0-9]+\.json$/.test(url.pathname)) { e.respondWith(words(e)); return; }
-  if (/\/vs-(?:\d\d|sec)\.bin$|\/vs-meta\.json$/.test(url.pathname)) return;
+  if (/\/vector-(?:verses-\d\d|headings)\.bin$|\/vector-meta\.json$/.test(url.pathname)) return;
   e.respondWith(shell(e));
 });
 
