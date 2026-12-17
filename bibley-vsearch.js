@@ -11,6 +11,7 @@
   function tjsUrl() { var l = L(); return (l && l.models && l.models.transformersUrl) || "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm"; }
   function base() { return location.hostname === "appassets.androidplatform.net" ? "https://olivercraftboycompany-design.github.io/Bibley-/" : new URL("./", location.href).href; }
   function online() { return typeof navigator === "undefined" || navigator.onLine !== false; }
+  function allowed() { var l = L(); return !(l && l.localAllowed && !l.localAllowed()); }
 
   function worker() {
     if (W) return W;
@@ -30,6 +31,7 @@
     if (ready) return Promise.resolve(true);
     if (readyP) return readyP;
     if (!prefs().on) return Promise.reject(new Error("off"));
+    if (!allowed()) return Promise.reject(new Error("Bibley Search's on-device model is off on phones and tablets"));
     if (!prefs().saved && !online()) return Promise.reject(new Error("offline"));
     emit({ state: prefs().saved ? "loading" : "downloading", error: "", percent: prefs().saved ? st.percent : 0 });
     readyP = call({ t: "init", tjsUrl: tjsUrl(), base: base(), modelBytes: MODEL_BYTES }).then(function () {
@@ -45,6 +47,7 @@
 
   function setOn(on) {
     setPrefs({ on: !!on }); memo = {};
+    if (on && !allowed()) { emit({ state: "error", error: "Bibley Search's on-device model is off on phones and tablets" }); return Promise.resolve(false); }
     if (on) { emit({ state: prefs().saved ? "idle" : "downloading" }); return start().catch(function () { return false; }); }
     if (W) { try { W.terminate(); } catch (e) {} W = null; }
     Object.keys(pend).forEach(function (k) { pend[k].no(new Error("off")); delete pend[k]; });
@@ -79,7 +82,7 @@
   }
   async function search(q, opts) {
     opts = opts || {}; q = clean(q); var k = Math.max(1, Math.min(12, opts.k || 5));
-    if (!q || !prefs().on) return null;
+    if (!q || !prefs().on || !allowed()) return null;
     var mk = k + "|" + q.toLowerCase(); if (memo[mk]) return memo[mk];
     if (!ready && !prefs().saved) { start().catch(function () {}); return null; }
     try { await start(); } catch (e) { return null; }
@@ -96,10 +99,10 @@
 
   window.BibleySmartSearch = {
     version: "9.0", name: NAME, sizeMB: SIZE_MB, cache: CACHE,
-    isOn: function () { return prefs().on; }, isReady: function () { return ready; }, prefs: prefs,
+    isOn: function () { return allowed() && prefs().on; }, allowed: allowed, isReady: function () { return ready; }, prefs: prefs,
     setOn: setOn, status: status, download: download, start: start, search: search, remove: remove, verify: verify,
     on: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
   };
-  if (prefs().on && !prefs().saved && online()) setTimeout(function () { start().catch(function () {}); }, 4000);
-  window.addEventListener("online", function () { if (prefs().on && !prefs().saved && !readyP) start().catch(function () {}); });
+  if (allowed() && prefs().on && !prefs().saved && online()) setTimeout(function () { start().catch(function () {}); }, 4000);
+  window.addEventListener("online", function () { if (allowed() && prefs().on && !prefs().saved && !readyP) start().catch(function () {}); });
 })();

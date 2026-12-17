@@ -12,7 +12,7 @@
     ["sx-index.json", "wl-h-1.json", "wl-h-2.json", "wl-g-1.json", "wc-h-1.json", "wc-g-1.json", "wd-1.json", "wd-2.json", "wd-3.json", "wd-4.json", "wd-5.json", "wd-6.json", "wd-7.json", "wd-8.json", "wd-9.json", "wd-10.json", "wd-11.json"]);
   var SIZE_MB = 32;
   function L() { return window.BibleyLocalAI; }
-  function prefs() { var p = {}; try { p = JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) {} return { lite: p.lite === true || (p.lite == null && autoLite()) }; }
+  function prefs() { var p = {}, la = L(); try { p = JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) {} return { lite: p.lite === true || (p.lite == null && autoLite()) || !!(la && la.localAllowed && !la.localAllowed()) }; }
   function setPrefs(p) { var c = Object.assign(prefs(), p || {}); try { localStorage.setItem(PREF, JSON.stringify(c)); } catch (e) {} return c; }
   function autoLite() { return typeof WebAssembly !== "object" || !navigator.gpu || (navigator.deviceMemory != null && navigator.deviceMemory <= 4); }
 

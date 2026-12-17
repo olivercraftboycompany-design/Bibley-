@@ -13,6 +13,19 @@
   var GGUF4_URL = "https://huggingface.co/Felladrin/gguf-sharded-UD-Q4_K_XL-Qwen3-1.7B/resolve/f0d540f1839358ac9a652c9050eff26a43513a0c/model.shard-00001-of-00005.gguf";
   var DEFAULT_ID = "bibley-3.0";
   var REC4 = !!navigator.gpu && (navigator.deviceMemory || 0) >= 6;
+  function phoneOrTablet() {
+    var n = typeof navigator !== "undefined" ? navigator : {}, ua = n.userAgent || "", tp = n.maxTouchPoints || 0;
+    if (n.userAgentData && n.userAgentData.mobile === true) return "mobile";
+    if (/Android|iPhone|iPad|iPod|Mobi|Tablet|Silk|Kindle|PlayBook|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (/Macintosh/.test(ua) && tp > 1)) return "mobile";
+    var coarse = false; try { coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches); } catch (e) {}
+    var sc = window.screen || {}, side = Math.min(sc.width || 0, sc.height || 0) || Math.min(window.innerWidth || 0, window.innerHeight || 0);
+    if ((tp > 0 || coarse) && coarse && side > 0 && side <= 1024) return "touch";
+    if (n.deviceMemory != null && n.deviceMemory < 4) return "memory";
+    return "";
+  }
+  var NO_LOCAL = phoneOrTablet();
+  var NO_LOCAL_MSG = "On-device AI is off on phones and tablets, so Bibley uses its cloud AI here.";
+  function noLocalErr() { return Object.assign(new Error(NO_LOCAL_MSG), { code: "device", kind: "device" }); }
   var LLAMA_CTX = 2048, LLAMA_BATCH = 512;
   function llamaOpts() { var o = window.__bibleyLlama || {}, hc = navigator.hardwareConcurrency || 4;
     return { threads: o.threads || Math.max(1, Math.min(4, hc - 2)), nBatch: o.nBatch || LLAMA_BATCH, nCtx: LLAMA_CTX, gguf: o.gguf || null }; }
@@ -394,7 +407,7 @@
   var subs = [];
   function emit() { var s = status(); subs.forEach(function (f) { try { f(s); } catch (e) {} }); pill(); }
   function getConfig() { var c = {}; try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-    var out = { mode: c.mode === "local" && c.localPicked ? "local" : "cloud", cloud: ["gemini", "qwen"].indexOf(c.cloud) >= 0 ? c.cloud : "groq", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: validId(c.modelId) ? c.modelId : DEFAULT_ID,
+    var out = { mode: !NO_LOCAL && c.mode === "local" && c.localPicked ? "local" : "cloud", cloud: ["gemini", "qwen"].indexOf(c.cloud) >= 0 ? c.cloud : "groq", backend: ["webgpu", "cpu"].indexOf(c.backend) >= 0 ? c.backend : "auto", modelId: validId(c.modelId) ? c.modelId : DEFAULT_ID,
       tier: c.tier === "bcloud" || c.tier === "api" ? c.tier : "auto", bc: c.bc === "bc3" || c.bc === "bcl" ? c.bc : "bc4" };
     if (c.mode !== out.mode || c.modelId !== out.modelId || c.cloud !== out.cloud) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, c, out))); } catch (e) {} }
     return out; }
@@ -442,6 +455,7 @@
     return ok.length ? ok : ch; }
   async function backendFor(cfg, mi) { return (await backendChain(cfg, mi))[0] || "cpu"; }
   async function availability(modelId) {
+    if (NO_LOCAL) return { ok: false, backend: "", note: NO_LOCAL_MSG };
     var mi = modelInfo(modelId), c = await detectCapabilities(), be = await backendFor(getConfig(), mi), cfgBe = getConfig().backend;
     if (be === "webgpu" && !gpuId(mi, c)) return { ok: false, backend: be, note: !c.webgpu ? "Needs WebGPU, which this browser doesn't have" : "Needs WebGPU with shader-f16 here" + (mi.cpu ? ". Choose Auto or CPU" : "") };
     if ((be === "cpu" || be === "llamacpp") && !c.wasm) return { ok: false, backend: be, note: "This browser can't run on-device AI" };
@@ -452,6 +466,7 @@
   var eng = null, loadP = null;
   function loadModel(onProgress, modelId) {
     if (onProgress && typeof onProgress === "object") { modelId = onProgress.modelId; onProgress = onProgress.onProgress; }
+    if (NO_LOCAL) return Promise.reject(noLocalErr());
     var mi = modelInfo(modelId);
     var prog = function (p) { set({ percent: p.percent, text: p.text, state: "loading" }); if (onProgress) try { onProgress(p); } catch (e) {} };
     return (async function () {
@@ -628,6 +643,7 @@
     if (sc && sc.level === "crisis") return { text: SF.plain(sc.kind), sources: [], refs: [], offTopic: false, engine: "safety", safety: sc.kind, note: "Bibley \u00b7 help options" };
     opts = opts || {}; var prog = opts.onProgress || function () {}, mi = modelInfo(opts.modelId);
     if (mi.v3 && window.BibleyV3) return window.BibleyV3.generate(question, opts);
+    if (NO_LOCAL) throw noLocalErr();
     if (!KJV) prog({ percent: 0, stage: "bible", text: "Opening the King James Bible..." });
     var R = await prepareAsk(question, { modelId: mi.id, context: opts.context }), thP = R.theologyP;
     var e = await loadModel(prog, mi.id), raw = "";
@@ -671,6 +687,7 @@
     if (v === "settings") { closeMenu(); if (window.BibleySettings) window.BibleySettings.open("aiengine"); return; }
     if (v === "move") { closeMenu(); if (window.BibleyMove && window.BibleyMove.open) window.BibleyMove.open(); return; }
     var V = window.BibleyV3, t = window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast; closeMenu();
+    if (NO_LOCAL && (v === "full" || validId(v))) { if (t) t(NO_LOCAL_MSG, 4000); return; }
     if ((v === "full" || v === "lite") && V) { V.setPrefs({ lite: v === "lite" }); pill(); if (t) t(v === "lite" ? "Lite mode: look-ups only, nothing to download" : "Full model on. It downloads once (about " + sizeTxt(modelInfo()) + "), the first time a question needs it."); }
     if (v === "cloud-groq" || v === "cloud-gemini" || v === "cloud-qwen") { var cn = v.slice(6); setConfig({ mode: "cloud", tier: "api", cloud: cn }); if (t) t(cloudName(cn) + " is on \u00b7 " + backupName(cn) + " backs it up"); return; }
     if (v === "bc-bc3" || v === "bc-bc4" || v === "bc-bcl") {
@@ -683,6 +700,7 @@
   }
   function sizeTxt(mi) { return mi.mb >= 1000 ? (mi.mb / 1000).toFixed(1) + " GB" : mi.mb + " MB"; }
   function pickModel(id, t) {
+    if (NO_LOCAL) { if (t) t(NO_LOCAL_MSG, 4000); return; }
     var mi = modelInfo(id), was = getConfig().modelId, V = window.BibleyV3;
     if (V && V.prefs().lite) V.setPrefs({ lite: false });
     setConfig({ mode: "local", modelId: id });
@@ -763,6 +781,7 @@
     buildMessages: buildMessages, buildPrompt: buildMessages, historyTurns: historyTurns, STOPWORDS: STOP, tokens: function (q) { return toks(q); }, repairQuotes: repairQuotes, dropExampleCopies: dropExampleCopies, citedVerses: citedVerses, chipsHtml: chipsHtml, stripThink: stripThink, SYSTEM: SYSTEM, INSTRUCTIONS: INSTRUCTIONS, TOPICS: Object.keys(TOPICS), lastRepair: null,
     theologyTry: theologyTry, theologyHtml: theologyHtml,
     refreshPill: function () { try { pill(); } catch (e) {} },
+    localAllowed: function () { return !NO_LOCAL; }, noLocalReason: function () { return NO_LOCAL; },
     openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); } };
   window.BibleyLocalAI = api;
 })();
@@ -780,6 +799,7 @@
     opts = opts || {};
     var run = q.then(async function () {
       var V = window.BibleyV3;
+      if (LA.localAllowed && !LA.localAllowed()) throw e3("On-device AI is off on phones and tablets, and Bibley's cloud AI couldn't answer just now. Try again in a moment.", "device");
       if (!V || V.prefs().lite) throw e3(LITE_MSG, "lite");
       if (opts.ifLoaded && LA.status().state !== "ready") throw e3(cnm() + "'s language model isn't loaded right now.", "not-loaded");
       var av = await LA.availability(cid()).catch(function () { return { ok: false, note: "" }; });

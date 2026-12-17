@@ -98,6 +98,7 @@ button.bs-row:active { background: var(--ui-press); }
 .bs-seg button { font-size: 13.5px; padding: 9px 4px; }
 .bs-range { width: 100%; accent-color: var(--gold); }
 .bs-note { font-size: 13px; color: var(--ink-dim); margin: 4px 4px 16px; line-height: 1.5; }
+.bs-note-pad { margin: 8px 4px 4px; }
 .bs-lead { font-size: 14.5px; color: var(--ink-dim); margin: 0 4px 16px; line-height: 1.5; }
 .bs-center { text-align: center; }
 .bs-select { -webkit-appearance: none; appearance: none; }
