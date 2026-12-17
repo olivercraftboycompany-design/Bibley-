@@ -245,5 +245,4 @@
   drawList();
 
   window.BibleyNav = { openSearch, openMenu, closeMenu, showChapters, backToBooks, drawList };
-  if (!document.querySelector("script[data-bibley-refbox]")) { const s = document.createElement("script"); s.src = "bibley-refbox.js"; s.dataset.bibleyRefbox = "1"; document.body.appendChild(s); }
 })();

@@ -292,7 +292,6 @@
     b.querySelector("#lbChange").onclick = async () => { if (await bConfirm("Make a new passkey now?", { title: "New passkey?", okLabel: "Make new passkey" })) { ls.del(K_HASH); ls.del(K_SALT); unlocked = false; stack = []; show("create"); } };
   }
 
-  (function () { if (!document.querySelector("link[data-lostbooks]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "lostbooks.css"; l.dataset.lostbooks = "1"; document.head.appendChild(l); } })();
   function addEntry() {
     const drawer = document.getElementById("drawer"); if (!drawer || document.getElementById("lbDrawerBtn")) return;
     const wrap = document.createElement("div"); wrap.className = "lb-entry-wrap";

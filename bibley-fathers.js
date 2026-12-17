@@ -350,7 +350,6 @@
   });
   window.addEventListener("storage", function (e) { if (e.key === K) fire(); });
   function boot() {
-    if (!document.querySelector("link[data-cfa]")) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-fathers.css"; l.dataset.cfa = "1"; document.head.appendChild(l); }
     var old = document.getElementById("bnFathersRow"); if (old) old.remove();
     if (window.BibleyNav && window.BibleyNav.drawList) try { window.BibleyNav.drawList(); } catch (e) {}
   }

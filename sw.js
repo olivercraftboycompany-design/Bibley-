@@ -1,22 +1,20 @@
-const VERSION = 'bibley-v116';
+const VERSION = 'bibley-v117';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
-const LATE = new Set(['./theology/corpus-000.json', './theology/corpus-001.json', './theology/corpus-002.json', './theology/corpus-003.json', './theology/corpus-004.json', './theology/corpus-005.json', './theology/corpus-006.json', './theology/corpus-007.json', './bibley-maps-data.json']);
+const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json']);
 const TEXT_CACHE = 'bibley-chapters-v1';
 const FONT_CACHE = 'bibley-fonts-v1';
 const WORDS_CACHE = 'bibley-words-v1';
 const TEXT_LIMIT = 1500;
 
 const SHELL = [
-  './', './index.html', './pwa.js', './bibley-safety.js', './bibley-features.js', './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-features.css', './bibley-progress.js', './bibley-progress.css', './bibley-planmaker.js', './bibley-planmaker.css', './bibley-memverse.js', './bibley-memverse.css', './bibley-recap-story.js', './bibley-recap-story.css', './bibley-notes.js', './bibley-notes.css', './bibley-studynb.js', './bibley-studynb.css', './bibley-writehelp.js', './bibley-writehelp.css', './bibley-device.js', './bibley-device.css', './bibley-settings.js', './bibley-settings.css', './bibley-nav.js', './bibley-nav.css', './bibley-ui16.css', './bibley-ai.js', './bibley-local-ai.js', './bibley-v3.js', './bibley-sync.js', './bibley-call.js', './bibley-memory.js', './bibley-call.css', './bibley-studio.js', './bibley-studio.css', './lostbooks.js', './lostbooks.css', './bibley-study.js', './bibley-wisdom.js', './bibley-wisdom.css', './bibley-scroll.js', './bibley-scroll.css', './bibley-sections.js', './bibley-sections.css', './bibley-focus.js', './bibley-focus.css', './bibley-reading.js', './bibley-reading.css', './bibley-theology.js', './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.index.json', './theology/corpus-000.json', './theology/corpus-001.json', './theology/corpus-002.json', './theology/corpus-003.json', './theology/corpus-004.json', './theology/corpus-005.json', './theology/corpus-006.json', './theology/corpus-007.json', './sections.json', './manifest.json', './bibley-recap.js', './bibley-recap.css', './bibley-versefind.js', './bibley-versefind.css', './bibley-prophecy.js', './bibley-prophecy.css', './bibley-prophecies.json', './bibley-vsearch.js', './bibley-vsearch-worker.js', './bibley-mdedit.js', './bibley-writings.js', './bibley-writings.css', './bibley-share.js', './bibley-share.css', './bibley-fathers.js', './bibley-fathers.css', './bibley-maps.js', './bibley-maps.css', './bibley-maps-data.json', './bibley-friends.js', './bibley-friends.css', './bibley-explore.js', './bibley-studytools.js', './bibley-studytools.css', './bibley-desk.js', './bibley-desk.css', './bibley-narration.js', './bibley-voice.js', './bibley-drama.js', './bibley-drama.css', './bibley-voice.css', './bibley-voice-worker.js', './kokoro.web.js',
-  './bibley-ten.js', './bibley-ten.css', './bibley-ten-worker.js', './bibley-legend.js', './bibley-refbox.js', './bibley-readpos.js', './bibley-split.js', './bibley-journal.js', './bibley-dict.js', './bibley-lexicon.js', './bibley-family.js', './bibley-stats.js', './bibley-calendar.js', './bibley-fasting.js', './bibley-tenwidgets.js', './bibley-hymns.js', './bibley-media.js', './bibley-wallpaper.js', './bibley-dockfit.js', './bibley-dockfit.css', './bibley-dialog.js', './bibley-dialog.css', './bibley-server.js', './bibley-move.js', './bibley-move.css', './bibley-cloud.js', './bibley-welcome.css', './bibley-appbg.js',
+  './', './index.html', './manifest.json',
+  './bundle-styles.css', './bundle-panels.css', './bundle-core.js', './bundle-features.js', './bundle-panels.js',
+  './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-vsearch-worker.js', './bibley-voice-worker.js', './bibley-ten-worker.js', './kokoro.web.js',
+  './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
+  './sections.json', './bibley-prophecies.json', './bibley-maps-data.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png'
 ];
-SHELL.push('./bibley-deepstudy.js', './bibley-deepstudy.css');
-SHELL.push('./bibley-words.js', './bibley-words.css');
-SHELL.push('./bibley-scripture.js');
-SHELL.push('./bibley-vpicker.js', './bibley-vpicker.css');
-SHELL.push('./bibley-timepicker.js', './bibley-timepicker.css');
 const TEXT_HOSTS = ['bible-api.com', 'bolls.life', 'bible.helloao.org'];
 const NO_KEEP_HOSTS = ['labs.bible.org', 'api.esv.org'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];

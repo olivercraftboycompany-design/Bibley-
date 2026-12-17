@@ -890,7 +890,4 @@
     backgrounds: Object.keys(BGS), fonts: Object.keys(FONTS), ICON, _lastBlob: null
   };
   maybeWhatsNew();
-  if (!document.querySelector("script[data-lostbooks]")) {
-    const lb = document.createElement("script"); lb.src = "lostbooks.js"; lb.defer = true; lb.dataset.lostbooks = "1"; document.body.appendChild(lb);
-  }
 })();

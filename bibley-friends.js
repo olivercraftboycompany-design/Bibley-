@@ -62,7 +62,6 @@
   let badgeN = 0;
   function build() {
     if (root && root.isConnected) return;
-    if (!document.querySelector("link[data-bfr]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-friends.css"; l.dataset.bfr = "1"; document.head.appendChild(l); }
     root = document.createElement("section"); root.className = "bfr"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "Friends and reading groups");
     root.innerHTML = '<div class="bfr-v" data-v="home"></div><div class="bfr-v" data-v="group" hidden></div><div class="bfr-modal" hidden></div>';
     document.body.appendChild(root);

@@ -134,7 +134,6 @@
   var root = null, view = "map", opened = false;
   function build() {
     if (root) return;
-    if (!document.querySelector("link[data-bmap]")) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-maps.css"; l.dataset.bmap = "1"; document.head.appendChild(l); }
     root = document.createElement("section"); root.className = "bmap"; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Bible maps and timelines");
     root.innerHTML = '<div class="bmap-top"><button type="button" class="bmap-hb" data-a="close" aria-label="Close">' + IC.back + '</button><div class="bmap-seg" role="tablist"><button type="button" role="tab" data-v="map">' + IC.map + '<span>Maps</span></button><button type="button" role="tab" data-v="time">' + IC.time + '<span>Timelines</span></button></div><button type="button" class="bmap-hb" data-a="info" aria-label="Sources and credits">' + IC.info + '</button></div><div class="bmap-body"></div>';
     document.body.appendChild(root);

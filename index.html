@@ -71,40 +71,8 @@ api.state="off";check();
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-<link rel="stylesheet" href="bibley-features.css" />
-<link rel="stylesheet" href="bibley-ui16.css" />
+<link rel="stylesheet" href="bundle-styles.css" />
 <script>try{var bp=JSON.parse(localStorage.getItem("bibley_prefs_v1")||"{}");if(bp.theme==="sepia"||bp.theme==="light")document.documentElement.classList.add("theme-"+bp.theme);}catch(e){}</script>
-<link rel="stylesheet" href="bibley-settings.css" />
-<link rel="stylesheet" href="bibley-nav.css" />
-<link rel="stylesheet" href="bibley-call.css" />
-<link rel="stylesheet" href="bibley-sections.css" />
-<link rel="stylesheet" href="bibley-focus.css" />
-<link rel="stylesheet" href="bibley-reading.css" />
-<link rel="stylesheet" href="bibley-recap.css" />
-<link rel="stylesheet" href="bibley-recap-story.css" />
-<link rel="stylesheet" href="bibley-progress.css" />
-<link rel="stylesheet" href="bibley-planmaker.css" />
-<link rel="stylesheet" href="bibley-memverse.css" />
-<link rel="stylesheet" href="bibley-versefind.css" />
-<link rel="stylesheet" href="bibley-prophecy.css" />
-<link rel="stylesheet" href="bibley-studytools.css" />
-<link rel="stylesheet" href="bibley-words.css" />
-<link rel="stylesheet" href="bibley-writings.css" />
-<link rel="stylesheet" href="bibley-writehelp.css" />
-<link rel="stylesheet" href="bibley-maps.css" data-bmap="1" />
-<link rel="stylesheet" href="bibley-friends.css" data-bfr="1" />
-<link rel="stylesheet" href="bibley-share.css" />
-<link rel="stylesheet" href="bibley-desk.css" />
-<link rel="stylesheet" href="bibley-voice.css" />
-<link rel="stylesheet" href="bibley-drama.css" />
-<link rel="stylesheet" href="bibley-ten.css" />
-<link rel="stylesheet" href="bibley-deepstudy.css" />
-<link rel="stylesheet" href="bibley-dockfit.css" />
-<link rel="stylesheet" href="bibley-dialog.css" />
-<link rel="stylesheet" href="bibley-move.css" />
-<link rel="stylesheet" href="bibley-welcome.css" />
-<link rel="stylesheet" href="bibley-vpicker.css" />
-<link rel="stylesheet" href="bibley-timepicker.css" />
 <script>try{if(/[?&]w=/.test(location.search))document.documentElement.classList.add("bsh-pub-on");}catch(e){}</script>
 <script>try{var bs=JSON.parse(localStorage.getItem("bibley_settings_v2")||"{}"),de=document.documentElement,bc=[];if(bs.themeMode==="black")bc.push("theme-black");if(bs.mode)bc.push("mode-"+bs.mode);if(bs.density==="compact")bc.push("bs-compact");if(bs.radius)bc.push("bs-r-"+bs.radius);if(bs.motion&&bs.motion!=="on")bc.push("bs-motion-"+bs.motion);if(bs.accent&&bs.accent!=="gold")de.setAttribute("data-accent",bs.accent);var bf=JSON.parse(localStorage.getItem("bibley_flags_v1")||"{}").flags||{};for(var k in bf)if(bf[k])bc.push("flag-"+k);bc.forEach(function(c){de.classList.add(c)});}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -462,6 +430,7 @@ api.state="off";check();
   .state-msg .offline-ico { font-size:28px; display:block; margin-bottom:8px; }
   .state-msg .retry-btn { margin-top:12px; background:none; border:1px solid var(--border); color:var(--gold); padding:7px 14px; border-radius:8px; font-family:'Fraunces', Georgia, serif; cursor:pointer; }
 </style>
+<link rel="stylesheet" href="bundle-panels.css" />
 </head>
 <body>
 <div id="app">
@@ -563,16 +532,7 @@ api.state="off";check();
 
 </div>
 
-<script src="bibley-dialog.js"></script>
-<script src="bibley-timepicker.js"></script>
-<script src="bibley-safety.js"></script>
-<script src="bibley-scripture.js"></script>
-<script src="bibley-ai.js"></script>
-<script src="bibley-local-ai.js"></script>
-<script src="bibley-v3.js"></script>
-<script src="bibley-theology.js"></script>
-<script src="bibley-server.js"></script>
-<script src="bibley-sync.js"></script>
+<script src="bundle-core.js"></script>
 <script>
 (() => {
   const DB_NAME = "bible_reader_db";
@@ -3303,57 +3263,8 @@ ${ANSWER_FORMAT_RULE}`;
   <button id="installPillClose" type="button" aria-label="Not now">&#xd7;</button>
 </div>
 <div id="pwaToast" class="pwa-toast" role="status" aria-live="polite"></div>
-<script src="pwa.js" defer></script>
-<script src="bibley-appbg.js" defer></script>
-<script src="bibley-features.js" defer></script>
-<script src="bibley-reading.js" defer></script>
-<script src="bibley-recap.js" defer></script>
-<script src="bibley-progress.js" defer></script>
-<script src="bibley-planmaker.js" defer></script>
-<script src="bibley-memverse.js" defer></script>
-<script src="bibley-recap-story.js" defer></script>
-<script src="bibley-sections.js" defer></script>
-<script src="bibley-focus.js" defer></script>
-<script src="bibley-study.js" defer></script>
-<script src="bibley-memory.js" defer></script>
-<script src="bibley-call.js" defer></script>
-<script src="bibley-mdedit.js" defer></script>
-<script src="bibley-vsearch.js" defer></script>
-<script src="bibley-versefind.js" defer></script>
-<script src="bibley-prophecy.js" defer></script>
-<script src="bibley-share.js" defer></script>
-<script src="bibley-writings.js" defer></script>
-<script src="bibley-move.js" defer></script>
-<script src="bibley-cloud.js" defer></script>
-<script src="bibley-writehelp.js" defer></script>
-<script src="bibley-fathers.js" defer></script>
-<script src="bibley-studytools.js" defer></script>
-<script src="bibley-maps.js" defer></script>
-<script src="bibley-friends.js" defer></script>
-<script src="bibley-explore.js" defer></script>
-<script src="bibley-desk.js" defer></script>
-<script src="bibley-narration.js" defer></script>
-<script src="bibley-voice.js" defer></script>
-<script src="bibley-ten.js" defer></script>
-<script src="bibley-legend.js" defer></script>
-<script src="bibley-readpos.js" defer></script>
-<script src="bibley-split.js" defer></script>
-<script src="bibley-journal.js" defer></script>
-<script src="bibley-dict.js" defer></script>
-<script src="bibley-lexicon.js" defer></script>
-<script src="bibley-words.js" defer></script>
-<script src="bibley-deepstudy.js" defer></script>
-<script src="bibley-family.js" defer></script>
-<script src="bibley-stats.js" defer></script>
-<script src="bibley-calendar.js" defer></script>
-<script src="bibley-fasting.js" defer></script>
-<script src="bibley-tenwidgets.js" defer></script>
-<script src="bibley-hymns.js" defer></script>
-<script src="bibley-media.js" defer></script>
-<script src="bibley-drama.js" defer></script>
-<script src="bibley-wallpaper.js" defer></script>
-<script src="bibley-dockfit.js" defer></script>
-<script src="bibley-vpicker.js" defer></script>
+<script src="bundle-features.js" defer></script>
+<script src="bundle-panels.js" defer></script>
 </body>
 </html>
 

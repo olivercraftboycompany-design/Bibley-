@@ -34,4 +34,6 @@ Run from the repo root. Browser tests need the app served on port 8765 and Playw
 | `worker-backup-ui.py` | 10.10.12 Bibley Cloud as Bibley API's backup in the chat (every host stubbed): proxy down + signed in -> Bibley Cloud answers and says why; signed out -> Bibley 3.0, no Worker call; proxy hanging -> Bibley Cloud inside 20 s; both hanging -> on-device at ~20 s; proxy fine -> no Worker call; Bibley Cloud picked and down -> not asked twice; Worker budget -> on-device | `python3 tests/worker-backup-ui.py` (`--only=`) |
 | `cited-test.py` | Scripture / Interpretation / For your life split and reference chips (from 10.8), with the 10.10.3 checks | `python3 tests/cited-test.py [sepia]` |
 
+The app loads bundles (`bundle-*.js`, `bundle-*.css`) built from the source files by `node tools/build.mjs`; after editing a bundled source file, rebuild and commit the bundles (`node tools/build.mjs --check` fails when they are out of date).
+
 Results and screenshots go to `tests/out/` (not committed). After editing `bibley-safety.js`, run `node tools/sync-safety-core.js` to copy the detector into `cloudflare/worker.js`.

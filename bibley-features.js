@@ -839,41 +839,6 @@
     _test: { votdRef, planDays, streak, importBackup, exportData: () => { const d = {}; BACKUP_KEYS.forEach(k => d[k] = load(k, null)); return d; }, closeSheet, summarize, drawCard }
   };
   buildDock(); wireSwipe();
-  (function loadNotes() {
-    if (document.querySelector('script[data-bibley-notes]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-notes.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-notes.js"; s.defer = true; s.dataset.bibleyNotes = "1"; document.body.appendChild(s);
-  })();
-  (function loadDevice() {
-    if (document.querySelector('script[data-bibley-device]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-device.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-device.js"; s.defer = true; s.dataset.bibleyDevice = "1"; document.body.appendChild(s);
-  })();
-  ["settings", "nav"].forEach(n => {
-    if (document.querySelector('script[data-bibley-' + n + ']')) return;
-    if (!document.querySelector('link[href="bibley-' + n + '.css"]')) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-" + n + ".css"; document.head.appendChild(l); }
-    const s = document.createElement("script"); s.src = "bibley-" + n + ".js"; s.defer = true; s.setAttribute("data-bibley-" + n, "1"); document.body.appendChild(s);
-  });
-  (function loadScroll() {
-    if (document.querySelector('script[data-bibley-scroll]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-scroll.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-scroll.js"; s.defer = true; s.dataset.bibleyScroll = "1"; document.body.appendChild(s);
-  })();
-  (function loadStudyNB() {
-    if (document.querySelector('script[data-bibley-snb]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-studynb.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-studynb.js"; s.defer = true; s.dataset.bibleySnb = "1"; document.body.appendChild(s);
-  })();
-  (function loadStudio() {
-    if (document.querySelector('script[data-bibley-studio]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-studio.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-studio.js"; s.defer = true; s.dataset.bibleyStudio = "1"; document.body.appendChild(s);
-  })();
-  (function loadWisdom() {
-    if (document.querySelector('script[data-bibley-wisdom]')) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "bibley-wisdom.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = "bibley-wisdom.js"; s.defer = true; s.dataset.bibleyWisdom = "1"; document.body.appendChild(s);
-  })();
   ["a", "b"].forEach(k => { const p = C.panes[k]; const el = document.querySelector(`.pane[data-pane="${k}"] .verses-text`); if (el) onChapter(k, { bookIdx: p.bookIdx, chapter: p.chapter, version: p.version }); });
   const fromShortcut = /^#(search|ask)$/.test(location.hash) || /[?&]src=shortcut/.test(location.search);
   if (!fromShortcut && load(K.SEEN, "") !== dayStr() && localStorage.getItem(K.SEEN) !== dayStr()) setTimeout(() => { if (!document.querySelector("#aiPanel.open, #drawer.open")) todaySheet(); }, 450);
