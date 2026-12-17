@@ -35,10 +35,13 @@
     const m = await idx(); const e = (m[fam] || []).find(x => b >= x[0] && b <= x[1]);
     if (!e) return null; const d = await getJSON(e[2]); return d[String(b)] || null;
   }
+  const SCRIPT = { h: /[\u0590-\u05FF]/, g: /[\u0370-\u03FF\u1F00-\u1FFF]/ };
   async function numFile(kind, pre, n) {
+    pre = String(pre || "").toLowerCase(); if (!SCRIPT[pre]) return null;
     const m = await idx(); const list = (m[kind] || {})[pre] || []; let f = null;
     list.forEach(x => { if (n >= x[0]) f = x[1]; });
-    if (!f) return null; const d = await getJSON(f); return d.e[String(n)] || null;
+    if (!f) return null; const d = await getJSON(f), e = d.e[String(n)] || null;
+    return kind === "wl" && e && !SCRIPT[pre].test(String(e[0] || "")) ? null : e;
   }
   async function verseText(version, b, c, v) {
     try { const ch = await C.getChapter(version, b, c); const x = ch && ch.find(y => String(y.verse) === String(v)); return x ? String(x.text).replace(/\u00b6\s*/g, "") : ""; } catch (e) { return ""; }

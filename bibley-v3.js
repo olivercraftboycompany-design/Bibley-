@@ -54,10 +54,15 @@
   }
   async function clearData() { files = {}; try { if (window.caches) await caches.delete(DATA_CACHE); } catch (e) {} }
   async function sx() { return getJSON("sx-index.json"); }
+  var LEX_SCRIPT = { H: /[\u0590-\u05FF]/, G: /[\u0370-\u03FF\u1F00-\u1FFF]/ }, LEX_MAX = { H: 8674, G: 5624 };
+  function parseStrongs(id) { var m = /^\s*([HhGg])\s?0*(\d{1,4})[a-z]?\s*$/.exec(String(id || "")); if (!m) return null; var p = m[1].toUpperCase(), n = +m[2]; return n > 0 && n <= LEX_MAX[p] ? { p: p, n: n, id: p + n } : null; }
   async function lex(p, n) {
+    p = String(p || "").toUpperCase(); n = +n; if (!LEX_SCRIPT[p] || !(n > 0) || n > LEX_MAX[p]) return null;
     var m = await sx(), list = (m.wl || {})[p.toLowerCase()] || [], f = null; list.forEach(function (x) { if (n >= x[0]) f = x[1]; });
-    if (!f) return null; var d = await getJSON(f); return d.e[String(n)] || null;
+    if (!f) return null; var d = await getJSON(f), e = d && d.e && d.e[String(n)] || null;
+    return e && LEX_SCRIPT[p].test(String(e[0] || "")) ? e : null;
   }
+  async function lexId(id) { var s = parseStrongs(id); return s ? lex(s.p, s.n) : null; }
   async function conc(p, n) {
     var m = await sx(), list = (m.wc || {})[p.toLowerCase()] || [], f = null; list.forEach(function (x) { if (n >= x[0]) f = x[1]; });
     if (!f) return null; var d = await getJSON(f); return d.e[String(n)] || null;
@@ -128,9 +133,10 @@
   async function route(q, ctx) {
     q = String(q || "").trim(); await router();
     var S = [], m; STRONGS_RE.lastIndex = 0;
-    while ((m = STRONGS_RE.exec(q))) { var p = m[1].toUpperCase(), n = +m[2]; if (n > 0 && ((p === "H" && n <= 8674) || (p === "G" && n <= 5624))) S.push(p + n); }
+    while ((m = STRONGS_RE.exec(q))) { var sid = parseStrongs(m[1] + m[2]); if (sid && S.indexOf(sid.id) < 0) S.push(sid.id); }
     if (S.length) return { intent: "define", why: "strongs", conf: 1, strongs: S.slice(0, 4) };
-    var bare = BARE_STRONGS_RE.exec(q); if (bare) return { intent: "define", why: "strongs", conf: 0.9, strongs: [(langOf(q) || "H") + (+bare[1])].concat(langOf(q) ? [] : ["G" + (+bare[1])]).filter(function (x) { return +x.slice(1) <= (x[0] === "H" ? 8674 : 5624); }) };
+    var bare = BARE_STRONGS_RE.exec(q);
+    if (bare) { var bl = langOf(q), bs = (bl ? [bl] : ["H", "G"]).map(function (x) { return parseStrongs(x + bare[1]); }).filter(Boolean).map(function (x) { return x.id; }); if (bs.length) return { intent: "define", why: "strongs", conf: 0.9, strongs: bs, ambiguous: !bl && bs.length > 1 }; }
     var refs = (L().findByReference(q) || []), hasHeb = HEB_RE.test(q), hasGrk = GRK_RE.test(q);
     if (hasHeb || hasGrk) {
       if (refs.length) return { intent: "original", why: "script+ref", conf: 1, ref: refs[0], lang: hasHeb ? "H" : "G" };
@@ -230,7 +236,8 @@
     return { count: x[0], verses: ids.length, verse: verseObj(pick) };
   }
   async function strongCard(id, opts) {
-    opts = opts || {}; var p = id[0], n = +id.slice(1), e = await lex(p, n); await trx();
+    opts = opts || {}; var sid = parseStrongs(id); if (!sid) return { text: "I couldn't read " + id + " as a Strong's number, so I won't guess at it.", refs: [] };
+    id = sid.id; var p = sid.p, n = sid.n, e = await lex(p, n); await trx();
     if (!e) return { text: "I couldn't find " + id + " in Strong's " + (p === "H" ? "Hebrew" : "Greek") + " dictionary, so I won't guess at it.", refs: [] };
     var lang = p === "H" ? "Hebrew" : "Greek", lemma = p === "H" ? heb(e[0]) : e[0];
     var t = "**" + id + " " + lemma + "** (" + e[1] + (e[2] ? ", said " + e[2] : "") + ") is a " + lang + " word" + (cleanDef(e) ? " meaning " + cleanDef(e).replace(/\.$/, "") : "") + ".";
@@ -363,7 +370,7 @@
       var e0 = await lex(P, nums[0]), same = e0 && (P === "H" ? hcons(e0[0]) === hcons(raw[0]) : gnorm(e0[0]) === gnorm(raw[0]));
       var lead = same ? "" : (P === "H" ? heb(raw[0]) : raw[0]) + " is a form of " + (P === "H" ? heb(e0[0]) : e0[0]) + ". ";
       var alt = nums.slice(1, 3).map(function (n) { return P + n; });
-      if (alt.length) { var altE = await Promise.all(alt.map(function (id) { return lex(P, +id.slice(1)); })); a.text += "\n\nThe same letters can also be " + alt.map(function (id, i) { return id + " " + (altE[i] ? (P === "H" ? heb(altE[i][0]) : altE[i][0]) + " (" + shortGloss(altE[i]) + ")" : ""); }).join(" or ") + "."; }
+      if (alt.length) { var altE = await Promise.all(alt.map(lexId)); a.text += "\n\nThe same letters can also be " + alt.map(function (id, i) { return id + " " + (altE[i] ? (P === "H" ? heb(altE[i][0]) : altE[i][0]) + " (" + shortGloss(altE[i]) + ")" : ""); }).join(" or ") + "."; }
       a.text = lead + a.text; return a;
     }
     var rows = await Promise.all(raw.slice(0, 10).map(async function (w) { var n = lookup(w); var e = n ? await lex(P, n[0]) : null; return "- " + (P === "H" ? heb(w) : w) + (e ? " \u2014 " + e[1] + ", " + P + n[0] + ": " + shortGloss(e) : ": not found in the dictionary"); }));
@@ -399,7 +406,8 @@
     if (r.strongs) {
       var cards = await Promise.all(r.strongs.map(function (id, i) { return strongCard(id, { noExample: i > 0 }); }));
       var refs = []; cards.forEach(function (c) { refs = refs.concat(c.refs); });
-      return { text: cards.map(function (c) { return c.text; }).join("\n\n"), refs: refs };
+      var lead = r.ambiguous ? "Strong's " + r.strongs[0].slice(1) + " is two different words: " + r.strongs.map(function (id) { return id + " in " + (id[0] === "H" ? "Hebrew" : "Greek"); }).join(" and ") + ". Add H (Hebrew) or G (Greek) to pick one.\n\n" : "";
+      return { text: lead + cards.map(function (c) { return c.text; }).join("\n\n"), refs: refs, focus: r.strongs.length === 1 ? { kind: "word", word: r.strongs[0], lang: r.strongs[0][0] } : { kind: "word", word: "", lang: "" } };
     }
     if (r.script) return await answerScript(r.script, r.lang);
     var term = String(r.term || "").trim(), low = term.toLowerCase();
@@ -411,10 +419,10 @@
     var enTotal = (en || []).reduce(function (a, x) { return a + x[1]; }, 0);
     if (tr && (!en || enTotal <= 3) && !/\s/.test(low)) {
       var main = tr[0], card = await strongCard(main);
-      var e = await lex(main[0], +main.slice(1));
+      var e = await lexId(main);
       var t = q(term) + " is the " + (main[0] === "H" ? "Hebrew" : "Greek") + " word " + (main[0] === "H" ? heb(e[0]) : e[0]) + " written in English letters.\n\n" + card.text;
       var alts = tr.slice(1, 3).filter(function (id) { return id[0] === main[0]; });
-      if (alts.length) { var ae = await Promise.all(alts.map(function (id) { return lex(id[0], +id.slice(1)); })); t += "\n\nRelated words spelled much the same: " + alts.map(function (id, j) { return id + " " + (ae[j] ? (id[0] === "H" ? heb(ae[j][0]) : ae[j][0]) + " (" + shortGloss(ae[j]) + ")" : ""); }).join(", ") + "."; }
+      if (alts.length) { var ae = await Promise.all(alts.map(lexId)); t += "\n\nRelated words spelled much the same: " + alts.map(function (id, j) { return id + " " + (ae[j] ? (id[0] === "H" ? heb(ae[j][0]) : ae[j][0]) + " (" + shortGloss(ae[j]) + ")" : ""); }).join(", ") + "."; }
       return { text: t, refs: card.refs };
     }
     var wdef = null, wkey = null; for (var j = 0; j < lem.length && !wdef; j++) { wdef = await webster(lem[j]); if (wdef) wkey = lem[j]; }
@@ -422,9 +430,9 @@
       var ids = (en || []).map(function (x) { return x[0]; }).filter(function (id) { return id[0] === r.lang; });
       if (!ids.length && tr) ids = tr.filter(function (id) { return id[0] === r.lang; });
       if (!ids.length) return { text: "I couldn't find a " + (r.lang === "H" ? "Hebrew" : "Greek") + " word that the King James Version translates as " + q(term) + ", so I won't guess at one." + (wdef ? "\n\nIn English, Webster's 1913 dictionary defines " + q(wkey) + " as: " + firstSense(wdef).slice(0, 400) : ""), refs: [] };
-      var c1 = await strongCard(ids[0]), e1 = await lex(r.lang, +ids[0].slice(1)), cnt = (en || []).filter(function (x) { return x[0] === ids[0]; })[0];
+      var c1 = await strongCard(ids[0]), e1 = await lexId(ids[0]), cnt = (en || []).filter(function (x) { return x[0] === ids[0]; })[0];
       var t2 = "The " + (r.lang === "H" ? "Hebrew" : "Greek") + " word the King James Version most often translates as " + q(enKey || low) + " is " + (r.lang === "H" ? heb(e1[0]) : e1[0]) + " (" + e1[1] + ", " + ids[0] + ")" + (cnt ? ", " + cnt[1] + " times" : "") + ". " + c1.text;
-      if (ids[1]) { var e2 = await lex(r.lang, +ids[1].slice(1)); if (e2) t2 += "\n\nIt also translates " + (r.lang === "H" ? heb(e2[0]) : e2[0]) + " (" + e2[1] + ", " + ids[1] + "): " + shortGloss(e2) + "."; }
+      if (ids[1]) { var e2 = await lexId(ids[1]); if (e2) t2 += "\n\nIt also translates " + (r.lang === "H" ? heb(e2[0]) : e2[0]) + " (" + e2[1] + ", " + ids[1] + "): " + shortGloss(e2) + "."; }
       return { text: t2, refs: c1.refs };
     }
     if (!wdef && !en) {
@@ -436,7 +444,7 @@
     var refs2 = [];
     if (en && en.length) {
       var top = en.filter(function (x) { return x[1] >= 2 || en.length === 1; }).slice(0, 3);
-      var lexs = await Promise.all(top.map(function (x) { return lex(x[0][0], +x[0].slice(1)); }));
+      var lexs = await Promise.all(top.map(function (x) { return lexId(x[0]); }));
       var bits = top.map(function (x, k) { var e3 = lexs[k]; if (!e3) return ""; return (x[0][0] === "H" ? "Hebrew " + heb(e3[0]) : "Greek " + e3[0]) + " (" + e3[1] + ", " + x[0] + ", " + shortGloss(e3) + ")"; }).filter(Boolean);
       if (bits.length) {
         out += (out ? "\n\n" : "") + "In the King James Bible, " + q(enKey) + " usually translates " + joinAnd(bits) + ".";
@@ -1431,7 +1439,7 @@
     if (!out.length) return "";
     return out.join("\n") + "\nDefinitions (Strong's dictionary):\n" + defOrder.map(function (k) { return "- " + defs[k]; }).join("\n");
   }
-  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", lexiconForRefs: lexiconForRefs, _guard: function (t) { return people().then(function (P) { return factGuard(t, P); }); }, generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
+  window.BibleyV3 = { id: ID, version: "3.0", conversation: "9.0", lexiconForRefs: lexiconForRefs, strongs: lexId, _guard: function (t) { return people().then(function (P) { return factGuard(t, P); }); }, generate: generate, route: route, understand: understand, people: people, classify: function (q) { return router().then(function () { return classify(q); }); },
     prefs: prefs, setPrefs: setPrefs, downloadAll: downloadAll, cachedCount: cachedCount, clearData: clearData, files: ALL_FILES, sizeMB: SIZE_MB,
     _t: { targetWord: targetWord, defineTerm: defineTerm, tnorm: tnorm, hcons: hcons, gnorm: gnorm, modernize: modernize, factGuard: function (t) { return factGuard(t, PEO); }, qType: qType, relQuestion: relQuestion, convMessages: convMessages, repairInline: repairInline } };
 })();

@@ -82,8 +82,9 @@ async function lexSearch(a) {
   const num = q.match(/^([HhGg])\s*0*(\d{1,5})$/);
   const pick = r => ({ id: r.id, pre: r.pre, n: r.n, w: r.w, xl: r.xl, def: r.def.slice(0, 160), kjv: r.kjv.slice(0, 120) });
   if (num) { const id = num[1].toUpperCase() + (+num[2]); return { hits: rows.filter(r => r.id === id).map(pick) }; }
-  if (/^\d{1,5}$/.test(q)) return { hits: rows.filter(r => r.n === +q).map(pick) };
-  const fq = fold(q), lang = a.lang || "all", out = [[], [], [], []];
+  const lang = a.lang || "all";
+  if (/^\d{1,5}$/.test(q)) return { hits: rows.filter(r => r.n === +q && (lang === "all" || r.pre === lang)).map(pick) };
+  const fq = fold(q), out = [[], [], [], []];
   const wre = new RegExp("(^|[^a-z])" + fq.replace(/[^a-z0-9 ]/g, "") + "([^a-z]|$)");
   for (const r of rows) {
     if (lang !== "all" && r.pre !== lang) continue;
