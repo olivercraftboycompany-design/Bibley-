@@ -32,11 +32,11 @@
       const h0 = D.addDays(to, -364), heatFrom = D.addDays(h0, -D.toDate(h0).getDay()), heat = r.aggregate(idx, heatFrom, to);
       const doneBooks = ps ? ps.books.filter(b => b.pct >= 100).length : 0;
       const tile = (v, l) => '<div class="bt-tile"><b>' + v + "</b><span>" + l + "</span></div>";
-      let h = '<p class="bt-muted" style="margin:0 2px 10px">Your reading in ' + esc(label) + ".</p>" +
+      let h = '<p class="u-m-0-2px-10px bt-muted">Your reading in ' + esc(label) + ".</p>" +
         '<div class="bt-tiles">' + tile(D.dur(a.secs), "time in Bibley") + tile(a.read.length, "chapter" + (a.read.length === 1 ? "" : "s") + " read") + tile(a.active, "active day" + (a.active === 1 ? "" : "s")) +
         tile(st.n, "day streak now") + tile(a.best, "best streak") + tile(a.finished.length, "book" + (a.finished.length === 1 ? "" : "s") + " finished") +
         tile(a.verses == null ? "\u2013" : a.verses.toLocaleString(), "verses read") + tile(a.active ? D.dur(a.secs / a.active) : "\u2013", "a day when active") + "</div>";
-      if (ps) h += '<div class="bt-gl">The whole Bible</div><div class="fx-card"><div class="bt-card-h"><b class="bt-big" style="margin:0">' + fmtPct(ps.pct) + ' read</b><span class="bt-pill">' + doneBooks + " of 66 books complete</span></div>" +
+      if (ps) h += '<div class="bt-gl">The whole Bible</div><div class="fx-card"><div class="bt-card-h"><b class="u-m-0 bt-big">' + fmtPct(ps.pct) + ' read</b><span class="bt-pill">' + doneBooks + " of 66 books complete</span></div>" +
         bar("Old Testament", ps.ot.pct, ps.ot.ch + " of " + ps.ot.chOf + " chapters") + bar("New Testament", ps.nt.pct, ps.nt.ch + " of " + ps.nt.chOf + " chapters") + "</div>";
       h += '<div class="bt-gl">The last 12 months</div><div class="fx-card bt-heatcard"><div class="bt-heat" role="grid" aria-label="Chapters read each day">' + heatHtml(heat.list) + '</div><div class="bt-heatkey"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div></div>';
       if (ps) { h += '<div class="bt-gl">By kind of book</div><div class="fx-card">';
@@ -45,7 +45,7 @@
       const wmax = Math.max(1, ...a.wdays);
       h += '<div class="bt-gl">Chapters by weekday (' + esc(label) + ')</div><div class="fx-card bt-wdays">' + a.wdays.map((n, i) => '<div class="bt-wd"><div class="bt-wdbar"><i style="height:' + Math.round(n / wmax * 100) + '%"></i></div><b>' + n + "</b><span>" + D.WD[i].slice(0, 3) + "</span></div>").join("") + "</div>";
       if (a.top.length) h += '<div class="bt-gl">Most read (' + esc(label) + ')</div><div class="bt-list">' + a.top.slice(0, 5).map(([b, n]) => '<button type="button" class="bt-item" data-b="' + b + '"><div class="bt-it-b"><b>' + esc(T.bookName(b)) + "</b>" + (ps ? "<small>" + fmtPct(ps.books[b].pct) + " of the book read</small>" : "") + '</div><div class="bt-it-r">' + n + " ch.</div></button>").join("") + "</div>";
-      h += '<div class="bt-row" style="margin-top:14px">' + (window.BibleyRecap ? '<button type="button" class="fx-btn small" data-a="recap">Open Recap</button>' : "") + (P ? '<button type="button" class="fx-btn small" data-a="pg">Reading progress by book</button><button type="button" class="fx-btn small" data-a="mark">' + esc(P.MARK_T || "Mark what I've read") + "</button>" : "") + "</div>" +
+      h += '<div class="u-mt-14px bt-row">' + (window.BibleyRecap ? '<button type="button" class="fx-btn small" data-a="recap">Open Recap</button>' : "") + (P ? '<button type="button" class="fx-btn small" data-a="pg">Reading progress by book</button><button type="button" class="fx-btn small" data-a="mark">' + esc(P.MARK_T || "Mark what I've read") + "</button>" : "") + "</div>" +
         '<p class="bt-credit">Counts what Bibley recorded on your devices: chapters marked read, active days and time in Bibley (recorded from version 7.4).</p>';
       box.innerHTML = h;
       box.querySelectorAll("[data-day]").forEach(c => c.onclick = () => { if (window.BibleyRecap) { T.closeAll(() => window.BibleyRecap.open({ tab: "day", day: c.dataset.day })); } });
@@ -69,7 +69,7 @@
   T.addToday({ key: "progress", name: "Progress this week", render(el) {
     const r = R(); if (!r) { el.remove(); return; }
     const idx = r.buildIndex(), to = D.dayStr(), a = r.aggregate(idx, D.addDays(to, -6), to), st = r.currentStreak(idx);
-    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.stats + 'This week</div><button type="button" class="fx-btn small" data-a="o">Progress</button></div><div class="bt-tiles" style="margin-top:10px;grid-template-columns:repeat(3,1fr)"><div class="bt-tile"><b>' + a.read.length + '</b><span>chapters</span></div><div class="bt-tile"><b>' + D.dur(a.secs) + '</b><span>in Bibley</span></div><div class="bt-tile"><b>' + st.n + "</b><span>day streak</span></div></div></div>";
+    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.stats + 'This week</div><button type="button" class="fx-btn small" data-a="o">Progress</button></div><div class="u-mt-10px u-gtc-r3 bt-tiles"><div class="bt-tile"><b>' + a.read.length + '</b><span>chapters</span></div><div class="bt-tile"><b>' + D.dur(a.secs) + '</b><span>in Bibley</span></div><div class="bt-tile"><b>' + st.n + "</b><span>day streak</span></div></div></div>";
     el.querySelector('[data-a="o"]').onclick = open;
   } });
 
@@ -96,9 +96,9 @@
       '<div class="bt-tile"><b>' + a.notes.length + "</b><span>note" + (a.notes.length === 1 ? "" : "s") + " written</span></div>" +
       '<div class="bt-tile"><b>' + a.hls.length + "</b><span>highlight" + (a.hls.length === 1 ? "" : "s") + "</span></div>" +
       '<div class="bt-tile"><b>' + (jn + fasts.length) + "</b><span>" + jn + " journal entr" + (jn === 1 ? "y" : "ies") + " \u00b7 " + fasts.length + " fast" + (fasts.length === 1 ? "" : "s") + "</span></div></div>";
-    if (Object.keys(byC).length && L) h += '<div class="bt-legend" style="margin-top:10px">' + Object.keys(byC).map(c => '<button type="button" tabindex="-1" style="cursor:default"><span class="bt-dot" style="background:' + L.HEX[c] + '"></span>' + esc(L.label(c)) + " <small>" + byC[c] + "</small></button>").join("") + "</div>";
+    if (Object.keys(byC).length && L) h += '<div class="u-mt-10px bt-legend">' + Object.keys(byC).map(c => '<button type="button" tabindex="-1" class="u-cur-default"><span class="bt-dot" style="background:' + L.HEX[c] + '"></span>' + esc(L.label(c)) + " <small>" + byC[c] + "</small></button>").join("") + "</div>";
     if (top.length) h += '<div class="bt-gl">Top verses</div><div class="bt-list">' + top.map(({ x }) => '<button type="button" class="bt-item" data-b="' + x.b + '" data-c="' + x.c + '"' + (x.v ? ' data-v="' + x.v + '"' : "") + '><div class="bt-it-b"><b>' + esc(x.ref) + "</b>" + (x.q ? "<small>" + esc(x.q) + "</small>" : "") + "</div></button>").join("") + "</div>";
-    if (themes.length || genres.length) h += '<div class="bt-gl">Themes</div><div class="bt-chips" style="flex-wrap:wrap">' + themes.map(t => '<span class="bt-chip" style="cursor:default">' + esc(t[0]) + "</span>").join("") + genres.map(g => '<span class="bt-chip" style="cursor:default">Read most: ' + esc(g) + "</span>").join("") + "</div>";
+    if (themes.length || genres.length) h += '<div class="bt-gl">Themes</div><div class="u-fw-wrap bt-chips">' + themes.map(t => '<span class="u-cur-default bt-chip">' + esc(t[0]) + "</span>").join("") + genres.map(g => '<span class="u-cur-default bt-chip">Read most: ' + esc(g) + "</span>").join("") + "</div>";
     el.innerHTML = h;
     return el;
   }

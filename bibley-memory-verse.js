@@ -538,7 +538,7 @@
       draw();
     } else {
       face.innerHTML = '<textarea class="fx-textarea mv-type" rows="4" placeholder="Type the verse from memory\u2026" aria-label="Type the verse from memory" autocapitalize="sentences" spellcheck="false"></textarea>';
-      under.innerHTML = '<div class="fx-row"><button type="button" class="fx-btn primary" data-a="check" style="flex:1">' + IC.check + 'Check</button><button type="button" class="fx-btn" data-a="giveup">Show it</button></div>';
+      under.innerHTML = '<div class="fx-row"><button type="button" class="u-flex-1 fx-btn primary" data-a="check">' + IC.check + 'Check</button><button type="button" class="fx-btn" data-a="giveup">Show it</button></div>';
       var ta = face.querySelector("textarea");
       setTimeout(function () { try { if (matchMedia("(pointer:fine)").matches) ta.focus(); } catch (e) {} }, 120);
       under.querySelector('[data-a="check"]').onclick = function () {
@@ -590,7 +590,7 @@
     st.innerHTML = "";
     var el = h('<div class="mv-done"><span class="mv-empty-ic">' + IC.check + "</span><b>" + (sess && sess.practice ? "Practice done" : "All caught up") + "</b>" +
       "<p>" + (sess ? plural(sess.done, "verse") + " reviewed" : "") + (s.next ? " " + DOT + " next review " + whenText(s.next, now) : "") + ".</p>" + goalLine(s) +
-      '<div class="fx-row" style="justify-content:center;margin-top:12px"><button type="button" class="fx-btn" data-a="list">' + IC.brain + "Memory verses</button>" +
+      '<div class="u-jc-center u-mt-12px fx-row"><button type="button" class="fx-btn" data-a="list">' + IC.brain + "Memory verses</button>" +
       (s.due ? '<button type="button" class="fx-btn primary" data-a="more">' + IC.play + "Review " + s.due + " more</button>" : "") + "</div></div>");
     st.append(el);
     var root = document.querySelector('.fx-sheet[data-view="memreview"]'); if (root) { root.querySelector(".mv-prog i").style.width = "100%"; root.querySelector(".mv-prog small").textContent = (sess ? sess.done : 0) + " done"; }

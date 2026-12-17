@@ -349,7 +349,7 @@
         const ta = p.querySelector("textarea"); ta.value = cfg.daylist || ""; ta.oninput = () => { cfg.daylist = ta.value; later(); };
       } else if (cfg.src === "mix") {
         const t = cfg.tracks || [];
-        p.innerHTML = '<div class="fx-muted" style="margin-bottom:6px">Each day gets some of every part you pick, like one Old Testament + one New Testament chapter + one psalm.</div><div class="pm-tracks">' + TRACKS.map(([k, n]) => `<button type="button" class="fx-chip pm-track${t.includes(k) ? " on" : ""}" data-t="${k}" aria-pressed="${t.includes(k)}">${esc(n)}</button>`).join("") + "</div>";
+        p.innerHTML = '<div class="u-mb-6px fx-muted">Each day gets some of every part you pick, like one Old Testament + one New Testament chapter + one psalm.</div><div class="pm-tracks">' + TRACKS.map(([k, n]) => `<button type="button" class="fx-chip pm-track${t.includes(k) ? " on" : ""}" data-t="${k}" aria-pressed="${t.includes(k)}">${esc(n)}</button>`).join("") + "</div>";
         p.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const k = b.dataset.t, on = (cfg.tracks || []).includes(k); cfg.tracks = on ? cfg.tracks.filter(x => x !== k) : (cfg.tracks || []).concat(k); b.classList.toggle("on", !on); b.setAttribute("aria-pressed", !on); preview(); });
       }
     }
@@ -372,7 +372,7 @@
         html += `<div class="pm-sum">${esc(summaryLine(b))}</div>`;
         html += '<ol class="pm-days">' + b.days.slice(0, 5).map((d, i) => `<li><span class="pm-dn">Day ${i + 1} \u00b7 ${esc(fmtDay(b.dates[i]))}</span>${d.title ? `<span class="pm-dt">${esc(d.title)}</span>` : ""}<span class="pm-dr">${esc(dayText(d))}</span></li>`).join("") + "</ol>";
         if (b.days.length > 5) html += `<div class="fx-muted">\u2026 and ${b.days.length - 5} more day${b.days.length - 5 === 1 ? "" : "s"}, ending with ${esc(dayText(b.days[b.days.length - 1]))}</div>`;
-      } else html += '<p class="fx-muted" style="margin:8px 0 0">Pick what to read and a pace to see your plan.</p>';
+      } else html += '<p class="u-m-8px-0-0 fx-muted">Pick what to read and a pace to see your plan.</p>';
       if (b.warn) html += `<div class="fx-muted pm-warn">${esc(b.warn)}</div>`;
       if (b.minutes > 90) html += `<div class="fx-muted pm-warn">That's a lot each day. More days or fewer chapters makes it easier to keep going.</div>`;
       if (b.errors.length) html += `<div class="pm-errs">${b.errors.slice(0, 6).map(e => `<div>\u26a0 ${esc(e)}${cfg.src === "daylist" || cfg.src === "passages" ? " (left out)" : ""}</div>`).join("")}${b.errors.length > 6 ? `<div>\u2026 ${b.errors.length - 6} more</div>` : ""}</div>`;
@@ -409,7 +409,7 @@
       const wd = r.weekdays && r.weekdays.length < 7 ? r.weekdays.map(x => WD[x]).join(" ") : "Every day";
       const el = h(`<div class="pm pm-manage">
         <div class="fx-card"><label class="pm-lab">Name<div class="pm-airow"><input class="fx-input" data-k="name" maxlength="60" value="${esc(r.name)}"><button class="fx-btn" data-a="rename">Rename</button></div></label>
-          <div class="fx-muted" style="margin-top:8px">${esc(r.blurb || r.days.length + " days")}<br>${r.days.length} days \u00b7 ${esc(wd)}${done ? " \u00b7 " + done + " done" + (active ? "" : " (paused)") : ""}${r.start && r.start > dayStr() ? " \u00b7 starts " + esc(fmtDay(r.start)) : ""}</div></div>
+          <div class="u-mt-8px fx-muted">${esc(r.blurb || r.days.length + " days")}<br>${r.days.length} days \u00b7 ${esc(wd)}${done ? " \u00b7 " + done + " done" + (active ? "" : " (paused)") : ""}${r.start && r.start > dayStr() ? " \u00b7 starts " + esc(fmtDay(r.start)) : ""}</div></div>
         <div class="pm-acts2">
           ${active ? "" : saved ? '<button class="fx-btn primary" data-a="resume">Resume</button>' : '<button class="fx-btn primary" data-a="start">Start</button>'}
           <button class="fx-btn" data-a="edit">Edit readings</button>
@@ -476,7 +476,7 @@
       let inner = "";
       if (i < 0) inner = `<div class="pm-qhi"><div class="pm-qic">\u2728</div><h3>Welcome to Bibley</h3><p class="fx-muted">Want a reading plan made just for you? A few quick taps and it's ready. You can change it any time.</p></div><button class="fx-btn primary block" data-a="begin">Let's build my plan</button><button class="fx-btn block pm-skip" data-a="skip">Skip for now</button>`;
       else if (s === "goal") inner = `<h3 class="pm-q">What would you like to do?</h3>${chips(GOALS, a.goal, "goal")}`;
-      else if (s === "topic") inner = `<h3 class="pm-q">Which topic?</h3><div class="pm-qopts">${TOPICS.map(t => `<button type="button" class="pm-qopt${a.topic === t ? " on" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div><input class="fx-input" data-k="topic" maxlength="120" placeholder="Or type your own: patience, marriage, purpose\u2026" value="${TOPICS.includes(a.topic) ? "" : esc(a.topic)}"><button class="fx-btn primary block" data-a="topicnext" style="margin-top:10px">Next</button><p class="fx-muted">Topic plans are made by the AI (needs a connection), and every reference is checked against the KJV.</p>`;
+      else if (s === "topic") inner = `<h3 class="pm-q">Which topic?</h3><div class="pm-qopts">${TOPICS.map(t => `<button type="button" class="pm-qopt${a.topic === t ? " on" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div><input class="fx-input" data-k="topic" maxlength="120" placeholder="Or type your own: patience, marriage, purpose\u2026" value="${TOPICS.includes(a.topic) ? "" : esc(a.topic)}"><button class="u-mt-10px fx-btn primary block" data-a="topicnext">Next</button><p class="fx-muted">Topic plans are made by the AI (needs a connection), and every reference is checked against the KJV.</p>`;
       else if (s === "exp") inner = `<h3 class="pm-q">How well do you know the Bible?</h3>${chips(EXP, a.exp, "exp")}`;
       else if (s === "mins") inner = `<h3 class="pm-q">How many minutes a day?</h3>${chips(MINS.map(m => [m, m === 30 ? "30+ min" : m + " min"]), a.mins, "mins")}`;
       else if (s === "dpw") inner = `<h3 class="pm-q">How many days a week?</h3>${chips(DPW, a.dpw, "dpw")}<p class="fx-muted">Days off are rest days: they're skipped and don't break your streak.</p>`;

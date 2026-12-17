@@ -255,7 +255,7 @@ try {
         <label class="nb-lbl">Page</label>
         <select class="fx-input nb-move" aria-label="Move to page">${pageOptions(d, pageId0)}</select>
         ${it.id ? `<div class="nb-meta">Added ${esc(fmtDate(it.created))}${it.legacy ? " from the verse note in the reader" : ""}</div>` : ""}
-        <div class="fx-row nb-btns"><button class="fx-btn primary" type="button" data-a="done" style="flex:1">Save</button>${it.id ? '<button class="fx-btn danger" type="button" data-a="del">Delete</button>' : ""}<button class="fx-btn" type="button" data-a="back">Back</button></div>
+        <div class="fx-row nb-btns"><button class="u-flex-1 fx-btn primary" type="button" data-a="done">Save</button>${it.id ? '<button class="fx-btn danger" type="button" data-a="del">Delete</button>' : ""}<button class="fx-btn" type="button" data-a="back">Back</button></div>
       </div>`);
       body.append(box);
       const tEl = box.querySelector(".nb-title"), sEl = box.querySelector(".nb-sum"), mEl = box.querySelector(".nb-mine"), mv = box.querySelector(".nb-move");
@@ -320,6 +320,125 @@ try {
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {
+(() => {
+  "use strict";
+  const F = window.BibleyFocus;
+  let native = false;
+  try { native = !!(F && typeof F.isSupported === "function" && F.isSupported()); } catch (e) { native = false; }
+  if (!native) return;
+
+  const ICON = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></svg>';
+  const ASK = "Allow Do Not Disturb access for Bibley";
+  const parse = s => { if (s && typeof s === "object") return s; try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
+  const call = (fn, dflt) => { try { return typeof F[fn] === "function" ? F[fn]() : dflt; } catch (e) { return dflt; } };
+
+  let on = false, access = true;
+  const subs = new Set();
+  function emit() {
+    document.documentElement.classList.toggle("bf-on", on);
+    subs.forEach(fn => { try { fn(get()); } catch (e) {} });
+    bar(!!(on && !access && bar.wanted));
+  }
+  function get() { return { on, access, needsAccess: on && !access }; }
+  function read(d) {
+    if (d && typeof d === "object") {
+      if (typeof d.on === "boolean") on = d.on;
+      if (typeof d.access === "boolean") access = d.access;
+    }
+  }
+  function sync() { on = !!call("isOn", false); access = !!call("hasAccess", true); emit(); }
+
+  function enable(opts) {
+    access = !!call("hasAccess", true);
+    read(parse(call("enable", "{}")));
+    on = true;
+    if (!access) bar.wanted = !(opts && opts.quiet);
+    emit();
+  }
+  function disable() { read(parse(call("disable", "{}"))); on = false; bar.wanted = false; emit(); }
+  function set(v, opts) { if (v) enable(opts); else disable(); }
+  function requestAccess() { call("requestAccess", false); }
+
+  let barEl = null;
+  function bar(show) {
+    if (!show) { if (barEl) { barEl.remove(); barEl = null; } return; }
+    if (barEl) return;
+    barEl = document.createElement("div"); barEl.className = "bf-ask"; barEl.setAttribute("role", "status");
+    barEl.innerHTML = ICON + "<span>" + ASK + '</span><button type="button" class="fx-btn small primary" data-bf="allow">Allow</button><button type="button" class="bf-x" data-bf="x" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    barEl.querySelector('[data-bf="allow"]').onclick = requestAccess;
+    barEl.querySelector('[data-bf="x"]').onclick = () => { bar.wanted = false; bar(false); };
+    document.body.appendChild(barEl);
+  }
+  bar.wanted = false;
+
+  window.addEventListener("bibley-focus-change", e => { read(parse(e && e.detail)); emit(); });
+  window.addEventListener("bibley-focus-access", e => {
+    const d = parse(e && e.detail);
+    access = typeof d.access === "boolean" ? d.access : !!call("hasAccess", access);
+    if (typeof d.on === "boolean") on = d.on;
+    if (access && on && !(d.dnd === "applied" || d.dnd === "already_on" || d.dndByBibley || d.dndActive)) read(parse(call("enable", "{}")));
+    if (access) bar.wanted = false;
+    emit();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+
+  window.BibleyFocusUI = { supported: true, icon: ICON, ask: ASK, get, set, enable, disable, requestAccess, sync,
+    subscribe(fn) { subs.add(fn); return () => subs.delete(fn); } };
+  sync();
+})();
+
+(() => {
+  "use strict";
+  if (window.BibleyWidgetData) return;
+  const NAT = () => { const n = window.BibleyDeviceNative; return n && typeof n.setWidgetData === "function" ? n : null; };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+
+  function base() {
+    const FX = window.BibleyFX, C = window.BibleyCore, o = { cont: "", streak: 0, plan: "", planDay: 0, planTotal: 0, planPct: 0 };
+    try { const p = load("bible_last_pos_v1", null); if (p && C && C.BOOKS[p.bookIdx]) o.cont = FX.ui.refOf(p.bookIdx, p.chapter); } catch (e) {}
+    try { o.streak = FX._test.streak().n || 0; } catch (e) {}
+    try { const pl = FX.plan(); if (pl) { o.plan = pl.name; o.planDay = pl.day; o.planTotal = pl.total; o.planPct = pl.pct; } } catch (e) {}
+    return o;
+  }
+  function extras() {
+    const T = window.BibleyTen, o = { ten: 1 };
+    if (T) {
+      try {
+        const today = T.dates.dayStr(), se = T.church.seasonOn(today), fe = T.church.feastsOn(today) || [], nf = T.church.nextFeast(today, {});
+        if (se) o.season = { name: se.name, color: se.color, feast: fe[0] || "", next: nf ? nf.name : "", nextDay: nf ? nf.day : "", nextIn: nf ? T.dates.diffDays(today, nf.day) : 0 };
+      } catch (e) {}
+    }
+    try { const J = window.BibleyJournal; if (J) { const l = J.store.list(), d = T ? T.dates.dayStr() : ""; o.journal = { count: l.length, today: l.filter(e => e.date === d).length, last: l.reduce((m, e) => e.date > m ? e.date : m, "") }; } } catch (e) {}
+    try { const F = window.BibleyFasting; const a = F && F.active(); o.fast = a ? { kind: a.kind || "", start: a.start, goal: a.goal || 0, hours: Math.floor((Date.now() - a.start) / 3600e3) } : null; } catch (e) {}
+    try { const M = window.BibleyMemVerse; if (M && (!M.enabled || M.enabled())) { const s = M.stats(); o.mem = { due: s.due | 0, total: s.total | 0 }; o.memDue = s.due | 0; } } catch (e) {}
+    o.seasonName = o.season ? o.season.name : ""; o.seasonColor = o.season ? o.season.color : "";
+    o.journalCount = o.journal ? o.journal.count : 0; o.fastRunning = o.fast ? 1 : 0; o.fastHours = o.fast ? o.fast.hours : 0;
+    if (o.memDue == null) o.memDue = 0;
+    o.updated = Date.now();
+    return o;
+  }
+  const payload = () => Object.assign(base(), extras());
+  let t = 0, last = "";
+  function send(now) {
+    const n = NAT(); if (!n) return false;
+    clearTimeout(t);
+    const go = () => { try { const p = payload(), sig = JSON.stringify(Object.assign({}, p, { updated: 0, fastHours: p.fastHours })); if (sig === last && !now) return; last = sig; n.setWidgetData(JSON.stringify(p)); } catch (e) { console.warn("widget data", e && e.message); } };
+    if (now) go(); else t = setTimeout(go, 800);
+    return true;
+  }
+  if (NAT()) {
+    const hook = () => {
+      try { ["BibleyJournal", "BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
+      window.addEventListener("bibley-memverses", () => send());
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send(true); });
+      setInterval(() => send(), 15 * 60e3);
+      send();
+    };
+    setTimeout(hook, 1200);
+  }
+  window.BibleyWidgetData = { payload, extras, send, _test: { base } };
+})();
+
 (() => {
   "use strict";
   if (window.BibleyDevice) return;
@@ -912,7 +1031,7 @@ try {
     kids.forEach((el, i) => {
       if (el.classList.contains("fx-votd")) m.votd = [el];
       else if (el.classList.contains("fx-wis-slot") || el.classList.contains("fx-wis")) m.wisdom = [el];
-      else if (el.classList.contains("fx-continue")) { m.continue = [el]; const nx = kids[i + 1]; if (nx && !nx.className && nx.tagName === "DIV" && !nx.children.length) m.continue.push(nx); }
+      else if (el.classList.contains("fx-continue")) { m.continue = [el]; const nx = kids[i + 1]; if (nx && nx.classList.contains("fx-continue-gap")) m.continue.push(nx); }
       else if (el.classList.contains("dv-today-slot")) m.focus = [el];
       else if (el.classList.contains("fx-today-plan")) m.plan = [el];
       else if (el.classList.contains("rcs-today")) m.recap = [el];
@@ -1308,10 +1427,10 @@ try {
       : st.state === "never" ? "Not saved \u00b7 needs internet"
       : "Not saved on this phone" + (st.error ? " \u00b7 last try: " + st.error : "");
     const box = (id, title) => '<div class="bs-row bs-static ob-row" data-ob="' + esc(id) + '"><span class="bs-ic">' + IC.book + '</span><span class="bs-t">' + esc(title) + '<small class="ob-st" aria-live="polite">Checking\u2026</small></span><span class="ob-btns"></span></div>';
-    el.innerHTML = '<p class="bs-note" style="margin:4px 6px 10px">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
+    el.innerHTML = '<p class="u-m-4px-6px-10px bs-note">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
       (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
       group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
-      '<p class="bs-note" style="margin:8px 6px">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
+      '<p class="u-m-8px-6px bs-note">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
     const paint = (rowEl, st) => {
       if (!rowEl || !el.isConnected) return;
       const id = rowEl.dataset.ob, stEl = rowEl.querySelector(".ob-st"), bt = rowEl.querySelector(".ob-btns");
@@ -1485,7 +1604,7 @@ try {
         `<div class="bv-status" data-bv-status>${esc(p.mode === "natural" ? status : "Uses your phone's text-to-speech, picking its most natural voice.")}</div>`, "voice");
       if (p.mode === "natural") {
         html += field("Reader", `<div class="bv-voices">${BV.VOICES.map(v => `<div class="bv-voice${v[0] === p.voice ? " on" : ""}" role="button" tabindex="0" data-bv="${v[0]}"><span class="bv-vn"><b>${esc(v[1])}</b><small>${esc(v[2])}</small></span><button type="button" class="bv-play" data-bvplay="${v[0]}">Play</button></div>`).join("")}</div>` +
-          (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="fx-btn primary block" data-bvdl style="margin-top:12px">Download Bibley Voice</button>`), "reader");
+          (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="u-mt-12px fx-btn primary block" data-bvdl>Download Bibley Voice</button>`), "reader");
       }
     }
     const BN = window.BibleyNarration;
@@ -1631,21 +1750,21 @@ try {
       const runs = (m.backends || []).map(b => b === "webgpu" ? "WebGPU" : "CPU").join(" or ") || "n/a";
       return '<div class="ai-model' + (on ? " on" : "") + '" data-model="' + m.id + '" data-anchor="aimodel' + (i + 1) + '"><div class="ai-mh"><span class="ai-mname">' + esc(m.name) + "</span>" + (m.tag === "Recommended" ? '<em class="ai-fam bibley">Recommended</em>' : "") + (on ? '<span class="ai-use">In use</span>' : "") + "</div>" +
         '<div class="ai-msub">' + esc(m.about) + " \u00b7 " + esc(m.params) + " parameters" + (m.tag === "Recommended" || String(m.about || "").indexOf(m.tag) === 0 ? "" : " \u00b7 " + esc(m.tag)) + " \u00b7 " + esc(m.size) + "</div>" +
-        '<p class="ai-mdesc">' + esc(m.desc) + ' Full King James verse lookup and teachings built in.</p><div class="ai-mid">Runs on: ' + esc(runs) + '</div><div class="ai-mav bs-note" style="margin:4px 0 0"></div>' +
+        '<p class="ai-mdesc">' + esc(m.desc) + ' Full King James verse lookup and teachings built in.</p><div class="ai-mid">Runs on: ' + esc(runs) + '</div><div class="u-m-4px-0-0 ai-mav bs-note"></div>' +
         (m.id === "bibley-3.0" && window.BibleyV3 ? '<div class="ai-v3"><button type="button" class="bs-row bs-pick' + (window.BibleyV3.prefs().lite ? " on" : "") + '" data-act="v3lite"><span class="bs-t">Lite mode<small>Look-ups only: no language model download. Verses, word meanings, Hebrew and Greek still work</small></span><span class="bs-check">' + (window.BibleyV3.prefs().lite ? "\u2713" : "") + '</span></button><div class="ai-v3d"><span class="ai-v3s">Word brain: checking\u2026</span><button type="button" class="fx-btn small" data-act="v3data">Download for offline</button></div><p class="bs-note">Sources: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA), Webster\u2019s 1913 dictionary (public domain), Hebrew Bible: Open Scriptures Hebrew Bible / Westminster Leningrad Codex (CC BY 4.0), Greek NT: Robinson\u2013Pierpont Byzantine Textform 2018 (public domain), KJV with Strong\u2019s numbers (public domain).</p></div>' : "") +
         '<div class="ai-mst">Checking\u2026</div><div class="ai-prog" hidden><i></i></div><div class="ai-btns">' +
         (on ? "" : '<button type="button" class="fx-btn small primary" data-act="use-' + m.id + '">Use this model</button>') +
         '<button type="button" class="fx-btn small' + (on ? " primary" : "") + '" data-act="dl-' + m.id + '">Download &amp; Load</button><button type="button" class="fx-btn small" data-act="test-' + m.id + '">Test</button><button type="button" class="fx-btn small" data-act="clear-' + m.id + '">Clear</button></div></div>'; };
     const tier = L.cloudTier ? L.cloudTier(c) : "api", pickTier = c.tier === "auto" ? tier : c.tier, bst = L.bcStatus ? L.bcStatus() : "signedout";
-    const bcNote = bst === "tab" ? '<div class="bs-banner bs-movebn" style="margin:8px 0 2px">' + IC.sync + '<span>Bibley is moving your account to its new server by itself. Bibley Cloud works as soon as that finishes.</span></div>'
-      : bst === "signedout" ? '<div class="bs-banner" style="margin:8px 0 2px">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
-    const cloudHtml = local ? "" : '<div class="bs-gl" style="margin:10px 4px 4px">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
-      (pickTier === "bcloud" ? '<div class="bs-gl" style="margin:10px 4px 4px">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"], ["bcl", "Bibley Xeon"]]) + bcNote +
-          '<p class="bs-note" style="margin:8px 4px 4px">' + (c.bc === "bc3" ? "Bibley Cloud 3.0: quick, lighter answers." : c.bc === "bcl" ? "Bibley Xeon: Bibley's own small AI, fast. If it's busy, Bibley Cloud 3.0 answers." : "Bibley Cloud 4.0: fuller answers with verses.") + " Runs on Bibley's own server. Everyone gets 100 Bibley Cloud replies a day (3.0, 4.0 and Xeon together); after that, or when you're offline, Bibley 3.0 on this device answers. Other AI features (writing helper, verse finder, calls) use Bibley API.</p>"
-        : '<div class="bs-gl" style="margin:10px 4px 4px">Bibley API model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Bibley Pro"], ["gemini", "Bibley Flash"], ["qwen", "Bibley Plus"]]) +
-          '<p class="bs-note" style="margin:8px 4px 4px">' + esc(L.cloudName(c.cloud)) + " is main and " + esc(L.backupName(c.cloud)) + " backs it up. Every AI feature uses it, Study Assistant and voice calls included. If Bibley API can't be reached, or you're offline, Bibley 3.0 on this device answers.</p>");
+    const bcNote = bst === "tab" ? '<div class="u-m-8px-0-2px bs-banner bs-movebn">' + IC.sync + '<span>Bibley is moving your account to its new server by itself. Bibley Cloud works as soon as that finishes.</span></div>'
+      : bst === "signedout" ? '<div class="u-m-8px-0-2px bs-banner">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
+    const cloudHtml = local ? "" : '<div class="u-m-10px-4px-4px bs-gl">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
+      (pickTier === "bcloud" ? '<div class="u-m-10px-4px-4px bs-gl">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"], ["bcl", "Bibley Xeon"]]) + bcNote +
+          '<p class="u-m-8px-4px-4px bs-note">' + (c.bc === "bc3" ? "Bibley Cloud 3.0: quick, lighter answers." : c.bc === "bcl" ? "Bibley Xeon: Bibley's own small AI, fast. If it's busy, Bibley Cloud 3.0 answers." : "Bibley Cloud 4.0: fuller answers with verses.") + " Runs on Bibley's own server. Everyone gets 100 Bibley Cloud replies a day (3.0, 4.0 and Xeon together); after that, or when you're offline, Bibley 3.0 on this device answers. Other AI features (writing helper, verse finder, calls) use Bibley API.</p>"
+        : '<div class="u-m-10px-4px-4px bs-gl">Bibley API model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Bibley Pro"], ["gemini", "Bibley Flash"], ["qwen", "Bibley Plus"]]) +
+          '<p class="u-m-8px-4px-4px bs-note">' + esc(L.cloudName(c.cloud)) + " is main and " + esc(L.backupName(c.cloud)) + " backs it up. Every AI feature uses it, Study Assistant and voice calls included. If Bibley API can't be reached, or you're offline, Bibley 3.0 on this device answers.</p>");
     if (noLocal) el.innerHTML = group("Engine", cloudHtml + '<p class="bs-note bs-note-pad">On-device AI is off on phones and tablets, so Bibley uses its cloud AI here. Verse look-ups, word meanings and Hebrew and Greek still work offline.</p>', "aiswitch");
-    else el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud"], ["local", "Offline"]]) + cloudHtml + (local ? '<p class="bs-note" style="margin:8px 4px 4px">Runs on this phone and works offline. When you pick a cloud, Bibley still answers here by itself whenever you\'re offline.</p>' : ""), "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="bs-card" data-anchor="aimode" style="padding:12px 14px;margin:6px 0 4px"><b>Lite mode is on</b><p class="bs-note" style="margin:4px 0 10px">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
+    else el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud"], ["local", "Offline"]]) + cloudHtml + (local ? '<p class="u-m-8px-4px-4px bs-note">Runs on this phone and works offline. When you pick a cloud, Bibley still answers here by itself whenever you\'re offline.</p>' : ""), "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="u-p-12px-14px u-m-6px-0-4px bs-card" data-anchor="aimode"><b>Lite mode is on</b><p class="u-m-4px-0-10px bs-note">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
       (local ? '<div class="bs-gl ai-agents-h" data-anchor="aiagents">Offline \u00b7 Bibley Agents</div><p class="bs-note ai-agents-sub">On-device AI that runs on this phone and works offline once downloaded.</p><div class="ai-models" data-anchor="aidl">' + MS.map(card).join("") + "</div>" +
         group("Device backend", be("auto", "Auto (fast CPU engine, else WebGPU)", "Recommended") + be("webgpu", "WebGPU", "Uses the graphics chip, on devices with WebGPU") + be("cpu", "CPU (WASM)", "Uses several cores when the browser allows it"), "aibackend") +
         '<p class="bs-note ai-caps">Detected: checking this device\u2026</p>'
@@ -1888,7 +2007,7 @@ try {
 
   PAGES.privacy = { title: "Privacy", render(el) {
     const M_ = M(), memOn = !!(M_ && M_.enabled && M_.enabled());
-    const sec = (t, body) => '<p style="margin-top:16px"><b style="font-size:15px">' + t + "</b></p>" + body;
+    const sec = (t, body) => '<p class="u-mt-16px"><b class="u-fs-15px">' + t + "</b></p>" + body;
     el.innerHTML = '<div class="bs-card bs-prose">' +
       "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, journal, chats) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
@@ -2078,10 +2197,10 @@ try {
   PAGES.playground = { title: "UI playground", render(el) {
     el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> Every building block in the current theme, accent and flags.</span></div>" +
       '<div class="bs-gl">Buttons</div><div class="fx-row bs-pg-row"><button type="button" class="fx-btn primary">Primary</button><button type="button" class="fx-btn">Default</button><button type="button" class="fx-btn small">' + IC.star + 'Small</button><button type="button" class="fx-btn" disabled>Disabled</button></div>' +
-      '<div class="bs-gl">Card</div><div class="fx-card"><div class="fx-eyebrow">' + IC.sun + 'Eyebrow</div><p style="margin:8px 0 0">A flat card with a hairline border. <span class="fx-muted">Muted text.</span></p></div>' +
-      '<div class="bs-gl">Segmented and switches</div>' + seg("pgseg", "b", [["a", "One"], ["b", "Two"], ["c", "Three"]]) + '<div style="height:10px"></div>' + group("", swRow("pg1", "Switch on", "With a subtitle", true) + swRow("pg2", "Switch off", "", false)) +
+      '<div class="bs-gl">Card</div><div class="fx-card"><div class="fx-eyebrow">' + IC.sun + 'Eyebrow</div><p class="u-m-8px-0-0">A flat card with a hairline border. <span class="fx-muted">Muted text.</span></p></div>' +
+      '<div class="bs-gl">Segmented and switches</div>' + seg("pgseg", "b", [["a", "One"], ["b", "Two"], ["c", "Three"]]) + '<div class="u-h-10px"></div>' + group("", swRow("pg1", "Switch on", "With a subtitle", true) + swRow("pg2", "Switch off", "", false)) +
       '<div class="bs-gl">List rows</div>' + group("", row({ ic: IC.book, t: "Row with chevron", s: "Subtitle", act: "noop" }) + row({ ic: IC.notes, t: "Row with tag", right: '<span class="bs-tag">New</span>', act: "noop" })) +
-      '<div class="bs-gl">Input and slider</div><input class="fx-input" placeholder="Text input"><div style="height:10px"></div><input class="fx-range bs-range" type="range" min="0" max="10" value="6">' +
+      '<div class="bs-gl">Input and slider</div><input class="fx-input" placeholder="Text input"><div class="u-h-10px"></div><input class="fx-range bs-range" type="range" min="0" max="10" value="6">' +
       '<div class="bs-gl">Highlights</div><p class="bs-pv-t bs-hls"><span class="hl-yellow">yellow</span> <span class="hl-green">green</span> <span class="hl-blue">blue</span> <span class="hl-pink">pink</span> <span class="hl-purple">purple</span></p>' +
       '<div class="bs-gl">Overlays</div><div class="fx-row bs-pg-row"><button type="button" class="fx-btn small" data-act="toast">Show a toast</button><button type="button" class="fx-btn small" data-act="sheet">Open a sheet</button></div>';
     wire(el, { act: a => {
@@ -3300,7 +3419,7 @@ try {
     const fromWys = wysToTa();
     let sel = [ta.selectionStart, ta.selectionEnd];
     if (document.activeElement !== ta && !fromWys && sel[0] === 0 && ta.value) { const k = ta.value.indexOf("## Scripture"), at = k >= 0 ? ta.value.indexOf("\n", k) + 1 : ta.value.length; sel = [at, at]; }
-    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="fx-seg snbx-ins-tr" role="group" aria-label="Translation" style="margin:6px 0 4px"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
+    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="u-m-6px-0-4px fx-seg snbx-ins-tr" role="group" aria-label="Translation"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
     $(".snbx-tools", ed).after(box);
     const q = $(".snbx-ins-q", box), res = $(".snbx-ins-res", box); let found = [], tk = 0, tr = insTr();
     const trBtns = box.querySelectorAll("[data-tr]"), paintTr = () => trBtns.forEach(b => b.classList.toggle("on", b.dataset.tr === tr));
@@ -3527,7 +3646,7 @@ try {
     modal(b ? "Notebook" : "New notebook", `<div class="snb-form">
         <label class="snb-lbl">Name</label><input class="fx-input snb-bn" maxlength="40" placeholder="e.g. Romans study, Youth group" value="${esc(b ? b.name : "")}">
         <label class="snb-lbl">Colour</label><div class="snb-colors">${COLORS.map(([k, v]) => `<button type="button" class="snb-col ${k === color ? "on" : ""}" data-c="${k}" style="--c:${v}" aria-label="${k}"></button>`).join("")}</div>
-        <div class="snb-actions"><button type="button" class="fx-btn primary" data-a="save" style="flex:1">${b ? "Save" : "Create notebook"}</button></div>
+        <div class="snb-actions"><button type="button" class="u-flex-1 fx-btn primary" data-a="save">${b ? "Save" : "Create notebook"}</button></div>
         ${b ? `<div class="snb-h">This notebook \u00b7 ${items.length} note${items.length === 1 ? "" : "s"}</div><div class="snb-actions">
           <button type="button" class="fx-btn small" data-a="share">${I.share}Share as text</button><button type="button" class="fx-btn small" data-a="copy">${I.copy}Copy all</button>
           <button type="button" class="fx-btn small danger" data-a="del">${I.trash}Delete</button></div>` : ""}</div>`, el => {
@@ -3903,9 +4022,9 @@ try {
         '<div class="fx-set"><label class="h"><span>Text size</span><span class="st-sz">' + o.size + '%</span></label><input class="fx-range" type="range" min="70" max="140" step="5" value="' + o.size + '" aria-label="Text size"></div>' +
         '<label class="st-check"><input type="checkbox" data-o="mark" ' + (o.mark ? "checked" : "") + '> Show the Bibley mark</label>' +
         '<label class="st-check"><input type="checkbox" data-o="shadow" ' + (o.shadow !== false ? "checked" : "") + '> Text shadow</label>' +
-        '<p class="st-wphow" ' + (SIZES[o.format].phone ? "" : "hidden ") + 'style="margin:4px 2px 10px"><button type="button" data-a="how" style="border:0;background:none;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;padding:0">How to set it as your wallpaper</button></p>' +
-        '<div class="fx-row st-actions"><button class="fx-btn primary" data-a="share" type="button" style="flex:1">' + ICON.share + " Share</button>" +
-        '<button class="fx-btn" data-a="dl" type="button" style="flex:1">' + ICON.download + " Download</button></div></div>");
+        '<p class="u-m-4px-2px-10px st-wphow" ' + (SIZES[o.format].phone ? "" : "hidden ") + '><button type="button" data-a="how" class="u-bd-0 u-bg-none u-c-gold u-td-underline u-cur-pointer u-font-inherit u-p-0">How to set it as your wallpaper</button></p>' +
+        '<div class="fx-row st-actions"><button class="u-flex-1 fx-btn primary" data-a="share" type="button">' + ICON.share + " Share</button>" +
+        '<button class="u-flex-1 fx-btn" data-a="dl" type="button">' + ICON.download + " Download</button></div></div>");
       body.append(el);
       const cv = el.querySelector(".st-preview canvas"), pv = el.querySelector(".st-preview");
       el.querySelectorAll(".st-bg canvas").forEach((t, n) => setTimeout(() => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); }, 40 + n * 12));
@@ -3934,7 +4053,7 @@ try {
       el.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Verse wallpapers"); };
       el.querySelectorAll(".st-seg[data-k=format] button").forEach(b => b.addEventListener("click", () => { el.querySelector(".st-wphow").hidden = !SIZES[o.format].phone; }));
       const NATW = window.BibleyDeviceNative && typeof window.BibleyDeviceNative.setWallpaper === "function" ? window.BibleyDeviceNative : null;
-      if (NATW) { const sb = h('<button class="fx-btn" data-a="setwp" type="button" style="flex:1">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
+      if (NATW) { const sb = h('<button class="u-flex-1 fx-btn" data-a="setwp" type="button">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
         sb.onclick = async () => { const c = await full(); madeOne(); let r = ""; try { r = NATW.setWallpaper(c.toDataURL("image/png"), o.format === "home" ? "home" : o.format === "lock" ? "lock" : "both"); } catch (e) { r = "error"; } toast(r === "ok" ? "Wallpaper set" : "Couldn't set it here; use Download instead"); }; }
       redraw();
     });
@@ -3982,12 +4101,12 @@ try {
         '<div class="st-levels" role="group" aria-label="Level">' + LEVELS.map((l, i) => '<button type="button" class="st-lv" data-l="' + i + '" aria-label="Level ' + (i + 1) + ": " + l + '"></button>').join("") + "</div>" +
         '<div class="st-lvname"></div><div class="fx-vtext st-text" aria-live="polite"></div>' +
         '<p class="fx-muted st-hint">Say it out loud. Tap a blank to peek.</p>' +
-        '<div class="fx-row"><button class="fx-btn" data-a="less" type="button" style="flex:1">Show more</button><button class="fx-btn primary" data-a="more" type="button" style="flex:1">Hide more</button></div>' +
-        '<div style="height:10px"></div><button class="fx-btn block" data-a="test" type="button">' + ICON.check + " Test me: type it from memory</button>" +
+        '<div class="fx-row"><button class="u-flex-1 fx-btn" data-a="less" type="button">Show more</button><button class="u-flex-1 fx-btn primary" data-a="more" type="button">Hide more</button></div>' +
+        '<div class="u-h-10px"></div><button class="fx-btn block" data-a="test" type="button">' + ICON.check + " Test me: type it from memory</button>" +
         '<div class="st-test" hidden><textarea class="fx-textarea" rows="4" placeholder="Type the verse from memory..." aria-label="Type the verse from memory" autocapitalize="sentences"></textarea>' +
-        '<div class="fx-row" style="margin-top:8px"><button class="fx-btn primary" data-a="check" type="button" style="flex:1">Check</button><button class="fx-btn" data-a="hide" type="button">Back</button></div><div class="st-result"></div></div>' +
+        '<div class="u-mt-8px fx-row"><button class="u-flex-1 fx-btn primary" data-a="check" type="button">Check</button><button class="fx-btn" data-a="hide" type="button">Back</button></div><div class="st-result"></div></div>' +
         '<div class="st-foot fx-muted"></div>' +
-        '<button class="fx-btn small block" data-a="list" type="button" style="margin-top:10px">' + ICON.brain + " My memory verses</button></div>");
+        '<button class="u-mt-10px fx-btn small block" data-a="list" type="button">' + ICON.brain + " My memory verses</button></div>");
       body.append(el);
       const txt = el.querySelector(".st-text"), foot = el.querySelector(".st-foot");
       const draw = () => {
@@ -4023,9 +4142,9 @@ try {
   function memoryList() {
     openSheet("memlist", "My memory verses", body => {
       const all = memAll().verses; const keys = Object.keys(all).sort((a, b) => (all[b].practiced || all[b].added || 0) - (all[a].practiced || all[a].added || 0));
-      if (!keys.length) { body.append(h('<div class="fx-card"><p class="fx-muted" style="margin:0">No memory verses yet. Tap any verse in the reader, then tap <b>Memorize</b>.</p></div>')); return; }
+      if (!keys.length) { body.append(h('<div class="fx-card"><p class="u-m-0 fx-muted">No memory verses yet. Tap any verse in the reader, then tap <b>Memorize</b>.</p></div>')); return; }
       const done = keys.filter(k => (all[k].best || 0) >= 90).length;
-      body.append(h('<p class="fx-muted" style="margin:0 0 10px">' + keys.length + " verse" + (keys.length === 1 ? "" : "s") + " " + DOT + " " + done + " memorized</p>"));
+      body.append(h('<p class="u-m-0-0-10px fx-muted">' + keys.length + " verse" + (keys.length === 1 ? "" : "s") + " " + DOT + " " + done + " memorized</p>"));
       const list = h('<div class="st-memlist"></div>'); body.append(list);
       keys.forEach(k => {
         const r = all[k], pct = Math.round(((r.level || 0) / 5) * 100);
@@ -4616,7 +4735,7 @@ try {
         let items;
         if (which === "past") items = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, -i); return { w: pick(d), label: fmtDay(d, today), seen: opened.has(d) }; });
         else items = saved.map(s => ({ w: { ref: s.ref, text: s.text, note: s.note, date: s.day }, label: s.day ? "From " + fmtDay(s.day, today) : "Saved", seen: false, savedItem: true }));
-        if (!items.length) { body.append(u.h('<p class="fx-muted" style="text-align:center;margin:18px 0">Nothing saved yet. Tap Save on a daily dose to keep it here.</p>')); }
+        if (!items.length) { body.append(u.h('<p class="u-ta-center u-m-18px-0 fx-muted">Nothing saved yet. Tap Save on a daily dose to keep it here.</p>')); }
         items.forEach(it => {
           const c = u.h('<div class="fx-card fx-wis fx-wis-past"><div class="fx-wis-head"><div class="fx-wis-day">' + esc(it.label) + '</div>' +
             (which === "past" ? '<div class="fx-wis-seen' + (it.seen ? " on" : "") + '">' + (it.seen ? "Opened" : "Missed") + '</div>' : "") + '</div>' +

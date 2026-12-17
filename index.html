@@ -451,9 +451,9 @@ api.state="off";check();
     <div id="overlay"></div>
     <nav id="drawer">
       <div class="drawer-head"><div class="title">The Books<small>66 books</small></div><button id="closeNavBtn">Close</button></div>
-      <div class="search-wrap" style="padding-bottom:0"><button id="installDrawerBtn" type="button" hidden>Install Bibley app</button></div>
+      <div class="u-pb-0 search-wrap"><button id="installDrawerBtn" type="button" hidden>Install Bibley app</button></div>
       <div class="search-wrap"><input id="bookSearch" placeholder="Search books" /></div>
-      <div class="search-wrap" style="padding-top:0">
+      <div class="u-pt-0 search-wrap">
         <input id="scriptureSearch" placeholder="Search verse text..." />
         <div id="ssScopeRow">
           <span id="ssScopeLabel">Searching chapters you've viewed</span>
@@ -463,14 +463,14 @@ api.state="off";check();
       <div id="scriptureSearchResults"></div>
       <div id="bookmarkList"></div>
       <div id="bookList"></div>
-      <div class="chapter-picker"><div style="font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#c9a86799; margin-bottom:8px; font-family:Fraunces">Chapters</div><div id="chapterGrid" class="chapter-grid"></div></div>
+      <div class="chapter-picker"><div class="u-fs-11px u-ls-d15em u-tt-uppercase u-c-c9a86799 u-mb-8px u-ff-fraunces">Chapters</div><div id="chapterGrid" class="chapter-grid"></div></div>
     </nav>
 
     <div id="panes">
       <div class="pane" data-pane="a">
         <div class="pane-toolbar">
           <button class="pane-ref-btn font-display" data-pane="a">Genesis 1</button>
-          <span style="font-size:11px;color:var(--ink-dim)" class="pane-version-label" data-pane="a">WEB</span>
+          <span class="u-fs-11px u-c-ink-dim pane-version-label" data-pane="a">WEB</span>
           <button class="tts-btn" data-pane="a" title="Read this chapter aloud">&#x1f50a;</button>
           <div class="ref-picker" data-pane="a">
             <div class="rp-search"><input type="text" class="rp-search-input" placeholder="Search books" /></div>
@@ -496,12 +496,12 @@ api.state="off";check();
           }, 20000);
         })();
         </script>
-        <div class="pager"><button class="prev-btn" data-pane="a">Prev</button><span class="pager-label font-display" style="font-size:12px;color:var(--ink-dim)"></span><button class="next-btn" data-pane="a">Next</button></div>
+        <div class="pager"><button class="prev-btn" data-pane="a">Prev</button><span class="u-fs-12px u-c-ink-dim pager-label font-display"></span><button class="next-btn" data-pane="a">Next</button></div>
       </div>
       <div class="pane" data-pane="b" style="display:none">
         <div class="pane-toolbar">
           <button class="pane-ref-btn font-display" data-pane="b">Genesis 1</button>
-          <select id="versionSelectB" style="background:transparent;color:var(--ink-dim);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-family:'Source Serif 4';font-size:11px;"></select>
+          <select id="versionSelectB" class="u-bg-transparent u-c-ink-dim u-bd-1px-solid-var-border u-br-6px u-p-3px-8px u-ff-source-serif-4 u-fs-11px"></select>
           <button class="tts-btn" data-pane="b" title="Read this chapter aloud">&#x1f50a;</button>
           <div class="ref-picker" data-pane="b">
             <div class="rp-search"><input type="text" class="rp-search-input" placeholder="Search books" /></div>
@@ -510,7 +510,7 @@ api.state="off";check();
           </div>
         </div>
         <div class="reader-main" id="main-b"><div class="reader-inner"></div></div>
-        <div class="pager"><button class="prev-btn" data-pane="b">Prev</button><span class="pager-label font-display" style="font-size:12px;color:var(--ink-dim)"></span><button class="next-btn" data-pane="b">Next</button></div>
+        <div class="pager"><button class="prev-btn" data-pane="b">Prev</button><span class="u-fs-12px u-c-ink-dim pager-label font-display"></span><button class="next-btn" data-pane="b">Next</button></div>
       </div>
     </div>
 
@@ -2072,7 +2072,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     const offline = reason==="offline" || !navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(String(reason||""));
     if(reason==="not-in-this-translation" && !bollsHasBook(p.version, p.bookIdx)){ inner.innerHTML = `<div class="state-msg"><p><b>Not in this translation.</b> ${escapeHtml(versionFullName(p.version))} doesn't include ${escapeHtml(b[1])}. Try another version.</p></div>`; return; }
     if(reason==="not-in-this-translation"){ inner.innerHTML = `<div class="state-msg"><p>${b[1]} ${p.chapter} isn't included in ${versionFullName(p.version)}. Try another version.</p></div>`; return; }
-    if(offline){ inner.innerHTML = `<div class="state-msg"><span class="offline-ico"></span><p>You're offline, and ${b[1]} ${p.chapter} (${versionName(p.version)}) isn't saved on this device yet.</p><p style="font-size:14px">Chapters you've opened before work offline.</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); return; }
+    if(offline){ inner.innerHTML = `<div class="state-msg"><span class="offline-ico"></span><p>You're offline, and ${b[1]} ${p.chapter} (${versionName(p.version)}) isn't saved on this device yet.</p><p class="u-fs-14px">Chapters you've opened before work offline.</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); return; }
     inner.innerHTML = `<div class="state-msg"><p>${b[1]} ${p.chapter} failed (${reason})</p><button class="retry-btn" type="button">Try again</button></div>`; const rb=inner.querySelector(".retry-btn"); if(rb) rb.addEventListener("click", ()=> loadPane(k)); }
 
   function vheadEl(cls, text){ const d=document.createElement("div"); d.className="bx-vhead "+cls; d.textContent=text; return d; }
@@ -2172,9 +2172,9 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     });
     if(window.BibleySections){ try { window.BibleySections.decorate(paneKey, vEl, {bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, bookName:book[1]}); } catch(err){ console.warn("sections failed", err); } }
     cont.appendChild(vEl);
-    if(BOLLS_CODES[p.version] && !JSON_BIBLES[p.version]){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; c.textContent=versionFullName(p.version)+" \u2014 text \u00a9 its publisher; all rights reserved. Read online via bolls.life."; cont.appendChild(c); }
-    if(HAO_LIC[p.version] && HAO_LIC[p.version]!=="public domain"){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; c.textContent=versionFullName(p.version)+" \u2014 "+HAO_LIC[p.version]+" (creativecommons.org/licenses/by-sa/4.0). Text unchanged except spacing."; cont.appendChild(c); }
-    if(p.version==="net"){ const c=document.createElement("div"); c.style.cssText="font-size:11px;color:var(--ink-faint);margin-top:18px;line-height:1.5"; const a=document.createElement("a"); a.href="https://netbible.org"; a.target="_blank"; a.rel="noopener"; a.textContent="(NET)"; a.style.color="var(--gold)"; c.appendChild(a); c.appendChild(document.createTextNode(" Scripture quoted by permission. "+NET_COPYRIGHT)); cont.appendChild(c); }
+    if(BOLLS_CODES[p.version] && !JSON_BIBLES[p.version]){ const c=document.createElement("div"); c.className="version-license-note"; c.textContent=versionFullName(p.version)+" \u2014 text \u00a9 its publisher; all rights reserved. Read online via bolls.life."; cont.appendChild(c); }
+    if(HAO_LIC[p.version] && HAO_LIC[p.version]!=="public domain"){ const c=document.createElement("div"); c.className="version-license-note"; c.textContent=versionFullName(p.version)+" \u2014 "+HAO_LIC[p.version]+" (creativecommons.org/licenses/by-sa/4.0). Text unchanged except spacing."; cont.appendChild(c); }
+    if(p.version==="net"){ const c=document.createElement("div"); c.className="version-license-note"; const a=document.createElement("a"); a.href="https://netbible.org"; a.target="_blank"; a.rel="noopener"; a.textContent="(NET)"; a.className="u-c-gold"; c.appendChild(a); c.appendChild(document.createTextNode(" Scripture quoted by permission. "+NET_COPYRIGHT)); cont.appendChild(c); }
     inner.appendChild(cont);
     paneEl(".reader-main", paneKey).scrollTo({top:0, behavior:"instant"});
     const chapBtn=document.getElementById(`chapBmBtn-${paneKey}`);
@@ -2208,7 +2208,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
       <div class="ai-card" id="chSummaryCard"><h3>Chapter Summary</h3><p>${esc(summary.overview)}</p></div>
       <div class="ai-card gold" id="chKeyPointsCard"><h3>Key Points</h3>${(summary.keyPoints||[]).map((k,i)=> `<div class="bullet"><div class="num">${i+1}</div><p>${esc(k)}</p></div>`).join("")}</div>
       ${summary.structure ? `<div class="ai-card" id="chStructureCard"><h3>Structure</h3><p>${esc(summary.structure)}</p></div>` : ""}
-      <button class="ai-action-btn" id="regenChapterSummary" style="margin-top:4px">\u21bb Regenerate</button>`;
+      <button class="u-mt-4px ai-action-btn" id="regenChapterSummary">\u21bb Regenerate</button>`;
   }
   async function renderChapterSummary(){
     const p=panes.a; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter; const verses=cache[key];
@@ -2225,7 +2225,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     ++chapterSummaryReq;
     aiContent.innerHTML = `
       <div class="ai-card" id="chSummaryCard"><h3>Chapter Summary</h3>
-        <p style="color:var(--ink-faint);font-size:13px;margin-bottom:10px">${escapeHtml(book[1])} ${p.chapter}: overview, key points and structure.</p>
+        <p class="u-c-ink-faint u-fs-13px u-mb-10px">${escapeHtml(book[1])} ${p.chapter}: overview, key points and structure.</p>
         <button class="ai-action-btn" id="genChapterSummary">Summarize this chapter</button>
       </div>`;
     const gb=document.getElementById("genChapterSummary");
@@ -2249,7 +2249,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     } catch(err){
       if(reqToken!==chapterSummaryReq) return;
       console.warn(err);
-      const msg=`<p style="color:var(--ink-faint);font-size:13px">${aiErrorMessage(err)}</p><button class="ai-action-btn" id="retryChapterSummary" style="margin-top:8px">Try Again</button>`;
+      const msg=`<p class="u-c-ink-faint u-fs-13px">${aiErrorMessage(err)}</p><button class="u-mt-8px ai-action-btn" id="retryChapterSummary">Try Again</button>`;
       aiContent.innerHTML=`<div class="ai-card" id="chSummaryCard"><h3>Chapter Summary</h3>${msg}</div>`;
       const rb=document.getElementById("retryChapterSummary");
       if(rb) rb.addEventListener("click", ()=> generateChapterSummaryNow());
@@ -2291,8 +2291,8 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
           <button class="hl-btn purple ${v.color==="purple"?"active":""}" data-color="purple" title="Purple highlight"></button>
           <button class="hl-btn clear" data-color="clear">Clear</button>
         </div>
-        <button type="button" class="ai-action-btn" id="exploreVerseBtn" style="margin-top:10px">Explore this verse: explain, cross-refs, background</button>
-        ${window.BibleyStudyTools&&window.BibleyStudyTools.prefs().words&&/^\d+$/.test(String(v.verseNum))?'<button type="button" class="ai-action-btn" id="wordStudyBtn" style="margin-top:8px">Word study (KJV)</button>':""}
+        <button type="button" class="u-mt-10px ai-action-btn" id="exploreVerseBtn">Explore this verse: explain, cross-refs, background</button>
+        ${window.BibleyStudyTools&&window.BibleyStudyTools.prefs().words&&/^\d+$/.test(String(v.verseNum))?'<button type="button" class="u-mt-8px ai-action-btn" id="wordStudyBtn">Word study (KJV)</button>':""}
       </div>
       <div class="ai-card bw-card" id="vsWordsCard" hidden></div>
       <div class="ai-card" id="vsSummaryCard"><h3>Verse Summary</h3>${skeletonHtml([90,65])}</div>
@@ -2321,7 +2321,7 @@ Be precise and concrete rather than generic. Avoid vague filler like "this chapt
     } catch(err){
       if(reqToken!==verseSummaryReq) return;
       console.warn(err);
-      const msg=`<p style="color:var(--ink-faint);font-size:13px">${aiErrorMessage(err)}</p><button class="ai-action-btn" id="retryVerseSummary" style="margin-top:8px">Try Again</button>`;
+      const msg=`<p class="u-c-ink-faint u-fs-13px">${aiErrorMessage(err)}</p><button class="u-mt-8px ai-action-btn" id="retryVerseSummary">Try Again</button>`;
       const sc=document.getElementById("vsSummaryCard"); if(sc) sc.innerHTML=`<h3>Verse Summary</h3>${msg}`;
       const cc=document.getElementById("vsContextCard"); if(cc) cc.innerHTML=`<h3>In Context</h3>${msg}`;
       const ac=document.getElementById("vsApplicationCard"); if(ac) ac.innerHTML=`<h3>Application</h3>${msg}`;
@@ -2409,7 +2409,7 @@ Be precise and concrete. Avoid vague filler.`;
     } catch(err){
       if(reqToken!==outlineReq) return;
       console.warn(err);
-      if(resultEl) resultEl.innerHTML = `<div class="ai-card"><p style="color:var(--ink-faint);font-size:13px">${aiErrorMessage(err)}</p><button class="ai-action-btn" id="retryOutline" style="margin-top:8px">Try Again</button></div>`;
+      if(resultEl) resultEl.innerHTML = `<div class="ai-card"><p class="u-c-ink-faint u-fs-13px">${aiErrorMessage(err)}</p><button class="u-mt-8px ai-action-btn" id="retryOutline">Try Again</button></div>`;
       const retryBtn=document.getElementById("retryOutline"); if(retryBtn) retryBtn.addEventListener("click", ()=> generateOutline(book, chapter, verses));
     } finally {
       if(reqToken===outlineReq && genBtn){ genBtn.disabled=false; genBtn.textContent="Regenerate Outline"; }
@@ -2529,7 +2529,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
       if(reqToken!==compareReq) return;
       console.warn(err);
       const card=aiContent.querySelector(".ai-card");
-      if(card) card.innerHTML = `<h3>${versionName(pa.version)} vs ${versionName(pb.version)}</h3><p style="color:var(--ink-faint);font-size:13px">${aiErrorMessage(err)}</p><button class="ai-action-btn" id="retryCompare" style="margin-top:8px">Try Again</button>`;
+      if(card) card.innerHTML = `<h3>${versionName(pa.version)} vs ${versionName(pb.version)}</h3><p class="u-c-ink-faint u-fs-13px">${aiErrorMessage(err)}</p><button class="u-mt-8px ai-action-btn" id="retryCompare">Try Again</button>`;
       const retryBtn=document.getElementById("retryCompare"); if(retryBtn) retryBtn.addEventListener("click", ()=> renderCompareTab());
     }
   }
@@ -2574,7 +2574,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     function renderDropdown(){
       dropdown.innerHTML = conversations.map(c=> `
         <div class="convo-item ${c.id===activeConvoId?"active":""}" data-id="${c.id}">
-          <div style="min-width:0;flex:1"><div class="convo-item-name">${escapeHtml(c.title)}</div><div class="convo-item-meta">${new Date(c.updatedAt).toLocaleDateString()}</div></div>
+          <div class="u-minw-0 u-flex-1"><div class="convo-item-name">${escapeHtml(c.title)}</div><div class="convo-item-meta">${new Date(c.updatedAt).toLocaleDateString()}</div></div>
           <div class="convo-item-actions">
             <button class="convo-rename-btn" data-id="${c.id}" title="Rename">Rename</button>
             ${conversations.length>1 ? `<button class="convo-delete-btn" data-id="${c.id}" title="Delete">Delete</button>` : ""}
@@ -2633,7 +2633,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     });
   }
   const CRISIS_RE = /\b(kill(ing)? myself|suicid|end (it all|my life)|want to die|wanna die|self[- ]?harm|cut(ting)? myself|hurt(ing)? myself|(want|wanna) to disappear|no reason to live|better off without me)/i;
-  const CRISIS_NOTE = "<div class=\"scripture-source\" style=\"border-left-color:#ff8a7a\" data-bsafe=\"selfharm\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">Are you safe right now? If you might hurt yourself or you're in danger, call 911. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline), or text HOME to 741741. Please tell a parent, pastor, school counselor or another trusted adult today.</div></div>";
+  const CRISIS_NOTE = "<div class=\"u-blc-ff8a7a scripture-source\" data-bsafe=\"selfharm\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">Are you safe right now? If you might hurt yourself or you're in danger, call 911. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline), or text HOME to 741741. Please tell a parent, pastor, school counselor or another trusted adult today.</div></div>";
   function safetyCheck(q){ const SF=window.BibleySafety; if(SF) return SF.check(q); return CRISIS_RE.test(String(q||"")) ? { level:"crisis", kind:"selfharm" } : null; }
   function safetyHtml(kind){ const SF=window.BibleySafety; return SF ? SF.html(kind||"selfharm") : CRISIS_NOTE; }
   function topicNote(q){ const r=safetyCheck(q); return r && r.level==="topic" && window.BibleySafety ? window.BibleySafety.topicHtml() : ""; }
@@ -3024,12 +3024,12 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         clearTimeout(pendTm); pendTm=0;
         thinkingDiv.remove();
         if(ans && ans.engine==="safety"){ addMsg("ai", safetyHtml(ans.safety), null); return; }
-        addMsg("ai", topicNote(q) + (ans.engine && ans.engine!=="lookup" ? formatCitedAnswer(ans.text) : formatAiAnswer(ans.text)) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="ai-action-btn b3-full" style="margin-top:8px">Use full model</button>' : '')+b3Extras(ans), ans.sources);
+        addMsg("ai", topicNote(q) + (ans.engine && ans.engine!=="lookup" ? formatCitedAnswer(ans.text) : formatAiAnswer(ans.text)) + (LAI.chipsHtml ? LAI.chipsHtml(ans.refs) : "") + (LAI.theologyHtml && ans.theology ? LAI.theologyHtml(ans.theology) : "") + '<div class="ai-engine-note">'+escapeHtml(ans.note || ((LAI.label ? LAI.label() : "Bibley 3.0")+' \u00b7 on this device \u00b7 KJV verse lookup'))+'</div>'+(extra ? '<div class="ai-engine-note bcl-cap">'+escapeHtml(extra)+'</div>'+(kind==="cap" ? '<button type="button" class="ai-action-btn bcl-capbtn">Request unlimited</button>' : '') : '')+(ans.liteOffer ? '<button type="button" class="u-mt-8px ai-action-btn b3-full">Use full model</button>' : '')+b3Extras(ans), ans.sources);
         memSoon();
       } catch(err){
         thinkingDiv.remove(); console.warn("[Bibley 3.0]", err);
         const nm=((window.BibleyLocalAI && BibleyLocalAI.currentName && BibleyLocalAI.currentName()) || "Bibley");
-        const d=addMsg("ai", (navigator.onLine===false ? "You're offline, and "+escapeHtml(nm)+"'s offline files aren't saved on this phone yet. When you're back online, save them in Settings > AI Engine > Download for offline." : nm+" couldn't answer that"+(err && err.message ? " ("+escapeHtml(String(err.message).slice(0,140))+")" : "")+".")+'<br><button type="button" class="ai-action-btn chat-retry" style="margin-top:8px">Try again</button>', null, false);
+        const d=addMsg("ai", (navigator.onLine===false ? "You're offline, and "+escapeHtml(nm)+"'s offline files aren't saved on this phone yet. When you're back online, save them in Settings > AI Engine > Download for offline." : nm+" couldn't answer that"+(err && err.message ? " ("+escapeHtml(String(err.message).slice(0,140))+")" : "")+".")+'<br><button type="button" class="u-mt-8px ai-action-btn chat-retry">Try again</button>', null, false);
         d.querySelector(".chat-retry").addEventListener("click", ()=>{ d.remove(); runChatQuestion(q); });
       } finally { aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false; }
     };
@@ -3090,7 +3090,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
         return;
       }
       clearInterval(tick); thinkingDiv.remove();
-      const d=addMsg("ai", aiErrorMessage(err)+'<br><button type="button" class="ai-action-btn chat-retry" style="margin-top:8px">Try again</button>', null, false);
+      const d=addMsg("ai", aiErrorMessage(err)+'<br><button type="button" class="u-mt-8px ai-action-btn chat-retry">Try again</button>', null, false);
       const rb=d.querySelector(".chat-retry"); if(rb) rb.addEventListener("click", ()=>{ d.remove(); runChatQuestion(q); });
     } finally {
       aiChatInput.disabled=false; if(sendBtn) sendBtn.disabled=false;
@@ -3184,12 +3184,12 @@ ${ANSWER_FORMAT_RULE}`;
     const vbms=getVerseBookmarks().sort((a,b)=> (b.added||0)-(a.added||0));
     const escT=s=> String(s==null?"":s).replace(/[&<>"']/g, c=> ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     html+=`<div class="ai-card"><h3>Bookmarks (${bms.length+vbms.length})</h3>`;
-    if(!bms.length && !vbms.length) html+=`<p style="color:var(--ink-dim);font-size:13px">No bookmarks yet. Tap Bookmark in header to save a chapter, or tap verses and choose Bookmark.</p>`;
+    if(!bms.length && !vbms.length) html+=`<p class="u-c-ink-dim u-fs-13px">No bookmarks yet. Tap Bookmark in header to save a chapter, or tap verses and choose Bookmark.</p>`;
     else html+=`<div class="marks-list">${vbms.map(vb=> `<div class="mark-item" data-type="vbm" data-vkey="${escT(vb.key)}"><div class="left"><div class="ref">${escT(verseBmRef(vb))}</div><div class="snippet">${escT(String(vb.text||"Bookmarked verse").slice(0,90))}</div></div><div class="right"><button class="icon-btn remove-vbm">Remove</button></div></div>`).join("")}${bms.map(bm=> `<div class="mark-item" data-type="bm" data-book="${bm.bookIdx}" data-ch="${bm.chapter}"><div class="left"><div class="ref">${bm.bookName} ${bm.chapter}</div><div class="snippet">Bookmarked chapter</div></div><div class="right"><button class="icon-btn remove-bm">Remove</button></div></div>`).join("")}</div>`;
     html+=`</div>`;
     html+=`<div class="ai-card"><h3>Highlights (${hls.length})</h3>`;
-    if(!hls.length) html+=`<p style="color:var(--ink-dim);font-size:13px">No highlights yet. Tap a verse then choose a color in Verse tab.</p>`;
-    else html+=`<div class="marks-list">${hls.map(hl=> `<div class="mark-item" data-type="hl" data-key="${hl.key}"><div class="left"><div class="ref"><span class="color-dot ${hl.color}" style="display:inline-block;vertical-align:middle;margin-right:6px"></span>${hl.ref}</div><div class="snippet">${hl.text.slice(0,90)}</div></div><div class="right"><button class="icon-btn remove-hl">Remove</button></div></div>`).join("")}</div>`;
+    if(!hls.length) html+=`<p class="u-c-ink-dim u-fs-13px">No highlights yet. Tap a verse then choose a color in Verse tab.</p>`;
+    else html+=`<div class="marks-list">${hls.map(hl=> `<div class="mark-item" data-type="hl" data-key="${hl.key}"><div class="left"><div class="ref"><span class="u-d-inline-block u-va-middle u-mr-6px color-dot ${hl.color}"></span>${hl.ref}</div><div class="snippet">${hl.text.slice(0,90)}</div></div><div class="right"><button class="icon-btn remove-hl">Remove</button></div></div>`).join("")}</div>`;
     html+=`</div>`;
     html+=`<button class="ai-action-btn" id="clearAllMarks">Clear All Marks</button>`;
     aiContent.innerHTML=html;

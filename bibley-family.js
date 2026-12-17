@@ -126,11 +126,11 @@
     const n = byId[id]; if (!n) return;
     const par = n.parent && byId[n.parent], kids = n.kids;
     FX.ui.openSheet("family-person", n.name, body => {
-      body.innerHTML = (n.note ? '<p style="margin:0 2px 12px;line-height:1.55">' + esc(n.note) + "</p>" : "") +
-        (par ? '<div class="bt-gl">Father</div><div class="bt-chips" style="flex-wrap:wrap"><button type="button" class="bt-chip" data-p="' + par.id + '">' + esc(par.name) + "</button></div>" : "") +
-        (kids.length ? '<div class="bt-gl">Children in this tree</div><div class="bt-chips" style="flex-wrap:wrap">' + kids.map(k => '<button type="button" class="bt-chip" data-p="' + k.id + '">' + esc(k.name) + "</button>").join("") + "</div>" : "") +
-        '<div class="bt-gl">Verses</div><div class="bt-chips" style="flex-wrap:wrap">' + n.refs.map((r, i) => '<button type="button" class="bt-chip" data-r="' + i + '">' + esc(r) + "</button>").join("") + "</div>" +
-        (window.BibleyDict ? '<div class="bt-row" style="margin-top:12px"><button type="button" class="fx-btn small" data-a="dict">' + T.IC.dict + "Bible dictionary: " + esc(n.name) + "</button></div>" : "");
+      body.innerHTML = (n.note ? '<p class="u-m-0-2px-12px u-lh-1d55">' + esc(n.note) + "</p>" : "") +
+        (par ? '<div class="bt-gl">Father</div><div class="u-fw-wrap bt-chips"><button type="button" class="bt-chip" data-p="' + par.id + '">' + esc(par.name) + "</button></div>" : "") +
+        (kids.length ? '<div class="bt-gl">Children in this tree</div><div class="u-fw-wrap bt-chips">' + kids.map(k => '<button type="button" class="bt-chip" data-p="' + k.id + '">' + esc(k.name) + "</button>").join("") + "</div>" : "") +
+        '<div class="bt-gl">Verses</div><div class="u-fw-wrap bt-chips">' + n.refs.map((r, i) => '<button type="button" class="bt-chip" data-r="' + i + '">' + esc(r) + "</button>").join("") + "</div>" +
+        (window.BibleyDict ? '<div class="u-mt-12px bt-row"><button type="button" class="fx-btn small" data-a="dict">' + T.IC.dict + "Bible dictionary: " + esc(n.name) + "</button></div>" : "");
       body.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { FX.ui.closeSheet(); const s = T.top(); setTimeout(() => { if (s && s.center) s.center(b.dataset.p); person(b.dataset.p); }, 350); });
       body.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const r = T.parseRef(n.refs[+b.dataset.r].replace(/-\d+:\d+$/, "")); if (r) T.go(r.b, r.c, r.v, r.v2); else T.toast("Couldn't open " + n.refs[+b.dataset.r]); });
       const d = body.querySelector('[data-a="dict"]'); if (d) d.onclick = () => { FX.ui.closeSheet(); setTimeout(() => window.BibleyDict.openEntry(n.name), 350); };

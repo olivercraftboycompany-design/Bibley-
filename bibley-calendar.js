@@ -43,7 +43,7 @@
       '<div class="bt-calg">' + D.WD.map(w => '<span class="bt-cw">' + w.slice(0, 1) + "</span>").join("") + cells + "</div>" +
       '<div class="bt-calkey"><span><i class="f"></i>Feast</span><span><i class="p"></i>Plan reading</span><span><i class="e"></i>Your events</span>' + (month !== today.slice(0, 7) ? '<button type="button" class="fx-btn small" data-a="today">Today</button>' : "") + "</div>" +
       '<div class="bt-calday"></div>' +
-      '<label class="bt-muted" style="display:flex;gap:8px;align-items:center;margin:14px 2px 0"><input type="checkbox" data-a="orth"' + (orth ? " checked" : "") + "> Also show Orthodox Easter</label>" +
+      '<label class="u-d-flex u-gap-8px u-ai-center u-m-14px-2px-0 bt-muted"><input type="checkbox" data-a="orth"' + (orth ? " checked" : "") + "> Also show Orthodox Easter</label>" +
       '<p class="bt-credit">Church seasons follow the Western calendar, worked out for each year (Easter by the Gregorian computus). Traditions differ in some dates and colours.</p></div>';
     body.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const d = new Date(y, m - 1 + (+b.dataset.m), 1); month = d.getFullYear() + "-" + D.pad(d.getMonth() + 1); scr.rerender(); });
     body.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { sel = b.dataset.d; body.querySelectorAll(".bt-cd.sel").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); dayPanel(body.querySelector(".bt-calday")); });
@@ -58,11 +58,11 @@
   function dayPanel(box) {
     const se = CH.seasonOn(sel), fe = CH.feastsOn(sel, { orthodox: PR.get().orthodox }), ev = eventsOn(sel), pl = planOn(sel);
     let h = '<div class="bt-gl">' + esc(D.fmtDay(sel, { wd: true, year: true })) + "</div>";
-    if (se) h += '<div class="fx-card bt-season" style="--sc:' + se.color + '"><div class="bt-card-h"><div class="fx-eyebrow">' + esc(se.name) + "</div>" + (fe.length ? '<span class="bt-pill">' + esc(fe.join(" \u00b7 ")) + "</span>" : "") + '</div><p class="bt-muted" style="margin:6px 0 8px">' + esc(se.about) + "</p>" +
+    if (se) h += '<div class="fx-card bt-season" style="--sc:' + se.color + '"><div class="bt-card-h"><div class="fx-eyebrow">' + esc(se.name) + "</div>" + (fe.length ? '<span class="bt-pill">' + esc(fe.join(" \u00b7 ")) + "</span>" : "") + '</div><p class="u-m-6px-0-8px bt-muted">' + esc(se.about) + "</p>" +
       (se.read ? '<button type="button" class="fx-btn small" data-read="' + se.read[0] + "," + se.read[1] + '">' + T.IC.book + "Read " + esc(T.refOf(se.read[0], se.read[1])) + "</button>" : "") + "</div>";
-    if (pl) h += '<div class="fx-card"><div class="fx-eyebrow">' + esc(pl.name) + "</div>" + (pl.rest ? '<p class="bt-muted">A rest day in your plan.</p>' : '<p class="bt-big" style="font-size:17px">Day ' + pl.day + ": " + esc(pl.label) + (pl.done ? " \u2713" : "") + "</p>" + (pl.chs.length ? '<button type="button" class="fx-btn small" data-read="' + pl.chs[0][0] + "," + pl.chs[0][1] + '">' + T.IC.book + "Start reading</button>" : "")) + "</div>";
-    h += ev.length ? '<div class="bt-list">' + ev.map(e => '<button type="button" class="bt-item" data-ev="' + esc(e.id) + '"><div class="bt-it-b"><b>' + esc(e.title || "Event") + "</b><small>" + esc([e.time ? fmtHM(e.time) : "All day", e.repeat === "weekly" ? "every week" : e.repeat === "yearly" ? "every year" : "", e.remind != null && e.remind !== "" ? "reminder " + remindLabel(+e.remind) : "", e.note || ""].filter(Boolean).join(" \u00b7 ")) + "</small>" + (e.ref ? '<small style="color:var(--gold)">' + esc(e.ref) + "</small>" : "") + "</div></button>").join("") + "</div>" : "";
-    h += '<div class="bt-row" style="margin-top:10px"><button type="button" class="fx-btn small" data-a="add">' + T.IC.plus + "Add an event or reminder</button></div>";
+    if (pl) h += '<div class="fx-card"><div class="fx-eyebrow">' + esc(pl.name) + "</div>" + (pl.rest ? '<p class="bt-muted">A rest day in your plan.</p>' : '<p class="u-fs-17px bt-big">Day ' + pl.day + ": " + esc(pl.label) + (pl.done ? " \u2713" : "") + "</p>" + (pl.chs.length ? '<button type="button" class="fx-btn small" data-read="' + pl.chs[0][0] + "," + pl.chs[0][1] + '">' + T.IC.book + "Start reading</button>" : "")) + "</div>";
+    h += ev.length ? '<div class="bt-list">' + ev.map(e => '<button type="button" class="bt-item" data-ev="' + esc(e.id) + '"><div class="bt-it-b"><b>' + esc(e.title || "Event") + "</b><small>" + esc([e.time ? fmtHM(e.time) : "All day", e.repeat === "weekly" ? "every week" : e.repeat === "yearly" ? "every year" : "", e.remind != null && e.remind !== "" ? "reminder " + remindLabel(+e.remind) : "", e.note || ""].filter(Boolean).join(" \u00b7 ")) + "</small>" + (e.ref ? '<small class="u-c-gold">' + esc(e.ref) + "</small>" : "") + "</div></button>").join("") + "</div>" : "";
+    h += '<div class="u-mt-10px bt-row"><button type="button" class="fx-btn small" data-a="add">' + T.IC.plus + "Add an event or reminder</button></div>";
     box.innerHTML = h;
     box.querySelectorAll("[data-read]").forEach(b => b.onclick = () => { const [bk, c] = b.dataset.read.split(",").map(Number); T.go(bk, c); });
     box.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => editEvent(S.get(b.dataset.ev)));
@@ -76,9 +76,9 @@
     const isNew = !e; e = e ? Object.assign({}, e) : { date: day || D.dayStr(), time: "", title: "", note: "", ref: "", remind: "", repeat: "none" };
     FX.ui.openSheet("cal-event", isNew ? "New event" : "Edit event", body => {
       body.innerHTML = '<label class="bt-field"><span>Title</span><input type="text" data-f="title" maxlength="80" placeholder="Bible study, prayer meeting, church\u2026"></label>' +
-        '<div class="bt-row" style="flex-wrap:nowrap"><label class="bt-field" style="flex:1"><span>Date</span><input type="date" data-f="date"></label><label class="bt-field" style="flex:1"><span>Time (optional)</span><input type="time" data-f="time" data-tp-clear></label></div>' +
-        '<div class="bt-row" style="flex-wrap:nowrap"><label class="bt-field" style="flex:1"><span>Reminder</span><select data-f="remind">' + REMIND.map(r => '<option value="' + r[0] + '">' + r[1] + "</option>").join("") + '</select></label><label class="bt-field" style="flex:1"><span>Repeat</span><select data-f="repeat"><option value="none">Never</option><option value="weekly">Every week</option><option value="yearly">Every year</option></select></label></div>' +
-        '<label class="bt-field"><span>Verse (optional)</span><input type="text" data-f="ref" placeholder="Psalm 118:24"></label><label class="bt-field"><span>Note</span><textarea data-f="note" style="min-height:80px"></textarea></label>' +
+        '<div class="u-fw-nowrap bt-row"><label class="u-flex-1 bt-field"><span>Date</span><input type="date" data-f="date"></label><label class="u-flex-1 bt-field"><span>Time (optional)</span><input type="time" data-f="time" data-tp-clear></label></div>' +
+        '<div class="u-fw-nowrap bt-row"><label class="u-flex-1 bt-field"><span>Reminder</span><select data-f="remind">' + REMIND.map(r => '<option value="' + r[0] + '">' + r[1] + "</option>").join("") + '</select></label><label class="u-flex-1 bt-field"><span>Repeat</span><select data-f="repeat"><option value="none">Never</option><option value="weekly">Every week</option><option value="yearly">Every year</option></select></label></div>' +
+        '<label class="bt-field"><span>Verse (optional)</span><input type="text" data-f="ref" placeholder="Psalm 118:24"></label><label class="bt-field"><span>Note</span><textarea data-f="note" class="u-minh-80px"></textarea></label>' +
         '<p class="bt-muted bt-cnote"></p><div class="bt-row"><button type="button" class="fx-btn primary" data-a="save">Save</button>' + (isNew ? "" : '<button type="button" class="fx-btn" data-a="del">' + T.IC.trash + "Delete</button>") + "</div>";
       const f = n => body.querySelector('[data-f="' + n + '"]');
       ["title", "date", "time", "ref", "note", "repeat"].forEach(k => f(k).value = e[k] || (k === "repeat" ? "none" : ""));
@@ -127,8 +127,8 @@
     if (!se) { el.remove(); return; }
     const n = nf ? D.diffDays(today, nf.day) : 0;
     el.innerHTML = '<div class="fx-card bt-season" style="--sc:' + se.color + '"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.cal + esc(fe[0] || se.name) + '</div><button type="button" class="fx-btn small" data-a="o">Calendar</button></div>' +
-      '<p class="bt-muted" style="margin:6px 0 4px">' + esc(se.about) + "</p>" + (nf ? '<p style="margin:4px 0 0;font-size:14px">' + esc(nf.name) + " in " + n + " day" + (n === 1 ? "" : "s") + " \u00b7 " + esc(D.fmtDay(nf.day, { wd: "short", short: true })) + "</p>" : "") +
-      (ev.length ? '<p style="margin:6px 0 0;font-size:14px;color:var(--gold-soft)">Today: ' + esc(ev.map(e => (e.time ? fmtHM(e.time) + " " : "") + e.title).join(", ")) + "</p>" : "") + "</div>";
+      '<p class="u-m-6px-0-4px bt-muted">' + esc(se.about) + "</p>" + (nf ? '<p class="u-m-4px-0-0 u-fs-14px">' + esc(nf.name) + " in " + n + " day" + (n === 1 ? "" : "s") + " \u00b7 " + esc(D.fmtDay(nf.day, { wd: "short", short: true })) + "</p>" : "") +
+      (ev.length ? '<p class="u-m-6px-0-0 u-fs-14px u-c-gold-soft">Today: ' + esc(ev.map(e => (e.time ? fmtHM(e.time) + " " : "") + e.title).join(", ")) + "</p>" : "") + "</div>";
     el.querySelector('[data-a="o"]').onclick = () => open();
   } });
 

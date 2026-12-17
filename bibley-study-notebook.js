@@ -576,7 +576,7 @@
     const fromWys = wysToTa();
     let sel = [ta.selectionStart, ta.selectionEnd];
     if (document.activeElement !== ta && !fromWys && sel[0] === 0 && ta.value) { const k = ta.value.indexOf("## Scripture"), at = k >= 0 ? ta.value.indexOf("\n", k) + 1 : ta.value.length; sel = [at, at]; }
-    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="fx-seg snbx-ins-tr" role="group" aria-label="Translation" style="margin:6px 0 4px"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
+    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="u-m-6px-0-4px fx-seg snbx-ins-tr" role="group" aria-label="Translation"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
     $(".snbx-tools", ed).after(box);
     const q = $(".snbx-ins-q", box), res = $(".snbx-ins-res", box); let found = [], tk = 0, tr = insTr();
     const trBtns = box.querySelectorAll("[data-tr]"), paintTr = () => trBtns.forEach(b => b.classList.toggle("on", b.dataset.tr === tr));
@@ -803,7 +803,7 @@
     modal(b ? "Notebook" : "New notebook", `<div class="snb-form">
         <label class="snb-lbl">Name</label><input class="fx-input snb-bn" maxlength="40" placeholder="e.g. Romans study, Youth group" value="${esc(b ? b.name : "")}">
         <label class="snb-lbl">Colour</label><div class="snb-colors">${COLORS.map(([k, v]) => `<button type="button" class="snb-col ${k === color ? "on" : ""}" data-c="${k}" style="--c:${v}" aria-label="${k}"></button>`).join("")}</div>
-        <div class="snb-actions"><button type="button" class="fx-btn primary" data-a="save" style="flex:1">${b ? "Save" : "Create notebook"}</button></div>
+        <div class="snb-actions"><button type="button" class="u-flex-1 fx-btn primary" data-a="save">${b ? "Save" : "Create notebook"}</button></div>
         ${b ? `<div class="snb-h">This notebook \u00b7 ${items.length} note${items.length === 1 ? "" : "s"}</div><div class="snb-actions">
           <button type="button" class="fx-btn small" data-a="share">${I.share}Share as text</button><button type="button" class="fx-btn small" data-a="copy">${I.copy}Copy all</button>
           <button type="button" class="fx-btn small danger" data-a="del">${I.trash}Delete</button></div>` : ""}</div>`, el => {

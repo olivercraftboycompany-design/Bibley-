@@ -297,7 +297,7 @@
   function render(el) {
     const ps = passage();
     const d = depth();
-    const verseBtn = ps.sv ? "<button class='bst-chip" + (ps.scope === "verse" ? " on" : "") + "' data-scope='verse'>Verse " + esc(String(ps.sv.verseNum)) + "</button>" : "<span style='font-size:12px;color:var(--ink-faint)'>(tap a verse in the reader to study just that verse)</span>";
+    const verseBtn = ps.sv ? "<button class='bst-chip" + (ps.scope === "verse" ? " on" : "") + "' data-scope='verse'>Verse " + esc(String(ps.sv.verseNum)) + "</button>" : "<span class='u-fs-12px u-c-ink-faint'>(tap a verse in the reader to study just that verse)</span>";
     el.innerHTML = "<div class='ai-card'><h3>Explore " + esc(ps.label) + "</h3>" +
       "<div class='bst-row'>Study: <button class='bst-chip" + (ps.scope === "chapter" ? " on" : "") + "' data-scope='chapter'>Whole chapter</button>" + verseBtn + "</div>" +
       "<div class='bst-row'>Depth: <button class='bst-chip" + (d === "simple" ? " on" : "") + "' data-depth='simple'>Simple</button><button class='bst-chip" + (!d ? " on" : "") + "' data-depth=''>Normal</button><button class='bst-chip" + (d === "deep" ? " on" : "") + "' data-depth='deep'>Deep</button></div>" +
@@ -329,7 +329,7 @@
       addFollow(unit, ps, pt, thread);
     } catch (err) {
       console.warn(err);
-      unit.querySelector(".bst-body").innerHTML = "<p style='color:var(--ink-faint);font-size:13px'>" + C.ai.errorMessage(err) + "</p><button class='ai-action-btn bst-retry' style='margin-top:8px'>Try again</button>";
+      unit.querySelector(".bst-body").innerHTML = "<p class='u-c-ink-faint u-fs-13px'>" + C.ai.errorMessage(err) + "</p><button class='u-mt-8px ai-action-btn bst-retry'>Try again</button>";
       unit.querySelector(".bst-retry").addEventListener("click", () => run(act));
     }
   }
@@ -353,7 +353,7 @@
           const ans = C.ai.guard(raw).trim(); thread.push({ q, a: ans });
           sub.querySelector(".bst-body").innerHTML = (C.ai.formatQuoted || C.ai.format)(ans); C.ai.verify(unit);
         } catch (err) {
-          sub.querySelector(".bst-body").innerHTML = "<p style='color:var(--ink-faint);font-size:13px'>" + C.ai.errorMessage(err) + "</p><button type='button' class='ai-action-btn bst-retry' style='margin-top:6px'>Try again</button>";
+          sub.querySelector(".bst-body").innerHTML = "<p class='u-c-ink-faint u-fs-13px'>" + C.ai.errorMessage(err) + "</p><button type='button' class='u-mt-6px ai-action-btn bst-retry'>Try again</button>";
           sub.querySelector(".bst-retry").addEventListener("click", () => { sub.querySelector(".bst-body").innerHTML = waitHtml(ps.label); ask(); });
         }
         inp.disabled = false;
@@ -403,7 +403,7 @@
     } catch (err) {
       console.warn(err);
       const msg = err && err.message === "bad-quiz" ? "The AI didn't make a usable quiz this time." : C.ai.errorMessage(err);
-      unit.querySelector(".bst-body").innerHTML = "<p style='color:var(--ink-faint);font-size:13px'>" + msg + "</p><button class='ai-action-btn bst-retry' style='margin-top:8px'>Try again</button>";
+      unit.querySelector(".bst-body").innerHTML = "<p class='u-c-ink-faint u-fs-13px'>" + msg + "</p><button class='u-mt-8px ai-action-btn bst-retry'>Try again</button>";
       unit.querySelector(".bst-retry").addEventListener("click", () => runQuiz(passage(), depth()));
     }
   }

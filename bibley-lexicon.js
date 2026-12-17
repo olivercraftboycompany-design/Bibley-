@@ -70,7 +70,7 @@
     box.innerHTML = T.seg("alang", alang, [["he", "Hebrew"], ["gr", "Greek"]]) +
       '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.sparkle + 'Practice</div><span class="bt-pill">' + d.seen + " of " + d.total + " learned</span></div>" +
       '<p class="bt-big">' + (n ? n + " letter" + (n === 1 ? "" : "s") + " to practice" : "All caught up for today") + "</p>" +
-      '<p class="bt-muted" style="margin:0 0 10px">' + (alang === "he" ? "Hebrew reads right to left." : "Greek shows capital and small letters.") + " New letters come " + NEW_PER_DAY + " a day; each comes back just before you'd forget it.</p>" +
+      '<p class="u-m-0-0-10px bt-muted">' + (alang === "he" ? "Hebrew reads right to left." : "Greek shows capital and small letters.") + " New letters come " + NEW_PER_DAY + " a day; each comes back just before you'd forget it.</p>" +
       '<button type="button" class="fx-btn small primary" data-a="quiz"' + (n ? "" : " disabled") + ">Start the quiz</button></div>" +
       '<div class="bt-alpha' + (alang === "he" ? " he" : "") + '">' + list.map(l => { const c = cards.get(l.id), k = c && SCHED() ? SCHED().kind(c) : "";
         return '<button type="button" class="bt-letter ' + k + '" data-id="' + l.id + '" aria-label="' + esc(l.name) + '"><span class="ch" lang="' + (alang === "he" ? "he" : "el") + '">' + l.ch + (l.fin ? ' <small>' + l.fin + "</small>" : "") + "</span><b>" + esc(l.name) + "</b><i>" + esc(l.sound) + "</i></button>"; }).join("") + "</div>" +
@@ -82,8 +82,8 @@
   function say(text) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
   function letterSheet(l) {
     FX.ui.openSheet("alpha-letter", l.name, body => {
-      body.innerHTML = '<div class="bt-letterbig" lang="' + (l.lang === "he" ? "he" : "el") + '">' + l.ch + (l.fin ? ' <small title="Final form">' + l.fin + "</small>" : "") + '</div><div class="bt-tiles" style="grid-template-columns:repeat(3,1fr)"><div class="bt-tile"><b style="font-size:18px">' + esc(l.name) + '</b><span>Name</span></div><div class="bt-tile"><b style="font-size:18px">' + esc(l.sound) + '</b><span>Sound</span></div><div class="bt-tile"><b style="font-size:18px">' + l.val + "</b><span>Number</span></div></div>" +
-        (l.fin ? '<p class="bt-muted">At the end of a word ' + esc(l.name) + " is written " + l.fin + ".</p>" : "") + '<div class="bt-row" style="margin-top:10px"><button type="button" class="fx-btn small" data-a="say">Hear the name</button></div>';
+      body.innerHTML = '<div class="bt-letterbig" lang="' + (l.lang === "he" ? "he" : "el") + '">' + l.ch + (l.fin ? ' <small title="Final form">' + l.fin + "</small>" : "") + '</div><div class="u-gtc-r3 bt-tiles"><div class="bt-tile"><b class="u-fs-18px">' + esc(l.name) + '</b><span>Name</span></div><div class="bt-tile"><b class="u-fs-18px">' + esc(l.sound) + '</b><span>Sound</span></div><div class="bt-tile"><b class="u-fs-18px">' + l.val + "</b><span>Number</span></div></div>" +
+        (l.fin ? '<p class="bt-muted">At the end of a word ' + esc(l.name) + " is written " + l.fin + ".</p>" : "") + '<div class="u-mt-10px bt-row"><button type="button" class="fx-btn small" data-a="say">Hear the name</button></div>';
       body.querySelector('[data-a="say"]').onclick = () => say(l.name);
     });
   }
@@ -98,16 +98,16 @@
         if (i >= queue.length) { body.innerHTML = '<div class="bt-wrap">' + T.empty(T.IC.check, "Well done", right + " of " + queue.length + " right. Your letters will come back when they're due.") + '<div class="bt-row"><button type="button" class="fx-btn primary" data-a="end">Done</button></div></div>'; body.querySelector('[data-a="end"]').onclick = () => T.back(); return; }
         const l = queue[i], rev = Math.random() < 0.35;
         const opts = [l].concat(pool.filter(x => x !== l).sort(() => Math.random() - 0.5).slice(0, 3)).sort(() => Math.random() - 0.5);
-        body.innerHTML = '<div class="bt-wrap bt-quiz"><div class="bt-muted">' + (i + 1) + " of " + queue.length + '</div><div class="bt-bar" style="margin:6px 0 18px"><i style="width:' + Math.round(i / queue.length * 100) + '%"></i></div>' +
-          (rev ? '<p class="bt-muted">Which letter is</p><div class="bt-letterbig" style="font-size:34px">' + esc(l.name) + "</div>" : '<p class="bt-muted">What is this letter called?</p><div class="bt-letterbig" lang="' + (langId === "he" ? "he" : "el") + '">' + l.ch + "</div>") +
-          '<div class="bt-qopts">' + opts.map((o, k) => '<button type="button" class="fx-btn" data-k="' + k + '"' + (rev ? ' lang="' + (langId === "he" ? "he" : "el") + '" style="font-size:28px"' : "") + ">" + (rev ? o.ch : esc(o.name)) + "</button>").join("") + '</div><div class="bt-qfb" aria-live="polite"></div></div>';
+        body.innerHTML = '<div class="bt-wrap bt-quiz"><div class="bt-muted">' + (i + 1) + " of " + queue.length + '</div><div class="u-m-6px-0-18px bt-bar"><i style="width:' + Math.round(i / queue.length * 100) + '%"></i></div>' +
+          (rev ? '<p class="bt-muted">Which letter is</p><div class="u-fs-34px bt-letterbig">' + esc(l.name) + "</div>" : '<p class="bt-muted">What is this letter called?</p><div class="bt-letterbig" lang="' + (langId === "he" ? "he" : "el") + '">' + l.ch + "</div>") +
+          '<div class="bt-qopts">' + opts.map((o, k) => '<button type="button" class="fx-btn' + (rev ? ' u-fs-28px' : "") + '" data-k="' + k + '"' + (rev ? ' lang="' + (langId === "he" ? "he" : "el") + '"' : "") + ">" + (rev ? o.ch : esc(o.name)) + "</button>").join("") + '</div><div class="bt-qfb" aria-live="polite"></div></div>';
         body.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
           const ok = opts[+b.dataset.k] === l; if (ok) right++;
           body.querySelectorAll("[data-k]").forEach(x => { x.disabled = true; if (opts[+x.dataset.k] === l) x.classList.add("primary"); });
-          if (!ok) b.style.borderColor = "#d0573f";
+          if (!ok) b.classList.add("u-bdc-d0573f");
           const S = SCHED(), t = now(), prev = cards.get(l.id), c0 = prev || Object.assign(S ? S.fresh(t, l.id) : { id: l.id }, { firstDay: T.dates.dayStr() });
           const g = S ? S.grade(c0, ok ? 3 : 1, t) : c0; cards.put(Object.assign(g, { id: l.id, firstDay: c0.firstDay }));
-          const fb = body.querySelector(".bt-qfb"); fb.innerHTML = '<p class="bt-big" style="font-size:17px">' + (ok ? "Right! " : "It's ") + esc(l.name) + " \u00b7 " + esc(l.sound) + '</p><button type="button" class="fx-btn primary block" data-a="next">Next</button>';
+          const fb = body.querySelector(".bt-qfb"); fb.innerHTML = '<p class="u-fs-17px bt-big">' + (ok ? "Right! " : "It's ") + esc(l.name) + " \u00b7 " + esc(l.sound) + '</p><button type="button" class="fx-btn primary block" data-a="next">Next</button>';
           fb.querySelector('[data-a="next"]').onclick = () => { i++; if (!ok && queue.length < 60) queue.push(l); next(); };
         });
       };

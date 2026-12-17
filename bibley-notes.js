@@ -254,7 +254,7 @@
         <label class="nb-lbl">Page</label>
         <select class="fx-input nb-move" aria-label="Move to page">${pageOptions(d, pageId0)}</select>
         ${it.id ? `<div class="nb-meta">Added ${esc(fmtDate(it.created))}${it.legacy ? " from the verse note in the reader" : ""}</div>` : ""}
-        <div class="fx-row nb-btns"><button class="fx-btn primary" type="button" data-a="done" style="flex:1">Save</button>${it.id ? '<button class="fx-btn danger" type="button" data-a="del">Delete</button>' : ""}<button class="fx-btn" type="button" data-a="back">Back</button></div>
+        <div class="fx-row nb-btns"><button class="u-flex-1 fx-btn primary" type="button" data-a="done">Save</button>${it.id ? '<button class="fx-btn danger" type="button" data-a="del">Delete</button>' : ""}<button class="fx-btn" type="button" data-a="back">Back</button></div>
       </div>`);
       body.append(box);
       const tEl = box.querySelector(".nb-title"), sEl = box.querySelector(".nb-sum"), mEl = box.querySelector(".nb-mine"), mv = box.querySelector(".nb-move");

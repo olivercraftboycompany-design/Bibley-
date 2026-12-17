@@ -64,7 +64,7 @@
   }
   async function copyText(t) {
     try { await navigator.clipboard.writeText(t); return true; }
-    catch { try { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch { return false; } }
+    catch { try { const ta = document.createElement("textarea"); ta.value = t; ta.className = "u-copy-buffer"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch { return false; } }
   }
   const verseQuote = v => `"${v.text}" — ${refOf(v.bookIdx, v.chapter, v.verseNum)} (${vname(v.version)})`;
 
@@ -408,7 +408,7 @@
     openSheet("verse", (t.single ? refOf(t.bookIdx, t.chapter, t.verseNum) : t.ref) + " \u00b7 " + vname(t.version), body => {
       body.append(h(`<div class="fx-vtext">${esc(t.single ? t.text : t.numbered)}</div>`));
       const box = h(`<div><textarea class="fx-textarea" placeholder="What stands out to you? A prayer, a question, a thought..." aria-label="Note">${esc(note ? note.text : "")}</textarea>
-        <div class="fx-row" style="margin-top:10px"><button class="fx-btn primary" data-a="save" style="flex:1">Save note</button>${note ? '<button class="fx-btn danger" data-a="del">Delete</button>' : ""}<button class="fx-btn" data-a="back">Back</button></div></div>`);
+        <div class="u-mt-10px fx-row"><button class="u-flex-1 fx-btn primary" data-a="save">Save note</button>${note ? '<button class="fx-btn danger" data-a="del">Delete</button>' : ""}<button class="fx-btn" data-a="back">Back</button></div></div>`);
       body.append(box);
       const ta = box.querySelector("textarea"); setTimeout(() => { try { ta.focus(); } catch {} }, 280);
       const back = () => { closeSheet(); paintSel(); if (sel) renderSelBar(); };
@@ -448,7 +448,7 @@
         <div class="fx-tabs">${[["all", "All"], ["hl", "Highlights"], ["notes", "Notes"], ["bm", "Bookmarks"]].map(([k, l]) => `<button class="fx-tab ${mbFilter === k ? "on" : ""}" data-f="${k}">${l} ${cnt[k]}</button>`).join("")}</div>
         <div class="fx-mb-legend"></div>
         <div class="fx-list"></div>
-        <div class="fx-card" style="margin-top:14px"><div class="fx-eyebrow">Backup</div><p class="fx-muted" style="margin:6px 0 10px">Save or restore a backup file.</p>
+        <div class="u-mt-14px fx-card"><div class="fx-eyebrow">Backup</div><p class="u-m-6px-0-10px fx-muted">Save or restore a backup file.</p>
           <div class="fx-row"><button class="fx-btn small" data-a="export">${IC.download}Export backup</button><button class="fx-btn small" data-a="import">${IC.upload}Import backup</button><input type="file" accept="application/json,.json" hidden></div></div></div>`);
       body.append(top);
       const input = top.querySelector("input[type=search]"), list = top.querySelector(".fx-list");
@@ -465,7 +465,7 @@
         if (jr) html += `<div class="fx-item" data-jb="${jr.b}" data-jc="${jr.c}" data-jv="${jr.v || ""}"><div class="k chap"></div><div class="b"><div class="r">↪ Go to ${esc(refOf(jr.b, jr.c, jr.v))}</div></div></div>`;
         if (!items.length) html += all.length ? `<div class="fx-empty">Nothing matches "${esc(mbQuery)}".</div>` : `<div class="fx-empty">Nothing saved yet.<br>Tap any verse while you read to highlight it, add a note, or bookmark it.</div>`;
         html += items.map((i, n) => `<div class="fx-item" data-i="${n}"><div class="k ${i.type === "chapter" ? "chap" : i.color || (i.note ? "note" : "")}"></div><div class="b">
-            <div class="r">${esc(i.ref)}${i.color && window.BibleyLegend ? ` <span class="bt-pill" style="padding:1px 7px;font-size:11px">${esc(window.BibleyLegend.label(i.color))}</span>` : ""}${i.bm ? ` <span class="ui-mini">${IC.bookmark}</span>` : ""}${i.note ? " <span>✎</span>" : ""}</div>
+            <div class="r">${esc(i.ref)}${i.color && window.BibleyLegend ? ` <span class="u-p-1px-7px u-fs-11px bt-pill">${esc(window.BibleyLegend.label(i.color))}</span>` : ""}${i.bm ? ` <span class="ui-mini">${IC.bookmark}</span>` : ""}${i.note ? " <span>✎</span>" : ""}</div>
             ${i.text ? `<div class="s">${esc(i.text)}</div>` : ""}${i.note ? `<div class="n">${esc(i.note)}</div>` : ""}</div>
             <button class="x" data-del="${n}" aria-label="Remove">×</button></div>`).join("");
         list.innerHTML = html;
@@ -542,18 +542,18 @@
   }
   function todayPlanHtml(st) {
     const rm = readMap(), def = st.def || planDef(st.p.id);
-    if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(def.name)}</div><p style="margin:8px 0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i style="width:100%"></i></div>`;
+    if (st.finished && st.p.done[st.idx]) return `<div class="fx-eyebrow">${esc(def.name)}</div><p class="u-m-8px-0">Plan complete. You read all ${st.total} days.</p><div class="fx-bar"><i class="u-w-100pc"></i></div>`;
     const label = def.labels && def.labels[st.idx], title = def.titles && def.titles[st.idx];
     let note = "";
     if (st.p.started && st.p.started > dayStr()) note = `Starts ${new Date(st.p.started + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}. You can read ahead.`;
     else if (restTest()(dayStr())) note = "Rest day today. Nothing scheduled; read ahead if you like.";
     return `<div class="fx-eyebrow">${esc(def.name)} · Day ${st.idx + 1} of ${st.total}</div>
-      ${title ? `<div class="fx-muted" style="margin-top:4px">${esc(title)}</div>` : ""}
-      <div style="font-family:Fraunces,Georgia,serif;font-size:17px;margin-top:6px;color:var(--gold-soft)">${esc(label || summarize(st.today))}</div>
-      ${note ? `<div class="fx-muted pm-restnote" style="margin-top:4px">${esc(note)}</div>` : ""}
+      ${title ? `<div class="u-mt-4px fx-muted">${esc(title)}</div>` : ""}
+      <div class="u-ff-fraunces-georgia-serif u-fs-17px u-mt-6px u-c-gold-soft">${esc(label || summarize(st.today))}</div>
+      ${note ? `<div class="u-mt-4px fx-muted pm-restnote">${esc(note)}</div>` : ""}
       <div class="fx-chips">${st.today.map(([b, c]) => `<button class="fx-chip ${rm[chKey(b, c)] ? "done" : ""}" data-b="${b}" data-c="${c}">${esc(refOf(b, c))}</button>`).join("")}</div>
       <div class="fx-bar" aria-label="Plan progress"><i style="width:${st.pct}%"></i></div><div class="fx-muted">${st.doneCount} of ${st.total} days · ${st.pct}%</div>
-      <button class="fx-btn primary block" data-a="markday" style="margin-top:12px">${IC.check}Mark today's reading done</button>`;
+      <button class="u-mt-12px fx-btn primary block" data-a="markday">${IC.check}Mark today's reading done</button>`;
   }
   function wirePlanCard(el) {
     el.querySelectorAll(".fx-chip[data-b]").forEach(b => b.onclick = () => jumpTo(+b.dataset.b, +b.dataset.c));
@@ -567,9 +567,9 @@
       if (window.BibleyRecap) window.BibleyRecap.renderToday(sc.querySelector(".rc-slot")); else sc.querySelector(".rc-slot").remove();
       const st = planState();
       if (st) { const c = h(`<div class="fx-card gold">${todayPlanHtml(st)}</div>`); body.append(c); wirePlanCard(c); }
-      body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">${st ? "Switch plan" : "Pick a plan"}</div>`));
+      body.append(h(`<div class="u-m-6px-0-10px fx-eyebrow">${st ? "Switch plan" : "Pick a plan"}</div>`));
       const PM = window.BibleyPlanMaker;
-      if (PM) { const mk = h(`<div class="fx-row pm-entry"><button class="fx-btn primary" data-a="pmnew" style="flex:1">+ Make your own plan</button><button class="fx-btn" data-a="pmhelp" style="flex:1">Help me build a plan</button></div>`); body.append(mk);
+      if (PM) { const mk = h(`<div class="fx-row pm-entry"><button class="u-flex-1 fx-btn primary" data-a="pmnew">+ Make your own plan</button><button class="u-flex-1 fx-btn" data-a="pmhelp">Help me build a plan</button></div>`); body.append(mk);
         mk.querySelector('[data-a="pmnew"]').onclick = () => PM.open(); mk.querySelector('[data-a="pmhelp"]').onclick = () => PM.quiz(); }
       const saved = stash();
       const planRow = (id, pl, custom) => {
@@ -587,7 +587,7 @@
         const eb = row.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => PM.manage(id);
         body.append(row);
       };
-      const mine = myPlans(); if (mine.length) { body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">My plans</div>`)); mine.forEach(m => planRow(m.id, planDef(m.id), true)); body.append(h(`<div class="fx-eyebrow" style="margin:6px 0 10px">Bibley plans</div>`)); }
+      const mine = myPlans(); if (mine.length) { body.append(h(`<div class="u-m-6px-0-10px fx-eyebrow">My plans</div>`)); mine.forEach(m => planRow(m.id, planDef(m.id), true)); body.append(h(`<div class="u-m-6px-0-10px fx-eyebrow">Bibley plans</div>`)); }
       Object.entries(PLANS).forEach(([id, pl]) => planRow(id, pl, false));
     });
   }
@@ -617,17 +617,17 @@
   }
   function votdCard(el) {
     const ver = C.panes.a.version; const ref = votdRef();
-    el.innerHTML = `<div class="fx-eyebrow fx-eb-ic">${IC.sun}Verse of the day</div><div class="fx-votd-text"><div class="fx-skel"></div><div class="fx-skel" style="width:70%"></div></div><div class="fx-votd-ref">${esc(ref)}</div>`;
+    el.innerHTML = `<div class="fx-eyebrow fx-eb-ic">${IC.sun}Verse of the day</div><div class="fx-votd-text"><div class="fx-skel"></div><div class="u-w-70pc fx-skel"></div></div><div class="fx-votd-ref">${esc(ref)}</div>`;
     getVotd(ver).then(v => {
       el.innerHTML = `<div class="fx-eyebrow fx-eb-ic">${IC.sun}Verse of the day</div><div class="fx-votd-text">“${esc(v.text)}”</div>
-        <div class="fx-row" style="justify-content:space-between"><div class="fx-votd-ref">${esc(v.ref)} <span class="fx-muted">· ${esc(vname(v.version))}</span></div></div>
-        <div class="fx-row" style="margin-top:12px"><button class="fx-btn small st-ib" data-a="share">${SVG_IMG}Make image</button><button class="fx-btn small st-ib" data-a="mem">${SVG_MEM}Memorize</button><button class="fx-btn small" data-a="copy">${IC.copy}Copy</button><button class="fx-btn small" data-a="open">${IC.book}Read chapter</button></div>`;
+        <div class="u-jc-space-between fx-row"><div class="fx-votd-ref">${esc(v.ref)} <span class="fx-muted">· ${esc(vname(v.version))}</span></div></div>
+        <div class="u-mt-12px fx-row"><button class="fx-btn small st-ib" data-a="share">${SVG_IMG}Make image</button><button class="fx-btn small st-ib" data-a="mem">${SVG_MEM}Memorize</button><button class="fx-btn small" data-a="copy">${IC.copy}Copy</button><button class="fx-btn small" data-a="open">${IC.book}Read chapter</button></div>`;
       el.querySelector('[data-a="share"]').onclick = () => openImageMaker({ text: v.text, ref: v.ref, version: v.version, votd: true });
       el.querySelector('[data-a="mem"]').onclick = () => openMemorize({ text: v.text, ref: v.ref, version: v.version });
       el.querySelector('[data-a="copy"]').onclick = async () => toast(await copyText(`"${v.text}" — ${v.ref} (${vname(v.version)})`) ? "Copied ✓" : "Couldn't copy");
       el.querySelector('[data-a="open"]').onclick = () => { const m = v.ref.match(/^(.+?)\s+(\d+):(\d+)/); const b = BOOKS.findIndex(x => x[0] === m[1] || x[1] === m[1]); if (b >= 0) jumpTo(b, +m[2], +m[3]); };
     }).catch(err => {
-      el.innerHTML = `<div class="fx-eyebrow fx-eb-ic">${IC.sun}Verse of the day</div><div class="fx-votd-ref" style="margin-top:8px">${esc(ref)}</div><p class="fx-muted">${err.message === "offline" ? "You're offline. Today's verse loads when you're back online." : "Couldn't load today's verse right now."}</p><button class="fx-btn small" data-a="retry">Try again</button>`;
+      el.innerHTML = `<div class="fx-eyebrow fx-eb-ic">${IC.sun}Verse of the day</div><div class="u-mt-8px fx-votd-ref">${esc(ref)}</div><p class="fx-muted">${err.message === "offline" ? "You're offline. Today's verse loads when you're back online." : "Couldn't load today's verse right now."}</p><button class="fx-btn small" data-a="retry">Try again</button>`;
       el.querySelector('[data-a="retry"]').onclick = () => votdCard(el);
     });
   }
@@ -639,24 +639,24 @@
       const v = h(`<div class="fx-card gold fx-votd"></div>`); body.append(v); votdCard(v);
       const wz = h(`<div class="fx-wis-slot"></div>`); body.append(wz); if (window.BibleyWisdom) window.BibleyWisdom.render(wz);
       const pos = lastPos();
-      const cont = h(`<button class="fx-btn primary block fx-continue" data-a="continue"><span class="fx-cont-ic">${IC.book}</span><span class="t">Continue reading<small style="color:inherit;opacity:.8">${esc(refOf(pos.bookIdx, pos.chapter))} · ${esc(vname(C.panes.a.version))}</small></span><span>→</span></button>`);
+      const cont = h(`<button class="fx-btn primary block fx-continue" data-a="continue"><span class="fx-cont-ic">${IC.book}</span><span class="t">Continue reading<small class="u-c-inherit u-op-d8">${esc(refOf(pos.bookIdx, pos.chapter))} · ${esc(vname(C.panes.a.version))}</small></span><span>→</span></button>`);
       body.append(cont);
       cont.onclick = () => { const a = C.panes.a; closeSheet(); if (a.bookIdx !== pos.bookIdx || a.chapter !== pos.chapter) C.goTo(pos.bookIdx, pos.chapter); };
-      body.append(h(`<div style="height:12px"></div>`));
+      body.append(h(`<div class="fx-continue-gap"></div>`));
       const tw = h(`<div class="dv-today-slot"></div>`); body.append(tw); if (window.BibleyDevice) window.BibleyDevice.renderToday(tw);
       const st = planState();
-      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div style="height:12px"></div>${todayPlanHtml(st)}` : `<p class="fx-muted" style="margin:10px 0">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
+      const pc = h(`<div class="fx-card fx-today-plan">${streakCard()}${st ? `<div class="u-h-12px"></div>${todayPlanHtml(st)}` : `<p class="u-m-10px-0 fx-muted">Pick a reading plan to build a daily habit.</p><button class="fx-btn block" data-a="plans">${IC.flame}Start a reading plan</button>`}<div class="rc-slot"></div><div class="pg-slot"></div></div>`);
       body.append(pc); wirePlanCard(pc);
       if (window.BibleyRecap) window.BibleyRecap.renderToday(pc.querySelector(".rc-slot")); else pc.querySelector(".rc-slot").remove();
       if (PG()) PG().renderCard(pc.querySelector(".pg-slot")); else pc.querySelector(".pg-slot").remove();
       const rcs = h(`<div class="rcs-today" hidden></div>`); body.append(rcs); if (window.BibleyRecapStory) window.BibleyRecapStory.renderToday(rcs);
       const pb = pc.querySelector('[data-a="plans"]'); if (pb) pb.onclick = plansSheet;
-      const links = h(`<div class="fx-row fx-today-links"><button class="fx-btn small" data-a="mb" style="flex:1">${IC.bookmark}My Bible</button><button class="fx-btn small" data-a="pl" style="flex:1">${IC.flame}Plans</button><button class="fx-btn small" data-a="aa" style="flex:1">${IC.type}Settings</button></div>`);
+      const links = h(`<div class="fx-row fx-today-links"><button class="u-flex-1 fx-btn small" data-a="mb">${IC.bookmark}My Bible</button><button class="u-flex-1 fx-btn small" data-a="pl">${IC.flame}Plans</button><button class="u-flex-1 fx-btn small" data-a="aa">${IC.type}Settings</button></div>`);
       body.append(links);
       const MV = window.BibleyMemVerse;
       if (MV && MV.enabled()) { const mv = h(`<div class="mv-slot mv-today" data-a="memlist"></div>`); body.append(mv); MV.renderToday(mv); }
       else {
-        const memBtn = h(`<button class="fx-btn small block st-ib" data-a="memlist" style="margin:12px 0">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
+        const memBtn = h(`<button class="u-m-12px-0 fx-btn small block st-ib" data-a="memlist">${SVG_MEM}My memory verses</button>`); body.append(memBtn);
         memBtn.onclick = () => { const s = studio(); if (s) s.memoryList(); else toast("Memorize is still loading"); };
       }
       if (window.BibleyTen) window.BibleyTen.renderToday(body);
@@ -674,10 +674,10 @@
         <div class="fx-set"><label class="h"><span>Text size</span><span class="sz">${p.size}px</span></label><input class="fx-range" type="range" min="14" max="30" step="1" value="${p.size}" aria-label="Text size"></div>
         <div class="fx-set"><label class="h">Font</label>${seg("font", [["serif", "Serif"], ["sans", "Sans"]])}</div>
         <div class="fx-set"><label class="h">Line spacing</label>${seg("lh", [[1.5, "Tight"], [1.78, "Normal"], [2.1, "Roomy"]])}</div>
-        <div class="fx-set"><label class="h">Theme</label>${seg("theme", [["dark", '<span class="fx-theme-dot" style="background:#141b2e"></span>Dark'], ["sepia", '<span class="fx-theme-dot" style="background:#f4ecd8"></span>Sepia'], ["light", '<span class="fx-theme-dot" style="background:#fff"></span>Light']])}</div>
-        <div class="fx-set"><label class="h">Preview</label><div class="fx-preview"><sup style="color:var(--gold);font-size:.6em">1</sup> In the beginning was the Word, and the Word was with God, and the Word was God.</div></div>
+        <div class="fx-set"><label class="h">Theme</label>${seg("theme", [["dark", '<span class="u-bg-141b2e fx-theme-dot"></span>Dark'], ["sepia", '<span class="u-bg-f4ecd8 fx-theme-dot"></span>Sepia'], ["light", '<span class="u-bg-fff fx-theme-dot"></span>Light']])}</div>
+        <div class="fx-set"><label class="h">Preview</label><div class="fx-preview"><sup class="u-c-gold u-fs-d6em">1</sup> In the beginning was the Word, and the Word was with God, and the Word was God.</div></div>
         <div class="dv-settings-slot"></div>
-        <button class="fx-btn block" data-a="wn" style="margin-bottom:8px">What's new in Bibley</button>
+        <button class="u-mb-8px fx-btn block" data-a="wn">What's new in Bibley</button>
         <button class="fx-btn block" data-a="reset">Reset to default</button></div>`);
       body.append(el);
       const r = el.querySelector(".fx-range");
@@ -724,8 +724,8 @@
   function shareSheet(d) {
     openSheet("share", "Share verse", body => {
       const el = h(`<div><div class="fx-canvas-wrap"><canvas width="1080" height="1350" aria-label="Verse image preview"></canvas></div>
-        <div class="fx-seg" style="margin-bottom:12px">${Object.entries(CARD_STYLES).map(([k, s]) => `<button data-s="${k}" class="${k === cardStyle ? "on" : ""}">${s.name}</button>`).join("")}</div>
-        <div class="fx-row"><button class="fx-btn primary" data-a="share" style="flex:1">${IC.share}Share image</button><button class="fx-btn" data-a="save" style="flex:1">${IC.download}Save image</button></div></div>`);
+        <div class="u-mb-12px fx-seg">${Object.entries(CARD_STYLES).map(([k, s]) => `<button data-s="${k}" class="${k === cardStyle ? "on" : ""}">${s.name}</button>`).join("")}</div>
+        <div class="fx-row"><button class="u-flex-1 fx-btn primary" data-a="share">${IC.share}Share image</button><button class="u-flex-1 fx-btn" data-a="save">${IC.download}Save image</button></div></div>`);
       body.append(el);
       const cv = el.querySelector("canvas"); drawCard(cv, d);
       el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { cardStyle = b.dataset.s; el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === b)); drawCard(cv, d); });

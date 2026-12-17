@@ -43,7 +43,7 @@
   let layer = null, css = null, seq = 0;
   function ensure() {
     if (!css) { css = document.createElement("style"); css.id = "bbgCss"; css.textContent =
-      "#bibleyAppBg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:#0a0f1d}#bibleyAppBg i{position:absolute;inset:0;background-size:cover;background-position:center}" +
+      "#bibleyAppBg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:#0a0f1d}#bibleyAppBg i{position:absolute;inset:0;background-size:cover!important;background-position:center!important}" +
       "#bibleyAppBg .bbg-scrim{background:rgba(12,17,32,var(--bbg-dim,.72))}html.theme-light #bibleyAppBg .bbg-scrim,html.theme-sepia #bibleyAppBg .bbg-scrim{background:rgba(250,247,240,var(--bbg-dim,.72))}" +
       "html.bbg-on,html.bbg-on body,html.bbg-on .pane,html.bbg-on .pager,html.bbg-on .reader,html.bbg-on .chapter,html.bbg-on main,html.bbg-on .app,html.bbg-on #app,html.bbg-on .panes{background:transparent!important;background-color:transparent!important}";
       document.head.appendChild(css); }
@@ -57,7 +57,7 @@
     if (v.id === "custom") { const b = await getPhoto(); if (my !== seq) return; if (!b) { de.classList.remove("bbg-on"); if (layer) layer.hidden = true; return; }
       if (photoUrl) URL.revokeObjectURL(photoUrl); photoUrl = URL.createObjectURL(b); bg = 'url("' + photoUrl + '")'; }
     else bg = (PRESETS.find(p => p.id === v.id) || {}).css || "";
-    ensure(); layer.hidden = false; layer.querySelector(".bbg-img").style.background = bg; layer.querySelector(".bbg-img").style.backgroundSize = "cover"; layer.querySelector(".bbg-img").style.backgroundPosition = "center";
+    ensure(); layer.hidden = false; layer.querySelector(".bbg-img").style.background = bg;
     layer.style.setProperty("--bbg-dim", String(v.dim)); de.classList.add("bbg-on"); de.dataset.appbg = v.id;
   }
   const thumb = id => { const p = PRESETS.find(x => x.id === id); return p ? p.css : ""; };

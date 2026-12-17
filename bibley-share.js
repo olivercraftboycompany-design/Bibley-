@@ -179,7 +179,7 @@
   async function copy(t, okMsg) {
     let ok = false;
     try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.copyText) ok = await FX.ui.copyText(t); else { await navigator.clipboard.writeText(t); ok = true; } } catch {}
-    if (!ok) try { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {}
+    if (!ok) try { const ta = document.createElement("textarea"); ta.value = t; ta.className = "u-copy-buffer"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {}
     toast(ok ? (okMsg || "Link copied") : "Couldn't copy. Press and hold the link to copy it.");
   }
 

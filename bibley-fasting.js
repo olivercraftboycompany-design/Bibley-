@@ -22,20 +22,20 @@
       const goalMs = (a.goal || 0) * 3600e3;
       h += '<div class="fx-card bt-fastnow"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.fast + esc(kindName(a.kind)) + '</div><span class="bt-pill">since ' + esc(D.fmtTime(a.start)) + (D.dayStr(new Date(a.start)) !== D.dayStr() ? ", " + esc(D.fmtDay(D.dayStr(new Date(a.start)), { short: true })) : "") + "</span></div>" +
         '<div class="bt-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div><b class="bt-ftime">0:00:00</b><span class="bt-fgoal">' + (a.goal ? "goal " + a.goal + " h" : "no goal") + "</span></div></div>" +
-        (a.focus ? '<p class="bt-big" style="font-size:16px;text-align:center">Praying for: ' + esc(a.focus) + "</p>" : "") +
-        '<label class="bt-field"><span>Notes and prayers</span><textarea data-f="notes" style="min-height:90px" placeholder="What is God showing you?"></textarea></label>' +
+        (a.focus ? '<p class="u-fs-16px u-ta-center bt-big">Praying for: ' + esc(a.focus) + "</p>" : "") +
+        '<label class="bt-field"><span>Notes and prayers</span><textarea data-f="notes" class="u-minh-90px" placeholder="What is God showing you?"></textarea></label>' +
         '<div class="bt-row"><button type="button" class="fx-btn primary" data-a="end">End the fast</button><button type="button" class="fx-btn" data-a="cancel">Cancel it</button></div></div>';
     } else {
-      h += '<div class="fx-card"><div class="fx-eyebrow">' + T.IC.fast + 'Start a fast</div><label class="bt-field" style="margin-top:10px"><span>Kind</span><select data-f="kind">' + KINDS.map(k => '<option value="' + k[0] + '">' + k[1] + "</option>").join("") + "</select></label>" +
-        '<div class="bt-field"><span>Goal</span><div class="bt-chips" style="flex-wrap:wrap" data-goal>' + GOALS.map(g => '<button type="button" class="bt-chip' + (g === 16 ? " on" : "") + '" data-g="' + g + '">' + g + " h</button>").join("") + '<button type="button" class="bt-chip" data-g="0">No goal</button></div></div>' +
+      h += '<div class="fx-card"><div class="fx-eyebrow">' + T.IC.fast + 'Start a fast</div><label class="u-mt-10px bt-field"><span>Kind</span><select data-f="kind">' + KINDS.map(k => '<option value="' + k[0] + '">' + k[1] + "</option>").join("") + "</select></label>" +
+        '<div class="bt-field"><span>Goal</span><div class="u-fw-wrap bt-chips" data-goal>' + GOALS.map(g => '<button type="button" class="bt-chip' + (g === 16 ? " on" : "") + '" data-g="' + g + '">' + g + " h</button>").join("") + '<button type="button" class="bt-chip" data-g="0">No goal</button></div></div>' +
         '<label class="bt-field"><span>What are you praying about? (optional)</span><input type="text" data-f="focus" maxlength="120" placeholder="Guidance, a friend, our church\u2026"></label>' +
         '<button type="button" class="fx-btn primary block" data-a="start">Start now</button><p class="bt-credit">If you are pregnant, have a medical condition or take medication, talk with your doctor before fasting from food.</p></div>';
     }
     const v = VERSES[Math.abs(D.diffDays("2026-01-01", D.dayStr())) % VERSES.length], r = T.parseRef(v[0]);
-    h += '<button type="button" class="bt-item" data-a="verse" style="margin-bottom:6px"><div class="bt-it-b"><b>' + esc(v[0]) + "</b><small>" + esc(v[1]) + "</small></div></button>";
+    h += '<button type="button" class="u-mb-6px bt-item" data-a="verse"><div class="bt-it-b"><b>' + esc(v[0]) + "</b><small>" + esc(v[1]) + "</small></div></button>";
     const totalMs = hist.reduce((s, f) => s + (f.end - f.start), 0), longest = hist.reduce((m, f) => Math.max(m, f.end - f.start), 0);
-    h += '<div class="bt-gl">Your fasts</div><div class="bt-tiles" style="grid-template-columns:repeat(3,1fr)"><div class="bt-tile"><b>' + hist.length + '</b><span>completed</span></div><div class="bt-tile"><b>' + (longest ? hrs(longest) : "\u2013") + '</b><span>longest</span></div><div class="bt-tile"><b>' + (totalMs ? hrs(totalMs) : "\u2013") + "</b><span>in all</span></div></div>";
-    h += hist.length ? '<div class="bt-list" style="margin-top:10px">' + hist.slice(0, 60).map(f => '<button type="button" class="bt-item" data-id="' + esc(f.id) + '"><div class="bt-it-b"><b>' + esc(kindName(f.kind)) + " \u00b7 " + hrs(f.end - f.start) + (f.goal ? (f.end - f.start >= f.goal * 3600e3 ? " \u2713" : " of " + f.goal + " h") : "") + "</b><small>" + esc([f.focus, f.notes].filter(Boolean).join(" \u00b7 ") || "No notes") + '</small></div><div class="bt-it-r">' + esc(D.fmtDay(D.dayStr(new Date(f.start)), { short: true, wd: "short" })) + "</div></button>").join("") + "</div>" : '<p class="bt-muted">Fasts you finish show here.</p>';
+    h += '<div class="bt-gl">Your fasts</div><div class="u-gtc-r3 bt-tiles"><div class="bt-tile"><b>' + hist.length + '</b><span>completed</span></div><div class="bt-tile"><b>' + (longest ? hrs(longest) : "\u2013") + '</b><span>longest</span></div><div class="bt-tile"><b>' + (totalMs ? hrs(totalMs) : "\u2013") + "</b><span>in all</span></div></div>";
+    h += hist.length ? '<div class="u-mt-10px bt-list">' + hist.slice(0, 60).map(f => '<button type="button" class="bt-item" data-id="' + esc(f.id) + '"><div class="bt-it-b"><b>' + esc(kindName(f.kind)) + " \u00b7 " + hrs(f.end - f.start) + (f.goal ? (f.end - f.start >= f.goal * 3600e3 ? " \u2713" : " of " + f.goal + " h") : "") + "</b><small>" + esc([f.focus, f.notes].filter(Boolean).join(" \u00b7 ") || "No notes") + '</small></div><div class="bt-it-r">' + esc(D.fmtDay(D.dayStr(new Date(f.start)), { short: true, wd: "short" })) + "</div></button>").join("") + "</div>" : '<p class="bt-muted">Fasts you finish show here.</p>';
     h += "</div>";
     body.innerHTML = h;
     body.querySelector('[data-a="verse"]').onclick = () => { if (r) T.go(r.b, r.c, r.v, r.v2); };
@@ -61,8 +61,8 @@
   function details(f, scr) {
     if (!f) return;
     FX.ui.openSheet("fast-detail", kindName(f.kind), body => {
-      body.innerHTML = '<p class="bt-big" style="font-size:18px">' + hrs(f.end - f.start) + (f.goal ? " (goal " + f.goal + " h)" : "") + '</p><p class="bt-muted">' + esc(D.fmtDay(D.dayStr(new Date(f.start)), { wd: true, year: true })) + ", " + esc(D.fmtTime(f.start)) + " to " + esc(D.fmtTime(f.end)) + "</p>" +
-        (f.focus ? "<p><b>Praying for:</b> " + esc(f.focus) + "</p>" : "") + (f.notes ? '<p style="white-space:pre-wrap;line-height:1.6">' + esc(f.notes) + "</p>" : "") +
+      body.innerHTML = '<p class="u-fs-18px bt-big">' + hrs(f.end - f.start) + (f.goal ? " (goal " + f.goal + " h)" : "") + '</p><p class="bt-muted">' + esc(D.fmtDay(D.dayStr(new Date(f.start)), { wd: true, year: true })) + ", " + esc(D.fmtTime(f.start)) + " to " + esc(D.fmtTime(f.end)) + "</p>" +
+        (f.focus ? "<p><b>Praying for:</b> " + esc(f.focus) + "</p>" : "") + (f.notes ? '<p class="u-ws-pre-wrap u-lh-1d6">' + esc(f.notes) + "</p>" : "") +
         '<div class="bt-row"><button type="button" class="fx-btn" data-a="del">' + T.IC.trash + "Delete</button></div>";
       body.querySelector('[data-a="del"]').onclick = async () => { if (!(await bConfirm("Delete this fast from your history?", { title: "Delete fast?", okLabel: "Delete", danger: true }))) return; S.del(f.id); FX.ui.closeSheet(); setTimeout(() => scr.rerender(), 300); };
     });
@@ -81,7 +81,7 @@
   T.addToday({ key: "fast", name: "Fasting (while a fast is running)", show: () => !!active(), render(el) {
     const a = active(); if (!a) return;
     const ms = Date.now() - a.start;
-    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.fast + "Fasting \u00b7 " + esc(kindName(a.kind)) + '</div><button type="button" class="fx-btn small" data-a="o">Open</button></div><p class="bt-big">' + hrs(ms) + (a.goal ? " of " + a.goal + " h" : "") + "</p>" + (a.goal ? '<div class="bt-bar"><i style="width:' + Math.min(100, ms / (a.goal * 3600e3) * 100) + '%"></i></div>' : "") + (a.focus ? '<p class="bt-muted" style="margin:8px 0 0">Praying for: ' + esc(a.focus) + "</p>" : "") + "</div>";
+    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.fast + "Fasting \u00b7 " + esc(kindName(a.kind)) + '</div><button type="button" class="fx-btn small" data-a="o">Open</button></div><p class="bt-big">' + hrs(ms) + (a.goal ? " of " + a.goal + " h" : "") + "</p>" + (a.goal ? '<div class="bt-bar"><i style="width:' + Math.min(100, ms / (a.goal * 3600e3) * 100) + '%"></i></div>' : "") + (a.focus ? '<p class="u-m-8px-0-0 bt-muted">Praying for: ' + esc(a.focus) + "</p>" : "") + "</div>";
     el.querySelector('[data-a="o"]').onclick = open;
   } });
 

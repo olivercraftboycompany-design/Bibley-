@@ -24,7 +24,7 @@
   function listView(body, scr) {
     body.innerHTML = '<div class="bt-wrap"><div class="bt-search">' + T.IC.search + '<input type="search" placeholder="Search: Abraham, ark, Pharisees, Bethlehem" aria-label="Search the Bible dictionary" value="' + esc(q) + '" enterkeyhint="search"></div>' +
       '<div class="bt-chips bt-letters">' + "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(L => '<button type="button" class="bt-chip' + (letter === L ? " on" : "") + '" data-l="' + L + '">' + L + "</button>").join("") + "</div>" +
-      '<label class="bt-muted" style="display:flex;gap:8px;align-items:center;margin:0 2px 10px"><input type="checkbox" data-a="full"' + (full ? " checked" : "") + "> Also search inside the entries</label>" +
+      '<label class="u-d-flex u-gap-8px u-ai-center u-m-0-2px-10px bt-muted"><input type="checkbox" data-a="full"' + (full ? " checked" : "") + "> Also search inside the entries</label>" +
       '<div class="bt-dres" aria-live="polite"></div><p class="bt-credit">Easton\'s Bible Dictionary (1897, public domain). Verse links from Theographic Bible Metadata (CC BY-SA 4.0).</p></div>';
     const inp = body.querySelector("input[type=search]"), res = body.querySelector(".bt-dres");
     const run = async () => {
@@ -52,8 +52,8 @@
         if (!e) { body.innerHTML = '<div class="bt-wrap">' + T.empty(T.IC.dict, "Not in the dictionary", term) + "</div>"; return; }
         scr.title(e.t);
         const inTree = window.BibleyFamily && window.BibleyFamily.find(e.t);
-        body.innerHTML = '<div class="bt-wrap bt-dentry"><h2 class="bt-big" style="font-size:26px;margin-top:0">' + esc(e.t) + "</h2>" +
-          (e.k ? '<div class="bt-row" style="margin-bottom:8px">' + (e.k & 1 ? '<span class="bt-pill">Person</span>' : "") + (e.k & 2 ? '<span class="bt-pill">Place</span>' : "") + "</div>" : "") +
+        body.innerHTML = '<div class="bt-wrap bt-dentry"><h2 class="u-fs-26px u-mt-0 bt-big">' + esc(e.t) + "</h2>" +
+          (e.k ? '<div class="u-mb-8px bt-row">' + (e.k & 1 ? '<span class="bt-pill">Person</span>' : "") + (e.k & 2 ? '<span class="bt-pill">Place</span>' : "") + "</div>" : "") +
           '<div class="bt-dtext">' + bodyHtml(e.body) + "</div>" +
           (inTree ? '<button type="button" class="fx-btn small" data-a="tree">' + T.IC.tree + "See " + esc(e.t) + " in the family tree</button>" : "") +
           '<p class="bt-credit">Easton\'s Bible Dictionary (1897).</p></div>';
@@ -71,7 +71,7 @@
     ss.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => {
       const v = ss.value.trim(), me = ++my; if (v.length < 3 || /\d/.test(v)) { box.innerHTML = ""; return; }
       try { const r = await T.work("dict.search", { q: v }); if (me !== my) return; const hits = r.hits.filter(x => x.s <= 1).slice(0, 3);
-        box.innerHTML = hits.length ? '<div class="bt-gl" style="margin-top:4px">Bible dictionary</div><div class="bt-chips" style="flex-wrap:wrap">' + hits.map((x, i) => '<button type="button" class="bt-chip" data-i="' + i + '">' + T.IC.dict.replace(/width="20" height="20"/, 'width="14" height="14"') + esc(x.t) + "</button>").join("") + "</div>" : "";
+        box.innerHTML = hits.length ? '<div class="u-mt-4px bt-gl">Bible dictionary</div><div class="u-fw-wrap bt-chips">' + hits.map((x, i) => '<button type="button" class="bt-chip" data-i="' + i + '">' + T.IC.dict.replace(/width="20" height="20"/, 'width="14" height="14"') + esc(x.t) + "</button>").join("") + "</div>" : "";
         box.querySelectorAll("[data-i]").forEach(b => b.onclick = () => openEntry(hits[+b.dataset.i].t));
       } catch (e) { box.innerHTML = ""; }
     }, 260); });

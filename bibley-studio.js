@@ -283,9 +283,9 @@
         '<div class="fx-set"><label class="h"><span>Text size</span><span class="st-sz">' + o.size + '%</span></label><input class="fx-range" type="range" min="70" max="140" step="5" value="' + o.size + '" aria-label="Text size"></div>' +
         '<label class="st-check"><input type="checkbox" data-o="mark" ' + (o.mark ? "checked" : "") + '> Show the Bibley mark</label>' +
         '<label class="st-check"><input type="checkbox" data-o="shadow" ' + (o.shadow !== false ? "checked" : "") + '> Text shadow</label>' +
-        '<p class="st-wphow" ' + (SIZES[o.format].phone ? "" : "hidden ") + 'style="margin:4px 2px 10px"><button type="button" data-a="how" style="border:0;background:none;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;padding:0">How to set it as your wallpaper</button></p>' +
-        '<div class="fx-row st-actions"><button class="fx-btn primary" data-a="share" type="button" style="flex:1">' + ICON.share + " Share</button>" +
-        '<button class="fx-btn" data-a="dl" type="button" style="flex:1">' + ICON.download + " Download</button></div></div>");
+        '<p class="u-m-4px-2px-10px st-wphow" ' + (SIZES[o.format].phone ? "" : "hidden ") + '><button type="button" data-a="how" class="u-bd-0 u-bg-none u-c-gold u-td-underline u-cur-pointer u-font-inherit u-p-0">How to set it as your wallpaper</button></p>' +
+        '<div class="fx-row st-actions"><button class="u-flex-1 fx-btn primary" data-a="share" type="button">' + ICON.share + " Share</button>" +
+        '<button class="u-flex-1 fx-btn" data-a="dl" type="button">' + ICON.download + " Download</button></div></div>");
       body.append(el);
       const cv = el.querySelector(".st-preview canvas"), pv = el.querySelector(".st-preview");
       el.querySelectorAll(".st-bg canvas").forEach((t, n) => setTimeout(() => { const k = t.closest(".st-bg").dataset.bg; const big = document.createElement("canvas"); big.width = 270; big.height = 360; const bc = big.getContext("2d"); bc.save(); bc.scale(.25, .1875); BGS[k].draw(bc, 1080, 1920); bc.restore(); t.getContext("2d").drawImage(big, 0, 0, 90, 120); }, 40 + n * 12));
@@ -314,7 +314,7 @@
       el.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Verse wallpapers"); };
       el.querySelectorAll(".st-seg[data-k=format] button").forEach(b => b.addEventListener("click", () => { el.querySelector(".st-wphow").hidden = !SIZES[o.format].phone; }));
       const NATW = window.BibleyDeviceNative && typeof window.BibleyDeviceNative.setWallpaper === "function" ? window.BibleyDeviceNative : null;
-      if (NATW) { const sb = h('<button class="fx-btn" data-a="setwp" type="button" style="flex:1">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
+      if (NATW) { const sb = h('<button class="u-flex-1 fx-btn" data-a="setwp" type="button">Set as wallpaper</button>'); el.querySelector(".st-actions").appendChild(sb);
         sb.onclick = async () => { const c = await full(); madeOne(); let r = ""; try { r = NATW.setWallpaper(c.toDataURL("image/png"), o.format === "home" ? "home" : o.format === "lock" ? "lock" : "both"); } catch (e) { r = "error"; } toast(r === "ok" ? "Wallpaper set" : "Couldn't set it here; use Download instead"); }; }
       redraw();
     });
@@ -362,12 +362,12 @@
         '<div class="st-levels" role="group" aria-label="Level">' + LEVELS.map((l, i) => '<button type="button" class="st-lv" data-l="' + i + '" aria-label="Level ' + (i + 1) + ": " + l + '"></button>').join("") + "</div>" +
         '<div class="st-lvname"></div><div class="fx-vtext st-text" aria-live="polite"></div>' +
         '<p class="fx-muted st-hint">Say it out loud. Tap a blank to peek.</p>' +
-        '<div class="fx-row"><button class="fx-btn" data-a="less" type="button" style="flex:1">Show more</button><button class="fx-btn primary" data-a="more" type="button" style="flex:1">Hide more</button></div>' +
-        '<div style="height:10px"></div><button class="fx-btn block" data-a="test" type="button">' + ICON.check + " Test me: type it from memory</button>" +
+        '<div class="fx-row"><button class="u-flex-1 fx-btn" data-a="less" type="button">Show more</button><button class="u-flex-1 fx-btn primary" data-a="more" type="button">Hide more</button></div>' +
+        '<div class="u-h-10px"></div><button class="fx-btn block" data-a="test" type="button">' + ICON.check + " Test me: type it from memory</button>" +
         '<div class="st-test" hidden><textarea class="fx-textarea" rows="4" placeholder="Type the verse from memory..." aria-label="Type the verse from memory" autocapitalize="sentences"></textarea>' +
-        '<div class="fx-row" style="margin-top:8px"><button class="fx-btn primary" data-a="check" type="button" style="flex:1">Check</button><button class="fx-btn" data-a="hide" type="button">Back</button></div><div class="st-result"></div></div>' +
+        '<div class="u-mt-8px fx-row"><button class="u-flex-1 fx-btn primary" data-a="check" type="button">Check</button><button class="fx-btn" data-a="hide" type="button">Back</button></div><div class="st-result"></div></div>' +
         '<div class="st-foot fx-muted"></div>' +
-        '<button class="fx-btn small block" data-a="list" type="button" style="margin-top:10px">' + ICON.brain + " My memory verses</button></div>");
+        '<button class="u-mt-10px fx-btn small block" data-a="list" type="button">' + ICON.brain + " My memory verses</button></div>");
       body.append(el);
       const txt = el.querySelector(".st-text"), foot = el.querySelector(".st-foot");
       const draw = () => {
@@ -403,9 +403,9 @@
   function memoryList() {
     openSheet("memlist", "My memory verses", body => {
       const all = memAll().verses; const keys = Object.keys(all).sort((a, b) => (all[b].practiced || all[b].added || 0) - (all[a].practiced || all[a].added || 0));
-      if (!keys.length) { body.append(h('<div class="fx-card"><p class="fx-muted" style="margin:0">No memory verses yet. Tap any verse in the reader, then tap <b>Memorize</b>.</p></div>')); return; }
+      if (!keys.length) { body.append(h('<div class="fx-card"><p class="u-m-0 fx-muted">No memory verses yet. Tap any verse in the reader, then tap <b>Memorize</b>.</p></div>')); return; }
       const done = keys.filter(k => (all[k].best || 0) >= 90).length;
-      body.append(h('<p class="fx-muted" style="margin:0 0 10px">' + keys.length + " verse" + (keys.length === 1 ? "" : "s") + " " + DOT + " " + done + " memorized</p>"));
+      body.append(h('<p class="u-m-0-0-10px fx-muted">' + keys.length + " verse" + (keys.length === 1 ? "" : "s") + " " + DOT + " " + done + " memorized</p>"));
       const list = h('<div class="st-memlist"></div>'); body.append(list);
       keys.forEach(k => {
         const r = all[k], pct = Math.round(((r.level || 0) / 5) * 100);

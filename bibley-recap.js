@@ -308,7 +308,7 @@
         '<div class="rc-view"></div>' +
         '<div class="rc-actions"><button type="button" class="fx-btn" data-a="copy">' + IC.copy + "<span>" + esc(T("Copy")) + "</span></button>" +
         '<button type="button" class="fx-btn" data-a="share">' + IC.img + "<span>" + esc(T("Share image")) + "</span></button></div>" +
-        '<button type="button" class="fx-muted rc-foot rc-howlink" data-a="how" style="border:0;background:none;cursor:pointer;text-decoration:underline;font:inherit;padding:0">' + esc(T("How Recap counts")) + "</button></div>");
+        '<button type="button" class="u-bd-0 u-bg-none u-cur-pointer u-td-underline u-font-inherit u-p-0 fx-muted rc-foot rc-howlink" data-a="how">' + esc(T("How Recap counts")) + "</button></div>");
       body.append(root);
       if (window.BibleyHymns) window.BibleyHymns.mount(root.querySelector(".rc-music"));
       root.querySelector('[data-a="how"]').onclick = () => { if (window.BibleySettings && window.BibleySettings.openTip) window.BibleySettings.openTip("Recap counts"); };

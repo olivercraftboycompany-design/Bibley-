@@ -154,7 +154,7 @@
     kids.forEach((el, i) => {
       if (el.classList.contains("fx-votd")) m.votd = [el];
       else if (el.classList.contains("fx-wis-slot") || el.classList.contains("fx-wis")) m.wisdom = [el];
-      else if (el.classList.contains("fx-continue")) { m.continue = [el]; const nx = kids[i + 1]; if (nx && !nx.className && nx.tagName === "DIV" && !nx.children.length) m.continue.push(nx); }
+      else if (el.classList.contains("fx-continue")) { m.continue = [el]; const nx = kids[i + 1]; if (nx && nx.classList.contains("fx-continue-gap")) m.continue.push(nx); }
       else if (el.classList.contains("dv-today-slot")) m.focus = [el];
       else if (el.classList.contains("fx-today-plan")) m.plan = [el];
       else if (el.classList.contains("rcs-today")) m.recap = [el];
@@ -550,10 +550,10 @@
       : st.state === "never" ? "Not saved \u00b7 needs internet"
       : "Not saved on this phone" + (st.error ? " \u00b7 last try: " + st.error : "");
     const box = (id, title) => '<div class="bs-row bs-static ob-row" data-ob="' + esc(id) + '"><span class="bs-ic">' + IC.book + '</span><span class="bs-t">' + esc(title) + '<small class="ob-st" aria-live="polite">Checking\u2026</small></span><span class="ob-btns"></span></div>';
-    el.innerHTML = '<p class="bs-note" style="margin:4px 6px 10px">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
+    el.innerHTML = '<p class="u-m-4px-6px-10px bs-note">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
       (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
       group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
-      '<p class="bs-note" style="margin:8px 6px">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
+      '<p class="u-m-8px-6px bs-note">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
     const paint = (rowEl, st) => {
       if (!rowEl || !el.isConnected) return;
       const id = rowEl.dataset.ob, stEl = rowEl.querySelector(".ob-st"), bt = rowEl.querySelector(".ob-btns");
@@ -727,7 +727,7 @@
         `<div class="bv-status" data-bv-status>${esc(p.mode === "natural" ? status : "Uses your phone's text-to-speech, picking its most natural voice.")}</div>`, "voice");
       if (p.mode === "natural") {
         html += field("Reader", `<div class="bv-voices">${BV.VOICES.map(v => `<div class="bv-voice${v[0] === p.voice ? " on" : ""}" role="button" tabindex="0" data-bv="${v[0]}"><span class="bv-vn"><b>${esc(v[1])}</b><small>${esc(v[2])}</small></span><button type="button" class="bv-play" data-bvplay="${v[0]}">Play</button></div>`).join("")}</div>` +
-          (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="fx-btn primary block" data-bvdl style="margin-top:12px">Download Bibley Voice</button>`), "reader");
+          (vs.state === "ready" || vs.cached ? "" : `<button type="button" class="u-mt-12px fx-btn primary block" data-bvdl>Download Bibley Voice</button>`), "reader");
       }
     }
     const BN = window.BibleyNarration;
@@ -873,21 +873,21 @@
       const runs = (m.backends || []).map(b => b === "webgpu" ? "WebGPU" : "CPU").join(" or ") || "n/a";
       return '<div class="ai-model' + (on ? " on" : "") + '" data-model="' + m.id + '" data-anchor="aimodel' + (i + 1) + '"><div class="ai-mh"><span class="ai-mname">' + esc(m.name) + "</span>" + (m.tag === "Recommended" ? '<em class="ai-fam bibley">Recommended</em>' : "") + (on ? '<span class="ai-use">In use</span>' : "") + "</div>" +
         '<div class="ai-msub">' + esc(m.about) + " \u00b7 " + esc(m.params) + " parameters" + (m.tag === "Recommended" || String(m.about || "").indexOf(m.tag) === 0 ? "" : " \u00b7 " + esc(m.tag)) + " \u00b7 " + esc(m.size) + "</div>" +
-        '<p class="ai-mdesc">' + esc(m.desc) + ' Full King James verse lookup and teachings built in.</p><div class="ai-mid">Runs on: ' + esc(runs) + '</div><div class="ai-mav bs-note" style="margin:4px 0 0"></div>' +
+        '<p class="ai-mdesc">' + esc(m.desc) + ' Full King James verse lookup and teachings built in.</p><div class="ai-mid">Runs on: ' + esc(runs) + '</div><div class="u-m-4px-0-0 ai-mav bs-note"></div>' +
         (m.id === "bibley-3.0" && window.BibleyV3 ? '<div class="ai-v3"><button type="button" class="bs-row bs-pick' + (window.BibleyV3.prefs().lite ? " on" : "") + '" data-act="v3lite"><span class="bs-t">Lite mode<small>Look-ups only: no language model download. Verses, word meanings, Hebrew and Greek still work</small></span><span class="bs-check">' + (window.BibleyV3.prefs().lite ? "\u2713" : "") + '</span></button><div class="ai-v3d"><span class="ai-v3s">Word brain: checking\u2026</span><button type="button" class="fx-btn small" data-act="v3data">Download for offline</button></div><p class="bs-note">Sources: Strong\u2019s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA), Webster\u2019s 1913 dictionary (public domain), Hebrew Bible: Open Scriptures Hebrew Bible / Westminster Leningrad Codex (CC BY 4.0), Greek NT: Robinson\u2013Pierpont Byzantine Textform 2018 (public domain), KJV with Strong\u2019s numbers (public domain).</p></div>' : "") +
         '<div class="ai-mst">Checking\u2026</div><div class="ai-prog" hidden><i></i></div><div class="ai-btns">' +
         (on ? "" : '<button type="button" class="fx-btn small primary" data-act="use-' + m.id + '">Use this model</button>') +
         '<button type="button" class="fx-btn small' + (on ? " primary" : "") + '" data-act="dl-' + m.id + '">Download &amp; Load</button><button type="button" class="fx-btn small" data-act="test-' + m.id + '">Test</button><button type="button" class="fx-btn small" data-act="clear-' + m.id + '">Clear</button></div></div>'; };
     const tier = L.cloudTier ? L.cloudTier(c) : "api", pickTier = c.tier === "auto" ? tier : c.tier, bst = L.bcStatus ? L.bcStatus() : "signedout";
-    const bcNote = bst === "tab" ? '<div class="bs-banner bs-movebn" style="margin:8px 0 2px">' + IC.sync + '<span>Bibley is moving your account to its new server by itself. Bibley Cloud works as soon as that finishes.</span></div>'
-      : bst === "signedout" ? '<div class="bs-banner" style="margin:8px 0 2px">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
-    const cloudHtml = local ? "" : '<div class="bs-gl" style="margin:10px 4px 4px">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
-      (pickTier === "bcloud" ? '<div class="bs-gl" style="margin:10px 4px 4px">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"], ["bcl", "Bibley Xeon"]]) + bcNote +
-          '<p class="bs-note" style="margin:8px 4px 4px">' + (c.bc === "bc3" ? "Bibley Cloud 3.0: quick, lighter answers." : c.bc === "bcl" ? "Bibley Xeon: Bibley's own small AI, fast. If it's busy, Bibley Cloud 3.0 answers." : "Bibley Cloud 4.0: fuller answers with verses.") + " Runs on Bibley's own server. Everyone gets 100 Bibley Cloud replies a day (3.0, 4.0 and Xeon together); after that, or when you're offline, Bibley 3.0 on this device answers. Other AI features (writing helper, verse finder, calls) use Bibley API.</p>"
-        : '<div class="bs-gl" style="margin:10px 4px 4px">Bibley API model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Bibley Pro"], ["gemini", "Bibley Flash"], ["qwen", "Bibley Plus"]]) +
-          '<p class="bs-note" style="margin:8px 4px 4px">' + esc(L.cloudName(c.cloud)) + " is main and " + esc(L.backupName(c.cloud)) + " backs it up. Every AI feature uses it, Study Assistant and voice calls included. If Bibley API can't be reached, or you're offline, Bibley 3.0 on this device answers.</p>");
+    const bcNote = bst === "tab" ? '<div class="u-m-8px-0-2px bs-banner bs-movebn">' + IC.sync + '<span>Bibley is moving your account to its new server by itself. Bibley Cloud works as soon as that finishes.</span></div>'
+      : bst === "signedout" ? '<div class="u-m-8px-0-2px bs-banner">' + IC.user + '<span>Sign in or make a free account to use Bibley Cloud</span><button type="button" class="fx-btn small primary" data-go="account">Sign in</button></div>' : "";
+    const cloudHtml = local ? "" : '<div class="u-m-10px-4px-4px bs-gl">Cloud</div>' + seg("tier", pickTier, [["bcloud", "Bibley Cloud"], ["api", "Bibley API"]]) +
+      (pickTier === "bcloud" ? '<div class="u-m-10px-4px-4px bs-gl">Bibley Cloud model</div>' + seg("bc", c.bc, [["bc4", "Bibley Cloud 4.0"], ["bc3", "Bibley Cloud 3.0"], ["bcl", "Bibley Xeon"]]) + bcNote +
+          '<p class="u-m-8px-4px-4px bs-note">' + (c.bc === "bc3" ? "Bibley Cloud 3.0: quick, lighter answers." : c.bc === "bcl" ? "Bibley Xeon: Bibley's own small AI, fast. If it's busy, Bibley Cloud 3.0 answers." : "Bibley Cloud 4.0: fuller answers with verses.") + " Runs on Bibley's own server. Everyone gets 100 Bibley Cloud replies a day (3.0, 4.0 and Xeon together); after that, or when you're offline, Bibley 3.0 on this device answers. Other AI features (writing helper, verse finder, calls) use Bibley API.</p>"
+        : '<div class="u-m-10px-4px-4px bs-gl">Bibley API model</div>' + seg("cloud", c.cloud || "groq", [["groq", "Bibley Pro"], ["gemini", "Bibley Flash"], ["qwen", "Bibley Plus"]]) +
+          '<p class="u-m-8px-4px-4px bs-note">' + esc(L.cloudName(c.cloud)) + " is main and " + esc(L.backupName(c.cloud)) + " backs it up. Every AI feature uses it, Study Assistant and voice calls included. If Bibley API can't be reached, or you're offline, Bibley 3.0 on this device answers.</p>");
     if (noLocal) el.innerHTML = group("Engine", cloudHtml + '<p class="bs-note bs-note-pad">On-device AI is off on phones and tablets, so Bibley uses its cloud AI here. Verse look-ups, word meanings and Hebrew and Greek still work offline.</p>', "aiswitch");
-    else el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud"], ["local", "Offline"]]) + cloudHtml + (local ? '<p class="bs-note" style="margin:8px 4px 4px">Runs on this phone and works offline. When you pick a cloud, Bibley still answers here by itself whenever you\'re offline.</p>' : ""), "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="bs-card" data-anchor="aimode" style="padding:12px 14px;margin:6px 0 4px"><b>Lite mode is on</b><p class="bs-note" style="margin:4px 0 10px">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
+    else el.innerHTML = group("Engine", seg("mode", local ? "local" : "cloud", [["cloud", "Cloud"], ["local", "Offline"]]) + cloudHtml + (local ? '<p class="u-m-8px-4px-4px bs-note">Runs on this phone and works offline. When you pick a cloud, Bibley still answers here by itself whenever you\'re offline.</p>' : ""), "aiswitch") + (window.BibleyV3 && window.BibleyV3.prefs().lite ? '<div class="u-p-12px-14px u-m-6px-0-4px bs-card" data-anchor="aimode"><b>Lite mode is on</b><p class="u-m-4px-0-10px bs-note">Bibley 3.0 answers with look-ups (verses, word meanings, Hebrew and Greek). Turn on its language model for conversation, open questions and the writing tools.</p><button type="button" class="fx-btn primary" data-act="v3full">Use full model</button></div>' : '<span data-anchor="aimode"></span>') +
       (local ? '<div class="bs-gl ai-agents-h" data-anchor="aiagents">Offline \u00b7 Bibley Agents</div><p class="bs-note ai-agents-sub">On-device AI that runs on this phone and works offline once downloaded.</p><div class="ai-models" data-anchor="aidl">' + MS.map(card).join("") + "</div>" +
         group("Device backend", be("auto", "Auto (fast CPU engine, else WebGPU)", "Recommended") + be("webgpu", "WebGPU", "Uses the graphics chip, on devices with WebGPU") + be("cpu", "CPU (WASM)", "Uses several cores when the browser allows it"), "aibackend") +
         '<p class="bs-note ai-caps">Detected: checking this device\u2026</p>'
@@ -1130,7 +1130,7 @@
 
   PAGES.privacy = { title: "Privacy", render(el) {
     const M_ = M(), memOn = !!(M_ && M_.enabled && M_.enabled());
-    const sec = (t, body) => '<p style="margin-top:16px"><b style="font-size:15px">' + t + "</b></p>" + body;
+    const sec = (t, body) => '<p class="u-mt-16px"><b class="u-fs-15px">' + t + "</b></p>" + body;
     el.innerHTML = '<div class="bs-card bs-prose">' +
       "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, journal, chats) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
@@ -1320,10 +1320,10 @@
   PAGES.playground = { title: "UI playground", render(el) {
     el.innerHTML = '<div class="bs-exp">' + IC.flask + "<span><b>Experimental</b> Every building block in the current theme, accent and flags.</span></div>" +
       '<div class="bs-gl">Buttons</div><div class="fx-row bs-pg-row"><button type="button" class="fx-btn primary">Primary</button><button type="button" class="fx-btn">Default</button><button type="button" class="fx-btn small">' + IC.star + 'Small</button><button type="button" class="fx-btn" disabled>Disabled</button></div>' +
-      '<div class="bs-gl">Card</div><div class="fx-card"><div class="fx-eyebrow">' + IC.sun + 'Eyebrow</div><p style="margin:8px 0 0">A flat card with a hairline border. <span class="fx-muted">Muted text.</span></p></div>' +
-      '<div class="bs-gl">Segmented and switches</div>' + seg("pgseg", "b", [["a", "One"], ["b", "Two"], ["c", "Three"]]) + '<div style="height:10px"></div>' + group("", swRow("pg1", "Switch on", "With a subtitle", true) + swRow("pg2", "Switch off", "", false)) +
+      '<div class="bs-gl">Card</div><div class="fx-card"><div class="fx-eyebrow">' + IC.sun + 'Eyebrow</div><p class="u-m-8px-0-0">A flat card with a hairline border. <span class="fx-muted">Muted text.</span></p></div>' +
+      '<div class="bs-gl">Segmented and switches</div>' + seg("pgseg", "b", [["a", "One"], ["b", "Two"], ["c", "Three"]]) + '<div class="u-h-10px"></div>' + group("", swRow("pg1", "Switch on", "With a subtitle", true) + swRow("pg2", "Switch off", "", false)) +
       '<div class="bs-gl">List rows</div>' + group("", row({ ic: IC.book, t: "Row with chevron", s: "Subtitle", act: "noop" }) + row({ ic: IC.notes, t: "Row with tag", right: '<span class="bs-tag">New</span>', act: "noop" })) +
-      '<div class="bs-gl">Input and slider</div><input class="fx-input" placeholder="Text input"><div style="height:10px"></div><input class="fx-range bs-range" type="range" min="0" max="10" value="6">' +
+      '<div class="bs-gl">Input and slider</div><input class="fx-input" placeholder="Text input"><div class="u-h-10px"></div><input class="fx-range bs-range" type="range" min="0" max="10" value="6">' +
       '<div class="bs-gl">Highlights</div><p class="bs-pv-t bs-hls"><span class="hl-yellow">yellow</span> <span class="hl-green">green</span> <span class="hl-blue">blue</span> <span class="hl-pink">pink</span> <span class="hl-purple">purple</span></p>' +
       '<div class="bs-gl">Overlays</div><div class="fx-row bs-pg-row"><button type="button" class="fx-btn small" data-act="toast">Show a toast</button><button type="button" class="fx-btn small" data-act="sheet">Open a sheet</button></div>';
     wire(el, { act: a => {

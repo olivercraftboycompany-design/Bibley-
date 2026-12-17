@@ -101,7 +101,7 @@
         let items;
         if (which === "past") items = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, -i); return { w: pick(d), label: fmtDay(d, today), seen: opened.has(d) }; });
         else items = saved.map(s => ({ w: { ref: s.ref, text: s.text, note: s.note, date: s.day }, label: s.day ? "From " + fmtDay(s.day, today) : "Saved", seen: false, savedItem: true }));
-        if (!items.length) { body.append(u.h('<p class="fx-muted" style="text-align:center;margin:18px 0">Nothing saved yet. Tap Save on a daily dose to keep it here.</p>')); }
+        if (!items.length) { body.append(u.h('<p class="u-ta-center u-m-18px-0 fx-muted">Nothing saved yet. Tap Save on a daily dose to keep it here.</p>')); }
         items.forEach(it => {
           const c = u.h('<div class="fx-card fx-wis fx-wis-past"><div class="fx-wis-head"><div class="fx-wis-day">' + esc(it.label) + '</div>' +
             (which === "past" ? '<div class="fx-wis-seen' + (it.seen ? " on" : "") + '">' + (it.seen ? "Opened" : "Missed") + '</div>' : "") + '</div>' +

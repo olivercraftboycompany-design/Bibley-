@@ -25,14 +25,14 @@
   function listView(body, scr) {
     const all = sorted(), ql = q.trim().toLowerCase();
     const items = ql ? all.filter(e => ((e.title || "") + " " + (e.body || "") + " " + (e.verses || []).map(vref).join(" ")).toLowerCase().includes(ql)) : all;
-    let html = '<div class="bt-wrap"><div class="fx-card bt-jprompt"><div class="fx-eyebrow">Today\'s prompt</div><p class="bt-big" style="font-size:17px">' + esc(prompt()) + '</p><button type="button" class="fx-btn small primary" data-a="new">' + T.IC.edit + "Write today's entry</button></div>" +
+    let html = '<div class="bt-wrap"><div class="fx-card bt-jprompt"><div class="fx-eyebrow">Today\'s prompt</div><p class="u-fs-17px bt-big">' + esc(prompt()) + '</p><button type="button" class="fx-btn small primary" data-a="new">' + T.IC.edit + "Write today's entry</button></div>" +
       '<div class="bt-search">' + T.IC.search + '<input type="search" placeholder="Search your journal" aria-label="Search your journal" value="' + esc(q) + '"></div><div class="bt-jlist">';
     if (!all.length) html += T.empty(T.IC.journal, "Your journal is empty", "Write a prayer, a reflection or what a verse means to you. Link verses to come back to them.");
     else if (!items.length) html += T.empty(T.IC.search, "Nothing matches", "Try another word.");
     let month = "";
     items.forEach(e => { const m = (e.date || "").slice(0, 7); if (m !== month) { month = m; html += '<div class="bt-gl">' + esc(D.MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4)) + "</div>"; }
       html += '<button type="button" class="bt-item" data-id="' + esc(e.id) + '"><div class="bt-it-b"><b>' + esc(e.title || firstLine(e.body) || "Untitled") + "</b><small>" + esc((e.body || "").replace(/\s+/g, " ").slice(0, 160)) + "</small>" +
-        ((e.verses || []).length ? '<small style="color:var(--gold)">' + esc(e.verses.map(vref).slice(0, 3).join(" \u00b7 ")) + (e.verses.length > 3 ? " +" + (e.verses.length - 3) : "") + "</small>" : "") + '</div><div class="bt-it-r">' + esc(D.fmtDay(e.date, { short: true, wd: "short" })) + "</div></button>"; });
+        ((e.verses || []).length ? '<small class="u-c-gold">' + esc(e.verses.map(vref).slice(0, 3).join(" \u00b7 ")) + (e.verses.length > 3 ? " +" + (e.verses.length - 3) : "") + "</small>" : "") + '</div><div class="bt-it-r">' + esc(D.fmtDay(e.date, { short: true, wd: "short" })) + "</div></button>"; });
     html += '</div><p class="bt-credit bt-jsync">' + esc(syncLine()) + "</p></div>";
     body.innerHTML = html;
     body.querySelector('[data-a="new"]').onclick = () => edit(null, { prompt: prompt() });
@@ -53,11 +53,11 @@
       actions: [{ ic: T.IC.trash, label: "Delete entry", act: async () => { if (!e.id) { T.back(); return; } if (!(await bConfirm("This removes it from all your devices.", { title: "Delete journal entry?", okLabel: "Delete", danger: true }))) return; S.del(e.id); e.id = null; dirty = false; T.back(); T.toast("Entry deleted"); } }],
       onClose: () => persist(),
       render(body) {
-        body.innerHTML = '<div class="bt-wrap">' + (o.prompt && !entry ? '<p class="bt-muted" style="margin:0 2px 10px">' + esc(o.prompt) + "</p>" : "") +
-          '<div class="bt-row" style="flex-wrap:nowrap"><label class="bt-field" style="flex:1"><span>Title</span><input type="text" data-f="title" maxlength="120" placeholder="' + esc(D.fmtDay(e.date, { wd: true })) + '"></label><label class="bt-field" style="flex:0 0 150px"><span>Date</span><input type="date" data-f="date"></label></div>' +
-          '<label class="bt-field"><span>Your words</span><textarea data-f="body" placeholder="Write freely. It saves as you type." style="min-height:220px"></textarea></label>' +
-          '<div class="bt-gl">Linked verses</div><div class="bt-chips bt-jverses" style="flex-wrap:wrap"></div>' +
-          '<div class="bt-search" style="margin-top:4px">' + T.IC.link + '<input type="text" data-a="ref" placeholder="Add a verse: John 3:16, Ps 23" aria-label="Add a verse by reference" enterkeyhint="done"><button type="button" class="fx-btn small" data-a="addref">Add</button></div>' +
+        body.innerHTML = '<div class="bt-wrap">' + (o.prompt && !entry ? '<p class="u-m-0-2px-10px bt-muted">' + esc(o.prompt) + "</p>" : "") +
+          '<div class="u-fw-nowrap bt-row"><label class="u-flex-1 bt-field"><span>Title</span><input type="text" data-f="title" maxlength="120" placeholder="' + esc(D.fmtDay(e.date, { wd: true })) + '"></label><label class="u-flex-0-0-150px bt-field"><span>Date</span><input type="date" data-f="date"></label></div>' +
+          '<label class="bt-field"><span>Your words</span><textarea data-f="body" placeholder="Write freely. It saves as you type." class="u-minh-220px"></textarea></label>' +
+          '<div class="bt-gl">Linked verses</div><div class="u-fw-wrap bt-chips bt-jverses"></div>' +
+          '<div class="u-mt-4px bt-search">' + T.IC.link + '<input type="text" data-a="ref" placeholder="Add a verse: John 3:16, Ps 23" aria-label="Add a verse by reference" enterkeyhint="done"><button type="button" class="fx-btn small" data-a="addref">Add</button></div>' +
           '<div class="bt-row"><button type="button" class="fx-btn small" data-a="here">' + T.IC.book + "Add the chapter I'm reading</button></div>" +
           '<p class="bt-credit"><span class="bt-jsaved"></span> ' + esc(syncLine()) + "</p></div>";
         const f = n => body.querySelector('[data-f="' + n + '"]');
@@ -67,7 +67,7 @@
         f("body").oninput = () => { e.body = f("body").value; touch(); };
         f("date").onchange = () => { if (f("date").value) { e.date = f("date").value; touch(); } };
         const chips = () => { const box = body.querySelector(".bt-jverses");
-          box.innerHTML = e.verses.length ? e.verses.map((x, i) => '<span class="bt-chip" style="cursor:default"><a href="#" data-go="' + i + '" style="color:inherit;text-decoration:none">' + esc(vref(x)) + '</a><button type="button" data-rm="' + i + '" aria-label="Remove ' + esc(vref(x)) + '" style="border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px">\u00d7</button></span>').join("") : '<span class="bt-muted">No verses linked yet.</span>';
+          box.innerHTML = e.verses.length ? e.verses.map((x, i) => '<span class="u-cur-default bt-chip"><a href="#" data-go="' + i + '" class="u-c-inherit u-td-none">' + esc(vref(x)) + '</a><button type="button" data-rm="' + i + '" aria-label="Remove ' + esc(vref(x)) + '" class="u-bd-0 u-bg-none u-c-inherit u-cur-pointer u-p-0-0-0-4px">\u00d7</button></span>').join("") : '<span class="bt-muted">No verses linked yet.</span>';
           box.querySelectorAll("[data-go]").forEach(a => a.onclick = ev => { ev.preventDefault(); persist(); const x = e.verses[+a.dataset.go]; T.go(x.b, x.c, x.v, x.v2); });
           box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { e.verses.splice(+b.dataset.rm, 1); touch(); chips(); }); };
         chips();
@@ -96,7 +96,7 @@
   T.addMenu({ k: "journal", ic: T.IC.journal, label: "Journal", go: open });
   T.addToday({ key: "journal", name: "Journal", render(el) {
     const n = S.list().length, today = S.list().filter(e => e.date === D.dayStr()).length;
-    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.journal + 'Journal</div><span class="bt-pill">' + n + " entr" + (n === 1 ? "y" : "ies") + '</span></div><p class="bt-big" style="font-size:16.5px">' + esc(prompt()) + '</p><div class="bt-row"><button type="button" class="fx-btn small primary" data-a="w">' + (today ? "Write another" : "Write today's entry") + '</button><button type="button" class="fx-btn small" data-a="o">Open journal</button></div></div>';
+    el.innerHTML = '<div class="fx-card"><div class="bt-card-h"><div class="fx-eyebrow">' + T.IC.journal + 'Journal</div><span class="bt-pill">' + n + " entr" + (n === 1 ? "y" : "ies") + '</span></div><p class="u-fs-16d5px bt-big">' + esc(prompt()) + '</p><div class="bt-row"><button type="button" class="fx-btn small primary" data-a="w">' + (today ? "Write another" : "Write today's entry") + '</button><button type="button" class="fx-btn small" data-a="o">Open journal</button></div></div>';
     el.querySelector('[data-a="w"]').onclick = () => edit(null, { prompt: prompt() });
     el.querySelector('[data-a="o"]').onclick = open;
   } });

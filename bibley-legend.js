@@ -18,7 +18,7 @@
     const L = labels();
     sw.querySelectorAll(".fx-sw[data-c]").forEach(b => { const c = b.dataset.c; if (!c) return; b.title = L[c]; b.setAttribute("aria-label", L[c] + " (" + c + ") highlight"); });
     let row = bar.querySelector(".bt-sw-lab");
-    if (!row) { row = document.createElement("button"); row.type = "button"; row.className = "bt-sw-lab"; row.setAttribute("aria-label", "Highlight colours: rename them"); row.style.cssText = "border:0;background:none;width:100%;cursor:pointer;font-family:inherit;padding:0"; sw.after(row); row.onclick = () => openSheet(); }
+    if (!row) { row = document.createElement("button"); row.type = "button"; row.className = "bt-sw-lab bt-sw-lab-btn"; row.setAttribute("aria-label", "Highlight colours: rename them"); sw.after(row); row.onclick = () => openSheet(); }
     row.innerHTML = COLORS.map(c => "<span>" + esc(L[c]) + "</span>").join("") + "<span></span>";
   }
   const mo = new MutationObserver(() => { if (document.querySelector(".fx-selbar") && !document.querySelector(".fx-selbar .bt-sw-lab")) decorateSelbar(); });
@@ -34,7 +34,7 @@
   function openSheet() {
     FX.ui.openSheet("hllegend", "Highlight colours", body => {
       const n = counts(), L = labels();
-      body.innerHTML = '<p class="bt-muted" style="margin:0 2px 10px">Give each colour a meaning. The names show when you highlight a verse and in My Bible.</p><div class="fx-card">' +
+      body.innerHTML = '<p class="u-m-0-2px-10px bt-muted">Give each colour a meaning. The names show when you highlight a verse and in My Bible.</p><div class="fx-card">' +
         COLORS.map(c => '<div class="bt-lg-row"><span class="bt-swatch bt-c-' + c + '"></span><input type="text" maxlength="24" data-c="' + c + '" value="' + esc(L[c]) + '" aria-label="Name for ' + c + '" placeholder="' + esc(DEF[c]) + '"><button type="button" class="fx-btn small" data-show="' + c + '">' + n[c] + " verse" + (n[c] === 1 ? "" : "s") + "</button></div>").join("") + "</div>" +
         '<div class="bt-row"><button type="button" class="fx-btn small" data-a="reset">Use the suggested names</button></div>';
       body.querySelectorAll("input[data-c]").forEach(i => { i.onchange = () => setLabel(i.dataset.c, i.value); i.onkeydown = e => { if (e.key === "Enter") i.blur(); }; });
