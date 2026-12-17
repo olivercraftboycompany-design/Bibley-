@@ -67,6 +67,16 @@ async function v2Hash(ckey, saltHex) {
   return hex(await crypto.subtle.digest("SHA-256", buf));
 }
 async function makeV2(ckey) { const salt = rand(16); return { salt, hash: await v2Hash(ckey, salt), v: 2 }; }
+const pepperOn = (env) => String(env.PASSWORD_PEPPER || "") !== "";
+async function v3Hash(env, ckey, saltHex) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(String(env.PASSWORD_PEPPER)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = unhex(saltHex), c = unb64(ckey), buf = new Uint8Array(s.length + c.length); buf.set(s); buf.set(c, s.length);
+  return hex(await crypto.subtle.sign("HMAC", k, buf));
+}
+async function makeCred(env, ckey) {
+  if (!pepperOn(env)) return makeV2(ckey);
+  const salt = rand(16); return { salt, hash: await v3Hash(env, ckey, salt), v: 3 };
+}
 function sameHex(a, b) { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 function creds(b, keyF, pwF) {
   const key = b[keyF] == null ? null : String(b[keyF]), pw = b[pwF] == null ? null : String(b[pwF]);
@@ -74,26 +84,36 @@ function creds(b, keyF, pwF) {
   return { key, pw: pw != null && pw !== "" ? pw : null };
 }
 async function kdfGate(env, ip) { if (await limited(env, "kdf:" + ip, parseInt(env.KDF_IP_MAX || "30", 10) || 30, 600e3)) fail(429, "Too many tries. Wait 10 minutes and try again.", { code: "slow" }); }
-async function setV2(env, id, ckey) { const h = await makeV2(ckey); await env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=2, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), id).run(); }
+async function setCred(env, u, ckey) {
+  const h = await makeCred(env, ckey);
+  await env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=?, updated_at=? WHERE id=?").bind(h.salt, h.hash, h.v, now(), u.id).run();
+  u.password_salt = h.salt; u.password_hash = h.hash; u.pw_v = h.v;
+}
 async function checkCred(env, u, c, ip) {
-  if ((u.pw_v || 1) >= 2) {
-    if (c.key) return sameHex(await v2Hash(c.key, u.password_salt), u.password_hash);
-    if (!c.pw) return false;
-    await kdfGate(env, ip);
-    return sameHex(await v2Hash(await clientKeyFor(u.username_lower, c.pw), u.password_salt), u.password_hash);
+  const v = u.pw_v || 1;
+  if (v >= 2) {
+    let ckey = c.key;
+    if (!ckey) { if (!c.pw) return false; await kdfGate(env, ip); ckey = await clientKeyFor(u.username_lower, c.pw); }
+    if (v >= 3) {
+      if (!pepperOn(env)) { console.error("Bibley: PASSWORD_PEPPER is not set but a peppered password needs it"); fail(503, "Bibley's server isn't set up right now. Try again later.", { code: "not_configured" }); }
+      return sameHex(await v3Hash(env, ckey, u.password_salt), u.password_hash);
+    }
+    const ok = sameHex(await v2Hash(ckey, u.password_salt), u.password_hash);
+    if (ok && pepperOn(env)) await setCred(env, u, ckey);
+    return ok;
   }
   if (!c.pw) { if (c.key) fail(409, "One moment - Bibley is updating your sign-in", { code: "upgrade_needed" }); return false; }
   await kdfGate(env, ip);
   const ok = sameHex((await hashPassword(c.pw, u.password_salt)).hash, u.password_hash);
-  if (ok && c.key) { await setV2(env, u.id, c.key); u.pw_v = 2; }
+  if (ok && c.key) await setCred(env, u, c.key);
   return ok;
 }
 async function newCred(env, lower, c, ip) {
-  if (c.key) return makeV2(c.key);
+  if (c.key) return makeCred(env, c.key);
   if (!c.pw || c.pw.length < 6) fail(400, "Password must be at least 6 characters");
   if (c.pw.length > 200) fail(400, "That password is too long");
   await kdfGate(env, ip);
-  return makeV2(await clientKeyFor(lower, c.pw));
+  return makeCred(env, await clientKeyFor(lower, c.pw));
 }
 async function tooManyAttempts(env, ip, lower) {
   const t = now(), W = 600e3, sql = "INSERT INTO rate_limits (k,count,window_start) VALUES (?1,1,?2) ON CONFLICT(k) DO UPDATE SET " +
@@ -809,7 +829,7 @@ async function route(req, env, ctx) {
     if (await env.DB.prepare("SELECT 1 FROM users WHERE username_lower=?").bind(lower).first()) fail(409, "That username is taken");
     if (await onTab(env, username)) fail(409, "That username is still on Bibley's old server. If it's yours, sign in with your password and Bibley moves it for you.", { code: "on_tab" });
     const t = now(), h = await newCred(env, lower, c, ip), id = uuid(), dn = clip(b.display_name || username, 60) || username;
-    try { await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,2,?,?)").bind(id, username, lower, dn, h.salt, h.hash, t, t).run(); }
+    try { await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id, username, lower, dn, h.salt, h.hash, h.v, t, t).run(); }
     catch { fail(409, "That username is taken"); }
     const token = await newSession(env, id, req.headers.get("User-Agent"));
     return { ok: true, user: { id, username, display_name: dn, created_at: t }, token };
@@ -842,8 +862,8 @@ async function route(req, env, ctx) {
       if (!(await checkCred(env, u, c, ip))) { await authFailed(env, "u:" + lower); fail(401, "Your account is already on the new server with a different password. Sign in with that password.", { code: "moved_other_password" }); }
     } else {
       const h = await newCred(env, lower, c, ip);
-      await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,2,?,?)")
-        .bind(tu.id, tu.username, lower, clip(tu.display_name || tu.username, 60), h.salt, h.hash, Number(tu.created_at) || t, t).run();
+      await env.DB.prepare("INSERT INTO users (id,username,username_lower,display_name,password_salt,password_hash,pw_v,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .bind(tu.id, tu.username, lower, clip(tu.display_name || tu.username, 60), h.salt, h.hash, h.v, Number(tu.created_at) || t, t).run();
       u = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(tu.id).first();
     }
     await claimPlaceholders(env, u);
@@ -887,7 +907,7 @@ async function route(req, env, ctx) {
     if (await authBlocked(env, "u:" + me.username_lower)) fail(429, "Too many tries. Wait 15 minutes and try again.");
     if (!(await checkCred(env, me, cur, ip))) { await authFailed(env, "u:" + me.username_lower); fail(401, "Wrong username or password"); }
     const h = await newCred(env, me.username_lower, nw, ip);
-    await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=2, updated_at=? WHERE id=?").bind(h.salt, h.hash, now(), me.id),
+    await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?, password_hash=?, pw_v=?, updated_at=? WHERE id=?").bind(h.salt, h.hash, h.v, now(), me.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").bind(me.id, me.token_hash)]);
     return { ok: true };
   }
