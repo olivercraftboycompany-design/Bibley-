@@ -774,11 +774,11 @@
       ["Steadier AI", "A seconds counter while it thinks, and a Try again button whenever an answer fails."]
     ] },
     { v: "5.3", date: "October 2026", items: [
-      ["6 more Lost Books", "Acts of Peter, Acts of John, the Letter to the Laodiceans, 3 Corinthians, 2 Enoch and the Apocalypse of Abraham are now in Lost Books. Same passkey and warning as before."]
+      ["6 more Lost Books", "Acts of Peter, Acts of John, the Letter to the Laodiceans, 3 Corinthians, 2 Enoch and the Apocalypse of Abraham are now in Lost Books. Same warning as before."]
     ] },
     { v: "5.2", date: "October 2026", items: [
-      ["Lost Books (locked)", "A new section with ancient writings that are not in the Protestant Bible: the Apocrypha, 1 Enoch, Jubilees, early church letters, lost gospels and apocalypses. Open the Books menu and tap Lost Books. You make your own passkey the first time."],
-      ["Kept separate, with a warning", "Lost Books stays apart from the Bible: not in the book list, search, verse of the day or plans. After the passkey, a warning reminds you these are not Scripture."]
+      ["Lost Books", "A new section with ancient writings that are not in the Protestant Bible: the Apocrypha, 1 Enoch, Jubilees, early church letters, lost gospels and apocalypses. Open the Books menu and tap Lost Books."],
+      ["Kept separate, with a warning", "Lost Books stays apart from the Bible: not in the book list, search, verse of the day or plans. A warning reminds you these are not Scripture."]
     ] },
     { v: "5.1", date: "October 2026", items: [
       ["Select multiple verses at once", "Tap a verse, then tap more to add them. Highlight, copy, share, bookmark, add a note, make an image or memorize the whole passage at once. Tap the X to clear."],
