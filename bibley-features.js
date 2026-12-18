@@ -684,6 +684,7 @@
       r.oninput = () => { setPref("size", +r.value); el.querySelector(".sz").textContent = r.value + "px"; };
       el.querySelectorAll(".fx-seg").forEach(s => s.querySelectorAll("button").forEach(b => b.onclick = () => {
         const k = s.dataset.k; s.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        if (k === "theme" && window.BibleySettings && window.BibleySettings.clearPalette) window.BibleySettings.clearPalette();
         setPref(k, k === "lh" ? +b.dataset.v : b.dataset.v);
       }));
       el.querySelector('[data-a="reset"]').onclick = () => { save(K.PREFS, {}); applyPrefs(); readingSheet(); };

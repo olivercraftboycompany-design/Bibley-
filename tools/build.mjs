@@ -13,7 +13,7 @@ export const BUNDLES = {
     "bibley-studytools.css", "bibley-words.css", "bibley-writings.css", "bibley-writehelp.css", "bibley-maps.css",
     "bibley-friends.css", "bibley-share.css", "bibley-desktop-layout.css", "bibley-voice.css", "bibley-drama.css",
     "bibley-tools-hub.css", "bibley-deepstudy.css", "bibley-dockfit.css", "bibley-dialog.css", "bibley-move.css",
-    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css"
+    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-themes.css"
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",

@@ -733,7 +733,8 @@
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     var C = function () { return window.BibleyCore; }, FX = function () { return window.BibleyFX; };
     var MODES = { explain: "Explain", simple: "Simple", related: "Related verses", prayer: "Prayer", words: "Words" };
-    var THEMES = { dark: "dark mode", light: "light mode", sepia: "sepia mode", black: "black mode", system: "your phone's theme" };
+    var THEMES = { dark: "dark mode", light: "light mode", sepia: "sepia mode", black: "black mode", system: "your phone's theme",
+      sunset: "the Sunset theme", aurora: "the Aurora theme", ocean: "the Ocean theme", forest: "the Forest theme", rose: "the Rose theme", midnight: "the Midnight theme", sand: "the Sand theme", crimson: "the Crimson theme", custom: "your custom theme" };
     var SCREENS = {
       settings: function () { window.BibleySettings.open(); return "Opened Settings."; },
       appearance: function () { window.BibleySettings.open("potter"); return "Opened The Potter's Wheel."; },
@@ -925,7 +926,7 @@
         }
         case "theme": {
           var th = String(a.t || a.theme || "").toLowerCase(); if (th === "night") th = "dark"; if (th === "day") th = "light";
-          if (!THEMES[th]) return { say: "I can switch to dark, light, sepia or black." };
+          if (!THEMES[th]) return { say: "I can switch to dark, light, sepia, black, or a colour theme like Sunset, Aurora, Ocean, Forest, Rose, Midnight, Sand or Crimson." };
           window.BibleySettings.setTheme(th);
           return { say: "Switched to " + THEMES[th] + ".", page: true };
         }
@@ -998,7 +999,7 @@
         '{"a":"highlight","v":1,"color":"yellow"} colors yellow green blue pink purple; {"a":"unhighlight","v":1}\n' +
         '{"a":"note","v":1,"text":"the note"} {"a":"read_notes"} {"a":"delete_note","v":1}\n' +
         '{"a":"study","mode":"explain","v":4} modes explain simple related prayer words\n' +
-        '{"a":"theme","t":"dark"} t is dark, light, sepia, black or system\n' +
+        '{"a":"theme","t":"dark"} t is dark, light, sepia, black, system, sunset, aurora, ocean, forest, rose, midnight, sand, crimson or custom\n' +
         '{"a":"text_size","step":2} bigger (use -2 for smaller) or {"a":"text_size","size":20}\n' +
         '{"a":"reminder","time":"07:00"} daily verse notification time, 24-hour; 7 means 07:00 unless they say pm or evening\n' +
         '{"a":"screen","s":"settings"} s is settings, appearance, potter (The Potter\u2019s Wheel: themes, fonts, bottom bar, welcome screen), reading, modes, notifications, audio, data, today, mybible, plans, notes, scroll, search, books, chat, marks, outline, summary, reader\n' +

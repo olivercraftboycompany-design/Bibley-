@@ -958,9 +958,58 @@ try {
     ["condensed", "Condensed sans", "'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif", "sans"]];
   const ACCENTS = [["gold", "Gold", "#c9a867", "#8a6420"], ["sage", "Sage", "#9cb79a", "#4f7350"], ["slate", "Slate blue", "#93abd0", "#3f5f8c"], ["rose", "Clay rose", "#cf9f94", "#95544a"], ["lavender", "Lavender", "#ad9fd2", "#64568f"]];
   const THEMES = [["dark", "Dark", "#141b2e", "#e8e1d0"], ["light", "Light", "#fbfaf7", "#1d2230"], ["sepia", "Sepia", "#f4ecd8", "#3b2f22"], ["black", "True black", "#000000", "#e8e1d0"], ["system", "System", "linear", ""]];
+  const PALETTES = [["sunset", "Sunset", "dark", true], ["aurora", "Aurora", "dark", true], ["ocean", "Ocean", "dark", false], ["forest", "Forest", "dark", false],
+    ["rose", "Rose", "light", false], ["midnight", "Midnight", "dark", false], ["sand", "Sand", "light", false], ["crimson", "Crimson", "dark", false]];
+  const CUSTOM_DEF = { accent: "#ffcf8a", bg: "#3d1768", bg2: "#c0571f", grad: true };
+  const BT_KEYS = ["--bg", "--bg-header", "--bg-panel", "--ink", "--ink-dim", "--ink-faint", "--gold", "--gold-soft", "--border", "--panel-border",
+    "--ui-hair", "--ui-surface", "--ui-surface-2", "--ui-press", "--st8-red", "--btm-bg1", "--btm-bg2"];
+  const btHex = h => { h = String(h || "").trim().replace(/^#/, ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); if (!/^[0-9a-f]{6}$/i.test(h)) return null; return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const btStr = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  const btMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const btLum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const btCon = (a, b) => { const x = btLum(a), y = btLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const btMin = (c, list) => Math.min.apply(null, list.map(b => btCon(c, b)));
+  function btFix(c, toward, list, need) { let t = 0, out = c; while (btMin(out, list) < need && t < 1) { t = Math.min(1, t + 0.04); out = btMix(c, toward, t); } return out; }
+  function btDerive(o) {
+    const W = [255, 255, 255], K = [0, 0, 0];
+    let b1 = btHex(o.bg) || [20, 27, 46], b2 = o.grad ? (btHex(o.bg2) || b1) : null;
+    const acc0 = btHex(o.accent) || [201, 168, 103];
+    const stops = () => b2 ? [b1, b2, btMix(b1, b2, 0.5), btMix(b1, b2, 0.35)] : [b1];
+    const dark = btMin(W, stops()) >= btMin(K, stops());
+    const ink = dark ? btMix(W, acc0, 0.06) : btMix([18, 18, 24], acc0, 0.12);
+    const away = dark ? K : W;
+    const dimOf = list => Math.min.apply(null, list.map(b => btCon(btMix(b, ink, 0.8), b)));
+    for (let i = 0; i < 25 && dimOf(stops()) < 4.5; i++) { b1 = btMix(b1, away, 0.04); if (b2) b2 = btMix(b2, away, 0.04); }
+    const mid = b2 ? btMix(b1, b2, 0.35) : b1;
+    const header = btMix(b1, K, dark ? 0.22 : 0.05);
+    const panel = btMix(mid, K, dark ? 0.12 : 0.03);
+    const all = stops().concat([header, panel]);
+    const gold = btFix(acc0, ink, all, 4.5);
+    const red = btFix(dark ? [255, 138, 128] : [179, 38, 30], ink, all, 4.5);
+    const g = btStr(gold), n = btStr(ink);
+    const vars = { "--bg": btStr(mid), "--bg-header": btStr(header), "--bg-panel": btStr(panel), "--ink": n, "--ink-dim": n + "cc", "--ink-faint": n + "a3",
+      "--gold": g, "--gold-soft": btStr(btMix(gold, ink, dark ? 0.45 : 0.3)), "--border": g + "45", "--panel-border": btStr(btMix(mid, ink, dark ? 0.18 : 0.15)),
+      "--ui-hair": g + "2e", "--ui-surface": dark ? "#ffffff0d" : "#ffffff73", "--ui-surface-2": dark ? "#ffffff14" : "#ffffffa6", "--ui-press": g + "24",
+      "--st8-red": btStr(red), "--btm-bg1": btStr(b1), "--btm-bg2": btStr(b2 || b1) };
+    return { dark, grad: !!b2, vars, ratio: Math.round(btMin(ink, all) * 10) / 10 };
+  }
+  const customOf = s => { const c = Object.assign({}, CUSTOM_DEF, s.custom || {}); ["accent", "bg", "bg2"].forEach(k => { if (!btHex(c[k])) c[k] = CUSTOM_DEF[k]; }); c.grad = !!c.grad; return c; };
+  function paletteState(id, custom) {
+    if (id === "custom") { const d = btDerive(custom); return { palette: "custom", pbase: d.dark ? "dark" : "light", pcls: "btm-pal btm-custom " + (d.dark ? "btm-dk" : "btm-lt") + (d.grad ? " btm-grad" : ""), tv: d.vars, custom }; }
+    const pl = PALETTES.find(x => x[0] === id); if (!pl) return null;
+    return { palette: id, pbase: pl[2], pcls: "btm-pal btm-" + id + " " + (pl[2] === "dark" ? "btm-dk" : "btm-lt") + (pl[3] ? " btm-grad" : ""), tv: null };
+  }
+  function setPalette(id, custom) {
+    const st = paletteState(id, custom || customOf(S())); if (!st) return;
+    if (prefs().theme !== st.pbase) FX.prefs.set("theme", st.pbase);
+    setS(Object.assign({ themeMode: "" }, st));
+  }
+  function clearPalette() { const cur = load(K_SET, {}); if (!cur.palette) return; ["palette", "pbase", "pcls", "tv"].forEach(k => delete cur[k]); save(K_SET, cur); applyAll(); }
+  const paletteOn = (s, p) => !!(s.palette && s.pcls && s.pbase && (p.theme || "dark") === s.pbase && s.mode !== "night" && s.mode !== "prayer" && !(s.mode === "access" && modeOpts("access").contrast));
+  const themeLabel = th => { const t = THEMES.find(x => x[0] === th) || PALETTES.find(x => x[0] === th); return th === "custom" ? "Custom" : (t || THEMES[0])[1]; };
   const mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   let applying = false;
-  function currentTheme() { const s = S(); if (s.themeMode === "black") return "black"; if (s.themeMode === "system") return "system"; return prefs().theme || "dark"; }
+  function currentTheme() { const s = S(); if (paletteOn(s, prefs())) return s.palette; if (s.themeMode === "black") return "black"; if (s.themeMode === "system") return "system"; return prefs().theme || "dark"; }
   function syncSystemTheme() {
     const s = S(); if (s.themeMode !== "system") return;
     const want = mq && !mq.matches ? "light" : "dark";
@@ -973,6 +1022,8 @@ try {
       const s = S(), p = prefs(), fl = flagsState();
       const cls = new Set();
       if (s.themeMode === "black" && (p.theme || "dark") === "dark") cls.add("theme-black");
+      const palOn = paletteOn(s, p);
+      if (palOn) String(s.pcls).split(/\s+/).forEach(c => { if (/^btm-[a-z]+$/.test(c)) cls.add(c); });
       if (s.mode) cls.add("mode-" + s.mode);
       const mo = s.mode ? modeOpts(s.mode) : {};
       if (s.density === "compact") cls.add("bs-compact");
@@ -990,15 +1041,18 @@ try {
       if (s.mode === "access") { if (mo.contrast) cls.add("bs-contrast"); if (mo.motion) cls.add("bs-motion-off"); }
       if (s.mode === "lowdata") { if (mo.fonts) cls.add("bs-sysfonts"); if (mo.motion) cls.add("bs-motion-off"); }
       Object.keys(fl.flags || {}).forEach(k => { if (fl.flags[k]) cls.add("flag-" + k); });
-      [...de.classList].forEach(c => { if (/^(theme-black|mode-|bs-|flag-)/.test(c) && !cls.has(c)) de.classList.remove(c); });
+      [...de.classList].forEach(c => { if (/^(theme-black|mode-|bs-|flag-|btm-)/.test(c) && !cls.has(c)) de.classList.remove(c); });
       cls.forEach(c => de.classList.add(c));
       if (s.accent && s.accent !== "gold") de.setAttribute("data-accent", s.accent); else de.removeAttribute("data-accent");
       const face = FACES.find(f => f[0] === s.face);
       if (face) de.style.setProperty("--fx-verse-font", face[2]);
       if (s.mode === "night") { const dim = mo.dim == null ? 25 : mo.dim; de.style.setProperty("--bs-dim", String(dim / 100)); } else de.style.removeProperty("--bs-dim");
       ensureDim(s.mode === "night");
+      const tv = palOn && s.palette === "custom" && s.tv && typeof s.tv === "object" ? s.tv : null;
+      BT_KEYS.forEach(k => { if (tv && typeof tv[k] === "string") de.style.setProperty(k, tv[k]); else de.style.removeProperty(k); });
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta && cls.has("theme-black")) meta.setAttribute("content", "#000000");
+      if (meta && palOn) { const hc = getComputedStyle(de).getPropertyValue("--bg-header").trim(); if (hc) meta.setAttribute("content", hc); }
       if (meta && s.mode === "night") meta.setAttribute("content", "#0f0b07");
       applyDock(s); applyTodayOrder();
     } catch (e) { logp("error", "applyAll " + e.message); }
@@ -1243,7 +1297,7 @@ try {
     ["Request unlimited Bibley Cloud", "request unlimited bibley cloud ai limit 100 replies per day quota daily ai budget", "account", "acctai"],
     ["Sync now", "sync now cloud backup database refresh", "account", "acct"], ["Auto-sync", "auto sync automatic cloud", "account", "acct"],
     ["Change password", "change password account login", "account", "acct"], ["Sign out", "sign out log out logout account", "account", "acct"], ["Delete account", "delete account remove cloud data database privacy", "account", "acct"],
-    ["Theme", "dark light sepia black system colour color", "appearance", "theme"], ["Accent colour", "accent color gold sage blue rose lavender", "appearance", "accent"],
+    ["Theme", "dark light sepia black system colour color", "appearance", "theme"], ["Colour themes", "colour color themes palette sunset gradient purple orange aurora teal violet ocean blue forest green rose pink midnight sand crimson red custom background", "appearance", "palettes"], ["Accent colour", "accent color gold sage blue rose lavender", "appearance", "accent"],
     ["Font", "font family typeface serif sans", "appearance", "font"], ["Text size", "font size bigger smaller large", "appearance", "size"],
     ["Line spacing", "line height spacing", "appearance", "lh"], ["Text width", "width column measure", "appearance", "width"], ["Margins", "margin padding edges", "appearance", "margin"],
     ["Card density", "compact comfortable density", "appearance", "density"], ["Corner roundness", "corners round radius square", "appearance", "radius"],
@@ -1298,7 +1352,7 @@ try {
   const PAGES = {};
   PAGES.home = { title: "Settings", render(el) {
     const s = S(), fl = flagsState(), p = prefs();
-    const th = (THEMES.find(t => t[0] === currentTheme()) || THEMES[0])[1];
+    const th = themeLabel(currentTheme());
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search settings" aria-label="Search settings"></div><div class="bs-results" hidden></div><div class="bs-groups">' +
       (s.mode ? '<div class="bs-banner">' + (MODES.find(m => m.id === s.mode) || {}).ic + "<span>" + esc(modeName()) + '</span><button type="button" class="fx-btn small" data-act="modeoff">Turn off</button></div>' : "") +
       group("Account", row({ ic: IC.user, t: "Account & Cloud Sync", s: acctSub(), go: "account", right: acctBadge() + IC.chev })) +
@@ -1337,10 +1391,18 @@ try {
 
   function pwAppearance(el, part) {
     const LOOK = part === "look", TEXT = part === "text";
-    const s = S(), p = prefs(), th = currentTheme();
+    const s = S(), p = prefs(), th = currentTheme(), cus = customOf(s);
     const face = s.face || (p.font === "sans" ? "sans" : "source");
-    el.innerHTML = (LOOK ? field("Theme", '<div class="bs-themes">' + THEMES.map(t => '<button type="button" class="bs-th' + (th === t[0] ? " on" : "") + '" data-theme="' + t[0] + '"><span class="sw" style="' + (t[0] === "system" ? "background:linear-gradient(90deg,#141b2e 50%,#fbfaf7 50%)" : "background:" + t[2]) + '"></span>' + t[1] + "</button>").join("") + "</div>", "theme") +
-      field("Accent colour", '<div class="bs-accents">' + ACCENTS.map(a => '<button type="button" class="bs-ac' + (s.accent === a[0] ? " on" : "") + '" data-accent="' + a[0] + '" aria-label="' + a[1] + '" title="' + a[1] + '"><span style="background:' + (th === "light" || th === "sepia" ? a[3] : a[2]) + '"></span></button>').join("") + '<span class="bs-acname">' + esc((ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1]) + "</span></div>", "accent") +
+    el.innerHTML = (LOOK ? field("Theme", '<div class="bs-themes">' + THEMES.map(t => '<button type="button" class="bs-th' + (th === t[0] ? " on" : "") + '" data-theme="' + t[0] + '"><span class="sw btm-sw btm-sw-' + t[0] + '"></span>' + t[1] + "</button>").join("") + "</div>", "theme") +
+      field("Colour themes", '<div class="bs-themes bs-palettes">' + PALETTES.map(t => '<button type="button" class="bs-th' + (th === t[0] ? " on" : "") + '" data-palette="' + t[0] + '" aria-pressed="' + (th === t[0]) + '"><span class="sw btm-sw btm-sw-' + t[0] + (t[3] ? " btm-sw-grad" : "") + '"><i></i></span>' + t[1] + "</button>").join("") +
+        '<button type="button" class="bs-th btm-th-custom' + (th === "custom" ? " on" : "") + '" data-palette="custom" aria-pressed="' + (th === "custom") + '"><span class="sw btm-sw btm-sw-custom' + (cus.grad ? " btm-sw-grad" : "") + '"><i></i></span>Custom</button></div>' +
+        (th === "custom" ? '<div class="btm-cedit" data-anchor="customtheme">' +
+          '<label class="btm-crow"><span>Main colour<small>Buttons, verse numbers and links</small></span><input type="color" class="btm-color" data-bt="accent" value="' + esc(cus.accent) + '" aria-label="Main colour"></label>' +
+          '<label class="btm-crow"><span>Background</span><input type="color" class="btm-color" data-bt="bg" value="' + esc(cus.bg) + '" aria-label="Background colour"></label>' +
+          '<div class="btm-crow btm-crow-sw"><span>Gradient<small>Blend the background into a second colour</small></span>' + sw("btgrad", cus.grad) + "</div>" +
+          '<label class="btm-crow btm-crow-bg2' + (cus.grad ? "" : " is-off") + '"><span>Second colour</span><input type="color" class="btm-color" data-bt="bg2" value="' + esc(cus.bg2) + '" aria-label="Second background colour"' + (cus.grad ? "" : " disabled") + "></label>" +
+          '<p class="btm-cnote">Text colour is picked for you so it stays easy to read. Contrast now <b class="btm-ratio">' + btDerive(cus).ratio + ":1</b>.</p></div>" : ""), "palettes") +
+      (th === "custom" || PALETTES.some(t => t[0] === th) ? "" : field("Accent colour", '<div class="bs-accents">' + ACCENTS.map(a => '<button type="button" class="bs-ac' + (s.accent === a[0] ? " on" : "") + '" data-accent="' + a[0] + '" aria-label="' + a[1] + '" title="' + a[1] + '"><span style="background:' + (th === "light" || th === "sepia" ? a[3] : a[2]) + '"></span></button>').join("") + '<span class="bs-acname">' + esc((ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1]) + "</span></div>", "accent")) +
       field("Corners", seg("radius", s.radius, [["square", "Square"], ["soft", "Soft"], ["round", "Round"]]), "radius") +
       field("Card density", seg("density", s.density, [["comfortable", "Comfortable"], ["compact", "Compact"]]), "density") +
       field("Animations", seg("motion", s.motion, [["on", "On"], ["reduced", "Reduced"], ["off", "Off"]]), "motion") +
@@ -1355,20 +1417,30 @@ try {
       (part === "reset" ? '<button type="button" class="fx-btn block bs-quiet bs-reset" data-act="reset" data-anchor="reset">' + IC.refresh + "Reset look, text and reading view</button>" : "");
     el.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
       const t = b.dataset.theme;
+      clearPalette();
       if (t === "black") { setS({ themeMode: "black" }); FX.prefs.set("theme", "dark"); }
       else if (t === "system") { setS({ themeMode: "system" }); syncSystemTheme(); }
       else { setS({ themeMode: "" }); FX.prefs.set("theme", t); }
       applyAll(); rerender();
     });
     el.querySelectorAll("[data-accent]").forEach(b => b.onclick = () => { setS({ accent: b.dataset.accent }); rerender(); });
+    el.querySelectorAll("[data-palette]").forEach(b => b.onclick = () => { if (S().mode === "night" || S().mode === "prayer") setMode(""); setPalette(b.dataset.palette); rerender(); });
+    const palBox = el.querySelector(".bs-palettes");
+    const paintCustomSwatch = c => { if (!palBox) return; palBox.style.setProperty("--btm-cus-a", c.bg); palBox.style.setProperty("--btm-cus-b", c.grad ? c.bg2 : c.bg); palBox.style.setProperty("--btm-cus-c", c.accent);
+      const swc = palBox.querySelector(".btm-sw-custom"); if (swc) swc.classList.toggle("btm-sw-grad", !!c.grad); };
+    paintCustomSwatch(cus);
+    let btRaf = 0;
+    const btLive = patch => { const c = Object.assign(customOf(S()), patch); paintCustomSwatch(c); cancelAnimationFrame(btRaf); btRaf = requestAnimationFrame(() => { setPalette("custom", c); const r = el.querySelector(".btm-ratio"); if (r) r.textContent = btDerive(c).ratio + ":1"; }); };
+    el.querySelectorAll("[data-bt]").forEach(i => { i.oninput = () => btLive({ [i.dataset.bt]: i.value }); i.onchange = i.oninput; });
     el.querySelectorAll("[data-face]").forEach(b => b.onclick = () => { const f = FACES.find(x => x[0] === b.dataset.face); setS({ face: f[0] }); FX.prefs.set("font", f[3]); rerender(); });
     const r = el.querySelector('[data-range="size"]'); if (r) r.oninput = () => { FX.prefs.set("size", +r.value); el.querySelector(".v-size").textContent = r.value + "px"; };
     wire(el, {
       seg: (k, v) => { if (k === "lh") FX.prefs.set("lh", +v); else setS({ [k]: v }); },
+      sw: (k, v) => { if (k !== "btgrad") return; btLive({ grad: v }); const r = el.querySelector(".btm-crow-bg2"), ci = r && r.querySelector("input"); if (r) r.classList.toggle("is-off", !v); if (ci) ci.disabled = !v; },
       act: async a => { if (a === "classic") { close(() => FX.readingSheet()); return; }
         if (a === "reset") { if (!(await bConfirm("Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.", { title: "Reset the look?", okLabel: "Reset" }))) return;
         if (S().mode) setMode("");
-        const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels"].forEach(k => delete cur[k]); save(K_SET, cur);
+        const cur = load(K_SET, {}); ["themeMode", "accent", "face", "width", "margin", "vnum", "layout", "density", "radius", "motion", "labels", "palette", "pbase", "pcls", "tv", "custom"].forEach(k => delete cur[k]); save(K_SET, cur);
         de.style.removeProperty("--fx-verse-font");
         ["size", "font", "lh", "theme"].forEach(k => FX.prefs.set(k, FX.prefs.defaults[k]));
         applyAll(); rerender(); toast("Appearance reset"); } }
@@ -2115,7 +2187,7 @@ try {
     el.innerHTML = parts.map(p => '<section class="bs-pw-sec" data-anchor="pw-' + p[0] + '" data-pw="' + p[0] + '"' + (p[1] ? ' aria-label="' + esc(p[1]) + '"' : "") + ">" + (many && p[1] ? '<div class="bs-pw-h"><h3>' + esc(p[1]) + "</h3>" + (p[2] ? "<small>" + esc(p[2]) + "</small>" : "") + "</div>" : "") + '<div class="bs-pw-b"></div></section>').join("");
     parts.forEach(p => { const b = el.querySelector('[data-pw="' + p[0] + '"] .bs-pw-b'); try { p[3](b); } catch (e) { logp("error", "potter " + p[0] + ": " + (e && e.message)); b.innerHTML = '<p class="bs-note">This part is still loading.</p>'; } });
   }
-  function pwSumLook() { const s = S(), th = currentTheme(); return [(THEMES.find(t => t[0] === th) || THEMES[0])[1], (ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1], ({ square: "Square", soft: "Soft", round: "Round" }[s.radius] || "Soft") + " corners"].concat(s.mode ? [modeName()] : []).join(" \u00b7 "); }
+  function pwSumLook() { const s = S(), th = currentTheme(); return [themeLabel(th), (ACCENTS.find(a => a[0] === s.accent) || ACCENTS[0])[1], ({ square: "Square", soft: "Soft", round: "Round" }[s.radius] || "Soft") + " corners"].concat(s.mode ? [modeName()] : []).join(" \u00b7 "); }
   function pwSumText() { const s = S(), p = prefs(); return p.size + "px \u00b7 " + (FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1] + " \u00b7 " + (s.layout === "verse" ? "Verse per line" : "Paragraphs"); }
   function pwSumHome() { const s = S(); const tabs = s.dock.filter(k => DOCK_NAMES[k] && k !== "aa" && !s.dockHidden.includes(k)).length + 1, tn = TN(), cards = s.today.filter(k => tn[k] && !(s.todayHidden || []).includes(k) && (NAT || k !== "widgets")).length;
     return tabs + " tabs" + (s.labels ? " with labels" : "") + " \u00b7 " + cards + " Today card" + (cards === 1 ? "" : "s"); }
@@ -2127,7 +2199,7 @@ try {
     ["open", "Wallpaper", "star", () => "Verse wallpaper", el => pwSecs(el, [["bgs", "Wallpaper", "A verse for your phone\u2019s lock screen", pwBgs]])],
     ["tester", "Tester", "flask", pwSumTester, el => pwSecs(el, [["tester", "", "", pwTester]]), () => flagsState().unlocked]
   ];
-  const PW_AT = { theme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look",
+  const PW_AT = { theme: "look", palettes: "look", customtheme: "look", accent: "look", radius: "look", density: "look", motion: "look", pwmodes: "look",
     preview: "text", font: "text", size: "text", lh: "text", width: "text", margin: "text", classic: "text", vnum: "text", layout: "text", sections: "text", sectionctx: "text", stred: "text",
     dock: "home", labels: "home", today: "home", wallpaper: "open",
     flags: "tester", appbg: "tester", bgpick: "tester", bgdim: "tester",
@@ -2215,6 +2287,8 @@ try {
 
   function setTheme(t) {
     if (S().mode === "night" || S().mode === "prayer") setMode("");
+    if (t === "custom" || PALETTES.some(x => x[0] === t)) { setPalette(t); return; }
+    clearPalette();
     if (t === "black") { setS({ themeMode: "black" }); FX.prefs.set("theme", "dark"); }
     else if (t === "system") { setS({ themeMode: "system" }); syncSystemTheme(); }
     else { setS({ themeMode: "" }); FX.prefs.set("theme", t); }
@@ -2222,7 +2296,7 @@ try {
   }
   const isOpen = () => !!(root && root.classList.contains("open"));
   function openTip(qs) { tipQ = String(qs || ""); tipCat = "all"; open("tips"); }
-  window.BibleySettings = { open, close, isOpen, openTip, setTheme, currentTheme, afterPrefs, apply: applyAll, setMode, ttsRate: () => S().tts || 0.95, modes: MODES.map(m => m.id), _test: { S, flagsState, setFlag, exportLog, buildInfo, storageRows, sunsetMin, nightWindow, pages: () => Object.keys(PAGES).filter(k => PAGES[k]) } };
+  window.BibleySettings = { open, close, isOpen, openTip, setTheme, currentTheme, clearPalette, palettes: PALETTES.map(x => x[0]), contrast: btCon, deriveTheme: btDerive, afterPrefs, apply: applyAll, setMode, ttsRate: () => S().tts || 0.95, modes: MODES.map(m => m.id), _test: { S, flagsState, setFlag, exportLog, buildInfo, storageRows, sunsetMin, nightWindow, pages: () => Object.keys(PAGES).filter(k => PAGES[k]) } };
   logp("info", "ready");
 })();
 
