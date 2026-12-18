@@ -340,8 +340,6 @@ html body .install-pill { border-color: var(--ui-hair); }
 html body #scriptureSearch { width: 100%; }
 html body .fx-act .e { display: grid; place-items: center; height: 22px; color: var(--gold); }
 html body .fx-act .e .ui-ic { width: 21px; height: 21px; }
-html body .lb-lockico { color: var(--gold); line-height: 0; }
-html body .lb-lockico .ui-ic { width: 38px; height: 38px; }
 html body .lb-entry-ico { color: var(--gold); line-height: 0; display: inline-flex; }
 html body .lb-entry-ico .ui-ic { width: 18px; height: 18px; }
 
