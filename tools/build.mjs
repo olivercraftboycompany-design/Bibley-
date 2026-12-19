@@ -13,7 +13,7 @@ export const BUNDLES = {
     "bibley-studytools.css", "bibley-words.css", "bibley-writings.css", "bibley-writehelp.css", "bibley-maps.css",
     "bibley-friends.css", "bibley-share.css", "bibley-desktop-layout.css", "bibley-voice.css", "bibley-drama.css",
     "bibley-tools-hub.css", "bibley-deepstudy.css", "bibley-dockfit.css", "bibley-dialog.css", "bibley-move.css",
-    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-themes.css"
+    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-themes.css", "bibley-dock-glass.css"
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",
@@ -32,7 +32,7 @@ export const BUNDLES = {
     "bibley-tools-hub.js", "bibley-legend.js", "bibley-reading-position.js", "bibley-split.js", "bibley-journal.js",
     "bibley-dictionary.js", "bibley-lexicon.js", "bibley-words.js", "bibley-deepstudy.js", "bibley-family.js",
     "bibley-stats.js", "bibley-calendar.js", "bibley-fasting.js", "bibley-hymns.js",
-    "bibley-media.js", "bibley-drama.js", "bibley-dockfit.js", "bibley-version-picker.js"
+    "bibley-media.js", "bibley-drama.js", "bibley-dockfit.js", "bibley-version-picker.js", "bibley-dock-glass.js"
   ],
   "bundle-panels.js": [
     "bibley-notes.js", "bibley-device.js", "bibley-settings.js", "bibley-nav.js", "bibley-scroll.js",

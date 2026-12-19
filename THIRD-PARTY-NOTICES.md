@@ -50,3 +50,7 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
 - Snowflake Arctic Embed XS: Apache License 2.0.
 - Kokoro TTS (kokoro.web.js, from kokoro-js) and the Kokoro-82M model: Apache License 2.0 (as published by their authors; re-check when updating).
 - Fonts loaded from Google Fonts: each under its own open font licence (SIL Open Font License 1.1 for most).
+
+## Liquid Glass bottom-bar optics
+
+The signed-distance bevel, displacement and rim-light calculations in `bibley-dock-glass.js` are adapted from @dazecoop/liquid-glass 0.1.3 by David Cooper (https://github.com/dazecoop/liquid-glass), copyright 2026, MIT licensed. Full license: `vendor/liquid-glass-LICENSE`.
