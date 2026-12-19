@@ -11,5 +11,8 @@ document.querySelector('iframe').addEventListener('load', event => {
   const doc = event.target.contentDocument;
   doc.documentElement.dataset.layout = layout;
   const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = 'docs/layouts/variants.css'; doc.head.append(link);
+  // Use the app's own sidebar toggle so Books opens immediately in Focus.
+  const wide = event.target.contentWindow.innerWidth >= 960;
+  if (wide && doc.documentElement.classList.contains('bd-dock') === (layout === 'focus')) doc.getElementById('openNavBtn').click();
 });
 </script></body></html>

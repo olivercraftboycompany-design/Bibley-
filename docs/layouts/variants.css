@@ -20,9 +20,6 @@ html[data-layout="focus"] body .chapter-heading { padding-top: 20px; }
 html[data-layout="night"] { --bg: #172628; --bg-header: #112022; --bg-panel: #142326; --ink: #e4e8de; --ink-dim: #adbbb3; --ink-faint: #93a59b; --gold: #a7c2ac; --gold-soft: #c2d7c4; --border: #3c5453; --panel-border: #3c5453; --ui-hair: #a7c2ac30; --ui-surface: #a7c2ac08; --ui-surface-2: #a7c2ac12; --ui-press: #a7c2ac18; }
 @media (min-width: 960px) {
   html[data-layout="library"] body .reader-inner { padding: 32px 42px; background: #fffdf8; border: 1px solid var(--border); border-radius: 16px; box-sizing: border-box; }
-  html[data-layout="focus"].bd-dock body #drawer:not(.open) { display: none; }
-  html[data-layout="focus"].bd-dock body #drawer.open { display: flex; }
-  html[data-layout="focus"].bd-dock body #panes { margin-left: 0; }
   html[data-layout="focus"] body .reader-main { padding-top: 48px; }
   html[data-layout="night"].bd-dock { --bd-side: 260px !important; }
 }

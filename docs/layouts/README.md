@@ -41,3 +41,20 @@ Manually exercised in Chromium:
 - `node tools/build.mjs --check` passes.
 
 No deployment or change to the default branch is included.
+
+## Publish an interactive demo
+
+`python3 tools/export-layout-preview.py --ref 1db9f08 --output /tmp/bibley-interactive.html`
+exports one HTML page for `preview.publish_html`. The export embeds the real app
+in a same-origin `srcdoc` frame and resolves its assets from that pinned Task
+commit on jsDelivr. It skips first-run tours only on the preview origin, so a
+phone visitor can immediately explore the reader and the three layout tabs.
+It needs internet access for reader assets and Bible downloads. The normal app
+entry point and default branch are not modified by publication.
+
+Published demo: https://bibley-layout-studies-3pfecvg9008007cywsq0jg0g000000000000008.salix-sites.comma.surf/
+
+Tap Library, Focus, or Night at the top to switch layouts. Browser verification
+of the hosted page covered switching all three layouts at 375px and selecting
+Exodus 2 through Books. Focus uses the reader's actual sidebar toggle so book
+navigation remains available on desktop.
