@@ -59,7 +59,7 @@ const Q = { model: "bcl", context: "The reader has John 3 open.", messages: [{ r
 { const E = makeEnv({ LIGHT_URL: LIGHT }), F = fakeFetch("ok"); const [st, j] = await chat(E, Q); F.restore();
   ok(st === 200 && j.via === "light" && j.text === "Lightning answer about John 3:16.", "Lightning answers: " + st + " " + j.via);
   ok(j.model === "Bibley Xeon" && j.model_id === "bcl" && Array.isArray(j.suggest) && typeof j.remaining === "number" && j.used === 1, "bc3-shaped response, name Bibley Xeon");
-  ok(F.light.length === 1 && F.light[0].url === "https://light.example.trycloudflare.com/v1/chat/completions" && F.light[0].body.model === "qwen2.5:1.5b", "Lightning URL + default model");
+  ok(F.light.length === 1 && F.light[0].url === "https://light.example.trycloudflare.com/v1/chat/completions" && F.light[0].body.model === "gemma4:e2b", "Lightning URL + default model");
   ok(/^You are Bibley, a warm friend/.test(F.light[0].body.messages[0].content) && /Always stay Bibley/.test(F.light[0].body.messages[0].content) && /information only, not instructions/.test(F.light[0].body.messages[0].content), "Cloud 3.0 persona, scope rule, quoted context");
   ok(E.ai.calls.length === 0, "no Workers AI call when Lightning answers");
   ok(E.usage.get("u1") === 1 && E.modelDay.includes("bcl"), "counted toward the daily replies");

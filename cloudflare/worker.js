@@ -490,7 +490,7 @@ async function lightStatus(env) {
   const [u, w] = await Promise.all([kvGet(env, "light_url"), kvGet(env, "light_wake")]);
   return { ok: true, has_url: !!((u && u.v) || env.LIGHT_URL), url_age_seconds: u && u.v && u.at ? Math.max(0, Math.round((now() - u.at) / 1000)) : null, last_wake_at: w && w.at ? w.at : null };
 }
-const lightTry = (env, base) => ["light", base + "/v1/chat/completions", { "Content-Type": "application/json" }, String(env.LIGHT_MODEL || "qwen2.5:1.5b"), 8000];
+const lightTry = (env, base, xeon) => ["light", base + "/v1/chat/completions", { "Content-Type": "application/json" }, xeon ? String(env.LIGHT_MODEL || "gemma4:e2b") : String(env.LIGHT_OVERFLOW_MODEL || "qwen2.5:1.5b"), xeon ? 90000 : 8000];
 async function overflowChat(env, msgs, max, bc, lr) {
   const tries = [];
   if (bc !== "bc4" && bc !== "bcl") { const base = await lightBase(env, lr); if (base) tries.push(lightTry(env, base)); else lightDown(env, lr); }
@@ -522,7 +522,7 @@ async function runTries(env, tries, msgs, max, lr) {
 async function xeonLight(env, msgs, max, lr) {
   const base = await lightBase(env, lr);
   if (!base) { lightDown(env, lr); return null; }
-  return await runTries(env, [lightTry(env, base)], msgs, max, lr);
+  return await runTries(env, [lightTry(env, base, true)], msgs, max, lr);
 }
 async function overflowReply(env, me, q, msgs, max, bc, code, lr) {
   const o = await overflowChat(env, msgs, max, bc, lr);
