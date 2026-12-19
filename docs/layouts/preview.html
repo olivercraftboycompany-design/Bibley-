@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bibley layout previews</title>
+<style>html,body{margin:0;height:100%;background:#eee9df;font:14px system-ui}body{display:flex;flex-direction:column}nav{display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap}nav strong{margin-right:auto}a{color:#34574a;padding:8px 12px;border:1px solid #b7beb3;border-radius:20px;text-decoration:none}a[aria-current]{background:#34574a;color:white}iframe{border:0;width:100%;flex:1;min-height:0}</style></head>
+<body><nav aria-label="Layout options"><strong>Bibley · Layout studies</strong><a href="?layout=library">01 Library</a><a href="?layout=focus">02 Focus</a><a href="?layout=night">03 Night</a></nav><iframe title="Interactive Bibley reader preview" src="../../index.html"></iframe>
+<script>
+const choices = ['library','focus','night'];
+const requested = new URLSearchParams(location.search).get('layout');
+const layout = choices.includes(requested) ? requested : 'library';
+document.querySelector(`a[href="?layout=${layout}"]`).setAttribute('aria-current','page');
+document.querySelector('iframe').addEventListener('load', event => {
+  const doc = event.target.contentDocument;
+  doc.documentElement.dataset.layout = layout;
+  const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = 'docs/layouts/variants.css'; doc.head.append(link);
+});
+</script></body></html>

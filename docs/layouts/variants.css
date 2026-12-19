@@ -1,0 +1,34 @@
+/* Opt-in studies: loaded only by preview.html, never by the shipped app. */
+html[data-layout] {
+  --bg: #f4f1e9; --bg-header: #fdfbf6; --bg-panel: #e9eee7;
+  --ink: #283b33; --ink-dim: #53675c; --ink-faint: #66766a;
+  --gold: #476950; --gold-soft: #37573f; --border: #c9d2c5;
+  --panel-border: #c9d2c5; --ui-hair: #47695030;
+  --ui-surface: #47695008; --ui-surface-2: #47695010; --ui-press: #47695016;
+}
+html[data-layout] body .reader-inner { max-width: 660px; }
+html[data-layout] body .reader-main { padding-top: 40px; }
+html[data-layout] body .chapter-heading { padding-bottom: 24px; border-bottom: 1px solid var(--ui-hair); margin-bottom: 26px; }
+html[data-layout] body .chapter-heading h1 { font-size: 44px; }
+html[data-layout] body .verses-text { font-size: 20px; line-height: 1.9; }
+html[data-layout] body #drawer { background: var(--bg-panel); }
+html[data-layout] body .bn-book.on { background: var(--ui-press); border-color: var(--border); }
+html[data-layout] body .bn-prog, html[data-layout] body .bn-search-btn { background: var(--ui-surface); }
+html[data-layout="focus"] { --bg: #faf8f3; --bg-header: #faf8f3; --bg-panel: #f0ede5; --gold: #886a3c; --gold-soft: #72552e; --ink: #38342d; --ink-dim: #726b60; --ui-hair: #886a3c30; }
+html[data-layout="focus"] body .reader-inner { max-width: 620px; }
+html[data-layout="focus"] body .chapter-heading { padding-top: 20px; }
+html[data-layout="night"] { --bg: #172628; --bg-header: #112022; --bg-panel: #142326; --ink: #e4e8de; --ink-dim: #adbbb3; --ink-faint: #93a59b; --gold: #a7c2ac; --gold-soft: #c2d7c4; --border: #3c5453; --panel-border: #3c5453; --ui-hair: #a7c2ac30; --ui-surface: #a7c2ac08; --ui-surface-2: #a7c2ac12; --ui-press: #a7c2ac18; }
+@media (min-width: 960px) {
+  html[data-layout="library"] body .reader-inner { padding: 32px 42px; background: #fffdf8; border: 1px solid var(--border); border-radius: 16px; box-sizing: border-box; }
+  html[data-layout="focus"].bd-dock body #drawer:not(.open) { display: none; }
+  html[data-layout="focus"].bd-dock body #drawer.open { display: flex; }
+  html[data-layout="focus"].bd-dock body #panes { margin-left: 0; }
+  html[data-layout="focus"] body .reader-main { padding-top: 48px; }
+  html[data-layout="night"].bd-dock { --bd-side: 260px !important; }
+}
+@media (max-width: 600px) {
+  html[data-layout] body .reader-main { padding: 28px 24px 90px; }
+  html[data-layout] body .chapter-heading h1 { font-size: 38px; }
+  html[data-layout] body .verses-text { font-size: 19px; line-height: 1.85; }
+  html[data-layout] body .chapter-heading .right button { min-height: 40px; }
+}

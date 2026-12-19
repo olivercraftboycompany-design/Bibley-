@@ -72,3 +72,10 @@ html.bd-dock.bn-drawer-open body .fx-selbar { display: flex !important; }
   html body .bn-list, html body .bn-menu, html body .fx-sheet-body, html body .reader-main { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--gold) 35%, transparent) transparent; }
 }
 @media (hover: hover) and (pointer: fine) { html body :is(button, [role="button"], a, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; } }
+
+/* Keep edition metadata and long book names clear of chapter actions. */
+html body .chapter-heading { flex-wrap: wrap; gap: 12px 16px; }
+html body .chapter-heading .left { flex: 1 1 240px; min-width: 0; }
+html body .chapter-heading h1 { overflow-wrap: anywhere; }
+html body .chapter-heading .right { flex: 0 1 auto; flex-wrap: wrap; }
+html body .chapter-heading::after { display: none; }

@@ -2719,6 +2719,13 @@ html.bd-dock.bn-drawer-open body .fx-selbar { display: flex !important; }
 }
 @media (hover: hover) and (pointer: fine) { html body :is(button, [role="button"], a, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; } }
 
+/* Keep edition metadata and long book names clear of chapter actions. */
+html body .chapter-heading { flex-wrap: wrap; gap: 12px 16px; }
+html body .chapter-heading .left { flex: 1 1 240px; min-width: 0; }
+html body .chapter-heading h1 { overflow-wrap: anywhere; }
+html body .chapter-heading .right { flex: 0 1 auto; flex-wrap: wrap; }
+html body .chapter-heading::after { display: none; }
+
 .bv-pill{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:9000;
   display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 12px 9px 14px;border-radius:999px;background:var(--panel,#1d1b19);color:var(--text,#eee);
   border:1px solid var(--line,rgba(255,255,255,.12));box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:13.5px;transition:opacity .2s,transform .2s}
