@@ -3434,3 +3434,54 @@ html.btm-lt .verses-text span.hl-purple { background: color-mix(in srgb, #ddd6fe
 .btm-color::-moz-color-swatch { border: 0; border-radius: 7px; }
 .btm-cnote { margin: 0; color: var(--ink-dim); font-size: 12.5px; line-height: 1.45; }
 .btm-cnote b { color: var(--gold); font-weight: 600; }
+
+/* Only the primary phone dock: geometry, safe-area padding and actions stay intact. */
+.blg-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+@media (max-width: 899px) {
+  html body .pane[data-pane="a"] .pager.fx-has-dock {
+    position: relative; isolation: isolate;
+    background: transparent; border-top-color: transparent;
+    border-radius: var(--blg-radius, 22px);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--gold) 15%, transparent), 0 8px 28px #0003;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html body .pane[data-pane="a"] .pager.fx-has-dock::before,
+  html body .pane[data-pane="a"] .pager.fx-has-dock::after {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    border-radius: inherit; pointer-events: none;
+  }
+  html body .pane[data-pane="a"] .pager.fx-has-dock::before {
+    background: var(--bg-header); /* Solid fallback for engines without color-mix. */
+    background: color-mix(in srgb, var(--bg-header) 86%, transparent);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border: 1px solid var(--panel-border);
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  html body .pane[data-pane="a"] .pager.fx-has-dock::after {
+    background: var(--blg-rim, linear-gradient(155deg, #ffffff30, transparent 35%, #ffffff0a 70%, #ffffff20)) center / 100% 100%;
+    box-shadow: inset 0 1px 1px #ffffff35, inset 0 -1px 1px #0002;
+  }
+  /* Chromium supports SVG backdrop filters. Other engines retain the frosted layer. */
+  @supports (backdrop-filter: url("#bibley-dock-optics")) {
+    html body .pane[data-pane="a"] .pager.fx-has-dock.blg-optics::before {
+      backdrop-filter: url("#bibley-dock-optics");
+    }
+  }
+  html body .pane[data-pane="a"] .pager.fx-has-dock button:active,
+  html body .pane[data-pane="a"] .pager.fx-has-dock button:focus-visible {
+    background: color-mix(in srgb, var(--gold) 14%, transparent);
+    box-shadow: inset 0 1px 0 #ffffff45, inset 0 0 0 1px color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+  html body .pane[data-pane="a"] .pager.fx-has-dock button:focus-visible {
+    outline: 2px solid var(--gold); outline-offset: -2px;
+  }
+  @media (prefers-reduced-motion: reduce), (prefers-contrast: more) {
+    html body .pane[data-pane="a"] .pager.fx-has-dock::before {
+      background: var(--bg-header); -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+  }
+  @media (forced-colors: active) {
+    html body .pane[data-pane="a"] .pager.fx-has-dock::before { background: Canvas; border: 1px solid CanvasText; }
+    html body .pane[data-pane="a"] .pager.fx-has-dock::after { display: none; }
+  }
+}
