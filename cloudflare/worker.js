@@ -509,7 +509,7 @@ async function runTries(env, tries, msgs, max, lr) {
       try {
         const m = msgs.map((x) => ({ role: x.role, content: x.content.replace(/ \/no_think$/, "") }));
         const res = name === "gemini" ? await geminiChat(env, m, max, ctl.signal)
-          : await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }), signal: ctl.signal });
+          : await fetch(url, { method: "POST", headers, body: JSON.stringify(Object.assign({ model, messages: m, max_tokens: max, temperature: 0.4, stream: false }, name === "light" ? { reasoning_effort: "none" } : {})), signal: ctl.signal });
         if (res.status === 429) { const ra = Number(res.headers.get("retry-after")) || 60; OVF_COOL.set(name, Date.now() + Math.min(Math.max(ra, 60), 3600) * 1000); }
         if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); if (name === "light" && res.status >= 500) lightDown(env, lr); continue; }
         const d = await res.json(), text = stripThink(name === "gemini" ? geminiText(d) : aiText(d));
