@@ -36,7 +36,7 @@ export const BUNDLES = {
   ],
   "bundle-panels.js": [
     "bibley-notes.js", "bibley-device.js", "bibley-settings.js", "bibley-nav.js", "bibley-scroll.js",
-    "bibley-study-notebook.js", "bibley-studio.js", "bibley-wisdom.js", "bibley-reference-box.js", "lostbooks.js"
+    "bibley-notebook-dictation.js", "bibley-study-notebook.js", "bibley-studio.js", "bibley-wisdom.js", "bibley-reference-box.js", "lostbooks.js"
   ]
 };
 

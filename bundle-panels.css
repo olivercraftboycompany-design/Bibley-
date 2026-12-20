@@ -722,6 +722,20 @@ html.theme-light .snbx-bk-cover, html.theme-sepia .snbx-bk-cover, html.btm-lt .s
   .snbx-with-bible .snbx-sfoot > .snbx-seg button { padding-inline: 2px; min-width: 0; font-size: 11px; }
 }
 
+/* Notebook voice review. The panel does not change the editor or Bible layout. */
+.snbx-voice[hidden], .snbx-voice [hidden] { display: none !important; }
+.snbx-voice-toggle[aria-expanded="true"] { color: var(--gold); background: var(--ui-press, #c9a8671f); }
+.snbx-voice { display: grid; gap: 8px; padding: 12px; margin: 10px 0 14px; border: 1px solid var(--snb-hair); border-radius: 10px; color: var(--ink, inherit); background: var(--bg-panel, var(--bg)); }
+.snbx-voice-heading, .snbx-voice-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.snbx-voice-heading { justify-content: space-between; }
+.snbx-voice label { display: grid; gap: 4px; font-size: 13px; }
+.snbx-voice meter { width: min(145px, 45%); }
+.snbx-voice small { color: var(--ink-dim); }
+.snbx-voice textarea { box-sizing: border-box; width: 100%; resize: vertical; }
+.snbx-voice p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.snbx-voice [data-partial] { opacity: .76; }
+.snbx-voice [data-partial]:empty { display: none; }
+
 .fx-actions.st-six { grid-template-columns: repeat(3, 1fr); }
 .fx-act .e svg { display: block; }
 .st-ib { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
