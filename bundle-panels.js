@@ -945,7 +945,7 @@ try {
   };
 
   const DEF = { themeMode: "", accent: "gold", face: "", width: "normal", margin: "m", vnum: "sup", layout: "paragraph",
-    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "progress", "journal", "calendar", "aa"], dockHidden: ["journal", "calendar"], density: "comfortable", radius: "soft", motion: "on",
+    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "progress", "calendar", "aa"], dockHidden: ["calendar"], density: "comfortable", radius: "soft", motion: "on",
     today: ["votd", "widgets", "wisdom", "continue", "focus", "plan", "recap", "links", "memory"], todayHidden: [], tts: 0.95,
     mode: "", modeBackup: null, modeOpts: {}, night: { on: false, type: "time", start: "21:30", end: "06:30" }, widgetCardHidden: false };
   const S = () => { const s = Object.assign({}, DEF, load(K_SET, {})); s.night = Object.assign({}, DEF.night, s.night || {}); s.modeOpts = s.modeOpts || {}; return s; };
@@ -1065,8 +1065,8 @@ try {
   }
   if (mq && mq.addEventListener) mq.addEventListener("change", () => { syncSystemTheme(); });
 
-  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", journal: "Journal", calendar: "Calendar", aa: "Settings" };
-  const NEW_HIDDEN_10 = ["journal", "calendar"];
+  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", calendar: "Calendar", aa: "Settings" };
+  const NEW_HIDDEN_10 = ["calendar"];
   const addMissingTab = (order, k) => { if (k === "scroll") order.splice(Math.min(1, order.length), 0, k); else if (k !== "aa" && order.includes("aa")) order.splice(order.indexOf("aa"), 0, k); else order.push(k); };
   function applyDock(s) {
     const dock = document.querySelector(".fx-dock"); if (!dock) return;
@@ -1938,7 +1938,7 @@ try {
     ["read", "Print a chapter", "More (\u22ee) > Print chapter prints a clean page with section headings, your highlights and notes, or saves it as a PDF. In Compare it prints both translations side by side, verse by verse. Printing works in the browser; the Android app can't print yet.", "print pdf save paper export chapter", ""],
     ["read", "Memory verses", "Tap a verse (or several), then Memorize in the verse bar. More (\u22ee) > Memory verses, or the card on Today, shows what's due: say the verse from memory, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back. Switch between Flashcard, First letters, Fill in and Type it at the top. Settings > Study & notes has the switch, a daily goal and which translation to show.", "memory verses memorize memorise flashcards spaced repetition review due first letters fill in the blank type it", "study"],
     ["read", "Your recap", "More (\u22ee) > Recap shows your day, week, month or year: chapters and verses read, time in Bibley, active days, your best streak, most-read books, notes, highlights and saved verses. Use the arrows (or swipe) to look back, tap the date to pick a day, month or year, and tap a day to open it. Play shows it as full-screen cards; Share image makes a picture of it. It only counts what Bibley recorded; time in Bibley is recorded from 7.4 on, Church Fathers time and verse images from 8.6 on. The Recap card on Today has shortcuts too.", "recap daily weekly monthly yearly summary stats history progress time streak share copy week month year wrapped story image", "study"],
-    ["read", "Tap any verse", "Tap a verse to highlight it, bookmark it, add a note, ask the AI or send it to the Notebook.", "verse tap highlight bookmark note ai", ""],
+    ["read", "Tap any verse", "Tap a verse to highlight it, bookmark it, ask the AI or send it to the Notebook.", "verse tap highlight bookmark note ai", ""],
     ["read", "Listen to a chapter", "Tap Listen on a chapter (or More > Read this chapter aloud) to hear it read aloud in Bibley Voice, a natural voice made on your phone (one-time download), or your device's voice. Pick the reader and speed in Audio.", "audio listen read aloud tts speaker voice speed", "audio"],
     ["read", "Dramatized Audio Bible", "With Dramatized on (Settings > Audio, or the masks button on the player), the narrator reads the story and every character speaks in their own voice: God, Jesus, Moses, David, Paul, the women of the Bible, crowds. The player under the chapter has play/pause, previous/next verse, speed and Voices, where you can hear each character and pick another voice. The first play of a chapter takes a moment while Bibley works out who speaks; after that it starts at once.", "dramatized drama audio voices characters cast narrator player voices", "audio"],
     ["read", "Reading plans & streaks", "Pick a plan, then tap \u201cMark chapter read\u201d at the end of a chapter. When every chapter for the day is read, the day checks itself off and your streak grows.", "plans streak mark read daily", "study"],
@@ -1966,8 +1966,8 @@ try {
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
     ["ten", "The Progress tab", "Progress in the bottom bar shows your week, month, year or all time: time in Bibley, chapters and verses read, active days, streaks, books finished, a 12-month heatmap (tap a day for its recap) and how much of each kind of book you've read.", "progress stats statistics heatmap streak time chapters books genre testament", "layout"],
     ["ten", "Name your highlight colours", "Tap a verse: the names under the colour dots are yours to change. Tap them (or More > Highlight colours) to rename the colours, like Promise or Prayer. In My Bible > Highlights tap a colour to see only those verses.", "highlight colours colors legend label name filter", ""],
-    ["ten", "Read with your notes beside you", "More > Split screen notes puts your notes for the chapter next to the reader on a wide screen or in landscape, and under it on a phone held upright (drag the bar to resize). It follows the chapter you're reading.", "split screen notes side by side landscape tablet", ""],
-    ["ten", "Journal", "More > Journal (or the card on Today) keeps prayers and reflections with a date and any verses you link. Tap verses and choose Journal to start an entry about them. Signed in, the journal syncs to your other devices; offline, it saves on the device and syncs later. If you edit the same entry on two devices, the newest edit wins.", "journal diary prayer reflection sync offline verses", ""],
+    ["ten", "Read with your notes beside you", "Tap Notes in the bottom bar, then Bible to read a chapter beside your Notebook or Journal. On phones the Bible sits above your notes. Older split-screen chapter notes are in Chapter notes in the Notebook.", "split screen notes reader chapter side", ""],
+    ["ten", "Journal", "Open Notes, then Journal, to keep prayers and reflections with a date and linked verses. Signed in, your journal syncs across devices.", "journal diary reflection verse sync", ""],
     ["ten", "Calendar and church seasons", "More > Calendar shows the church year (Advent, Christmas, Lent, Holy Week, Easter, Pentecost and the seasons between, with their colours), your reading plan's reading for each date and your own events. Tap a day for its season, feast and readings.", "calendar church year seasons advent lent easter pentecost feast plan events", ""],
     ["ten", "Getting reminders on time", "Calendar reminders show as notifications when you allow them. A web app can't wake itself at an exact time, so reminders come while Bibley is open or running in the background; one missed while it was closed shows the next time you open Bibley. For the most reliable reminders, install Bibley to your home screen and keep notifications allowed.", "reminders notifications alarm calendar on time install", "device"],
     ["ten", "Fasting", "More > Fasting starts a timer with a goal and what you're praying about. End it with a note and it joins your history. A card on Today shows a fast while it runs, and Bibley tells you when you reach your goal.", "fasting fast timer prayer goal history", ""],
@@ -2359,10 +2359,10 @@ try {
       ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat(window.BibleySettings ? [["potter", POTTER_IC, "The Potter\u2019s Wheel"]] : []).concat([["set", IC.gear, "Settings"]]);
   }
   const MENU_GROUPS = [
-    ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus", "split"]],
+    ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus"]],
     ["Listen", ["tts"]],
     ["Study", ["comm", "cfa", "bpf", "dict", "lexicon", "family", "hllegend", "bxplaces", "bxmaps", "bxtime"]],
-    ["Grow", ["today", "recap", "memv", "pg", "pgmark", "journal", "calendar", "fasting", "bxfriends"]],
+    ["Grow", ["today", "recap", "memv", "pg", "pgmark", "calendar", "fasting", "bxfriends"]],
     ["More", []],
     ["App", ["potter", "wallpaper", "set"]]
   ];
@@ -3081,6 +3081,12 @@ try {
     if (leg && typeof leg === "object") Object.keys(leg).forEach(k => { const n = leg[k]; if (!n || !n.text) return; const id = "leg:" + k; if (conv(id, n.updated)) return;
       const r = BOOKS[n.bookIdx] ? { b: n.bookIdx, c: n.chapter, v: n.verseNum || null, ve: n.verseEnd || null } : null;
       out.push({ id, src: "leg", nb: "leg", title: n.ref || "Verse note", body: n.text, verseText: n.verseText || "", version: n.version, tags: [], pinned: !!m.pins[id], created: n.added || n.updated || 0, updated: n.updated || n.added || 0, ref0: r }); });
+    (window.BibleyChapterNotes?.list() || []).forEach(n => {
+      if (!n.text || !BOOKS[n.b] || !n.c) return;
+      const id = "passage:" + n.id; if (conv(id, n.updated)) return;
+      out.push({ id, src: "passage", nb: "passage", title: BOOKS[n.b][1] + " " + n.c, body: n.text,
+        tags: [], pinned: !!m.pins[id], created: n.created || 0, updated: n.updated || n.created || 0, ref0: { b: n.b, c: n.c } });
+    });
     const op = oldPages(); const pids = new Set(op.pages.map(p => p.id)); const first = op.pages[0] ? op.pages[0].id : "main";
     op.notes.forEach(n => { const id = "old:" + n.id; if (conv(id, n.updated)) return;
       const parts = []; if (n.summary) parts.push((n.kind === "chapter" ? "## AI chapter summary\n" : "## AI summary\n") + n.summary); if (n.thoughts) parts.push((n.kind === "free" ? "" : "## My thoughts\n") + n.thoughts);
@@ -3095,6 +3101,7 @@ try {
   function virtBooks() {
     const v = [], items = imported();
     if (items.some(i => i.nb === "leg") || Object.keys(rd(OLD.NOTES, {}) || {}).length) v.push({ id: "leg", name: "Verse notes", color: "slate", imported: true, sub: "Notes you wrote on verses in the reader" });
+    if (items.some(i => i.nb === "passage")) v.push({ id: "passage", name: "Chapter notes", color: "slate", imported: true, sub: "From the old split screen" });
     oldPages().pages.forEach(p => { if (items.some(i => i.nb === "old:" + p.id)) v.push({ id: "old:" + p.id, name: p.name || "Notes", color: "slate", imported: true, sub: "From your earlier notebook pages" }); });
     return v;
   }
@@ -3150,6 +3157,7 @@ try {
   }
 
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
+  let journal = null, sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
   const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
@@ -3171,18 +3179,45 @@ try {
     if (opts.nb) { st.nb = opts.nb; st.tab = "notes"; }
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
-    build(); drawSide(); drawList();
+    build();
+    switchSection(opts.section === "journal" ? "journal" : "notebook", opts.journal);
+    if (opts.section === "journal") return;
+    drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
     const first = st.tab === "notes" && filtered()[0];
     if (wide() && first) openNote(first.id, true); else { drawEmpty(); setView(opts.side ? "side" : "list"); }
   }
   function build() {
     if (root && root.isConnected) return;
-    root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Study Notebook" data-view="list">
+    priorFocus = document.activeElement;
+    root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
+      <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button>
+        <div class="snbx-seg" role="group" aria-label="Notes views"><button type="button" data-section="notebook">Notebook</button><button type="button" data-section="journal">Journal</button></div>
+        <button type="button" class="fx-btn small snbx-bible-toggle" data-hub="bible" aria-controls="snbx-bible" aria-pressed="false">${I.book}Bible</button></header>
       <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
+      <section class="snbx-journal" aria-label="Journal" hidden></section>
+      <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
+        <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small></div>
+        <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
+          <form><input type="text" aria-label="Bible passage" placeholder="Book and chapter" enterkeyhint="go" autocomplete="off"><button type="submit" class="fx-btn small">Go</button></form>
+          <button type="button" class="snb-ib sm" data-step="1" aria-label="Next Bible chapter">${I.chev}</button></div>
+        <div class="snbx-btext" tabindex="0" aria-label="Chapter text"></div>
+        <small class="snbx-bsource"></small>
+      </aside>
       <div class="snbx-modal" hidden></div></div>`);
     document.body.appendChild(root); document.documentElement.classList.add("snbx-on");
     root.dataset.paper = paper();
+    $("[data-hub=close]").onclick = close;
+    $("[data-hub=bible]").onclick = () => showBible($(".snbx-bible").hidden);
+    root.querySelectorAll("[data-section]").forEach(btn => btn.onclick = () => switchSection(btn.dataset.section));
+    root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
+    $(".snbx-bnav form").onsubmit = e => {
+      e.preventDefault(); const inp = $(".snbx-bnav input"), r = window.BibleyTen?.parseRef(inp.value);
+      inp.setCustomValidity(r ? "" : "Enter a book and chapter, such as John 3.");
+      if (!r) { inp.reportValidity(); return; } readAside(r);
+    };
+    $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
+    $("[data-section=notebook]").focus();
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
@@ -3192,20 +3227,89 @@ try {
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
   }
+  function switchSection(key, opts) {
+    if (!root || (root.dataset.section === key && !opts)) return;
+    if (journal && opts) { journal.close(); journal = null; }
+    else if (journal && key !== "journal") journal.flush();
+    if (key === "journal") {
+      commit(); stopDictation(); closePop(); closeModal();
+      root.classList.remove("focus");
+    }
+    root.dataset.section = key;
+    root.querySelectorAll("[data-section]").forEach(btn => {
+      const selected = btn.dataset.section === key;
+      btn.setAttribute("aria-pressed", selected);
+      btn.classList.toggle("on", selected);
+    });
+    const host = $(".snbx-journal"); host.hidden = key !== "journal";
+    if (key === "journal") { if (!journal) journal = window.BibleyJournal?.mount(host, { read: readAside, chapter: activeChapter }, opts) || null; }
+    else if (!$('.snbx-list').firstChild) { drawSide(); drawList(); drawEmpty(); }
+    else if (cur) { refresh(true); }
+  }
+
+  function activeChapter() {
+    const p = C.panes.a;
+    return root && !$(".snbx-bible").hidden && sideRef ? sideRef : { b: p.bookIdx, c: p.chapter };
+  }
+  function showBible(on) {
+    const pane = $(".snbx-bible");
+    pane.hidden = !on; root.classList.toggle("snbx-with-bible", on);
+    const toggle = $("[data-hub=bible]"); toggle.setAttribute("aria-pressed", on); toggle.classList.toggle("primary", on);
+    if (!on) { ++sideRequest; if (pane.contains(document.activeElement)) toggle.focus(); }
+    else readAside(sideRef || activeChapter());
+    if (cur && root.dataset.section === "notebook") requestAnimationFrame(() => { if (root) grow(); });
+  }
+  function stepBible(dir) {
+    if (!sideRef) return;
+    let { b, c } = sideRef; c += dir;
+    if (c < 1) { if (!b) return; c = BOOKS[--b][2]; }
+    if (c > BOOKS[b][2]) { if (b === BOOKS.length - 1) return; b++; c = 1; }
+    readAside({ b, c });
+  }
+  async function readAside(r) {
+    if (!root || !r || !BOOKS[r.b] || r.c < 1 || r.c > BOOKS[r.b][2]) return;
+    const pane = $(".snbx-bible"), txt = $(".snbx-btext", pane), info = $(".snbx-bsource", pane);
+    sideRef = { b: r.b, c: r.c, v: r.v || null, ve: r.ve || r.v2 || r.v || null };
+    if (pane.hidden) { showBible(true); return; }
+    const id = ++sideRequest, b = r.b, c = r.c, version = C.panes.a.version;
+    const title = BOOKS[b][1] + " " + c;
+    $("h2", pane).textContent = title; $(".snbx-bhead small", pane).textContent = vname(version);
+    const inp = $("input", pane); inp.value = title; inp.setCustomValidity("");
+    $("[data-step='-1']", pane).disabled = !b && c === 1;
+    $("[data-step='1']", pane).disabled = b === BOOKS.length - 1 && c === BOOKS[b][2];
+    txt.textContent = "Loading chapter…"; txt.setAttribute("aria-busy", "true"); info.textContent = "";
+    try {
+      const verses = await C.getChapter(version, b, c);
+      if (id !== sideRequest || !txt.isConnected) return;
+      if (!verses?.length) throw new Error("empty chapter");
+      txt.innerHTML = verses.map(({ verse, text }) => `<p${r.v && verse >= r.v && verse <= sideRef.ve ? ' class="snbx-bmarked"' : ""}><sup>${esc(verse)}</sup>${esc(text)}</p>`).join("");
+      txt.scrollTop = 0;
+      const marked = $(".snbx-bmarked", txt); if (marked) txt.scrollTop += marked.getBoundingClientRect().top - txt.getBoundingClientRect().top - 5;
+      info.textContent = C.sourceLabel(version) || "";
+    } catch {
+      if (id !== sideRequest || !txt.isConnected) return;
+      txt.innerHTML = '<p>Could not load this chapter in ' + esc(vname(version)) + '.</p><button type="button" class="fx-btn small">Retry</button>';
+      $("button", txt).onclick = () => readAside(r);
+    } finally { if (id === sideRequest && txt.isConnected) txt.removeAttribute("aria-busy"); }
+  }
+
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
+    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else if (root.dataset.section !== "journal" || !journal?.back()) close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
     commit(); stopDictation(); closePop();
+    if (journal) { journal.close(); journal = null; }
+    ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
     if (root) root.remove(); root = null; cur = null; wys = null; document.documentElement.classList.remove("snbx-on");
+    if (priorFocus?.isConnected) priorFocus.focus({ preventScroll: true }); priorFocus = null;
   }
   const isOpen = () => !!(root && root.isConnected);
   function setView(v) { if (root) root.dataset.view = v; }
-  const jumpRef = r => { close(); jump(r); };
+  const jumpRef = r => { if (root && !$(".snbx-bible").hidden) { readAside(r); return; } close(); jump(r); };
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
   function drawSide() {
@@ -4065,7 +4169,17 @@ try {
   }
   function newFromVerse(t) { if (!t) return; ensureDefault(); open({}); pickTemplate({ ref: t.ref, text: t.text }); }
 
-  window.BibleyStudyNB = { version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
+  function openWritingDraft(w, ids) {
+    const existing = own().find(n => ids.includes(n.id));
+    if (existing) { open({ nb: existing.nb }); openNote(existing.id); return existing.id; }
+    const now = Date.now(), nb = ensureDefault()[0]?.id;
+    if (!nb) return null;
+    const n = { id: uid("sn_"), nb, title: w.title || "Untitled", body: w.body || "", tags: [], tpl: "blank", created: now, updated: now };
+    if (!saveNote(n)) return null;
+    open({ nb }); openNote(n.id); return n.id;
+  }
+
+  window.BibleyStudyNB = { openWritingDraft, version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {

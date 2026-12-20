@@ -165,6 +165,12 @@
     if (leg && typeof leg === "object") Object.keys(leg).forEach(k => { const n = leg[k]; if (!n || !n.text) return; const id = "leg:" + k; if (conv(id, n.updated)) return;
       const r = BOOKS[n.bookIdx] ? { b: n.bookIdx, c: n.chapter, v: n.verseNum || null, ve: n.verseEnd || null } : null;
       out.push({ id, src: "leg", nb: "leg", title: n.ref || "Verse note", body: n.text, verseText: n.verseText || "", version: n.version, tags: [], pinned: !!m.pins[id], created: n.added || n.updated || 0, updated: n.updated || n.added || 0, ref0: r }); });
+    (window.BibleyChapterNotes?.list() || []).forEach(n => {
+      if (!n.text || !BOOKS[n.b] || !n.c) return;
+      const id = "passage:" + n.id; if (conv(id, n.updated)) return;
+      out.push({ id, src: "passage", nb: "passage", title: BOOKS[n.b][1] + " " + n.c, body: n.text,
+        tags: [], pinned: !!m.pins[id], created: n.created || 0, updated: n.updated || n.created || 0, ref0: { b: n.b, c: n.c } });
+    });
     const op = oldPages(); const pids = new Set(op.pages.map(p => p.id)); const first = op.pages[0] ? op.pages[0].id : "main";
     op.notes.forEach(n => { const id = "old:" + n.id; if (conv(id, n.updated)) return;
       const parts = []; if (n.summary) parts.push((n.kind === "chapter" ? "## AI chapter summary\n" : "## AI summary\n") + n.summary); if (n.thoughts) parts.push((n.kind === "free" ? "" : "## My thoughts\n") + n.thoughts);
@@ -179,6 +185,7 @@
   function virtBooks() {
     const v = [], items = imported();
     if (items.some(i => i.nb === "leg") || Object.keys(rd(OLD.NOTES, {}) || {}).length) v.push({ id: "leg", name: "Verse notes", color: "slate", imported: true, sub: "Notes you wrote on verses in the reader" });
+    if (items.some(i => i.nb === "passage")) v.push({ id: "passage", name: "Chapter notes", color: "slate", imported: true, sub: "From the old split screen" });
     oldPages().pages.forEach(p => { if (items.some(i => i.nb === "old:" + p.id)) v.push({ id: "old:" + p.id, name: p.name || "Notes", color: "slate", imported: true, sub: "From your earlier notebook pages" }); });
     return v;
   }
@@ -234,6 +241,7 @@
   }
 
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
+  let journal = null, sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
   const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
@@ -255,18 +263,45 @@
     if (opts.nb) { st.nb = opts.nb; st.tab = "notes"; }
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
-    build(); drawSide(); drawList();
+    build();
+    switchSection(opts.section === "journal" ? "journal" : "notebook", opts.journal);
+    if (opts.section === "journal") return;
+    drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
     const first = st.tab === "notes" && filtered()[0];
     if (wide() && first) openNote(first.id, true); else { drawEmpty(); setView(opts.side ? "side" : "list"); }
   }
   function build() {
     if (root && root.isConnected) return;
-    root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Study Notebook" data-view="list">
+    priorFocus = document.activeElement;
+    root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
+      <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button>
+        <div class="snbx-seg" role="group" aria-label="Notes views"><button type="button" data-section="notebook">Notebook</button><button type="button" data-section="journal">Journal</button></div>
+        <button type="button" class="fx-btn small snbx-bible-toggle" data-hub="bible" aria-controls="snbx-bible" aria-pressed="false">${I.book}Bible</button></header>
       <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
+      <section class="snbx-journal" aria-label="Journal" hidden></section>
+      <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
+        <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small></div>
+        <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
+          <form><input type="text" aria-label="Bible passage" placeholder="Book and chapter" enterkeyhint="go" autocomplete="off"><button type="submit" class="fx-btn small">Go</button></form>
+          <button type="button" class="snb-ib sm" data-step="1" aria-label="Next Bible chapter">${I.chev}</button></div>
+        <div class="snbx-btext" tabindex="0" aria-label="Chapter text"></div>
+        <small class="snbx-bsource"></small>
+      </aside>
       <div class="snbx-modal" hidden></div></div>`);
     document.body.appendChild(root); document.documentElement.classList.add("snbx-on");
     root.dataset.paper = paper();
+    $("[data-hub=close]").onclick = close;
+    $("[data-hub=bible]").onclick = () => showBible($(".snbx-bible").hidden);
+    root.querySelectorAll("[data-section]").forEach(btn => btn.onclick = () => switchSection(btn.dataset.section));
+    root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
+    $(".snbx-bnav form").onsubmit = e => {
+      e.preventDefault(); const inp = $(".snbx-bnav input"), r = window.BibleyTen?.parseRef(inp.value);
+      inp.setCustomValidity(r ? "" : "Enter a book and chapter, such as John 3.");
+      if (!r) { inp.reportValidity(); return; } readAside(r);
+    };
+    $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
+    $("[data-section=notebook]").focus();
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
@@ -276,20 +311,89 @@
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
   }
+  function switchSection(key, opts) {
+    if (!root || (root.dataset.section === key && !opts)) return;
+    if (journal && opts) { journal.close(); journal = null; }
+    else if (journal && key !== "journal") journal.flush();
+    if (key === "journal") {
+      commit(); stopDictation(); closePop(); closeModal();
+      root.classList.remove("focus");
+    }
+    root.dataset.section = key;
+    root.querySelectorAll("[data-section]").forEach(btn => {
+      const selected = btn.dataset.section === key;
+      btn.setAttribute("aria-pressed", selected);
+      btn.classList.toggle("on", selected);
+    });
+    const host = $(".snbx-journal"); host.hidden = key !== "journal";
+    if (key === "journal") { if (!journal) journal = window.BibleyJournal?.mount(host, { read: readAside, chapter: activeChapter }, opts) || null; }
+    else if (!$('.snbx-list').firstChild) { drawSide(); drawList(); drawEmpty(); }
+    else if (cur) { refresh(true); }
+  }
+
+  function activeChapter() {
+    const p = C.panes.a;
+    return root && !$(".snbx-bible").hidden && sideRef ? sideRef : { b: p.bookIdx, c: p.chapter };
+  }
+  function showBible(on) {
+    const pane = $(".snbx-bible");
+    pane.hidden = !on; root.classList.toggle("snbx-with-bible", on);
+    const toggle = $("[data-hub=bible]"); toggle.setAttribute("aria-pressed", on); toggle.classList.toggle("primary", on);
+    if (!on) { ++sideRequest; if (pane.contains(document.activeElement)) toggle.focus(); }
+    else readAside(sideRef || activeChapter());
+    if (cur && root.dataset.section === "notebook") requestAnimationFrame(() => { if (root) grow(); });
+  }
+  function stepBible(dir) {
+    if (!sideRef) return;
+    let { b, c } = sideRef; c += dir;
+    if (c < 1) { if (!b) return; c = BOOKS[--b][2]; }
+    if (c > BOOKS[b][2]) { if (b === BOOKS.length - 1) return; b++; c = 1; }
+    readAside({ b, c });
+  }
+  async function readAside(r) {
+    if (!root || !r || !BOOKS[r.b] || r.c < 1 || r.c > BOOKS[r.b][2]) return;
+    const pane = $(".snbx-bible"), txt = $(".snbx-btext", pane), info = $(".snbx-bsource", pane);
+    sideRef = { b: r.b, c: r.c, v: r.v || null, ve: r.ve || r.v2 || r.v || null };
+    if (pane.hidden) { showBible(true); return; }
+    const id = ++sideRequest, b = r.b, c = r.c, version = C.panes.a.version;
+    const title = BOOKS[b][1] + " " + c;
+    $("h2", pane).textContent = title; $(".snbx-bhead small", pane).textContent = vname(version);
+    const inp = $("input", pane); inp.value = title; inp.setCustomValidity("");
+    $("[data-step='-1']", pane).disabled = !b && c === 1;
+    $("[data-step='1']", pane).disabled = b === BOOKS.length - 1 && c === BOOKS[b][2];
+    txt.textContent = "Loading chapter…"; txt.setAttribute("aria-busy", "true"); info.textContent = "";
+    try {
+      const verses = await C.getChapter(version, b, c);
+      if (id !== sideRequest || !txt.isConnected) return;
+      if (!verses?.length) throw new Error("empty chapter");
+      txt.innerHTML = verses.map(({ verse, text }) => `<p${r.v && verse >= r.v && verse <= sideRef.ve ? ' class="snbx-bmarked"' : ""}><sup>${esc(verse)}</sup>${esc(text)}</p>`).join("");
+      txt.scrollTop = 0;
+      const marked = $(".snbx-bmarked", txt); if (marked) txt.scrollTop += marked.getBoundingClientRect().top - txt.getBoundingClientRect().top - 5;
+      info.textContent = C.sourceLabel(version) || "";
+    } catch {
+      if (id !== sideRequest || !txt.isConnected) return;
+      txt.innerHTML = '<p>Could not load this chapter in ' + esc(vname(version)) + '.</p><button type="button" class="fx-btn small">Retry</button>';
+      $("button", txt).onclick = () => readAside(r);
+    } finally { if (id === sideRequest && txt.isConnected) txt.removeAttribute("aria-busy"); }
+  }
+
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
+    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else if (root.dataset.section !== "journal" || !journal?.back()) close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
     commit(); stopDictation(); closePop();
+    if (journal) { journal.close(); journal = null; }
+    ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
     if (root) root.remove(); root = null; cur = null; wys = null; document.documentElement.classList.remove("snbx-on");
+    if (priorFocus?.isConnected) priorFocus.focus({ preventScroll: true }); priorFocus = null;
   }
   const isOpen = () => !!(root && root.isConnected);
   function setView(v) { if (root) root.dataset.view = v; }
-  const jumpRef = r => { close(); jump(r); };
+  const jumpRef = r => { if (root && !$(".snbx-bible").hidden) { readAside(r); return; } close(); jump(r); };
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
   function drawSide() {
@@ -1149,5 +1253,15 @@
   }
   function newFromVerse(t) { if (!t) return; ensureDefault(); open({}); pickTemplate({ ref: t.ref, text: t.text }); }
 
-  window.BibleyStudyNB = { version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
+  function openWritingDraft(w, ids) {
+    const existing = own().find(n => ids.includes(n.id));
+    if (existing) { open({ nb: existing.nb }); openNote(existing.id); return existing.id; }
+    const now = Date.now(), nb = ensureDefault()[0]?.id;
+    if (!nb) return null;
+    const n = { id: uid("sn_"), nb, title: w.title || "Untitled", body: w.body || "", tags: [], tpl: "blank", created: now, updated: now };
+    if (!saveNote(n)) return null;
+    open({ nb }); openNote(n.id); return n.id;
+  }
+
+  window.BibleyStudyNB = { openWritingDraft, version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
 })();

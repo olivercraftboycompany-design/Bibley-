@@ -19,11 +19,7 @@
     trash: sv('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>', 18), globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>', 18),
     edit: sv('<path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/>', 18), copy: sv('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>', 18),
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>', 18),
-    lock: sv('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 18), cloud: sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/>', 18),
-    bold: sv('<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>', 18), ital: sv('<path d="M10 5h8M6 19h8M14 5l-4 14"/>', 18),
-    quote: sv('<path d="M5 7h5v5H7l-2 4M14 7h5v5h-3l-2 4"/>', 18), list: sv('<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.8" cy="7" r=".9"/><circle cx="4.8" cy="12" r=".9"/><circle cx="4.8" cy="17" r=".9"/>', 18),
-    ol: sv('<path d="M10 7h10M10 12h10M10 17h10"/><path d="M4 5.5h1.3V9M3.8 9h2.4M3.8 13.5c.3-.9 2.4-1 2.4.2 0 .9-2.4 1.5-2.4 2.8h2.5"/>', 18),
-    check: sv('<rect x="3.5" y="4.5" width="6" height="6" rx="1.4"/><path d="M5 7.6l1.2 1.2 2-2.3"/><path d="M12.5 7.5h8M12.5 16.5h8"/><rect x="3.5" y="13.5" width="6" height="6" rx="1.4"/>', 18)
+    lock: sv('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 18), cloud: sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/>', 18)
   };
 
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
@@ -102,7 +98,7 @@
   function build() {
     if (root && root.isConnected) return;
     root = document.createElement("section"); root.className = "bwr"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "Writings");
-    root.innerHTML = '<div class="bwr-v bwr-list" data-v="list"></div><div class="bwr-v bwr-read" data-v="read" hidden></div><div class="bwr-v bwr-edit" data-v="edit" hidden></div><div class="bwr-modal" hidden></div>';
+    root.innerHTML = '<div class="bwr-v bwr-list" data-v="list"></div><div class="bwr-v bwr-read" data-v="read" hidden></div><div class="bwr-modal" hidden></div>';
     document.body.appendChild(root);
     drawListShell();
     window.addEventListener("popstate", onPop);
@@ -118,7 +114,6 @@
   const top = () => stack[stack.length - 1];
   function show() { const t = top(); if (!t) return; $$(".bwr-v").forEach(v => { v.hidden = v.dataset.v !== t.v; }); }
   function push(entry) { stack.push(entry); try { history.pushState({ bwr: stack.length }, ""); } catch {} show(); }
-  function replaceTop(entry) { stack[stack.length - 1] = entry; try { history.replaceState({ bwr: stack.length }, ""); } catch {} show(); }
   function open(opts) {
     opts = opts || {}; build();
     if (!isOpen()) {
@@ -130,22 +125,14 @@
     }
     if (opts.id) openReader(opts.id);
   }
-  function hide() { if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("bwr-on"); closeModal(); stack = []; wysEd = null; }
+  function hide() { if (!root) return; root.classList.remove("open"); document.documentElement.classList.remove("bwr-on"); closeModal(); stack = []; }
   function close() { if (!isOpen()) return; const n = stack.length; hide(); if (n) try { history.go(-n); } catch {} }
-  let discardOk = false;
   function onPop(e) {
-    if (!isOpen()) { discardOk = false; return; }
+    if (!isOpen()) return;
     const s = e.state || {};
     if (s.bibleySettings || s.bibleyFx || s.bnSearch || s.bsc) return;
     const d = s.bwr || 0;
     if (d >= stack.length) return;
-    const leaving = top();
-    if (leaving && leaving.v === "edit" && editDirty() && !discardOk) {
-      try { history.pushState({ bwr: stack.length }, ""); } catch {}
-      bConfirm("Discard your changes to this writing?", { title: "Discard changes?", okLabel: "Discard", cancelLabel: "Keep editing", danger: true }).then(ok => { if (!ok) return; discardOk = true; try { history.back(); } catch { discardOk = false; } });
-      return;
-    }
-    discardOk = false;
     if (!d) { hide(); return; }
     stack = stack.slice(0, d); closeModal(); show();
     const t = top(); if (t.v === "read") paintReader(t.id); if (t.v === "list") paintList();
@@ -177,12 +164,12 @@
   function drawListShell() {
     const el = $(".bwr-list");
     el.innerHTML = '<div class="bwr-h"><button type="button" class="bwr-hb" data-a="close" aria-label="Back">' + I.back + '</button><div class="bwr-ht">Writings<small class="bwr-who"></small></div>' +
-      '<button type="button" class="bwr-new" data-a="new" aria-label="Write something new">' + I.plus + "<span>Write</span></button></div>" +
+      '<button type="button" class="bwr-new" data-a="new" aria-label="Add your own writings">' + I.plus + "<span>Write</span></button></div>" +
       '<div class="bwr-tools"><div class="bwr-seg" role="tablist" aria-label="Show">' + [["all", "All"], ["mine", "Mine"], ["shared", "Shared with me"]].map(([k, l]) => '<button type="button" role="tab" data-scope="' + k + '">' + l + "</button>").join("") + "</div>" +
       '<label class="bwr-search">' + I.search + '<input type="search" placeholder="Search writings" aria-label="Search writings" enterkeyhint="search" autocomplete="off"></label></div>' +
       '<div class="bwr-scroll"><div class="bwr-items" aria-live="polite"></div><div class="bwr-sent"></div></div>';
     el.querySelector('[data-a="close"]').onclick = () => history.back();
-    el.querySelector('[data-a="new"]').onclick = () => { if (!signedIn()) { signIn(); return; } if (ready === false) { toast("Writings is almost ready. Check back soon."); return; } openEditor(null); };
+    el.querySelector('[data-a="new"]').onclick = () => openNotebook();
     el.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => { if (L.scope === b.dataset.scope) return; L.scope = b.dataset.scope; resetList(); });
     const q = el.querySelector(".bwr-search input"); let qt;
     q.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => { const v = q.value.trim(); if (v === L.q) return; L.q = v; resetList(); }, 320); });
@@ -218,7 +205,6 @@
     const box = $(".bwr-items", el), tools = $(".bwr-tools", el);
     const blocking = !signedIn() ? "signedout" : (L.state && L.state !== "ok" ? L.state : "");
     tools.hidden = !!blocking && blocking !== "error" && blocking !== "offline";
-    $(".bwr-new", el).hidden = blocking === "signedout";
     if (blocking) { box.innerHTML = stateHtml(blocking, L.err && errText(L.err)); wireState(box, resetList); paintFoot(); return; }
     if (!L.items.length && !L.loading && L.state === "ok") {
       const msg = L.q ? ["Nothing matches \u201c" + esc(L.q) + "\u201d", "Try another word, or look in All."] : L.scope === "mine" ? ["You haven't posted anything yet", "Open a note in your Study Notebook and tap Post, or tap Write here."] :
@@ -273,7 +259,7 @@
     const auth = !!w.is_author || isMe(w.author), edited = w.updated_at && w.created_at && w.updated_at - w.created_at > 60000;
     const ub = w.updated_by && w.updated_by.username !== (w.author && w.author.username) ? w.updated_by : null;
     const coms = Array.isArray(w.comments) ? w.comments : [], eds = Array.isArray(w.editors) ? w.editors : [];
-    el.innerHTML = hd((SH() ? '<button type="button" class="bwr-hb" data-a="share" aria-label="Share" title="Share">' + I.link + "</button>" : "") + (w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
+    el.innerHTML = hd((SH() ? '<button type="button" class="bwr-hb" data-a="share" aria-label="Share" title="Share">' + I.link + "</button>" : "") + (w.can_edit ? '<button type="button" class="bwr-hbtn" data-a="edit">' + I.edit + "<span>Edit in Notebook</span></button>" : "") + '<button type="button" class="bwr-hb" data-a="more" aria-label="More">' + I.more + "</button>") +
       '<div class="bwr-scroll"><article class="bwr-art"><h1 class="bwr-title">' + esc(w.title || "Untitled") + "</h1>" +
       '<div class="bwr-by">' + avatar(w.author) + '<span class="bwr-byt"><b>' + esc(nameOf(w.author)) + (auth ? ' <em class="bwr-you">You</em>' : "") + "</b><small>@" + esc(w.author ? w.author.username : "") + " \u00b7 " + esc(fullDate(w.created_at)) + "</small></span></div>" +
       (edited || ub ? '<div class="bwr-edited">Edited ' + esc(fmtDate(w.updated_at)) + (ub ? " by " + esc(nameOf(ub)) + " (@" + esc(ub.username) + ")" : "") + "</div>" : "") +
@@ -285,7 +271,7 @@
         (c.can_delete ? '<button type="button" class="bwr-cdel" data-a="cdel" aria-label="Delete comment" title="Delete comment">' + I.trash + "</button>" : "") + '</div><div class="bwr-comt">' + esc(c.body).replace(/\n/g, "<br>") + "</div></div></div>").join("") : '<p class="bwr-faint">No comments yet. Say something kind.</p>') +
       '<form class="bwr-cform"><textarea rows="2" maxlength="' + MAX_COMMENT + '" placeholder="Add a comment" aria-label="Add a comment"></textarea><button type="submit" class="fx-btn small primary" disabled>Post</button></form></section></div>';
     el.querySelector('[data-a="back"]').onclick = () => history.back();
-    const eb = el.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => openEditor(w);
+    const eb = el.querySelector('[data-a="edit"]'); if (eb) eb.onclick = () => editInNotebook(w);
     const shb = el.querySelector('[data-a="share"]'); if (shb) shb.onclick = () => SH().sheet(w);
     el.querySelector('[data-a="more"]').onclick = () => readerMenu(w, auth);
     const mb = el.querySelector('[data-a="editors"]'); if (mb) mb.onclick = () => editorsSheet(w);
@@ -316,9 +302,9 @@
   }
   function readerMenu(w, auth) {
     const B = (a, ic, t, cls) => '<button type="button" class="bwr-mi' + (cls ? " " + cls : "") + '" data-m="' + a + '">' + ic + "<span>" + t + "</span></button>";
-    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit") : "") + (SH() ? B("share", I.link, "Share link") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
+    modal(w.title || "Writing", '<div class="bwr-menu">' + (w.can_edit ? B("edit", I.edit, "Edit in Notebook") : "") + (SH() ? B("share", I.link, "Share link") : "") + (auth ? B("editors", I.users, "Editors (friends who can edit)") : "") + B("copy", I.copy, "Copy text") + B("refresh", I.cloud, "Refresh") + (auth ? B("del", I.trash, "Delete writing", "danger") : "") + "</div>", box => {
       $$("[data-m]", box).forEach(b => b.onclick = () => { const m = b.dataset.m; closeModal();
-        if (m === "edit") openEditor(w);
+        if (m === "edit") editInNotebook(w);
         if (m === "share") SH().sheet(w);
         if (m === "editors") editorsSheet(w);
         if (m === "copy") copyText((w.title ? w.title + "\n\n" : "") + plain(w.body) + "\n\n\u2014 " + nameOf(w.author) + " on Bibley");
@@ -378,59 +364,6 @@
     modal("Editors", "<div></div>", box => draw(box));
   }
 
-  let wysEd = null, ed = null;
-  const curMd = () => { if (wysEd && wysEd.connected()) return wysEd.getMd(); const ta = root && $(".bwr-edit .bwr-ta"); return ta ? ta.value : ""; };
-  const curTitle = () => { const t = root && $(".bwr-edit .bwr-tin"); return t ? t.value : ""; };
-  function editDirty() { return !!(ed && !ed.saving && (curTitle() !== ed.title0 || curMd().replace(/\s+$/, "") !== ed.body0.replace(/\s+$/, ""))); }
-  function openEditor(w) {
-    ed = { w: w || null, title0: w ? w.title || "" : "", body0: w ? w.body || "" : "" };
-    push({ v: "edit", id: w ? w.id : null }); drawEditor();
-  }
-  function drawEditor() {
-    const el = $(".bwr-edit"), w = ed.w, MDE = window.BibleyMdEditor;
-    const tb = (f, ic, l, txt) => '<button type="button" data-f="' + f + '" aria-label="' + l + '" title="' + l + '"' + (txt ? ' class="txt"' : "") + ">" + (ic || "") + (txt ? "<span>" + txt + "</span>" : "") + "</button>";
-    el.innerHTML = '<div class="bwr-h"><button type="button" class="bwr-hb" data-a="back" aria-label="Cancel">' + I.x + '</button><div class="bwr-ht bwr-ht-sm">' + (w ? "Edit writing" : "New writing") + "</div>" +
-      '<button type="button" class="fx-btn small primary bwr-save" data-a="save">' + (w ? "Save" : "Post") + "</button></div>" +
-      '<div class="bwr-etools" role="toolbar" aria-label="Formatting">' + tb("h1", "", "Heading 1", "H1") + tb("h2", "", "Heading 2", "H2") + tb("b", I.bold, "Bold") + tb("i", I.ital, "Italic") + '<span class="sep"></span>' + tb("quote", I.quote, "Quote") + tb("ul", I.list, "Bullet list") + tb("ol", I.ol, "Numbered list") + tb("cl", I.check, "Checklist") + whBtn() + "</div>" +
-      '<div class="bwr-scroll bwr-escroll"><div class="bwr-page"><input class="bwr-tin" maxlength="' + MAX_TITLE + '" placeholder="Title" aria-label="Title" value="' + esc(ed.title0) + '">' +
-      '<div class="bwr-emeta">' + (w ? "by " + esc(nameOf(w.author)) + " \u00b7 version " + esc(w.version || 1) : I.globe + "Anyone with Bibley can read this") + "</div>" +
-      (MDE ? '<div class="snb-wys snb-body bwr-wys" aria-label="Writing"></div>' : "") + '<textarea class="bwr-ta" aria-label="Writing"' + (MDE ? " hidden" : "") + ' placeholder="Write here">' + esc(ed.body0) + "</textarea></div></div>" +
-      '<div class="bwr-efoot"><span class="bwr-wc"></span><span class="bwr-est"></span></div>';
-    const ta = $(".bwr-ta", el); wysEd = null;
-    const counts = () => { const t = curMd(), n = (t.match(/[A-Za-z0-9\u00c0-\u024f']+/g) || []).length; $(".bwr-wc", el).textContent = n + " word" + (n === 1 ? "" : "s"); $(".bwr-est", el).textContent = editDirty() ? "Not saved" : (w ? "No changes" : ""); };
-    if (MDE) {
-      wysEd = MDE.create($(".bwr-wys", el), { md: ed.body0, placeholder: "Write here. Verse references like John 3:16 become links for readers.",
-        onChange: md => { ta.value = md; counts(); }, onState: s => $$(".bwr-etools [data-f]", el).forEach(b => b.classList.toggle("on", !!s[b.dataset.f])) });
-    } else ta.addEventListener("input", counts);
-    $(".bwr-tin", el).addEventListener("input", counts);
-    $$(".bwr-etools [data-f]", el).forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => { if (b.dataset.f === "fb") return writingFeedback(); tool(b.dataset.f); counts(); }; });
-    el.querySelector('[data-a="back"]').onclick = () => history.back();
-    el.querySelector('[data-a="save"]').onclick = save;
-    counts();
-    if (!w) setTimeout(() => { const t = $(".bwr-tin", el); if (t && isOpen()) t.focus(); }, 80);
-  }
-  function whBtn() { const w = window.BibleyWriteHelp; return w && w.prefs().helper ? '<span class="sep"></span><button type="button" data-f="fb" class="txt" aria-label="Get feedback (Writing helper)" title="Get feedback (Writing helper)">' + w.icons.feedback + "<span>Feedback</span></button>" : ""; }
-  function writingFeedback() {
-    const w = window.BibleyWriteHelp; if (!w || !ed) return;
-    w.feedback({ where: "writings", getText: () => ({ text: curMd(), title: curTitle(), sel: false }),
-      onInsert: add => { const md = curMd().replace(/\s+$/, ""), nmd = (md ? md + "\n\n" : "") + add + "\n";
-        if (wysEd) { wysEd.setMd(nmd, nmd.length); const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; } else { const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; }
-        const wc = $(".bwr-edit .bwr-est"); if (wc) wc.textContent = "Not saved"; } });
-  }
-  const PFX = /^(\s*(?:#{1,3}\s+|>\s?|[-*]\s\[[ xX]\]\s?|[-*\u2022]\s+|\d+[.)]\s+))/;
-  const KIND = { h1: /^#\s/, h2: /^##\s/, quote: /^\s*>/, cl: /^\s*[-*]\s\[[ xX]\]/, ul: /^\s*[-*\u2022]\s+(?!\[[ xX]\])/, ol: /^\s*\d+[.)]\s/ };
-  function tool(f) {
-    if (f === "b" || f === "i") { if (wysEd) wysEd.exec(f); else wrapTa(f === "b" ? "**" : "*"); return; }
-    const r = wysEd ? wysEd.selectionMd() : (() => { const ta = $(".bwr-edit .bwr-ta"); return { md: ta.value, s: ta.selectionStart, e: ta.selectionEnd }; })();
-    if (!r) { if (wysEd) wysEd.focus(); return; }
-    const md = r.md, a = md.lastIndexOf("\n", Math.max(0, r.s - 1)) + 1, zEnd = md.indexOf("\n", r.e), z = zEnd < 0 ? md.length : zEnd;
-    const lines = md.slice(a, z).split("\n"), all = lines.every(l => KIND[f].test(l));
-    let n = 0; const out = lines.map(l => { const bare = l.replace(PFX, ""); if (all) return bare; n++; return (f === "h1" ? "# " : f === "h2" ? "## " : f === "quote" ? "> " : f === "ul" ? "- " : f === "ol" ? n + ". " : "- [ ] ") + bare; }).join("\n");
-    const nmd = md.slice(0, a) + out + md.slice(z), caret = a + out.length;
-    if (wysEd) { wysEd.setMd(nmd, caret); wysEd.focus(); const ta = $(".bwr-edit .bwr-ta"); if (ta) ta.value = nmd; }
-    else { const ta = $(".bwr-edit .bwr-ta"); ta.value = nmd; ta.setSelectionRange(caret, caret); ta.focus(); }
-  }
-  function wrapTa(m) { const ta = $(".bwr-edit .bwr-ta"), s = ta.selectionStart, e = ta.selectionEnd, v = ta.value; ta.value = v.slice(0, s) + m + v.slice(s, e) + m + v.slice(e); ta.setSelectionRange(s + m.length, e + m.length); ta.focus(); }
   function validate(title, body) {
     if (!title.trim()) return "Add a title first";
     if (title.trim().length > MAX_TITLE) return "Titles can be up to " + MAX_TITLE + " characters";
@@ -438,52 +371,6 @@
     if (bytes(body) > MAX_BODY) return "This is too long to post (100 KB max). Try splitting it into parts.";
     return "";
   }
-  async function save() {
-    const el = $(".bwr-edit"), btn = $(".bwr-save", el), w = ed.w;
-    const title = curTitle().trim(), body = curMd().replace(/\s+$/, "");
-    const bad = validate(title, body); if (bad) { toast(bad); return; }
-    if (w && !editDirty()) { history.back(); return; }
-    btn.disabled = true; btn.textContent = "Saving\u2026"; ed.saving = true;
-    try {
-      let nw;
-      if (w) nw = pickW(await api("/api/writings/" + encodeURIComponent(w.id), { method: "PATCH", body: { title, body, version: w.version } }));
-      else nw = pickW(await api("/api/writings", { method: "POST", body: { title, body } }));
-      if (!nw || !nw.id) nw = Object.assign({}, w || {}, { title, body, version: (w && w.version || 0) + 1 });
-      afterSave(nw, !w);
-    } catch (e) {
-      ed.saving = false; btn.disabled = false; btn.textContent = w ? "Save" : "Post";
-      if (e.kind === "conflict" && w) { conflictSheet(w, e, title, body); return; }
-      if (e.kind === "notready") { toast("Writings is almost ready. Your text is still here; try again soon.", 4000); return; }
-      if (e.kind === "signedout") { toast("Your sign-in ended. Sign in again, then save.", 4000); signIn(); return; }
-      toast("Couldn't save: " + errText(e), 4000);
-    }
-  }
-  function afterSave(nw, created) {
-    cache.set(nw.id, nw); ed = null;
-    if (!created && SH()) SH().afterSave(nw.id);
-    if (created) { L.items.unshift({ id: nw.id, title: nw.title, excerpt: String(nw.body || "").slice(0, 240), author: nw.author || me(), created_at: nw.created_at || Date.now(), updated_at: nw.updated_at || Date.now(), comment_count: 0, can_edit: true }); replaceTop({ v: "read", id: nw.id }); paintReader(nw.id); toast("Posted \u2713 Anyone with Bibley can read it"); }
-    else { syncListItem(nw); history.back(); toast("Saved \u2713"); }
-  }
-  async function conflictSheet(w, e, title, body) {
-    let theirs = pickW(e.data) || (e.data && e.data.current) || null;
-    if (!theirs || theirs.version == null) { try { theirs = pickW(await api("/api/writings/" + encodeURIComponent(w.id))); } catch {} }
-    if (!theirs) { toast("Someone else saved this first. Couldn't load their version; try again.", 4000); return; }
-    const who = theirs.updated_by ? (isMe(theirs.updated_by) ? "you (on another device)" : nameOf(theirs.updated_by) + " (@" + theirs.updated_by.username + ")") : "someone else";
-    const ex = plain(theirs.body).replace(/\s+/g, " ").trim().slice(0, 220);
-    modal("This writing changed", '<p class="bwr-p">While you were editing, ' + esc(who) + " saved a newer version" + (theirs.updated_at ? " " + esc(fmtDate(theirs.updated_at)) : "") + ".</p>" +
-      '<div class="bwr-theirs"><b>' + esc(theirs.title || "Untitled") + "</b><span>" + esc(ex) + (ex.length >= 220 ? "\u2026" : "") + "</span></div>" +
-      '<div class="bwr-col"><button type="button" class="fx-btn primary" data-a="mine">Keep mine<small>Save my version over theirs</small></button><button type="button" class="fx-btn" data-a="theirs">Load theirs<small>Drop my changes and edit the newest version</small></button><button type="button" class="fx-btn small bwr-link" data-a="copy">Copy my text first</button></div>', box => {
-      box.querySelector('[data-a="copy"]').onclick = () => copyText(title + "\n\n" + body);
-      box.querySelector('[data-a="theirs"]').onclick = () => { closeModal(); cache.set(theirs.id || w.id, theirs); ed = { w: Object.assign({ id: w.id }, theirs), title0: theirs.title || "", body0: theirs.body || "" }; drawEditor(); toast("Loaded the newest version"); };
-      box.querySelector('[data-a="mine"]').onclick = async ev => {
-        const b = ev.currentTarget; b.disabled = true;
-        ed.saving = true;
-        try { let nw = pickW(await api("/api/writings/" + encodeURIComponent(w.id), { method: "PATCH", body: { title, body, version: theirs.version } })); if (!nw || !nw.id) nw = Object.assign({}, theirs, { title, body, version: theirs.version + 1 }); closeModal(); afterSave(nw, false); }
-        catch (x) { ed.saving = false; b.disabled = false; closeModal(); if (x.kind === "conflict") conflictSheet(Object.assign({}, w, { version: theirs.version }), x, title, body); else toast("Couldn't save: " + errText(x), 4000); }
-      };
-    });
-  }
-
   function modal(title, html, wire, host) {
     const m = host || $(".bwr-modal");
     m.innerHTML = '<div class="bwr-mbox" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="bwr-mh"><b>' + esc(title) + '</b><button type="button" class="bwr-hb" data-a="mx" aria-label="Close">' + I.x + '</button></div><div class="bwr-mb">' + html + "</div></div>";
@@ -500,7 +387,20 @@
     document.body.appendChild(pm); return pm;
   }
   function pmKey(e) { if (e.key === "Escape" && pm && !pm.hidden) { e.stopPropagation(); pm._close(); } }
-  function openNotebook() { const NB = window.BibleyStudyNB; close(); setTimeout(() => { if (NB) NB.open({}); }, 60); }
+  function openNotebook() {
+    const NB = window.BibleyStudyNB; if (!NB) { toast("Notebook is still loading"); return; }
+    close(); setTimeout(() => NB.open({ nb: "all" }), 100);
+  }
+  function editInNotebook(w) {
+    const NB = window.BibleyStudyNB, u = me();
+    if (!NB || !u || !w?.can_edit) return;
+    const m = mapGet(), ids = Object.keys(m).filter(id => m[id]?.id === w.id && m[id]?.user === u.username);
+    close();
+    setTimeout(() => {
+      const id = NB.openWritingDraft(w, ids);
+      if (id) { if (!ids.includes(id)) mapPut(id, w); toast("Edit in Notebook, then tap Post to update the writing.", 3500); }
+    }, 100);
+  }
   function openInWritings(id) { const NB = window.BibleyStudyNB; if (pm) pm._close(); try { if (NB && NB.isOpen()) NB.close(); } catch {} setTimeout(() => open({ id }), 60); }
   const noteTitle = n => { const t = String(n.title || "").trim(); if (t) return t.slice(0, MAX_TITLE); const first = plain(n.body).split("\n").map(x => x.trim()).find(Boolean) || ""; return first.slice(0, 80); };
   async function postFromNote(n) {
@@ -601,5 +501,5 @@
   bootLink();
 
   window.BibleyWritings = { version: "9.7", open, close, isOpen, postFromNote, postedFor, icon: I.pen, KEY: K_MAP,
-    _test: { api, probe, pendGet, openPending, ready: () => ready, renderMd, plain, state: () => L, stack: () => stack.slice(), editDirty } };
+    _test: { api, probe, pendGet, openPending, ready: () => ready, renderMd, plain, state: () => L, stack: () => stack.slice() } };
 })();

@@ -41,10 +41,10 @@
       ["fs", IC.full, full ? "Exit fullscreen" : "Fullscreen", full]]).concat(window.BibleyFocusUI ? [["focus", window.BibleyFocusUI.icon, "Focus mode", window.BibleyFocusUI.get().on]] : []).concat([["today", IC.sun, "Today"]]).concat(window.BibleyRecap ? [["recap", window.BibleyRecap.icon, "Recap"]] : []).concat(window.BibleyMemVerse && window.BibleyMemVerse.enabled() ? [["memv", window.BibleyMemVerse.icon, window.BibleyMemVerse.menuLabel()]] : []).concat(window.BibleyProgress && window.BibleyProgress.visible() ? [["pg", window.BibleyProgress.icon, "Reading progress"], ["pgmark", window.BibleyProgress.markIcon, window.BibleyProgress.MARK_T]] : []).concat(window.BibleyStudyTools && window.BibleyStudyTools.prefs().comm ? [["comm", window.BibleyStudyTools.icons.comm, "Commentary"]] : []).concat(window.BibleyFathers && window.BibleyFathers.visible() ? [["cfa", window.BibleyFathers.icon, window.BibleyFathers.label()]] : []).concat(window.BibleyTen ? window.BibleyTen.menu() : []).concat(window.BibleySettings ? [["potter", POTTER_IC, "The Potter\u2019s Wheel"]] : []).concat([["set", IC.gear, "Settings"]]);
   }
   const MENU_GROUPS = [
-    ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus", "split"]],
+    ["Read", ["scroll", "liked", "bm", "cmp", "print", "fs", "focus"]],
     ["Listen", ["tts"]],
     ["Study", ["comm", "cfa", "bpf", "dict", "lexicon", "family", "hllegend", "bxplaces", "bxmaps", "bxtime"]],
-    ["Grow", ["today", "recap", "memv", "pg", "pgmark", "journal", "calendar", "fasting", "bxfriends"]],
+    ["Grow", ["today", "recap", "memv", "pg", "pgmark", "calendar", "fasting", "bxfriends"]],
     ["More", []],
     ["App", ["potter", "wallpaper", "set"]]
   ];
