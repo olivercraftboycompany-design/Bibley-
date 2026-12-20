@@ -5,12 +5,18 @@
   const { openSheet, closeSheet, toast, copyText, h, esc, vname } = FX.ui;
   const BOOKS = C.BOOKS;
   const KN = "bibley_nb_v1_notebooks", KT = "bibley_nb_v1_notes", KM = "bibley_nb_v1_meta";
+  const KB = "bibley_nb_v1_books";
   const OLD = { NOTES: "bibley_notes_v1", NB: "bibley_notebook_v1", HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", VBM: "bibley_vbm_v1" };
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
   const wr = (k, v) => { if (!/^bibley_nb_v1_/.test(k)) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const COLORS = [["gold", "#c9a867"], ["sage", "#8fa58a"], ["sky", "#7fa3b8"], ["slate", "#8590a8"], ["clay", "#b98a6e"], ["rose", "#b88a96"], ["lavender", "#9c90b8"]];
   const colorOf = c => (COLORS.find(x => x[0] === c) || COLORS[0])[1];
+  const COVERS = [["gold", "Gold", "linear-gradient(155deg,#c9a867 0%,#6b4f12 100%)"], ["sage", "Sage", "linear-gradient(155deg,#8fa58a 0%,#13291d 100%)"], ["sky", "Sky", "linear-gradient(155deg,#7fa3b8 0%,#0c2a40 100%)"],
+    ["lavender", "Lavender", "linear-gradient(155deg,#9c90b8 0%,#1b1233 100%)"], ["rose", "Rose", "linear-gradient(155deg,#b88a96 0%,#2c0c12 100%)"], ["clay", "Clay", "linear-gradient(155deg,#b98a6e 0%,#7b501b 100%)"],
+    ["slate", "Slate", "linear-gradient(155deg,#8590a8 0%,#141b2e 100%)"], ["sunset", "Sunset", "linear-gradient(135deg,#321355 0%,#9d4719 100%)"], ["aurora", "Aurora", "linear-gradient(135deg,#0b5560 0%,#4b2a85 100%)"],
+    ["black", "True black", "linear-gradient(155deg,#141b2e 0%,#000000 100%)"]];
+  const coverOf = k => COVERS.find(x => x[0] === k) || COVERS[0];
   const HLC = { yellow: "#e9cf7a", green: "#9fcfae", blue: "#9dbde6", pink: "#e3a9c3", purple: "#b9addf" };
 
   const sv = (p, s) => `<svg class="ui-ic" viewBox="0 0 24 24" width="${s || 18}" height="${s || 18}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -245,6 +251,7 @@
 
   function open(opts) {
     ensureDefault(); opts = opts || {};
+    if (st.tab === "book" && !bookOf(st.book)) { st.tab = "notes"; st.nb = "all"; }
     if (opts.nb) { st.nb = opts.nb; st.tab = "notes"; }
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
@@ -297,6 +304,8 @@
         ${nav("all", I.book, "All Notes", items.length)}${nav("pinned", I.pin, "Pinned", items.filter(i => i.pinned).length)}${nav("hl", I.marker, "Highlights & Bookmarks", hlCount(), "hl")}
         <div class="snbx-sec"><span>Notebooks</span><button type="button" class="snb-ib sm" data-a="newnb" aria-label="New notebook" title="New notebook">${I.plus}</button></div>
         ${nbs.map(row).join("")}
+        <div class="snbx-sec"><span>Books</span><button type="button" class="snb-ib sm" data-a="newbk" aria-label="New book" title="New book">${I.plus}</button></div>
+        ${bks().map(b => `<div class="snbx-nbrow"><button type="button" class="snbx-nav${st.tab === "book" && st.book === b.id ? " on" : ""}" data-book="${esc(b.id)}" data-tab="book"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(b.cover)[2]}"></i><span>${esc(b.title || "Untitled book")}</span><em>${b.pages.length}</em></button><button type="button" class="snb-ib sm" data-bedit="${esc(b.id)}" aria-label="Book options">${I.more}</button></div>`).join("")}
         ${vb.length ? `<div class="snbx-sec"><span>From earlier versions</span></div>${vb.map(row).join("")}` : ""}
         ${tags.length ? `<div class="snbx-sec"><span>Tags</span></div><div class="snbx-tags">${tags.map(t => `<button type="button" class="snb-chip small${st.tag === t ? " on" : ""}" data-tag="${esc(t)}">${I.tag}${esc(t)}</button>`).join("")}</div>` : ""}
       </div>
@@ -307,29 +316,35 @@
     side.querySelectorAll("[data-paper]").forEach(b => b.onclick = () => setPaper(b.dataset.paper));
     side.querySelector('[data-a="close"]').onclick = close;
     side.querySelector('[data-a="newnb"]').onclick = () => editBook(null); 
+    side.querySelectorAll("[data-book]").forEach(b => b.onclick = () => openBook(b.dataset.book));
+    side.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
+    side.querySelector('[data-a="newbk"]').onclick = () => bookForm(null);
   }
   function setPaper(p) { setMeta({ paper: p }); if (root) root.dataset.paper = p; drawSide(); toast("Paper: " + PAPERS.find(x => x[0] === p)[1]); }
 
-  function listTitle() { if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; return bookName(st.nb); }
+  function listTitle() { if (st.tab === "book") { const b = bookOf(st.book); return b ? b.title || "Untitled book" : "Book"; } if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; return bookName(st.nb); }
   function drawList() {
     const pane = $(".snbx-list"), own_ = books().some(b => b.id === st.nb) && st.tab === "notes";
     pane.innerHTML = `<div class="snbx-lh"><button type="button" class="snb-ib snbx-mob" data-a="close" aria-label="Back to Bible">${I.back}</button><h2>${esc(wide() ? listTitle() : "Notebook")}</h2><button type="button" class="snb-ib snbx-mob${st.q || st.qOpen ? " on" : ""}" data-a="srch" aria-label="Search notes">${I.search}</button><button type="button" class="fx-btn primary small snbx-mob snbx-newm" data-a="new">${I.plus}New</button></div>
       ${wide() ? "" : pills()}
       <div class="snb-search${!wide() && !st.q && !st.qOpen ? " snbx-hide" : ""}">${I.search}<input type="search" class="snb-q" placeholder="Search notes, tags, verses" aria-label="Search notebook" value="${esc(st.q)}"></div>
-      ${st.tab === "hl" ? `<div class="snbx-seg" role="tablist">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
+      ${st.tab === "book" ? `<div class="snb-bar"><button type="button" class="fx-btn primary small snb-new" data-a="bkpg">${I.plus}New page</button><span class="snbx-lt snbx-mob">${esc(listTitle())}<button type="button" class="snb-ib sm" data-bedit="${esc(st.book)}" aria-label="Book options">${I.more}</button></span><button type="button" class="snb-ib sm snbx-dsk" data-bedit="${esc(st.book)}" aria-label="Book options" title="Book details">${I.more}</button></div>`
+        : st.tab === "hl" ? `<div class="snbx-seg" role="tablist">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
         : `<div class="snb-bar"><button type="button" class="fx-btn primary small snb-new">${I.plus}New note</button><span class="snbx-lt snbx-mob">${esc(listTitle())}${own_ ? `<button type="button" class="snb-ib sm" data-edit="${esc(st.nb)}" aria-label="Notebook options">${I.more}</button>` : ""}</span><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`}
       <div class="snbx-items"></div>`;
     pane.querySelector('[data-a="close"]').onclick = close;
-    pane.querySelector('[data-a="new"]').onclick = () => pickTemplate(null);
+    pane.querySelector('[data-a="new"]').onclick = () => st.tab === "book" && bookOf(st.book) ? addPage(st.book) : pickTemplate(null);
     pane.querySelector('[data-a="srch"]').onclick = () => { st.qOpen = !st.qOpen; if (!st.qOpen && st.q) { st.q = ""; } drawList(); if (st.qOpen) { const q = pane.querySelector(".snb-q"); if (q) q.focus(); } };
     const q = pane.querySelector(".snb-q"); let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { st.q = q.value; drawItems(); }, 160); });
     q.addEventListener("keydown", e => { if (e.key !== "Enter" || !window.BibleyVerseFind || q.value.trim().length < 3) return; st.q = q.value; if (!filtered().length) { e.preventDefault(); window.BibleyVerseFind.open(q.value.trim(), { from: "notebook" }); } });
-    const nw = pane.querySelector(".snb-new"); if (nw) nw.onclick = () => pickTemplate(null);
+    const nw = pane.querySelector(".snb-new"); if (nw) nw.onclick = () => st.tab === "book" && bookOf(st.book) ? addPage(st.book) : pickTemplate(null);
+    pane.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
     const so = pane.querySelector("select"); if (so) so.onchange = e => { setMeta({ sort: e.target.value }); drawItems(); };
     pane.querySelectorAll("[data-hl]").forEach(b => b.onclick = () => { st.hlTab = b.dataset.hl; drawList(); });
     pane.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
     pane.querySelectorAll(".snbx-pill").forEach(b => b.onclick = () => {
-      const a = b.dataset; if (a.a === "newnb") return editBook(null);
+      const a = b.dataset; if (a.a === "newnb") return editBook(null); if (a.a === "newbk") return bookForm(null);
+      if (a.book) { const x0 = pane.querySelector(".snbx-pills").scrollLeft; openBook(a.book); const p0 = $(".snbx-pills"); if (p0) p0.scrollLeft = x0; return; }
       if (a.tag) { st.tag = st.tag === a.tag ? null : a.tag; st.tab = "notes"; } else { st.tab = a.tab; if (a.tab === "notes") { st.nb = a.nb; st.tag = null; } }
       const x = pane.querySelector(".snbx-pills").scrollLeft; drawSide(); drawList(); const p = $(".snbx-pills"); if (p) p.scrollLeft = x; });
     drawItems();
@@ -338,12 +353,13 @@
     const items = allItems(), cnt = id => items.filter(i => i.nb === id).length, tags = [...new Set(items.flatMap(i => i.tags))].sort();
     const on = (tab, nb) => !st.tag && st.tab === tab && (tab === "hl" || st.nb === nb) ? " on" : "";
     const P = (nb, label, n, tab, dot) => `<button type="button" class="snbx-pill${on(tab || "notes", nb)}" data-nb="${esc(nb)}" data-tab="${tab || "notes"}">${dot ? `<i class="snb-dot" style="background:${dot}"></i>` : ""}${esc(label)}<em>${n}</em></button>`;
-    return `<div class="snbx-pills" role="tablist" aria-label="Notebooks">${P("all", "All", items.length)}${P("pinned", "Pinned", items.filter(i => i.pinned).length)}${P("hl", "Highlights", hlCount(), "hl")}${books().concat(virtBooks()).map(b => P(b.id, b.name, cnt(b.id), "notes", colorOf(b.color))).join("")}${tags.map(g => `<button type="button" class="snbx-pill${st.tag === g ? " on" : ""}" data-tag="${esc(g)}">#${esc(g)}</button>`).join("")}<button type="button" class="snbx-pill add" data-a="newnb">${I.plus}Notebook</button></div>`;
+    return `<div class="snbx-pills" role="tablist" aria-label="Notebooks">${P("all", "All", items.length)}${P("pinned", "Pinned", items.filter(i => i.pinned).length)}${P("hl", "Highlights", hlCount(), "hl")}${books().concat(virtBooks()).map(b => P(b.id, b.name, cnt(b.id), "notes", colorOf(b.color))).join("")}${bks().map(b => `<button type="button" class="snbx-pill snbx-bkpill${!st.tag && st.tab === "book" && st.book === b.id ? " on" : ""}" data-book="${esc(b.id)}" data-tab="book"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(b.cover)[2]}"></i>${esc(b.title || "Untitled book")}<em>${b.pages.length}</em></button>`).join("")}${tags.map(g => `<button type="button" class="snbx-pill${st.tag === g ? " on" : ""}" data-tag="${esc(g)}">#${esc(g)}</button>`).join("")}<button type="button" class="snbx-pill add" data-a="newnb">${I.plus}Notebook</button><button type="button" class="snbx-pill add" data-a="newbk">${I.book}Book</button></div>`;
   }
   const relist = () => { if (wide()) drawItems(); else { const p = root && $(".snbx-pills"), x = p ? p.scrollLeft : 0; drawList(); const q = root && $(".snbx-pills"); if (q) q.scrollLeft = x; } };
   function drawItems() {
     const box = $(".snbx-items"); if (!box) return; box.innerHTML = "";
     if (st.tab === "hl") { (st.hlTab === "saved" ? savedPane : hlPane)(box); return; }
+    if (st.tab === "book") { bookPane(box); return; }
     const list = filtered(), VF = window.BibleyVerseFind, aq = st.q.replace(/\s+/g, " ").trim();
     const ai = VF && aq.length >= 3 ? `<button type="button" class="bvf-entry" data-a="aifind">${VF.icon || ""}<span>Ask AI: find verses about \u201c${esc(aq)}\u201d</span></button>` : "";
     box.innerHTML = (list.length ? "" : ai) + (list.length ? list.map(card).join("") + ai : `<div class="snb-empty">${st.q || st.tag ? "Nothing matches that search." : st.nb === "pinned" ? "No pinned notes yet." : "No notes here yet."}</div>`);
@@ -362,6 +378,7 @@
 
   function drawEmpty() {
     const ed = $(".snbx-ed"); if (!ed) return;
+    if (st.tab === "book" && bookOf(st.book)) { drawBookCover(bookOf(st.book)); return; }
     ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Pick a note or start a new one</b><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
     ed.querySelector("button").onclick = () => pickTemplate(null);
   }
@@ -384,6 +401,7 @@
   function drawEditor() {
     const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : mode();
     const nb = books().concat(virtBooks()).find(b => b.id === n.nb);
+    const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
     const tb = (f, ic, l, txt) => `<button type="button" data-f="${f}" aria-label="${l}" title="${l}"${txt ? ' class="txt"' : ""}>${ic}${txt ? `<span>${txt}</span>` : ""}</button>`;
     const segH = (cls, ms) => `<div class="snbx-seg sm ${cls}" role="tablist" aria-label="Editor view">${ms.map(([k, l]) => `<button type="button" role="tab" class="${md === k || (md === "split" && k === "write" && cls === "snbx-mseg" && narrow()) ? "on" : ""}" data-mode="${k}">${l}</button>`).join("")}</div>`;
     ed.innerHTML = `<div class="snbx-eh">
@@ -392,35 +410,38 @@
         <span class="snbx-grow"></span>
         ${imp ? "" : segH("snbx-hseg", MODES)}
         ${imp ? "" : `<button type="button" class="snbx-hb" data-a="grammar" aria-label="AI Grammar Fix" title="AI Grammar Fix: fix spelling and grammar (selection or whole note)">${I.spark}<span>Grammar</span></button><button type="button" class="snbx-hb snbx-mob" data-a="verse" aria-label="Insert Verse">${I.plus}<span>Verse</span></button>`}
-        ${imp ? "" : `<button type="button" class="snbx-hb" data-a="post" aria-label="Post to Writings" title="Post to Writings: share this note with everyone on Bibley">${I.share}<span>Post</span></button>`}
-        <button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>
+        ${imp ? "" : `<button type="button" class="snbx-hb" data-a="post" aria-label="Post to Writings" title="${bk ? "Post to Writings: share this page with everyone on Bibley" : "Post to Writings: share this note with everyone on Bibley"}">${I.share}<span>Post</span></button>`}
+        ${bk ? "" : `<button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>`}
         <button type="button" class="snb-ib snbx-dsk" data-a="focus" aria-label="Focus mode" title="Focus mode">${I.focus}</button>
         <button type="button" class="snb-ib" data-a="more" aria-label="More: templates, paper, focus, export, delete" title="More">${I.more}</button></div>
       ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${tb("mic", I.mic, "Dictate")}${whTools(tb)}</div>`}
+      ${bk ? `<div class="snbx-bk-nav" role="navigation" aria-label="Pages"><button type="button" class="snb-ib" data-a="pprev" aria-label="Previous page" title="Previous page"${pi ? "" : " disabled"}>${I.back}</button><button type="button" class="snbx-bk-where" data-a="ptoc" aria-label="Contents"><b>${esc(chapterAt(bk, pi) || bk.title || "Untitled book")}</b><span>Page ${pi + 1} of ${pN}</span></button><button type="button" class="snb-ib" data-a="pnext" aria-label="${pi >= pN - 1 ? "Add a page" : "Next page"}" title="${pi >= pN - 1 ? "Add a page" : "Next page"}">${pi >= pN - 1 ? I.plus : sv('<path d="M9 5l7 7-7 7"/>')}</button></div>` : ""}
       <div class="snbx-paper"><div class="snbx-page">
         ${imp ? `<h1 class="snbx-tv">${esc(n.title || "Untitled")}</h1><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
-          : `<input class="snb-tin" maxlength="100" placeholder="Title" aria-label="Title" value="${esc(n.title || "")}">`}
-        <div class="snbx-meta">${imp ? "" : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}</span>${imp ? "" : segH("snbx-mseg", MODES)}</div>
+          : `${bk ? `<input class="snbx-bk-chin" maxlength="100" placeholder="Chapter title (starts a new chapter here)" aria-label="Chapter title" value="${esc(n.chapter || "")}">` : ""}<input class="snb-tin" maxlength="100" placeholder="${bk ? "Page title" : "Title"}" aria-label="${bk ? "Page title" : "Title"}" value="${esc(n.title || "")}">`}
+        <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span>${imp ? "" : segH("snbx-mseg", MODES)}</div>
         <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md === "split" && narrow() ? "write" : md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
         <div class="snb-live"></div>
-        ${imp ? "" : `<label class="snb-lbl">Tags</label><input class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
+        ${bk ? `<div class="snbx-bk-pn" aria-hidden="true">${pi + 1}</div>` : ""}
+        ${imp || bk ? "" : `<label class="snb-lbl">Tags</label><input class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
       </div></div>
       <div class="snbx-foot"><span class="snbx-wc"></span><span class="snbx-saved" aria-live="polite">${imp ? "Read only" : c.fresh && !n.id ? "Not saved yet" : "Saved"}</span></div>`;
     const ta = $(".snb-ta", ed), tin = $(".snb-tin", ed); wys = null; pendingCaret = null;
     $('[data-a="back"]', ed).onclick = () => { commit(); cur = null; relist(); drawEmpty(); setView("list"); };
-    $('[data-a="pin"]', ed).onclick = e => { if (imp) { const m = meta(); if (m.pins[n.id]) delete m.pins[n.id]; else m.pins[n.id] = 1; wr(KM, m); n.pinned = !!m.pins[n.id]; } else { n.pinned = !n.pinned; dirty(); }
+    const pinB = $('[data-a="pin"]', ed); if (pinB) pinB.onclick = e => { if (imp) { const m = meta(); if (m.pins[n.id]) delete m.pins[n.id]; else m.pins[n.id] = 1; wr(KM, m); n.pinned = !!m.pins[n.id]; } else { n.pinned = !n.pinned; dirty(); }
       e.currentTarget.classList.toggle("on", n.pinned); toast(n.pinned ? "Pinned to the top" : "Unpinned"); drawSide(); drawItems(); };
     $('[data-a="focus"]', ed).onclick = () => toggleFocus();
-    $('[data-a="more"]', ed).onclick = moreMenu;
-    if (!imp) { $('[data-a="grammar"]', ed).onclick = grammar; $('[data-a="verse"]', ed).onclick = insertVerse; $('[data-a="post"]', ed).onclick = postNote; }
+    $('[data-a="more"]', ed).onclick = bk ? () => bookMenu(bk.id) : moreMenu;
+    if (!imp) { $('[data-a="grammar"]', ed).onclick = grammar; $('[data-a="verse"]', ed).onclick = insertVerse; $('[data-a="post"]', ed).onclick = bk ? postPage : postNote; }
+    if (bk) wirePageNav(ed, bk, pi);
     if (imp) { $('[data-a="convert"]', ed).onclick = () => {
       const now = Date.now(), nbid = books().some(x => x.id === st.nb) ? st.nb : ensureDefault()[0].id;
       const head = n.verseText && n.ref0 ? `> "${n.verseText}" \u2014 ${refLabel(n.ref0)}\n\n` : (n.ref0 ? refLabel(n.ref0) + "\n\n" : "");
       openNew({ id: null, nb: nbid, title: n.title, body: head + n.body, tags: [], pinned: n.pinned, tpl: "blank", created: n.created || now, updated: now, from: n.id }); }; }
     ed.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { const k = b.dataset.mode; setMeta({ mode: k }); $(".snbx-work", ed).dataset.mode = k; ed.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x.dataset.mode === k)); preview(); grow(); });
     if (!imp) {
-      $(".snb-nbsel", ed).onchange = dirty; $(".snb-tags-in", ed).addEventListener("input", dirty);
+      const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = dirty; if (tgI) tgI.addEventListener("input", dirty);
       let lt; tin.addEventListener("input", () => { dirty(); clearTimeout(lt); lt = setTimeout(linked, 250); });
       let st2; ta.addEventListener("input", () => { clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); });
       ta.addEventListener("keydown", keys);
@@ -462,6 +483,7 @@
   function commit() {
     clearTimeout(saveT);
     if (!cur || cur.imp || cur.gone || !root) return cur && cur.n.id;
+    if (cur.book) return commitPage();
     const n = cur.n, ta = $(".snb-ta"), tin = $(".snb-tin"), sel = $(".snb-nbsel"), tg = $(".snb-tags-in"); if (!ta) return n.id;
     const title = tin.value.trim(), text = ta.value.replace(/\s+$/, "");
     const tags = [...new Set(tg.value.split(",").map(x => x.trim().replace(/^#/, "").toLowerCase()).filter(Boolean))].slice(0, 12);
@@ -831,6 +853,242 @@
     });
   }
 
+  const bks = () => { const a = rd(KB, []); return Array.isArray(a) ? a.filter(x => x && x.id).map(x => Object.assign({}, x, { pages: Array.isArray(x.pages) ? x.pages.filter(p => p && p.id) : [] })) : []; };
+  const bookOf = id => bks().find(b => b.id === id) || null;
+  function saveBk(b) { const all = bks(), i = all.findIndex(x => x.id === b.id); b.updated = Date.now(); if (i >= 0) all[i] = b; else all.push(b); return wr(KB, all); }
+  const newPage = ch => { const t = Date.now(); return { id: uid("pg_"), chapter: ch || "", title: "", body: "", created: t, updated: t }; };
+  function chaptersOf(b) { const out = []; b.pages.forEach((p, i) => { const ch = String(p.chapter || "").trim(); if (ch || !out.length) out.push({ title: ch, pages: [] }); out[out.length - 1].pages.push({ p, n: i + 1 }); }); return out; }
+  function chapterAt(b, i) { for (let k = Math.min(i, b.pages.length - 1); k >= 0; k--) { const c = String(b.pages[k].chapter || "").trim(); if (c) return c; } return ""; }
+  const pageLabel = p => String(p.title || "").trim() || snippet(p.body).slice(0, 70) || "Untitled page";
+  const wcount = t => (String(t || "").match(/[A-Za-z0-9\u00c0-\u024f']+/g) || []).length;
+  const bkWords = b => b.pages.reduce((n, p) => n + wcount(p.body), 0);
+  const coverInner = b => `<div class="snbx-bk-ct"><b>${esc(b.title || "Untitled book")}</b>${b.subtitle ? `<span>${esc(b.subtitle)}</span>` : ""}<i></i>${b.author ? `<em>${esc(b.author)}</em>` : ""}</div>`;
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+  function openBook(id) {
+    commit(); if (!bookOf(id)) return;
+    st.tab = "book"; st.book = id; st.tag = null; cur = null;
+    drawSide(); drawList(); drawEmpty(); setView("list");
+  }
+  function pageRow(x) {
+    const on = cur && cur.book === st.book && cur.n.id === x.p.id;
+    return `<div class="snb-row snbx-bk-row${on ? " on" : ""}" data-pg="${esc(x.p.id)}" tabindex="0"><span class="snbx-bk-n">${x.n}</span><div class="t"><b>${esc(pageLabel(x.p))}</b><span>${plural(wcount(x.p.body), "word")}</span></div><button type="button" class="snb-ib sm" data-pm="${esc(x.p.id)}" aria-label="Page options">${I.more}</button></div>`;
+  }
+  function tocHtml(b, q) {
+    const match = p => !q || (String(p.title || "") + "\n" + String(p.body || "") + "\n" + String(p.chapter || "")).toLowerCase().includes(q);
+    if (!b.pages.length) return '<div class="snb-empty">No pages yet. Add a page or a chapter to begin.</div>';
+    const out = chaptersOf(b).map(ch => { const ps = ch.pages.filter(x => match(x.p)); if (!ps.length) return "";
+      return `<div class="snbx-bk-sec">${ch.title ? `<div class="snbx-bk-cht">${esc(ch.title)}<em>p. ${ch.pages[0].n}</em></div>` : ""}<div class="snb-group">${ps.map(pageRow).join("")}</div></div>`; }).join("");
+    return out || '<div class="snb-empty">No pages match that search.</div>';
+  }
+  function wireToc(el, b, after) {
+    el.querySelectorAll(".snbx-bk-row").forEach(r => { const go = () => { if (after) after(); openPage(b.id, r.dataset.pg); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter" && e.target === r) go(); }; });
+    el.querySelectorAll("[data-pm]").forEach(x => x.onclick = e => { e.stopPropagation(); if (after) after(); pageMenu(b.id, x.dataset.pm); });
+  }
+  function bookPane(box) {
+    const b = bookOf(st.book); if (!b) { box.innerHTML = '<div class="snb-empty">This book is no longer here.</div>'; return; }
+    const cv = coverOf(b.cover);
+    box.innerHTML = `<div class="snbx-bk-cover sm" style="--bk:${cv[2]}" role="button" tabindex="0" data-a="bdet" aria-label="Book details">${coverInner(b)}</div>
+      <div class="snb-actions snbx-bk-acts"><button type="button" class="fx-btn primary small" data-a="bread">${I.book}${b.pages.length ? "Open book" : "Start writing"}</button><button type="button" class="fx-btn small" data-a="baddp">${I.plus}Page</button><button type="button" class="fx-btn small" data-a="baddc">${I.plus}Chapter</button></div>
+      <div class="snb-h">Contents \u00b7 ${plural(b.pages.length, "page")}</div>${tocHtml(b, st.q.trim().toLowerCase())}`;
+    wireBookActs(box, b); wireToc(box, b);
+  }
+  function drawBookCover(b) {
+    const ed = $(".snbx-ed"); if (!ed) return; const cv = coverOf(b.cover), chs = chaptersOf(b).filter(c => c.title).length;
+    ed.innerHTML = `<div class="snbx-eh"><button type="button" class="snb-ib snbx-mob" data-a="cback" aria-label="Back to contents">${I.back}</button><span class="snbx-grow"></span><button type="button" class="snbx-hb" data-a="bexp" aria-label="Export book">${I.dl}<span>Export</span></button><button type="button" class="snb-ib" data-a="bdet" aria-label="Book details" title="Book details">${I.more}</button></div>
+      <div class="snbx-paper"><div class="snbx-bk-stage"><div class="snbx-bk-cover lg" style="--bk:${cv[2]}" role="button" tabindex="0" data-a="bread" aria-label="Open book">${coverInner(b)}</div>
+        <div class="snbx-bk-info">${plural(b.pages.length, "page")} \u00b7 ${plural(chs, "chapter")} \u00b7 ${plural(bkWords(b), "word")}</div>
+        <div class="snb-actions snbx-bk-acts"><button type="button" class="fx-btn primary small" data-a="bread">${I.book}${b.pages.length ? "Open book" : "Start writing"}</button><button type="button" class="fx-btn small" data-a="baddp">${I.plus}Page</button><button type="button" class="fx-btn small" data-a="baddc">${I.plus}Chapter</button></div></div></div>`;
+    const bb = ed.querySelector('[data-a="cback"]'); if (bb) bb.onclick = () => setView("list");
+    ed.querySelector('[data-a="bexp"]').onclick = () => bookMenu(b.id);
+    wireBookActs(ed, b);
+  }
+  function wireBookActs(el, b) {
+    const bc = n => chaptersOf(b).filter(c => c.title).length + n;
+    el.querySelectorAll("[data-a]").forEach(x => { const a = x.dataset.a;
+      const go = a === "bdet" ? () => bookForm(b.id) : a === "bread" ? () => { const f = bookOf(b.id); if (f && f.pages.length) openPage(b.id, f.pages[0].id); else addPage(b.id, { chapter: "Chapter 1" }); }
+        : a === "baddp" ? () => addPage(b.id) : a === "baddc" ? () => addPage(b.id, { chapter: "Chapter " + bc(1), focusCh: true }) : null;
+      if (!go) return; x.onclick = go; if (x.getAttribute("role") === "button") x.onkeydown = e => { if (e.key === "Enter") go(); }; });
+  }
+
+  function openPage(bid, pid, dir) {
+    commit(); const b = bookOf(bid), p = b && b.pages.find(x => x.id === pid); if (!p) return;
+    const was = st.tab === "book" && st.book === bid; st.tab = "book"; st.book = bid;
+    cur = { n: { id: p.id, title: p.title || "", body: p.body || "", chapter: p.chapter || "", tags: [], nb: "", pinned: false, tpl: "blank", created: p.created, updated: p.updated, _p0: false }, imp: false, book: bid, hist: [], hi: -1, saved: true };
+    if (!was) { drawSide(); drawList(); }
+    drawEditor(); drawItems(); setView("ed");
+    const pg = $(".snbx-ed .snbx-page"); if (dir && pg) { pg.classList.add("snbx-turn-" + dir); setTimeout(() => pg.classList.remove("snbx-turn-" + dir), 420); }
+  }
+  function addPage(bid, o) {
+    o = o || {}; commit(); const b = bookOf(bid); if (!b) return;
+    const p = newPage(o.chapter), i = cur && cur.book === bid && o.after ? b.pages.findIndex(x => x.id === cur.n.id) : -1;
+    if (i >= 0) b.pages.splice(i + 1, 0, p); else b.pages.push(p);
+    if (!saveBk(b)) return; drawSide(); openPage(bid, p.id, "next");
+    setTimeout(() => { const el = root && $(o.focusCh ? ".snbx-bk-chin" : ".snb-tin"); if (el) { try { el.focus(); if (o.focusCh) el.select(); } catch {} } }, 80);
+  }
+  function turnPage(d) {
+    if (!cur || !cur.book) return; commit(); const b = bookOf(cur.book); if (!b) return;
+    const i = b.pages.findIndex(x => x.id === cur.n.id), j = i + d;
+    if (j < 0) { toast("This is the first page"); return; } if (j >= b.pages.length) { toast("This is the last page"); return; }
+    openPage(b.id, b.pages[j].id, d > 0 ? "next" : "prev");
+  }
+  function wirePageNav(ed, bk, pi) {
+    const last = pi >= bk.pages.length - 1;
+    $('[data-a="pprev"]', ed).onclick = () => turnPage(-1);
+    $('[data-a="pnext"]', ed).onclick = () => last ? addPage(bk.id, { after: true }) : turnPage(1);
+    $('[data-a="ptoc"]', ed).onclick = () => tocModal(bk.id);
+    const chi = $(".snbx-bk-chin", ed), where = $(".snbx-bk-where b", ed);
+    if (chi) chi.addEventListener("input", () => { dirty(); if (where) where.textContent = chi.value.trim() || chapterAt(bk, pi - 1) || bk.title || "Untitled book"; });
+    const paperEl = $(".snbx-paper", ed); let sx = 0, sy = 0, t0 = 0, on = false;
+    paperEl.addEventListener("touchstart", e => { if (e.touches.length !== 1) { on = false; return; } on = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+    paperEl.addEventListener("touchend", e => {
+      if (!on) return; on = false; const t = e.changedTouches[0]; if (!t) return;
+      const dx = t.clientX - sx, dy = t.clientY - sy; if (Date.now() - t0 > 700 || Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2.2) return;
+      const s = window.getSelection && window.getSelection(); if (s && !s.isCollapsed && String(s).trim()) return;
+      turnPage(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  function commitPage() {
+    const n = cur.n, ta = $(".snb-ta"), tin = $(".snb-tin"), chi = $(".snbx-bk-chin"); if (!ta || !tin) return n.id;
+    const title = tin.value.trim(), text = ta.value.replace(/\s+$/, ""), ch = chi ? chi.value.trim() : n.chapter || "";
+    if (title === n.title && text === n.body && ch === (n.chapter || "")) { cur.saved = true; return n.id; }
+    const b = bookOf(cur.book), p = b && b.pages.find(x => x.id === n.id); if (!p) { cur.saved = true; return null; }
+    Object.assign(p, { title, body: text, chapter: ch, updated: Date.now() });
+    if (!saveBk(b)) return null;
+    Object.assign(n, { title, body: text, chapter: ch, updated: p.updated }); cur.saved = true; return n.id;
+  }
+  function afterBookChange(bid, keepPage) {
+    drawSide(); drawList();
+    if (keepPage && cur && cur.book === bid && bookOf(bid) && bookOf(bid).pages.some(p => p.id === cur.n.id)) { drawEditor(); drawItems(); }
+    else if (!cur) drawEmpty();
+  }
+  function movePage(bid, pid, d) {
+    commit(); const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid), j = i + d;
+    if (i < 0 || j < 0 || j >= b.pages.length) { toast(d < 0 ? "Already the first page" : "Already the last page"); return; }
+    const lo = Math.min(i, j), A = b.pages[lo], B = b.pages[lo + 1], la = String(A.chapter || "").trim(), lb = String(B.chapter || "").trim();
+    b.pages[lo] = B; b.pages[lo + 1] = A; if (la && !lb) { B.chapter = A.chapter; A.chapter = ""; }
+    if (!saveBk(b)) return;
+    if (cur && cur.book === bid) { const p = b.pages.find(x => x.id === cur.n.id); if (p) cur.n.chapter = p.chapter || ""; }
+    toast("Moved to page " + (j + 1)); afterBookChange(bid, true);
+  }
+  async function deletePage(bid, pid) {
+    const b0 = bookOf(bid), p0 = b0 && b0.pages.find(x => x.id === pid); if (!p0) return;
+    if (!(await bConfirm("\u201c" + pageLabel(p0) + "\u201d will be removed from this book. This can't be undone.", { title: "Delete this page?", okLabel: "Delete", danger: true }))) return;
+    commit(); const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid); if (i < 0) return;
+    const [gone] = b.pages.splice(i, 1); const nx = b.pages[i];
+    if (String(gone.chapter || "").trim() && nx && !String(nx.chapter || "").trim()) nx.chapter = gone.chapter;
+    if (!saveBk(b)) return; toast("Page deleted");
+    if (cur && cur.book === bid && cur.n.id === pid) { cur.gone = true; cur = null; const to = b.pages[Math.min(i, b.pages.length - 1)]; if (to && !narrow()) { drawSide(); openPage(bid, to.id); return; } drawSide(); drawList(); drawEmpty(); setView("list"); return; }
+    afterBookChange(bid, true);
+  }
+  function pageMenu(bid, pid) {
+    const b = bookOf(bid), i = b ? b.pages.findIndex(x => x.id === pid) : -1; if (i < 0) return;
+    const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
+    modal("Page " + (i + 1) + " \u00b7 " + pageLabel(b.pages[i]).slice(0, 40), `<div class="snbx-menu">${B("open", I.edit, "Open page")}${i > 0 ? B("up", sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), "Move earlier") : ""}${i < b.pages.length - 1 ? B("down", sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), "Move later") : ""}<div class="snbx-mt"></div>${B("del", I.trash, "Delete page")}</div>`, el => {
+      el.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { const a = x.dataset.m; closeModal();
+        if (a === "open") openPage(bid, pid); if (a === "up") movePage(bid, pid, -1); if (a === "down") movePage(bid, pid, 1); if (a === "del") deletePage(bid, pid); }); });
+  }
+  function tocModal(bid) {
+    commit(); const b = bookOf(bid); if (!b) return;
+    modal(b.title || "Contents", `<div class="snbx-bk-tocm">${tocHtml(b, "")}<div class="snb-actions"><button type="button" class="fx-btn small" data-a="baddp">${I.plus}Page</button><button type="button" class="fx-btn small" data-a="baddc">${I.plus}Chapter</button><button type="button" class="fx-btn small" data-a="tcover">${I.book}Cover</button></div></div>`, el => {
+      wireToc(el, b, closeModal);
+      el.querySelector('[data-a="baddp"]').onclick = () => { closeModal(); addPage(bid); };
+      el.querySelector('[data-a="baddc"]').onclick = () => { closeModal(); addPage(bid, { chapter: "Chapter " + (chaptersOf(b).filter(c => c.title).length + 1), focusCh: true }); };
+      el.querySelector('[data-a="tcover"]').onclick = () => { closeModal(); commit(); cur = null; drawList(); drawEmpty(); setView(wide() ? "list" : "ed"); };
+    });
+  }
+  function bookMenu(bid) {
+    commit(); const b = bookOf(bid); if (!b) return; const onPage = cur && cur.book === bid ? b.pages.findIndex(x => x.id === cur.n.id) : -1;
+    const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
+    const W = window.BibleyWritings;
+    modal(b.title || "Book", `<div class="snbx-menu">
+      ${onPage >= 0 ? `<div class="snbx-mt">This page \u00b7 ${onPage + 1} of ${b.pages.length}</div>${B("addp", I.plus, "Add a page after this one")}${B("addc", I.plus, "Start a new chapter after this page")}${onPage > 0 ? B("up", sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), "Move page earlier") : ""}${onPage < b.pages.length - 1 ? B("down", sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), "Move page later") : ""}${B("focus", I.focus, "Focus mode")}` : ""}
+      <div class="snbx-mt">Book</div>${B("toc", I.list, "Contents")}${B("det", I.edit, "Title, author and cover")}
+      <div class="snbx-mt">Export book</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("print", I.print, "Print / Save as PDF")}${W ? B("post", I.share, W.postedFor && W.postedFor(b.id) ? "Update book in Writings" : "Post book to Writings") : ""}
+      ${onPage >= 0 ? `<div class="snbx-mt">Paper</div><div class="snbx-seg snbx-mpaper">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div><div class="snbx-mt"></div>${B("del", I.trash, "Delete this page")}` : ""}</div>`, el => {
+      el.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); el.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
+      el.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { const a = x.dataset.m; closeModal(); const pid = cur && cur.book === bid ? cur.n.id : null;
+        if (a === "addp") addPage(bid, { after: true });
+        if (a === "addc") addPage(bid, { after: true, chapter: "Chapter " + (chaptersOf(b).filter(c => c.title).length + 1), focusCh: true });
+        if (a === "up" && pid) movePage(bid, pid, -1); if (a === "down" && pid) movePage(bid, pid, 1);
+        if (a === "focus") toggleFocus(true);
+        if (a === "toc") tocModal(bid); if (a === "det") bookForm(bid);
+        if (a === "md") { const f = bookOf(bid); download(fileName(f.title || "book", "md"), bookMd(f), "text/markdown"); }
+        if (a === "print") bookPrint(bookOf(bid));
+        if (a === "post") postBook(bid);
+        if (a === "del" && pid) deletePage(bid, pid); }); });
+  }
+  function bookForm(id) {
+    const all = bks(), b = id ? all.find(x => x.id === id) : null; if (id && !b) return;
+    let cover = b ? coverOf(b.cover)[0] : COVERS[all.length % COVERS.length][0];
+    modal(b ? "Book details" : "New book", `<div class="snb-form snbx-bkf">
+        <div class="snbx-bk-cover xs" style="--bk:${coverOf(cover)[2]}">${coverInner(b || { title: "" })}</div>
+        <label class="snb-lbl">Title</label><input class="fx-input snbx-bkf-t" maxlength="80" placeholder="e.g. Walking with God" value="${esc(b ? b.title : "")}">
+        <label class="snb-lbl">Subtitle</label><input class="fx-input snbx-bkf-s" maxlength="120" placeholder="Optional" value="${esc(b ? b.subtitle || "" : "")}">
+        <label class="snb-lbl">Author</label><input class="fx-input snbx-bkf-a" maxlength="80" placeholder="Your name" value="${esc(b ? b.author || "" : "")}">
+        <label class="snb-lbl">Cover</label><div class="snb-colors">${COVERS.map(([k, l, g]) => `<button type="button" class="snb-col ${k === cover ? "on" : ""}" data-c="${k}" style="--c:${g}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join("")}</div>
+        <div class="snb-actions"><button type="button" class="u-flex-1 fx-btn primary" data-a="save">${b ? "Save" : "Create book"}</button></div>
+        ${b ? `<div class="snb-h">This book \u00b7 ${plural(b.pages.length, "page")}</div><div class="snb-actions">
+          <button type="button" class="fx-btn small" data-a="md">${I.dl}Markdown</button><button type="button" class="fx-btn small" data-a="print">${I.print}Print / PDF</button>
+          <button type="button" class="fx-btn small danger" data-a="del">${I.trash}Delete book</button></div>` : ""}</div>`, el => {
+      const prev = el.querySelector(".snbx-bk-cover"), fT = el.querySelector(".snbx-bkf-t"), fS = el.querySelector(".snbx-bkf-s"), fA = el.querySelector(".snbx-bkf-a");
+      const paint = () => { prev.style.setProperty("--bk", coverOf(cover)[2]); prev.innerHTML = coverInner({ title: fT.value.trim() || "Untitled book", subtitle: fS.value.trim(), author: fA.value.trim() }); };
+      [fT, fS, fA].forEach(f => f.addEventListener("input", paint)); paint();
+      el.querySelectorAll(".snb-col").forEach(c => c.onclick = () => { cover = c.dataset.c; el.querySelectorAll(".snb-col").forEach(x => x.classList.toggle("on", x === c)); paint(); });
+      el.querySelector('[data-a="save"]').onclick = () => {
+        const title = fT.value.trim(); if (!title) { toast("Give the book a title"); return; }
+        commit(); const subtitle = fS.value.trim(), author = fA.value.trim();
+        if (b) { const x = bookOf(b.id); if (!x) return; Object.assign(x, { title, subtitle, author, cover }); if (!saveBk(x)) return; closeModal(); toast("Book saved"); afterBookChange(b.id, true); return; }
+        const t = Date.now(), nb = { id: uid("bk_"), title, subtitle, author, cover, created: t, updated: t, pages: [newPage("Chapter 1")] };
+        if (!saveBk(nb)) return; closeModal(); toast("Book created"); openBook(nb.id);
+      };
+      setTimeout(() => { try { fT.focus(); } catch {} }, 60);
+      if (b) {
+        el.querySelector('[data-a="md"]').onclick = () => { commit(); const f = bookOf(b.id); download(fileName(f.title || "book", "md"), bookMd(f), "text/markdown"); };
+        el.querySelector('[data-a="print"]').onclick = () => { commit(); closeModal(); bookPrint(bookOf(b.id)); };
+        el.querySelector('[data-a="del"]').onclick = async () => {
+          if (!(await bConfirm(`Delete the book "${b.title}" and its ${plural(b.pages.length, "page")}? This can't be undone. Your notes and notebooks are not affected.`, { title: "Delete book?", okLabel: "Delete", danger: true }))) return;
+          if (cur && cur.book === b.id) { cur.gone = true; cur = null; } else commit();
+          wr(KB, bks().filter(x => x.id !== b.id)); closeModal();
+          if (st.tab === "book" && st.book === b.id) { st.tab = "notes"; st.nb = "all"; st.book = null; }
+          toast("Book deleted"); drawSide(); drawList(); if (cur) drawEditor(); else drawEmpty(); setView("list");
+        };
+      }
+    });
+  }
+  function bookMd(b) {
+    const L = ["# " + (b.title || "Untitled book")]; if (b.subtitle) L.push("", "_" + b.subtitle + "_"); if (b.author) L.push("", "by " + b.author);
+    const chs = chaptersOf(b); L.push("", "## Contents", "");
+    chs.forEach(ch => { if (ch.title) L.push(`- ${ch.title} \u00b7 p. ${ch.pages[0].n}`); ch.pages.forEach(x => { if (String(x.p.title || "").trim()) L.push((ch.title ? "  " : "") + `- ${x.p.title.trim()} \u00b7 p. ${x.n}`); }); });
+    chs.forEach(ch => { if (ch.title) L.push("", "---", "", "## " + ch.title);
+      ch.pages.forEach(x => { L.push(""); if (String(x.p.title || "").trim()) L.push("### " + x.p.title.trim(), ""); const body = String(x.p.body || "").trim(); if (body) L.push(body, ""); L.push(`_\u2014 ${x.n} \u2014_`); }); });
+    return L.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  }
+  function bookPrint(b) {
+    if (!b) return; if (!b.pages.length) { toast("Add a page first"); return; }
+    const chs = chaptersOf(b);
+    const toc = chs.map(ch => `${ch.title ? `<li class="bp-tc"><span>${esc(ch.title)}</span><i></i><b>${ch.pages[0].n}</b></li>` : ""}${ch.pages.filter(x => String(x.p.title || "").trim()).map(x => `<li class="bp-tp${ch.title ? " in" : ""}"><span>${esc(x.p.title.trim())}</span><i></i><b>${x.n}</b></li>`).join("")}`).join("");
+    const pages = chs.map(ch => ch.pages.map((x, k) => `<section class="bp-page">${ch.title && !k ? `<h2 class="bp-ch">${esc(ch.title)}</h2>` : ""}${String(x.p.title || "").trim() ? `<h3 class="bp-pt">${esc(x.p.title.trim())}</h3>` : ""}<div class="snb-body">${render(x.p.body)}</div><div class="bp-pn">${x.n}</div></section>`).join("")).join("");
+    let el = document.getElementById("snbx-bprint"); if (el) el.remove();
+    el = h(`<div id="snbx-bprint"><section class="bp-cover" style="--bk:${coverOf(b.cover)[2]}"><div class="bp-ct"><h1>${esc(b.title || "Untitled book")}</h1>${b.subtitle ? `<p class="bp-sub">${esc(b.subtitle)}</p>` : ""}<i></i>${b.author ? `<p class="bp-au">${esc(b.author)}</p>` : ""}</div></section>
+      <section class="bp-toc"><h2>Contents</h2><ol>${toc || chs.map(ch => ch.pages.map(x => `<li class="bp-tp"><span>${esc(pageLabel(x.p))}</span><i></i><b>${x.n}</b></li>`).join("")).join("")}</ol></section>${pages}</div>`);
+    document.body.appendChild(el); document.documentElement.classList.add("snbx-bprinting");
+    const done = () => { document.documentElement.classList.remove("snbx-bprinting"); el.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); setTimeout(() => { try { window.print(); } catch {} setTimeout(done, 1500); }, 60);
+  }
+  function postPage() {
+    const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
+    if (!cur || !cur.book) return; commit(); const b = bookOf(cur.book); if (!b) return; const i = b.pages.findIndex(x => x.id === cur.n.id);
+    const n = cur.n; if (!String(n.body || "").trim()) { toast("Write something first, then Post"); return; }
+    const title = String(n.title || "").trim() || [b.title, chapterAt(b, i)].filter(Boolean).join(" \u00b7 ") || "Page " + (i + 1);
+    W.postFromNote({ id: n.id, title, body: n.body });
+  }
+  function postBook(bid) {
+    const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
+    commit(); const b = bookOf(bid); if (!b || !b.pages.some(p => String(p.body || "").trim())) { toast("Write something in the book first"); return; }
+    W.postFromNote({ id: b.id, title: b.title || "Untitled book", body: bookMd(b).replace(/^# .*\n+/, "") });
+  }
+
   function hlPane(pane) {
     const all = C.getHighlights ? C.getHighlights() : rd(OLD.HL, {}); const q = st.q.trim().toLowerCase();
     let list = Object.keys(all || {}).map(k => Object.assign({ key: k }, all[k])).filter(x => x && BOOKS[x.bookIdx]);
@@ -881,14 +1139,15 @@
     });
   }
 
-  function exportData() { return { notebooks: books(), notes: own(), meta: meta() }; }
+  function exportData() { return { notebooks: books(), notes: own(), meta: meta(), books: bks() }; }
   function importData(src) {
     if (!src || typeof src !== "object") return;
     const nb = books(), ids = new Set(nb.map(x => x.id)); (Array.isArray(src.notebooks) ? src.notebooks : []).forEach(x => { if (x && x.id && !ids.has(x.id)) { nb.push(x); ids.add(x.id); } }); wr(KN, nb);
     const nt = own(), nids = new Set(nt.map(x => x.id)); (Array.isArray(src.notes) ? src.notes : []).forEach(x => { if (x && x.id && !nids.has(x.id)) { nt.push(x); nids.add(x.id); } }); wr(KT, nt);
+    if (Array.isArray(src.books) && src.books.length) { const bk = bks(), bids = new Set(bk.map(x => x.id)); src.books.forEach(x => { if (x && x.id && !bids.has(x.id)) { bk.push(Object.assign({}, x, { pages: Array.isArray(x.pages) ? x.pages.filter(p => p && p.id) : [] })); bids.add(x.id); } }); wr(KB, bk); }
     if (src.meta && typeof src.meta === "object") { const m = meta(); Object.keys(src.meta.converted || {}).forEach(k => { if (!m.converted[k]) m.converted[k] = src.meta.converted[k]; }); Object.keys(src.meta.pins || {}).forEach(k => { m.pins[k] = 1; }); wr(KM, m); }
   }
   function newFromVerse(t) { if (!t) return; ensureDefault(); open({}); pickTemplate({ ref: t.ref, text: t.text }); }
 
-  window.BibleyStudyNB = { version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM], TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff } };
+  window.BibleyStudyNB = { version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
 })();

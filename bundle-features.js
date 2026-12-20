@@ -701,7 +701,7 @@ try {
     const c = +m[2]; if (c < 1 || c > BOOKS[b][2]) return null;
     return { b, c, v: m[3] ? +m[3] : null };
   }
-  const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta"];
+  const SNB_KEYS = ["bibley_nb_v1_notebooks", "bibley_nb_v1_notes", "bibley_nb_v1_meta", "bibley_nb_v1_books"];
   const K_DAYLOG = "bibley_daylog_v1";
   const BACKUP_KEYS = [K.HL, K.BM, K.NOTES, K.VBM, K.PLAN, K.READ, K.ACT, K.PREFS, K.NB].concat(SNB_KEYS).concat([K_DAYLOG, "bibley_memverses_v1", "bibley_memverses_prefs_v1", K.MY, K.STASH]);
   function exportBackup() {
@@ -727,7 +727,7 @@ try {
     if (d[K.NB] && window.BibleyNotes && window.BibleyNotes.importData) window.BibleyNotes.importData(d[K.NB]);
     if (d[K_DAYLOG]) { if (window.BibleyRecap) window.BibleyRecap.importLog(d[K_DAYLOG]); else if (!localStorage.getItem(K_DAYLOG)) save(K_DAYLOG, d[K_DAYLOG]); }
     if (d.bibley_memverses_v1 && window.BibleyMemVerse) window.BibleyMemVerse.importData(d.bibley_memverses_v1, d.bibley_memverses_prefs_v1);
-    if ((d[SNB_KEYS[0]] || d[SNB_KEYS[1]]) && window.BibleyStudyNB) window.BibleyStudyNB.importData({ notebooks: d[SNB_KEYS[0]], notes: d[SNB_KEYS[1]], meta: d[SNB_KEYS[2]] });
+    if ((d[SNB_KEYS[0]] || d[SNB_KEYS[1]] || d[SNB_KEYS[3]]) && window.BibleyStudyNB) window.BibleyStudyNB.importData({ notebooks: d[SNB_KEYS[0]], notes: d[SNB_KEYS[1]], meta: d[SNB_KEYS[2]], books: d[SNB_KEYS[3]] });
     C.rerender(); C.refreshLists(); updateDock(); toast("Backup imported ✓");
     return true;
   }
