@@ -1,8 +1,9 @@
 (() => {
   "use strict";
   if (window.BibleyServer) return;
-  const NEW = "https://bibley-api.bibley.workers.dev";
-  const TAB = "https://bibley.sites.tab.bot";
+  const A = window.BibleyAPI;
+  const NEW = A.BASE;
+  const TAB = A.OLD_BASE;
   const TAB_BASE = location.origin === TAB ? "" : TAB;
   const DEADLINE = new Date(2026, 11, 20, 23, 59, 59).getTime();
   const onNew = a => !!(a && a.srv === "cf");
@@ -38,7 +39,7 @@
     if (!a || !a.token) return null;
     if (!SCOPED_SOCIAL || !onNew(a)) return a.token;
     if (scoped && scoped.u === a.user.id && scoped.exp - 60e3 > Date.now()) return "bsc." + scoped.token;
-    const r = await fetch(NEW + "/api/auth/scoped", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: JSON.stringify({ aud: "social" }), cache: "no-store" });
+    const r = await A.scopedToken({ token: a.token }, { aud: "social" });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || !j.token) throw Object.assign(new Error((j && j.error) || "Couldn't sign in to Friends"), { status: r.status });
     scoped = { u: a.user.id, token: j.token, exp: j.exp };

@@ -3,6 +3,7 @@
   if (window.BibleyMove) return;
   const S = window.BibleyServer;
   if (!S) return;
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
@@ -18,32 +19,30 @@
     shield: sv('<path d="M12 3.5l7 3v5.5c0 4.2-3 7.4-7 8.5-4-1.1-7-4.3-7-8.5V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>', 18)
   };
 
-  async function req(base, path, opts) {
-    opts = opts || {};
-    const h = { "Content-Type": "application/json" }; if (opts.token) h.Authorization = "Bearer " + opts.token;
+  async function req(base, go, token) {
     let r;
-    try { r = await fetch(base + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await go({ base, token }); }
     catch (e) { const err = new Error("offline"); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
     if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; err.data = j; throw err; }
     return j;
   }
-  const tab = (path, opts) => req(S.TAB_BASE, path, opts);
-  const neu = (path, opts) => req(S.NEW, path, opts);
+  const tab = (go, token) => req(S.TAB_BASE, go, token);
+  const neu = (go, token) => req(S.NEW, go, token);
   async function pool(list, n, fn) { const out = new Array(list.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); } })); return out; }
 
   async function readTab(token, onStep) {
-    const pull = await tab("/api/sync", { token });
+    const pull = await tab(c => API.syncPull(c), token);
     const items = pull.items || {};
     onStep && onStep("sync", realKeys(items).length);
     const ids = []; let before = null, guard = 0;
     do {
-      const j = await tab("/api/writings?scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""), { token });
+      const j = await tab(c => API.getWritings(c, "scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : "")), token);
       (j.items || []).forEach(w => { if (w && w.id && ids.indexOf(w.id) < 0) ids.push(w.id); });
       before = j.has_more && j.next_before && j.next_before !== before ? j.next_before : null;
     } while (before && ++guard < 200);
     let done = 0;
-    const writings = (await pool(ids, 4, async id => { try { const j = await tab("/api/writings/" + encodeURIComponent(id), { token }); done++; onStep && onStep("writings", ids.length, done); return j.writing || j; } catch (e) { if (e.offline) throw e; return null; } })).filter(Boolean);
+    const writings = (await pool(ids, 4, async id => { try { const j = await tab(c => API.getWriting(c, id), token); done++; onStep && onStep("writings", ids.length, done); return j.writing || j; } catch (e) { if (e.offline) throw e; return null; } })).filter(Boolean);
     return { items, ids, writings };
   }
   const realKeys = items => Object.keys(items).filter(k => items[k] && items[k].value != null);
@@ -58,7 +57,7 @@
     let token = opts.tabToken, user = opts.tabUser;
     step("signin", "run");
     if (!token) {
-      try { const r = await tab("/api/auth/login", { method: "POST", body: { username, password } }); token = r.token; user = r.user; }
+      try { const r = await tab(c => API.login(c, { username, password })); token = r.token; user = r.user; }
       catch (e) { step("signin", "fail"); throw kind(e, "tab-signin"); }
     }
     step("signin", "ok", { user });
@@ -71,7 +70,7 @@
     step("writings", "ok", { n: data.ids.length });
     step("account", "run");
     let moved;
-    const mv = f => neu("/api/migrate/account", { method: "POST", body: Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f) });
+    const mv = f => neu(c => API.migrateAccount(c, Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f)));
     try { moved = !password ? await mv({}) : S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
     catch (e) { step("account", "fail"); throw kind(e, "new-account"); }
     step("account", "ok");
@@ -80,16 +79,16 @@
       const keys = Object.keys(data.items);
       for (let i = 0; i < keys.length; i += 40) {
         const part = {}; keys.slice(i, i + 40).forEach(k => { const it = data.items[k]; part[k] = { value: it.value == null ? null : (typeof it.value === "string" ? it.value : JSON.stringify(it.value)), updated_at: it.updated_at }; });
-        await neu("/api/sync", { method: "POST", token: moved.token, body: { items: part } });
+        await neu(c => API.syncPush(c, part), moved.token);
         step("copy", "run", { d: Math.min(keys.length, i + 40), n: keys.length + data.ids.length });
       }
       for (let i = 0; i < data.ids.length; i += 20) {
         const ids = data.ids.slice(i, i + 20);
-        try { await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { tab_token: token, ids } }); }
+        try { await neu(c => API.migrateWritings(c, { tab_token: token, ids }), moved.token); }
         catch (e) {
           if (e.code !== "tab_unreachable") throw e;
           const ws = data.writings.filter(w => ids.indexOf(w.id) >= 0);
-          for (let k = 0; k < ws.length; k += 25) await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { restore: true, writings: ws.slice(k, k + 25) } });
+          for (let k = 0; k < ws.length; k += 25) await neu(c => API.migrateWritings(c, { restore: true, writings: ws.slice(k, k + 25) }), moved.token);
         }
         step("copy", "run", { d: keys.length + Math.min(data.ids.length, i + 20), n: keys.length + data.ids.length });
       }
@@ -99,15 +98,15 @@
     const want = { sync: realKeys(data.items).length, writings: data.ids.length };
     let got;
     try {
-      const pull = await neu("/api/sync", { token: moved.token });
+      const pull = await neu(c => API.syncPull(c), moved.token);
       const mine = []; let before = null, guard = 0;
-      do { const j = await neu("/api/writings?scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""), { token: moved.token }); (j.items || []).forEach(w => mine.push(w.id)); before = j.has_more ? j.next_before : null; } while (before && ++guard < 200);
+      do { const j = await neu(c => API.getWritings(c, "scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : "")), moved.token); (j.items || []).forEach(w => mine.push(w.id)); before = j.has_more ? j.next_before : null; } while (before && ++guard < 200);
       got = { sync: realKeys(pull.items || {}).length, writings: mine.length, missingKeys: realKeys(data.items).filter(k => !(pull.items || {})[k]), missingWritings: data.ids.filter(id => mine.indexOf(id) < 0) };
     } catch (e) { step("check", "fail"); throw kind(e, "check"); }
     if (got.missingKeys.length || got.missingWritings.length) { step("check", "fail", got); const e = new Error("Some things didn't arrive (" + got.missingKeys.length + " synced items, " + got.missingWritings.length + " writings). Nothing was switched; try again."); e.kind = "verify"; throw e; }
     step("check", "ok", { want, got });
-    try { await neu("/api/migrate/done", { method: "POST", token: moved.token, body: { sync_keys: want.sync, writings: want.writings } }); } catch {}
-    try { if (token !== opts.tabToken) await tab("/api/auth/logout", { method: "POST", token }); } catch {}
+    try { await neu(c => API.migrateDone(c, { sync_keys: want.sync, writings: want.writings }), moved.token); } catch {}
+    try { if (token !== opts.tabToken) await tab(c => API.logout(c), token); } catch {}
     return { token: moved.token, user: moved.user, srv: "cf", counts: want, backup };
   }
   function kind(e, where) {
@@ -131,7 +130,7 @@
   }
   async function buildBackup() {
     const a = acc();
-    if (a && S.onNew(a)) { try { const j = await neu("/api/backup", { token: a.token }); delete j.ok; return j; } catch (e) { if (!e.offline && e.status !== 0 && !(e.status >= 500)) throw e; } }
+    if (a && S.onNew(a)) { try { const j = await neu(c => API.backup(c), a.token); delete j.ok; return j; } catch (e) { if (!e.offline && e.status !== 0 && !(e.status >= 500)) throw e; } }
     else if (a) { try { const d = await readTab(a.token); return backupObj(a.user, "tab", d.items, d.writings); } catch (e) { if (e.status === 401) throw e; } }
     if (lastBackup) return lastBackup;
     return localBackup();
@@ -172,14 +171,14 @@
     if (!(await bConfirm("Add " + n + " synced items" + (w ? " and " + w + " writings" : "") + " from this backup to @" + a.user.username + "? Newer copies already in your account are kept.", { title: "Restore this backup?", okLabel: "Restore" }))) return false;
     try {
       const keys = Object.keys(b.sync).filter(k => /^bibley?_/.test(k));
-      const cur = (await neu("/api/sync", { token: a.token })).items || {};
+      const cur = (await neu(c => API.syncPull(c), a.token)).items || {};
       const push = keys.filter(k => !cur[k] || (b.sync[k].updated_at || 0) > cur[k].updated_at);
       for (let i = 0; i < push.length; i += 40) {
         const part = {}; push.slice(i, i + 40).forEach(k => { const it = b.sync[k]; part[k] = { value: it.value == null ? null : (typeof it.value === "string" ? it.value : JSON.stringify(it.value)), updated_at: it.updated_at }; });
-        await neu("/api/sync", { method: "POST", token: a.token, body: { items: part } });
+        await neu(c => API.syncPush(c, part), a.token);
       }
       const ws = b.writings || [];
-      for (let i = 0; i < ws.length; i += 25) await neu("/api/migrate/writings", { method: "POST", token: a.token, body: { restore: true, writings: ws.slice(i, i + 25) } });
+      for (let i = 0; i < ws.length; i += 25) await neu(c => API.migrateWritings(c, { restore: true, writings: ws.slice(i, i + 25) }), a.token);
       const B = SY(); if (B) { try { B._test.meta().user = null; } catch {} B.sync({ reload: true }).catch(() => {}); }
       toast("Restored " + push.length + " items" + (ws.length ? " and " + ws.length + " writings" : "") + " \u2713", 4500);
       if (isOpen()) paint();
@@ -270,7 +269,7 @@
       const cur = acc(); if (!cur || cur.token !== a.token) { running = false; return { state: "changed" }; }
       view.steps.switch = { st: "run" }; if (isOpen()) paint();
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
-      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      try { tab(c => API.logout(c), a.token).catch(() => {}); } catch {}
       view.steps.switch = { st: "ok" }; view.result = r; running = false; if (isOpen()) paint();
       return { state: "switched" };
     } catch (e) {
@@ -287,11 +286,11 @@
     if (navigator.onLine === false) return { state: "offline" };
     auto.busy = true; auto.last = Date.now();
     try {
-      const r = await neu("/api/migrate/adopt", { method: "POST", body: { tab_token: a.token } });
+      const r = await neu(c => API.migrateAdopt(c, { tab_token: a.token }));
       if (!r.moved || !r.token || !r.user) return { state: "not-moved" };
       const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
-      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      try { tab(c => API.logout(c), a.token).catch(() => {}); } catch {}
       if (isOpen()) paint();
       return { state: "switched" };
     } catch (e) {

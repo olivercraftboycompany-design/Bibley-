@@ -7045,7 +7045,7 @@ try {
 (() => {
   "use strict";
   if (window.BibleyShare) return;
-  const SHARE_API = "https://uofemjzghwmyaewsonbl.supabase.co/functions/v1/bibley";
+  const API = window.BibleyAPI;
   const PAGES = "https://olivercraftboycompany-design.github.io/Bibley-/";
   const K_ACC = "bibley_account_v1", K_MAP = "bibley_writing_shares_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -7064,12 +7064,12 @@ try {
 
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
   function mkErr(kind, status, msg) { const e = new Error(msg); e.kind = kind; e.status = status; return e; }
-  async function call(path, opts) {
+  async function call(fn, arg, opts) {
     opts = opts || {}; const a = opts.anon ? null : acc();
     if (!opts.anon && !a) throw mkErr("signedout", 401, "Sign in to share writings");
-    const h = { "Content-Type": "application/json" };
-    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } h.Authorization = "Bearer " + cred; }
-    let r; try { r = await fetch(SHARE_API + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    const c = {};
+    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } c.token = cred; }
+    let r; try { r = await fn(c, arg); }
     catch { throw mkErr("offline", 0, "You're offline. Sharing needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -7088,7 +7088,7 @@ try {
   async function lookup(wid) {
     const local = shareFor(wid); if (local) return local;
     if (checked.has(wid)) return checked.get(wid) || null;
-    const j = await call("/api/shares?writing_id=" + encodeURIComponent(wid));
+    const j = await call(API.getShares, wid);
     const sid = j.share && j.share.share_id ? j.share.share_id : "";
     checked.set(wid, sid); if (sid) mapPut(wid, sid);
     return sid || null;
@@ -7097,12 +7097,12 @@ try {
     if (!wid || !acc()) return false;
     let sid = null; try { sid = await lookup(wid); } catch { return false; }
     if (!sid) return false;
-    try { await call("/api/shares/" + encodeURIComponent(sid) + "/refresh", { method: "PUT" }); return true; }
+    try { await call(API.refreshShare, sid); return true; }
     catch (e) { if (e.kind === "notfound") { mapDrop(wid); checked.set(wid, ""); } return false; }
   }
   async function dropWriting(wid) {
     const sid = shareFor(wid) || checked.get(wid); mapDrop(wid); checked.set(wid, "");
-    if (sid) try { await call("/api/shares/" + encodeURIComponent(sid), { method: "DELETE" }); } catch {}
+    if (sid) try { await call(API.deleteShare, sid); } catch {}
   }
 
   let sh = null;
@@ -7142,7 +7142,7 @@ try {
       const go = b.querySelector('[data-a="make"]'), err = b.querySelector(".bsh-err");
       go.onclick = async () => {
         go.disabled = true; go.lastChild.textContent = "Creating\u2026"; err.hidden = true;
-        try { const j = await call("/api/shares", { method: "POST", body: { writing_id: w.id } }); const s = j.share.share_id; mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
+        try { const j = await call(API.createShare, { writing_id: w.id }); const s = j.share.share_id; mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
         catch (e) { go.disabled = false; go.lastChild.textContent = "Create link"; err.textContent = e.kind === "forbidden" ? "Only the author and their editors can share this writing." : errText(e); err.hidden = false; }
       };
     });
@@ -7166,7 +7166,7 @@ try {
       const go = b.querySelector('[data-a="make"]'), err = b.querySelector(".bsh-err");
       go.onclick = async () => {
         go.disabled = true; go.lastChild.textContent = "Creating\u2026"; err.hidden = true;
-        try { const j = await call("/api/shares", { method: "POST", body: { writing_id: w.id } }); const s = j && j.share && j.share.share_id; if (!s) throw mkErr("server", 0, "No link came back"); mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
+        try { const j = await call(API.createShare, { writing_id: w.id }); const s = j && j.share && j.share.share_id; if (!s) throw mkErr("server", 0, "No link came back"); mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
         catch (e) {
           if (refusal(e)) { refused.add(w.id); return appSheet(w, true); }
           go.disabled = false; go.lastChild.textContent = "Create public link"; err.textContent = errText(e) + " You can share a Bibley link instead."; err.hidden = false;
@@ -7214,7 +7214,7 @@ try {
       const y = b.querySelector('[data-a="yes"]'), err = b.querySelector(".bsh-err");
       y.onclick = async () => {
         y.disabled = true; y.textContent = "Turning off\u2026";
-        try { await call("/api/shares/" + encodeURIComponent(sid), { method: "DELETE" }); }
+        try { await call(API.deleteShare, sid); }
         catch (e) { if (e.kind !== "notfound") { y.disabled = false; y.textContent = "Turn off"; err.textContent = e.kind === "forbidden" ? "Only the author can turn this link off." : errText(e); err.hidden = false; return; } }
         mapDrop(w.id); checked.set(w.id, ""); closeSheet(); toast("Link turned off");
       };
@@ -7255,7 +7255,7 @@ try {
     const frame = (inner) => '<header class="bsh-top"><span class="bsh-brand">' + I.book + "<b>Bibley</b></span>" + '<button type="button" class="fx-btn small primary" data-a="open">Open Bibley</button></header><div class="bsh-scroll">' + inner + "</div>";
     pv.innerHTML = frame('<article class="bsh-art"><div class="bsh-sk bsh-skb"><i></i><i></i><i></i><i></i></div></article>');
     let j = null, err = null;
-    try { j = await call("/api/public/" + encodeURIComponent(sid), { anon: true }); } catch (e) { err = e; }
+    try { j = await call(API.getShare, sid, { anon: true }); } catch (e) { err = e; }
     if (!pv) return;
     if (err) {
       const gone = err.kind === "notfound";
@@ -7280,7 +7280,7 @@ try {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-  window.BibleyShare = { version: "9.7", sheet, afterSave, dropWriting, link, appLink, shareFor, showPublic, closePublic, KEY: K_MAP, API: SHARE_API, PAGES, _test: { call, lookup, mapGet, refused } };
+  window.BibleyShare = { version: "9.7", sheet, afterSave, dropWriting, link, appLink, shareFor, showPublic, closePublic, KEY: K_MAP, API: API.SOCIAL_BASE, PAGES, _test: { call, lookup, mapGet, refused } };
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {
@@ -7288,7 +7288,8 @@ try {
   "use strict";
   if (window.BibleyWritings) return;
   const FX = window.BibleyFX;
-  const HOME = "https://bibley.sites.tab.bot";
+  const API = window.BibleyAPI;
+  const HOME = API.OLD_BASE;
   const K_ACC = "bibley_account_v1", K_MAP = "bibley_writings_posts_v1";
   const PAGE = 20, MAX_BODY = 100 * 1024, MAX_TITLE = 200, MAX_COMMENT = 4000;
 
@@ -7315,11 +7316,10 @@ try {
   const apiBase = () => window.BibleyServer ? window.BibleyServer.base(acc()) : WRITINGS_API;
   let ready = null;
   function mkErr(kind, status, msg, data) { const e = new Error(msg); e.kind = kind; e.status = status; e.data = data; return e; }
-  async function rawCall(path, opts) {
-    opts = opts || {};
+  async function rawCall(go) {
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Writings");
     let r;
-    try { r = await fetch(apiBase() + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await go({ base: apiBase(), token: a.token }); }
     catch { throw mkErr("offline", 0, "You're offline. Writings needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -7331,16 +7331,16 @@ try {
     throw mkErr(r.status === 403 ? "forbidden" : r.status === 400 ? "bad" : "server", r.status, msg, j);
   }
   async function probe() {
-    try { await rawCall("/api/writings?scope=mine&limit=1"); ready = true; }
+    try { await rawCall(c => API.getWritings(c, "scope=mine&limit=1")); ready = true; }
     catch (e) { if (e.kind === "notfound") ready = false; else throw e; }
     return ready;
   }
-  async function api(path, opts) {
-    const isList = /^\/api\/writings(\?|$)/.test(path), isCreate = isList && opts && opts.method === "POST";
-    try { const j = await rawCall(path, opts); if (/^\/api\/(writings|users)/.test(path)) ready = true; return j; }
+  async function api(go, list) {
+    const isList = !!list;
+    try { const j = await rawCall(go); ready = true; return j; }
     catch (e) {
       if (e.kind === "notfound") {
-        if (isList || isCreate) { ready = false; e.kind = "notready"; }
+        if (isList) { ready = false; e.kind = "notready"; }
         else if (ready === false) e.kind = "notready";
         else if (ready === null) { try { if (!(await probe())) e.kind = "notready"; } catch {} }
       }
@@ -7471,7 +7471,7 @@ try {
     L.loading = true; const seq = L.seq; paintFoot();
     const qs = "scope=" + encodeURIComponent(L.scope) + (L.q ? "&q=" + encodeURIComponent(L.q) : "") + (L.next != null ? "&before=" + encodeURIComponent(L.next) : "") + "&limit=" + PAGE;
     try {
-      const j = await api("/api/writings?" + qs);
+      const j = await api(c => API.getWritings(c, qs), true);
       if (seq !== L.seq) return;
       const got = pickList(j), seen = new Set(L.items.map(x => x.id));
       got.forEach(x => { if (x && x.id && !seen.has(x.id)) { L.items.push(x); seen.add(x.id); } });
@@ -7525,7 +7525,7 @@ try {
     push({ v: "read", id }); paintReader(id); fetchWriting(id);
   }
   async function fetchWriting(id, quiet) {
-    try { const w = pickW(await api("/api/writings/" + encodeURIComponent(id))); if (!w) throw mkErr("server", 0, "The server sent an empty writing"); cache.set(id, w); syncListItem(w); }
+    try { const w = pickW(await api(c => API.getWriting(c, id))); if (!w) throw mkErr("server", 0, "The server sent an empty writing"); cache.set(id, w); syncListItem(w); }
     catch (e) { if (!quiet) cache.set(id, { _err: e, id }); }
     if (top() && top().v === "read" && top().id === id) paintReader(id);
   }
@@ -7570,7 +7570,7 @@ try {
       ev.preventDefault(); const body = ta.value.trim(); if (!body) return;
       go.disabled = true; go.textContent = "Posting\u2026";
       try {
-        const j = await api("/api/writings/" + encodeURIComponent(w.id) + "/comments", { method: "POST", body: { body } });
+        const j = await api(c => API.addWritingComment(c, w.id, { body }));
         const c = j.comment || (j.id ? j : null);
         const nc = Object.assign({ id: (c && c.id) || "c" + Date.now(), body, author: me(), created_at: Date.now(), can_delete: true }, c || {});
         if (!nc.author) nc.author = me(); if (nc.can_delete == null) nc.can_delete = true;
@@ -7583,7 +7583,7 @@ try {
   async function delComment(w, cid, btn) {
     if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return;
     btn.disabled = true;
-    try { await api("/api/writings/" + encodeURIComponent(w.id) + "/comments/" + encodeURIComponent(cid), { method: "DELETE" }); w.comments = (w.comments || []).filter(c => String(c.id) !== String(cid)); syncListItem(w); paintReader(w.id); toast("Comment deleted"); }
+    try { await api(c => API.deleteWritingComment(c, w.id, cid)); w.comments = (w.comments || []).filter(c => String(c.id) !== String(cid)); syncListItem(w); paintReader(w.id); toast("Comment deleted"); }
     catch (e) { btn.disabled = false; toast("Couldn't delete: " + errText(e), 3500); }
   }
   function readerMenu(w, auth) {
@@ -7607,7 +7607,7 @@ try {
       box.querySelector('[data-a="yes"]').onclick = async ev => {
         const b = ev.currentTarget; b.disabled = true; b.textContent = "Deleting\u2026";
         try {
-          await api("/api/writings/" + encodeURIComponent(w.id), { method: "DELETE" });
+          await api(c => API.deleteWriting(c, w.id));
           cache.delete(w.id); L.items = L.items.filter(x => x.id !== w.id); mapDropWriting(w.id); if (SH()) SH().dropWriting(w.id); closeModal(); toast("Writing deleted");
           if (top() && top().v === "read") history.back(); else paintList();
         } catch (e) { b.disabled = false; b.textContent = "Delete"; toast("Couldn't delete: " + errText(e), 3500); }
@@ -7630,10 +7630,10 @@ try {
         go.disabled = true; go.textContent = "Finding\u2026";
         try {
           let user;
-          try { const j = await api("/api/users/lookup?username=" + encodeURIComponent(u)); user = j.user || j; }
+          try { const j = await api(c => API.lookupUser(c, u)); user = j.user || j; }
           catch (e) { if (e.kind === "notfound") { go.disabled = false; go.textContent = "Add"; return fail("No Bibley user called @" + u + "."); } throw e; }
           go.textContent = "Adding\u2026";
-          const j2 = await api("/api/writings/" + encodeURIComponent(w.id) + "/editors", { method: "POST", body: { username: user.username || u } });
+          const j2 = await api(c => API.addWritingEditor(c, w.id, { username: user.username || u }));
           w.editors = Array.isArray(j2.editors) ? j2.editors : (w.editors || []).concat([{ username: user.username || u, display_name: user.display_name }]);
           toast(nameOf(user) + " can now edit this"); draw(box); if (top() && top().v === "read") paintReader(w.id);
         } catch (e) { go.disabled = false; go.textContent = "Add"; fail(e.kind === "notfound" ? "No Bibley user called @" + u + "." : errText(e)); }
@@ -7641,7 +7641,7 @@ try {
       $$("[data-rm]", box).forEach(b => b.onclick = async () => {
         const u = b.dataset.rm; if (!(await bConfirm("Stop @" + u + " from editing this?", { title: "Remove editor?", okLabel: "Remove", danger: true }))) return; b.disabled = true;
         try {
-          const j = await api("/api/writings/" + encodeURIComponent(w.id) + "/editors/" + encodeURIComponent(u), { method: "DELETE" });
+          const j = await api(c => API.removeWritingEditor(c, w.id, u));
           w.editors = Array.isArray(j.editors) ? j.editors : (w.editors || []).filter(x => x.username !== u);
           toast("@" + u + " removed"); draw(box); if (top() && top().v === "read") paintReader(w.id);
         } catch (e) { b.disabled = false; toast("Couldn't remove: " + errText(e), 3500); }
@@ -7718,8 +7718,8 @@ try {
           go.disabled = true; go.textContent = upd ? "Updating\u2026" : "Posting\u2026"; err.hidden = true;
           try {
             let w;
-            if (upd) w = pickW(await api("/api/writings/" + encodeURIComponent(existing.id), { method: "PATCH", body: { title, body, version: existing.version } }));
-            else w = pickW(await api("/api/writings", { method: "POST", body: { title, body } }));
+            if (upd) w = pickW(await api(c => API.saveWriting(c, existing.id, { title, body, version: existing.version })));
+            else w = pickW(await api(c => API.createWriting(c, { title, body }), true));
             if (!w || !w.id) w = Object.assign({}, existing || {}, { title, body });
             mapPut(n.id, w); cache.set(w.id, w); L.state = ""; L.items = L.items.filter(x => x.id !== w.id);
             if (upd && SH()) SH().afterSave(w.id);
@@ -7746,7 +7746,7 @@ try {
     }
     show("Update your post", '<div class="bwr-sk bwr-skb"><i></i><i></i><i></i></div>');
     try {
-      const w = pickW(await api("/api/writings/" + encodeURIComponent(prev.id)));
+      const w = pickW(await api(c => API.getWriting(c, prev.id)));
       if (!w) throw mkErr("notfound", 404, "Not found");
       const warn = w.updated_by && !isMe(w.updated_by) ? nameOf(w.updated_by) + " (@" + w.updated_by.username + ") edited this post " + fmtDate(w.updated_at) + ". Updating replaces their changes with your note." : "";
       ask(w, warn);
@@ -7796,6 +7796,7 @@ try {
   if (window.BibleyMove) return;
   const S = window.BibleyServer;
   if (!S) return;
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
@@ -7811,32 +7812,30 @@ try {
     shield: sv('<path d="M12 3.5l7 3v5.5c0 4.2-3 7.4-7 8.5-4-1.1-7-4.3-7-8.5V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>', 18)
   };
 
-  async function req(base, path, opts) {
-    opts = opts || {};
-    const h = { "Content-Type": "application/json" }; if (opts.token) h.Authorization = "Bearer " + opts.token;
+  async function req(base, go, token) {
     let r;
-    try { r = await fetch(base + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await go({ base, token }); }
     catch (e) { const err = new Error("offline"); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
     if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; err.data = j; throw err; }
     return j;
   }
-  const tab = (path, opts) => req(S.TAB_BASE, path, opts);
-  const neu = (path, opts) => req(S.NEW, path, opts);
+  const tab = (go, token) => req(S.TAB_BASE, go, token);
+  const neu = (go, token) => req(S.NEW, go, token);
   async function pool(list, n, fn) { const out = new Array(list.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); } })); return out; }
 
   async function readTab(token, onStep) {
-    const pull = await tab("/api/sync", { token });
+    const pull = await tab(c => API.syncPull(c), token);
     const items = pull.items || {};
     onStep && onStep("sync", realKeys(items).length);
     const ids = []; let before = null, guard = 0;
     do {
-      const j = await tab("/api/writings?scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""), { token });
+      const j = await tab(c => API.getWritings(c, "scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : "")), token);
       (j.items || []).forEach(w => { if (w && w.id && ids.indexOf(w.id) < 0) ids.push(w.id); });
       before = j.has_more && j.next_before && j.next_before !== before ? j.next_before : null;
     } while (before && ++guard < 200);
     let done = 0;
-    const writings = (await pool(ids, 4, async id => { try { const j = await tab("/api/writings/" + encodeURIComponent(id), { token }); done++; onStep && onStep("writings", ids.length, done); return j.writing || j; } catch (e) { if (e.offline) throw e; return null; } })).filter(Boolean);
+    const writings = (await pool(ids, 4, async id => { try { const j = await tab(c => API.getWriting(c, id), token); done++; onStep && onStep("writings", ids.length, done); return j.writing || j; } catch (e) { if (e.offline) throw e; return null; } })).filter(Boolean);
     return { items, ids, writings };
   }
   const realKeys = items => Object.keys(items).filter(k => items[k] && items[k].value != null);
@@ -7851,7 +7850,7 @@ try {
     let token = opts.tabToken, user = opts.tabUser;
     step("signin", "run");
     if (!token) {
-      try { const r = await tab("/api/auth/login", { method: "POST", body: { username, password } }); token = r.token; user = r.user; }
+      try { const r = await tab(c => API.login(c, { username, password })); token = r.token; user = r.user; }
       catch (e) { step("signin", "fail"); throw kind(e, "tab-signin"); }
     }
     step("signin", "ok", { user });
@@ -7864,7 +7863,7 @@ try {
     step("writings", "ok", { n: data.ids.length });
     step("account", "run");
     let moved;
-    const mv = f => neu("/api/migrate/account", { method: "POST", body: Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f) });
+    const mv = f => neu(c => API.migrateAccount(c, Object.assign({ username, tab_token: token, display_name: user && user.display_name }, f)));
     try { moved = !password ? await mv({}) : S.withKey ? await S.withKey(username, password, mv) : await mv({ password }); }
     catch (e) { step("account", "fail"); throw kind(e, "new-account"); }
     step("account", "ok");
@@ -7873,16 +7872,16 @@ try {
       const keys = Object.keys(data.items);
       for (let i = 0; i < keys.length; i += 40) {
         const part = {}; keys.slice(i, i + 40).forEach(k => { const it = data.items[k]; part[k] = { value: it.value == null ? null : (typeof it.value === "string" ? it.value : JSON.stringify(it.value)), updated_at: it.updated_at }; });
-        await neu("/api/sync", { method: "POST", token: moved.token, body: { items: part } });
+        await neu(c => API.syncPush(c, part), moved.token);
         step("copy", "run", { d: Math.min(keys.length, i + 40), n: keys.length + data.ids.length });
       }
       for (let i = 0; i < data.ids.length; i += 20) {
         const ids = data.ids.slice(i, i + 20);
-        try { await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { tab_token: token, ids } }); }
+        try { await neu(c => API.migrateWritings(c, { tab_token: token, ids }), moved.token); }
         catch (e) {
           if (e.code !== "tab_unreachable") throw e;
           const ws = data.writings.filter(w => ids.indexOf(w.id) >= 0);
-          for (let k = 0; k < ws.length; k += 25) await neu("/api/migrate/writings", { method: "POST", token: moved.token, body: { restore: true, writings: ws.slice(k, k + 25) } });
+          for (let k = 0; k < ws.length; k += 25) await neu(c => API.migrateWritings(c, { restore: true, writings: ws.slice(k, k + 25) }), moved.token);
         }
         step("copy", "run", { d: keys.length + Math.min(data.ids.length, i + 20), n: keys.length + data.ids.length });
       }
@@ -7892,15 +7891,15 @@ try {
     const want = { sync: realKeys(data.items).length, writings: data.ids.length };
     let got;
     try {
-      const pull = await neu("/api/sync", { token: moved.token });
+      const pull = await neu(c => API.syncPull(c), moved.token);
       const mine = []; let before = null, guard = 0;
-      do { const j = await neu("/api/writings?scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""), { token: moved.token }); (j.items || []).forEach(w => mine.push(w.id)); before = j.has_more ? j.next_before : null; } while (before && ++guard < 200);
+      do { const j = await neu(c => API.getWritings(c, "scope=mine&limit=50" + (before ? "&before=" + encodeURIComponent(before) : "")), moved.token); (j.items || []).forEach(w => mine.push(w.id)); before = j.has_more ? j.next_before : null; } while (before && ++guard < 200);
       got = { sync: realKeys(pull.items || {}).length, writings: mine.length, missingKeys: realKeys(data.items).filter(k => !(pull.items || {})[k]), missingWritings: data.ids.filter(id => mine.indexOf(id) < 0) };
     } catch (e) { step("check", "fail"); throw kind(e, "check"); }
     if (got.missingKeys.length || got.missingWritings.length) { step("check", "fail", got); const e = new Error("Some things didn't arrive (" + got.missingKeys.length + " synced items, " + got.missingWritings.length + " writings). Nothing was switched; try again."); e.kind = "verify"; throw e; }
     step("check", "ok", { want, got });
-    try { await neu("/api/migrate/done", { method: "POST", token: moved.token, body: { sync_keys: want.sync, writings: want.writings } }); } catch {}
-    try { if (token !== opts.tabToken) await tab("/api/auth/logout", { method: "POST", token }); } catch {}
+    try { await neu(c => API.migrateDone(c, { sync_keys: want.sync, writings: want.writings }), moved.token); } catch {}
+    try { if (token !== opts.tabToken) await tab(c => API.logout(c), token); } catch {}
     return { token: moved.token, user: moved.user, srv: "cf", counts: want, backup };
   }
   function kind(e, where) {
@@ -7924,7 +7923,7 @@ try {
   }
   async function buildBackup() {
     const a = acc();
-    if (a && S.onNew(a)) { try { const j = await neu("/api/backup", { token: a.token }); delete j.ok; return j; } catch (e) { if (!e.offline && e.status !== 0 && !(e.status >= 500)) throw e; } }
+    if (a && S.onNew(a)) { try { const j = await neu(c => API.backup(c), a.token); delete j.ok; return j; } catch (e) { if (!e.offline && e.status !== 0 && !(e.status >= 500)) throw e; } }
     else if (a) { try { const d = await readTab(a.token); return backupObj(a.user, "tab", d.items, d.writings); } catch (e) { if (e.status === 401) throw e; } }
     if (lastBackup) return lastBackup;
     return localBackup();
@@ -7965,14 +7964,14 @@ try {
     if (!(await bConfirm("Add " + n + " synced items" + (w ? " and " + w + " writings" : "") + " from this backup to @" + a.user.username + "? Newer copies already in your account are kept.", { title: "Restore this backup?", okLabel: "Restore" }))) return false;
     try {
       const keys = Object.keys(b.sync).filter(k => /^bibley?_/.test(k));
-      const cur = (await neu("/api/sync", { token: a.token })).items || {};
+      const cur = (await neu(c => API.syncPull(c), a.token)).items || {};
       const push = keys.filter(k => !cur[k] || (b.sync[k].updated_at || 0) > cur[k].updated_at);
       for (let i = 0; i < push.length; i += 40) {
         const part = {}; push.slice(i, i + 40).forEach(k => { const it = b.sync[k]; part[k] = { value: it.value == null ? null : (typeof it.value === "string" ? it.value : JSON.stringify(it.value)), updated_at: it.updated_at }; });
-        await neu("/api/sync", { method: "POST", token: a.token, body: { items: part } });
+        await neu(c => API.syncPush(c, part), a.token);
       }
       const ws = b.writings || [];
-      for (let i = 0; i < ws.length; i += 25) await neu("/api/migrate/writings", { method: "POST", token: a.token, body: { restore: true, writings: ws.slice(i, i + 25) } });
+      for (let i = 0; i < ws.length; i += 25) await neu(c => API.migrateWritings(c, { restore: true, writings: ws.slice(i, i + 25) }), a.token);
       const B = SY(); if (B) { try { B._test.meta().user = null; } catch {} B.sync({ reload: true }).catch(() => {}); }
       toast("Restored " + push.length + " items" + (ws.length ? " and " + ws.length + " writings" : "") + " \u2713", 4500);
       if (isOpen()) paint();
@@ -8063,7 +8062,7 @@ try {
       const cur = acc(); if (!cur || cur.token !== a.token) { running = false; return { state: "changed" }; }
       view.steps.switch = { st: "run" }; if (isOpen()) paint();
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
-      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      try { tab(c => API.logout(c), a.token).catch(() => {}); } catch {}
       view.steps.switch = { st: "ok" }; view.result = r; running = false; if (isOpen()) paint();
       return { state: "switched" };
     } catch (e) {
@@ -8080,11 +8079,11 @@ try {
     if (navigator.onLine === false) return { state: "offline" };
     auto.busy = true; auto.last = Date.now();
     try {
-      const r = await neu("/api/migrate/adopt", { method: "POST", body: { tab_token: a.token } });
+      const r = await neu(c => API.migrateAdopt(c, { tab_token: a.token }));
       if (!r.moved || !r.token || !r.user) return { state: "not-moved" };
       const now = acc(); if (!now || now.token !== a.token) return { state: "changed" };
       const B = SY(); if (B && B.adopt) B.adopt({ token: r.token, user: r.user, srv: "cf" });
-      try { tab("/api/auth/logout", { method: "POST", token: a.token }).catch(() => {}); } catch {}
+      try { tab(c => API.logout(c), a.token).catch(() => {}); } catch {}
       if (isOpen()) paint();
       return { state: "switched" };
     } catch (e) {
@@ -8111,6 +8110,7 @@ try {
   if (window.BibleyCloudAI) return;
   const S = window.BibleyServer;
   if (!S) return;
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1", K_PAUSE = "bibley_cloud_ai_pause_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
@@ -8119,11 +8119,11 @@ try {
   const I = { back: sv('<path d="M14.5 6l-6 6 6 6"/>'), spark: sv('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', 24),
     refresh: sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>', 18), ok: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16), no: sv('<path d="M6 6l12 12M18 6L6 18"/>', 16) };
 
-  async function api(path, opts) {
+  async function api(go, opts) {
     opts = opts || {};
     const a = acc(); if (!a || !S.onNew(a)) { const e = new Error("Sign in to an account on Bibley's new server"); e.kind = "signedout"; throw e; }
     let r;
-    try { r = await fetch(S.NEW + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store", signal: opts.signal }); }
+    try { r = await go({ base: S.NEW, token: a.token, signal: opts.signal }); }
     catch (e) { const err = new Error("offline"); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
     if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; err.fallback = j && j.fallback; err.data = j; throw err; }
@@ -8133,7 +8133,7 @@ try {
   const pause = () => { try { const p = JSON.parse(localStorage.getItem(K_PAUSE)); return p && p.until > Date.now() ? p : null; } catch { return null; } };
   function available() { const a = acc(); return !!(a && S.onNew(a)) && navigator.onLine !== false && !pause(); }
   let q = null, qAt = 0;
-  async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api("/api/ai/quota"); qAt = Date.now(); return q; }
+  async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api(c => API.aiQuota(c)); qAt = Date.now(); return q; }
   function resetText(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return "midnight UTC"; } }
   const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }, { id: "bcl", name: "Bibley Xeon", about: "Bibley's own AI \u00b7 Gemma 4, takes up to a minute" }];
   const modelName = id => (MODELS.find(m => m.id === id) || MODELS[0]).name;
@@ -8142,7 +8142,7 @@ try {
     opts = opts || {};
     const body = opts.model ? { model: opts.model, context: opts.context || "", messages: messages.slice(-9), chips: true } : { system, messages: messages.slice(-9), chips: true };
     try {
-      const r = await api("/api/ai/chat", { method: "POST", body, signal: opts.signal });
+      const r = await api(c => API.aiChat(c, body), { signal: opts.signal });
       q = Object.assign({}, q || {}, { used: r.used, limit: r.limit, remaining: r.remaining, unlimited: r.unlimited, reset_at: r.reset_at }); qAt = Date.now();
       return r;
     } catch (e) {
@@ -8196,7 +8196,7 @@ try {
           e.preventDefault(); const reason = ta.value.trim();
           if (reason.length < 5) { paint(qq, "Write a short reason first."); return; }
           const b = f.querySelector("button"); b.disabled = true; b.textContent = "Sending\u2026";
-          try { await api("/api/ai/unlimited", { method: "POST", body: { reason } }); toast("Request sent \u2713"); paint(await quota(true)); }
+          try { await api(c => API.aiAskUnlimited(c, { reason })); toast("Request sent \u2713"); paint(await quota(true)); }
           catch (x) { paint(qq, x.offline ? "You're offline. Try again when you're connected." : String(x.message || x)); }
         };
       }
@@ -8209,7 +8209,7 @@ try {
   async function isAdmin(force) {
     const a = acc(); if (!a || !S.onNew(a)) return false;
     if (!force && admin != null && Date.now() - adminAt < 300000 && admin.user === a.user.id) return admin.v;
-    try { const j = await api("/api/auth/me"); admin = { user: a.user.id, v: !!j.is_admin }; adminAt = Date.now(); return admin.v; } catch { return false; }
+    try { const j = await api(c => API.me(c)); admin = { user: a.user.id, v: !!j.is_admin }; adminAt = Date.now(); return admin.v; } catch { return false; }
   }
   function bars(rows, days) {
     const map = {}; (rows || []).forEach(r => map[r.day] = r.n);
@@ -8224,7 +8224,7 @@ try {
     const load = async () => {
       sh.body.innerHTML = '<p class="bmv-fine"><span>Loading\u2026</span></p>';
       try {
-        const [s, rq] = await Promise.all([api("/api/admin/stats"), api("/api/admin/requests")]);
+        const [s, rq] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c))]);
         const ai = s.ai_today, pct = Math.min(100, Math.round(ai.neurons / ai.budget * 100));
         const tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
         let h = '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
@@ -8241,7 +8241,7 @@ try {
           const card = b.closest(".bcl-req"), d = b.dataset.d, name = card.querySelector("small").textContent.split(" ")[0];
           if (d === "deny" && !(await bConfirm("Deny unlimited Bibley Cloud for " + name + "? They keep their " + (s.ai_today.limit_per_person || 100) + " replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;
           card.querySelectorAll("button").forEach(x => x.disabled = true);
-          try { await api("/api/admin/requests/" + encodeURIComponent(card.dataset.u), { method: "POST", body: { decision: d } }); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Bibley Cloud" : "Denied"); load(); }
+          try { await api(c => API.adminDecide(c, card.dataset.u, { decision: d })); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Bibley Cloud" : "Denied"); load(); }
           catch (e) { toast("Couldn't save: " + String(e.message || e).slice(0, 80)); card.querySelectorAll("button").forEach(x => x.disabled = false); }
         });
       } catch (e) { sh.body.innerHTML = '<div class="bmv-card bmv-err"><b>Couldn\'t load the dashboard</b><p>' + esc(e.offline ? "You're offline." : e.message) + "</p></div>"; }
@@ -9766,7 +9766,7 @@ try {
   "use strict";
   if (window.BibleyFriends) return;
   const FX = window.BibleyFX;
-  const API = "https://uofemjzghwmyaewsonbl.supabase.co/functions/v1/bibley";
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1", K_X = "bibley_explore_v1";
   const LIM = { NOTE: 2000, ENC: 500, COMMENT: 2000, GNAME: 60, CUSTOM: 365 };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -9793,12 +9793,11 @@ try {
   const me = () => { const a = acc(); return a ? a.user : null; };
   const signedIn = () => !!acc() && (!window.BibleySync || window.BibleySync.isSignedIn());
   function mkErr(kind, status, msg) { const e = new Error(msg); e.kind = kind; e.status = status; return e; }
-  async function api(path, opts) {
-    opts = opts || {};
+  async function api(fn, ...args) {
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Friends");
     let r;
     let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Your sign-in has ended. Sign in again to use Friends."); }
-    try { r = await fetch(API + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cred }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await fn({ token: cred }, ...args); }
     catch { throw mkErr("offline", 0, "You're offline. Friends needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -9875,26 +9874,26 @@ try {
 
   async function refresh() {
     if (!signedIn()) { paintHome(); return; }
-    if (S.tab === "feed") { try { await api("/api/social/encourage/read", { method: "POST" }); } catch {} }
+    if (S.tab === "feed") { try { await api(API.markEncouragementsRead); } catch {} }
     const jobs = [loadMe(), loadFriends(), loadFeed(true), loadEnc(), loadGroups()];
     await Promise.allSettled(jobs);
   }
   async function loadMe() {
     try {
-      const j = await api("/api/social/me"); S.me = j.me; S.counts = j.counts; S.settings = j.settings; setBadge(j.counts);
+      const j = await api(API.socialMe); S.me = j.me; S.counts = j.counts; S.settings = j.settings; setBadge(j.counts);
       const want = xp().share; if (j.settings.share_reading !== want) { await pushShare(want); S.settings.share_reading = want; }
     } catch (e) { S.err.me = e; if (e.kind === "signedout") { paintHome(); return; } }
     if (top() && top().v === "home") paintHeader();
   }
-  async function loadFriends() { S.loading.friends = true; try { S.friends = await api("/api/social/friends"); S.err.friends = null; } catch (e) { S.err.friends = e; } S.loading.friends = false; paintTab("friends"); paintTab("feed"); }
+  async function loadFriends() { S.loading.friends = true; try { S.friends = await api(API.getFriends); S.err.friends = null; } catch (e) { S.err.friends = e; } S.loading.friends = false; paintTab("friends"); paintTab("feed"); }
   async function loadFeed(reset) {
     if (S.loading.feed) return; S.loading.feed = true;
-    try { const before = !reset && S.feed && S.feed.next ? "&before=" + S.feed.next : ""; const j = await api("/api/social/feed?limit=30" + before); S.feed = { items: (reset || !S.feed ? [] : S.feed.items).concat(j.items), next: j.next_before, friends: j.friends }; S.err.feed = null; }
+    try { const before = !reset && S.feed && S.feed.next ? S.feed.next : ""; const j = await api(API.getFeed, before); S.feed = { items: (reset || !S.feed ? [] : S.feed.items).concat(j.items), next: j.next_before, friends: j.friends }; S.err.feed = null; }
     catch (e) { S.err.feed = e; }
     S.loading.feed = false; paintTab("feed");
   }
-  async function loadEnc() { try { const j = await api("/api/social/encourage"); S.enc = j.items; S.err.enc = null; } catch (e) { S.err.enc = e; } paintTab("feed"); }
-  async function loadGroups() { S.loading.groups = true; try { S.groups = await api("/api/social/groups"); S.err.groups = null; } catch (e) { S.err.groups = e; } S.loading.groups = false; paintTab("groups"); }
+  async function loadEnc() { try { const j = await api(API.getEncouragements); S.enc = j.items; S.err.enc = null; } catch (e) { S.err.enc = e; } paintTab("feed"); }
+  async function loadGroups() { S.loading.groups = true; try { S.groups = await api(API.getGroups); S.err.groups = null; } catch (e) { S.err.groups = e; } S.loading.groups = false; paintTab("groups"); }
   function setBadge(c) { badgeN = c ? (c.requests || 0) + (c.invites || 0) + (c.encouragements || 0) : 0; }
 
   function paintHome() {
@@ -9931,8 +9930,8 @@ try {
     act('[data-a="sharenote"]', () => shareNoteSheet({}));
     act('[data-a="shareset"]', () => { const on = !xp().share; if (window.BibleyExplore) window.BibleyExplore.setPrefs({ share: on }); else pushShare(on); toast(on ? "Your reading is shared with friends" : "Your reading is no longer shared"); paintTab("feed"); });
     act('[data-a="more"]', () => loadFeed(false));
-    act("[data-delev]", async b => { if (!(await bConfirm("Remove this from your friends' feed?", { title: "Remove from feed?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/events/" + encodeURIComponent(b.dataset.delev), { method: "DELETE" }); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
-    act("[data-delenc]", async b => { try { await api("/api/social/encourage/" + encodeURIComponent(b.dataset.delenc), { method: "DELETE" }); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
+    act("[data-delev]", async b => { if (!(await bConfirm("Remove this from your friends' feed?", { title: "Remove from feed?", okLabel: "Remove", danger: true }))) return; try { await api(API.deleteEvent, b.dataset.delev); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
+    act("[data-delenc]", async b => { try { await api(API.deleteEncouragement, b.dataset.delenc); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
     act("[data-enc]", b => encourageSheet({ to: b.dataset.enc }));
     act('[data-a="encourage"]', () => encourageSheet({}));
     const form = pane.querySelector(".bfr-add");
@@ -9940,21 +9939,21 @@ try {
       e.preventDefault(); const inp = form.querySelector("input"), btn = form.querySelector("button"), u = inp.value.trim().replace(/^@/, "");
       if (!u) { inp.focus(); return; }
       btn.disabled = true;
-      try { const j = await api("/api/social/friends/requests", { method: "POST", body: { username: u } }); toast(j.status === "accepted" ? "You and @" + j.user.username + " are now friends" : "Friend request sent to @" + j.user.username); inp.value = ""; await loadFriends(); loadFeed(true); }
+      try { const j = await api(API.sendFriendRequest, { username: u }); toast(j.status === "accepted" ? "You and @" + j.user.username + " are now friends" : "Friend request sent to @" + j.user.username); inp.value = ""; await loadFriends(); loadFeed(true); }
       catch (er) { toast(errText(er), 4200); }
       btn.disabled = false;
     };
-    act("[data-accept]", async b => { b.disabled = true; try { const j = await api("/api/social/friends/requests/" + b.dataset.accept + "/accept", { method: "POST" }); toast("You and " + nameOf(j.user) + " are now friends"); bump("requests", -1); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-decline]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.decline + "/decline", { method: "POST" }); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-cancel]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.cancel, { method: "DELETE" }); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/friends/" + encodeURIComponent(u), { method: "DELETE" }); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
+    act("[data-accept]", async b => { b.disabled = true; try { const j = await api(API.acceptFriendRequest, b.dataset.accept); toast("You and " + nameOf(j.user) + " are now friends"); bump("requests", -1); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-decline]", async b => { b.disabled = true; try { await api(API.declineFriendRequest, b.dataset.decline); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-cancel]", async b => { b.disabled = true; try { await api(API.cancelFriendRequest, b.dataset.cancel); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api(API.removeFriend, u); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
     act('[data-a="newgroup"]', () => newGroup());
     act("[data-group]", b => openGroup(b.dataset.group));
-    act("[data-join]", async b => { b.disabled = true; try { await api("/api/social/groups/" + b.dataset.join + "/join", { method: "POST" }); bump("invites", -1); toast("You joined the group"); await loadGroups(); openGroup(b.dataset.join); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-gdecline]", async b => { b.disabled = true; try { await api("/api/social/groups/" + b.dataset.gdecline + "/decline", { method: "POST" }); bump("invites", -1); await loadGroups(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-join]", async b => { b.disabled = true; try { await api(API.joinGroup, b.dataset.join); bump("invites", -1); toast("You joined the group"); await loadGroups(); openGroup(b.dataset.join); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-gdecline]", async b => { b.disabled = true; try { await api(API.declineGroup, b.dataset.gdecline); bump("invites", -1); await loadGroups(); } catch (e) { toast(errText(e)); b.disabled = false; } });
   }
   function bump(k, d) { if (!S.counts) return; S.counts[k] = Math.max(0, (S.counts[k] || 0) + d); setBadge(S.counts); const seg = root.querySelector('[data-tab="' + (k === "requests" ? "friends" : k === "invites" ? "groups" : "feed") + '"] .bfr-badge'); if (seg) { if (S.counts[k]) seg.textContent = S.counts[k]; else seg.remove(); } }
-  async function markEncRead() { try { await api("/api/social/encourage/read", { method: "POST" }); } catch {} if (S.counts) { S.counts.encouragements = 0; setBadge(S.counts); const b = root.querySelector('[data-tab="feed"] .bfr-badge'); if (b) b.remove(); } }
+  async function markEncRead() { try { await api(API.markEncouragementsRead); } catch {} if (S.counts) { S.counts.encouragements = 0; setBadge(S.counts); const b = root.querySelector('[data-tab="feed"] .bfr-badge'); if (b) b.remove(); } }
 
   function feedHtml() {
     const share = xp().share;
@@ -10017,7 +10016,7 @@ try {
   function closeModal() { const m = root && $(".bfr-modal"); if (m) { m.hidden = true; m.innerHTML = ""; } if (sheetOnly) { sheetOnly = false; close(); } }
   const counter = (ta, out, max) => { const f = () => { out.textContent = ta.value.length + " / " + max; out.classList.toggle("over", ta.value.length > max); }; ta.addEventListener("input", f); f(); };
   function friendOptions(sel) { const fs = (S.friends && S.friends.friends) || []; return fs.map(f => '<option value="' + esc(f.username) + '"' + (f.username === sel ? " selected" : "") + ">" + esc(nameOf(f)) + " (@" + esc(f.username) + ")</option>").join(""); }
-  async function ensureFriends() { if (!S.friends) try { S.friends = await api("/api/social/friends"); } catch {} return (S.friends && S.friends.friends) || []; }
+  async function ensureFriends() { if (!S.friends) try { S.friends = await api(API.getFriends); } catch {} return (S.friends && S.friends.friends) || []; }
 
   function shareNoteSheet(t) {
     if (!signedIn()) { signIn(); return; }
@@ -10035,7 +10034,7 @@ try {
       if (!r) { toast("Add the passage it's about"); return; }
       ev.target.disabled = true;
       const loc = t.b != null ? { b: t.b, c: t.c, v: t.v } : refEl && cur && r === ref ? { b: cur.bookIdx, c: cur.chapter } : parseRef(r);
-      try { await api("/api/social/events", { method: "POST", body: Object.assign({ kind: "note", ref: r.slice(0, 80), body: text }, loc || {}) }); closeModal(); toast("Shared with your friends"); if (isOpen()) loadFeed(true); }
+      try { await api(API.postEvent, Object.assign({ kind: "note", ref: r.slice(0, 80), body: text }, loc || {})); closeModal(); toast("Shared with your friends"); if (isOpen()) loadFeed(true); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -10062,7 +10061,7 @@ try {
       ev.target.disabled = true;
       let vt = o.text || "";
       if (!vt && ref) { const p = parseRef(ref); if (p && p.v) vt = await verseText(p).catch(() => ""); }
-      try { await api("/api/social/encourage", { method: "POST", body: { username: to, body: note, ref: ref.slice(0, 80), verse_text: String(vt || "").slice(0, 1200) } }); closeModal(); toast("Encouragement sent"); }
+      try { await api(API.encourage, { username: to, body: note, ref: ref.slice(0, 80), verse_text: String(vt || "").slice(0, 1200) }); closeModal(); toast("Encouragement sent"); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -10110,7 +10109,7 @@ try {
       else { const items = body.querySelector('[data-f="items"]').value.split("\n").map(s => s.trim()).filter(Boolean); if (!items.length) { toast("Add at least one reading"); return; } if (items.length > LIM.CUSTOM) { toast("Up to " + LIM.CUSTOM + " days"); return; } plan = { type: "custom", items }; }
       const invite = [...body.querySelectorAll(".bfr-inv input:checked")].map(i => i.value);
       ev.target.disabled = true;
-      try { const j = await api("/api/social/groups", { method: "POST", body: { name, plan, start_date: start, invite } }); closeModal(); toast("Group created" + (j.invited && j.invited.length ? " \u00b7 invited " + j.invited.length : "")); S.tab = "groups"; await loadGroups(); paintHome(); openGroup(j.group.id); }
+      try { const j = await api(API.createGroup, { name, plan, start_date: start, invite }); closeModal(); toast("Group created" + (j.invited && j.invited.length ? " \u00b7 invited " + j.invited.length : "")); S.tab = "groups"; await loadGroups(); paintHome(); openGroup(j.group.id); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -10120,7 +10119,7 @@ try {
     const id = G.id;
     try {
       const want = day || G.day || 0;
-      const j = await api("/api/social/groups/" + id + (want ? "?day=" + want : ""));
+      const j = await api(API.getGroup, id, want);
       if (G.id !== id) return;
       G.data = j.group;
       if (j.group.my_status !== "joined") { G.dayData = null; paintGroup(); return; }
@@ -10130,7 +10129,7 @@ try {
   }
   async function loadDay(d) {
     const id = G.id; G.day = d; G.dayData = null; paintGroup();
-    try { const j = await api("/api/social/groups/" + id + "/days/" + d); if (G.id !== id || G.day !== d) return; G.dayData = j.day; paintGroup(); }
+    try { const j = await api(API.getGroupDay, id, d); if (G.id !== id || G.day !== d) return; G.dayData = j.day; paintGroup(); }
     catch (e) { G.err = e; paintGroup(); }
   }
   function paintGroup() {
@@ -10145,8 +10144,8 @@ try {
     if (g.my_status !== "joined") {
       pane.innerHTML = '<div class="bfr-state">' + I.group + "<b>You\u2019re invited to " + esc(g.name) + "</b><span>" + esc(nameOf(g.owner)) + " started this group: " + g.days + " days of reading.</span>" +
         '<div class="bfr-acts"><button type="button" class="fx-btn primary" data-join="' + esc(g.id) + '">Join</button><button type="button" class="fx-btn" data-gdecline="' + esc(g.id) + '">Decline</button></div></div>';
-      pane.querySelector("[data-join]").onclick = async () => { try { await api("/api/social/groups/" + g.id + "/join", { method: "POST" }); bump("invites", -1); loadGroups(); G.data = null; loadGroup(); } catch (e) { toast(errText(e)); } };
-      pane.querySelector("[data-gdecline]").onclick = async () => { try { await api("/api/social/groups/" + g.id + "/decline", { method: "POST" }); bump("invites", -1); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } };
+      pane.querySelector("[data-join]").onclick = async () => { try { await api(API.joinGroup, g.id); bump("invites", -1); loadGroups(); G.data = null; loadGroup(); } catch (e) { toast(errText(e)); } };
+      pane.querySelector("[data-gdecline]").onclick = async () => { try { await api(API.declineGroup, g.id); bump("invites", -1); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } };
       return;
     }
     const d = G.day || 1, today = dayToday(g), dt = dayDate(g.start_date, d), D = G.dayData, rd = g.plan[d - 1];
@@ -10169,16 +10168,16 @@ try {
     pane.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => { const [bb, c] = b.dataset.jump.split(",").map(Number); jump(bb, c); });
     pane.querySelectorAll("[data-jumpref]").forEach(b => b.onclick = () => { const p = parseRef(b.dataset.jumpref); if (p) jump(p.b, p.c, p.v); });
     const done = pane.querySelector('[data-a="done"]');
-    if (done) done.onclick = async () => { done.disabled = true; try { const j = await api("/api/social/groups/" + g.id + "/days/" + d + "/done", { method: "PUT", body: { done: !(D && D.i_done) } }); G.dayData = j.day; if (j.day.i_done) toast("Day " + d + " done \u2713"); paintGroup(); } catch (e) { toast(errText(e)); done.disabled = false; } };
+    if (done) done.onclick = async () => { done.disabled = true; try { const j = await api(API.setGroupDayDone, g.id, d, { done: !(D && D.i_done) }); G.dayData = j.day; if (j.day.i_done) toast("Day " + d + " done \u2713"); paintGroup(); } catch (e) { toast(errText(e)); done.disabled = false; } };
     const inv = pane.querySelector('[data-a="invite"]'); if (inv) inv.onclick = () => inviteSheet(g);
-    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Remove @" + b.dataset.kick + " from " + g.name + "?", { title: "Remove member?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/members/" + encodeURIComponent(b.dataset.kick), { method: "DELETE" }); loadDay(d); } catch (e) { toast(errText(e)); } });
-    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/comments/" + b.dataset.delc, { method: "DELETE" }); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Remove @" + b.dataset.kick + " from " + g.name + "?", { title: "Remove member?", okLabel: "Remove", danger: true }))) return; try { await api(API.removeGroupMember, g.id, b.dataset.kick); loadDay(d); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return; try { await api(API.deleteGroupComment, g.id, b.dataset.delc); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
     const cf = pane.querySelector(".bfr-cform");
     if (cf) cf.onsubmit = async e => {
       e.preventDefault(); const ta = cf.querySelector("textarea"), t = ta.value.trim(); if (!t) return;
       if (t.length > LIM.COMMENT) { toast("Comment is too long"); return; }
       cf.querySelector("button").disabled = true;
-      try { const j = await api("/api/social/groups/" + g.id + "/days/" + d + "/comments", { method: "POST", body: { body: t } }); G.dayData.comments.push(j.comment); paintGroup(); const sc = el.querySelector(".bfr-scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
+      try { const j = await api(API.addGroupComment, g.id, d, { body: t }); G.dayData.comments.push(j.comment); paintGroup(); const sc = el.querySelector(".bfr-scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
       catch (er) { toast(errText(er), 4000); cf.querySelector("button").disabled = false; }
     };
   }
@@ -10190,7 +10189,7 @@ try {
     body.querySelector('[data-a="go"]').onclick = async ev => {
       const us = [...body.querySelectorAll("input:checked")].map(i => i.value); if (!us.length) { toast("Pick someone to invite"); return; }
       ev.target.disabled = true; let n = 0;
-      for (const u of us) { try { await api("/api/social/groups/" + g.id + "/invite", { method: "POST", body: { username: u } }); n++; } catch (e) { toast(errText(e), 3500); } }
+      for (const u of us) { try { await api(API.inviteToGroup, g.id, { username: u }); n++; } catch (e) { toast(errText(e), 3500); } }
       closeModal(); if (n) toast("Invited " + n); loadDay(G.day);
     };
   }
@@ -10203,29 +10202,29 @@ try {
       (g.is_owner ? '<button type="button" class="bfr-choice danger" data-a="del">' + I.trash + "<span><b>Delete group</b><small>Removes it for everyone, with its discussion</small></span></button>" : ""));
     const on = (a, fn) => { const b = body.querySelector('[data-a="' + a + '"]'); if (b) b.onclick = fn; };
     on("invite", () => { closeModal(); inviteSheet(g); });
-    on("rename", async () => { const n = await bPrompt("Group name", g.name, { title: "Rename group", okLabel: "Save" }); if (n == null || !n.trim()) return; try { const j = await api("/api/social/groups/" + g.id, { method: "PATCH", body: { name: n.trim().slice(0, LIM.GNAME) } }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
+    on("rename", async () => { const n = await bPrompt("Group name", g.name, { title: "Rename group", okLabel: "Save" }); if (n == null || !n.trim()) return; try { const j = await api(API.renameGroup, g.id, { name: n.trim().slice(0, LIM.GNAME) }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
     on("plan", () => {
       const mine = new Set(g.my_done || []);
       const b2 = modal("The plan", '<ol class="bfr-plan">' + g.plan.map(p => '<li><button type="button" data-pday="' + p.day + '"' + (p.day === G.day ? ' class="on"' : "") + '><span>Day ' + p.day + "</span><b>" + esc(p.label) + "</b>" + (mine.has(p.day) ? I.check : "") + "</button></li>").join("") + "</ol>");
       b2.querySelectorAll("[data-pday]").forEach(x => x.onclick = () => { closeModal(); loadDay(+x.dataset.pday); });
       const cur = b2.querySelector(".on"); if (cur) setTimeout(() => cur.scrollIntoView({ block: "center" }), 30);
     });
-    on("leave", async () => { if (!(await bConfirm("Leave " + g.name + "?", { title: "Leave group?", okLabel: "Leave", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/leave", { method: "POST" }); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
-    on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id, { method: "DELETE" }); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("leave", async () => { if (!(await bConfirm("Leave " + g.name + "?", { title: "Leave group?", okLabel: "Leave", danger: true }))) return; try { await api(API.leaveGroup, g.id); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api(API.deleteGroup, g.id); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
   }
 
   let pendingShare = null;
   async function pushShare(on) {
     if (!signedIn()) { pendingShare = on; return false; }
-    try { await api("/api/social/settings", { method: "PUT", body: { share_reading: !!on } }); pendingShare = null; if (S.settings) S.settings.share_reading = !!on; return true; } catch { pendingShare = on; return false; }
+    try { await api(API.setSocialSettings, { share_reading: !!on }); pendingShare = null; if (S.settings) S.settings.share_reading = !!on; return true; } catch { pendingShare = on; return false; }
   }
   const sentRead = new Set();
   async function postRead(b, c) {
     const p = xp(); if (!p.share || !p.friends || !signedIn()) return;
     const k = b + ":" + c + ":" + todayStr(); if (sentRead.has(k)) return; sentRead.add(k);
     const body = { kind: "read", ref: bookName(b) + " " + c, b, c };
-    try { await api("/api/social/events", { method: "POST", body }); }
-    catch (e) { if (e.status === 403 && await pushShare(true)) { try { await api("/api/social/events", { method: "POST", body }); } catch {} } }
+    try { await api(API.postEvent, body); }
+    catch (e) { if (e.status === 403 && await pushShare(true)) { try { await api(API.postEvent, body); } catch {} } }
   }
 
   function writingsButton(bwr) {
@@ -10238,7 +10237,7 @@ try {
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains("bwr")) setTimeout(() => writingsButton(n), 0); }))).observe(document.body, { childList: true });
   const bw = document.querySelector(".bwr"); if (bw) writingsButton(bw);
   window.addEventListener("bibley:explore-prefs", e => { const p = e.detail || xp(); if (!p.friends && isOpen()) close(); });
-  setTimeout(async () => { if (!xp().friends || !signedIn()) return; try { const j = await api("/api/social/me"); setBadge(j.counts); const want = xp().share; if (j.settings.share_reading !== want) pushShare(want); } catch {} }, 7000);
+  setTimeout(async () => { if (!xp().friends || !signedIn()) return; try { const j = await api(API.socialMe); setBadge(j.counts); const want = xp().share; if (j.settings.share_reading !== want) pushShare(want); } catch {} }, 7000);
 
   window.BibleyFriends = { open, close, isOpen, shareVerse, postRead, pushShare, badge: () => badgeN, icon: I.users, _api: api };
 })();

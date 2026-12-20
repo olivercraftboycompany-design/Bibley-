@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   if (window.BibleyShare) return;
-  const SHARE_API = "https://uofemjzghwmyaewsonbl.supabase.co/functions/v1/bibley";
+  const API = window.BibleyAPI;
   const PAGES = "https://olivercraftboycompany-design.github.io/Bibley-/";
   const K_ACC = "bibley_account_v1", K_MAP = "bibley_writing_shares_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -20,12 +20,12 @@
 
   function acc() { try { const a = JSON.parse(localStorage.getItem(K_ACC)); return a && a.token && a.user ? a : null; } catch { return null; } }
   function mkErr(kind, status, msg) { const e = new Error(msg); e.kind = kind; e.status = status; return e; }
-  async function call(path, opts) {
+  async function call(fn, arg, opts) {
     opts = opts || {}; const a = opts.anon ? null : acc();
     if (!opts.anon && !a) throw mkErr("signedout", 401, "Sign in to share writings");
-    const h = { "Content-Type": "application/json" };
-    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } h.Authorization = "Bearer " + cred; }
-    let r; try { r = await fetch(SHARE_API + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    const c = {};
+    if (a) { let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Sign in to share writings"); } c.token = cred; }
+    let r; try { r = await fn(c, arg); }
     catch { throw mkErr("offline", 0, "You're offline. Sharing needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -44,7 +44,7 @@
   async function lookup(wid) {
     const local = shareFor(wid); if (local) return local;
     if (checked.has(wid)) return checked.get(wid) || null;
-    const j = await call("/api/shares?writing_id=" + encodeURIComponent(wid));
+    const j = await call(API.getShares, wid);
     const sid = j.share && j.share.share_id ? j.share.share_id : "";
     checked.set(wid, sid); if (sid) mapPut(wid, sid);
     return sid || null;
@@ -53,12 +53,12 @@
     if (!wid || !acc()) return false;
     let sid = null; try { sid = await lookup(wid); } catch { return false; }
     if (!sid) return false;
-    try { await call("/api/shares/" + encodeURIComponent(sid) + "/refresh", { method: "PUT" }); return true; }
+    try { await call(API.refreshShare, sid); return true; }
     catch (e) { if (e.kind === "notfound") { mapDrop(wid); checked.set(wid, ""); } return false; }
   }
   async function dropWriting(wid) {
     const sid = shareFor(wid) || checked.get(wid); mapDrop(wid); checked.set(wid, "");
-    if (sid) try { await call("/api/shares/" + encodeURIComponent(sid), { method: "DELETE" }); } catch {}
+    if (sid) try { await call(API.deleteShare, sid); } catch {}
   }
 
   let sh = null;
@@ -98,7 +98,7 @@
       const go = b.querySelector('[data-a="make"]'), err = b.querySelector(".bsh-err");
       go.onclick = async () => {
         go.disabled = true; go.lastChild.textContent = "Creating\u2026"; err.hidden = true;
-        try { const j = await call("/api/shares", { method: "POST", body: { writing_id: w.id } }); const s = j.share.share_id; mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
+        try { const j = await call(API.createShare, { writing_id: w.id }); const s = j.share.share_id; mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
         catch (e) { go.disabled = false; go.lastChild.textContent = "Create link"; err.textContent = e.kind === "forbidden" ? "Only the author and their editors can share this writing." : errText(e); err.hidden = false; }
       };
     });
@@ -122,7 +122,7 @@
       const go = b.querySelector('[data-a="make"]'), err = b.querySelector(".bsh-err");
       go.onclick = async () => {
         go.disabled = true; go.lastChild.textContent = "Creating\u2026"; err.hidden = true;
-        try { const j = await call("/api/shares", { method: "POST", body: { writing_id: w.id } }); const s = j && j.share && j.share.share_id; if (!s) throw mkErr("server", 0, "No link came back"); mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
+        try { const j = await call(API.createShare, { writing_id: w.id }); const s = j && j.share && j.share.share_id; if (!s) throw mkErr("server", 0, "No link came back"); mapPut(w.id, s); checked.set(w.id, s); showLink(w, s, true); }
         catch (e) {
           if (refusal(e)) { refused.add(w.id); return appSheet(w, true); }
           go.disabled = false; go.lastChild.textContent = "Create public link"; err.textContent = errText(e) + " You can share a Bibley link instead."; err.hidden = false;
@@ -170,7 +170,7 @@
       const y = b.querySelector('[data-a="yes"]'), err = b.querySelector(".bsh-err");
       y.onclick = async () => {
         y.disabled = true; y.textContent = "Turning off\u2026";
-        try { await call("/api/shares/" + encodeURIComponent(sid), { method: "DELETE" }); }
+        try { await call(API.deleteShare, sid); }
         catch (e) { if (e.kind !== "notfound") { y.disabled = false; y.textContent = "Turn off"; err.textContent = e.kind === "forbidden" ? "Only the author can turn this link off." : errText(e); err.hidden = false; return; } }
         mapDrop(w.id); checked.set(w.id, ""); closeSheet(); toast("Link turned off");
       };
@@ -211,7 +211,7 @@
     const frame = (inner) => '<header class="bsh-top"><span class="bsh-brand">' + I.book + "<b>Bibley</b></span>" + '<button type="button" class="fx-btn small primary" data-a="open">Open Bibley</button></header><div class="bsh-scroll">' + inner + "</div>";
     pv.innerHTML = frame('<article class="bsh-art"><div class="bsh-sk bsh-skb"><i></i><i></i><i></i><i></i></div></article>');
     let j = null, err = null;
-    try { j = await call("/api/public/" + encodeURIComponent(sid), { anon: true }); } catch (e) { err = e; }
+    try { j = await call(API.getShare, sid, { anon: true }); } catch (e) { err = e; }
     if (!pv) return;
     if (err) {
       const gone = err.kind === "notfound";
@@ -236,5 +236,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-  window.BibleyShare = { version: "9.7", sheet, afterSave, dropWriting, link, appLink, shareFor, showPublic, closePublic, KEY: K_MAP, API: SHARE_API, PAGES, _test: { call, lookup, mapGet, refused } };
+  window.BibleyShare = { version: "9.7", sheet, afterSave, dropWriting, link, appLink, shareFor, showPublic, closePublic, KEY: K_MAP, API: API.SOCIAL_BASE, PAGES, _test: { call, lookup, mapGet, refused } };
 })();

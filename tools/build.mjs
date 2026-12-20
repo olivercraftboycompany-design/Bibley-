@@ -20,7 +20,7 @@ export const BUNDLES = {
     "bibley-wisdom.css", "bibley-fathers.css", "lostbooks.css"
   ],
   "bundle-core.js": [
-    "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
+    "bibley-api.js", "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
     "bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-server.js", "bibley-sync.js"
   ],
   "bundle-features.js": [

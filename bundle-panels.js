@@ -474,7 +474,6 @@ try {
   const BE_STILL = { t: "Be still, and know that I am God.", r: "Psalm 46:10" };
   const APP_ONLY = '<span class="dv-apponly">' + IC.phone + "Available in the Android app</span>";
 
-  const PUSH_API = "https://bibley-push.sites.tab.bot";
   const PUSH_KEY = "BCHMTIZQJiXZFoXckXjYJzJFCqCnbM1EXEYbpon1pcf0VM-MjCX8zkrf7-o6mR29-AasFKBRO6w4izZckO4NaPc";
   const K_PUSH = "bibley_push_v1";
   const WRAPPED = !!(NAT || window.AndroidApp);
@@ -494,7 +493,7 @@ try {
   const today = () => { const x = new Date(); return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()); };
   async function pushSend(sub, time) {
     const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC";
-    const r = await fetch(PUSH_API + "/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), time, tz }) });
+    const r = await window.BibleyAPI.pushSubscribe({}, { subscription: sub.toJSON(), time, tz });
     if (!r.ok) throw new Error("server");
   }
   async function pushOn(time) {
@@ -508,7 +507,7 @@ try {
     try {
       const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
       if (!sub) return;
-      try { await fetch(PUSH_API + "/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); } catch {}
+      try { await window.BibleyAPI.pushUnsubscribe({}, { endpoint: sub.endpoint }); } catch {}
       await sub.unsubscribe();
     } catch {}
   }
