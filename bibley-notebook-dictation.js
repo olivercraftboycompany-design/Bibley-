@@ -19,7 +19,7 @@
     return a + (a && b && !/\s$/.test(a) && !/^[,.;:!?)]/.test(b) ? " " : "") + b;
   }
   function mount(panel, draft, options) {
-    const $ = s => panel.querySelector(s), mic = $("[data-mic]"), add = $("[data-add]"),
+    const $ = s => panel.querySelector(s), mic = $("[data-mic]"), add = $("[data-add]"), discard = $("[data-discard]"),
       edit = $("textarea"), status = $("[role=status]"), live = $("[data-partial]"),
       level = $("meter"), privacy = $("[data-privacy]");
     const supported = !!S && window.isSecureContext, language = navigator.language || "en-US";
@@ -136,6 +136,7 @@
     mic.onclick = () => { if (active) stop(); else start(); };
     edit.oninput = () => { draft.text = edit.value; controls(); };
     add.onclick = () => { if (!active && edit.value.trim()) options.insert(edit.value.trim()); };
+    discard.onclick = () => options.discard();
     const pause = () => { if (active) finish(active, "Microphone stopped when you left the page. Any completed words are still here.", true); };
     const visibility = () => { if (document.hidden) pause(); };
     document.addEventListener("visibilitychange", visibility);

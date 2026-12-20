@@ -2933,7 +2933,7 @@ try {
     return a + (a && b && !/\s$/.test(a) && !/^[,.;:!?)]/.test(b) ? " " : "") + b;
   }
   function mount(panel, draft, options) {
-    const $ = s => panel.querySelector(s), mic = $("[data-mic]"), add = $("[data-add]"),
+    const $ = s => panel.querySelector(s), mic = $("[data-mic]"), add = $("[data-add]"), discard = $("[data-discard]"),
       edit = $("textarea"), status = $("[role=status]"), live = $("[data-partial]"),
       level = $("meter"), privacy = $("[data-privacy]");
     const supported = !!S && window.isSecureContext, language = navigator.language || "en-US";
@@ -3050,6 +3050,7 @@ try {
     mic.onclick = () => { if (active) stop(); else start(); };
     edit.oninput = () => { draft.text = edit.value; controls(); };
     add.onclick = () => { if (!active && edit.value.trim()) options.insert(edit.value.trim()); };
+    discard.onclick = () => options.discard();
     const pause = () => { if (active) finish(active, "Microphone stopped when you left the page. Any completed words are still here.", true); };
     const visibility = () => { if (document.hidden) pause(); };
     document.addEventListener("visibilitychange", visibility);
@@ -3087,7 +3088,7 @@ try {
   const KB = "bibley_nb_v1_books";
   const OLD = { NOTES: "bibley_notes_v1", NB: "bibley_notebook_v1", HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", VBM: "bibley_vbm_v1" };
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
-  const wr = (k, v) => { if (!/^bibley_nb_v1_/.test(k)) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
+  const wr = (k, v) => { if (!/^bibley_nb_v1_/.test(k)) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast(e?.name === "QuotaExceededError" ? "Couldn't save: storage is full" : "Couldn't save: storage is unavailable"); return false; } };
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const COLORS = [["gold", "#c9a867"], ["sage", "#8fa58a"], ["sky", "#7fa3b8"], ["slate", "#8590a8"], ["clay", "#b98a6e"], ["rose", "#b88a96"], ["lavender", "#9c90b8"]];
   const colorOf = c => (COLORS.find(x => x[0] === c) || COLORS[0])[1];
@@ -3206,9 +3207,23 @@ try {
     let code = null; const codeOut = () => { out += `<pre class="snb-code"><code>${esc(code.join("\n"))}</code></pre>`; code = null; };
     const open = k => { if (list !== k) { close(); out += TAG[k]; list = k; } };
     const close = () => { if (list) { out += END[list]; list = null; } };
-    const flush = () => { if (!bq) return; const m = bq[0].match(/^\[!(\w+)\]\s*(.*)$/); const rows = bq.slice(); if (m) rows[0] = m[2];
+    const flush = () => {
+      if (!bq) return;
+      const m = bq[0].match(/^\[!(\w+)\]\s*(.*)$/), rows = bq.slice(), cites = [];
+      if (m) rows[0] = m[2];
+      const referenceOnly = value => {
+        const v = value.trim().replace(/^[—–-]\s*/, ""), ref = findRefs(v)[0];
+        return ref?.i === 0 && /^(?:\s*[·,]?\s*\(?[A-Z0-9]{2,10}\)?)?$/.test(v.slice(ref.len)) ? v : null;
+      };
+      if (!m) {
+        while (rows.length > 1) { const ref = referenceOnly(rows.at(-1)); if (!ref) break; cites.unshift(ref); rows.pop(); }
+        const last = rows.at(-1), split = /^(.*\S)\s+[—–-]\s+(.+)$/.exec(last);
+        if (split && referenceOnly(split[2])) { rows[rows.length - 1] = split[1]; cites.unshift(split[2]); }
+      }
       const inner = rows.map(x => x.trim() ? inline(x) : "").join("<br>").replace(/^(<br>)+|(<br>)+$/g, "");
-      out += m ? `<div class="snb-callout" data-k="${esc(m[1].toLowerCase())}"><b>${esc(CALL[m[1].toUpperCase()] || m[1])}</b><div>${inner}</div></div>` : `<blockquote class="snb-bq">${inner}</blockquote>`; bq = null; };
+      out += m ? `<div class="snb-callout" data-k="${esc(m[1].toLowerCase())}"><b>${esc(CALL[m[1].toUpperCase()] || m[1])}</b><div>${inner}</div></div>` : `<blockquote class="snb-bq">${inner}${cites.map(c => `<cite>${inline(c)}</cite>`).join("")}</blockquote>`;
+      bq = null;
+    };
     lines.forEach((ln, i) => {
       let m;
       if (code) { if (/^\s*```\s*$/.test(ln)) codeOut(); else code.push(ln); return; }
@@ -3216,7 +3231,7 @@ try {
       if ((m = ln.match(/^\s*>\s?(.*)$/))) { close(); (bq || (bq = [])).push(m[1]); return; }
       flush();
       if ((m = ln.match(/^\s*[-*]\s\[( |x|X)\]\s?(.*)$/))) { open("cl");
-        out += `<li class="${m[1] !== " " ? "done" : ""}"><button type="button" class="snb-cb" data-line="${i}" aria-label="Toggle item" aria-pressed="${m[1] !== " "}">${m[1] !== " " ? sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14) : ""}</button><span>${inline(m[2])}</span></li>`; return; }
+        out += `<li class="${m[1] !== " " ? "done" : ""}"><button type="button" class="snb-cb" data-line="${i}" aria-label="${esc(m[2] || "Checklist item")}" aria-pressed="${m[1] !== " "}">${m[1] !== " " ? sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14) : ""}</button><span>${inline(m[2])}</span></li>`; return; }
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(ln)) { close(); out += "<hr>"; return; }
       if ((m = ln.match(/^\s*(?:[-*\u2022])\s+(.*)$/))) { open("ul"); out += `<li>${inline(m[1])}</li>`; return; }
       if ((m = ln.match(/^\s*(\d+)[.)]\s+(.*)$/))) { open("ol"); out += `<li>${inline(m[2])}</li>`; return; }
@@ -3257,9 +3272,18 @@ try {
       out.push({ id, src: "old", nb: "old:" + (pids.has(n.pageId) ? n.pageId : first), title: n.title || n.ref || "Note", body: parts.join("\n\n"), verseText: n.verseText || "", version: n.version, tags: [], pinned: !!m.pins[id], created: n.created || 0, updated: n.updated || n.created || 0, ref0: r }); });
     return out;
   }
+  const refCache = new Map();
   function allItems() {
     const mine = own().map(n => Object.assign({ src: "new" }, n, { tags: Array.isArray(n.tags) ? n.tags : [] }));
-    return mine.concat(imported()).map(it => { const rs = uniqRefs((it.ref0 ? [it.ref0] : []).concat(findRefs(it.title + "\n" + it.body))); it.refs = rs; return it; });
+    const entries = mine.concat(imported()), now = new Set();
+    for (const it of entries) {
+      const old = refCache.get(it.id), key = it.ref0 ? refKey(it.ref0) : "";
+      if (old && old.title === it.title && old.body === it.body && old.key === key) it.refs = old.refs;
+      else { it.refs = uniqRefs((it.ref0 ? [it.ref0] : []).concat(findRefs(it.title + "\n" + it.body))); refCache.set(it.id, { title: it.title, body: it.body, key, refs: it.refs }); }
+      now.add(it.id);
+    }
+    for (const id of refCache.keys()) if (!now.has(id)) refCache.delete(id);
+    return entries;
   }
   function virtBooks() {
     const v = [], items = imported();
@@ -3269,7 +3293,7 @@ try {
     return v;
   }
   const bookName = id => { const b = books().concat(virtBooks()).find(x => x.id === id); return b ? b.name : "No notebook"; };
-  function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated };
+  function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = Object.assign({}, i >= 0 ? all[i] : null, { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated });
     if (n.from) clean.from = n.from; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
 
   const today = () => new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -3320,15 +3344,20 @@ try {
   }
 
   let root = null, cur = null, popEl = null, voiceUnmount = null, vvOff = null;
-  let sideRef = null, sideRequest = 0, priorFocus = null;
+  let sideRef = null, sideRequest = 0, priorFocus = null, modalFocus = null, bibleFocus = null, bibleRange = null, popFocus = null;
+  let previousView = "list", railOpen = true;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
-  const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
+  const narrow = () => !wide();
+  const roomy = window.matchMedia("(min-width: 1340px)");
+  const withRail = window.matchMedia("(min-width: 1200px)");
+  const persistentRail = () => withRail.matches;
+  const docked = () => roomy.matches;
   const setMeta = p => { const m = meta(); Object.assign(m, p); wr(KM, m); };
   const PAPERS = [["clean", "Clean"], ["parchment", "Warm Parchment"], ["lined", "Lined Paper"]];
   const paper = () => PAPERS.some(p => p[0] === meta().paper) ? meta().paper : "clean";
   const MODES = [["write", "Write"], ["split", "Split"], ["preview", "Preview"]];
-  const mode = () => MODES.some(p => p[0] === meta().mode) ? meta().mode : (wide() ? "split" : "write");
+  const mode = () => { const m = meta().mode; return MODES.some(p => p[0] === m) ? m : wide() ? "split" : "write"; };
   const LAI = () => window.BibleyLocalAI;
   const $ = (sel, el) => (el || root).querySelector(sel);
   const refData = r => `${r.b},${r.c},${r.v || 0},${r.ve || 0}`;
@@ -3352,8 +3381,12 @@ try {
     if (root && root.isConnected) return;
     priorFocus = document.activeElement;
     root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
-      <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button><h1 class="snbx-hub-title">Notebook</h1></header>
-      <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
+      <header class="snbx-hub"><div class="snbx-hub-main">
+        <button type="button" class="snb-ib snbx-back-bible" data-hub="close" aria-label="Back to Bible reader" title="Back to Bible reader">${I.back}</button>
+        <span class="snbx-hub-brand">${I.book}<b>Bibley</b></span><span class="snbx-hub-divider" aria-hidden="true"></span><h1 class="snbx-hub-title">Notebook</h1></div>
+        <button type="button" class="snbx-action" data-hub="library" aria-label="Navigation" aria-controls="snbx-library" aria-expanded="false" title="Show or collapse notebook navigation">${I.list}<span>Navigation</span></button></header>
+      <div class="snbx-drawer-shade" hidden></div><aside id="snbx-library" class="snbx-side" aria-label="Notebook navigation"></aside><section class="snbx-list" aria-label="Note library"></section><section class="snbx-ed" aria-label="Editor"></section>
+      <div class="snbx-bible-shade" hidden></div>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
         <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small><button type="button" class="snb-ib sm" data-hub="close-bible" aria-label="Close Bible side view">${I.x}</button></div>
         <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
@@ -3366,6 +3399,10 @@ try {
     document.body.appendChild(root); document.documentElement.classList.add("snbx-on");
     root.dataset.paper = paper();
     $("[data-hub=close]").onclick = close;
+    $("[data-hub=library]").onclick = toggleLibrary;
+    $(".snbx-drawer-shade").onclick = toggleLibrary;
+    $(".snbx-bible-shade").onclick = () => showBible(false);
+    syncLayout();
     $("[data-hub=close-bible]").onclick = () => showBible(false);
     root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
     $(".snbx-bnav form").onsubmit = e => {
@@ -3376,13 +3413,15 @@ try {
     $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
     $("[data-hub=close]").focus();
     document.addEventListener("keydown", onKey, true);
+    window.addEventListener("pagehide", finishBackground); window.addEventListener("beforeunload", protectDraft); document.addEventListener("visibilitychange", onVisibility);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
-      if (popEl && !e.target.closest(".snbx-pop")) closePop();
+      if (popEl && !e.target.closest(".snbx-pop")) closePop(false);
     }, true);
     const vv = window.visualViewport;
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
+    roomy.addEventListener("change", onMq); withRail.addEventListener("change", onMq);
   }
   function activeChapter() {
     const p = C.panes.a;
@@ -3390,13 +3429,25 @@ try {
   }
   function showBible(on) {
     const pane = $(".snbx-bible");
+    if (on) {
+      bibleFocus = root.contains(document.activeElement) ? document.activeElement : $("[data-a=bible]");
+      const sel = window.getSelection();
+      bibleRange = sel?.rangeCount && bibleFocus?.isContentEditable && bibleFocus.contains(sel.anchorNode) && bibleFocus.contains(sel.focusNode) ? sel.getRangeAt(0).cloneRange() : null;
+    }
     pane.hidden = !on; root.classList.toggle("snbx-with-bible", on);
-    root.querySelectorAll("[data-a=bible]").forEach(btn => { btn.setAttribute("aria-pressed", on); btn.classList.toggle("primary", on); });
+    root.querySelectorAll("[data-a=bible]").forEach(btn => { btn.setAttribute("aria-pressed", on); btn.classList.toggle("on", on); });
     if (!on) {
       ++sideRequest;
       if (pane.contains(document.activeElement)) ([...root.querySelectorAll("[data-a=bible]")].find(btn => btn.getClientRects().length) || $("[data-hub=close]")).focus();
     }
     else readAside(sideRef || activeChapter());
+    syncLayout();
+    if (on && !docked()) $("[data-hub=close-bible]").focus();
+    if (!on) {
+      if (!focusHere(bibleFocus)) focusHere($("[data-a=bible]"));
+      else if (bibleRange && bibleFocus.contains(bibleRange.startContainer) && bibleFocus.contains(bibleRange.endContainer)) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(bibleRange); }
+      bibleFocus = null; bibleRange = null;
+    }
     if (cur) requestAnimationFrame(() => { if (root) grow(); });
   }
   function stepBible(dir) {
@@ -3433,33 +3484,91 @@ try {
     } finally { if (id === sideRequest && txt.isConnected) txt.removeAttribute("aria-busy"); }
   }
 
-  function onKey(e) {
-    if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (voiceUnmount && e.target.closest?.(".snbx-voice")) { hideDictation(); return; }
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
+  const focusSelector = 'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
+  const canFocus = el => !!(el?.isConnected && el.getClientRects().length && !el.closest('[inert],[hidden]') && !el.disabled);
+  function focusHere(el) { if (!canFocus(el)) return false; el.focus({ preventScroll: true }); return true; }
+  function firstFocus(scope) { return Array.from(scope.querySelectorAll(focusSelector)).find(canFocus); }
+  function scopeTrap(e, scope) {
+    const all = [...scope.querySelectorAll(focusSelector)].filter(canFocus), i = all.indexOf(document.activeElement);
+    if (!all.length) { e.preventDefault(); return; }
+    if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === all.length - 1)) {
+      e.preventDefault(); focusHere(all[e.shiftKey ? all.length - 1 : 0]);
+    }
   }
-  const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
+  function syncLayout() {
+    if (!root) return;
+    const bible = $(".snbx-bible"), scrim = $(".snbx-bible-shade"), m = $(".snbx-modal");
+    const readerModal = !bible.hidden && !docked();
+    scrim.hidden = !readerModal;
+    if (readerModal) { bible.setAttribute("role", "dialog"); bible.setAttribute("aria-modal", "true"); }
+    else { bible.removeAttribute("role"); bible.removeAttribute("aria-modal"); }
+    const drawer = !persistentRail() && root.dataset.view === "side", nav = $(".snbx-side"), navShade = $(".snbx-drawer-shade");
+    navShade.hidden = !drawer;
+    if (drawer) { nav.setAttribute("role", "dialog"); nav.setAttribute("aria-modal", "true"); }
+    else { nav.removeAttribute("role"); nav.removeAttribute("aria-modal"); }
+    for (const el of root.children) el.inert = !m.hidden ? el !== m : readerModal ? (el !== bible && el !== scrim) : drawer ? (el !== nav && el !== navShade) : false;
+    const rail = persistentRail() ? railOpen && !root.classList.contains("focus") : root.dataset.view === "side";
+    $("[data-hub=library]").setAttribute("aria-expanded", String(rail));
+    root.classList.toggle("snbx-rail-closed", !railOpen);
+  }
+  function toggleLibrary() {
+    if (!root) return;
+    if (root.classList.contains("focus")) { toggleFocus(false); if (persistentRail() && railOpen) return; }
+    if (persistentRail()) { railOpen = !railOpen; if (railOpen) drawSide(); syncLayout(); return; }
+    if (root.dataset.view === "side") { setView(previousView || "list"); focusHere($("[data-hub=library]")); return; }
+    previousView = root.dataset.view; root.dataset.under = previousView; drawSide(); setView("side"); focusHere(firstFocus($(".snbx-side")));
+  }
+  function onKey(e) {
+    if (!root) return;
+    const external = document.querySelector('.bdlg-scrim.open, .bwh.open, html.bvf-on .fx-sheet.open, .bsl-wrap.open, .bsel-wrap.open, .bwr-modal.bwr-post:not([hidden])');
+    if (external && (!root.contains(external) || external.contains(e.target))) return;
+    const m = $(".snbx-modal"), bible = $(".snbx-bible");
+    if (e.key === "Tab") { scopeTrap(e, !m.hidden ? m : !bible.hidden && !docked() ? bible : !persistentRail() && root.dataset.view === "side" ? $(".snbx-side") : root); return; }
+    if (e.key !== "Escape") return;
+    e.preventDefault(); e.stopPropagation();
+    if (!m.hidden) closeModal();
+    else if (popEl) closePop();
+    else if ($(".snbx-ins")) closeInsert();
+    else if (!bible.hidden) showBible(false);
+    else if (voiceUnmount && e.target.closest?.(".snbx-voice")) { hideDictation(); focusHere($('[data-f="mic"]')); }
+    else if (root.classList.contains("focus")) toggleFocus(false);
+    else if (!persistentRail() && root.dataset.view === "side") toggleLibrary();
+    else close();
+  }
+  const onMq = () => {
+    if (!root) return;
+    if (!$(".snbx-modal").hidden && $(".snbx-modal").classList.contains("anchored")) closeModal();
+    const active = document.activeElement, pane = $(".snbx-bible");
+    if (!wide() && $(".snbx-ed").contains(active)) root.dataset.view = "ed";
+    if (persistentRail() && root.dataset.view === "side") root.dataset.view = previousView || "list";
+    syncLayout();
+    if (!pane.hidden && !docked() && !pane.contains(active)) focusHere($("[data-hub=close-bible]"));
+    if (cur) requestAnimationFrame(grow);
+  };
   function close() {
-    commit(); detachDictation(); closePop();
-    ++sideRequest; sideRef = null;
+    if (!flushDraft()) return;
+    detachDictation(); closePop();
+    ++sideRequest; sideRef = null; bibleFocus = null; bibleRange = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("pagehide", finishBackground); window.removeEventListener("beforeunload", protectDraft); document.removeEventListener("visibilitychange", onVisibility); roomy.removeEventListener("change", onMq); withRail.removeEventListener("change", onMq);
     if (root) root.remove(); root = null; cur = null; wys = null; document.documentElement.classList.remove("snbx-on");
     if (priorFocus?.isConnected) priorFocus.focus({ preventScroll: true }); priorFocus = null;
   }
   const isOpen = () => !!(root && root.isConnected);
-  function setView(v) { if (root) { if (v !== "ed" && !wide()) hideDictation(); root.dataset.view = v; } }
-  const jumpRef = r => { if (root && !$(".snbx-bible").hidden) { readAside(r); return; } close(); jump(r); };
+  function setView(v) { if (root) { if (v === "list" && !wide()) hideDictation(); root.dataset.view = v; syncLayout(); } }
+  const jumpRef = r => { if (root && !$(".snbx-bible").hidden) { readAside(r); return; } if (!flushDraft()) return; close(); jump(r); };
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
   function drawSide() {
     const side = $(".snbx-side"), nbs = books(), vb = virtBooks(), items = allItems();
-    const count = id => items.filter(i => i.nb === id).length;
+    const counts = new Map(); for (const i of items) counts.set(i.nb, (counts.get(i.nb) || 0) + 1);
+    const count = id => counts.get(id) || 0;
     const tags = [...new Set(items.flatMap(i => i.tags))].sort();
-    const on = (tab, nb) => st.tab === tab && (tab === "hl" || st.nb === nb) ? " on" : "";
-    const nav = (nb, ic, label, n, tab) => `<button type="button" class="snbx-nav${on(tab || "notes", nb)}" data-nb="${esc(nb)}" data-tab="${tab || "notes"}">${ic}<span>${esc(label)}</span><em>${n}</em></button>`;
+    const on = (tab, nb) => st.tab === tab && (tab === "hl" || (!st.tag && st.nb === nb)) ? " on" : "";
+    const nav = (nb, ic, label, n, tab) => `<button type="button" class="snbx-nav${on(tab || "notes", nb)}" data-nb="${esc(nb)}" data-tab="${tab || "notes"}" title="${esc(label)}">${ic}<span>${esc(label)}</span><em>${n}</em></button>`;
     const row = b => `<div class="snbx-nbrow"><button type="button" class="snbx-nav${on("notes", b.id)}" data-nb="${esc(b.id)}" data-tab="notes"><i class="snb-dot" style="background:${colorOf(b.color)}"></i><span>${esc(b.name)}</span><em>${count(b.id)}</em></button>${b.imported ? "" : `<button type="button" class="snb-ib sm" data-edit="${esc(b.id)}" aria-label="Notebook options">${I.more}</button>`}</div>`;
-    side.innerHTML = `<div class="snbx-sh"><div class="snbx-brand">${I.book}<b>Study Notebook</b></div><button type="button" class="snb-ib" data-a="close" aria-label="Close notebook">${I.x}</button></div>
+    side.innerHTML = `<div class="snbx-sh"><h2 class="snbx-brand">Your study</h2><button type="button" class="snb-ib" data-a="back-library" aria-label="Close navigation">${I.x}</button></div>
       <div class="snbx-scroll">
         ${nav("all", I.book, "All Notes", items.length)}${nav("pinned", I.pin, "Pinned", items.filter(i => i.pinned).length)}${nav("hl", I.marker, "Highlights & Bookmarks", hlCount(), "hl")}
         <div class="snbx-sec"><span>Notebooks</span><button type="button" class="snb-ib sm" data-a="newnb" aria-label="New notebook" title="New notebook">${I.plus}</button></div>
@@ -3469,70 +3578,78 @@ try {
         ${vb.length ? `<div class="snbx-sec"><span>From earlier versions</span></div>${vb.map(row).join("")}` : ""}
         ${tags.length ? `<div class="snbx-sec"><span>Tags</span></div><div class="snbx-tags">${tags.map(t => `<button type="button" class="snb-chip small${st.tag === t ? " on" : ""}" data-tag="${esc(t)}">${I.tag}${esc(t)}</button>`).join("")}</div>` : ""}
       </div>
-      <div class="snbx-sfoot"><span>${I.paper}Paper</span><div class="snbx-seg sm" role="radiogroup" aria-label="Paper style">${PAPERS.map(([k, l]) => `<button type="button" role="radio" aria-checked="${paper() === k}" class="${paper() === k ? "on" : ""}" data-paper="${k}">${esc(l.replace("Warm ", "").replace(" Paper", ""))}</button>`).join("")}</div></div>`;
-    side.querySelectorAll(".snbx-nav").forEach(b => b.onclick = () => { st.tab = b.dataset.tab; if (st.tab === "notes") { st.nb = b.dataset.nb; } drawSide(); drawList(); setView("list"); });
+      <div class="snbx-sfoot"><span>${I.paper}Paper style</span><div class="snbx-seg sm" role="group" aria-label="Paper style">${PAPERS.map(([k, l]) => `<button type="button" aria-pressed="${paper() === k}" class="${paper() === k ? "on" : ""}" data-paper="${k}">${esc(l.replace("Warm ", "").replace(" Paper", ""))}</button>`).join("")}</div></div>`;
+    side.querySelectorAll(".snbx-nav").forEach(b => {
+      if (b.classList.contains("on")) b.setAttribute("aria-current", "true");
+      if (b.dataset.book) return;
+      b.onclick = () => { if (!flushDraft()) return; st.tab = b.dataset.tab; if (st.tab === "notes") { st.nb = b.dataset.nb; } st.tag = null; st.q = ""; drawSide(); drawList(); setView("list"); focusHere($(".snb-q")); };
+    });
     side.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
-    side.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { st.tag = st.tag === b.dataset.tag ? null : b.dataset.tag; st.tab = "notes"; drawSide(); drawList(); setView("list"); });
+    side.querySelectorAll("[data-tag]").forEach(b => { b.setAttribute("aria-pressed", st.tag === b.dataset.tag); b.onclick = () => { if (!flushDraft()) return; st.tag = st.tag === b.dataset.tag ? null : b.dataset.tag; st.tab = "notes"; st.nb = "all"; st.q = ""; drawSide(); drawList(); setView("list"); focusHere($(".snb-q")); }; });
     side.querySelectorAll("[data-paper]").forEach(b => b.onclick = () => setPaper(b.dataset.paper));
-    side.querySelector('[data-a="close"]').onclick = close;
+    side.querySelector('[data-a="back-library"]').onclick = toggleLibrary;
     side.querySelector('[data-a="newnb"]').onclick = () => editBook(null); 
     side.querySelectorAll("[data-book]").forEach(b => b.onclick = () => openBook(b.dataset.book));
     side.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
     side.querySelector('[data-a="newbk"]').onclick = () => bookForm(null);
   }
-  function setPaper(p) { setMeta({ paper: p }); if (root) root.dataset.paper = p; drawSide(); toast("Paper: " + PAPERS.find(x => x[0] === p)[1]); }
+  function refreshSide() {
+    const box = $(".snbx-side"), el = document.activeElement, scroll = $(".snbx-scroll", box)?.scrollTop;
+    if (box.contains(el)) return; // Do not remove the keyboard target during autosave.
+    drawSide(); if (scroll) $(".snbx-scroll", box).scrollTop = scroll;
+  }
+  function setPaper(p) { if (!PAPERS.some(x => x[0] === p)) return; setMeta({ paper: p }); if (root) { root.dataset.paper = p; root.querySelectorAll("[data-paper]").forEach(b => { const on = b.dataset.paper === p; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); } }
 
   function listTitle() { if (st.tab === "book") { const b = bookOf(st.book); return b ? b.title || "Untitled book" : "Book"; } if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; return bookName(st.nb); }
   function drawList() {
     const pane = $(".snbx-list"), own_ = books().some(b => b.id === st.nb) && st.tab === "notes";
-    pane.innerHTML = `<div class="snbx-lh"><button type="button" class="snb-ib snbx-mob" data-a="close" aria-label="Back to Bible">${I.back}</button><h2>${esc(wide() ? listTitle() : "Notebook")}</h2><button type="button" class="snb-ib snbx-mob${st.q || st.qOpen ? " on" : ""}" data-a="srch" aria-label="Search notes">${I.search}</button><button type="button" class="fx-btn primary small snbx-mob snbx-newm" data-a="new">${I.plus}New</button></div>
-      ${wide() ? "" : pills()}
-      <div class="snb-search${!wide() && !st.q && !st.qOpen ? " snbx-hide" : ""}">${I.search}<input type="search" class="snb-q" placeholder="Search notes, tags, verses" aria-label="Search notebook" value="${esc(st.q)}"></div>
-      ${st.tab === "book" ? `<div class="snb-bar"><button type="button" class="fx-btn primary small snb-new" data-a="bkpg">${I.plus}New page</button><span class="snbx-lt snbx-mob">${esc(listTitle())}<button type="button" class="snb-ib sm" data-bedit="${esc(st.book)}" aria-label="Book options">${I.more}</button></span><button type="button" class="snb-ib sm snbx-dsk" data-bedit="${esc(st.book)}" aria-label="Book options" title="Book details">${I.more}</button></div>`
-        : st.tab === "hl" ? `<div class="snbx-seg" role="tablist">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
-        : `<div class="snb-bar"><button type="button" class="fx-btn primary small snb-new">${I.plus}New note</button><span class="snbx-lt snbx-mob">${esc(listTitle())}${own_ ? `<button type="button" class="snb-ib sm" data-edit="${esc(st.nb)}" aria-label="Notebook options">${I.more}</button>` : ""}</span><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`}
+    const hl = st.tab === "hl", bk = st.tab === "book";
+    pane.innerHTML = `<div class="snbx-lh"><div class="snbx-list-title"><span class="snbx-kicker">Note library</span><h2>${esc(listTitle())}</h2></div><span class="snbx-library-count" aria-live="polite"></span>${bk ? `<button type="button" class="snb-ib" data-bedit="${esc(st.book)}" aria-label="Book options" title="Book options">${I.more}</button>` : own_ ? `<button type="button" class="snb-ib" data-edit="${esc(st.nb)}" aria-label="Notebook options" title="Notebook options">${I.more}</button>` : ""}</div>
+      <div class="snb-search">${I.search}<input type="search" class="snb-q" placeholder="${bk ? "Search pages" : hl ? "Search saved Scripture" : "Search notes, tags, verses"}" aria-label="${bk ? "Search pages" : hl ? "Search highlights and bookmarks" : "Search notes, tags and references"}" value="${esc(st.q)}"><button type="button" class="snb-ib sm" data-a="clear-query" aria-label="Clear search"${st.q ? "" : " hidden"}>${I.x}</button></div>
+      ${bk ? `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new" data-a="bkpg">${I.plus}New page</button></div>`
+        : hl ? `<div class="snbx-seg" role="group" aria-label="Saved Scripture">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" aria-pressed="${st.hlTab === k}" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
+        : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
       <div class="snbx-items"></div>`;
-    pane.querySelector('[data-a="close"]').onclick = close;
-    pane.querySelector('[data-a="new"]').onclick = () => st.tab === "book" && bookOf(st.book) ? addPage(st.book) : pickTemplate(null);
-    pane.querySelector('[data-a="srch"]').onclick = () => { st.qOpen = !st.qOpen; if (!st.qOpen && st.q) { st.q = ""; } drawList(); if (st.qOpen) { const q = pane.querySelector(".snb-q"); if (q) q.focus(); } };
-    const q = pane.querySelector(".snb-q"); let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { st.q = q.value; drawItems(); }, 160); });
-    q.addEventListener("keydown", e => { if (e.key !== "Enter" || !window.BibleyVerseFind || q.value.trim().length < 3) return; st.q = q.value; if (!filtered().length) { e.preventDefault(); window.BibleyVerseFind.open(q.value.trim(), { from: "notebook" }); } });
-    const nw = pane.querySelector(".snb-new"); if (nw) nw.onclick = () => st.tab === "book" && bookOf(st.book) ? addPage(st.book) : pickTemplate(null);
+    const q = $(".snb-q", pane), clear = $("[data-a=clear-query]", pane); let t;
+    clear.onclick = () => { clearTimeout(t); q.value = st.q = ""; clear.hidden = true; drawItems(); focusHere(q); };
+    q.addEventListener("input", () => { clearTimeout(t); st.q = q.value; clear.hidden = !q.value; t = setTimeout(() => { if (q.isConnected) drawItems(); }, 160); });
+    q.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(t); drawItems(); } });
+    const nw = $(".snb-new", pane); if (nw) nw.onclick = () => bk && bookOf(st.book) ? addPage(st.book) : pickTemplate(null);
+    const tp = $("[data-a=templates]", pane); if (tp) tp.onclick = () => pickTemplate(null);
+    const ct = $("[data-a=clear-tag]", pane); if (ct) ct.onclick = () => { st.tag = null; drawSide(); drawList(); focusHere($(".snb-q")); };
     pane.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
-    const so = pane.querySelector("select"); if (so) so.onchange = e => { setMeta({ sort: e.target.value }); drawItems(); };
-    pane.querySelectorAll("[data-hl]").forEach(b => b.onclick = () => { st.hlTab = b.dataset.hl; drawList(); });
+    const so = $("select", pane); if (so) so.onchange = e => { setMeta({ sort: e.target.value }); drawItems(); };
+    pane.querySelectorAll("[data-hl]").forEach(b => b.onclick = () => { const k = st.hlTab = b.dataset.hl; drawList(); focusHere($(`[data-hl=${k}]`, pane)); });
     pane.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
-    pane.querySelectorAll(".snbx-pill").forEach(b => b.onclick = () => {
-      const a = b.dataset; if (a.a === "newnb") return editBook(null); if (a.a === "newbk") return bookForm(null);
-      if (a.book) { const x0 = pane.querySelector(".snbx-pills").scrollLeft; openBook(a.book); const p0 = $(".snbx-pills"); if (p0) p0.scrollLeft = x0; return; }
-      if (a.tag) { st.tag = st.tag === a.tag ? null : a.tag; st.tab = "notes"; } else { st.tab = a.tab; if (a.tab === "notes") { st.nb = a.nb; st.tag = null; } }
-      const x = pane.querySelector(".snbx-pills").scrollLeft; drawSide(); drawList(); const p = $(".snbx-pills"); if (p) p.scrollLeft = x; });
     drawItems();
   }
-  function pills() {
-    const items = allItems(), cnt = id => items.filter(i => i.nb === id).length, tags = [...new Set(items.flatMap(i => i.tags))].sort();
-    const on = (tab, nb) => !st.tag && st.tab === tab && (tab === "hl" || st.nb === nb) ? " on" : "";
-    const P = (nb, label, n, tab, dot) => `<button type="button" class="snbx-pill${on(tab || "notes", nb)}" data-nb="${esc(nb)}" data-tab="${tab || "notes"}">${dot ? `<i class="snb-dot" style="background:${dot}"></i>` : ""}${esc(label)}<em>${n}</em></button>`;
-    return `<div class="snbx-pills" role="tablist" aria-label="Notebooks">${P("all", "All", items.length)}${P("pinned", "Pinned", items.filter(i => i.pinned).length)}${P("hl", "Highlights", hlCount(), "hl")}${books().concat(virtBooks()).map(b => P(b.id, b.name, cnt(b.id), "notes", colorOf(b.color))).join("")}${bks().map(b => `<button type="button" class="snbx-pill snbx-bkpill${!st.tag && st.tab === "book" && st.book === b.id ? " on" : ""}" data-book="${esc(b.id)}" data-tab="book"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(b.cover)[2]}"></i>${esc(b.title || "Untitled book")}<em>${b.pages.length}</em></button>`).join("")}${tags.map(g => `<button type="button" class="snbx-pill${st.tag === g ? " on" : ""}" data-tag="${esc(g)}">#${esc(g)}</button>`).join("")}<button type="button" class="snbx-pill add" data-a="newnb">${I.plus}Notebook</button><button type="button" class="snbx-pill add" data-a="newbk">${I.book}Book</button></div>`;
-  }
-  const relist = () => { if (wide()) drawItems(); else { const p = root && $(".snbx-pills"), x = p ? p.scrollLeft : 0; drawList(); const q = root && $(".snbx-pills"); if (q) q.scrollLeft = x; } };
+  const relist = () => { const box = $(".snbx-items"); if (box?.contains(document.activeElement)) return; drawItems(); };
   function drawItems() {
     const box = $(".snbx-items"); if (!box) return; box.innerHTML = "";
     if (st.tab === "hl") { (st.hlTab === "saved" ? savedPane : hlPane)(box); return; }
     if (st.tab === "book") { bookPane(box); return; }
-    const list = filtered(), VF = window.BibleyVerseFind, aq = st.q.replace(/\s+/g, " ").trim();
+    const list = filtered(), count = $(".snbx-library-count");
+    if (count) count.textContent = `${list.length} ${list.length === 1 ? "note" : "notes"}`;
+    const VF = window.BibleyVerseFind, aq = st.q.replace(/\s+/g, " ").trim();
+    const byNotebook = new Map(books().concat(virtBooks()).map(b => [b.id, b]));
     const ai = VF && aq.length >= 3 ? `<button type="button" class="bvf-entry" data-a="aifind">${VF.icon || ""}<span>Ask AI: find verses about \u201c${esc(aq)}\u201d</span></button>` : "";
-    box.innerHTML = (list.length ? "" : ai) + (list.length ? list.map(card).join("") + ai : `<div class="snb-empty">${st.q || st.tag ? "Nothing matches that search." : st.nb === "pinned" ? "No pinned notes yet." : "No notes here yet."}</div>`);
+    box.innerHTML = (list.length ? list.map(it => card(it, byNotebook.get(it.nb))).join("") : `<div class="snb-empty"><b>${st.q || st.tag ? "No matching notes" : st.nb === "pinned" ? "No pinned notes yet" : "Start your first note"}</b><p>${st.q || st.tag ? "Try a different search or clear your filters." : st.nb === "pinned" ? "Pin a note from its More menu to find it here." : "Start blank, or use a template for your study."}</p>${st.q || st.tag ? '<button type="button" class="snbx-action" data-a="reset-search">Clear filters</button>' : ""}</div>`) + ai;
+    const rst = $("[data-a=reset-search]", box); if (rst) rst.onclick = () => { st.q = ""; st.tag = null; drawSide(); drawList(); focusHere($(".snb-q")); };
     const aib = box.querySelector('[data-a="aifind"]'); if (aib) aib.onclick = () => VF.open(aq, { from: "notebook" });
-    box.querySelectorAll(".snb-card").forEach(c => { c.classList.toggle("on", !!(cur && cur.n.id === c.dataset.id)); const go = () => openNote(c.dataset.id); c.onclick = go; c.onkeydown = e => { if (e.key === "Enter") go(); }; });
+    box.querySelectorAll(".snb-card").forEach(c => {
+      const opener = $(".snbx-card-open", c), sel = cur?.n.id === c.dataset.id;
+      c.classList.toggle("on", sel); if (sel) opener.setAttribute("aria-current", "true");
+      opener.onclick = () => openNote(c.dataset.id);
+      c.onclick = e => { if (!e.target.closest("button")) openNote(c.dataset.id); };
+    });
   }
-  function card(it) {
-    const nb = books().concat(virtBooks()).find(b => b.id === it.nb);
-    return `<article class="snb-card" data-id="${esc(it.id)}" tabindex="0">
-      <div class="snb-card-top"><span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "No notebook")}</span>${it.pinned ? `<span class="snb-pinned">${I.pin}</span>` : ""}<span class="snb-date">${esc(fmtDate(it.updated))}</span></div>
-      <h3>${esc(it.title || "Untitled")}</h3>
+  function card(it, nb) {
+    return `<article class="snb-card" data-id="${esc(it.id)}">
+      <div class="snb-card-top"><span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "No notebook")}</span>${it.pinned ? `<span class="snb-pinned" title="Pinned" aria-label="Pinned">${I.pin}</span>` : ""}<span class="snb-date">${esc(fmtDate(it.updated))}</span></div>
+      <h3><button type="button" class="snbx-card-open">${esc(it.title || "Untitled")}</button></h3>
       ${snippet(it.body) ? `<p>${esc(snippet(it.body))}</p>` : (it.verseText ? `<p class="snb-vq">${esc(it.verseText.slice(0, 140))}</p>` : "")}
-      ${it.refs.length || it.tags.length ? `<div class="snb-card-refs">${it.refs.slice(0, 3).map(r => `<button type="button" class="snb-ref chip" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(refLabel(r))}</button>`).join("")}${it.refs.length > 3 ? `<span class="snb-more">+${it.refs.length - 3}</span>` : ""}${it.tags.slice(0, 3).map(t => `<span class="snb-tg">#${esc(t)}</span>`).join("")}</div>` : ""}
+      ${it.refs.length ? `<div class="snb-card-refs">${it.refs.slice(0, 3).map(r => `<button type="button" class="snb-ref chip" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(refLabel(r))}</button>`).join("")}${it.refs.length > 3 ? `<span class="snb-more">+${it.refs.length - 3}</span>` : ""}</div>` : ""}
+      ${it.tags.length ? `<div class="snbx-card-tags">${it.tags.slice(0, 3).map(t => `<span class="snb-tg">#${esc(t)}</span>`).join("")}</div>` : ""}
     </article>`;
   }
 
@@ -3540,76 +3657,106 @@ try {
     detachDictation();
     const ed = $(".snbx-ed"); if (!ed) return;
     if (st.tab === "book" && bookOf(st.book)) { drawBookCover(bookOf(st.book)); return; }
-    ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Pick a note or start a new one</b><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
+    ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Open a note to keep writing</b><span>Choose a note from the list, or start a new one.</span><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
     ed.querySelector("button").onclick = () => pickTemplate(null);
   }
   function openNote(id, quiet) {
-    commit();
+    if (!flushDraft()) return;
     const it = allItems().find(x => x.id === id); if (!it) { drawEmpty(); return; }
     cur = { n: Object.assign({}, it, { tags: it.tags.slice() }), imp: it.src !== "new", hist: [], hi: -1, saved: true };
     cur.n._p0 = cur.n.pinned;
-    drawEditor(); drawItems(); if (!quiet || !wide()) setView("ed");
+    drawEditor(); drawItems(); if (!quiet || !wide()) { setView("ed"); focusHere($(".snbx-paper")); }
   }
   function openNew(n) {
-    commit();
-    cur = { n: Object.assign({ tags: [] }, n), imp: false, hist: [], hi: -1, saved: true, fresh: true }; cur.n._p0 = cur.n.pinned;
+    if (!flushDraft()) return;
+    cur = { n: Object.assign({ tags: [] }, n), imp: false, hist: [], hi: -1, saved: true, fresh: true, displayMode: "write" }; cur.n._p0 = cur.n.pinned;
     drawEditor(); drawItems(); setView("ed");
-    setTimeout(() => { const ta = $(".snb-ta"), tin = $(".snb-tin"); if (!ta) return; try {
-      if (n.tpl === "blank" && !tin.value) tin.focus(); else { ta.focus(); const v = ta.value, k = ["## Observation", "## Key words", "## Main points", "## Reflect", "## Big idea", "## Praise", "## Strengths", "## Meaning"].map(x => v.indexOf(x)).filter(x => x >= 0)[0];
-        const at = k >= 0 ? v.indexOf("\n", k) + 1 : v.length; if (wysOn()) wys.setMd(v, at); else ta.setSelectionRange(at, at); }
-    } catch {} }, 60);
+    const ta = $(".snb-ta"), tin = $(".snb-tin");
+    if (n.tpl === "blank" && !tin.value) { focusHere(tin); return; }
+    const v = ta.value, k = ["## Observation", "## Key words", "## Main points", "## Reflect", "## Big idea", "## Praise", "## Strengths", "## Meaning"].map(x => v.indexOf(x)).filter(x => x >= 0)[0];
+    const at = k >= 0 ? v.indexOf("\n", k) + 1 : v.length;
+    focusEditor(); if (wysOn()) wys.setMd(v, at); else ta.setSelectionRange(at, at);
   }
   function drawEditor() {
     detachDictation();
-    const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : mode();
+    const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : c.displayMode || mode();
     const nb = books().concat(virtBooks()).find(b => b.id === n.nb);
     const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
-    const tb = (f, ic, l, txt) => `<button type="button" data-f="${f}" aria-label="${l}" title="${l}"${txt ? ' class="txt"' : ""}>${ic}${txt ? `<span>${txt}</span>` : ""}</button>`;
-    const segH = (cls, ms) => `<div class="snbx-seg sm ${cls}" role="tablist" aria-label="Editor view">${ms.map(([k, l]) => `<button type="button" role="tab" class="${md === k || (md === "split" && k === "write" && cls === "snbx-mseg" && narrow()) ? "on" : ""}" data-mode="${k}">${l}</button>`).join("")}</div>`;
+    const tb = (f, ic, label, pressed = false, cls = "") => `<button type="button" class="${cls}" data-f="${f}" aria-label="${label}" title="${label}"${pressed ? ' aria-pressed="false"' : ""}>${ic}</button>`;
     const bibleOn = !$(".snbx-bible").hidden;
-    const bible = `<button type="button" class="fx-btn small snbx-bible-toggle${bibleOn ? " primary" : ""}" data-a="bible" aria-controls="snbx-bible" aria-pressed="${bibleOn}">${I.book}Bible</button>`;
-    const modeControls = cls => `<div class="snbx-mode-controls ${cls}">${imp ? "" : segH(cls === "snbx-mmodes" ? "snbx-mseg" : "snbx-hseg", MODES)}${bible}</div>`;
+    const context = bk ? bk.title || "Untitled book" : nb?.name || (imp ? "Earlier notes" : "Unfiled note");
+    const btn = (a, icon, label, text, extra = "", cls = "") => `<button type="button" class="snbx-action ${cls}" data-a="${a}" aria-label="${label}" title="${label}" ${extra}>${icon}${text ? `<span>${text}</span>` : ""}</button>`;
+    const prefs = WH()?.prefs();
     ed.innerHTML = `<div class="snbx-eh">
-        <button type="button" class="snb-ib snbx-mob" data-a="back" aria-label="Back to notes">${I.back}</button>
-        ${imp ? `<span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "Imported")}</span>` : ""}
-        <span class="snbx-grow"></span>
-        ${modeControls("snbx-hmodes")}
-        ${imp ? "" : `<button type="button" class="snb-ib snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}
-        ${imp ? "" : `<button type="button" class="snbx-hb" data-a="grammar" aria-label="AI Grammar Fix" title="AI Grammar Fix: fix spelling and grammar (selection or whole note)">${I.spark}<span>Grammar</span></button><button type="button" class="snbx-hb snbx-mob" data-a="verse" aria-label="Insert Verse">${I.plus}<span>Verse</span></button>`}
-        ${imp ? "" : `<button type="button" class="snbx-hb" data-a="post" aria-label="Post to Writings" title="${bk ? "Post to Writings: share this page with everyone on Bibley" : "Post to Writings: share this note with everyone on Bibley"}">${I.share}<span>Post</span></button>`}
-        ${bk ? "" : `<button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>`}
-        <button type="button" class="snb-ib snbx-dsk" data-a="focus" aria-label="Focus mode" title="Focus mode">${I.focus}</button>
-        <button type="button" class="snb-ib" data-a="more" aria-label="More: templates, paper, focus, export, delete" title="More">${I.more}</button></div>
-      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${whTools(tb)}</div>`}
+        ${btn("back", I.back, "Back to notes", "Notes", "", "snbx-editor-back")}
+        <span class="snbx-editor-context" title="${esc(context)}"><span class="snbx-context-label">${bk ? "Book" : "Notebook"}</span>${I.chev}<b>${esc(context)}</b></span>
+        ${btn("exit-focus", I.focus, "Exit focus", "Exit focus", "", "snbx-exit-focus")}
+        ${btn("settings", I.paper, "This note", "This note", 'aria-haspopup="dialog"', "snbx-settings")}
+      </div>
+      <div class="snbx-actions" aria-label="Note actions" role="group">
+        ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
+        <div class="snbx-action-group">${btn("bible", I.book, "Bible", "Bible", `aria-controls="snbx-bible" aria-pressed="${bibleOn}"`, "snbx-bible-toggle")}
+        ${imp ? "" : `<button type="button" class="snbx-action snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}</div>
+        <div class="snbx-action-group snbx-secondary-actions">
+        ${imp ? "" : btn("grammar", I.spark, "Check spelling and grammar", "Grammar", "", "snbx-extra-action") + btn("post", I.share, "Post to Writings", "Post", "", "snbx-extra-action")}
+        ${bk ? "" : btn("pin", I.pin, n.pinned ? "Unpin note" : "Pin note", "", `aria-pressed="${!!n.pinned}"`, "snbx-extra-action")}
+        ${btn("focus", I.focus, "Focus mode", "", "", "snbx-extra-action")}
+        ${btn("more", I.more, "More actions", "", 'aria-haspopup="dialog"')}</div>
+      </div>
+      ${imp ? "" : `<div class="snbx-tools" role="group" aria-label="Formatting">
+        <div class="snbx-tool-group">${tb("h1", "H1", "Heading 1", true, "snbx-extra-format")}${tb("h2", "H2", "Heading 2", true, "snbx-extra-format")}${tb("b", I.bold, "Bold", true)}${tb("i", I.ital, "Italic", true)}</div>
+        <div class="snbx-tool-group snbx-extra-format">${tb("quote", I.quote, "Blockquote", true)}${tb("callout", I.callout, "Callout")}${tb("code", I.code, "Code block", true)}</div>
+        <div class="snbx-tool-group snbx-extra-format">${tb("ul", I.list, "Bullet list", true)}${tb("ol", I.ol, "Numbered list", true)}${tb("cl", I.check, "Checklist", true)}${tb("hr", I.hr, "Divider")}</div>
+        <div class="snbx-tool-group snbx-format-group">${btn("format", I.edit, "Format", "Format", 'aria-haspopup="dialog"', "snbx-format-button")}</div>
+        <div class="snbx-tool-group">${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}</div>
+        <div class="snbx-tool-group snbx-verse-group">${btn("verse", I.book, "Insert verse", "Verse", 'aria-expanded="false"')}</div>
+        ${prefs?.helper ? `<div class="snbx-tool-group snbx-writing-shortcuts">${btn("feedback", WH().icons.feedback, "Get feedback", "Feedback")}</div>` : ""}
+        ${prefs?.proverb ? `<div class="snbx-tool-group snbx-writing-shortcuts">${btn("proverb", WH().icons.proverb, "Proverb maker", "Proverb")}</div>` : ""}
+      </div>`}
       ${bk ? `<div class="snbx-bk-nav" role="navigation" aria-label="Pages"><button type="button" class="snb-ib" data-a="pprev" aria-label="Previous page" title="Previous page"${pi ? "" : " disabled"}>${I.back}</button><button type="button" class="snbx-bk-where" data-a="ptoc" aria-label="Contents"><b>${esc(chapterAt(bk, pi) || bk.title || "Untitled book")}</b><span>Page ${pi + 1} of ${pN}</span></button><button type="button" class="snb-ib" data-a="pnext" aria-label="${pi >= pN - 1 ? "Add a page" : "Next page"}" title="${pi >= pN - 1 ? "Add a page" : "Next page"}">${pi >= pN - 1 ? I.plus : sv('<path d="M9 5l7 7-7 7"/>')}</button></div>` : ""}
-      <div class="snbx-paper"><div class="snbx-page">
-        ${imp ? `<h1 class="snbx-tv">${esc(n.title || "Untitled")}</h1><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
+      <div class="snbx-paper" tabindex="-1"><div class="snbx-page">
+        ${imp ? `<h2 class="snbx-tv" tabindex="-1">${esc(n.title || "Untitled")}</h2><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
           : `${bk ? `<input class="snbx-bk-chin" maxlength="100" placeholder="Chapter title (starts a new chapter here)" aria-label="Chapter title" value="${esc(n.chapter || "")}">` : ""}<input class="snb-tin" maxlength="100" placeholder="${bk ? "Page title" : "Title"}" aria-label="${bk ? "Page title" : "Title"}" value="${esc(n.title || "")}">`}
-        <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span>${modeControls("snbx-mmodes")}</div>
+        <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span></div>
         ${imp ? "" : '<section id="snbx-voice" class="snbx-voice" aria-label="Voice dictation" hidden></section>'}
-        <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md === "split" && narrow() ? "write" : md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
+        <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Use Insert verse to add Scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
         <div class="snb-live"></div>
         ${bk ? `<div class="snbx-bk-pn" aria-hidden="true">${pi + 1}</div>` : ""}
-        ${imp || bk ? "" : `<label class="snb-lbl">Tags</label><input class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
+        ${imp || bk ? "" : `<label class="snb-lbl" for="snbx-tags">Tags</label><input id="snbx-tags" class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
       </div></div>
-      <div class="snbx-foot"><span class="snbx-wc"></span><span class="snbx-saved" aria-live="polite">${imp ? "Read only" : c.fresh && !n.id ? "Not saved yet" : "Saved"}</span></div>`;
+      <div class="snbx-foot"><span class="snbx-wc"></span><span class="snbx-saved" role="status">${imp ? "Read only" : !n.id ? "Not saved yet" : "Saved on this device"}</span><button type="button" class="fx-btn small" data-a="retry-save" hidden>Retry save</button><button type="button" class="fx-btn small" data-a="copy-draft" hidden>Copy draft</button></div>`;
     const ta = $(".snb-ta", ed), tin = $(".snb-tin", ed); wys = null; pendingCaret = null;
-    $('[data-a="back"]', ed).onclick = () => { commit(); cur = null; relist(); drawEmpty(); setView("list"); };
-    const pinB = $('[data-a="pin"]', ed); if (pinB) pinB.onclick = e => { if (imp) { const m = meta(); if (m.pins[n.id]) delete m.pins[n.id]; else m.pins[n.id] = 1; wr(KM, m); n.pinned = !!m.pins[n.id]; } else { n.pinned = !n.pinned; dirty(); }
-      e.currentTarget.classList.toggle("on", n.pinned); toast(n.pinned ? "Pinned to the top" : "Unpinned"); drawSide(); drawItems(); };
-    $('[data-a="focus"]', ed).onclick = () => toggleFocus();
-    $('[data-a="more"]', ed).onclick = bk ? () => bookMenu(bk.id) : moreMenu;
-    if (!imp) { $('[data-a="grammar"]', ed).onclick = grammar; $('[data-a="verse"]', ed).onclick = insertVerse; $('[data-a="post"]', ed).onclick = bk ? postPage : postNote; }
+    $('[data-a="retry-save"]', ed).onclick = finishSave;
+    $('[data-a="copy-draft"]', ed).onclick = () => copy([tin?.value, ta?.value].filter(Boolean).join("\n\n"));
+    if (c.saveError) savedLabel("Could not save");
+    $('[data-a="back"]', ed).onclick = () => { if (!flushDraft()) return; const id = cur?.n.id; cur = null; relist(); drawEmpty(); setView("list"); const c = [...root.querySelectorAll('.snb-card')].find(x => x.dataset.id === id); focusHere(c?.querySelector('.snbx-card-open') || $('.snb-q')); };
+    $('[data-a="exit-focus"]', ed).onclick = () => toggleFocus(false);
+    $('[data-a="focus"]', ed).onclick = () => toggleFocus(true);
+    $('[data-a="more"]', ed).onclick = bk ? () => bookMenu(bk.id) : e => moreMenu(false, e.currentTarget);
+    $('[data-a="settings"]', ed).onclick = bk ? () => bookMenu(bk.id) : () => moreMenu(true);
+    const pin = $('[data-a="pin"]', ed); if (pin) pin.onclick = togglePin;
+    if (!imp) {
+      const preserveCaret = el => el.addEventListener("mousedown", e => e.preventDefault());
+      const verse = $('[data-a="verse"]', ed), format = $('[data-a="format"]', ed);
+      for (const el of [verse, $('[data-a="bible"]', ed), format]) preserveCaret(el);
+      verse.onclick = insertVerse; format.onclick = e => formatMenu(e.currentTarget);
+      $('[data-a="grammar"]', ed).onclick = grammar;
+      $('[data-a="post"]', ed).onclick = bk ? postPage : postNote;
+      const feedback = $('[data-a="feedback"]', ed), proverb = $('[data-a="proverb"]', ed);
+      if (feedback) feedback.onclick = noteFeedback;
+      if (proverb) proverb.onclick = noteProverb;
+      ed.querySelectorAll('.snbx-editor-modes [data-mode]').forEach(b => b.onclick = () => setEditorMode(b.dataset.mode));
+    }
     if (bk) wirePageNav(ed, bk, pi);
     if (imp) { $('[data-a="convert"]', ed).onclick = () => {
       const now = Date.now(), nbid = books().some(x => x.id === st.nb) ? st.nb : ensureDefault()[0].id;
       const head = n.verseText && n.ref0 ? `> "${n.verseText}" \u2014 ${refLabel(n.ref0)}\n\n` : (n.ref0 ? refLabel(n.ref0) + "\n\n" : "");
       openNew({ id: null, nb: nbid, title: n.title, body: head + n.body, tags: [], pinned: n.pinned, tpl: "blank", created: n.created || now, updated: now, from: n.id }); }; }
     ed.querySelectorAll("[data-a=bible]").forEach(b => b.onclick = () => showBible($(".snbx-bible").hidden));
-    ed.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { const k = b.dataset.mode; setMeta({ mode: k }); $(".snbx-work", ed).dataset.mode = k; ed.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x.dataset.mode === k)); preview(); grow(); });
+
     if (!imp) {
-      const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = dirty; if (tgI) tgI.addEventListener("input", dirty);
+      const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = () => { dirty(); updateEditorContext(); }; if (tgI) tgI.addEventListener("input", dirty);
       let lt; tin.addEventListener("input", () => { dirty(); clearTimeout(lt); lt = setTimeout(linked, 250); });
       let st2; ta.addEventListener("input", () => { clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); });
       ta.addEventListener("keydown", keys);
@@ -3618,13 +3765,13 @@ try {
       mic.addEventListener("mousedown", e => e.preventDefault());
       mic.onclick = () => dictate();
       const wel = $(".snb-wys", ed);
-      if (wel) wys = MDE().create(wel, { md: ta.value, placeholder: "Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.",
+      if (wel) wys = MDE().create(wel, { md: ta.value, placeholder: "Write here. Verse references like John 3:16 become links. Use Insert verse to add Scripture.",
         onChange: md => { ta.value = md; clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); },
         onUndo: () => step(-1), onRedo: () => step(1),
-        onState: s => ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => b.classList.toggle("on", !!s[b.dataset.f])) });
+        onState: s => ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { const on = !!s[b.dataset.f]; b.classList.toggle("on", on); if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on); }) });
       snap();
     }
-    $(".snbx-pv", ed).addEventListener("click", e => { const cb = e.target.closest(".snb-cb"); if (!cb) return; e.preventDefault(); if (imp) { toast("Tap Edit as study note to tick items"); return; } toggleLine(+cb.dataset.line); });
+    $(".snbx-pv", ed).addEventListener("click", e => { const cb = e.target.closest(".snb-cb"); if (!cb) return; e.preventDefault(); if (imp) { toast("Choose Edit as study note to tick items"); return; } const i = +cb.dataset.line; toggleLine(i); focusHere($(`.snbx-pv [data-line="${i}"]`, ed)); });
     refresh(true);
     if (c.voice?.open) showDictation(false);
   }
@@ -3648,10 +3795,38 @@ try {
   function counts() { const el = root && $(".snbx-wc"); if (!el) return; const t = bodyNow(), w = (t.match(/[A-Za-z0-9\u00c0-\u024f']+/g) || []).length;
     el.textContent = `${w} word${w === 1 ? "" : "s"} \u00b7 ${t.length} character${t.length === 1 ? "" : "s"} \u00b7 ${Math.max(1, Math.ceil(w / 200))} min read`; }
   function linked() { const live = root && $(".snb-live"); if (!live || !cur) return; const tin = $(".snb-tin"); const rs = uniqRefs((cur.n.ref0 ? [cur.n.ref0] : []).concat(findRefs((tin ? tin.value : cur.n.title || "") + "\n" + bodyNow())));
-    live.innerHTML = rs.length ? `<span class="snb-live-l">${I.link}Linked verses</span>` + rs.slice(0, 12).map(refBtn).join("") : ""; }
-  function savedLabel(t) { const el = root && $(".snbx-saved"); if (el) el.textContent = t; }
+    live.innerHTML = rs.length ? `<span class="snb-live-l snbx-linked-label">${I.link}Linked verses</span>` + rs.slice(0, 12).map(refBtn).join("") : ""; }
+  function savedLabel(t) {
+    if (!root) return;
+    const el = $(".snbx-saved"); if (!el) return;
+    if (el.textContent !== t) el.textContent = t;
+    const failed = t === "Could not save";
+    el.classList.toggle("error", failed);
+    root.querySelectorAll('[data-a="retry-save"],[data-a="copy-draft"]').forEach(x => { x.hidden = !failed; });
+  }
   let saveT;
-  function dirty() { if (!cur || cur.imp) return; cur.saved = false; savedLabel("Saving\u2026"); clearTimeout(saveT); saveT = setTimeout(() => { const id = commit(); savedLabel(id ? "Saved" : "Not saved yet"); if (id) { drawSide(); relist(); } }, 650); }
+  function finishSave() {
+    if (!cur || cur.imp) return;
+    const id = commit();
+    savedLabel(cur.saveError ? "Could not save" : id ? "Saved on this device" : "Not saved yet");
+    if (id && !cur.saveError) { refreshSide(); relist(); }
+  }
+  function dirty() {
+    if (!cur || cur.imp) return;
+    cur.saved = false;
+    // Keep the persistent error and recovery buttons available while correcting the draft.
+    if (!cur.saveError) savedLabel("Saving…");
+    clearTimeout(saveT); saveT = setTimeout(finishSave, 650);
+  }
+  function flushDraft() {
+    if (!cur || cur.imp || cur.gone) return true;
+    const id = commit();
+    if (cur.saveError) { savedLabel("Could not save"); if (root) { setView("ed"); $("[data-a=retry-save]")?.focus({ preventScroll: true }); } return false; }
+    savedLabel(id ? "Saved on this device" : "Not saved yet"); return true;
+  }
+  function finishBackground() { if (cur && !cur.saved && !cur.imp) finishSave(); }
+  function onVisibility() { if (document.visibilityState === "hidden") finishBackground(); }
+  function protectDraft(e) { if (!cur || cur.saved || cur.imp) return; commit(); if (cur.saveError) { e.preventDefault(); e.returnValue = ""; } }
   function commit() {
     clearTimeout(saveT);
     if (!cur || cur.imp || cur.gone || !root) return cur && cur.n.id;
@@ -3660,13 +3835,17 @@ try {
     const title = tin.value.trim(), text = ta.value.replace(/\s+$/, "");
     const tags = [...new Set(tg.value.split(",").map(x => x.trim().replace(/^#/, "").toLowerCase()).filter(Boolean))].slice(0, 12);
     const tplBody = n.id ? null : tplOf(n.tpl).body(null).trim();
-    if (!n.id && !title && (!text.trim() || text.trim() === tplBody)) return null;
+    if (!n.id && !title && (!text.trim() || text.trim() === tplBody)) { cur.saveError = false; cur.saved = true; return null; }
     const changed = !n.id || title !== n.title || text !== n.body || tags.join() !== (n.tags || []).join() || sel.value !== n.nb || n.pinned !== n._p0;
-    if (!changed) { cur.saved = true; return n.id; }
-    const isNew = !n.id; if (isNew) n.id = uid("sn_");
-    Object.assign(n, { title, body: text, tags, nb: sel.value, updated: Date.now() }); if (!n.created) n.created = n.updated;
-    if (saveNote(n) && isNew && n.from) { const m = meta(); m.converted[n.from] = { to: n.id, at: Date.now() }; wr(KM, m); }
-    n._p0 = n.pinned; cur.saved = true; return n.id;
+    if (!changed) { cur.saveError = false; cur.saved = true; return n.id; }
+    const isNew = !n.id, updated = Date.now();
+    const next = Object.assign({}, n, { id: n.id || uid("sn_"), title, body: text, tags, nb: sel.value, updated, created: n.created || updated });
+    if (!saveNote(next)) { cur.saveError = true; cur.saved = false; return null; }
+    Object.assign(n, next);
+    if (isNew && n.from) { const m = meta(); m.converted[n.from] = { to: n.id, at: Date.now() }; wr(KM, m); }
+    n._p0 = n.pinned; cur.saved = true; cur.saveError = false;
+    updateEditorContext();
+    return n.id;
   }
   function snap() { const ta = root && $(".snb-ta"); if (!ta || !cur) return; const c = cur, v = ta.value; if (c.hist[c.hi] && c.hist[c.hi].v === v) return;
     c.hist = c.hist.slice(0, c.hi + 1); c.hist.push({ v, s: ta.selectionStart }); if (c.hist.length > 200) c.hist.shift(); c.hi = c.hist.length - 1; }
@@ -3738,8 +3917,37 @@ try {
     const ta = $(".snb-ta"); if (!ta) return; snap(); const lines = ta.value.split("\n"); if (!lines[ln]) return;
     lines[ln] = lines[ln].replace(/\[( |x|X)\]/, m => m === "[ ]" ? "[x]" : "[ ]"); ta.value = lines.join("\n"); snap(); dirty(); refresh(true);
   }
-  function toggleFocus(on) { if (!root) return; const v = on == null ? !root.classList.contains("focus") : on; root.classList.toggle("focus", v); if (v) setView("ed"); toast(v ? "Focus mode \u00b7 Esc or the corners button to exit" : "Focus mode off"); }
-
+  function toggleFocus(on) {
+    if (!root) return; const v = on == null ? !root.classList.contains("focus") : on;
+    root.classList.toggle("focus", v); if (v) setView("ed"); syncLayout();
+    if (v) { if ($('.snbx-work')?.dataset.mode === "preview") focusHere($(".snbx-paper")); else focusEditor(); }
+    else focusHere($('[data-a="more"]') || $("[data-hub=library]"));
+  }
+  function updateEditorContext() {
+    const select = $(".snb-nbsel"), ctx = $(".snbx-editor-context"); if (!select || !ctx) return;
+    ctx.title = select.value ? bookName(select.value) : "Unfiled note"; $("b", ctx).textContent = ctx.title;
+  }
+  function setEditorMode(k) {
+    if (!cur || cur.imp || !MODES.some(m => m[0] === k)) return;
+    cur.displayMode = k; setMeta({ mode: k }); $(".snbx-work").dataset.mode = k;
+    root.querySelectorAll('.snbx-editor-modes [data-mode]').forEach(b => { const on = b.dataset.mode === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    refresh(true);
+  }
+  function togglePin() {
+    if (!cur) return;
+    const n = cur.n; const want = !n.pinned;
+    if (cur.imp) { const m = meta(); if (want) m.pins[n.id] = 1; else delete m.pins[n.id]; if (!wr(KM, m)) return; n.pinned = want; }
+    else { n.pinned = want; dirty(); }
+    const pin = $('[data-a="pin"]'); if (pin) { pin.setAttribute("aria-pressed", want); pin.title = want ? "Unpin note" : "Pin note"; pin.setAttribute("aria-label", pin.title); }
+    toast(want ? "Note pinned" : "Note unpinned"); refreshSide(); relist();
+  }
+  const actionRow = (a, label, icon) => `<button type="button" class="snbx-mi" data-choice="${a}">${icon || ""}<span>${label}</span></button>`;
+  function formatMenu(anchor) {
+    const choices = [["h1", "Heading 1", "<b>H1</b>"], ["h2", "Heading 2", "<b>H2</b>"], ["ul", "Bullet list", I.list], ["quote", "Blockquote", I.quote], ["callout", "Callout", I.callout], ["code", "Code block", I.code], ["ol", "Numbered list", I.ol], ["cl", "Checklist", I.check], ["hr", "Divider", I.hr]];
+    modal("Format note", `<div class="snbx-menu"><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}</div>`, el => {
+      el.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { closeModal(); tool(b.dataset.choice, b); });
+    }, { anchor });
+  }
   const groupVerses = vs => { const g = []; vs.forEach(v => { const l = g[g.length - 1]; if (l && l[0].b === v.b && l[0].c === v.c && l[l.length - 1].v === v.v - 1) l.push(v); else g.push([v]); }); return g; };
   const quoteOf = (vs, tr) => { const ref = vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref; return `> "${vs.map(v => v.text).join(" ")}" \u2014 ${ref} (${(tr || "kjv").toUpperCase()})`; };
   const insTr = () => (rd(KM, {}).insTr === "asv" ? "asv" : "kjv");
@@ -3763,18 +3971,22 @@ try {
     if (q.length < 3) return [];
     return L.searchKJV(q, { k: 8 }).map(r => { const v = L.findByReference(r.ref)[0]; return v ? [v] : null; }).filter(Boolean);
   }
+  function closeInsert() {
+    const box = root && $(".snbx-ins"); if (!box) return;
+    box.remove(); const b = $("[data-a=verse]"); b?.setAttribute("aria-expanded", "false"); focusHere(b);
+  }
   function insertVerse() {
     const ed = $(".snbx-ed"), ta = $(".snb-ta"); if (!ta) return;
-    const old = $(".snbx-ins"); if (old) { old.remove(); return; }
+    const old = $(".snbx-ins"); if (old) { closeInsert(); return; }
     const fromWys = wysToTa();
     let sel = [ta.selectionStart, ta.selectionEnd];
     if (document.activeElement !== ta && !fromWys && sel[0] === 0 && ta.value) { const k = ta.value.indexOf("## Scripture"), at = k >= 0 ? ta.value.indexOf("\n", k) + 1 : ta.value.length; sel = [at, at]; }
-    const box = h(`<div class="snbx-ins" role="dialog" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="u-m-6px-0-4px fx-seg snbx-ins-tr" role="group" aria-label="Translation"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
-    $(".snbx-tools", ed).after(box);
+    const box = h(`<div class="snbx-ins" role="region" aria-label="Insert verse"><div class="snb-search">${I.book}<input type="search" class="snbx-ins-q" placeholder="John 3:16, Psalm 23:1-3 or a word like peace" aria-label="Verse reference or keywords" enterkeyhint="search"><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div><div class="u-m-6px-0-4px fx-seg snbx-ins-tr" role="group" aria-label="Translation"><button type="button" data-tr="kjv">KJV</button><button type="button" data-tr="asv">ASV</button></div><div class="snbx-ins-res"><p class="snb-hint">Type a reference or keywords.</p></div></div>`);
+    $(".snbx-tools", ed).after(box); $("[data-a=verse]")?.setAttribute("aria-expanded", "true");
     const q = $(".snbx-ins-q", box), res = $(".snbx-ins-res", box); let found = [], tk = 0, tr = insTr();
-    const trBtns = box.querySelectorAll("[data-tr]"), paintTr = () => trBtns.forEach(b => b.classList.toggle("on", b.dataset.tr === tr));
+    const trBtns = box.querySelectorAll("[data-tr]"), paintTr = () => trBtns.forEach(b => { const on = b.dataset.tr === tr; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     paintTr(); trBtns.forEach(b => b.onclick = () => { tr = b.dataset.tr; setInsTr(tr); paintTr(); run(); q.focus(); });
-    const put = vs => { box.remove(); ta.focus(); ta.setSelectionRange(sel[0], sel[1]); insertAt(quoteOf(vs, tr), true); toast("Inserted " + (vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref)); };
+    const put = vs => { closeInsert(); ta.focus(); ta.setSelectionRange(sel[0], sel[1]); insertAt(quoteOf(vs, tr), true); toast("Inserted " + (vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref)); };
     const run = async () => { const my = ++tk, v = q.value; if (!v.trim()) { res.innerHTML = '<p class="snb-hint">Type a reference or keywords.</p>'; found = []; return; }
       if (tr === "asv" || !(LAI() && LAI().kjvReady && LAI().kjvReady())) res.innerHTML = '<p class="snb-hint">Opening the ' + (tr === "asv" ? "American Standard Version" : "King James Bible") + '\u2026</p>';
       try { const g = await lookupVersesIn(v, tr); if (my !== tk) return; found = g;
@@ -3783,17 +3995,17 @@ try {
       } catch (e) { if (my === tk) res.innerHTML = `<p class="snb-hint">Couldn't open the Bible text (${esc(String(e && e.message || e).slice(0, 80))}).</p>`; } };
     let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 220); });
     q.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(t); run().then(() => { if (found[0]) put(found[0]); }); } });
-    $('[data-a="x"]', box).onclick = () => { box.remove(); focusEditor(); };
-    setTimeout(() => q.focus(), 30);
+    $('[data-a="x"]', box).onclick = closeInsert;
+    requestAnimationFrame(() => focusHere(q));
   }
 
-  function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+  function closePop(restore = true) { if (popEl) { popEl.remove(); popEl = null; if (restore) focusHere(popFocus); popFocus = null; } }
   async function showPop(anchor, r) {
-    closePop();
+    closePop(false); popFocus = anchor;
     const canIns = cur && !cur.imp && $(".snb-ta");
     const p = popEl = h(`<div class="snbx-pop" role="dialog" aria-label="${esc(refLabel(r))}"><div class="snbx-pop-h"><b>${esc(refLabel(r))}</b><span>KJV</span><button type="button" class="snb-ib sm" data-a="x" aria-label="Close">${I.x}</button></div>
       <div class="snbx-pop-t">Loading verse\u2026</div><div class="snbx-pop-a"><button type="button" class="fx-btn small primary" data-a="jump">${I.book}Jump to Chapter</button><button type="button" class="fx-btn small" data-a="copy">${I.copy}Copy Verse</button>${canIns ? `<button type="button" class="fx-btn small" data-a="ins">${I.plus}Insert</button>` : ""}</div></div>`);
-    root.appendChild(p);
+    root.appendChild(p); focusHere($("[data-a=x]", p));
     if (wide()) { const a = anchor.getBoundingClientRect(), W = Math.min(360, innerWidth - 16); p.style.width = W + "px"; p.style.left = Math.max(8, Math.min(a.left, innerWidth - W - 8)) + "px";
       const below = a.bottom + 8; if (below + 220 < innerHeight) p.style.top = below + "px"; else p.style.bottom = (innerHeight - a.top + 8) + "px"; } else p.classList.add("sheet");
     let vs = [];
@@ -3834,10 +4046,10 @@ try {
     if (!D || !panel || !c || c.imp) return;
     panel.innerHTML = `<div class="snbx-voice-heading"><strong>Voice dictation</strong><button type="button" class="snb-ib sm" data-hide aria-label="Hide dictation">${I.x}</button></div>
       <small data-privacy>Your browser may process audio online. Bibley doesn't store the audio.</small>
-      <div class="snbx-voice-row"><button type="button" class="fx-btn small primary" data-mic>Start mic</button><meter min="0" max="1" value="0" aria-label="Microphone input level" hidden></meter></div>
+      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control" data-mic>Start mic</button><meter min="0" max="1" value="0" aria-label="Microphone input level" hidden></meter></div>
       <p role="status"></p><p data-partial aria-hidden="true"></p>
-      <label>Review transcript<textarea class="fx-input" rows="3" placeholder="Your words appear here."></textarea></label>
-      <div class="snbx-voice-row"><button type="button" class="fx-btn small primary" data-add>Add to note</button><button type="button" class="fx-btn small" data-discard>Clear &amp; close</button></div>`;
+      <label>Review transcript<textarea class="snbx-transcript" rows="3" placeholder="Your words appear here."></textarea></label>
+      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control snbx-control-emphasis" data-add>Add to note</button><button type="button" class="snbx-action snbx-control" data-discard>Clear &amp; close</button></div>`;
     panel.hidden = false;
     const mic = $('[data-f="mic"]'); mic.setAttribute("aria-expanded", "true");
     $("[data-hide]", panel).onclick = () => { hideDictation(); mic.focus(); };
@@ -3903,8 +4115,9 @@ try {
     if (orig.length > 12000) { toast("That's a long note: select a part (up to 12,000 characters) to check", 4000); return; }
     const Q = []; const masked = orig.split("\n").map(l => /^\s*>\s*["\u201c]/.test(l) ? (Q.push(l), "[[Q" + Q.length + "]]") : l).join("\n");
     if (!masked.replace(/\[\[Q\d+\]\]/g, "").trim()) { toast("Only Bible quotes here: nothing to check"); return; }
-    const btn = $('[data-a="grammar"]'); gBusy = true; if (btn) { btn.classList.add("busy"); btn.disabled = true; }
+    const btn = $('[data-a="study"]'), editing = cur; gBusy = true; if (btn) { btn.classList.add("busy"); btn.disabled = true; }
     modal("Grammar Check", `<div class="snbx-gm"><div class="snbx-gload"><span class="snbx-spin"></span>Checking grammar\u2026</div></div>`, () => {});
+    const loading = $(".snbx-gm");
     try {
       const parts = [], paras = masked.split(/(\n{2,})/); let buf = "";
       paras.forEach(p => { if ((buf + p).length > 2500 && buf.trim()) { parts.push(buf); buf = ""; } buf += p; }); if (buf) parts.push(buf);
@@ -3917,11 +4130,11 @@ try {
         fixed += lead + r.text + tail;
       }
       const out = fixed.replace(/\[\[Q(\d+)\]\]/g, (x, k) => Q[k - 1] != null ? Q[k - 1] : x);
-      if (!root || !cur || $(".snbx-modal").hidden) return;
+      if (!root || cur !== editing || !loading?.isConnected) return;
       gReview(orig, out, s, e, !!sel, by);
     } catch (x) {
       const msg = String(x && x.message || x);
-      if ($(".snbx-modal") && !$(".snbx-modal").hidden) $(".snbx-gm").innerHTML = `<p class="snbx-gerr">${esc(/offline/i.test(msg) ? "You're offline. Grammar Fix needs the internet (or an on-device model that's already loaded)." : "Couldn't check grammar: " + msg.slice(0, 140))}</p><div class="snbx-gbtns"><button type="button" class="fx-btn small" data-g="x">Close</button></div>`, $('[data-g="x"]').onclick = closeModal;
+      if (root && cur === editing && loading?.isConnected) loading.innerHTML = `<p class="snbx-gerr">${esc(/offline/i.test(msg) ? "You're offline. Grammar Fix needs the internet (or an on-device model that's already loaded)." : "Couldn't check grammar: " + msg.slice(0, 140))}</p><div class="snbx-gbtns"><button type="button" class="fx-btn small" data-g="x">Close</button></div>`, $('[data-g="x"]').onclick = closeModal;
     } finally { gBusy = false; if (btn && btn.isConnected) { btn.classList.remove("busy"); btn.disabled = false; } }
   }
   function gReview(orig, out, s, e, isSel, by) {
@@ -3944,10 +4157,7 @@ try {
     };
   }
   const WH = () => window.BibleyWriteHelp;
-  function whTools(tb) {
-    const w = WH(); if (!w) return ""; const p = w.prefs();
-    return (p.helper || p.proverb ? '<span class="sep"></span>' : "") + (p.helper ? tb("fb", w.icons.feedback, "Get feedback (Writing helper)", "Feedback") : "") + (p.proverb ? tb("pv", w.icons.proverb, "Proverb maker", "Proverb") : "");
-  }
+
   function caretMd() { const ta = $(".snb-ta"); if (!ta) return null; wysToTa(); return { md: ta.value, s: ta.selectionStart, e: ta.selectionEnd }; }
   function insertBlockAt(pos, md) { const ta = $(".snb-ta"); if (!ta || !cur || cur.imp) return; ta.focus(); ta.setSelectionRange(pos, pos); insertAt(md, true); }
   function noteFeedback() {
@@ -3963,17 +4173,27 @@ try {
   }
   function postNote() {
     const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
-    const it = curItem(); if (!it || cur.imp) return;
+    const it = curItem(); if (!it || cur.imp || cur.saveError) return;
     if (!it.id) { toast("Write something first, then Post"); return; }
     W.postFromNote({ id: it.id, title: it.title, body: it.body });
   }
-  function modal(title, html, wire) {
+  function modal(title, html, wire, opts = {}) {
     const m = $(".snbx-modal");
-    m.innerHTML = `<div class="snbx-mbox" role="dialog" aria-label="${esc(title)}"><div class="snbx-mh"><b>${esc(title)}</b><button type="button" class="snb-ib" data-a="mx" aria-label="Close">${I.x}</button></div><div class="snbx-mb"></div></div>`;
-    m.hidden = false; $(".snbx-mb", m).append(h(html)); $('[data-a="mx"]', m).onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); };
-    wire($(".snbx-mb", m));
+    if (m.hidden) modalFocus = opts.anchor || document.activeElement;
+    const anchor = opts.anchor && matchMedia("(min-width: 840px)").matches, r = anchor && root.getBoundingClientRect(), a = anchor && opts.anchor.getBoundingClientRect();
+    m.classList.toggle("anchored", !!anchor); m.classList.toggle("note-settings", !!opts.panel);
+    if (anchor) { m.style.setProperty("--menu-right", Math.max(12,r.right-a.right)+"px"); m.style.setProperty("--menu-top", Math.max(12,a.bottom-r.top+6)+"px"); }
+    m.inert = false;
+    m.innerHTML = `<div class="snbx-mbox" role="dialog" aria-modal="true" aria-labelledby="snbx-dialog-title"><div class="snbx-mh"><h2 id="snbx-dialog-title">${esc(title)}</h2><button type="button" class="snb-ib" data-a="mx" aria-label="Close dialog">${I.x}</button></div><div class="snbx-mb"></div></div>`;
+    m.hidden = false; $(".snbx-mb", m).append(h(html)); $('[data-a="mx"]', m).onclick = () => closeModal(); m.onclick = e => { if (e.target === m) closeModal(); };
+    syncLayout(); wire($(".snbx-mb", m));
+    focusHere($(".snbx-mb input:not([type=hidden])", m) || (anchor && firstFocus($(".snbx-mb", m))) || $('[data-a="mx"]', m));
   }
-  function closeModal() { const m = root && $(".snbx-modal"); if (m) { m.hidden = true; m.innerHTML = ""; } }
+  function closeModal(restore = true) {
+    const m = root && $(".snbx-modal"); if (!m) return;
+    m.hidden = true; m.innerHTML = ""; syncLayout();
+    if (restore && !focusHere(modalFocus)) focusHere($("[data-hub=library]")); modalFocus = null;
+  }
 
   const mdOf = it => { const lines = ["# " + (it.title || "Untitled"), "", "_" + bookName(it.nb) + " \u00b7 " + fmtDate(it.updated || Date.now()) + "_", ""];
     if (it.verseText && it.ref0) lines.push(`> "${it.verseText}" \u2014 ${refLabel(it.ref0)}`, "");
@@ -3992,28 +4212,38 @@ try {
     window.addEventListener("afterprint", done); setTimeout(() => { try { window.print(); } catch {} setTimeout(done, 1500); }, 60);
   }
   const noteHtml = it => `<div class="snbx-pm">${esc(bookName(it.nb))} \u00b7 ${esc(fmtDate(it.updated || Date.now()))}</div>${it.verseText ? `<blockquote class="snb-bq">${esc(it.verseText)}</blockquote>` : ""}<div class="snb-body">${render(it.body)}</div>`;
-  function moreMenu() {
+  function moreMenu(panel = false, anchor = null) {
     const it = curItem(); if (!it) return; const listNow = filtered(), lt = listTitle();
     const nbMd = () => ["# " + lt, ""].concat(listNow.map(x => mdOf(x).replace(/^# /, "## "))).join("\n---\n\n");
     const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
     const nbs = books();
-    modal("This note", `<div class="snbx-menu">
-      ${cur.imp ? "" : `<div class="snbx-mt">Note</div>${B("pin", I.pin, cur.n.pinned ? "Unpin" : "Pin to the top")}${B("focus", I.focus, "Focus mode")}${B("mic", I.mic, "Voice dictation")}${B("tpl", I.plus, "New note from a template")}${WH() && WH().prefs().helper ? B("fb", WH().icons.feedback, "Get feedback (Writing helper)") : ""}${WH() && WH().prefs().proverb ? B("pv", WH().icons.proverb, "Proverb maker") : ""}${B("post", I.share, window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings")}
-      ${nbs.length > 1 ? `<div class="snbx-mt">Move to notebook</div><div class="snbx-mvs">${nbs.map(b => `<button type="button" class="snbx-pill${b.id === ($(".snb-nbsel") || {}).value ? " on" : ""}" data-mv="${esc(b.id)}"><i class="snb-dot" style="background:${colorOf(b.color)}"></i>${esc(b.name)}</button>`).join("")}</div>` : ""}`}
-      <div class="snbx-mt">Export note</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("txt", I.dl, "Export as text (.txt)")}${B("copy", I.copy, "Copy formatted text")}${B("print", I.print, "Print / Save as PDF")}${B("share", I.share, "Share")}
-      <div class="snbx-mt">${esc(lt)} \u00b7 ${listNow.length} note${listNow.length === 1 ? "" : "s"}</div>${B("nbmd", I.dl, "Export notebook as Markdown")}${B("nbtxt", I.dl, "Export notebook as text")}${B("nbprint", I.print, "Print notebook")}
-      <div class="snbx-mt">Paper</div><div class="snbx-seg snbx-mpaper">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div>
-      ${cur.imp ? "" : `<div class="snbx-mt"></div>${B("del", I.trash, "Delete note")}`}</div>`, b => {
+    const w = WH(), prefs = w?.prefs();
+    const post = window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings";
+    const group = (title, html, extra = "") => html ? `<section class="snbx-menu-group ${extra}"><h3 class="snbx-mt">${title}</h3>${html}</section>` : "";
+    const actions = B("pin", I.pin, cur.n.pinned ? "Unpin note" : "Pin note") + B("focus", I.focus, "Focus mode") + (cur.imp ? "" : B("mic", I.mic, "Voice dictation") + B("tpl", I.plus, "New note from a template"));
+    const writing = cur.imp ? "" : B("grammar", I.spark, "Check spelling and grammar") + (prefs?.helper ? B("fb", w.icons.feedback, "Get feedback") : "") + (prefs?.proverb ? B("pv", w.icons.proverb, "Proverb maker") : "") + B("post", I.share, post);
+    const move = cur.imp ? "" : `<label class="snbx-move-label" for="snbx-move">Move to notebook</label><select id="snbx-move" class="fx-input"><option value="">No notebook</option>${nbs.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>`;
+    const exporting = B("md", I.dl, "Export as Markdown (.md)") + B("txt", I.dl, "Export as text (.txt)") + B("copy", I.copy, "Copy formatted text") + B("print", I.print, "Print / Save as PDF") + B("share", I.share, "Share");
+    const collection = `<p class="snbx-menu-meta">${esc(lt)} · ${listNow.length} ${listNow.length === 1 ? "note" : "notes"}</p>` + B("nbmd", I.dl, "Export notebook as Markdown") + B("nbtxt", I.dl, "Export notebook as text") + B("nbprint", I.print, "Print notebook");
+    const appearance = `<div class="snbx-seg snbx-mpaper" role="group" aria-label="Paper appearance">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" aria-pressed="${paper() === k}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div>`;
+    modal(panel ? "This note" : "Note actions", `<div class="snbx-menu snbx-note-menu">
+      ${panel ? group("Note actions", actions) : `<button type="button" class="snbx-mi snbx-show-settings" data-m="settings">${I.paper}<span>This note</span>${I.chev}</button>`}
+      ${group("Writing tools", writing)}${group("Organization", move)}${group("Export &amp; sharing", exporting)}
+      ${group("Notebook export", collection)}${group("Appearance", appearance)}${cur.imp ? "" : group("Destructive actions", B("del", I.trash, "Delete note"), "danger")}
+      </div>`, b => {
       b.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); b.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
-      b.querySelectorAll("[data-mv]").forEach(x => x.onclick = () => { const s = $(".snb-nbsel"); if (s) { s.value = x.dataset.mv; dirty(); } closeModal(); toast("Moved to " + bookName(x.dataset.mv)); });
+      const select = $("#snbx-move", b), current = $(".snb-nbsel");
+      if (select && current) { select.value = current.value; select.onchange = () => { current.value = select.value; dirty(); finishSave(); if (!cur?.saveError) { updateEditorContext(); closeModal(); toast("Moved to " + bookName(select.value)); } else closeModal(false); }; }
       b.querySelectorAll("[data-m]").forEach(x => x.onclick = async () => { const a = x.dataset.m; closeModal();
-        if (a === "pin") { const p = $('[data-a="pin"]'); if (p) p.click(); }
-        if (a === "focus") toggleFocus(true);
-        if (a === "mic") { if (!voiceUnmount) dictate(); else $(".snbx-voice textarea").focus(); }
-        if (a === "tpl") pickTemplate(null);
-        if (a === "post") postNote();
+        if (a === "settings") { moreMenu(true); return; }
+        if (a === "grammar") grammar();
         if (a === "fb") noteFeedback();
         if (a === "pv") noteProverb();
+        if (a === "mic") { if (!voiceUnmount) dictate(); else focusHere($(".snbx-voice textarea")); }
+        if (a === "pin") togglePin();
+        if (a === "focus") toggleFocus(true);
+        if (a === "tpl") pickTemplate(null);
+        if (a === "post") postNote();
         if (a === "md") download(fileName(it.title, "md"), mdOf(it), "text/markdown");
         if (a === "txt") download(fileName(it.title, "txt"), noteText(it), "text/plain");
         if (a === "copy") copy(noteText(it));
@@ -4022,8 +4252,8 @@ try {
         if (a === "nbmd") listNow.length ? download(fileName(lt, "md"), nbMd(), "text/markdown") : toast("No notes to export");
         if (a === "nbtxt") listNow.length ? download(fileName(lt, "txt"), [lt.toUpperCase(), ""].concat(listNow.map(noteText).join("\n\n\u2014\u2014\u2014\n\n")).join("\n"), "text/plain") : toast("No notes to export");
         if (a === "nbprint") listNow.length ? printHtml(lt, listNow.map(x => `<h2>${esc(x.title || "Untitled")}</h2>` + noteHtml(x)).join("<hr>")) : toast("No notes to print");
-        if (a === "del") { if (!(await bConfirm("This can't be undone.", { title: "Delete this note?", okLabel: "Delete", danger: true }))) return; cur.gone = true; if (it.id) wr(KT, own().filter(y => y.id !== it.id)); cur = null; toast("Note deleted"); drawSide(); drawItems(); drawEmpty(); setView("list"); }
-      }); });
+        if (a === "del") { if (!(await bConfirm("This can't be undone.", { title: "Delete this note?", okLabel: "Delete", danger: true }))) return; if (it.id && !wr(KT, own().filter(y => y.id !== it.id))) return; cur.gone = true; cur = null; toast("Note deleted"); drawSide(); drawItems(); drawEmpty(); setView("list"); }
+      }); }, { anchor, panel });
   }
 
   function editBook(id) {
@@ -4031,20 +4261,27 @@ try {
     const items = b ? allItems().filter(i => i.nb === b.id) : [];
     let color = b ? b.color : COLORS[nbs.length % COLORS.length][0];
     modal(b ? "Notebook" : "New notebook", `<div class="snb-form">
-        <label class="snb-lbl">Name</label><input class="fx-input snb-bn" maxlength="40" placeholder="e.g. Romans study, Youth group" value="${esc(b ? b.name : "")}">
-        <label class="snb-lbl">Colour</label><div class="snb-colors">${COLORS.map(([k, v]) => `<button type="button" class="snb-col ${k === color ? "on" : ""}" data-c="${k}" style="--c:${v}" aria-label="${k}"></button>`).join("")}</div>
+        <label class="snb-lbl" for="snbx-nb-name">Name</label><input id="snbx-nb-name" class="fx-input snb-bn" maxlength="40" placeholder="e.g. Romans study, Youth group" value="${esc(b ? b.name : "")}">
+        <label class="snb-lbl">Colour</label><div class="snb-colors">${COLORS.map(([k, v]) => `<button type="button" class="snb-col ${k === color ? "on" : ""}" aria-pressed="${k === color}" data-c="${k}" style="--c:${v}" aria-label="${k}"></button>`).join("")}</div>
         <div class="snb-actions"><button type="button" class="u-flex-1 fx-btn primary" data-a="save">${b ? "Save" : "Create notebook"}</button></div>
         ${b ? `<div class="snb-h">This notebook \u00b7 ${items.length} note${items.length === 1 ? "" : "s"}</div><div class="snb-actions">
           <button type="button" class="fx-btn small" data-a="share">${I.share}Share as text</button><button type="button" class="fx-btn small" data-a="copy">${I.copy}Copy all</button>
           <button type="button" class="fx-btn small danger" data-a="del">${I.trash}Delete</button></div>` : ""}</div>`, el => {
-      el.querySelectorAll(".snb-col").forEach(c => c.onclick = () => { color = c.dataset.c; el.querySelectorAll(".snb-col").forEach(x => x.classList.toggle("on", x === c)); });
+      el.querySelectorAll(".snb-col").forEach(c => c.onclick = () => { color = c.dataset.c; el.querySelectorAll(".snb-col").forEach(x => { x.classList.toggle("on", x === c); x.setAttribute("aria-pressed", x === c); }); });
       const after = () => { closeModal(); drawSide(); drawList(); if (cur) drawEditor(); };
       el.querySelector('[data-a="save"]').onclick = () => {
-        const name = el.querySelector(".snb-bn").value.trim(); if (!name) { toast("Give the notebook a name"); return; }
-        commit(); const all = books(); if (b) { const x = all.find(y => y.id === b.id); x.name = name; x.color = color; } else { const nid = uid("nb_"); all.push({ id: nid, name, color, created: Date.now() }); st.nb = nid; st.tab = "notes"; }
-        wr(KN, all); toast(b ? "Notebook saved" : "Notebook created"); after(); setView("list");
+        const f = $(".snb-bn", el), name = f.value.trim(); if (!name) { f.setCustomValidity("Enter a notebook name."); f.reportValidity(); return; }
+        if (!flushDraft()) return;
+        const all = books(), nid = b?.id || uid("nb_");
+        if (b) { const x = all.find(y => y.id === b.id); if (!x) return; Object.assign(x, { name, color }); }
+        else all.push({ id: nid, name, color, created: Date.now() });
+        if (!wr(KN, all)) return;
+        if (!b) { st.nb = nid; st.tab = "notes"; st.tag = null; st.q = ""; }
+        toast(b ? "Notebook saved" : "Notebook created"); after(); setView("list");
       };
-      setTimeout(() => { try { el.querySelector(".snb-bn").focus(); } catch {} }, 60);
+      const input = $(".snb-bn", el);
+      input.oninput = () => input.setCustomValidity("");
+      input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("[data-a=save]", el).click(); } };
       if (b) {
         const txt = () => [b.name.toUpperCase(), ""].concat(items.map(noteText).join("\n\n\u2014\u2014\u2014\n\n")).join("\n");
         el.querySelector('[data-a="share"]').onclick = () => items.length ? shareText(b.name, txt()) : toast("This notebook is empty");
@@ -4052,8 +4289,10 @@ try {
         el.querySelector('[data-a="del"]').onclick = async () => {
           const n = items.filter(i => i.src === "new").length;
           if (!(await bConfirm(`Delete the notebook "${b.name}"?` + (n ? ` Its ${n} note${n > 1 ? "s" : ""} will be kept under All notes.` : ""), { title: "Delete notebook?", okLabel: "Delete", danger: true }))) return;
-          commit(); wr(KN, books().filter(x => x.id !== b.id));
-          if (n) { const all = own(); all.forEach(x => { if (x.nb === b.id) x.nb = ""; }); wr(KT, all); }
+          if (!flushDraft()) return;
+          const before = own(), owns = before.some(x => x.nb === b.id);
+          if (owns && !wr(KT, before.map(x => x.nb === b.id ? Object.assign({}, x, { nb: "" }) : x))) return;
+          if (!wr(KN, books().filter(x => x.id !== b.id))) { if (owns) wr(KT, before); return; }
           if (cur && cur.n.nb === b.id) cur.n.nb = "";
           if (st.nb === b.id) st.nb = "all"; toast("Notebook deleted"); after();
         };
@@ -4074,13 +4313,13 @@ try {
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 
   function openBook(id) {
-    commit(); if (!bookOf(id)) return;
-    st.tab = "book"; st.book = id; st.tag = null; cur = null;
+    if (!flushDraft() || !bookOf(id)) return;
+    st.tab = "book"; st.book = id; st.tag = null; st.q = ""; cur = null;
     drawSide(); drawList(); drawEmpty(); setView("list");
   }
   function pageRow(x) {
     const on = cur && cur.book === st.book && cur.n.id === x.p.id;
-    return `<div class="snb-row snbx-bk-row${on ? " on" : ""}" data-pg="${esc(x.p.id)}" tabindex="0"><span class="snbx-bk-n">${x.n}</span><div class="t"><b>${esc(pageLabel(x.p))}</b><span>${plural(wcount(x.p.body), "word")}</span></div><button type="button" class="snb-ib sm" data-pm="${esc(x.p.id)}" aria-label="Page options">${I.more}</button></div>`;
+    return `<div class="snb-row snbx-bk-row${on ? " on" : ""}" data-pg="${esc(x.p.id)}"><span class="snbx-bk-n">${x.n}</span><button type="button" class="snbx-card-open t"${on ? ' aria-current="page"' : ""}><b>${esc(pageLabel(x.p))}</b><span>${plural(wcount(x.p.body), "word")}</span></button><button type="button" class="snb-ib sm" data-pm="${esc(x.p.id)}" aria-label="Options for ${esc(pageLabel(x.p))}">${I.more}</button></div>`;
   }
   function tocHtml(b, q) {
     const match = p => !q || (String(p.title || "") + "\n" + String(p.body || "") + "\n" + String(p.chapter || "")).toLowerCase().includes(q);
@@ -4090,7 +4329,7 @@ try {
     return out || '<div class="snb-empty">No pages match that search.</div>';
   }
   function wireToc(el, b, after) {
-    el.querySelectorAll(".snbx-bk-row").forEach(r => { const go = () => { if (after) after(); openPage(b.id, r.dataset.pg); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter" && e.target === r) go(); }; });
+    el.querySelectorAll(".snbx-bk-row").forEach(r => { const go = () => { if (after) after(); openPage(b.id, r.dataset.pg); }; $(".snbx-card-open", r).onclick = go; r.onclick = e => { if (!e.target.closest("button")) go(); }; });
     el.querySelectorAll("[data-pm]").forEach(x => x.onclick = e => { e.stopPropagation(); if (after) after(); pageMenu(b.id, x.dataset.pm); });
   }
   function bookPane(box) {
@@ -4116,26 +4355,27 @@ try {
     el.querySelectorAll("[data-a]").forEach(x => { const a = x.dataset.a;
       const go = a === "bdet" ? () => bookForm(b.id) : a === "bread" ? () => { const f = bookOf(b.id); if (f && f.pages.length) openPage(b.id, f.pages[0].id); else addPage(b.id, { chapter: "Chapter 1" }); }
         : a === "baddp" ? () => addPage(b.id) : a === "baddc" ? () => addPage(b.id, { chapter: "Chapter " + bc(1), focusCh: true }) : null;
-      if (!go) return; x.onclick = go; if (x.getAttribute("role") === "button") x.onkeydown = e => { if (e.key === "Enter") go(); }; });
+      if (!go) return; x.onclick = go; if (x.getAttribute("role") === "button") x.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }; });
   }
 
-  function openPage(bid, pid, dir) {
-    commit(); const b = bookOf(bid), p = b && b.pages.find(x => x.id === pid); if (!p) return;
+  function openPage(bid, pid, dir, fresh = false) {
+    if (!flushDraft()) return;
+    const b = bookOf(bid), p = b && b.pages.find(x => x.id === pid); if (!p) return;
     const was = st.tab === "book" && st.book === bid; st.tab = "book"; st.book = bid;
-    cur = { n: { id: p.id, title: p.title || "", body: p.body || "", chapter: p.chapter || "", tags: [], nb: "", pinned: false, tpl: "blank", created: p.created, updated: p.updated, _p0: false }, imp: false, book: bid, hist: [], hi: -1, saved: true };
+    cur = { n: { id: p.id, title: p.title || "", body: p.body || "", chapter: p.chapter || "", tags: [], nb: "", pinned: false, tpl: "blank", created: p.created, updated: p.updated, _p0: false }, imp: false, book: bid, hist: [], hi: -1, saved: true, displayMode: fresh ? "write" : null };
     if (!was) { drawSide(); drawList(); }
     drawEditor(); drawItems(); setView("ed");
     const pg = $(".snbx-ed .snbx-page"); if (dir && pg) { pg.classList.add("snbx-turn-" + dir); setTimeout(() => pg.classList.remove("snbx-turn-" + dir), 420); }
   }
   function addPage(bid, o) {
-    o = o || {}; commit(); const b = bookOf(bid); if (!b) return;
+    o = o || {}; if (!flushDraft()) return; const b = bookOf(bid); if (!b) return;
     const p = newPage(o.chapter), i = cur && cur.book === bid && o.after ? b.pages.findIndex(x => x.id === cur.n.id) : -1;
     if (i >= 0) b.pages.splice(i + 1, 0, p); else b.pages.push(p);
-    if (!saveBk(b)) return; drawSide(); openPage(bid, p.id, "next");
-    setTimeout(() => { const el = root && $(o.focusCh ? ".snbx-bk-chin" : ".snb-tin"); if (el) { try { el.focus(); if (o.focusCh) el.select(); } catch {} } }, 80);
+    if (!saveBk(b)) return; drawSide(); openPage(bid, p.id, "next", true);
+    const el = root && $(o.focusCh ? ".snbx-bk-chin" : ".snb-tin"); if (focusHere(el) && o.focusCh) el.select();
   }
   function turnPage(d) {
-    if (!cur || !cur.book) return; commit(); const b = bookOf(cur.book); if (!b) return;
+    if (!cur || !cur.book || !flushDraft()) return; const b = bookOf(cur.book); if (!b) return;
     const i = b.pages.findIndex(x => x.id === cur.n.id), j = i + d;
     if (j < 0) { toast("This is the first page"); return; } if (j >= b.pages.length) { toast("This is the last page"); return; }
     openPage(b.id, b.pages[j].id, d > 0 ? "next" : "prev");
@@ -4159,11 +4399,11 @@ try {
   function commitPage() {
     const n = cur.n, ta = $(".snb-ta"), tin = $(".snb-tin"), chi = $(".snbx-bk-chin"); if (!ta || !tin) return n.id;
     const title = tin.value.trim(), text = ta.value.replace(/\s+$/, ""), ch = chi ? chi.value.trim() : n.chapter || "";
-    if (title === n.title && text === n.body && ch === (n.chapter || "")) { cur.saved = true; return n.id; }
-    const b = bookOf(cur.book), p = b && b.pages.find(x => x.id === n.id); if (!p) { cur.saved = true; return null; }
+    if (title === n.title && text === n.body && ch === (n.chapter || "")) { cur.saved = true; cur.saveError = false; return n.id; }
+    const b = bookOf(cur.book), p = b && b.pages.find(x => x.id === n.id); if (!p) { cur.saved = false; cur.saveError = true; return null; }
     Object.assign(p, { title, body: text, chapter: ch, updated: Date.now() });
-    if (!saveBk(b)) return null;
-    Object.assign(n, { title, body: text, chapter: ch, updated: p.updated }); cur.saved = true; return n.id;
+    if (!saveBk(b)) { cur.saved = false; cur.saveError = true; return null; }
+    Object.assign(n, { title, body: text, chapter: ch, updated: p.updated }); cur.saved = true; cur.saveError = false; return n.id;
   }
   function afterBookChange(bid, keepPage) {
     drawSide(); drawList();
@@ -4171,7 +4411,7 @@ try {
     else if (!cur) drawEmpty();
   }
   function movePage(bid, pid, d) {
-    commit(); const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid), j = i + d;
+    if (!flushDraft()) return; const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid), j = i + d;
     if (i < 0 || j < 0 || j >= b.pages.length) { toast(d < 0 ? "Already the first page" : "Already the last page"); return; }
     const lo = Math.min(i, j), A = b.pages[lo], B = b.pages[lo + 1], la = String(A.chapter || "").trim(), lb = String(B.chapter || "").trim();
     b.pages[lo] = B; b.pages[lo + 1] = A; if (la && !lb) { B.chapter = A.chapter; A.chapter = ""; }
@@ -4182,7 +4422,7 @@ try {
   async function deletePage(bid, pid) {
     const b0 = bookOf(bid), p0 = b0 && b0.pages.find(x => x.id === pid); if (!p0) return;
     if (!(await bConfirm("\u201c" + pageLabel(p0) + "\u201d will be removed from this book. This can't be undone.", { title: "Delete this page?", okLabel: "Delete", danger: true }))) return;
-    commit(); const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid); if (i < 0) return;
+    if (!flushDraft()) return; const b = bookOf(bid); if (!b) return; const i = b.pages.findIndex(x => x.id === pid); if (i < 0) return;
     const [gone] = b.pages.splice(i, 1); const nx = b.pages[i];
     if (String(gone.chapter || "").trim() && nx && !String(nx.chapter || "").trim()) nx.chapter = gone.chapter;
     if (!saveBk(b)) return; toast("Page deleted");
@@ -4206,11 +4446,11 @@ try {
     });
   }
   function bookMenu(bid) {
-    commit(); const b = bookOf(bid); if (!b) return; const onPage = cur && cur.book === bid ? b.pages.findIndex(x => x.id === cur.n.id) : -1;
+    const b = bookOf(bid); if (!b) return; const onPage = cur && cur.book === bid ? b.pages.findIndex(x => x.id === cur.n.id) : -1;
     const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
     const W = window.BibleyWritings;
     modal(b.title || "Book", `<div class="snbx-menu">
-      ${onPage >= 0 ? `<div class="snbx-mt">This page \u00b7 ${onPage + 1} of ${b.pages.length}</div>${B("addp", I.plus, "Add a page after this one")}${B("addc", I.plus, "Start a new chapter after this page")}${onPage > 0 ? B("up", sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), "Move page earlier") : ""}${onPage < b.pages.length - 1 ? B("down", sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), "Move page later") : ""}${B("focus", I.focus, "Focus mode")}` : ""}
+      ${onPage >= 0 ? `<div class="snbx-mt">This page \u00b7 ${onPage + 1} of ${b.pages.length}</div>${B("addp", I.plus, "Add a page after this one")}${B("addc", I.plus, "Start a new chapter after this page")}${onPage > 0 ? B("up", sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), "Move page earlier") : ""}${onPage < b.pages.length - 1 ? B("down", sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), "Move page later") : ""}${B("focus", I.focus, "Focus mode")}${W ? B("post-page", I.share, "Post this page to Writings") : ""}` : ""}
       <div class="snbx-mt">Book</div>${B("toc", I.list, "Contents")}${B("det", I.edit, "Title, author and cover")}
       <div class="snbx-mt">Export book</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("print", I.print, "Print / Save as PDF")}${W ? B("post", I.share, W.postedFor && W.postedFor(b.id) ? "Update book in Writings" : "Post book to Writings") : ""}
       ${onPage >= 0 ? `<div class="snbx-mt">Paper</div><div class="snbx-seg snbx-mpaper">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div><div class="snbx-mt"></div>${B("del", I.trash, "Delete this page")}` : ""}</div>`, el => {
@@ -4224,6 +4464,7 @@ try {
         if (a === "md") { const f = bookOf(bid); download(fileName(f.title || "book", "md"), bookMd(f), "text/markdown"); }
         if (a === "print") bookPrint(bookOf(bid));
         if (a === "post") postBook(bid);
+        if (a === "post-page") postPage();
         if (a === "del" && pid) deletePage(bid, pid); }); });
   }
   function bookForm(id) {
@@ -4231,10 +4472,10 @@ try {
     let cover = b ? coverOf(b.cover)[0] : COVERS[all.length % COVERS.length][0];
     modal(b ? "Book details" : "New book", `<div class="snb-form snbx-bkf">
         <div class="snbx-bk-cover xs" style="--bk:${coverOf(cover)[2]}">${coverInner(b || { title: "" })}</div>
-        <label class="snb-lbl">Title</label><input class="fx-input snbx-bkf-t" maxlength="80" placeholder="e.g. Walking with God" value="${esc(b ? b.title : "")}">
-        <label class="snb-lbl">Subtitle</label><input class="fx-input snbx-bkf-s" maxlength="120" placeholder="Optional" value="${esc(b ? b.subtitle || "" : "")}">
-        <label class="snb-lbl">Author</label><input class="fx-input snbx-bkf-a" maxlength="80" placeholder="Your name" value="${esc(b ? b.author || "" : "")}">
-        <label class="snb-lbl">Cover</label><div class="snb-colors">${COVERS.map(([k, l, g]) => `<button type="button" class="snb-col ${k === cover ? "on" : ""}" data-c="${k}" style="--c:${g}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join("")}</div>
+        <label class="snb-lbl" for="snbx-book-t">Title</label><input id="snbx-book-t" class="fx-input snbx-bkf-t" maxlength="80" placeholder="e.g. Walking with God" value="${esc(b ? b.title : "")}">
+        <label class="snb-lbl" for="snbx-book-s">Subtitle</label><input id="snbx-book-s" class="fx-input snbx-bkf-s" maxlength="120" placeholder="Optional" value="${esc(b ? b.subtitle || "" : "")}">
+        <label class="snb-lbl" for="snbx-book-a">Author</label><input id="snbx-book-a" class="fx-input snbx-bkf-a" maxlength="80" placeholder="Your name" value="${esc(b ? b.author || "" : "")}">
+        <label class="snb-lbl">Cover</label><div class="snb-colors">${COVERS.map(([k, l, g]) => `<button type="button" class="snb-col ${k === cover ? "on" : ""}" aria-pressed="${k === cover}" data-c="${k}" style="--c:${g}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join("")}</div>
         <div class="snb-actions"><button type="button" class="u-flex-1 fx-btn primary" data-a="save">${b ? "Save" : "Create book"}</button></div>
         ${b ? `<div class="snb-h">This book \u00b7 ${plural(b.pages.length, "page")}</div><div class="snb-actions">
           <button type="button" class="fx-btn small" data-a="md">${I.dl}Markdown</button><button type="button" class="fx-btn small" data-a="print">${I.print}Print / PDF</button>
@@ -4242,22 +4483,25 @@ try {
       const prev = el.querySelector(".snbx-bk-cover"), fT = el.querySelector(".snbx-bkf-t"), fS = el.querySelector(".snbx-bkf-s"), fA = el.querySelector(".snbx-bkf-a");
       const paint = () => { prev.style.setProperty("--bk", coverOf(cover)[2]); prev.innerHTML = coverInner({ title: fT.value.trim() || "Untitled book", subtitle: fS.value.trim(), author: fA.value.trim() }); };
       [fT, fS, fA].forEach(f => f.addEventListener("input", paint)); paint();
-      el.querySelectorAll(".snb-col").forEach(c => c.onclick = () => { cover = c.dataset.c; el.querySelectorAll(".snb-col").forEach(x => x.classList.toggle("on", x === c)); paint(); });
+      el.querySelectorAll(".snb-col").forEach(c => c.onclick = () => { cover = c.dataset.c; el.querySelectorAll(".snb-col").forEach(x => { x.classList.toggle("on", x === c); x.setAttribute("aria-pressed", x === c); }); paint(); });
       el.querySelector('[data-a="save"]').onclick = () => {
-        const title = fT.value.trim(); if (!title) { toast("Give the book a title"); return; }
-        commit(); const subtitle = fS.value.trim(), author = fA.value.trim();
+        const title = fT.value.trim(); if (!title) { fT.setCustomValidity("Enter a book title."); fT.reportValidity(); return; }
+        if (!flushDraft()) return; const subtitle = fS.value.trim(), author = fA.value.trim();
         if (b) { const x = bookOf(b.id); if (!x) return; Object.assign(x, { title, subtitle, author, cover }); if (!saveBk(x)) return; closeModal(); toast("Book saved"); afterBookChange(b.id, true); return; }
         const t = Date.now(), nb = { id: uid("bk_"), title, subtitle, author, cover, created: t, updated: t, pages: [newPage("Chapter 1")] };
         if (!saveBk(nb)) return; closeModal(); toast("Book created"); openBook(nb.id);
       };
-      setTimeout(() => { try { fT.focus(); } catch {} }, 60);
+      fT.oninput = () => fT.setCustomValidity("");
+      fT.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("[data-a=save]", el).click(); } };
       if (b) {
         el.querySelector('[data-a="md"]').onclick = () => { commit(); const f = bookOf(b.id); download(fileName(f.title || "book", "md"), bookMd(f), "text/markdown"); };
         el.querySelector('[data-a="print"]').onclick = () => { commit(); closeModal(); bookPrint(bookOf(b.id)); };
         el.querySelector('[data-a="del"]').onclick = async () => {
           if (!(await bConfirm(`Delete the book "${b.title}" and its ${plural(b.pages.length, "page")}? This can't be undone. Your notes and notebooks are not affected.`, { title: "Delete book?", okLabel: "Delete", danger: true }))) return;
-          if (cur && cur.book === b.id) { cur.gone = true; cur = null; } else commit();
-          wr(KB, bks().filter(x => x.id !== b.id)); closeModal();
+          if (cur?.book !== b.id && !flushDraft()) return;
+          if (!wr(KB, bks().filter(x => x.id !== b.id))) return;
+          if (cur?.book === b.id) { clearTimeout(saveT); cur.gone = true; cur = null; }
+          closeModal();
           if (st.tab === "book" && st.book === b.id) { st.tab = "notes"; st.nb = "all"; st.book = null; }
           toast("Book deleted"); drawSide(); drawList(); if (cur) drawEditor(); else drawEmpty(); setView("list");
         };
@@ -4286,7 +4530,7 @@ try {
   }
   function postPage() {
     const W = window.BibleyWritings; if (!W) { toast("Writings is still loading"); return; }
-    if (!cur || !cur.book) return; commit(); const b = bookOf(cur.book); if (!b) return; const i = b.pages.findIndex(x => x.id === cur.n.id);
+    if (!cur || !cur.book || !flushDraft()) return; const b = bookOf(cur.book); if (!b) return; const i = b.pages.findIndex(x => x.id === cur.n.id);
     const n = cur.n; if (!String(n.body || "").trim()) { toast("Write something first, then Post"); return; }
     const title = String(n.title || "").trim() || [b.title, chapterAt(b, i)].filter(Boolean).join(" \u00b7 ") || "Page " + (i + 1);
     W.postFromNote({ id: n.id, title, body: n.body });
@@ -4304,13 +4548,13 @@ try {
     if (q) list = list.filter(x => ((x.text || "") + " " + (x.ref || "")).toLowerCase().includes(q));
     list.sort((a, b) => sortMode() === "recent" ? (b.added || 0) - (a.added || 0) : (a.bookIdx - b.bookIdx) || (a.chapter - b.chapter) || (a.verseNum - b.verseNum));
     const el = h(`<div>
-      <div class="snb-chips">${["all"].concat(Object.keys(HLC)).map(c => `<button type="button" class="snb-chip ${st.hl === c ? "on" : ""}" data-c="${c}">${c === "all" ? "All colours" : `<i class="snb-dot lg" style="background:${HLC[c]}"></i>${c[0].toUpperCase() + c.slice(1)}`}</button>`).join("")}</div>
+      <div class="snb-chips">${["all"].concat(Object.keys(HLC)).map(c => `<button type="button" class="snb-chip ${st.hl === c ? "on" : ""}" aria-pressed="${st.hl === c}" data-c="${c}">${c === "all" ? "All colours" : `<i class="snb-dot lg" style="background:${HLC[c]}"></i>${c[0].toUpperCase() + c.slice(1)}`}</button>`).join("")}</div>
       <p class="snb-hint">Tap a verse in the reader, then pick a colour to highlight it.</p>
       <div class="snb-list">${list.length ? list.map(x => `<article class="snb-hl" data-k="${esc(x.key)}" style="--hc:${HLC[x.color] || HLC.yellow}">
-        <div class="snb-hl-top"><b>${esc(x.ref || (BOOKS[x.bookIdx][1] + " " + x.chapter + ":" + x.verseNum))}</b><button type="button" class="snb-ib" data-n="${esc(x.key)}" aria-label="Start a note on this verse" title="New note">${I.edit}</button></div>
+        <div class="snb-hl-top"><button type="button" class="snbx-card-open" data-a="go">${esc(x.ref || (BOOKS[x.bookIdx][1] + " " + x.chapter + ":" + x.verseNum))}</button><button type="button" class="snb-ib" data-n="${esc(x.key)}" aria-label="Start a note on this verse" title="New note">${I.edit}</button></div>
         <p>${esc(x.text || "")}</p></article>`).join("") : `<div class="snb-empty">${q ? "No highlights match." : "No highlights yet."}</div>`}</div></div>`);
     pane.append(el);
-    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { st.hl = b.dataset.c; reopenPane(pane, hlPane); });
+    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { st.hl = b.dataset.c; reopenPane(pane, hlPane); focusHere([...pane.querySelectorAll("[data-c]")].find(x => x.dataset.c === st.hl)); });
     el.querySelectorAll(".snb-hl").forEach(a => a.onclick = e => { const x = list.find(y => y.key === a.dataset.k); if (!x) return;
       if (e.target.closest("[data-n]")) { pickTemplate({ ref: x.ref || refLabel({ b: x.bookIdx, c: x.chapter, v: x.verseNum }), text: x.text }); return; }
       jumpRef({ b: x.bookIdx, c: x.chapter, v: x.verseNum }); });
@@ -4324,26 +4568,26 @@ try {
     vl.sort((a, b) => (b.added || 0) - (a.added || 0));
     const el = h(`<div>
       <div class="snb-h">Bookmarked verses</div>
-      <div class="snb-list">${vl.length ? vl.map(x => `<article class="snb-hl snb-bmk" data-k="${esc(x.key)}"><div class="snb-hl-top"><b>${SB}${esc(x.ref || "")}</b><span class="snb-date">${esc(fmtDate(x.added))}</span></div>${x.text ? `<p>${esc(x.text)}</p>` : ""}</article>`).join("") : `<div class="snb-empty sm">No bookmarked verses yet.</div>`}</div>
+      <div class="snb-list">${vl.length ? vl.map(x => `<article class="snb-hl snb-bmk" data-k="${esc(x.key)}"><div class="snb-hl-top"><button type="button" class="snbx-card-open">${SB}${esc(x.ref || "Bookmarked verse")}</button><span class="snb-date">${esc(fmtDate(x.added))}</span></div>${x.text ? `<p>${esc(x.text)}</p>` : ""}</article>`).join("") : `<div class="snb-empty sm">No bookmarked verses yet.</div>`}</div>
       <div class="snb-h">Bookmarked chapters</div>
-      <div class="snb-group">${cl.length ? cl.map((x, i) => `<div class="snb-row" data-i="${i}">${I.bm}<div class="t"><b>${esc(BOOKS[x.bookIdx][1] + " " + x.chapter)}</b></div>${I.chev}</div>`).join("") : `<div class="snb-empty sm">No bookmarked chapters yet.</div>`}</div></div>`);
+      <div class="snb-group">${cl.length ? cl.map((x, i) => `<button type="button" class="snb-row snbx-saved-chapter" data-i="${i}">${I.bm}<span class="t"><b>${esc(BOOKS[x.bookIdx][1] + " " + x.chapter)}</b></span>${I.chev}</button>`).join("") : `<div class="snb-empty sm">No bookmarked chapters yet.</div>`}</div></div>`);
     pane.append(el);
     el.querySelectorAll(".snb-bmk").forEach(a => a.onclick = () => { const x = vl.find(y => y.key === a.dataset.k); if (x) jumpRef({ b: x.bookIdx, c: x.chapter, v: x.verseNum, ve: x.verseEnd || null }); });
-    el.querySelectorAll(".snb-row[data-i]").forEach(r => r.onclick = () => { const x = cl[+r.dataset.i]; jumpRef({ b: x.bookIdx, c: x.chapter, v: null }); });
+    el.querySelectorAll(".snbx-saved-chapter[data-i]").forEach(r => r.onclick = () => { const x = cl[+r.dataset.i]; jumpRef({ b: x.bookIdx, c: x.chapter, v: null }); });
   }
 
+  function startTemplate(id, verse) {
+    const t = tplOf(id), now = Date.now();
+    const nb = books().some(x => x.id === st.nb) ? st.nb : (ensureDefault()[0] || {}).id;
+    const ttl = t.id === "blank" ? (verse ? verse.ref : "") : t.name + " · " + (verse ? verse.ref : fmtDate(now));
+    openNew({ id: null, nb, title: ttl, body: t.body(verse) + (t.id === "blank" && verse ? vq(verse) + "\n\n" : ""), tags: [], pinned: false, tpl: t.id, created: now, updated: now });
+  }
   function pickTemplate(verse) {
     if (!isOpen()) open({});
-    modal("New note", `<div>${verse ? `<div class="snb-attach">${I.link}<span>${esc(verse.ref)}</span></div>` : ""}
-        <p class="snb-hint">Pick a study template.</p>
+    modal("Study templates", `<div>${verse ? `<div class="snb-attach">${I.link}<span>${esc(verse.ref)}</span></div>` : ""}
+        <p class="snb-hint">Start with a structure, or choose Blank.</p>
         <div class="snb-tpls">${TPL.map(t => `<button type="button" class="snb-tpl" data-t="${t.id}"><span class="ic">${t.ic}</span><b>${esc(t.name)}</b><span>${esc(t.d)}</span></button>`).join("")}</div></div>`, el => {
-      el.querySelectorAll(".snb-tpl").forEach(b => b.onclick = () => {
-        const t = tplOf(b.dataset.t), now = Date.now();
-        const nb = books().some(x => x.id === st.nb) ? st.nb : (ensureDefault()[0] || {}).id;
-        const ttl = t.id === "blank" ? (verse ? verse.ref : "") : t.name + (verse ? " \u00b7 " + verse.ref : " \u00b7 " + new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-        closeModal();
-        openNew({ id: null, nb, title: ttl, body: t.body(verse) + (t.id === "blank" && verse ? vq(verse) + "\n\n" : ""), tags: [], pinned: false, tpl: t.id, created: now, updated: now });
-      });
+      el.querySelectorAll(".snb-tpl").forEach(b => b.onclick = () => { closeModal(); startTemplate(b.dataset.t, verse); });
     });
   }
 
@@ -4358,6 +4602,7 @@ try {
   function newFromVerse(t) { if (!t) return; ensureDefault(); open({}); pickTemplate({ ref: t.ref, text: t.text }); }
 
   function openWritingDraft(w, ids) {
+    if (!flushDraft()) return null;
     const existing = own().find(n => ids.includes(n.id));
     if (existing) { open({ nb: existing.nb }); openNote(existing.id); return existing.id; }
     const now = Date.now(), nb = ensureDefault()[0]?.id;
