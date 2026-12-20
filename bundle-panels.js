@@ -408,11 +408,10 @@ try {
         if (se) o.season = { name: se.name, color: se.color, feast: fe[0] || "", next: nf ? nf.name : "", nextDay: nf ? nf.day : "", nextIn: nf ? T.dates.diffDays(today, nf.day) : 0 };
       } catch (e) {}
     }
-    try { const J = window.BibleyJournal; if (J) { const l = J.store.list(), d = T ? T.dates.dayStr() : ""; o.journal = { count: l.length, today: l.filter(e => e.date === d).length, last: l.reduce((m, e) => e.date > m ? e.date : m, "") }; } } catch (e) {}
     try { const F = window.BibleyFasting; const a = F && F.active(); o.fast = a ? { kind: a.kind || "", start: a.start, goal: a.goal || 0, hours: Math.floor((Date.now() - a.start) / 3600e3) } : null; } catch (e) {}
     try { const M = window.BibleyMemVerse; if (M && (!M.enabled || M.enabled())) { const s = M.stats(); o.mem = { due: s.due | 0, total: s.total | 0 }; o.memDue = s.due | 0; } } catch (e) {}
     o.seasonName = o.season ? o.season.name : ""; o.seasonColor = o.season ? o.season.color : "";
-    o.journalCount = o.journal ? o.journal.count : 0; o.fastRunning = o.fast ? 1 : 0; o.fastHours = o.fast ? o.fast.hours : 0;
+    o.fastRunning = o.fast ? 1 : 0; o.fastHours = o.fast ? o.fast.hours : 0;
     if (o.memDue == null) o.memDue = 0;
     o.updated = Date.now();
     return o;
@@ -428,7 +427,7 @@ try {
   }
   if (NAT()) {
     const hook = () => {
-      try { ["BibleyJournal", "BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
+      try { ["BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
       window.addEventListener("bibley-memverses", () => send());
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send(true); });
       setInterval(() => send(), 15 * 60e3);
@@ -1909,7 +1908,7 @@ try {
     });
   } };
 
-  const TIP_CATS = [["all", "All"], ["nb", "Notebook"], ["ai", "AI & Models"], ["read", "Reading & Study"], ["lb", "Lost Books"], ["acct", "Accounts & Sync"], ["look", "Appearance & Offline"], ["ten", "Journal, calendar & more"]];
+  const TIP_CATS = [["all", "All"], ["nb", "Notebook"], ["ai", "AI & Models"], ["read", "Reading & Study"], ["lb", "Lost Books"], ["acct", "Accounts & Sync"], ["look", "Appearance & Offline"], ["ten", "Calendar & more"]];
   const TIPS = [
     ["ai", "Bibley 4.0 or Bibley 3.0", "Bibley 4.0 is the smarter Bibley Agent: a bigger language model with fuller answers, about a 1 GB download, best on newer phones and computers. It only downloads when you pick it. Bibley 3.0 is lighter and runs on any phone. Both share the same look-ups. Pick either in the engine pill or Settings > AI Engine.", "bibley 4.0 smarter bigger model download 1 gb", "aiengine"],
     ["ai", "Bibley 3.0", "Bibley 3.0 is Bibley's lighter AI. It runs on your phone and knows Hebrew, Greek and English word meanings, finds verses and, with its full model on, talks with you. Every AI feature in the app uses it.", "bibley agents agent bibley 3.0 model local offline download hebrew greek", "aiengine"],
@@ -1929,7 +1928,7 @@ try {
     ["nb", "Verse preview", "Any reference in a note (like John 3:16) becomes a link: tap it to read the verse, copy it or jump to the chapter.", "verse preview popover link reference tap", ""],
     ["nb", "Write, Split and Preview", "Write to type, Preview to see formatting with tappable checklists. Split shows both side by side on wider screens.", "write split preview mode markdown", ""],
     ["nb", "Formatting & checklists", "Use the toolbar for headings, bold, italic, quotes, callout boxes, lists and checklists (- [ ]). Tick boxes in Preview.", "format toolbar heading bold italic quote callout list checklist", ""],
-    ["nb", "9 study templates", "New note offers SOAP, Sermon Notes, Verse Breakdown, Prayer Journal, Character Study, Chapter Summary, Devotional, Word Study or blank.", "templates soap sermon prayer character chapter devotional word", ""],
+    ["nb", "9 study templates", "New note offers SOAP, Sermon Notes, Verse Breakdown, Prayer Notes, Character Study, Chapter Summary, Devotional, Word Study or blank.", "templates soap sermon prayer character chapter devotional word", ""],
     ["nb", "Paper, focus & dictation", "From \u22ef pick Clean, Warm Parchment or Lined paper, turn on Focus mode for distraction-free writing, or dictate with your voice where the browser supports it.", "paper parchment lined focus mode dictation voice microphone", ""],
     ["nb", "Export & print", "From \u22ef export a note or a whole notebook as Markdown or text, copy it, share it, or Print / Save as PDF.", "export markdown md txt pdf print share copy", ""],
     ["nb", "Keyboard shortcuts", "Ctrl/\u2318+B bold, Ctrl/\u2318+I italic, Ctrl/\u2318+Z undo, Shift+Ctrl/\u2318+Z or Ctrl+Y redo, Esc closes popups and Focus mode. Enter continues lists.", "keyboard shortcuts ctrl cmd undo redo bold italic escape", ""],
@@ -1966,8 +1965,7 @@ try {
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
     ["ten", "The Progress tab", "Progress in the bottom bar shows your week, month, year or all time: time in Bibley, chapters and verses read, active days, streaks, books finished, a 12-month heatmap (tap a day for its recap) and how much of each kind of book you've read.", "progress stats statistics heatmap streak time chapters books genre testament", "layout"],
     ["ten", "Name your highlight colours", "Tap a verse: the names under the colour dots are yours to change. Tap them (or More > Highlight colours) to rename the colours, like Promise or Prayer. In My Bible > Highlights tap a colour to see only those verses.", "highlight colours colors legend label name filter", ""],
-    ["ten", "Read with your notes beside you", "Tap Notes in the bottom bar, then Bible to read a chapter beside your Notebook or Journal. On phones the Bible sits above your notes. Older split-screen chapter notes are in Chapter notes in the Notebook.", "split screen notes reader chapter side", ""],
-    ["ten", "Journal", "Open Notes, then Journal, to keep prayers and reflections with a date and linked verses. Signed in, your journal syncs across devices.", "journal diary reflection verse sync", ""],
+    ["ten", "Read with your notes beside you", "Tap Notes in the bottom bar, then Bible to read a chapter beside your Notebook. On phones the Bible sits above your notes. Older split-screen chapter notes are in Chapter notes in the Notebook.", "split screen notes reader chapter side", ""],
     ["ten", "Calendar and church seasons", "More > Calendar shows the church year (Advent, Christmas, Lent, Holy Week, Easter, Pentecost and the seasons between, with their colours), your reading plan's reading for each date and your own events. Tap a day for its season, feast and readings.", "calendar church year seasons advent lent easter pentecost feast plan events", ""],
     ["ten", "Getting reminders on time", "Calendar reminders show as notifications when you allow them. A web app can't wake itself at an exact time, so reminders come while Bibley is open or running in the background; one missed while it was closed shows the next time you open Bibley. For the most reliable reminders, install Bibley to your home screen and keep notifications allowed.", "reminders notifications alarm calendar on time install", "device"],
     ["ten", "Fasting", "More > Fasting starts a timer with a goal and what you're praying about. End it with a note and it joins your history. A card on Today shows a fast while it runs, and Bibley tells you when you reach your goal.", "fasting fast timer prayer goal history", ""],
@@ -1977,7 +1975,7 @@ try {
     ["ten", "Verse wallpapers", "More > Verse wallpaper (or Wallpaper in Image Maker) makes a picture sized for your screen, with room left for the clock. Choose Lock screen or Home screen, then Save or Share. To use it: Android, open the picture in Photos or Gallery, tap the menu and Set as wallpaper; iPhone, open it in Photos, tap Share, then Use as Wallpaper. A web app can't set the wallpaper itself.", "wallpaper lock screen home screen background phone verse image", ""],
     ["ten", "Read aloud on the lock screen", "While a chapter is read aloud, your phone's lock screen and notification area show it with play, pause and next or previous chapter, where your browser supports it. Some browsers pause speech when the screen locks; Bibley Voice keeps going longer than the device voice.", "lock screen media controls background audio read aloud", "audio"],
     ["ten", "Music on Recap", "Open Recap and tap play for calm hymn music while you look back. The hymn tunes are hundreds of years old (public domain) and played by Bibley itself, so nothing downloads.", "music hymns recap play", ""],
-    ["ten", "More cards on Today", "Today can show Church season, This week, Journal and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in The Potter\u2019s Wheel > Home & navigation.", "today cards widgets dashboard reorder", "layout"],
+    ["ten", "More cards on Today", "Today can show Church season, This week and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in The Potter\u2019s Wheel > Home & navigation.", "today cards widgets dashboard reorder", "layout"],
     ["look", "Time with God", "A calm screen with today's verse and a prayer timer. In the Android app your phone's Do Not Disturb can switch on for the session.", "time with god prayer timer do not disturb focus", "device"]
   ];
   let tipCat = "all", tipQ = "";
@@ -2080,7 +2078,7 @@ try {
     const M_ = M(), memOn = !!(M_ && M_.enabled && M_.enabled());
     const sec = (t, body) => '<p class="u-mt-16px"><b class="u-fs-15px">' + t + "</b></p>" + body;
     el.innerHTML = '<div class="bs-card bs-prose">' +
-      "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, journal, chats) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
+      "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, chats, and data from older versions) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
         "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
       sec("Asking the AI",
@@ -2095,7 +2093,7 @@ try {
       sec("Call Bibley and read-aloud",
         "<p>When you call Bibley, each thing you say is recorded as a short clip and sent to <b>bibley-ai-proxy.vercel.app</b> or its backup <b>bibley-ai.sites.tab.bot</b>, which turn it into text with Whisper on <b>Groq</b>. Bibley doesn't keep the recording. The answer works like Asking the AI above, and its natural voice is made from the answer's text by the same server. The words of the call are saved as a chat on this phone. Dramatized reading sends the chapter's text to <b>bibley-ai-proxy.vercel.app</b> (Google Gemini) to choose who speaks each line, and Studio voices are made there too. Bibley Voice reads on this phone.</p>") +
       sec("Your account (when you sign in)",
-        "<p>Your username, a scrambled key made from your password on this phone (the server never stores your password), and what you choose to sync (highlights, notes, plans, settings, journal and prayer entries) are stored on Bibley's server <b>bibley-api.bibley.workers.dev</b> (Cloudflare). They're stored as you wrote them, not end-to-end encrypted. Your Writings live there too. Accounts that haven't moved yet use the old server <b>bibley.sites.tab.bot</b> until December 20, 2026.</p>") +
+        "<p>Your username, a scrambled key made from your password on this phone (the server never stores your password), and what you choose to sync (highlights, notes, plans, settings, prayer entries, and data synced by older versions) are stored on Bibley's server <b>bibley-api.bibley.workers.dev</b> (Cloudflare). They're stored as you wrote them, not end-to-end encrypted. Your Writings live there too. Accounts that haven't moved yet use the old server <b>bibley.sites.tab.bot</b> until December 20, 2026.</p>") +
       sec("Friends and share links",
         "<p>Friends, reading groups, notes you choose to share, your reading (only if you turn sharing on) and share-link copies of your Writings are kept by <b>uofemjzghwmyaewsonbl.supabase.co</b> (Supabase). To know it's you, Bibley sends your account's sign-in token there. Only friends you accept see your activity.</p>") +
       sec("Daily verse notifications",
@@ -3116,7 +3114,7 @@ try {
     { id: "soap", name: "SOAP Study", ic: I.t_soap, d: "Scripture, Observation, Application, Prayer", body: v => `## Scripture\n${vq(v)}\n\n## Observation\n\n\n## Application\n\n\n## Prayer\n` },
     { id: "sermon", name: "Sermon Notes", ic: I.t_sermon, d: "Speaker, passage, main points", body: v => `# Sermon\nSpeaker: \nDate: ${today()}\nPassage: ${v ? v.ref : ""}\n\n## Main points\n1. \n\n## Key verses\n${vq(v)}\n\n## Takeaways\n- [ ] ` },
     { id: "verse", name: "Verse Breakdown", ic: I.t_verse, d: "One verse, phrase by phrase", body: v => `## The verse\n${vq(v)}\n\n## Key words & phrases\n- \n\n## Context (before & after)\n\n\n## Cross-references\n- \n\n> [!KEY] What it means\n\n\n## Living it out\n- [ ] ` },
-    { id: "prayer", name: "Prayer Journal", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
+    { id: "prayer", name: "Prayer Notes", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
     { id: "char", name: "Character Study", ic: I.t_char, d: "A person in Scripture", body: v => `# Who\n\n\n## Key passages\n${vq(v)}\n\n## Strengths\n- \n\n## Struggles\n- \n\n## What God did through them\n\n\n## Lessons for me\n` },
     { id: "chapter", name: "Chapter Summary", ic: I.t_chap, d: "Big idea, outline, key verse", body: v => `# Chapter: ${v ? v.ref.replace(/:\d+.*$/, "") : ""}\n\n## Big idea\n\n\n## Outline\n1. \n\n## Key verse\n${vq(v)}\n\n## Questions\n- \n\n---\n## One thing to remember\n` },
     { id: "devo", name: "Devotional Reflection", ic: I.t_devo, d: "Read, reflect, respond", body: v => `# Devotional \u00b7 ${today()}\n\n## Read\n${vq(v)}\n\n## Reflect\n\n\n> [!PRAYER] Respond in prayer\n\n\n## Carry it today\n- [ ] ` },
@@ -3157,7 +3155,7 @@ try {
   }
 
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
-  let journal = null, sideRef = null, sideRequest = 0, priorFocus = null;
+  let sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
   const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
@@ -3180,8 +3178,6 @@ try {
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
     build();
-    switchSection(opts.section === "journal" ? "journal" : "notebook", opts.journal);
-    if (opts.section === "journal") return;
     drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
     const first = st.tab === "notes" && filtered()[0];
@@ -3192,10 +3188,9 @@ try {
     priorFocus = document.activeElement;
     root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
       <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button>
-        <div class="snbx-seg" role="group" aria-label="Notes views"><button type="button" data-section="notebook">Notebook</button><button type="button" data-section="journal">Journal</button></div>
+        <h1 class="snbx-hub-title">Notebook</h1>
         <button type="button" class="fx-btn small snbx-bible-toggle" data-hub="bible" aria-controls="snbx-bible" aria-pressed="false">${I.book}Bible</button></header>
       <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
-      <section class="snbx-journal" aria-label="Journal" hidden></section>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
         <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small></div>
         <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
@@ -3209,7 +3204,6 @@ try {
     root.dataset.paper = paper();
     $("[data-hub=close]").onclick = close;
     $("[data-hub=bible]").onclick = () => showBible($(".snbx-bible").hidden);
-    root.querySelectorAll("[data-section]").forEach(btn => btn.onclick = () => switchSection(btn.dataset.section));
     root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
     $(".snbx-bnav form").onsubmit = e => {
       e.preventDefault(); const inp = $(".snbx-bnav input"), r = window.BibleyTen?.parseRef(inp.value);
@@ -3217,7 +3211,7 @@ try {
       if (!r) { inp.reportValidity(); return; } readAside(r);
     };
     $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
-    $("[data-section=notebook]").focus();
+    $("[data-hub=close]").focus();
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
@@ -3227,26 +3221,6 @@ try {
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
   }
-  function switchSection(key, opts) {
-    if (!root || (root.dataset.section === key && !opts)) return;
-    if (journal && opts) { journal.close(); journal = null; }
-    else if (journal && key !== "journal") journal.flush();
-    if (key === "journal") {
-      commit(); stopDictation(); closePop(); closeModal();
-      root.classList.remove("focus");
-    }
-    root.dataset.section = key;
-    root.querySelectorAll("[data-section]").forEach(btn => {
-      const selected = btn.dataset.section === key;
-      btn.setAttribute("aria-pressed", selected);
-      btn.classList.toggle("on", selected);
-    });
-    const host = $(".snbx-journal"); host.hidden = key !== "journal";
-    if (key === "journal") { if (!journal) journal = window.BibleyJournal?.mount(host, { read: readAside, chapter: activeChapter }, opts) || null; }
-    else if (!$('.snbx-list').firstChild) { drawSide(); drawList(); drawEmpty(); }
-    else if (cur) { refresh(true); }
-  }
-
   function activeChapter() {
     const p = C.panes.a;
     return root && !$(".snbx-bible").hidden && sideRef ? sideRef : { b: p.bookIdx, c: p.chapter };
@@ -3257,7 +3231,7 @@ try {
     const toggle = $("[data-hub=bible]"); toggle.setAttribute("aria-pressed", on); toggle.classList.toggle("primary", on);
     if (!on) { ++sideRequest; if (pane.contains(document.activeElement)) toggle.focus(); }
     else readAside(sideRef || activeChapter());
-    if (cur && root.dataset.section === "notebook") requestAnimationFrame(() => { if (root) grow(); });
+    if (cur) requestAnimationFrame(() => { if (root) grow(); });
   }
   function stepBible(dir) {
     if (!sideRef) return;
@@ -3295,12 +3269,11 @@ try {
 
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else if (root.dataset.section !== "journal" || !journal?.back()) close();
+    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
     commit(); stopDictation(); closePop();
-    if (journal) { journal.close(); journal = null; }
     ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
@@ -4734,7 +4707,7 @@ try {
     ] },
     { v: "10.0", date: "December 2026", items: [
       ["A smarter Bibley 3.0 chat", "Bibley 3.0 now talks with you: it remembers the conversation and understands follow-ups (\u201cwho was her husband?\u201d, \u201cwhat about verse 17\u201d, \u201cexplain it simpler\u201d), and it knows about 3,000 people in the Bible \u2013 their families, where they appear and whether the Bible records their death, always with the verse."],
-      ["Progress, Calendar and Journal", "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. The Journal keeps prayers and reflections with linked verses and syncs with your account. Add Journal or Calendar to the bottom bar in Settings > Home & navigation."],
+      ["Progress and Calendar", "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. Add Calendar to the bottom bar in Settings > Home & navigation."],
       ["Study deeper", "Name your highlight colours, read with your notes side by side (More > Split screen notes), look things up in the Bible dictionary, browse Hebrew and Greek words, learn the Hebrew and Greek alphabets, and explore the family tree from Adam to Jesus. In the Notebook, insert verses from the KJV or the ASV."],
       ["Fasting, wallpapers and more", "Track a fast with a timer, history and prayer focus. Make a phone wallpaper from any verse, sized for your screen with room for the clock. Your Recap now shows top verses, themes and time, with calm hymn music to play. Read aloud shows its controls on the lock screen where your browser allows."]
     ] },
@@ -4943,7 +4916,7 @@ try {
       ["Time with God", "Do not disturb my relationship with God: a calm full-screen mode with today's verse and a prayer timer (10, 20, 30 or 60 minutes, or your own), with an optional gentle chime at the end. In the Android app it can turn on your phone's Do Not Disturb for the session and switch it back off when it ends. Start it from Today, Settings, the widget or a Quick Settings tile."]
     ] },
     { v: "5.7", date: "October 2026", items: [
-      ["Study Notebook", "Notes is now a full study notebook. Make notebooks with a colour, write notes with bold, italics, headings, bullets and checklists, pin and tag them, and start from a template: SOAP, Sermon notes, Character study, Word study or Prayer journal. Verse references like John 3:16 turn into links that open the reader."],
+      ["Study Notebook", "Notes is now a full study notebook. Make notebooks with a colour, write notes with bold, italics, headings, bullets and checklists, pin and tag them, and start from a template: SOAP, Sermon notes, Character study, Word study or Prayer Notes. Verse references like John 3:16 turn into links that open the reader."],
       ["Everything in one place", "Your highlights and bookmarks are in the notebook too, with search, sorting (recent, title, book order) and filters. Share or copy a note or a whole notebook. Tap a verse and choose Notebook to start a note on it. All your earlier notes are here, untouched."]
     ] },
     { v: "5.6", date: "October 2026", items: [

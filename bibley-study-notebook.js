@@ -200,7 +200,7 @@
     { id: "soap", name: "SOAP Study", ic: I.t_soap, d: "Scripture, Observation, Application, Prayer", body: v => `## Scripture\n${vq(v)}\n\n## Observation\n\n\n## Application\n\n\n## Prayer\n` },
     { id: "sermon", name: "Sermon Notes", ic: I.t_sermon, d: "Speaker, passage, main points", body: v => `# Sermon\nSpeaker: \nDate: ${today()}\nPassage: ${v ? v.ref : ""}\n\n## Main points\n1. \n\n## Key verses\n${vq(v)}\n\n## Takeaways\n- [ ] ` },
     { id: "verse", name: "Verse Breakdown", ic: I.t_verse, d: "One verse, phrase by phrase", body: v => `## The verse\n${vq(v)}\n\n## Key words & phrases\n- \n\n## Context (before & after)\n\n\n## Cross-references\n- \n\n> [!KEY] What it means\n\n\n## Living it out\n- [ ] ` },
-    { id: "prayer", name: "Prayer Journal", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
+    { id: "prayer", name: "Prayer Notes", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
     { id: "char", name: "Character Study", ic: I.t_char, d: "A person in Scripture", body: v => `# Who\n\n\n## Key passages\n${vq(v)}\n\n## Strengths\n- \n\n## Struggles\n- \n\n## What God did through them\n\n\n## Lessons for me\n` },
     { id: "chapter", name: "Chapter Summary", ic: I.t_chap, d: "Big idea, outline, key verse", body: v => `# Chapter: ${v ? v.ref.replace(/:\d+.*$/, "") : ""}\n\n## Big idea\n\n\n## Outline\n1. \n\n## Key verse\n${vq(v)}\n\n## Questions\n- \n\n---\n## One thing to remember\n` },
     { id: "devo", name: "Devotional Reflection", ic: I.t_devo, d: "Read, reflect, respond", body: v => `# Devotional \u00b7 ${today()}\n\n## Read\n${vq(v)}\n\n## Reflect\n\n\n> [!PRAYER] Respond in prayer\n\n\n## Carry it today\n- [ ] ` },
@@ -241,7 +241,7 @@
   }
 
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
-  let journal = null, sideRef = null, sideRequest = 0, priorFocus = null;
+  let sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
   const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
@@ -264,8 +264,6 @@
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
     build();
-    switchSection(opts.section === "journal" ? "journal" : "notebook", opts.journal);
-    if (opts.section === "journal") return;
     drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
     const first = st.tab === "notes" && filtered()[0];
@@ -276,10 +274,9 @@
     priorFocus = document.activeElement;
     root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
       <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button>
-        <div class="snbx-seg" role="group" aria-label="Notes views"><button type="button" data-section="notebook">Notebook</button><button type="button" data-section="journal">Journal</button></div>
+        <h1 class="snbx-hub-title">Notebook</h1>
         <button type="button" class="fx-btn small snbx-bible-toggle" data-hub="bible" aria-controls="snbx-bible" aria-pressed="false">${I.book}Bible</button></header>
       <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
-      <section class="snbx-journal" aria-label="Journal" hidden></section>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
         <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small></div>
         <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
@@ -293,7 +290,6 @@
     root.dataset.paper = paper();
     $("[data-hub=close]").onclick = close;
     $("[data-hub=bible]").onclick = () => showBible($(".snbx-bible").hidden);
-    root.querySelectorAll("[data-section]").forEach(btn => btn.onclick = () => switchSection(btn.dataset.section));
     root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
     $(".snbx-bnav form").onsubmit = e => {
       e.preventDefault(); const inp = $(".snbx-bnav input"), r = window.BibleyTen?.parseRef(inp.value);
@@ -301,7 +297,7 @@
       if (!r) { inp.reportValidity(); return; } readAside(r);
     };
     $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
-    $("[data-section=notebook]").focus();
+    $("[data-hub=close]").focus();
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
@@ -311,26 +307,6 @@
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
   }
-  function switchSection(key, opts) {
-    if (!root || (root.dataset.section === key && !opts)) return;
-    if (journal && opts) { journal.close(); journal = null; }
-    else if (journal && key !== "journal") journal.flush();
-    if (key === "journal") {
-      commit(); stopDictation(); closePop(); closeModal();
-      root.classList.remove("focus");
-    }
-    root.dataset.section = key;
-    root.querySelectorAll("[data-section]").forEach(btn => {
-      const selected = btn.dataset.section === key;
-      btn.setAttribute("aria-pressed", selected);
-      btn.classList.toggle("on", selected);
-    });
-    const host = $(".snbx-journal"); host.hidden = key !== "journal";
-    if (key === "journal") { if (!journal) journal = window.BibleyJournal?.mount(host, { read: readAside, chapter: activeChapter }, opts) || null; }
-    else if (!$('.snbx-list').firstChild) { drawSide(); drawList(); drawEmpty(); }
-    else if (cur) { refresh(true); }
-  }
-
   function activeChapter() {
     const p = C.panes.a;
     return root && !$(".snbx-bible").hidden && sideRef ? sideRef : { b: p.bookIdx, c: p.chapter };
@@ -341,7 +317,7 @@
     const toggle = $("[data-hub=bible]"); toggle.setAttribute("aria-pressed", on); toggle.classList.toggle("primary", on);
     if (!on) { ++sideRequest; if (pane.contains(document.activeElement)) toggle.focus(); }
     else readAside(sideRef || activeChapter());
-    if (cur && root.dataset.section === "notebook") requestAnimationFrame(() => { if (root) grow(); });
+    if (cur) requestAnimationFrame(() => { if (root) grow(); });
   }
   function stepBible(dir) {
     if (!sideRef) return;
@@ -379,12 +355,11 @@
 
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else if (root.dataset.section !== "journal" || !journal?.back()) close();
+    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
     commit(); stopDictation(); closePop();
-    if (journal) { journal.close(); journal = null; }
     ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);

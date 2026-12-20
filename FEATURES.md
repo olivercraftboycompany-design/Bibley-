@@ -200,7 +200,7 @@ Oliver's 18-item wishlist. Builds on 9.9.1 (sw cache bibley-v69 → bibley-v70 o
 
 1. ✅ **Highlight colour legend** — name the five highlight colours (Promise, Prayer…); names show in the verse bar, My Bible > Highlights filters by colour, More > Highlight colours. `bibley-legend.js`, key `bibley_hl_labels_v1` (synced).
 2. ✅ **Split screen notes** — reader beside (wide/landscape) or above (phone portrait, drag to resize) a chapter note plus your verse notes. `bibley-split.js`, `bibley_passnotes_v1` (synced), `bibley_split_v1` (device only).
-3. ✅ **Journal with account sync** — dated entries with linked verses; offline first; syncs through the existing account sync (newest copy per entry wins, tombstones for deletes). `bibley-journal.js`, `bibley_journal_v1`.
+3. 🗑 **Journal with account sync** (retired) — the editor and entry points are gone; stored entries were not deleted.
 4. ✅ **Notebook: insert a verse in KJV or ASV** — both public domain (`bibles/asv.json.gz`), searched in a worker, choice remembered.
 5. ✅ **Long help text moved to Settings > Tips** — Recap and Reading progress get a short "How … counts" link; 10.0 tips for every new screen; `BibleySettings.openTip()`.
 6. ✅ **Bible dictionary** — Easton's (1897, public domain), ~4,000 entries with verse links (as linked by Theographic Bible Metadata, CC BY-SA 4.0), A–Z, full-text search, hits in Search. Data `eastons-dictionary-index.json` + `ed-1..5.json` (~3 MB) loaded only when used (cached at runtime by the service worker, not precached).
@@ -210,7 +210,7 @@ Oliver's 18-item wishlist. Builds on 9.9.1 (sw cache bibley-v69 → bibley-v70 o
 10. ✅ **Progress tab** — week/month/year/all time stats, 12-month heatmap, weekday, testament and genre. `bibley-stats.js` (reads only).
 11. ✅ **Calendar + church year** — Advent…Pentecost computed per year (optional Orthodox Easter), plan readings on dates, synced events and reminders (notifications where allowed, while Bibley runs). `bibley-calendar.js`, `bibley_calendar_v1`.
 12. ✅ **Fasting tracker** — timer with goal ring, prayer focus, notes, history and totals, goal notification; synced. `bibley-fasting.js`, `bibley_fasts_v1`.
-13. ✅ **Richer Recap** — top verses, themes, notes, highlights by colour name, time, journal entries, fasts.
+13. ✅ **Richer Recap** — top verses, themes, notes, highlights by colour name, time and fasts.
 14. ✅ **Music on Recap** — Old Hundredth, New Britain, Hymn to Joy (tunes public domain; arrangement CC0), played live with Web Audio, nothing downloaded. `bibley-hymns.js`.
 15. ✅ **Verse wallpaper** — More > Verse wallpaper opens Image Maker on Lock screen, sized to this phone's screen in real pixels. `bibley-wallpaper.js`, `bibley-studio.js`.
 16. ✅ **Lock-screen / home-screen looks** — Lock screen and Home screen sizes keep the words clear of the clock, status bar, app grid and dock, with preview-only guides; how-to tip. A web app can't set the wallpaper itself; a future Android build that adds `BibleyDeviceNative.setWallpaper` gets a "Set as wallpaper" button automatically.
