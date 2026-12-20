@@ -67,27 +67,6 @@ html.bs-motion-off .bt-root, html.bs-motion-reduced .bt-root { transition: none;
 .bt-swatch { width: 26px; height: 26px; border-radius: 50%; flex: none; }
 .bt-c-yellow { background: #e9cf7a; } .bt-c-green { background: #9fcfae; } .bt-c-blue { background: #9dbde6; } .bt-c-pink { background: #e3a9c3; } .bt-c-purple { background: #b9addf; }
 
-.bt-split { display: none; background: var(--bg-panel, var(--bg)); color: var(--ink); min-width: 0; min-height: 0; flex-direction: column; position: relative; }
-html.bt-split-on .bt-split { display: flex; }
-.bt-split[hidden] { display: none !important; }
-.bt-split-grip { flex: none; display: grid; place-items: center; cursor: row-resize; touch-action: none; height: 18px; }
-.bt-split-grip i { width: 44px; height: 4px; border-radius: 4px; background: var(--ink-faint); }
-.bt-split-h { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--panel-border); min-height: 44px; }
-.bt-split-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-family: 'Fraunces', Georgia, serif; color: var(--gold-soft); font-size: 15px; }
-.bt-split-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bt-split-b { flex: 1; overflow-y: auto; padding: 12px 14px 20px; }
-.bt-split-ta { min-height: 120px !important; }
-html.bt-split-stack #body { flex-direction: column; }
-html.bt-split-stack #body > #panes { flex: 0 0 calc(var(--bt-split, .58) * 100%); min-height: 0; }
-html.bt-split-stack #body > .bt-split { flex: 1 1 0; border-top: 1px solid var(--panel-border); }
-html.bt-split-wide #body > #panes { flex: 0 0 calc(var(--bt-split, .58) * 100%); }
-html.bt-split-wide #body > .bt-split { flex: 1 1 0; border-left: 1px solid var(--panel-border); flex-direction: row; }
-html.bt-split-wide .bt-split-grip { width: 14px; height: auto; cursor: col-resize; border-right: 1px solid var(--panel-border); }
-html.bt-split-wide .bt-split-grip i { width: 4px; height: 44px; }
-html.bt-split-wide .bt-split > .bt-split-h, html.bt-split-wide .bt-split > .bt-split-b { }
-html.bt-split-wide .bt-split { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto 1fr; }
-html.bt-split-wide .bt-split-grip { grid-row: 1 / span 2; }
-html.bt-split-on.bd-dock body #panes { margin-left: 0; }
 
 .bt-dtext p { line-height: 1.7; margin: 0 0 12px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16.5px; }
 .bt-dhint { margin-bottom: 6px; }

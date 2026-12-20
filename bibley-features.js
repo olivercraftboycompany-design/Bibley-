@@ -332,7 +332,6 @@
       <div class="fx-selbar-top"><div class="t"><b></b><span></span></div><button type="button" class="fx-selbar-x" aria-label="Clear selection" title="Clear">&times;</button></div>
       <div class="fx-swatches fx-selbar-sw" role="group" aria-label="Highlight colour">${COLORS.map(c => `<button type="button" class="fx-sw ${c}" data-c="${c}" aria-label="${c} highlight" title="${c}"></button>`).join("")}<button type="button" class="fx-sw clear" data-c="" aria-label="Remove highlight" title="No highlight">&#8856;</button></div>
       <div class="fx-selbar-acts">
-        <button type="button" class="fx-act" data-a="note"><span class="e">${ICON.note}</span><i>Note</i></button>
         <button type="button" class="fx-act" data-a="bm"><span class="e">${ICON.bm}</span><i>Bookmark</i></button>
         <button type="button" class="fx-act" data-a="copy"><span class="e">${ICON.copy}</span><i>Copy</i></button>
         <button type="button" class="fx-act" data-a="sharetext"><span class="e">${ICON.share}</span><i>Share</i></button>
@@ -354,7 +353,6 @@
       if (vs.length > 1) toast(c ? `Highlighted ${vs.length} verses` : `Highlight removed from ${vs.length} verses`, 1600);
     });
     const act = (a, fn) => { selBar.querySelector(`[data-a="${a}"]`).onclick = fn; };
-    act("note", () => { const t = selTarget(); if (t) noteSheet(t); });
     act("bm", () => {
       const t = selTarget(); if (!t) return;
       const on = toggleVbm(t); decorateAll(); C.refreshLists(); renderSelBar();
@@ -386,8 +384,7 @@
     const colors = new Set(vs.map(v => { const hl = C.getHighlights()[v.key]; return hl ? hl.color : null; }));
     const one = colors.size === 1 ? [...colors][0] : undefined;
     selBar.querySelectorAll(".fx-sw").forEach(b => b.classList.toggle("on", !!one && b.dataset.c === one));
-    const note = notes()[t.key], bm = !!vbms()[t.key];
-    const nb = selBar.querySelector('[data-a="note"]'); nb.classList.toggle("on", !!note); nb.querySelector("i").textContent = note ? "Edit note" : "Note";
+    const bm = !!vbms()[t.key];
     const bb = selBar.querySelector('[data-a="bm"]'); bb.classList.toggle("on", bm); bb.querySelector("i").textContent = bm ? "Saved" : "Bookmark";
     if (window.BibleyMemVerse) { try { window.BibleyMemVerse.syncSelbar(); } catch {} }
     document.body.classList.add("fx-selecting");
@@ -403,26 +400,6 @@
     selBar.classList.toggle("fx-above-pager", !!off);
   }
   window.addEventListener("resize", () => { if (sel) placeSelBar(); });
-  function noteSheet(t) {
-    const note = notes()[t.key];
-    openSheet("verse", (t.single ? refOf(t.bookIdx, t.chapter, t.verseNum) : t.ref) + " \u00b7 " + vname(t.version), body => {
-      body.append(h(`<div class="fx-vtext">${esc(t.single ? t.text : t.numbered)}</div>`));
-      const box = h(`<div><textarea class="fx-textarea" placeholder="What stands out to you? A prayer, a question, a thought..." aria-label="Note">${esc(note ? note.text : "")}</textarea>
-        <div class="u-mt-10px fx-row"><button class="u-flex-1 fx-btn primary" data-a="save">Save note</button>${note ? '<button class="fx-btn danger" data-a="del">Delete</button>' : ""}<button class="fx-btn" data-a="back">Back</button></div></div>`);
-      body.append(box);
-      const ta = box.querySelector("textarea"); setTimeout(() => { try { ta.focus(); } catch {} }, 280);
-      const back = () => { closeSheet(); paintSel(); if (sel) renderSelBar(); };
-      box.querySelector('[data-a="save"]').onclick = () => { setNote(t, ta.value); decorateAll(); C.refreshLists(); toast(ta.value.trim() ? "Note saved" : "Note removed"); back(); };
-      const del = box.querySelector('[data-a="del"]'); if (del) del.onclick = () => { setNote(t, ""); decorateAll(); C.refreshLists(); toast("Note deleted"); back(); };
-      box.querySelector('[data-a="back"]').onclick = back;
-    });
-  }
-  function verseSheet(v, mode) {
-    sel = { pane: v.paneKey || "a", bookIdx: v.bookIdx, chapter: v.chapter, version: v.version, verses: new Map([[v.verseNum, v]]) };
-    paintSel(); renderSelBar();
-    if (mode === "note") noteSheet(selTarget());
-  }
-
   let mbFilter = "all", mbQuery = "", mbColor = "";
   function myBibleItems() {
     const out = [];
@@ -747,14 +724,13 @@
   let dock;
   function buildDock() {
     const pager = document.querySelector('.pane[data-pane="a"] .pager'); if (!pager || pager.querySelector(".fx-dock")) return;
-    dock = h(`<div class="fx-dock"><button type="button" data-a="today" aria-label="Today" title="Today">${IC.sun}<span>Today</span></button><button type="button" data-a="scroll" aria-label="Scroll verses" title="Scroll">${IC_EXTRA.scrollfeed}<span>Scroll</span></button><button type="button" data-a="mb" aria-label="My Bible" title="My Bible">${IC.bookmark}<span>My Bible</span></button><button type="button" data-a="plans" class="fx-streak-b" aria-label="Reading plans and streak" title="Reading plans">${IC.flame}<b>0</b><span>Plans</span></button><button type="button" data-a="notes" class="fx-notes-b" aria-label="Notes notebook" title="Notes">${IC.notes}<span>Notes</span></button><button type="button" data-a="writings" class="fx-wr-b" aria-label="Writings" title="Writings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/><path d="M13 19.5h6.5"/></svg><span>Writings</span></button><button type="button" data-a="progress" aria-label="Progress" title="Progress"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="3.5" width="3" height="14.5" rx=".8"/></svg><span>Progress</span></button><button type="button" data-a="journal" aria-label="Journal" title="Journal" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6M9.5 15h3.5"/></svg><span>Journal</span></button><button type="button" data-a="calendar" aria-label="Calendar" title="Calendar" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button><button type="button" data-a="aa" aria-label="Settings" title="Settings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button></div>`);
+    dock = h(`<div class="fx-dock"><button type="button" data-a="today" aria-label="Today" title="Today">${IC.sun}<span>Today</span></button><button type="button" data-a="scroll" aria-label="Scroll verses" title="Scroll">${IC_EXTRA.scrollfeed}<span>Scroll</span></button><button type="button" data-a="mb" aria-label="My Bible" title="My Bible">${IC.bookmark}<span>My Bible</span></button><button type="button" data-a="plans" class="fx-streak-b" aria-label="Reading plans and streak" title="Reading plans">${IC.flame}<b>0</b><span>Plans</span></button><button type="button" data-a="notes" class="fx-notes-b" aria-label="Notes notebook" title="Notes">${IC.notes}<span>Notes</span></button><button type="button" data-a="writings" class="fx-wr-b" aria-label="Writings" title="Writings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/><path d="M12.5 7l4.5 4.5"/><path d="M13 19.5h6.5"/></svg><span>Writings</span></button><button type="button" data-a="progress" aria-label="Progress" title="Progress"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="3.5" width="3" height="14.5" rx=".8"/></svg><span>Progress</span></button><button type="button" data-a="calendar" aria-label="Calendar" title="Calendar" hidden><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button><button type="button" data-a="aa" aria-label="Settings" title="Settings"><svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button></div>`);
     const label = pager.querySelector(".pager-label"); pager.insertBefore(dock, label.nextSibling); pager.classList.add("fx-has-dock");
     dock.querySelector('[data-a="today"]').onclick = todaySheet; dock.querySelector('[data-a="scroll"]').onclick = () => { if (window.BibleyScroll) window.BibleyScroll.open(); else toast("Scroll is still loading"); }; dock.querySelector('[data-a="mb"]').onclick = myBible;
     dock.querySelector('[data-a="plans"]').onclick = plansSheet; dock.querySelector('[data-a="aa"]').onclick = settingsSheet;
     dock.querySelector('[data-a="writings"]').onclick = () => { if (window.BibleyWritings) window.BibleyWritings.open(); else toast("Writings is still loading"); };
     const ten = (k, name) => () => { const M = window[name]; if (M) M.open(); else toast("Still loading"); };
     dock.querySelector('[data-a="progress"]').onclick = ten("progress", "BibleyStats");
-    dock.querySelector('[data-a="journal"]').onclick = ten("journal", "BibleyJournal");
     dock.querySelector('[data-a="calendar"]').onclick = ten("calendar", "BibleyCalendar");
     dock.querySelector('[data-a="notes"]').onclick = () => { if (window.BibleyStudyNB) window.BibleyStudyNB.open(); else if (window.BibleyNotes) window.BibleyNotes.open(); else toast("Notes are still loading"); };
     updateDock();
