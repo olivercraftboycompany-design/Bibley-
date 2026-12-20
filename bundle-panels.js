@@ -2914,6 +2914,171 @@ try {
 try {
 (() => {
   "use strict";
+  const S = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const errorText = {
+    "not-allowed": "Microphone access was blocked. Allow it in your site settings, then try again.",
+    "service-not-allowed": "This browser's speech service is unavailable. Try the mic on your keyboard.",
+    "audio-capture": "Couldn't get audio from the microphone. Check your input device, then try again.",
+    "no-speech": "No speech was detected. Try again a little closer to the microphone.",
+    "network": "The browser's speech service couldn't connect. Try again or use the mic on your keyboard.",
+    "language-not-supported": "This browser doesn't support your device's speech language. Try the mic on your keyboard."
+  };
+  function trackInputSupported() {
+    // Older engines ignore an audio-track argument and open a second mic stream.
+    if (!navigator.mediaDevices?.getUserMedia || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.userAgentData?.mobile || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) return false;
+    const c = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent), f = /Firefox\/(\d+)/.exec(navigator.userAgent);
+    return !!(c && +c[1] >= 135 || f && +f[1] >= 160);
+  }
+  function combine(a, b) {
+    return a + (a && b && !/\s$/.test(a) && !/^[,.;:!?)]/.test(b) ? " " : "") + b;
+  }
+  function mount(panel, draft, options) {
+    const $ = s => panel.querySelector(s), mic = $("[data-mic]"), add = $("[data-add]"),
+      edit = $("textarea"), status = $("[role=status]"), live = $("[data-partial]"),
+      level = $("meter"), privacy = $("[data-privacy]");
+    const supported = !!S && window.isSecureContext, language = navigator.language || "en-US";
+    let disposed = false, active = null, local = false, useHints = true;
+    edit.value = draft.text || "";
+    const say = t => { status.textContent = t; };
+    function controls() {
+      mic.disabled = !supported || !!active?.stopping;
+      mic.textContent = active ? "Stop mic" : "Start mic";
+      add.disabled = !!active || !edit.value.trim();
+      edit.readOnly = !!active;
+    }
+    function release(s) {
+      clearTimeout(s.timer); cancelAnimationFrame(s.frame);
+      s.stream?.getTracks().forEach(t => t.stop());
+      s.audio?.close().catch(() => {});
+      if (s.rec) s.rec.onstart = s.rec.onspeechstart = s.rec.onresult = s.rec.onerror = s.rec.onend = null;
+      level.hidden = true; level.value = 0; live.textContent = "";
+    }
+    function finish(s, message, abort) {
+      if (active !== s) return;
+      active = null;
+      release(s);
+      if (abort) try { s.rec?.abort(); } catch {}
+      say(message); controls();
+    }
+    function stop() {
+      const s = active;
+      if (!s || s.stopping) return;
+      if (!s.rec) { finish(s, "Microphone canceled.", true); return; }
+      s.stopping = true; say("Finishing the current phrase…"); controls();
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => finish(s, "Listening stopped. Check the transcript before adding it.", true), 2500);
+      try { s.rec.stop(); } catch { finish(s, "Listening stopped.", true); }
+    }
+    function showLevel(s, stream) {
+      if (!window.AudioContext) return;
+      try {
+        const a = s.audio = new AudioContext(), src = a.createMediaStreamSource(stream), meter = a.createAnalyser();
+        src.connect(meter); meter.fftSize = 512;
+        const samples = new Float32Array(meter.fftSize);
+        level.hidden = false; a.resume().catch(() => {});
+        function frame() {
+          if (active !== s) return;
+          meter.getFloatTimeDomainData(samples);
+          let squares = 0; for (const x of samples) squares += x * x;
+          const rms = Math.sqrt(squares / samples.length);
+          level.value = Math.min(1, rms * 6);
+          s.peak = Math.max(s.peak || 0, rms);
+          s.frame = requestAnimationFrame(frame);
+        }
+        frame();
+      } catch { level.hidden = true; }
+    }
+    async function start() {
+      if (!supported || active || disposed) return;
+      const s = active = { seen: new Set(), local };
+      say("Waiting for the microphone…"); controls();
+      s.timer = setTimeout(() => finish(s, "Couldn't start the microphone. Check site permission and try again.", true), 20000);
+      let track;
+      if (trackInputSupported()) {
+        try {
+          // Use the browser's real microphone processing, not post-hoc text correction.
+          s.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+            channelCount: { ideal: 1 }, noiseSuppression: { ideal: true },
+            autoGainControl: { ideal: true }, echoCancellation: { ideal: true }
+          } });
+          if (disposed || active !== s) { s.stream.getTracks().forEach(t => t.stop()); return; }
+          track = s.stream.getAudioTracks()[0];
+          if (!track || track.readyState !== "live") { finish(s, errorText["audio-capture"], true); return; }
+          showLevel(s, s.stream);
+        } catch (e) {
+          if (active !== s) return;
+          finish(s, e?.name === "NotAllowedError" ? errorText["not-allowed"] : errorText["audio-capture"], true); return;
+        }
+      }
+      try {
+        const r = s.rec = new S();
+        r.lang = language; r.continuous = true; r.interimResults = true;
+        if (s.local && "processLocally" in r) r.processLocally = true;
+        if (s.local && useHints && language.startsWith("en") && window.SpeechRecognitionPhrase && "phrases" in r) {
+          try { r.phrases = options.phrases.map(t => new window.SpeechRecognitionPhrase(t, 2.0)); s.hints = r.phrases.length > 0; } catch {}
+        }
+        r.onstart = () => {
+          if (active !== s || s.stopping) return;
+          say("Listening… speak normally.");
+          clearTimeout(s.timer); s.timer = setTimeout(stop, 120000);
+        };
+        r.onspeechstart = () => { if (active === s && !s.stopping) { s.heard = true; say("Voice detected. Keep speaking or tap Stop mic."); } };
+        r.onresult = e => {
+          if (active !== s) return;
+          const interim = [];
+          for (let i = Math.max(0, e.resultIndex || 0); i < e.results.length; i++) {
+            const result = e.results[i], words = String(result[0]?.transcript || "").trim();
+            if (!words) continue;
+            if (result.isFinal && !s.seen.has(i)) { s.seen.add(i); s.transcribed = true; draft.text = edit.value = combine(edit.value, words); }
+            else if (!result.isFinal) interim.push(words);
+          }
+          live.textContent = interim.join(" ");
+        };
+        r.onerror = e => {
+          if (e.error === "phrases-not-supported" && s.hints) {
+            useHints = false; finish(s, "This speech engine doesn't accept word hints. Tap Start mic again.", true); return;
+          }
+          finish(s, errorText[e.error] || "Listening stopped. Check the transcript or try again.", true);
+        };
+        r.onend = () => {
+          const message = s.transcribed ? "Check the transcript, then add it to your note." : s.heard || s.peak > 0.03 ? "The mic picked up sound, but no words came through. Try a shorter phrase or use your keyboard's mic." : "No words were captured. Try again closer to the microphone.";
+          finish(s, message, false);
+        };
+        if (track) r.start(track); else r.start();
+      } catch { finish(s, "Couldn't start dictation. Try the microphone on your device keyboard.", true); }
+    }
+    mic.onclick = () => { if (active) stop(); else start(); };
+    edit.oninput = () => { draft.text = edit.value; controls(); };
+    add.onclick = () => { if (!active && edit.value.trim()) options.insert(edit.value.trim()); };
+    const pause = () => { if (active) finish(active, "Microphone stopped when you left the page. Any completed words are still here.", true); };
+    const visibility = () => { if (document.hidden) pause(); };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", pause);
+    if (!supported) { say("Browser dictation isn't available here. Use your device keyboard’s mic, type, or paste below."); privacy.hidden = true; }
+    else {
+      say("Tap Start mic when you're ready.");
+      // Only use a local recognizer if the browser already has its language data.
+      // Never prompt for a pack or download a model from this feature.
+      if (S.available) Promise.resolve().then(() => S.available({ langs: [language], processLocally: true })).then(availability => {
+        if (disposed || availability !== "available") return;
+        local = true;
+        if (!active) privacy.textContent = "Speech recognition is on this device.";
+      }).catch(() => {});
+    }
+    controls();
+    return () => {
+      disposed = true;
+      if (active) finish(active, "", true);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", pause);
+    };
+  }
+  window.BibleyNotebookDictation = { mount };
+})();
+} catch (e) { setTimeout(function () { throw e; }); }
+try {
+(() => {
+  "use strict";
   const FX = window.BibleyFX, C = window.BibleyCore;
   if (!FX || !C || !FX.ui) { console.warn("Study Notebook: features missing"); return; }
   const { openSheet, closeSheet, toast, copyText, h, esc, vname } = FX.ui;
@@ -3154,7 +3319,7 @@ try {
     return items;
   }
 
-  let root = null, cur = null, popEl = null, rec = null, vvOff = null;
+  let root = null, cur = null, popEl = null, voiceUnmount = null, vvOff = null;
   let sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
@@ -3270,11 +3435,12 @@ try {
 
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
+    if (voiceUnmount && e.target.closest?.(".snbx-voice")) { hideDictation(); return; }
     if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
-    commit(); stopDictation(); closePop();
+    commit(); detachDictation(); closePop();
     ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
@@ -3282,7 +3448,7 @@ try {
     if (priorFocus?.isConnected) priorFocus.focus({ preventScroll: true }); priorFocus = null;
   }
   const isOpen = () => !!(root && root.isConnected);
-  function setView(v) { if (root) root.dataset.view = v; }
+  function setView(v) { if (root) { if (v !== "ed" && !wide()) hideDictation(); root.dataset.view = v; } }
   const jumpRef = r => { if (root && !$(".snbx-bible").hidden) { readAside(r); return; } close(); jump(r); };
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
@@ -3371,6 +3537,7 @@ try {
   }
 
   function drawEmpty() {
+    detachDictation();
     const ed = $(".snbx-ed"); if (!ed) return;
     if (st.tab === "book" && bookOf(st.book)) { drawBookCover(bookOf(st.book)); return; }
     ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Pick a note or start a new one</b><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
@@ -3393,6 +3560,7 @@ try {
     } catch {} }, 60);
   }
   function drawEditor() {
+    detachDictation();
     const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : mode();
     const nb = books().concat(virtBooks()).find(b => b.id === n.nb);
     const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
@@ -3406,18 +3574,20 @@ try {
         ${imp ? `<span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "Imported")}</span>` : ""}
         <span class="snbx-grow"></span>
         ${modeControls("snbx-hmodes")}
+        ${imp ? "" : `<button type="button" class="snb-ib snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}
         ${imp ? "" : `<button type="button" class="snbx-hb" data-a="grammar" aria-label="AI Grammar Fix" title="AI Grammar Fix: fix spelling and grammar (selection or whole note)">${I.spark}<span>Grammar</span></button><button type="button" class="snbx-hb snbx-mob" data-a="verse" aria-label="Insert Verse">${I.plus}<span>Verse</span></button>`}
         ${imp ? "" : `<button type="button" class="snbx-hb" data-a="post" aria-label="Post to Writings" title="${bk ? "Post to Writings: share this page with everyone on Bibley" : "Post to Writings: share this note with everyone on Bibley"}">${I.share}<span>Post</span></button>`}
         ${bk ? "" : `<button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>`}
         <button type="button" class="snb-ib snbx-dsk" data-a="focus" aria-label="Focus mode" title="Focus mode">${I.focus}</button>
         <button type="button" class="snb-ib" data-a="more" aria-label="More: templates, paper, focus, export, delete" title="More">${I.more}</button></div>
-      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${tb("mic", I.mic, "Dictate")}${whTools(tb)}</div>`}
+      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">${tb("h1", "", "Heading 1", "H1")}${tb("h2", "", "Heading 2", "H2")}${tb("b", I.bold, "Bold")}${tb("i", I.ital, "Italic")}<span class="sep"></span>${tb("quote", I.quote, "Blockquote")}${tb("callout", I.callout, "Callout box")}${tb("code", I.code, "Code block")}${tb("ul", I.list, "Bullet list")}${tb("ol", I.ol, "Numbered list")}${tb("cl", I.check, "Checklist")}${tb("hr", I.hr, "Divider")}<span class="sep"></span>${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}<span class="sep snbx-dsk"></span>${tb("verse", I.book, "Insert Verse", "Verse")}${whTools(tb)}</div>`}
       ${bk ? `<div class="snbx-bk-nav" role="navigation" aria-label="Pages"><button type="button" class="snb-ib" data-a="pprev" aria-label="Previous page" title="Previous page"${pi ? "" : " disabled"}>${I.back}</button><button type="button" class="snbx-bk-where" data-a="ptoc" aria-label="Contents"><b>${esc(chapterAt(bk, pi) || bk.title || "Untitled book")}</b><span>Page ${pi + 1} of ${pN}</span></button><button type="button" class="snb-ib" data-a="pnext" aria-label="${pi >= pN - 1 ? "Add a page" : "Next page"}" title="${pi >= pN - 1 ? "Add a page" : "Next page"}">${pi >= pN - 1 ? I.plus : sv('<path d="M9 5l7 7-7 7"/>')}</button></div>` : ""}
       <div class="snbx-paper"><div class="snbx-page">
         ${imp ? `<h1 class="snbx-tv">${esc(n.title || "Untitled")}</h1><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
           : `${bk ? `<input class="snbx-bk-chin" maxlength="100" placeholder="Chapter title (starts a new chapter here)" aria-label="Chapter title" value="${esc(n.chapter || "")}">` : ""}<input class="snb-tin" maxlength="100" placeholder="${bk ? "Page title" : "Title"}" aria-label="${bk ? "Page title" : "Title"}" value="${esc(n.title || "")}">`}
         <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span>${modeControls("snbx-mmodes")}</div>
+        ${imp ? "" : '<section id="snbx-voice" class="snbx-voice" aria-label="Voice dictation" hidden></section>'}
         <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md === "split" && narrow() ? "write" : md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
         <div class="snb-live"></div>
         ${bk ? `<div class="snbx-bk-pn" aria-hidden="true">${pi + 1}</div>` : ""}
@@ -3444,6 +3614,9 @@ try {
       let st2; ta.addEventListener("input", () => { clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); });
       ta.addEventListener("keydown", keys);
       ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => tool(b.dataset.f, b); });
+      const mic = $('[data-f="mic"]', ed);
+      mic.addEventListener("mousedown", e => e.preventDefault());
+      mic.onclick = () => dictate();
       const wel = $(".snb-wys", ed);
       if (wel) wys = MDE().create(wel, { md: ta.value, placeholder: "Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.",
         onChange: md => { ta.value = md; clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); },
@@ -3453,6 +3626,7 @@ try {
     }
     $(".snbx-pv", ed).addEventListener("click", e => { const cb = e.target.closest(".snb-cb"); if (!cb) return; e.preventDefault(); if (imp) { toast("Tap Edit as study note to tick items"); return; } toggleLine(+cb.dataset.line); });
     refresh(true);
+    if (c.voice?.open) showDictation(false);
   }
   let rt;
   let wys = null, pendingCaret = null;
@@ -3521,7 +3695,6 @@ try {
     const ta = $(".snb-ta"); if (!ta) return;
     if (f === "undo") return step(-1); if (f === "redo") return step(1);
     if (f === "verse") return insertVerse();
-    if (f === "mic") return dictate(btn);
     if (f === "fb") return noteFeedback();
     if (f === "pv") return noteProverb();
     const W = wysOn();
@@ -3636,19 +3809,56 @@ try {
     } catch (e) { if (popEl === p) $(".snbx-pop-t", p).textContent = "Couldn't load the verse (" + String(e && e.message || e).slice(0, 80) + ")."; }
   }
 
-  function stopDictation() { if (rec) { try { rec.stop(); } catch {} rec = null; } }
-  function dictate(btn) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast("Voice dictation isn't supported in this browser. Try Chrome, Edge or Safari.", 3500); return; }
-    if (rec) { stopDictation(); return; }
-    try { rec = new SR(); } catch { toast("Couldn't start dictation"); return; }
-    rec.lang = navigator.language || "en-US"; rec.continuous = true; rec.interimResults = false;
-    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const t = e.results[i][0].transcript.trim(); const ta = $(".snb-ta"); if (t && ta) { wysToTa(); const s = ta.selectionStart; insertAt((s > 0 && !/\s$/.test(ta.value.slice(0, s)) ? " " : "") + t); } } };
-    rec.onerror = e => { toast(e.error === "not-allowed" ? "Microphone permission was blocked" : "Dictation stopped (" + e.error + ")"); };
-    rec.onend = () => { rec = null; if (btn) btn.classList.remove("rec"); };
-    try { rec.start(); if (btn) btn.classList.add("rec"); toast("Listening\u2026 tap the mic again to stop"); } catch { rec = null; toast("Couldn't start dictation"); }
+  function detachDictation() { if (voiceUnmount) voiceUnmount(); voiceUnmount = null; }
+  function hideDictation(discard) {
+    if (cur?.voice) { if (discard) delete cur.voice; else cur.voice.open = false; }
+    detachDictation();
+    const panel = root && $(".snbx-voice"), mic = root && $('[data-f="mic"]');
+    if (panel) { panel.hidden = true; panel.replaceChildren(); }
+    if (mic) mic.setAttribute("aria-expanded", "false");
   }
-
+  function dictate() {
+    if (!cur || cur.imp) return;
+    if (voiceUnmount) { hideDictation(); return; }
+    if (!cur.voice) {
+      const ta = $(".snb-ta");
+      const focused = wysOn() ? wys.hasFocus() : document.activeElement === ta;
+      if (focused) wysToTa();
+      cur.voice = { body: ta.value, at: focused ? ta.selectionEnd : ta.value.length, text: "" };
+    }
+    cur.voice.open = true;
+    showDictation(true);
+  }
+  function showDictation(focus) {
+    const D = window.BibleyNotebookDictation, panel = $(".snbx-voice"), c = cur;
+    if (!D || !panel || !c || c.imp) return;
+    panel.innerHTML = `<div class="snbx-voice-heading"><strong>Voice dictation</strong><button type="button" class="snb-ib sm" data-hide aria-label="Hide dictation">${I.x}</button></div>
+      <small data-privacy>Your browser may process audio online. Bibley doesn't store the audio.</small>
+      <div class="snbx-voice-row"><button type="button" class="fx-btn small primary" data-mic>Start mic</button><meter min="0" max="1" value="0" aria-label="Microphone input level" hidden></meter></div>
+      <p role="status"></p><p data-partial aria-hidden="true"></p>
+      <label>Review transcript<textarea class="fx-input" rows="3" placeholder="Your words appear here."></textarea></label>
+      <div class="snbx-voice-row"><button type="button" class="fx-btn small primary" data-add>Add to note</button><button type="button" class="fx-btn small" data-discard>Clear &amp; close</button></div>`;
+    panel.hidden = false;
+    const mic = $('[data-f="mic"]'); mic.setAttribute("aria-expanded", "true");
+    $("[data-hide]", panel).onclick = () => { hideDictation(); mic.focus(); };
+    voiceUnmount = D.mount(panel, c.voice, {
+      phrases: BOOKS.map(b => b[1]).concat(["Melchizedek", "Gethsemane", "Nebuchadnezzar", "Mephibosheth", "Pharisees", "Sadducees", "Beatitudes"]),
+      insert: text => {
+        if (cur !== c || !panel.isConnected) return;
+        const ta = $(".snb-ta"), d = c.voice, unchanged = ta.value === d.body;
+        const at = unchanged ? Math.min(d.at, ta.value.length) : ta.value.length;
+        const left = ta.value.slice(0, at), right = ta.value.slice(at);
+        const before = left && !/\s$/.test(left) && !/^[,.;:!?]/.test(text) ? (unchanged ? " " : "\n\n") : "";
+        const after = right && !/^[\s,.;:!?)]/.test(right) ? " " : "";
+        hideDictation(true);
+        ta.setSelectionRange(at, at); insertAt(before + text + after);
+        if (wysOn()) focusEditor(); else if ($(".snbx-work").dataset.mode === "preview") mic.focus();
+        toast("Dictation added to note");
+      },
+      discard: () => { hideDictation(true); mic.focus(); }
+    });
+    if (focus) { ($("[data-mic]", panel).disabled ? $("textarea", panel) : $("[data-mic]", panel)).focus({ preventScroll: true }); panel.scrollIntoView({ block: "nearest" }); }
+  }
 
   const G_SYS = "You are a careful proofreader for a personal Bible-study notebook. Fix ONLY spelling, punctuation, capitalization and grammar. " +
     "Do NOT rewrite, reword, shorten or expand the author's sentences, voice or ideas. Do NOT add commentary, notes, explanations or a preamble. " +
@@ -3786,9 +3996,9 @@ try {
     const it = curItem(); if (!it) return; const listNow = filtered(), lt = listTitle();
     const nbMd = () => ["# " + lt, ""].concat(listNow.map(x => mdOf(x).replace(/^# /, "## "))).join("\n---\n\n");
     const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, nbs = books();
+    const nbs = books();
     modal("This note", `<div class="snbx-menu">
-      ${cur.imp ? "" : `<div class="snbx-mt">Note</div>${B("pin", I.pin, cur.n.pinned ? "Unpin" : "Pin to the top")}${B("focus", I.focus, "Focus mode")}${SR ? B("mic", I.mic, rec ? "Stop dictation" : "Dictate with your voice") : ""}${B("tpl", I.plus, "New note from a template")}${WH() && WH().prefs().helper ? B("fb", WH().icons.feedback, "Get feedback (Writing helper)") : ""}${WH() && WH().prefs().proverb ? B("pv", WH().icons.proverb, "Proverb maker") : ""}${B("post", I.share, window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings")}
+      ${cur.imp ? "" : `<div class="snbx-mt">Note</div>${B("pin", I.pin, cur.n.pinned ? "Unpin" : "Pin to the top")}${B("focus", I.focus, "Focus mode")}${B("mic", I.mic, "Voice dictation")}${B("tpl", I.plus, "New note from a template")}${WH() && WH().prefs().helper ? B("fb", WH().icons.feedback, "Get feedback (Writing helper)") : ""}${WH() && WH().prefs().proverb ? B("pv", WH().icons.proverb, "Proverb maker") : ""}${B("post", I.share, window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings")}
       ${nbs.length > 1 ? `<div class="snbx-mt">Move to notebook</div><div class="snbx-mvs">${nbs.map(b => `<button type="button" class="snbx-pill${b.id === ($(".snb-nbsel") || {}).value ? " on" : ""}" data-mv="${esc(b.id)}"><i class="snb-dot" style="background:${colorOf(b.color)}"></i>${esc(b.name)}</button>`).join("")}</div>` : ""}`}
       <div class="snbx-mt">Export note</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("txt", I.dl, "Export as text (.txt)")}${B("copy", I.copy, "Copy formatted text")}${B("print", I.print, "Print / Save as PDF")}${B("share", I.share, "Share")}
       <div class="snbx-mt">${esc(lt)} \u00b7 ${listNow.length} note${listNow.length === 1 ? "" : "s"}</div>${B("nbmd", I.dl, "Export notebook as Markdown")}${B("nbtxt", I.dl, "Export notebook as text")}${B("nbprint", I.print, "Print notebook")}
@@ -3799,7 +4009,7 @@ try {
       b.querySelectorAll("[data-m]").forEach(x => x.onclick = async () => { const a = x.dataset.m; closeModal();
         if (a === "pin") { const p = $('[data-a="pin"]'); if (p) p.click(); }
         if (a === "focus") toggleFocus(true);
-        if (a === "mic") dictate($('.snbx-tools [data-f="mic"]'));
+        if (a === "mic") { if (!voiceUnmount) dictate(); else $(".snbx-voice textarea").focus(); }
         if (a === "tpl") pickTemplate(null);
         if (a === "post") postNote();
         if (a === "fb") noteFeedback();
