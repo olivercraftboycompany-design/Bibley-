@@ -8,7 +8,7 @@
   const STEPS = [
     ["Read", "Tap Books to open any book and chapter. Swipe or use the arrows to turn the page, and tap a verse to highlight it, take a note or compare translations.", () => ({ el: document.getElementById("openNavBtn") })],
     ["Study Assistant", "Ask Bibley anything about what you\u2019re reading. The button at the top of the Study Assistant picks your AI: Offline on this phone, Bibley Cloud or Bibley API.", () => ({ el: document.getElementById("openAiBtn") })],
-    ["Today", "Your verse of the day, your reading plan and streak, memory verses and journal, all in one place.", () => tabStep("today")],
+    ["Today", "Your verse of the day, your reading plan and streak, and memory verses, all in one place.", () => tabStep("today")],
     ["Writings", "Write reflections and studies, keep them private or share them, and read what others wrote. Friends can comment.", () => tabStep("writings")],
     ["Friends", "Friends & groups live in More: add friends, cheer each other on and read a plan together.", () => ({ el: document.getElementById("bnMoreBtn") })],
     ["Settings", "Make Bibley yours in The Potter\u2019s Wheel (themes, fonts, the bottom bar, this welcome screen), plus the AI engine and your account and Cloud Sync.", () => tabStep("aa")]

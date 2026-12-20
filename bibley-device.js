@@ -86,11 +86,10 @@
         if (se) o.season = { name: se.name, color: se.color, feast: fe[0] || "", next: nf ? nf.name : "", nextDay: nf ? nf.day : "", nextIn: nf ? T.dates.diffDays(today, nf.day) : 0 };
       } catch (e) {}
     }
-    try { const J = window.BibleyJournal; if (J) { const l = J.store.list(), d = T ? T.dates.dayStr() : ""; o.journal = { count: l.length, today: l.filter(e => e.date === d).length, last: l.reduce((m, e) => e.date > m ? e.date : m, "") }; } } catch (e) {}
     try { const F = window.BibleyFasting; const a = F && F.active(); o.fast = a ? { kind: a.kind || "", start: a.start, goal: a.goal || 0, hours: Math.floor((Date.now() - a.start) / 3600e3) } : null; } catch (e) {}
     try { const M = window.BibleyMemVerse; if (M && (!M.enabled || M.enabled())) { const s = M.stats(); o.mem = { due: s.due | 0, total: s.total | 0 }; o.memDue = s.due | 0; } } catch (e) {}
     o.seasonName = o.season ? o.season.name : ""; o.seasonColor = o.season ? o.season.color : "";
-    o.journalCount = o.journal ? o.journal.count : 0; o.fastRunning = o.fast ? 1 : 0; o.fastHours = o.fast ? o.fast.hours : 0;
+    o.fastRunning = o.fast ? 1 : 0; o.fastHours = o.fast ? o.fast.hours : 0;
     if (o.memDue == null) o.memDue = 0;
     o.updated = Date.now();
     return o;
@@ -106,7 +105,7 @@
   }
   if (NAT()) {
     const hook = () => {
-      try { ["BibleyJournal", "BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
+      try { ["BibleyFasting", "BibleyCalendar"].forEach(k => { const m = window[k]; if (m && m.store && m.store.on) m.store.on(() => send()); }); } catch (e) {}
       window.addEventListener("bibley-memverses", () => send());
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send(true); });
       setInterval(() => send(), 15 * 60e3);

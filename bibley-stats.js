@@ -89,13 +89,12 @@
     const genres = Object.keys(gcount).sort((p, q) => gcount[q] - gcount[p]).slice(0, 3);
     const L = window.BibleyLegend, byC = {}; a.hls.forEach(x => { if (x.color) byC[x.color] = (byC[x.color] || 0) + 1; });
     const inP = d => d >= a.from && d <= a.to;
-    const jn = window.BibleyJournal ? window.BibleyJournal.list().filter(e => inP(e.date || "")).length : 0;
     const fasts = window.BibleyFasting ? window.BibleyFasting.history().filter(f => inP(D.dayStr(new Date(f.start)))) : [];
     let h = '<div class="bt-gl">More from this ' + ({ day: "day", week: "week", month: "month", year: "year" }[tab] || "period") + "</div>" + '<div class="bt-tiles">' +
       '<div class="bt-tile"><b>' + D.dur(a.secs) + "</b><span>time in Bibley" + (a.active ? " \u00b7 " + D.dur(a.secs / a.active) + " a day" : "") + "</span></div>" +
       '<div class="bt-tile"><b>' + a.notes.length + "</b><span>note" + (a.notes.length === 1 ? "" : "s") + " written</span></div>" +
       '<div class="bt-tile"><b>' + a.hls.length + "</b><span>highlight" + (a.hls.length === 1 ? "" : "s") + "</span></div>" +
-      '<div class="bt-tile"><b>' + (jn + fasts.length) + "</b><span>" + jn + " journal entr" + (jn === 1 ? "y" : "ies") + " \u00b7 " + fasts.length + " fast" + (fasts.length === 1 ? "" : "s") + "</span></div></div>";
+      '<div class="bt-tile"><b>' + fasts.length + "</b><span>fast" + (fasts.length === 1 ? "" : "s") + "</span></div></div>";
     if (Object.keys(byC).length && L) h += '<div class="u-mt-10px bt-legend">' + Object.keys(byC).map(c => '<button type="button" tabindex="-1" class="u-cur-default"><span class="bt-dot" style="background:' + L.HEX[c] + '"></span>' + esc(L.label(c)) + " <small>" + byC[c] + "</small></button>").join("") + "</div>";
     if (top.length) h += '<div class="bt-gl">Top verses</div><div class="bt-list">' + top.map(({ x }) => '<button type="button" class="bt-item" data-b="' + x.b + '" data-c="' + x.c + '"' + (x.v ? ' data-v="' + x.v + '"' : "") + '><div class="bt-it-b"><b>' + esc(x.ref) + "</b>" + (x.q ? "<small>" + esc(x.q) + "</small>" : "") + "</div></button>").join("") + "</div>";
     if (themes.length || genres.length) h += '<div class="bt-gl">Themes</div><div class="u-fw-wrap bt-chips">' + themes.map(t => '<span class="u-cur-default bt-chip">' + esc(t[0]) + "</span>").join("") + genres.map(g => '<span class="u-cur-default bt-chip">Read most: ' + esc(g) + "</span>").join("") + "</div>";

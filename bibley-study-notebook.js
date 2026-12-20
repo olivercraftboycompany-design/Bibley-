@@ -200,7 +200,7 @@
     { id: "soap", name: "SOAP Study", ic: I.t_soap, d: "Scripture, Observation, Application, Prayer", body: v => `## Scripture\n${vq(v)}\n\n## Observation\n\n\n## Application\n\n\n## Prayer\n` },
     { id: "sermon", name: "Sermon Notes", ic: I.t_sermon, d: "Speaker, passage, main points", body: v => `# Sermon\nSpeaker: \nDate: ${today()}\nPassage: ${v ? v.ref : ""}\n\n## Main points\n1. \n\n## Key verses\n${vq(v)}\n\n## Takeaways\n- [ ] ` },
     { id: "verse", name: "Verse Breakdown", ic: I.t_verse, d: "One verse, phrase by phrase", body: v => `## The verse\n${vq(v)}\n\n## Key words & phrases\n- \n\n## Context (before & after)\n\n\n## Cross-references\n- \n\n> [!KEY] What it means\n\n\n## Living it out\n- [ ] ` },
-    { id: "prayer", name: "Prayer Journal", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
+    { id: "prayer", name: "Prayer Notes", ic: I.t_prayer, d: "Praise, confess, thanks, requests", body: v => `# ${today()}\n${v ? vq(v) + "\n" : ""}\n## Praise\n\n\n## Confess\n\n\n## Thanks\n\n\n## Asking for\n- [ ] \n\n## Answered\n` },
     { id: "char", name: "Character Study", ic: I.t_char, d: "A person in Scripture", body: v => `# Who\n\n\n## Key passages\n${vq(v)}\n\n## Strengths\n- \n\n## Struggles\n- \n\n## What God did through them\n\n\n## Lessons for me\n` },
     { id: "chapter", name: "Chapter Summary", ic: I.t_chap, d: "Big idea, outline, key verse", body: v => `# Chapter: ${v ? v.ref.replace(/:\d+.*$/, "") : ""}\n\n## Big idea\n\n\n## Outline\n1. \n\n## Key verse\n${vq(v)}\n\n## Questions\n- \n\n---\n## One thing to remember\n` },
     { id: "devo", name: "Devotional Reflection", ic: I.t_devo, d: "Read, reflect, respond", body: v => `# Devotional \u00b7 ${today()}\n\n## Read\n${vq(v)}\n\n## Reflect\n\n\n> [!PRAYER] Respond in prayer\n\n\n## Carry it today\n- [ ] ` },
@@ -241,7 +241,7 @@
   }
 
   let root = null, cur = null, popEl = null, rec = null, vvOff = null;
-  let journal = null, sideRef = null, sideRequest = 0, priorFocus = null;
+  let sideRef = null, sideRequest = 0, priorFocus = null;
   const mq = window.matchMedia ? window.matchMedia("(min-width: 840px)") : { matches: false };
   const wide = () => mq.matches;
   const narrow = () => !!(window.matchMedia && !window.matchMedia("(min-width: 768px)").matches);
@@ -264,8 +264,6 @@
     if (opts.tab) st.tab = opts.tab;
     try { closeSheet(); } catch {}
     build();
-    switchSection(opts.section === "journal" ? "journal" : "notebook", opts.journal);
-    if (opts.section === "journal") return;
     drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
     const first = st.tab === "notes" && filtered()[0];
@@ -275,13 +273,10 @@
     if (root && root.isConnected) return;
     priorFocus = document.activeElement;
     root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
-      <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button>
-        <div class="snbx-seg" role="group" aria-label="Notes views"><button type="button" data-section="notebook">Notebook</button><button type="button" data-section="journal">Journal</button></div>
-        <button type="button" class="fx-btn small snbx-bible-toggle" data-hub="bible" aria-controls="snbx-bible" aria-pressed="false">${I.book}Bible</button></header>
+      <header class="snbx-hub"><button type="button" class="snb-ib" data-hub="close" aria-label="Close Notes">${I.x}</button><h1 class="snbx-hub-title">Notebook</h1></header>
       <aside class="snbx-side" aria-label="Notebooks"></aside><section class="snbx-list" aria-label="Notes"></section><section class="snbx-ed" aria-label="Editor"></section>
-      <section class="snbx-journal" aria-label="Journal" hidden></section>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
-        <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small></div>
+        <div class="snbx-bhead"><h2 aria-live="polite"></h2><small></small><button type="button" class="snb-ib sm" data-hub="close-bible" aria-label="Close Bible side view">${I.x}</button></div>
         <div class="snbx-bnav"><button type="button" class="snb-ib sm" data-step="-1" aria-label="Previous Bible chapter">${I.back}</button>
           <form><input type="text" aria-label="Bible passage" placeholder="Book and chapter" enterkeyhint="go" autocomplete="off"><button type="submit" class="fx-btn small">Go</button></form>
           <button type="button" class="snb-ib sm" data-step="1" aria-label="Next Bible chapter">${I.chev}</button></div>
@@ -292,8 +287,7 @@
     document.body.appendChild(root); document.documentElement.classList.add("snbx-on");
     root.dataset.paper = paper();
     $("[data-hub=close]").onclick = close;
-    $("[data-hub=bible]").onclick = () => showBible($(".snbx-bible").hidden);
-    root.querySelectorAll("[data-section]").forEach(btn => btn.onclick = () => switchSection(btn.dataset.section));
+    $("[data-hub=close-bible]").onclick = () => showBible(false);
     root.querySelectorAll("[data-step]").forEach(btn => btn.onclick = () => stepBible(+btn.dataset.step));
     $(".snbx-bnav form").onsubmit = e => {
       e.preventDefault(); const inp = $(".snbx-bnav input"), r = window.BibleyTen?.parseRef(inp.value);
@@ -301,7 +295,7 @@
       if (!r) { inp.reportValidity(); return; } readAside(r);
     };
     $(".snbx-bnav input").oninput = e => e.target.setCustomValidity("");
-    $("[data-section=notebook]").focus();
+    $("[data-hub=close]").focus();
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("click", e => {
       const b = e.target.closest(".snb-ref[data-ref]"); if (b) { e.preventDefault(); e.stopPropagation(); const [bb, c, v, ve] = b.dataset.ref.split(",").map(Number); showPop(b, { b: bb, c, v: v || null, ve: ve || null }); return; }
@@ -311,26 +305,6 @@
     if (vv) { vvOff = () => { if (!root) return; root.style.height = vv.height + "px"; root.style.top = vv.offsetTop + "px"; }; vv.addEventListener("resize", vvOff); vv.addEventListener("scroll", vvOff); vvOff(); }
     if (mq.addEventListener) mq.addEventListener("change", onMq);
   }
-  function switchSection(key, opts) {
-    if (!root || (root.dataset.section === key && !opts)) return;
-    if (journal && opts) { journal.close(); journal = null; }
-    else if (journal && key !== "journal") journal.flush();
-    if (key === "journal") {
-      commit(); stopDictation(); closePop(); closeModal();
-      root.classList.remove("focus");
-    }
-    root.dataset.section = key;
-    root.querySelectorAll("[data-section]").forEach(btn => {
-      const selected = btn.dataset.section === key;
-      btn.setAttribute("aria-pressed", selected);
-      btn.classList.toggle("on", selected);
-    });
-    const host = $(".snbx-journal"); host.hidden = key !== "journal";
-    if (key === "journal") { if (!journal) journal = window.BibleyJournal?.mount(host, { read: readAside, chapter: activeChapter }, opts) || null; }
-    else if (!$('.snbx-list').firstChild) { drawSide(); drawList(); drawEmpty(); }
-    else if (cur) { refresh(true); }
-  }
-
   function activeChapter() {
     const p = C.panes.a;
     return root && !$(".snbx-bible").hidden && sideRef ? sideRef : { b: p.bookIdx, c: p.chapter };
@@ -338,10 +312,13 @@
   function showBible(on) {
     const pane = $(".snbx-bible");
     pane.hidden = !on; root.classList.toggle("snbx-with-bible", on);
-    const toggle = $("[data-hub=bible]"); toggle.setAttribute("aria-pressed", on); toggle.classList.toggle("primary", on);
-    if (!on) { ++sideRequest; if (pane.contains(document.activeElement)) toggle.focus(); }
+    root.querySelectorAll("[data-a=bible]").forEach(btn => { btn.setAttribute("aria-pressed", on); btn.classList.toggle("primary", on); });
+    if (!on) {
+      ++sideRequest;
+      if (pane.contains(document.activeElement)) ([...root.querySelectorAll("[data-a=bible]")].find(btn => btn.getClientRects().length) || $("[data-hub=close]")).focus();
+    }
     else readAside(sideRef || activeChapter());
-    if (cur && root.dataset.section === "notebook") requestAnimationFrame(() => { if (root) grow(); });
+    if (cur) requestAnimationFrame(() => { if (root) grow(); });
   }
   function stepBible(dir) {
     if (!sideRef) return;
@@ -379,12 +356,11 @@
 
   function onKey(e) {
     if (e.key !== "Escape" || !root) return; e.stopPropagation();
-    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else if (root.dataset.section !== "journal" || !journal?.back()) close();
+    if (popEl) closePop(); else if (!$(".snbx-modal").hidden) closeModal(); else if ($(".snbx-ins")) $(".snbx-ins").remove(); else if (root.classList.contains("focus")) toggleFocus(false); else close();
   }
   const onMq = () => { if (root) { drawList(); if (cur) drawEditor(); else drawEmpty(); } };
   function close() {
     commit(); stopDictation(); closePop();
-    if (journal) { journal.close(); journal = null; }
     ++sideRequest; sideRef = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
     if (mq.removeEventListener) mq.removeEventListener("change", onMq); document.removeEventListener("keydown", onKey, true);
@@ -508,11 +484,14 @@
     const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
     const tb = (f, ic, l, txt) => `<button type="button" data-f="${f}" aria-label="${l}" title="${l}"${txt ? ' class="txt"' : ""}>${ic}${txt ? `<span>${txt}</span>` : ""}</button>`;
     const segH = (cls, ms) => `<div class="snbx-seg sm ${cls}" role="tablist" aria-label="Editor view">${ms.map(([k, l]) => `<button type="button" role="tab" class="${md === k || (md === "split" && k === "write" && cls === "snbx-mseg" && narrow()) ? "on" : ""}" data-mode="${k}">${l}</button>`).join("")}</div>`;
+    const bibleOn = !$(".snbx-bible").hidden;
+    const bible = `<button type="button" class="fx-btn small snbx-bible-toggle${bibleOn ? " primary" : ""}" data-a="bible" aria-controls="snbx-bible" aria-pressed="${bibleOn}">${I.book}Bible</button>`;
+    const modeControls = cls => `<div class="snbx-mode-controls ${cls}">${imp ? "" : segH(cls === "snbx-mmodes" ? "snbx-mseg" : "snbx-hseg", MODES)}${bible}</div>`;
     ed.innerHTML = `<div class="snbx-eh">
         <button type="button" class="snb-ib snbx-mob" data-a="back" aria-label="Back to notes">${I.back}</button>
         ${imp ? `<span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "Imported")}</span>` : ""}
         <span class="snbx-grow"></span>
-        ${imp ? "" : segH("snbx-hseg", MODES)}
+        ${modeControls("snbx-hmodes")}
         ${imp ? "" : `<button type="button" class="snbx-hb" data-a="grammar" aria-label="AI Grammar Fix" title="AI Grammar Fix: fix spelling and grammar (selection or whole note)">${I.spark}<span>Grammar</span></button><button type="button" class="snbx-hb snbx-mob" data-a="verse" aria-label="Insert Verse">${I.plus}<span>Verse</span></button>`}
         ${imp ? "" : `<button type="button" class="snbx-hb" data-a="post" aria-label="Post to Writings" title="${bk ? "Post to Writings: share this page with everyone on Bibley" : "Post to Writings: share this note with everyone on Bibley"}">${I.share}<span>Post</span></button>`}
         ${bk ? "" : `<button type="button" class="snb-ib snbx-dsk ${n.pinned ? "on" : ""}" data-a="pin" aria-label="Pin" title="Pin">${I.pin}</button>`}
@@ -524,7 +503,7 @@
         ${imp ? `<h1 class="snbx-tv">${esc(n.title || "Untitled")}</h1><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
           : `${bk ? `<input class="snbx-bk-chin" maxlength="100" placeholder="Chapter title (starts a new chapter here)" aria-label="Chapter title" value="${esc(n.chapter || "")}">` : ""}<input class="snb-tin" maxlength="100" placeholder="${bk ? "Page title" : "Title"}" aria-label="${bk ? "Page title" : "Title"}" value="${esc(n.title || "")}">`}
-        <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span>${imp ? "" : segH("snbx-mseg", MODES)}</div>
+        <div class="snbx-meta">${imp ? "" : bk ? `<span class="snb-nbl snbx-bk-lbl"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(bk.cover)[2]}"></i>${esc(bk.title || "Untitled book")}</span>` : `<select class="snb-nbsel" aria-label="Notebook">${nbs.map(b => `<option value="${esc(b.id)}" ${b.id === n.nb ? "selected" : ""}>${esc(b.name)}</option>`).join("")}<option value="" ${!n.nb ? "selected" : ""}>No notebook</option></select>`}<span class="snbx-mdate">${bk ? `Page ${pi + 1} of ${pN}` : `${n.tpl && n.tpl !== "blank" ? esc(tplOf(n.tpl).name) + " \u00b7 " : ""}${n.created ? esc(fmtDate(n.created)) : "New note"}`}</span>${modeControls("snbx-mmodes")}</div>
         <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md === "split" && narrow() ? "write" : md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Tap Verse to insert scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
         <div class="snb-live"></div>
         ${bk ? `<div class="snbx-bk-pn" aria-hidden="true">${pi + 1}</div>` : ""}
@@ -543,6 +522,7 @@
       const now = Date.now(), nbid = books().some(x => x.id === st.nb) ? st.nb : ensureDefault()[0].id;
       const head = n.verseText && n.ref0 ? `> "${n.verseText}" \u2014 ${refLabel(n.ref0)}\n\n` : (n.ref0 ? refLabel(n.ref0) + "\n\n" : "");
       openNew({ id: null, nb: nbid, title: n.title, body: head + n.body, tags: [], pinned: n.pinned, tpl: "blank", created: n.created || now, updated: now, from: n.id }); }; }
+    ed.querySelectorAll("[data-a=bible]").forEach(b => b.onclick = () => showBible($(".snbx-bible").hidden));
     ed.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { const k = b.dataset.mode; setMeta({ mode: k }); $(".snbx-work", ed).dataset.mode = k; ed.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x.dataset.mode === k)); preview(); grow(); });
     if (!imp) {
       const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = dirty; if (tgI) tgI.addEventListener("input", dirty);
