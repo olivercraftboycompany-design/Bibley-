@@ -304,7 +304,7 @@
       <header class="snbx-hub"><div class="snbx-hub-main">
         <button type="button" class="snb-ib snbx-back-bible" data-hub="close" aria-label="Back to Bible reader" title="Back to Bible reader">${I.back}</button>
         <span class="snbx-hub-brand">${I.book}<b>Bibley</b></span><span class="snbx-hub-divider" aria-hidden="true"></span><h1 class="snbx-hub-title">Notebook</h1></div>
-        <button type="button" class="snbx-action" data-hub="library" aria-label="Navigation" aria-controls="snbx-library" aria-expanded="false" title="Show or collapse notebook navigation">${I.list}<span>Navigation</span></button></header>
+        <div class="snbx-hub-controls"><button type="button" class="snb-ib" data-hub="notes" aria-label="Back to notes" title="Back to notes" hidden>${I.paper}</button><button type="button" class="snb-ib" data-hub="exit-focus" aria-label="Exit focus" title="Exit focus" hidden>${I.focus}</button><button type="button" class="snbx-action" data-hub="library" aria-label="Navigation" aria-controls="snbx-library" aria-expanded="false" title="Show or collapse notebook navigation">${I.list}<span>Navigation</span></button></div></header>
       <div class="snbx-drawer-shade" hidden></div><aside id="snbx-library" class="snbx-side" aria-label="Notebook navigation"></aside><section class="snbx-list" aria-label="Note library"></section><section class="snbx-ed" aria-label="Editor"></section>
       <div class="snbx-bible-shade" hidden></div>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
@@ -319,6 +319,8 @@
     document.body.appendChild(root); document.documentElement.classList.add("snbx-on");
     root.dataset.paper = paper();
     $("[data-hub=close]").onclick = close;
+    $("[data-hub=notes]").onclick = backToNotes;
+    $("[data-hub=exit-focus]").onclick = () => toggleFocus(false);
     $("[data-hub=library]").onclick = toggleLibrary;
     $(".snbx-drawer-shade").onclick = toggleLibrary;
     $(".snbx-bible-shade").onclick = () => showBible(false);
@@ -430,6 +432,9 @@
     const rail = persistentRail() ? railOpen && !root.classList.contains("focus") : root.dataset.view === "side";
     $("[data-hub=library]").setAttribute("aria-expanded", String(rail));
     root.classList.toggle("snbx-rail-closed", !railOpen);
+    const focus = root.classList.contains("focus"), noteView = root.dataset.view === "ed" && cur && !cur.book;
+    $("[data-hub=notes]").hidden = !noteView || wide() || focus;
+    $("[data-hub=exit-focus]").hidden = !noteView || !focus;
   }
   function toggleLibrary() {
     if (!root) return;
@@ -597,22 +602,27 @@
     const at = k >= 0 ? v.indexOf("\n", k) + 1 : v.length;
     focusEditor(); if (wysOn()) wys.setMd(v, at); else ta.setSelectionRange(at, at);
   }
+  function backToNotes() {
+    if (!flushDraft()) return;
+    const id = cur?.n.id; cur = null; relist(); drawEmpty(); setView("list");
+    const card = [...root.querySelectorAll(".snb-card")].find(x => x.dataset.id === id);
+    focusHere(card?.querySelector(".snbx-card-open") || $(".snb-q"));
+  }
   function drawEditor() {
     detachDictation();
     const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : c.displayMode || mode();
-    const nb = books().concat(virtBooks()).find(b => b.id === n.nb);
     const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
     const tb = (f, ic, label, pressed = false, cls = "") => `<button type="button" class="${cls}" data-f="${f}" aria-label="${label}" title="${label}"${pressed ? ' aria-pressed="false"' : ""}>${ic}</button>`;
     const bibleOn = !$(".snbx-bible").hidden;
-    const context = bk ? bk.title || "Untitled book" : nb?.name || (imp ? "Earlier notes" : "Unfiled note");
+    const context = bk ? bk.title || "Untitled book" : "";
     const btn = (a, icon, label, text, extra = "", cls = "") => `<button type="button" class="snbx-action ${cls}" data-a="${a}" aria-label="${label}" title="${label}" ${extra}>${icon}${text ? `<span>${text}</span>` : ""}</button>`;
     const prefs = WH()?.prefs();
-    ed.innerHTML = `<div class="snbx-eh">
+    ed.innerHTML = `${bk ? `<div class="snbx-eh">
         ${btn("back", I.back, "Back to notes", "Notes", "", "snbx-editor-back")}
-        <span class="snbx-editor-context" title="${esc(context)}"><span class="snbx-context-label">${bk ? "Book" : "Notebook"}</span>${I.chev}<b>${esc(context)}</b></span>
+        <span class="snbx-editor-context" title="${esc(context)}"><span class="snbx-context-label">Book</span>${I.chev}<b>${esc(context)}</b></span>
         ${btn("exit-focus", I.focus, "Exit focus", "Exit focus", "", "snbx-exit-focus")}
         ${btn("settings", I.paper, "This note", "This note", 'aria-haspopup="dialog"', "snbx-settings")}
-      </div>
+      </div>` : ""}
       <div class="snbx-actions" aria-label="Note actions" role="group">
         ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
         <div class="snbx-action-group">${btn("bible", I.book, "Bible", "Bible", `aria-controls="snbx-bible" aria-pressed="${bibleOn}"`, "snbx-bible-toggle")}
@@ -650,11 +660,13 @@
     $('[data-a="retry-save"]', ed).onclick = finishSave;
     $('[data-a="copy-draft"]', ed).onclick = () => copy([tin?.value, ta?.value].filter(Boolean).join("\n\n"));
     if (c.saveError) savedLabel("Could not save");
-    $('[data-a="back"]', ed).onclick = () => { if (!flushDraft()) return; const id = cur?.n.id; cur = null; relist(); drawEmpty(); setView("list"); const c = [...root.querySelectorAll('.snb-card')].find(x => x.dataset.id === id); focusHere(c?.querySelector('.snbx-card-open') || $('.snb-q')); };
-    $('[data-a="exit-focus"]', ed).onclick = () => toggleFocus(false);
+    if (bk) {
+      $('[data-a="back"]', ed).onclick = backToNotes;
+      $('[data-a="exit-focus"]', ed).onclick = () => toggleFocus(false);
+      $('[data-a="settings"]', ed).onclick = () => bookMenu(bk.id);
+    }
     $('[data-a="focus"]', ed).onclick = () => toggleFocus(true);
     $('[data-a="more"]', ed).onclick = bk ? () => bookMenu(bk.id) : e => moreMenu(false, e.currentTarget);
-    $('[data-a="settings"]', ed).onclick = bk ? () => bookMenu(bk.id) : () => moreMenu(true);
     const pin = $('[data-a="pin"]', ed); if (pin) pin.onclick = togglePin;
     if (!imp) {
       const preserveCaret = el => el.addEventListener("mousedown", e => e.preventDefault());
@@ -676,7 +688,7 @@
     ed.querySelectorAll("[data-a=bible]").forEach(b => b.onclick = () => showBible($(".snbx-bible").hidden));
 
     if (!imp) {
-      const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = () => { dirty(); updateEditorContext(); }; if (tgI) tgI.addEventListener("input", dirty);
+      const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = dirty; if (tgI) tgI.addEventListener("input", dirty);
       let lt; tin.addEventListener("input", () => { dirty(); clearTimeout(lt); lt = setTimeout(linked, 250); });
       let st2; ta.addEventListener("input", () => { clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); });
       ta.addEventListener("keydown", keys);
@@ -764,7 +776,6 @@
     Object.assign(n, next);
     if (isNew && n.from) { const m = meta(); m.converted[n.from] = { to: n.id, at: Date.now() }; wr(KM, m); }
     n._p0 = n.pinned; cur.saved = true; cur.saveError = false;
-    updateEditorContext();
     return n.id;
   }
   function snap() { const ta = root && $(".snb-ta"); if (!ta || !cur) return; const c = cur, v = ta.value; if (c.hist[c.hi] && c.hist[c.hi].v === v) return;
@@ -842,10 +853,6 @@
     root.classList.toggle("focus", v); if (v) setView("ed"); syncLayout();
     if (v) { if ($('.snbx-work')?.dataset.mode === "preview") focusHere($(".snbx-paper")); else focusEditor(); }
     else focusHere($('[data-a="more"]') || $("[data-hub=library]"));
-  }
-  function updateEditorContext() {
-    const select = $(".snb-nbsel"), ctx = $(".snbx-editor-context"); if (!select || !ctx) return;
-    ctx.title = select.value ? bookName(select.value) : "Unfiled note"; $("b", ctx).textContent = ctx.title;
   }
   function setEditorMode(k) {
     if (!cur || cur.imp || !MODES.some(m => m[0] === k)) return;
@@ -1153,9 +1160,10 @@
       </div>`, b => {
       b.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); b.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
       const select = $("#snbx-move", b), current = $(".snb-nbsel");
-      if (select && current) { select.value = current.value; select.onchange = () => { current.value = select.value; dirty(); finishSave(); if (!cur?.saveError) { updateEditorContext(); closeModal(); toast("Moved to " + bookName(select.value)); } else closeModal(false); }; }
-      b.querySelectorAll("[data-m]").forEach(x => x.onclick = async () => { const a = x.dataset.m; closeModal();
+      if (select && current) { select.value = current.value; select.onchange = () => { current.value = select.value; dirty(); finishSave(); if (!cur?.saveError) { closeModal(); toast("Moved to " + bookName(select.value)); } else closeModal(false); }; }
+      b.querySelectorAll("[data-m]").forEach(x => x.onclick = async () => { const a = x.dataset.m;
         if (a === "settings") { moreMenu(true); return; }
+        closeModal();
         if (a === "grammar") grammar();
         if (a === "fb") noteFeedback();
         if (a === "pv") noteProverb();
