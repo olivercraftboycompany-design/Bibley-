@@ -73,6 +73,11 @@ def open_nb(page):
 def button(page, name): return page.get_by_role('button', name=name, exact=True)
 def shot(page, name):
     if SHOTS: page.locator('.snbx').screenshot(path=SHOTS / (name+'.png'), animations='disabled')
+def settings(page):
+    button(page,'More actions').click()
+    expect(page.get_by_role('dialog',name='Note actions')).to_be_visible()
+    button(page,'This note').click()
+    expect(page.get_by_role('dialog',name='This note')).to_be_visible()
 def data(page): return page.evaluate('BibleyStudyNB.exportData()')
 def open_note(page, title='Grace in Romans'): button(page, title).click()
 def library(page):
@@ -89,6 +94,10 @@ def layouts(b):
             open_nb(page)
             expect(page.locator('.snbx-list')).to_be_visible(); shot(page,f'{theme}-{width}-library')
             library(page); expect(button(page,'New notebook')).to_be_visible(); expect(button(page,'New book')).to_be_visible()
+            selected = page.locator('.snbx-nav[aria-current=true]')
+            expect(selected).to_have_count(1)
+            expect(selected).to_have_css('box-shadow','none')
+            page.keyboard.press('Tab'); selected.focus(); expect(selected).to_have_css('outline-style','solid')
             if width < 1200:
                 expect(page.get_by_role('dialog',name='Notebook navigation')).to_be_visible()
                 if width in (320,390,768,1024): shot(page,f'{theme}-{width}-drawer')
@@ -100,9 +109,13 @@ def layouts(b):
             open_note(page)
             expect(page.locator('.snb-tin')).to_have_value('Grace in Romans'); button(page,'Preview').click()
             expect(page.locator('.snbx-pv')).to_be_visible(); shot(page,f'{theme}-{width}-editor')
-            for item in ('Bible','Insert verse','Dictate','More actions','This note'):
+            expect(page.locator('.snb-card.on')).to_have_css('box-shadow','none')
+            expect(page.locator('.snb-card.on')).to_have_css('border-left-color','rgba(0, 0, 0, 0)')
+            for item in ('Bible','Insert verse','Dictate','More actions'):
                 expect(button(page,item)).to_be_visible()
-            ranges=page.locator('.snbx-hub,.snbx-eh,.snbx-actions,.snbx-tools,.snbx-ed,.snbx').evaluate_all('els=>els.map(e=>[e.scrollWidth,e.clientWidth,e.className])')
+            expect(page.locator('.snbx-ed .snbx-eh')).to_have_count(0)
+            expect(button(page,'This note')).to_have_count(0)
+            ranges=page.locator('.snbx-hub,.snbx-actions,.snbx-tools,.snbx-ed,.snbx').evaluate_all('els=>els.map(e=>[e.scrollWidth,e.clientWidth,e.className])')
             assert all(sw<=cw+1 for sw,cw,_ in ranges), (width,theme,ranges)
             assert page.locator('.snbx-actions').evaluate('e=>e.offsetHeight') <= 61, (width,theme,'note actions wrapped')
             touch = page.locator('.snbx-actions button:visible').evaluate_all("""buttons => buttons.map(b => {
@@ -121,9 +134,16 @@ def layouts(b):
             button(page,'More actions').click(); expect(page.get_by_role('dialog',name='Note actions')).to_be_visible()
             if width in (320,390,768,1024,1280,1920): shot(page,f'{theme}-{width}-actions')
             page.keyboard.press('Escape'); expect(button(page,'More actions')).to_be_focused()
-            button(page,'This note').click(); expect(page.get_by_role('dialog',name='This note')).to_be_visible()
+            settings(page)
             if width in (320,390,768,1024,1280,1920): shot(page,f'{theme}-{width}-settings')
-            page.keyboard.press('Escape'); assert not errors,(width,theme,errors)
+            page.keyboard.press('Escape'); expect(button(page,'More actions')).to_be_focused()
+            if width < 840:
+                button(page,'Back to notes').click(); expect(button(page,'Grace in Romans')).to_be_focused()
+                expect(page.locator('.snbx-actions')).to_be_hidden()
+                open_note(page)
+            else:
+                expect(button(page,'Back to notes')).to_have_count(0)
+            assert not errors,(width,theme,errors)
             verdict.append((width,theme));ctx.close()
     return verdict
 
@@ -181,12 +201,12 @@ def workflow(b):
     button(page,'Preview').click(); expect(body).to_be_hidden()
     button(page,'Focus mode').click(); expect(page.locator('.snbx-list')).to_be_hidden(); expect(page.locator('.snbx-paper')).to_be_focused()
     button(page,'Exit focus').click(); expect(page.locator('.snbx-list')).to_be_visible()
-    button(page,'This note').click(); page.locator('.snbx-modal [data-m=pin]').click()
+    settings(page); page.locator('.snbx-modal [data-m=pin]').click()
     expect(button(page,'Unpin note')).to_have_attribute('aria-pressed','true')
-    button(page,'This note').click(); page.locator('.snbx-modal [data-m=pin]').click()
+    settings(page); page.locator('.snbx-modal [data-m=pin]').click()
     expect(button(page,'Pin note')).to_have_attribute('aria-pressed','false')
     button(page,'More actions').click(); page.get_by_label('Move to notebook',exact=True).select_option('nb_main')
-    expect(page.locator('.snbx-editor-context b')).to_have_text('My Study')
+    expect(page.get_by_role('combobox',name='Notebook',exact=True)).to_have_value('nb_main')
     assert next(n for n in data(page)['notes'] if n['title']=='Draft through resize')['nb']=='nb_main'
     for exp,ext in [('md','md'),('txt','txt')]:
         button(page,'More actions').click()
@@ -213,6 +233,6 @@ def workflow(b):
 
 if __name__=='__main__':
     with sync_playwright() as pw:
-        browser=getattr(pw,os.environ.get('BIBLEY_BROWSER','chromium')).launch()
+        browser=getattr(pw,os.environ.get('BIBLEY_BROWSER','chromium')).launch(executable_path=os.environ.get('BIBLEY_BROWSER_PATH'))
         print(json.dumps(dict(viewports=layouts(browser), workflow=workflow(browser)),indent=2))
         browser.close()
