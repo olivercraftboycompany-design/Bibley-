@@ -1,0 +1,320 @@
+/* Bibley Rounded / Pill UI Cleanup — theme-aware stylesheet */
+:root,
+html[data-ui-shape="pill"] {
+  --ui-radius-btn: 9999px;
+  --ui-radius-input: 9999px;
+  --ui-radius-card: 24px;
+  --ui-radius-panel: 26px;
+  --ui-radius-bar: 9999px;
+  --ui-radius-chip: 9999px;
+  --ui-r: 24px;
+  --ui-r-sm: 9999px;
+  --fx-radius: 24px;
+  --brui-border-w: 1.5px;
+  --brui-btn-border-w: 2px;
+  --brui-border: color-mix(in srgb, var(--ink) 22%, transparent);
+  --brui-border-strong: color-mix(in srgb, var(--gold) 55%, var(--ui-hair));
+  --brui-surface: var(--ui-surface);
+  --brui-surface-2: var(--ui-surface-2);
+  --brui-panel-bg: var(--bg-panel);
+  --brui-header-bg: var(--bg-header);
+}
+
+html[data-ui-shape="rounded"] {
+  --ui-radius-btn: 14px;
+  --ui-radius-input: 14px;
+  --ui-radius-card: 20px;
+  --ui-radius-panel: 22px;
+  --ui-radius-bar: 18px;
+  --ui-radius-chip: 12px;
+  --ui-r: 20px;
+  --ui-r-sm: 14px;
+  --fx-radius: 20px;
+}
+
+html[data-ui-shape="square"] {
+  --ui-radius-btn: 6px;
+  --ui-radius-input: 6px;
+  --ui-radius-card: 8px;
+  --ui-radius-panel: 10px;
+  --ui-radius-bar: 8px;
+  --ui-radius-chip: 6px;
+  --ui-r: 8px;
+  --ui-r-sm: 6px;
+  --fx-radius: 8px;
+}
+
+/* Buttons */
+.fx-btn,
+.prev-btn,
+.next-btn,
+.tts-btn,
+.nb-add-btn,
+.nb-add-to,
+.bai-ask button,
+.snbx .fx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: var(--ui-radius-btn);
+  border: var(--brui-btn-border-w) solid var(--brui-border);
+  background: var(--brui-surface-2);
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.fx-btn:hover,
+.prev-btn:hover,
+.next-btn:hover,
+.tts-btn:hover,
+.nb-add-btn:hover,
+.nb-add-to:hover,
+.bai-ask button:hover,
+.snbx .fx-btn:hover {
+  background: var(--ui-press);
+  border-color: var(--brui-border-strong);
+}
+
+.fx-btn:focus-visible,
+.prev-btn:focus-visible,
+.next-btn:focus-visible,
+.tts-btn:focus-visible,
+.nb-add-btn:focus-visible,
+.nb-add-to:focus-visible,
+.bai-ask button:focus-visible,
+.snbx .fx-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Tabs & Segmented Controls */
+.fx-seg,
+.snbx-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--ui-radius-bar);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-surface);
+}
+
+.fx-tab,
+.fx-seg button,
+.bai-tabs button,
+.snbx-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: var(--ui-radius-btn);
+  border: var(--brui-btn-border-w) solid transparent;
+  background: transparent;
+  color: var(--ink-dim);
+  line-height: 1.2;
+}
+
+.fx-tab[aria-selected="true"],
+.fx-seg button[aria-pressed="true"],
+.fx-seg button.active,
+.bai-tabs button[aria-selected="true"],
+.bai-tabs button.active,
+.snbx-seg button[aria-pressed="true"],
+.snbx-seg button.active {
+  background: var(--ui-press);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+/* Chips & Badges */
+.dkf-badge,
+.dkf-rb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 1.65rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--ui-radius-chip);
+  border: var(--brui-btn-border-w) solid var(--ui-hair);
+  background: var(--brui-surface);
+  color: var(--gold-soft);
+  line-height: 1.1;
+}
+
+/* Search Bars & Inputs */
+.fx-input,
+input[type="search"],
+input[type="text"],
+select {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--ui-radius-input);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-surface);
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.fx-input::placeholder,
+input[type="search"]::placeholder,
+input[type="text"]::placeholder {
+  color: var(--ink-faint);
+}
+
+.fx-input:focus-visible,
+input[type="search"]:focus-visible,
+input[type="text"]:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-color: var(--gold);
+}
+
+/* Navigation Bars, Bottom Dock & Compact Players */
+.pager,
+.tts-bar,
+.audio-bar,
+.player-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--ui-radius-bar);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-header-bg);
+}
+
+.fx-dock button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--ui-radius-bar);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-surface);
+  color: var(--ink);
+}
+
+/* Cards, Panels, Modals & Sheets */
+.fx-card,
+.bs-card,
+.bs-pv-card,
+.bmv-card,
+.snb-card,
+.nb-paper,
+.dv-wmock {
+  box-sizing: border-box;
+  border-radius: var(--ui-radius-card);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-panel-bg);
+  color: var(--ink);
+}
+
+.fx-sheet,
+.st-wn,
+.dv-modal,
+.snbx-mbox,
+.snbx-ins,
+.snbx-pop {
+  box-sizing: border-box;
+  border-radius: var(--ui-radius-panel);
+  border: var(--brui-border-w) solid var(--panel-border);
+  background: var(--brui-panel-bg);
+  color: var(--ink);
+}
+
+/* Circular Equal Width/Height Icon Buttons */
+#closeNavBtn,
+#closeAiBtn,
+.icon-btn,
+button.round-icon,
+.fx-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+  border: var(--brui-btn-border-w) solid var(--brui-border);
+  background: var(--brui-surface-2);
+  color: var(--ink);
+  aspect-ratio: 1 / 1;
+}
+
+#closeNavBtn:hover,
+#closeAiBtn:hover,
+.icon-btn:hover,
+button.round-icon:hover,
+.fx-icon-btn:hover {
+  background: var(--ui-press);
+  border-color: var(--brui-border-strong);
+}
+
+/* Keep Scripture Reading Text Body and Individual Verses Clean & Borderless */
+.verses-text,
+.verses-text span,
+.verses-text p,
+.verse,
+.verse-text,
+.reader-main .verses-text,
+.reader-body,
+.scripture-body,
+main .verses-text {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Inline Shape Switcher Control Group */
+.brui-shape-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--ui-radius-bar);
+  border: var(--brui-border-w) solid var(--brui-border);
+  background: var(--brui-surface);
+}
+
+.brui-shape-group button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  border: var(--brui-btn-border-w) solid transparent;
+  background: transparent;
+  color: var(--ink-dim);
+  line-height: 1.1;
+}
+
+.brui-shape-group button[aria-pressed="true"],
+.brui-shape-group button.active {
+  background: var(--ui-press);
+  border-color: var(--gold);
+  color: var(--ink);
+}
