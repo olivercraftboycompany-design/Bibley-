@@ -314,3 +314,5 @@ html.theme-light .bf-cleantoggle .bf-check-t > span, html.theme-sepia .bf-cleant
 .bf-cleantoggle .bf-sw input:checked + span::after { transform: translateX(16px); }
 html:not(.bd-wide) .bf-cleantoggle { flex: 1 1 40%; height: 40px; min-width: 0; justify-content: space-between; padding: 0 6px 0 12px; }
 html:not(.bd-wide) .bf-cleantoggle .bf-check-t > span { font-size: 12.5px; }
+html.bf-open body #app > header, html.bf-open body #offlineBar { display: none !important; }
+html.bf-open body .bf-root { padding-top: env(safe-area-inset-top, 0px); }
