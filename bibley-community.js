@@ -102,7 +102,7 @@
 
   // Extensible API adapter (defaults to safe local fallback + /api/social/* wiring)
   const defaultAPI = {
-    signalingBase: "",
+    signalingBase: "https://bibley-api.bibley.workers.dev",
     turnServers: [],
     async fetchSocial(path, opts) {
       const acct = getAccount();
@@ -640,7 +640,7 @@
         mid: S.mid,
         seq: S.seq,
         muted: S.muted,
-        signals: S.dirtySignals.splice(0, S.dirtySignals.length),
+        s: S.lastSigId || 0, signals: S.dirtySignals.splice(0, 6),
       };
       const data = await sigFetch(
         "/api/calls/" + encodeURIComponent(S.callId) + "/sync",
@@ -664,7 +664,7 @@
 
       if (Array.isArray(data.signals)) {
         for (const sig of data.signals) {
-          await handleSignal(sig);
+          if (sig && sig.id) S.lastSigId = Math.max(S.lastSigId || 0, Number(sig.id) || 0); await handleSignal(sig);
         }
       }
 
@@ -739,7 +739,7 @@
         }),
       });
       S.signalingAvailable = true;
-      S.callId = created.id || created.callId || uid("call");
+      S.callId = created.id || created.callId || uid("call"); if (created.mid != null) S.mid = created.mid; if (created.seq != null) S.seq = created.seq; S.lastSigId = 0;
       S.phase = "connecting";
       exposeCallHook();
       render();
