@@ -7,26 +7,26 @@
   const html = document.documentElement;
   const C = () => window.BibleyCore;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const sv = (d, s) => '<svg class="bf-ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square" stroke-linejoin="miter">' + d + "</svg>";
+  const sv = (d, s) => '<svg class="bf-ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const I = {
     rings: sv('<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>', 20),
     msg: sv('<path d="M4 5h16v11H10l-4 3.5V16H4z"/>'),
     call: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>'),
     note: sv('<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11h8M8 14.5h8M8 18h5"/>'),
-    more: sv('<path d="M5 12h.01M12 12h.01M19 12h.01"/>'),
-    info: sv('<rect x="4" y="4" width="16" height="16"/><path d="M12 10.5V17M12 7v.01"/>'),
-    mic: sv('<rect x="9" y="3.5" width="6" height="11"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
-    micOff: sv('<rect x="9" y="3.5" width="6" height="11"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7M4 4l16 16"/>'),
+    more: sv('<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
+    info: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 10.5V17M12 7v.01"/>'),
+    mic: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
+    micOff: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7M4 4l16 16"/>'),
     speaker: sv('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     expand: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
-    minimize: sv('<path d="M4 8h16M8 4v4M16 4v4"/><rect x="4" y="11" width="16" height="9"/>'),
+    minimize: sv('<path d="M4 8h16M8 4v4M16 4v4"/><rect x="4" y="11" width="16" height="9" rx="2"/>'),
     end: sv('<path d="M3.5 14.5c5-4.5 12-4.5 17 0l-2.5 2.5-3-1.5v-2.5a9 9 0 0 0-6 0v2.5l-3 1.5z"/>'),
-    addUser: sv('<rect x="5" y="4" width="8" height="8"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M18 8v6M15 11h6"/>'),
+    addUser: sv('<circle cx="9" cy="8" r="4"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M18 8v6M15 11h6"/>'),
     book: sv('<path d="M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z"/><path d="M12 6.5v14"/>'),
     chev: sv('<path d="M9 6l6 6-6 6"/>', 14),
     chevDown: sv('<path d="M6 9l6 6 6-6"/>', 14),
     back: sv('<path d="M15 6l-6 6 6 6"/>', 16),
-    users: sv('<rect x="4" y="4.5" width="7" height="7"/><path d="M2.5 20c.4-3.2 2.6-5 5-5s4.6 1.8 5 5M15 6h6M15 10h6M15 14h5"/>'),
+    users: sv('<circle cx="7.5" cy="8" r="3.5"/><path d="M2.5 20c.4-3.2 2.6-5 5-5s4.6 1.8 5 5M15 6h6M15 10h6M15 14h5"/>'),
     share: sv('<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>')
   };
   const SHARE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>';
@@ -58,6 +58,8 @@
   const btn = (act, label, cls, extra) => '<button type="button" class="bf-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
   const ibtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-ib' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "</button>";
   const lbtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-lb' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span></button>";
+  const av = (name, me) => '<span class="bfr-av bf-av' + (me ? " me" : "") + '" aria-hidden="true">' + esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
+  const sw = (attrs, title, sub, cls) => '<label class="bf-check bf-sw-row' + (cls ? " " + cls : "") + '"><span class="bf-check-t"><span>' + esc(title) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><span class="dv-sw bs-sw bf-sw"><input type="checkbox"' + attrs + "><span></span></span></label>";
   const dot = u => u && u.online ? '<i class="bf-dot" aria-label="Online"></i>' : '<i class="bf-dot bf-dot-off" aria-hidden="true"></i>';
   const backBtn = () => '<button type="button" class="bf-back" data-act="back" aria-label="Back">' + I.back + "<span>Back</span></button>";
   const head = (title, sub, right, opts) => '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(title) + "</h2>" + (sub ? '<div class="bf-dh-s">' + sub + "</div>" : "") + "</div>" + (right ? '<div class="bf-dh-r">' + right + "</div>" : "") + "</div>";
@@ -70,8 +72,9 @@
   }
   function msgEntry(m) {
     const s = m.sender || {};
-    return '<article class="bf-msg"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
-      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + "</article>";
+    const mine = S.session && S.session.user && s.username === S.session.user.username;
+    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '">' + av(s.name, mine) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
+      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + "</div></article>";
   }
   function stream(msgs, empty) {
     return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
@@ -82,7 +85,7 @@
   function build() {
     if (root) return;
     root = document.createElement("section"); root.className = "bf-root"; root.setAttribute("aria-label", "Fellowship"); root.hidden = true;
-    root.innerHTML = '<div class="bf-side"><div class="bf-top"><span class="bf-brand">' + I.rings + '<span>Fellowship</span></span><button type="button" class="bf-btn bf-btn-sm" data-act="close">Close</button></div>' +
+    root.innerHTML = '<div class="bf-side"><div class="bf-top"><span class="bf-brand">' + I.rings + '<span>Fellowship</span></span><button type="button" class="bf-btn bf-btn-sm bf-close" data-act="close" aria-label="Close Fellowship and return to the Bible">' + I.back + '<span>Back to Bible</span></button></div>' +
       '<div class="bf-tabs" role="tablist" aria-label="Fellowship sections">' + TABS.map(([k, t]) => '<button type="button" role="tab" data-tab="' + k + '">' + t + "</button>").join("") + "</div>" +
       '<div class="bf-list" role="tabpanel"></div></div><div class="bf-main"></div>';
     side = root.querySelector(".bf-side"); list = root.querySelector(".bf-list"); main = root.querySelector(".bf-main"); tabsEl = root.querySelector(".bf-tabs");
@@ -98,11 +101,8 @@
   }
   function place() {
     if (!root) return;
-    if (wide()) { const b = $("body"); if (b && root.parentNode !== b) b.appendChild(root); }
-    else {
-      const pane = document.querySelector('.pane[data-pane="a"]'), pager = pane && pane.querySelector(".pager");
-      if (pane && root.parentNode !== pane) pane.insertBefore(root, pager || null);
-    }
+    const pane = document.querySelector('.pane[data-pane="a"]'), pager = pane && pane.querySelector(".pager");
+    if (pane && root.parentNode !== pane) pane.insertBefore(root, pager || null);
     html.classList.toggle("bf-mdetail", S.open && !wide() && S.mdetail);
   }
   function syncDock() {
@@ -169,7 +169,7 @@
   async function listChats() {
     const chats = await API.getChats();
     return '<div class="bf-actrow">' + btn("newdm", "+ New Direct Chat") + btn("newgroup", "+ New Group Chat") + "</div>" +
-      (chats.length ? '<ul class="bf-rows">' + chats.map(c => '<li><button type="button" class="bf-row bf-chatrow" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' +
+      (chats.length ? '<ul class="bf-rows">' + chats.map(c => '<li><button type="button" class="bf-row bf-chatrow" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' + av(c.title) +
         '<span class="bf-row-l"><span class="bf-row-t">' + esc(c.title) + '</span><span class="bf-row-s">' + (c.kind === "group" ? c.memberCount + " members" : "@" + esc(c.username)) + "</span>" +
         '<span class="bf-row-p">' + (c.last ? esc((c.last.from.username === (S.session.user || {}).username ? "You: " : "") + c.last.text) : "No messages yet") + "</span></span>" +
         '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (c.unread ? '<i class="bf-unread" aria-label="' + c.unread + ' unread"></i>' : "") + "</span></button></li>").join("") + "</ul>"
@@ -205,7 +205,7 @@
     h += '<h3 class="bf-sec">All Friends (' + d.friends.length + ")</h3>";
     h += d.friends.length ? '<ul class="bf-rows">' + d.friends.map(u => {
       const menuOpen = S.friendsOpenMenu === u.username;
-      return '<li class="bf-friend"><div class="bf-friend-r"><span class="bf-row-l"><span class="bf-row-t">' + dot(u) + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + '</span><span class="bf-row-p">' + esc(u.status) + "</span></span>" +
+      return '<li class="bf-friend"><div class="bf-friend-r">' + av(u.name) + '<span class="bf-row-l"><span class="bf-row-t">' + dot(u) + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + '</span><span class="bf-row-p">' + esc(u.status) + "</span></span>" +
         '<span class="bf-friend-a">' + ibtn("fmsg", I.msg, "Message " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fcall", I.call, "Call " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fnote", I.note, "Shared note with " + u.name, ' data-u="' + esc(u.username) + '"') +
         ibtn("fmenu", I.more, "More for " + u.name, ' data-u="' + esc(u.username) + '" aria-expanded="' + menuOpen + '"', menuOpen ? "on" : "") + "</span></div>" +
         (menuOpen ? '<div class="bf-inline">' + btn("fremove", "Remove Friend", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fblock", "Block User", "bf-btn-sm bf-btn-crimsonline", ' data-u="' + esc(u.username) + '"') + btn("fmenu", "Cancel", "bf-btn-sm bf-btn-quiet", ' data-u="' + esc(u.username) + '"') + "</div>" : "") + "</li>";
@@ -259,7 +259,7 @@
     return '<label class="bf-field" for="' + id + '"><span class="bf-label">' + esc(label) + '</span><input id="' + id + '" class="bf-input' + (cls ? " " + cls : "") + '" type="' + type + '" name="' + name + '" value="' + esc(val) + '" autocomplete="' + ac + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + (type !== "password" ? ' maxlength="120"' : "") + "></label>";
   }
   function check(name, label, hint, on) {
-    return '<label class="bf-check"><input type="checkbox" name="' + name + '"' + (on ? " checked" : "") + '><span class="bf-check-t"><span>' + esc(label) + '</span><small>' + esc(hint) + "</small></span></label>";
+    return sw(' name="' + name + '"' + (on ? " checked" : ""), label, hint);
   }
 
   async function renderMain() {
@@ -314,7 +314,7 @@
     const d = await API.getFriends();
     return head("New Group Chat", "Name it and choose friends") + '<form class="bf-dbody bf-form" data-form="creategroup">' +
       field("Group Name", "name", "text", "", "off", "bf-input-serif", "Wednesday Men's Study") + field("Group Topic / Book (optional)", "topic", "text", "", "off", "", "Romans") +
-      '<div class="bf-field"><span class="bf-label">Friends</span><div class="bf-checklist">' + d.friends.map(u => '<label class="bf-check bf-check-row"><input type="checkbox" name="m" value="' + esc(u.username) + '"><span class="bf-check-t"><span>' + esc(u.name) + "</span><small>@" + esc(u.username) + "</small></span></label>").join("") + "</div></div>" +
+      '<div class="bf-field"><span class="bf-label">Friends</span><div class="bf-checklist">' + d.friends.map(u => sw(' name="m" value="' + esc(u.username) + '"', u.name, "@" + u.username, "bf-check-row")).join("") + "</div></div>" +
       flashRow("newgroup") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Group</button>' + btn("back", "Cancel") + "</div></form>";
   }
 
@@ -358,14 +358,14 @@
     const d = await API.getFriends(), pre = v.with || [];
     return head("New Shared Note", "One friend makes a 1-on-1 note; more makes a group note") + '<form class="bf-dbody bf-form" data-form="createnote">' +
       field("Note Title", "title", "text", v.title || "", "off", "bf-input-serif", "Romans 8 study notes") +
-      '<div class="bf-field"><span class="bf-label">Share With</span><div class="bf-checklist">' + d.friends.map(u => '<label class="bf-check bf-check-row"><input type="checkbox" name="m" value="' + esc(u.username) + '"' + (pre.includes(u.username) ? " checked" : "") + '><span class="bf-check-t"><span>' + esc(u.name) + "</span><small>@" + esc(u.username) + "</small></span></label>").join("") + "</div></div>" +
+      '<div class="bf-field"><span class="bf-label">Share With</span><div class="bf-checklist">' + d.friends.map(u => sw(' name="m" value="' + esc(u.username) + '"' + (pre.includes(u.username) ? " checked" : ""), u.name, "@" + u.username, "bf-check-row")).join("") + "</div></div>" +
       flashRow("newnote") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Note</button>' + btn("back", "Cancel") + "</div></form>";
   }
 
   function viewCall() {
     const c = S.call;
     if (!c || c.phase !== "active") return head("Call Room", "") + '<div class="bf-dbody"><div class="bf-empty-row">There is no call right now.</div></div>';
-    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + '" data-u="' + esc(p.username) + '"><div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === S.session.user.username ? " &middot; You" : "") + '</div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-mic" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></div></div>").join("");
+    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + '" data-u="' + esc(p.username) + '">' + av(p.name, p.username === S.session.user.username) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === S.session.user.username ? " &middot; You" : "") + '</div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-mic" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></div></div>").join("");
     let rows = "";
     if (c.addOpen) rows += '<div class="bf-callrow" aria-label="Add friend to call"><span class="bf-label">Add Friend to Call</span><div class="bf-callrow-list">' + (c.addable && c.addable.length ? c.addable.map(f => btn("calladd", esc(f.name), "bf-btn-sm", ' data-u="' + esc(f.username) + '"')).join("") : '<span class="bf-muted bf-small">Every friend is already in the call.</span>') + "</div></div>";
     if (c.syncOpen) rows += '<form class="bf-callrow bf-syncbar" data-form="syncpass"><span class="bf-label">Sync Scripture Passage</span><div class="bf-callrow-list"><input class="bf-input" name="ref" value="' + esc(currentRef()) + '" aria-label="Passage reference" placeholder="John 3:16"><button type="button" class="bf-btn bf-btn-sm" data-act="synccur">Current Passage</button><button type="submit" class="bf-btn bf-btn-sm bf-btn-gold">Send to All</button></div></form>';
@@ -375,7 +375,7 @@
     return '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(c.title) + '</h2><div class="bf-dh-s"><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + "</span> &middot; " + c.people.length + " participants</div></div><div class=\"bf-dh-r\">" + lbtn("callmin", I.minimize, "Minimize to Top Bar") + "</div></div>" +
       '<div class="bf-dbody bf-room"><div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" +
       '<div class="bf-ctrl">' + lbtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute Mic" : "Mute Mic", "", c.muted ? "on" : "") + lbtn("callout", I.speaker, c.output === "speaker" ? "Speaker" : "Earpiece") +
-      lbtn("calladdopen", I.addUser, "Add Friend to Call", "", c.addOpen ? "on" : "") + lbtn("syncopen", I.book, "Sync Scripture Passage", "", c.syncOpen ? "on" : "") + '<label class="bf-check bf-cleantoggle"><input type="checkbox" data-clean="1"' + (c.clean ? " checked" : "") + '><span class="bf-check-t"><span>Clean my voice</span></span></label>' + lbtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
+      lbtn("calladdopen", I.addUser, "Add Friend to Call", "", c.addOpen ? "on" : "") + lbtn("syncopen", I.book, "Sync Scripture Passage", "", c.syncOpen ? "on" : "") + sw(' data-clean="1"' + (c.clean ? " checked" : ""), "Clean my voice", "", "bf-cleantoggle") + lbtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
   }
   function micRow() {
     const m = MIC;
@@ -660,7 +660,7 @@
   }
   function goVerse(b, c) {
     const core = C(); if (!core || !core.goTo || !(b >= 0)) return;
-    if (!wide()) close();
+    close();
     core.goTo(b, c || 1);
   }
   async function sendShare() {
@@ -735,7 +735,8 @@
     if (d && S.open && d.dataset.a !== "fellow" && d.dataset.a !== "dkmore") close();
     if (d && d.dataset.a === "fellow") syncDock();
   }, true);
-  document.addEventListener("bibley:chapter", () => { if (S.open && !wide() && !(S.view && S.view.type === "call")) close(); });
+  document.addEventListener("bibley:chapter", () => { if (S.open && !(S.view && S.view.type === "call")) close(); });
+  document.addEventListener("click", e => { if (S.open && wide() && e.target.closest && e.target.closest("#openNavBtn")) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
   if (mq) { const re = () => { if (!S.open) return; place(); if (wide() && !S.view) showView(defaultView()); else renderMain(); renderList(); }; if (mq.addEventListener) mq.addEventListener("change", re); else if (mq.addListener) mq.addListener(re); }
   setInterval(syncDock, 1500);
   API.activeCall().then(c => { if (c) API.session().then(s => { S.session = s; if (s.signedIn) setCall(c, c.state === "incoming" ? "incoming" : "active"); }); }).catch(() => {});
