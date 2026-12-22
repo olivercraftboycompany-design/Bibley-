@@ -1208,7 +1208,7 @@ async function routeCalls(req, env, me, p, M) {
     const people = await callFindPeople(db, me, rawTo);
     if (typeof people === "string") fail(400, people);
     if (people.length > CALL_MAX - 1) fail(400, "A call can have up to " + CALL_MAX + " people.");
-    if (await limited(env, "call:create:" + me.id, 20, 3600000)) fail(429, "You have started many calls in the last hour. Try again later.");
+    if (await limited(env, "call:create:" + me.id, 30, 3600000)) fail(429, "You have started many calls in the last hour. Try again later.");
     const title = clip(b.title, 120) || null;
     const r = await db.prepare("INSERT INTO calls (caller_user_id,caller_name,title,status,created_at) VALUES (?,?,?,'ringing',?)").bind(me.id, me.display_name, title, t).run();
     const id = r.meta.last_row_id;
@@ -1313,7 +1313,7 @@ async function routeCalls(req, env, me, p, M) {
   if (typeof people === "string") fail(400, people);
   if (!people.length) fail(400, "They are already on this call.");
   if (active.size + people.length > CALL_MAX) fail(400, "A call can have up to " + CALL_MAX + " people.");
-  if (await limited(env, "call:create:" + me.id, 20, 3600000)) fail(429, "You have rung many people in the last hour. Try again later.");
+  if (await limited(env, "call:create:" + me.id, 30, 3600000)) fail(429, "You have rung many people in the last hour. Try again later.");
   await callInviteRows(db, c.id, people, me.username, t);
   return { ok: true, added: people.map((z) => z.display_name) };
 }
