@@ -9,7 +9,9 @@
   const ACCOUNT_KEY = "bibley_account_v1";
   const VOICECLEAN_URL =
     "https://cdn.jsdelivr.net/gh/olivercraftboycompany-design/voiceclean@v0.1.0/pkg/voiceclean.js";
-
+  const VOICECLEAN_STORE_KEY = "bibley_voiceclean_v1";
+  function loadVoiceCleanPref() { try { const v = localStorage.getItem(VOICECLEAN_STORE_KEY); return v === null ? true : v === "true"; } catch (_) { return true; } } function saveVoiceCleanPref(on) { try { localStorage.setItem(VOICECLEAN_STORE_KEY, on ? "true" : "false"); } catch (_) {} }
+  
   // UMC WebRTC constants
   const CALL_MAX = 5;
   const STUN = [
@@ -185,7 +187,7 @@
       activeCommunityId: "comm_psalms",
       activeChannelId: "ch_general",
       activeNoteId: "note_welcome",
-      voicecleanEnabled: false,
+      voicecleanEnabled: loadVoiceCleanPref(),
     };
   }
 
@@ -227,7 +229,7 @@
     muted: false,
     listenOnly: false,
     autoplayBlocked: false,
-    voiceclean: false,
+    voiceclean: loadVoiceCleanPref(), voiceCleanEnabled: loadVoiceCleanPref(), voiceCleanPipeline: null,
     voicecleanStatus: "off",
     signalingAvailable: null,
     honestNotice: "",
@@ -261,7 +263,7 @@
       listenOnly: S.listenOnly,
       localLevel: S.localLevel,
       speaking: S.speaking,
-      voiceclean: S.voiceclean,
+      voiceclean: S.voiceclean, voiceCleanEnabled: S.voiceCleanEnabled,
       voicecleanStatus: S.voicecleanStatus,
       signalingAvailable: S.signalingAvailable,
       pollMs: S.pollMs,
@@ -323,13 +325,13 @@
     return res.json();
   }
 
-  async function tryEnableVoiceClean(stream) {
+  async function createVoiceCleanPipeline(rawStream) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !rawStream) return null; let ctx = null, cleaner = null; try { const mod = await import(/* @vite-ignore */ VOICECLEAN_URL); if (mod && typeof mod.default === "function") await mod.default(); if (!mod || typeof mod.Cleaner !== "function") throw new Error("Missing Cleaner export"); ctx = new AC(); if (ctx.state === "suspended") await ctx.resume(); cleaner = new mod.Cleaner(ctx.sampleRate, "normal", true, 24); const src = ctx.createMediaStreamSource(rawStream); const proc = ctx.createScriptProcessor(1024, 1, 1); const dest = ctx.createMediaStreamDestination(); proc.onaudioprocess = (ev) => { const inp = ev.inputBuffer.getChannelData(0); const out = ev.outputBuffer.getChannelData(0); if (cleaner) { if (typeof cleaner.processInto === "function") { cleaner.processInto(inp, out); } else { out.set(cleaner.process(inp)); } } else { out.set(inp); } }; src.connect(proc); proc.connect(dest); return { stream: dest.stream, rawStream, cleaner, ctx, setEnabled(on) { try { if (cleaner && typeof cleaner.setBypass === "function") cleaner.setBypass(!on); } catch (_) {} S.voicecleanStatus = on ? "active" : "off"; }, dispose() { try { src.disconnect(); } catch (_) {} try { proc.disconnect(); } catch (_) {} try { if (cleaner && typeof cleaner.free === "function") cleaner.free(); } catch (_) {} try { ctx.close(); } catch (_) {} } }; } catch (err) { try { if (cleaner && typeof cleaner.free === "function") cleaner.free(); } catch (_) {} try { if (ctx) ctx.close(); } catch (_) {} return null; } } async function tryEnableVoiceClean(stream) {
     if (!S.voiceclean) {
       S.voicecleanStatus = "off";
       return stream;
     }
     try {
-      S.voicecleanStatus = "loading";
+      S.voicecleanStatus = "loading"; if (S.voiceCleanPipeline) { S.voiceCleanPipeline.setEnabled(true); return S.voiceCleanPipeline.stream; } const vcPipe = await createVoiceCleanPipeline(stream); if (vcPipe) { S.voiceCleanPipeline = vcPipe; S.voicecleanStatus = "active"; return vcPipe.stream; } S.voicecleanStatus = "unavailable (raw mic fallback)"; S.honestNotice = S.honestNotice || "Voice cleaning unavailable (offline or CDN blocked); using raw microphone."; return stream;
       const mod = await import(/* @vite-ignore */ VOICECLEAN_URL);
       if (mod && typeof mod.default === "function") {
         await mod.default();
@@ -448,7 +450,7 @@
         });
       }
     });
-    S.localStream = null;
+    if (S.voiceCleanPipeline) { S.voiceCleanPipeline.dispose(); S.voiceCleanPipeline = null; } S.localStream = null;
     S.rawMicStream = null;
   }
 
@@ -851,13 +853,13 @@
 
   async function toggleVoiceClean() {
     state.voicecleanEnabled = !state.voicecleanEnabled;
-    S.voiceclean = state.voicecleanEnabled;
+    S.voiceclean = state.voicecleanEnabled; S.voiceCleanEnabled = S.voiceclean; saveVoiceCleanPref(S.voiceclean);
     saveState();
     if (S.rawMicStream && S.active) {
       if (S.voiceclean) {
         S.localStream = await tryEnableVoiceClean(S.rawMicStream);
       } else {
-        S.localStream = S.rawMicStream;
+        if (S.voiceCleanPipeline) S.voiceCleanPipeline.setEnabled(false); S.localStream = S.rawMicStream;
         S.voicecleanStatus = "off";
       }
       startMeter(S.localStream);
