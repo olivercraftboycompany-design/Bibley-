@@ -36,6 +36,7 @@
       clearTimeout(s.timer); cancelAnimationFrame(s.frame);
       s.stream?.getTracks().forEach(t => t.stop());
       s.audio?.close().catch(() => {});
+      try { s.vc?.stop(); } catch {}
       if (s.rec) s.rec.onstart = s.rec.onspeechstart = s.rec.onresult = s.rec.onerror = s.rec.onend = null;
       level.hidden = true; level.value = 0; live.textContent = "";
     }
@@ -90,7 +91,10 @@
           if (disposed || active !== s) { s.stream.getTracks().forEach(t => t.stop()); return; }
           track = s.stream.getAudioTracks()[0];
           if (!track || track.readyState !== "live") { finish(s, errorText["audio-capture"], true); return; }
-          showLevel(s, s.stream);
+          if (window.BibleyVoiceClean && window.BibleyVoiceClean.enabled()) {
+            try { const vc = await window.BibleyVoiceClean.wrap(s.stream); if (active !== s) { vc.stop(); return; } if (vc.cleaned) { s.vc = vc; track = vc.stream.getAudioTracks()[0] || track; } } catch {}
+          }
+          showLevel(s, s.vc ? s.vc.stream : s.stream);
         } catch (e) {
           if (active !== s) return;
           finish(s, e?.name === "NotAllowedError" ? errorText["not-allowed"] : errorText["audio-capture"], true); return;

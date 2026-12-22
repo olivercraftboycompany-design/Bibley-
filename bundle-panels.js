@@ -943,7 +943,7 @@ try {
   };
 
   const DEF = { themeMode: "", accent: "gold", face: "", width: "normal", margin: "m", vnum: "sup", layout: "paragraph",
-    labels: true, dock: ["today", "scroll", "mb", "plans", "notes", "writings", "progress", "calendar", "aa"], dockHidden: ["calendar"], density: "comfortable", radius: "soft", motion: "on",
+    labels: true, dock: ["today", "scroll", "mb", "fellow", "plans", "notes", "writings", "progress", "calendar", "aa"], dockHidden: ["calendar"], density: "comfortable", radius: "soft", motion: "on",
     today: ["votd", "widgets", "wisdom", "continue", "focus", "plan", "recap", "links", "memory"], todayHidden: [], tts: 0.95,
     mode: "", modeBackup: null, modeOpts: {}, night: { on: false, type: "time", start: "21:30", end: "06:30" }, widgetCardHidden: false };
   const S = () => { const s = Object.assign({}, DEF, load(K_SET, {})); s.night = Object.assign({}, DEF.night, s.night || {}); s.modeOpts = s.modeOpts || {}; return s; };
@@ -1063,9 +1063,9 @@ try {
   }
   if (mq && mq.addEventListener) mq.addEventListener("change", () => { syncSystemTheme(); });
 
-  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", calendar: "Calendar", aa: "Settings" };
+  const DOCK_NAMES = { today: "Today", scroll: "Scroll", mb: "My Bible", fellow: "Fellowship", plans: "Plans", notes: "Notes", writings: "Writings", progress: "Progress", calendar: "Calendar", aa: "Settings" };
   const NEW_HIDDEN_10 = ["calendar"];
-  const addMissingTab = (order, k) => { if (k === "scroll") order.splice(Math.min(1, order.length), 0, k); else if (k !== "aa" && order.includes("aa")) order.splice(order.indexOf("aa"), 0, k); else order.push(k); };
+  const addMissingTab = (order, k) => { if (k === "fellow" && order.includes("mb")) order.splice(order.indexOf("mb") + 1, 0, k); else if (k === "scroll") order.splice(Math.min(1, order.length), 0, k); else if (k !== "aa" && order.includes("aa")) order.splice(order.indexOf("aa"), 0, k); else order.push(k); };
   function applyDock(s) {
     const dock = document.querySelector(".fx-dock"); if (!dock) return;
     const order = (s.dock || DEF.dock).filter(k => DOCK_NAMES[k]); Object.keys(DOCK_NAMES).forEach(k => { if (!order.includes(k)) addMissingTab(order, k); });
@@ -1314,7 +1314,7 @@ try {
     ["Reading plans", "plans streak", "study", "plans"],
     ["Memory verses", "memory verses memorize memorise memorization flashcards flash cards spaced repetition review due scripture memory learn by heart", "study", "mvon"],
     ["Memory verse daily goal", "memory verses daily goal reviews per day target", "study", "mvgoal"],
-    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"], ["Recorded narration when available", "recorded narration human voice audio bible bsb web berean world english barry hays david williams mp3 listen read aloud", "audio", "narration"], ["Dramatized Audio Bible", "dramatized drama audio bible voices characters cast narrator god jesus moses studio voices gemini keep playing next chapter listen", "audio", "drama"], ["Read aloud voice", "bibley voice natural human voice reader read aloud audio narrator", "audio", "voice"],
+    ["Memory verse translation", "memory verses translation version kjv which bible", "study", "mvtr"], ["Read aloud speed", "audio speech voice read aloud speed tts", "audio", "tts"], ["Clean up my microphone (voiceclean)", "microphone mic noise cleanup voiceclean denoise hum voice clean", "audio", "voiceclean"], ["Recorded narration when available", "recorded narration human voice audio bible bsb web berean world english barry hays david williams mp3 listen read aloud", "audio", "narration"], ["Dramatized Audio Bible", "dramatized drama audio bible voices characters cast narrator god jesus moses studio voices gemini keep playing next chapter listen", "audio", "drama"], ["Read aloud voice", "bibley voice natural human voice reader read aloud audio narrator", "audio", "voice"],
     ["Export backup", "backup export save", "data", "export"], ["Import backup", "backup import restore", "data", "import"], ["Storage used", "storage space", "data", "usage"],
     ["AI Engine", "ai engine bibley agents agent bibley 3.0 on-device on device local ai offline ai webllm webgpu cpu wasm model verse lookup teachings augustine calvin", "aiengine", "aimode"], ["Bibley Agents", "bibley agents agent on-device model local offline ai", "aiengine", "aiagents"], ["Bibley 3.0 (Hebrew & Greek)", "bibley 3.0 hebrew greek strong's dictionary define word original language recommended lite mode full model download", "aiengine", "aimodel1"], ["Use full model / Lite mode", "lite mode full model look-ups only download language model lag slow phone", "aiengine", "aimodel1"], ["Teachings in on-device answers", "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources", "aiengine", "aidl"], ["Clear local model cache", "clear delete local model cache bibley 2.1 storage", "aiengine", "aidl"],
     ["Chat history", "chat history calls conversations past delete", "history", ""], ["What Bibley remembers", "memory remember forget facts ai", "memory", ""],
@@ -1679,12 +1679,14 @@ try {
     }
     const BN = window.BibleyNarration;
     if (BN) html += group("", swRow("bnOn", "Recorded narration when available", "Berean Standard Bible read by Barry Hays, World English Bible read by David Williams. Streams each chapter; offline, the voice above reads instead.", BN.enabled(), "narration"));
+    const VC = window.BibleyVoiceClean;
+    if (VC && VC.supported()) html += group("Microphone", swRow("vcOn", "Clean up my microphone (voiceclean)", "Removes hum, background noise and clicks from your voice before Bibley hears it, in Call Bibley, notebook dictation and Fellowship calls. Runs on this device.", VC.enabled(), "voiceclean"));
     html += field("Read aloud speed", seg("tts", s.tts, [[0.75, "Slow"], [0.95, "Normal"], [1.15, "Fast"], [1.35, "Faster"]]), "tts");
     if (window.BibleyDrama) html += window.BibleyDrama.settingsHtml();
     el.innerHTML = html;
     if (window.BibleyDrama) window.BibleyDrama.wireSettings(el, () => PAGES.audio.render(el));
     wire(el, { seg: (k, v) => { if (k === "bvmode") { BV.setPrefs({ mode: v, asked: true }); PAGES.audio.render(el); } else setS({ tts: +v }); },
-      sw: (k, on) => { if (k === "bnOn" && BN) { BN.setEnabled(on); toast(on ? "Recorded narration is on" : "Recorded narration is off"); } } });
+      sw: (k, on) => { if (k === "vcOn" && VC) { VC.setEnabled(on); toast(on ? "Microphone cleanup is on" : "Microphone cleanup is off"); return; } if (k === "bnOn" && BN) { BN.setEnabled(on); toast(on ? "Recorded narration is on" : "Recorded narration is off"); } } });
     if (!BV || !BV.supported()) return;
     el.querySelectorAll("[data-bv]").forEach(row => { const pick = () => { BV.setPrefs({ voice: row.dataset.bv, asked: true }); el.querySelectorAll("[data-bv]").forEach(r => r.classList.toggle("on", r === row)); }; row.onclick = e => { if (!e.target.closest("[data-bvplay]")) pick(); }; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }; });
     el.querySelectorAll("[data-bvplay]").forEach(b => b.onclick = () => {
@@ -2949,6 +2951,7 @@ try {
       clearTimeout(s.timer); cancelAnimationFrame(s.frame);
       s.stream?.getTracks().forEach(t => t.stop());
       s.audio?.close().catch(() => {});
+      try { s.vc?.stop(); } catch {}
       if (s.rec) s.rec.onstart = s.rec.onspeechstart = s.rec.onresult = s.rec.onerror = s.rec.onend = null;
       level.hidden = true; level.value = 0; live.textContent = "";
     }
@@ -3003,7 +3006,10 @@ try {
           if (disposed || active !== s) { s.stream.getTracks().forEach(t => t.stop()); return; }
           track = s.stream.getAudioTracks()[0];
           if (!track || track.readyState !== "live") { finish(s, errorText["audio-capture"], true); return; }
-          showLevel(s, s.stream);
+          if (window.BibleyVoiceClean && window.BibleyVoiceClean.enabled()) {
+            try { const vc = await window.BibleyVoiceClean.wrap(s.stream); if (active !== s) { vc.stop(); return; } if (vc.cleaned) { s.vc = vc; track = vc.stream.getAudioTracks()[0] || track; } } catch {}
+          }
+          showLevel(s, s.vc ? s.vc.stream : s.stream);
         } catch (e) {
           if (active !== s) return;
           finish(s, e?.name === "NotAllowedError" ? errorText["not-allowed"] : errorText["audio-capture"], true); return;
