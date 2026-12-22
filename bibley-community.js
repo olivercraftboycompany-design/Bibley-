@@ -771,11 +771,11 @@
     S.honestNotice = "";
     await acquireMic();
     try {
-      await sigFetch("/api/calls/" + encodeURIComponent(S.callId) + "/join", {
+      const joined = await sigFetch("/api/calls/" + encodeURIComponent(S.callId) + "/join", {
         method: "POST",
         body: JSON.stringify({ id: acct.id, seq: S.seq, name: acct.name, handle: acct.handle }),
       });
-      S.signalingAvailable = true;
+      S.signalingAvailable = true; if (joined && joined.mid != null) S.mid = joined.mid; if (joined && joined.seq != null) S.seq = joined.seq; S.lastSigId = (joined && joined.s != null) ? Number(joined.s) || 0 : 0;
       schedulePoll(POLL_CONNECTING);
     } catch (_) {
       S.signalingAvailable = false;
