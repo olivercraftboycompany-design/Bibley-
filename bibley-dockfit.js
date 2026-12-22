@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const K_USE = "bibley_dock_use_v1";
-  const MIN = 44, GAP_LABEL = 20; // 20: 8px padding each side of the label inside the pill, plus its 1.5px border (10.10.22)
+  const MIN = 44, TAB_MIN = 40, GAP_LABEL = 17; // 10.10.23: 6px padding each side of the label inside the pill, its 1.5px border, 2px spare
   const load = () => { try { return JSON.parse(localStorage.getItem(K_USE)) || {}; } catch { return {}; } };
   const save = v => { try { localStorage.setItem(K_USE, JSON.stringify(v)); } catch {} };
   const MORE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></svg>';
@@ -31,19 +31,28 @@
     dock.appendChild(more);
   }
   function need(b, labels) {
-    if (!labels) return MIN;
-    const s = b.querySelector("span"); if (!s) return MIN;
-    return Math.max(MIN, textW(s, labelOf(b)) + GAP_LABEL);
+    if (!labels) return TAB_MIN;
+    const s = b.querySelector("span"); if (!s) return TAB_MIN;
+    return Math.max(TAB_MIN, textW(s, labelOf(b)) + GAP_LABEL);
   }
   function fits(list, width, labels) {
     const gap = parseFloat(getComputedStyle(dock).columnGap) || 0;
-    // 10.10.22: every tab is the same width (the widest label decides it), so the check counts that width for each
-    let w = 0; list.forEach(b => { w = Math.max(w, need(b, labels)); });
-    return gap * Math.max(0, list.length - 1) + w * list.length <= width + 0.01;
+    // 10.10.23: each tab is as wide as its own label, so the check adds up each tab's own width
+    let w = 0; list.forEach(b => { w += need(b, labels); });
+    return gap * Math.max(0, list.length - 1) + w <= width + 0.01;
   }
   function setBasis(list, labels) {
-    let w = 0; list.forEach(b => { w = Math.max(w, need(b, labels)); });
-    const v = w + "px"; list.forEach(b => { if (b.style.getPropertyValue("--dkf-w") !== v) b.style.setProperty("--dkf-w", v); });
+    list.forEach(b => { const v = need(b, labels) + "px"; if (b.style.getPropertyValue("--dkf-w") !== v) b.style.setProperty("--dkf-w", v); });
+  }
+  // 10.10.23: system text zoom (Android font size, WebView textZoom) multiplies even px font sizes. Measure it with a
+  // 100px probe and publish it as --dkf-fs so the bar's label and badge divide it back out and stay compact.
+  let probe = null;
+  function fontScale(pager) {
+    if (!probe) { probe = document.createElement("i"); probe.setAttribute("aria-hidden", "true"); probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;font-size:100px;line-height:1;width:0;height:0;overflow:hidden"; }
+    if (probe.parentNode !== pager) pager.appendChild(probe);
+    const f = (parseFloat(getComputedStyle(probe).fontSize) || 100) / 100;
+    const k = Math.min(2.5, Math.max(1, Math.round(f * 100) / 100));
+    const v = String(k); if (document.documentElement.style.getPropertyValue("--dkf-fs") !== v) document.documentElement.style.setProperty("--dkf-fs", v);
   }
   function layout() {
     raf = 0; if (!dock || !dock.isConnected || busy) return;
@@ -51,6 +60,7 @@
     busy = true;
     try {
       ensureMore();
+      fontScale(pager);
       const ls = more.querySelector("span"); const labels = !ls || getComputedStyle(ls).display !== "none";
       const all = tabs();
       const shown = all.filter(b => !b.hidden && !b.classList.contains("bs-off"));

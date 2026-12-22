@@ -333,6 +333,17 @@ Service worker cache **bibley-v83**.
   - Checking: references were already tappable and checked against the BSB online; now they're checked against the **KJV on the device first** (works offline), and a reference that can't be checked is marked **?** "unverified" instead of looking like plain text. Quotes (`bibley-study.js`) are now always also checked against the KJV (the prompts ask for KJV words; offline it uses the KJV on the device) and a quote that can't be checked says "(quote not checked)".
   - Tested in headless Chromium (`/workspace/work/bibley-phase2/cited-test.py`): labelled answer → 2 parts, 4 refs ✓, John 14:6 quote ✓, tradition named (no "summary" note), uncited sentence tagged; made-up answer → Proverbs 31:45 ⚠ + quote mismatch note, "Hezekiah 3:16" ⚠, uncited claim tagged, "Bibley's summary" note; unlabelled on-device style answer → one Interpretation block, quote ✓; BSB unreachable and no KJV on device → both refs "?" unverified. Not tested: real model output with the new prompts (no Workers AI / Groq / on-device model here).
 
+## 10.10.23 — Smaller bottom-bar pills, more tabs fit (2026-12-22)
+
+Oliver (screenshot, Android app, Sand): "Shrink the buttons so more can fit" — only Today, Scroll, My Bible and More fitted between the arrows, with tall, wide pills.
+
+- ✅ **Compact tab pills** — 40px tall (was 48), 20px icon, 11px label, 6px inside each side of the label, 4px between pills; same pill look as 10.10.22 (no fill, 1.5px border outline, fully rounded, no bar behind them), same colours in every theme.
+- ✅ **Each pill sized to its own label** — instead of every tab taking the widest label's width, each pill is its label plus padding (spare room is shared out evenly), so short labels no longer waste space. Labels stay on one line, never clipped or touching the border.
+- ✅ **Phone font size can't bloat the bar** — label and badge sizes are px and are divided by the system text-zoom factor, which `bibley-dockfit.js` measures with a hidden 100px probe and publishes as `--dkf-fs` (e.g. Android font size 130% → 1.3), so the bar stays the same size whatever the reading text size or phone font scaling.
+- ✅ **Compact arrows** — the chapter arrows are 32px wide, 40px tall pills.
+- ✅ **Fit check matches** — `bibley-dockfit.js` now adds up each tab's own width (label + 17px) plus the 4px gaps when deciding what goes to More: 412 px: Today, Scroll, My Bible, Plans, Notes + More (6, was 5); 360 px: Today, Scroll, My Bible, Plans + More (5, was 4).
+- Tested in headless Chromium at 412 × 915 and 360 × 780 with 19px text in Sand and Dark (plus Light, Sepia, True black, Rose, Midnight, Sunset at 412), and with 130% text scaling (html font-size + text-size-adjust 130%): bar unchanged. Files: `bibley-buttons.css`, `bibley-dockfit.js`, `bundle-features.js`, `sw.js` (bibley-v131).
+
 ## 10.10.22 — Pill fixes: no boxes behind the pills, a cleaner bottom bar (2026-12-22)
 
 Oliver (two screenshots, Sand, 19px text): "Fix this" … "Make every mode match the thing. Remove that boxy background behind the pill-shaped things in the settings. I like the pill-shaped stuff. The Today/Scroll/My Bible... get rid of that white. And that border background is in a whole, we don't need it." `bibley-buttons.css`, `bibley-dockfit.js` (+ the same lines in `bundle-features.js`), sw cache bibley-v129 → bibley-v130. Same in every theme (Dark, Light, Sepia, True black and every colour theme); no colour, palette or theme-variable changes, no glass or blur.

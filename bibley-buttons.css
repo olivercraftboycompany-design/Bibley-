@@ -114,22 +114,33 @@
     background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     margin-left: 0 !important; margin-right: 0 !important; margin-bottom: 0 !important;
-    padding: 2px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left)) !important;
+    padding: 2px max(4px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left)) !important;
     gap: 4px !important;
   }
   html body .pager .fx-dock > button, html body .pager .prev-btn, html body .pager .next-btn { background-color: transparent !important; }
   html body .pager .fx-dock > button:not(:disabled):active, html body .pager .prev-btn:not(:disabled):active, html body .pager .next-btn:not(:disabled):active { background-color: var(--pill-press) !important; }
-  /* Equal-width tabs with even gaps; the badge needs room above the pills, so the row clips 10px out */
-  html body .pager .fx-dock { gap: 5px !important; padding-top: 8px; overflow: clip !important; overflow-clip-margin: 10px; }
-  html body .pager.dkf-ready .fx-dock > button { flex: 1 1 0 !important; min-width: var(--dkf-w, 44px) !important; max-width: none !important; overflow: visible !important; padding: 4px 8px 3px !important; }
-  html body .pager .fx-dock > button span { max-width: 100%; overflow: hidden; text-overflow: clip; }
-  /* Arrows: the same 48px-tall pill; when there's nowhere to go only the arrow dims, the pill stays */
-  html body .pager .prev-btn, html body .pager .next-btn { height: 48px !important; width: 38px !important; min-width: 38px !important; margin-top: 8px; opacity: 1 !important; }
-  html body .pager.dkf-wide .prev-btn, html body .pager.dkf-wide .next-btn { width: 46px !important; min-width: 46px !important; }
+  /* 10.10.23: compact tabs so more fit. Each pill is as wide as its own label (content + 6px a side), 40px tall,
+     with a 20px icon and an 11px label and 4px between pills; spare room is shared out evenly. Sizes are in px
+     and the label/badge are divided by --dkf-fs (the system text-zoom factor bibley-dockfit.js measures, e.g.
+     Android font size 130%), so neither the reading text size nor phone font scaling can blow the bar up.
+     The badge needs room above the pills, so the row clips 10px out. */
+  html body .pager .fx-dock { gap: 4px !important; padding-top: 8px; overflow: clip !important; overflow-clip-margin: 10px; justify-content: space-between !important; }
+  html body .pager .fx-dock > button { height: 40px !important; gap: 2px !important; padding: 0 6px !important; }
+  html body .pager.dkf-ready .fx-dock > button { flex: 1 1 auto !important; min-width: var(--dkf-w, 40px) !important; max-width: none !important; overflow: visible !important; }
+  html body .pager .fx-dock > button svg, html body .pager .fx-dock > button .ui-ic { width: 20px !important; height: 20px !important; flex: none; }
+  html body .pager .fx-dock > button span {
+    font-size: calc(11px / var(--dkf-fs, 1)) !important; line-height: 1.1 !important; letter-spacing: 0 !important;
+    white-space: nowrap !important; max-width: none; overflow: visible; text-overflow: clip;
+  }
+  /* Arrows: the same 40px pill, 32px wide; when there's nowhere to go only the arrow dims, the pill stays */
+  html body .pager .prev-btn, html body .pager .next-btn, html body .pager.dkf-wide .prev-btn, html body .pager.dkf-wide .next-btn,
+  html body .pager.fx-has-dock .prev-btn, html body .pager.fx-has-dock .next-btn { height: 40px !important; width: 32px !important; min-width: 32px !important; padding: 0 !important; margin-top: 8px; opacity: 1 !important; }
+  html body .pager .prev-btn::before, html body .pager .next-btn::before { width: 18px !important; height: 18px !important; }
   html body .pager .prev-btn:disabled::before, html body .pager .next-btn:disabled::before { opacity: .35; }
   /* Plans / More count: sits on the pill's top-right shoulder, never cut off */
   html body .pager .fx-dock .fx-streak-b b, html body .pager .fx-dock .dkf-more .dkf-badge {
-    top: -7px !important; right: 2px !important; left: auto !important; box-shadow: none; z-index: 1;
+    top: -7px !important; right: 0 !important; left: auto !important; box-shadow: none; z-index: 1;
+    min-width: 16px !important; height: 16px !important; padding: 0 4px !important; font-size: calc(10px / var(--dkf-fs, 1)) !important; line-height: 16px !important;
   }
 
   /* Segmented choices (Low / Medium / High, line spacing, width, margins, AI engine…): no box behind the pills */
