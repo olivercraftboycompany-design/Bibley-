@@ -52,13 +52,3 @@ CREATE TABLE IF NOT EXISTS ai_model_day (day TEXT NOT NULL, model TEXT NOT NULL,
   neurons REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, model));
 
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER);
-CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY AUTOINCREMENT, caller_user_id TEXT NOT NULL, caller_name TEXT NOT NULL, title TEXT,
-  status TEXT NOT NULL DEFAULT 'ringing', end_reason TEXT, created_at INTEGER NOT NULL, answered_at INTEGER, ended_at INTEGER);
-CREATE INDEX IF NOT EXISTS calls_status ON calls (status);
-CREATE TABLE IF NOT EXISTS call_members (id INTEGER PRIMARY KEY AUTOINCREMENT, call_id INTEGER NOT NULL, user_id TEXT NOT NULL, name TEXT NOT NULL, username TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'callee', state TEXT NOT NULL DEFAULT 'ringing', invited_at INTEGER NOT NULL, invited_by TEXT, joined_at INTEGER, left_at INTEGER,
-  last_seen INTEGER, mic INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, UNIQUE (call_id, user_id));
-CREATE INDEX IF NOT EXISTS call_members_user ON call_members (user_id, state);
-CREATE TABLE IF NOT EXISTS call_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, call_id INTEGER NOT NULL, from_mid INTEGER NOT NULL, from_seq INTEGER NOT NULL,
-  to_mid INTEGER NOT NULL, to_seq INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT, created_at INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS call_signals_to ON call_signals (call_id, to_mid, id);
