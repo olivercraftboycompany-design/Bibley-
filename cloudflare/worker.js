@@ -1087,8 +1087,237 @@ async function route(req, env, ctx) {
       return { ok: true, status: d === "approve" ? "approved" : "denied" };
     }
   }
+  if (p === "/api/calls" || p.startsWith("/api/calls/")) return routeCalls(req, env, me, p, M);
   fail(404, "Not found");
 }
+const CALL_MAX = 5, RING_MS = 40000, CALL_STALE = 25000, MAX_SIGNAL_BODY = 19000;
+const CALL_STUN = ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"];
+
+function getIceServers(env) {
+  const servers = CALL_STUN.map((u) => ({ urls: u }));
+  const raw = String(env.TURN_URLS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (raw.length) {
+    const t = { urls: raw.length === 1 ? raw[0] : raw };
+    if (env.TURN_USER) t.username = String(env.TURN_USER);
+    if (env.TURN_PASS) t.credential = String(env.TURN_PASS);
+    servers.push(t);
+  }
+  return servers;
+}
+
+async function parseCallBody(req) {
+  const ct = String(req.headers.get("Content-Type") || "").toLowerCase();
+  if (ct.includes("application/x-www-form-urlencoded")) {
+    try {
+      const p = new URLSearchParams(await req.text());
+      const out = {};
+      for (const [k, v] of p.entries()) out[k] = v;
+      return out;
+    } catch { return {}; }
+  }
+  return body(req);
+}
+
+async function callMissed(db, c, x, t) {
+  await db.prepare("UPDATE call_members SET state='missed', left_at=? WHERE id=? AND state='ringing'").bind(t, x.id).run();
+}
+
+async function callEnd(db, c, reason, t) {
+  const r = await db.prepare("UPDATE calls SET status='ended', ended_at=?, end_reason=? WHERE id=? AND status!='ended'").bind(t, reason, c.id).run();
+  if (!r.meta.changes) return;
+  await db.batch([
+    db.prepare("UPDATE call_members SET state='left', left_at=COALESCE(left_at,?) WHERE call_id=? AND state='joined'").bind(t, c.id),
+    db.prepare("DELETE FROM call_signals WHERE call_id=?").bind(c.id),
+  ]);
+  const ring = (await db.prepare("SELECT id, user_id FROM call_members WHERE call_id=? AND state='ringing'").bind(c.id).all()).results;
+  for (const x of ring) await callMissed(db, c, x, t);
+  c.status = "ended"; c.end_reason = reason; c.ended_at = t;
+}
+
+async function callMaintain(db, c, t) {
+  if (c.status === "ended") return c;
+  await db.prepare("UPDATE call_members SET state='left', left_at=last_seen WHERE call_id=? AND state='joined' AND last_seen<?").bind(c.id, t - CALL_STALE).run();
+  const late = (await db.prepare("SELECT id, user_id FROM call_members WHERE call_id=? AND state='ringing' AND invited_at<?").bind(c.id, t - RING_MS).all()).results;
+  for (const x of late) await callMissed(db, c, x, t);
+  const ms = (await db.prepare("SELECT role, state FROM call_members WHERE call_id=?").bind(c.id).all()).results;
+  const joined = ms.filter((x) => x.state === "joined").length;
+  const ringing = ms.filter((x) => x.state === "ringing").length;
+  const callerIn = ms.some((x) => x.role === "caller" && x.state === "joined");
+  if (c.status === "ringing") {
+    const answered = ms.some((x) => x.role !== "caller" && x.state === "joined");
+    if (!callerIn) await callEnd(db, c, "cancelled", t);
+    else if (!ringing && !answered) await callEnd(db, c, ms.some((x) => x.state === "declined") && !ms.some((x) => x.state === "missed") ? "declined" : "no answer", t);
+  } else if (joined === 0 || (joined < 2 && !ringing)) await callEnd(db, c, "hung up", t);
+  return c;
+}
+
+const loadCall = (db, id) => db.prepare("SELECT * FROM calls WHERE id=?").bind(id).first();
+const callMemberOf = (db, c, me) => db.prepare("SELECT * FROM call_members WHERE call_id=? AND user_id=?").bind(c.id, me.id).first();
+const callMemberOut = (x, myId) => ({
+  id: x.id, user_id: x.user_id, name: x.name, handle: x.username, username: x.username,
+  role: x.role, state: x.state, seq: x.seq, mic: x.mic ? 1 : 0, muted: !x.mic, me: x.user_id === myId ? 1 : 0
+});
+
+function parseInviteList(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || "").split(/[\s,;@]+/);
+  return [...new Set(arr.map((s) => String(s || "").trim().replace(/^@/, "").toLowerCase()).filter(Boolean))].slice(0, CALL_MAX);
+}
+
+async function callFindPeople(db, me, raw, already = new Set()) {
+  const names = parseInviteList(raw);
+  if (!names.length) return "Enter the username of the person to call.";
+  const out = [];
+  for (const u of names) {
+    const z = await db.prepare("SELECT id, username, display_name FROM users WHERE username_lower=?").bind(u).first();
+    if (!z) return "No member with the username " + u + ".";
+    if (z.id === me.id) return "You cannot call yourself.";
+    if (!already.has(z.id)) out.push(z);
+  }
+  return out;
+}
+
+async function callInviteRows(db, callId, list, by, t) {
+  if (!list.length) return;
+  await db.batch(list.map((z) =>
+    db.prepare("INSERT INTO call_members (call_id,user_id,name,username,role,state,invited_at,invited_by) VALUES (?,?,?,?,'callee','ringing',?,?) ON CONFLICT(call_id,user_id) DO UPDATE SET state='ringing', invited_at=excluded.invited_at, invited_by=excluded.invited_by, left_at=NULL WHERE call_members.state!='joined'")
+      .bind(callId, z.id, z.display_name, z.username, t, by)
+  ));
+}
+
+async function routeCalls(req, env, me, p, M) {
+  const db = env.DB, t = now();
+
+  if (p === "/api/calls" && M === "GET") {
+    const live = (await db.prepare("SELECT c.* FROM calls c JOIN call_members cm ON cm.call_id=c.id WHERE cm.user_id=? AND c.status!='ended' ORDER BY c.id DESC LIMIT 5").bind(me.id).all()).results;
+    for (const c of live) await callMaintain(db, c, t);
+    const log = (await db.prepare("SELECT c.*, cm.id AS my_mid, cm.role AS my_role, cm.state AS my_state, cm.joined_at AS my_joined, (SELECT GROUP_CONCAT(o.name, ', ') FROM call_members o WHERE o.call_id=c.id AND o.user_id!=?1) AS others FROM calls c JOIN call_members cm ON cm.call_id=c.id AND cm.user_id=?1 ORDER BY c.id DESC LIMIT 40").bind(me.id).all()).results;
+    return { ok: true, calls: log };
+  }
+
+  if (p === "/api/calls/ring" && M === "GET") {
+    const late = (await db.prepare("SELECT cm.id, cm.user_id, c.id AS cid, c.caller_name FROM call_members cm JOIN calls c ON c.id=cm.call_id WHERE cm.user_id=? AND cm.state='ringing' AND cm.invited_at<?").bind(me.id, t - RING_MS).all()).results;
+    for (const x of late) await callMissed(db, { id: x.cid, caller_name: x.caller_name }, x, t);
+    const r = await db.prepare("SELECT c.id, c.title, c.caller_name, c.caller_user_id, k.username AS from_handle, (SELECT COUNT(*) FROM call_members o WHERE o.call_id=c.id) AS n FROM call_members cm JOIN calls c ON c.id=cm.call_id LEFT JOIN call_members k ON k.call_id=c.id AND k.role='caller' WHERE cm.user_id=? AND cm.state='ringing' AND c.status!='ended' ORDER BY cm.invited_at DESC LIMIT 1").bind(me.id).first();
+    if (!r) return { ok: true, call: null };
+    return { ok: true, call: { id: r.id, title: r.title || "", from: r.caller_name, fromHandle: r.from_handle || "", n: r.n } };
+  }
+
+  if (p === "/api/calls/new" && M === "POST") {
+    const b = await parseCallBody(req);
+    const rawTo = b.to != null ? b.to : (b.invitees != null ? b.invitees : b.handle);
+    const people = await callFindPeople(db, me, rawTo);
+    if (typeof people === "string") fail(400, people);
+    if (people.length > CALL_MAX - 1) fail(400, "A call can have up to " + CALL_MAX + " people.");
+    if (await limited(env, "call:create:" + me.id, 30, 3600000)) fail(429, "You have started many calls in the last hour. Try again later.");
+    const title = clip(b.title, 120) || null;
+    const r = await db.prepare("INSERT INTO calls (caller_user_id,caller_name,title,status,created_at) VALUES (?,?,?,'ringing',?)").bind(me.id, me.display_name, title, t).run();
+    const id = r.meta.last_row_id;
+    const mr = await db.prepare("INSERT INTO call_members (call_id,user_id,name,username,role,state,invited_at,joined_at,last_seen,mic,seq) VALUES (?,?,?,?,'caller','joined',?,?,?,1,1)").bind(id, me.id, me.display_name, me.username, t, t, t).run();
+    await callInviteRows(db, id, people, me.username, t);
+    const ice = getIceServers(env);
+    return { ok: true, id, callId: id, mid: mr.meta.last_row_id, seq: 1, status: "ringing", stun: CALL_STUN, ice, iceServers: ice };
+  }
+
+  const m1 = /^\/api\/calls\/(\d{1,9})$/.exec(p);
+  if (m1 && M === "GET") {
+    const c = await loadCall(db, Number(m1[1]));
+    const mine = c ? await callMemberOf(db, c, me) : null;
+    if (!c || !mine) fail(404, "No such call.");
+    await callMaintain(db, c, t);
+    const cc = await loadCall(db, c.id);
+    const ms = (await db.prepare("SELECT * FROM call_members WHERE call_id=? ORDER BY id").bind(c.id).all()).results;
+    const ice = getIceServers(env);
+    return { ok: true, call: cc, mid: mine.id, seq: mine.seq, members: ms.map((x) => callMemberOut(x, me.id)), ice, iceServers: ice };
+  }
+
+  const m2 = /^\/api\/calls\/(\d{1,9})\/(join|sync|leave|decline|add)$/.exec(p);
+  if (!m2 || M !== "POST") fail(404, "Not found");
+  const c = await loadCall(db, Number(m2[1]));
+  const mine = c ? await callMemberOf(db, c, me) : null;
+  if (!c || !mine) fail(404, "No such call.");
+  const op = m2[2], b = await parseCallBody(req);
+
+  if (op === "join") {
+    await callMaintain(db, c, t);
+    if (c.status === "ended") fail(409, "This call has ended.", { ended: true, reason: c.end_reason });
+    const live = (await db.prepare("SELECT COUNT(*) AS n FROM call_members WHERE call_id=? AND state='joined' AND user_id!=?").bind(c.id, me.id).first()).n;
+    const mic = (b.muted === true || b.mic === 0 || b.mic === "0" || b.mic === false) ? 0 : 1;
+    const r = await db.prepare("UPDATE call_members SET state='joined', joined_at=COALESCE(joined_at,?), left_at=NULL, last_seen=?, mic=?, seq=seq+1 WHERE id=?").bind(t, t, mic, mine.id).run();
+    if (!r.meta.changes) fail(409, "Could not join the call.");
+    if (mine.role !== "caller" && c.status === "ringing") {
+      await db.prepare("UPDATE calls SET status='active', answered_at=? WHERE id=? AND status='ringing'").bind(t, c.id).run();
+    }
+    const x = await db.prepare("SELECT seq FROM call_members WHERE id=?").bind(mine.id).first();
+    const s = await db.prepare("SELECT COALESCE(MAX(id),0) AS s FROM call_signals WHERE call_id=?").bind(c.id).first();
+    const ice = getIceServers(env);
+    return { ok: true, mid: mine.id, seq: x.seq, s: s.s, others: live, stun: CALL_STUN, ice, iceServers: ice };
+  }
+
+  if (op === "sync") {
+    const seq = Number(b.seq) || 0;
+    if (c.status === "ended") return { ok: true, ended: true, reason: c.end_reason };
+    if (mine.state !== "joined") return { ok: true, gone: mine.state };
+    if (mine.seq !== seq) return { ok: true, gone: "elsewhere" };
+    const mic = (b.muted === true || b.mic === 0 || b.mic === "0" || b.mic === false) ? 0 : 1;
+    const writes = [db.prepare("UPDATE call_members SET last_seen=?, mic=? WHERE id=?").bind(t, mic, mine.id)];
+    const peers = new Map((await db.prepare("SELECT id, seq FROM call_members WHERE call_id=? AND state='joined'").bind(c.id).all()).results.map((x) => [x.id, x.seq]));
+    const out = [];
+    if (Array.isArray(b.signals)) {
+      for (const s of b.signals.slice(0, 6)) if (s && typeof s === "object") out.push(s);
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const raw0 = b["o" + i]; if (!raw0) continue;
+        try { out.push(typeof raw0 === "string" ? JSON.parse(raw0) : raw0); } catch {}
+      }
+    }
+    for (const o of out.slice(0, 6)) {
+      const to = Number(o.to) || 0;
+      const ts = o.ts != null ? Number(o.ts) : peers.get(to);
+      if (!to || to === mine.id || !peers.has(to) || Number(ts) !== peers.get(to) || !["offer", "answer", "ice", "bye"].includes(o.kind)) continue;
+      const payload = typeof o.body === "string" ? o.body : JSON.stringify(o.body || o.sdp || o.candidate || "");
+      writes.push(db.prepare("INSERT INTO call_signals (call_id,from_mid,from_seq,to_mid,to_seq,kind,body,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(c.id, mine.id, seq, to, peers.get(to), o.kind, String(payload || "").slice(0, MAX_SIGNAL_BODY), t));
+    }
+    await db.batch(writes);
+    await callMaintain(db, c, t);
+    if (c.status === "ended") return { ok: true, ended: true, reason: c.end_reason };
+    const [ms, sg] = await db.batch([
+      db.prepare("SELECT id, user_id, name, username, role, state, seq, mic, joined_at FROM call_members WHERE call_id=? ORDER BY id").bind(c.id),
+      db.prepare("SELECT id, from_mid, from_seq, kind, body FROM call_signals WHERE call_id=? AND to_mid=? AND to_seq=? AND id>? ORDER BY id LIMIT 60").bind(c.id, mine.id, seq, Number(b.s) || 0),
+    ]);
+    const cc = await loadCall(db, c.id);
+    return {
+      ok: true, t, status: cc.status, answered: cc.answered_at || 0,
+      members: ms.results.map((x) => callMemberOut(x, me.id)),
+      signals: sg.results, sig: sg.results
+    };
+  }
+
+  if (op === "leave") {
+    await db.prepare("UPDATE call_members SET state='left', left_at=? WHERE id=? AND state='joined' AND seq=?").bind(t, mine.id, Number(b.seq) || mine.seq).run();
+    await callMaintain(db, c, t);
+    return { ok: true, ended: c.status === "ended" };
+  }
+
+  if (op === "decline") {
+    await db.prepare("UPDATE call_members SET state='declined', left_at=? WHERE id=? AND state='ringing'").bind(t, mine.id).run();
+    await callMaintain(db, c, t);
+    return { ok: true };
+  }
+
+  // add
+  if (mine.state !== "joined" || c.status === "ended") fail(403, "Join the call first.");
+  const ms = (await db.prepare("SELECT user_id, state FROM call_members WHERE call_id=?").bind(c.id).all()).results;
+  const active = new Set(ms.filter((x) => x.state === "joined" || x.state === "ringing").map((x) => x.user_id));
+  const rawAdd = b.to != null ? b.to : (b.handle != null ? b.handle : b.invitees);
+  const people = await callFindPeople(db, me, rawAdd, active);
+  if (typeof people === "string") fail(400, people);
+  if (!people.length) fail(400, "They are already on this call.");
+  if (active.size + people.length > CALL_MAX) fail(400, "A call can have up to " + CALL_MAX + " people.");
+  if (await limited(env, "call:create:" + me.id, 30, 3600000)) fail(429, "You have rung many people in the last hour. Try again later.");
+  await callInviteRows(db, c.id, people, me.username, t);
+  return { ok: true, added: people.map((z) => z.display_name) };
+}
+
 
 export default {
   async fetch(req, env, ctx) {
