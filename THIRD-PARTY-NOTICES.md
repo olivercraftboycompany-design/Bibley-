@@ -50,3 +50,7 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
 - Snowflake Arctic Embed XS: Apache License 2.0.
 - Kokoro TTS (kokoro.web.js, from kokoro-js) and the Kokoro-82M model: Apache License 2.0 (as published by their authors; re-check when updating).
 - Fonts loaded from Google Fonts: each under its own open font licence (SIL Open Font License 1.1 for most).
+- voiceclean 0.1.0 (classical DSP voice cleanup, WebAssembly build), https://github.com/olivercraftboycompany-design/voiceclean
+  tag v0.1.0 (commit 368f954): MIT License, Copyright (c) 2026 voiceclean contributors. Shipped unmodified in `vendor/voiceclean/`
+  (`voiceclean.js`, `voiceclean_bg.wasm`, `package.json`) with its licence text in `vendor/voiceclean/LICENSE`. Loaded only on first
+  microphone use.

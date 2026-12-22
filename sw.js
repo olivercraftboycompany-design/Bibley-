@@ -1,6 +1,6 @@
-const VERSION = 'bibley-v133';
+const VERSION = 'bibley-v134';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
-const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json']);
+const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
 const TEXT_CACHE = 'bibley-chapters-v1';
 const FONT_CACHE = 'bibley-fonts-v1';
 const WORDS_CACHE = 'bibley-words-v1';
@@ -11,7 +11,7 @@ const SHELL = [
   './bundle-styles.css', './bundle-panels.css', './bibley-notebook-editorial.css', './bundle-core.js', './bundle-features.js', './bundle-panels.js',
   './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
   './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
-  './sections.json', './bibley-prophecies.json', './bibley-maps-data.json',
+  './sections.json', './bibley-prophecies.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png'
 ];

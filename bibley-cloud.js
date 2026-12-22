@@ -3,6 +3,7 @@
   if (window.BibleyCloudAI) return;
   const S = window.BibleyServer;
   if (!S) return;
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1", K_PAUSE = "bibley_cloud_ai_pause_v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, ms) => { try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(m, ms); } catch {} try { if (window.bibleyToast) window.bibleyToast(m); } catch {} };
@@ -11,11 +12,11 @@
   const I = { back: sv('<path d="M14.5 6l-6 6 6 6"/>'), spark: sv('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', 24),
     refresh: sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>', 18), ok: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16), no: sv('<path d="M6 6l12 12M18 6L6 18"/>', 16) };
 
-  async function api(path, opts) {
+  async function api(go, opts) {
     opts = opts || {};
     const a = acc(); if (!a || !S.onNew(a)) { const e = new Error("Sign in to an account on Bibley's new server"); e.kind = "signedout"; throw e; }
     let r;
-    try { r = await fetch(S.NEW + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store", signal: opts.signal }); }
+    try { r = await go({ base: S.NEW, token: a.token, signal: opts.signal }); }
     catch (e) { const err = new Error("offline"); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
     if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; err.fallback = j && j.fallback; err.data = j; throw err; }
@@ -25,7 +26,7 @@
   const pause = () => { try { const p = JSON.parse(localStorage.getItem(K_PAUSE)); return p && p.until > Date.now() ? p : null; } catch { return null; } };
   function available() { const a = acc(); return !!(a && S.onNew(a)) && navigator.onLine !== false && !pause(); }
   let q = null, qAt = 0;
-  async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api("/api/ai/quota"); qAt = Date.now(); return q; }
+  async function quota(force) { if (!force && q && Date.now() - qAt < 60000) return q; q = await api(c => API.aiQuota(c)); qAt = Date.now(); return q; }
   function resetText(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return "midnight UTC"; } }
   const MODELS = [{ id: "bc4", name: "Bibley Cloud 4.0", about: "Fuller answers \u00b7 Bibley's own server" }, { id: "bc3", name: "Bibley Cloud 3.0", about: "Quick, lighter answers \u00b7 Bibley's own server" }, { id: "bcl", name: "Bibley Xeon", about: "Bibley's own AI \u00b7 Gemma 4, takes up to a minute" }];
   const modelName = id => (MODELS.find(m => m.id === id) || MODELS[0]).name;
@@ -34,7 +35,7 @@
     opts = opts || {};
     const body = opts.model ? { model: opts.model, context: opts.context || "", messages: messages.slice(-9), chips: true } : { system, messages: messages.slice(-9), chips: true };
     try {
-      const r = await api("/api/ai/chat", { method: "POST", body, signal: opts.signal });
+      const r = await api(c => API.aiChat(c, body), { signal: opts.signal });
       q = Object.assign({}, q || {}, { used: r.used, limit: r.limit, remaining: r.remaining, unlimited: r.unlimited, reset_at: r.reset_at }); qAt = Date.now();
       return r;
     } catch (e) {
@@ -88,7 +89,7 @@
           e.preventDefault(); const reason = ta.value.trim();
           if (reason.length < 5) { paint(qq, "Write a short reason first."); return; }
           const b = f.querySelector("button"); b.disabled = true; b.textContent = "Sending\u2026";
-          try { await api("/api/ai/unlimited", { method: "POST", body: { reason } }); toast("Request sent \u2713"); paint(await quota(true)); }
+          try { await api(c => API.aiAskUnlimited(c, { reason })); toast("Request sent \u2713"); paint(await quota(true)); }
           catch (x) { paint(qq, x.offline ? "You're offline. Try again when you're connected." : String(x.message || x)); }
         };
       }
@@ -101,7 +102,7 @@
   async function isAdmin(force) {
     const a = acc(); if (!a || !S.onNew(a)) return false;
     if (!force && admin != null && Date.now() - adminAt < 300000 && admin.user === a.user.id) return admin.v;
-    try { const j = await api("/api/auth/me"); admin = { user: a.user.id, v: !!j.is_admin }; adminAt = Date.now(); return admin.v; } catch { return false; }
+    try { const j = await api(c => API.me(c)); admin = { user: a.user.id, v: !!j.is_admin }; adminAt = Date.now(); return admin.v; } catch { return false; }
   }
   function bars(rows, days) {
     const map = {}; (rows || []).forEach(r => map[r.day] = r.n);
@@ -116,7 +117,7 @@
     const load = async () => {
       sh.body.innerHTML = '<p class="bmv-fine"><span>Loading\u2026</span></p>';
       try {
-        const [s, rq] = await Promise.all([api("/api/admin/stats"), api("/api/admin/requests")]);
+        const [s, rq] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c))]);
         const ai = s.ai_today, pct = Math.min(100, Math.round(ai.neurons / ai.budget * 100));
         const tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
         let h = '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
@@ -133,7 +134,7 @@
           const card = b.closest(".bcl-req"), d = b.dataset.d, name = card.querySelector("small").textContent.split(" ")[0];
           if (d === "deny" && !(await bConfirm("Deny unlimited Bibley Cloud for " + name + "? They keep their " + (s.ai_today.limit_per_person || 100) + " replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;
           card.querySelectorAll("button").forEach(x => x.disabled = true);
-          try { await api("/api/admin/requests/" + encodeURIComponent(card.dataset.u), { method: "POST", body: { decision: d } }); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Bibley Cloud" : "Denied"); load(); }
+          try { await api(c => API.adminDecide(c, card.dataset.u, { decision: d })); toast(d === "approve" ? "Approved \u2713 " + name + " has unlimited Bibley Cloud" : "Denied"); load(); }
           catch (e) { toast("Couldn't save: " + String(e.message || e).slice(0, 80)); card.querySelectorAll("button").forEach(x => x.disabled = false); }
         });
       } catch (e) { sh.body.innerHTML = '<div class="bmv-card bmv-err"><b>Couldn\'t load the dashboard</b><p>' + esc(e.offline ? "You're offline." : e.message) + "</p></div>"; }

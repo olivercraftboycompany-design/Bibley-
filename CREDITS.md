@@ -45,3 +45,9 @@ Thank you to both readers for giving their recordings away freely.
   gives it; G1722 written with a smooth breathing (TAGNT has a rough breathing on a few TR-only words); finite Hebrew verbs whose
   STEP sense is a participle noun ("lover") get the verb meaning; one TVTMS test corrected (Psa.19 "Psa.18:15=NotExist" ->
   "=Last").
+
+## voiceclean (microphone cleanup)
+- Source: https://github.com/olivercraftboycompany-design/voiceclean, tag v0.1.0 (commit 368f954), the prebuilt WebAssembly in `pkg/`.
+- Licence: **MIT** (full text in `vendor/voiceclean/LICENSE`).
+- Used for: cleaning the microphone (hum, steady noise, clicks) in Call Bibley, notebook dictation and Fellowship calls, when
+  Settings > Audio > "Clean up my microphone (voiceclean)" is on. Files are vendored unmodified in `vendor/voiceclean/`.

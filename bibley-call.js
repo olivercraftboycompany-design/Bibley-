@@ -139,7 +139,12 @@
       releaseMic();
       var st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
       if (!S) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-      S.stream = st;
+      S.stream = st; S.rawStream = st; S.vc = null;
+      if (window.BibleyVoiceClean && window.BibleyVoiceClean.enabled()) {
+        var vc = null; try { vc = await window.BibleyVoiceClean.wrap(st); } catch (e) { vc = null; }
+        if (!S || S.rawStream !== st) { if (vc) vc.stop(); st.getTracks().forEach(function (t) { t.stop(); }); return; }
+        if (vc && vc.cleaned) { S.vc = vc; S.stream = vc.stream; }
+      }
       if (S.muted) st.getAudioTracks().forEach(function (t) { t.enabled = false; });
     } catch (e) {
       if (!S) return;
@@ -521,7 +526,9 @@
   function releaseMic() {
     if (!S || !S.stream) return;
     try { S.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    S.stream = null; S.an = null;
+    try { if (S.rawStream && S.rawStream !== S.stream) S.rawStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    try { if (S.vc) S.vc.stop(); } catch (e) {}
+    S.stream = null; S.rawStream = null; S.vc = null; S.an = null;
   }
   function srOnce(ms) {
     return new Promise(function (res, rej) {

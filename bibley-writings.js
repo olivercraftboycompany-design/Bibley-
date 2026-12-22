@@ -2,7 +2,8 @@
   "use strict";
   if (window.BibleyWritings) return;
   const FX = window.BibleyFX;
-  const HOME = "https://bibley.sites.tab.bot";
+  const API = window.BibleyAPI;
+  const HOME = API.OLD_BASE;
   const K_ACC = "bibley_account_v1", K_MAP = "bibley_writings_posts_v1";
   const PAGE = 20, MAX_BODY = 100 * 1024, MAX_TITLE = 200, MAX_COMMENT = 4000;
 
@@ -29,11 +30,10 @@
   const apiBase = () => window.BibleyServer ? window.BibleyServer.base(acc()) : WRITINGS_API;
   let ready = null;
   function mkErr(kind, status, msg, data) { const e = new Error(msg); e.kind = kind; e.status = status; e.data = data; return e; }
-  async function rawCall(path, opts) {
-    opts = opts || {};
+  async function rawCall(go) {
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Writings");
     let r;
-    try { r = await fetch(apiBase() + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await go({ base: apiBase(), token: a.token }); }
     catch { throw mkErr("offline", 0, "You're offline. Writings needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -45,16 +45,16 @@
     throw mkErr(r.status === 403 ? "forbidden" : r.status === 400 ? "bad" : "server", r.status, msg, j);
   }
   async function probe() {
-    try { await rawCall("/api/writings?scope=mine&limit=1"); ready = true; }
+    try { await rawCall(c => API.getWritings(c, "scope=mine&limit=1")); ready = true; }
     catch (e) { if (e.kind === "notfound") ready = false; else throw e; }
     return ready;
   }
-  async function api(path, opts) {
-    const isList = /^\/api\/writings(\?|$)/.test(path), isCreate = isList && opts && opts.method === "POST";
-    try { const j = await rawCall(path, opts); if (/^\/api\/(writings|users)/.test(path)) ready = true; return j; }
+  async function api(go, list) {
+    const isList = !!list;
+    try { const j = await rawCall(go); ready = true; return j; }
     catch (e) {
       if (e.kind === "notfound") {
-        if (isList || isCreate) { ready = false; e.kind = "notready"; }
+        if (isList) { ready = false; e.kind = "notready"; }
         else if (ready === false) e.kind = "notready";
         else if (ready === null) { try { if (!(await probe())) e.kind = "notready"; } catch {} }
       }
@@ -185,7 +185,7 @@
     L.loading = true; const seq = L.seq; paintFoot();
     const qs = "scope=" + encodeURIComponent(L.scope) + (L.q ? "&q=" + encodeURIComponent(L.q) : "") + (L.next != null ? "&before=" + encodeURIComponent(L.next) : "") + "&limit=" + PAGE;
     try {
-      const j = await api("/api/writings?" + qs);
+      const j = await api(c => API.getWritings(c, qs), true);
       if (seq !== L.seq) return;
       const got = pickList(j), seen = new Set(L.items.map(x => x.id));
       got.forEach(x => { if (x && x.id && !seen.has(x.id)) { L.items.push(x); seen.add(x.id); } });
@@ -239,7 +239,7 @@
     push({ v: "read", id }); paintReader(id); fetchWriting(id);
   }
   async function fetchWriting(id, quiet) {
-    try { const w = pickW(await api("/api/writings/" + encodeURIComponent(id))); if (!w) throw mkErr("server", 0, "The server sent an empty writing"); cache.set(id, w); syncListItem(w); }
+    try { const w = pickW(await api(c => API.getWriting(c, id))); if (!w) throw mkErr("server", 0, "The server sent an empty writing"); cache.set(id, w); syncListItem(w); }
     catch (e) { if (!quiet) cache.set(id, { _err: e, id }); }
     if (top() && top().v === "read" && top().id === id) paintReader(id);
   }
@@ -284,7 +284,7 @@
       ev.preventDefault(); const body = ta.value.trim(); if (!body) return;
       go.disabled = true; go.textContent = "Posting\u2026";
       try {
-        const j = await api("/api/writings/" + encodeURIComponent(w.id) + "/comments", { method: "POST", body: { body } });
+        const j = await api(c => API.addWritingComment(c, w.id, { body }));
         const c = j.comment || (j.id ? j : null);
         const nc = Object.assign({ id: (c && c.id) || "c" + Date.now(), body, author: me(), created_at: Date.now(), can_delete: true }, c || {});
         if (!nc.author) nc.author = me(); if (nc.can_delete == null) nc.can_delete = true;
@@ -297,7 +297,7 @@
   async function delComment(w, cid, btn) {
     if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return;
     btn.disabled = true;
-    try { await api("/api/writings/" + encodeURIComponent(w.id) + "/comments/" + encodeURIComponent(cid), { method: "DELETE" }); w.comments = (w.comments || []).filter(c => String(c.id) !== String(cid)); syncListItem(w); paintReader(w.id); toast("Comment deleted"); }
+    try { await api(c => API.deleteWritingComment(c, w.id, cid)); w.comments = (w.comments || []).filter(c => String(c.id) !== String(cid)); syncListItem(w); paintReader(w.id); toast("Comment deleted"); }
     catch (e) { btn.disabled = false; toast("Couldn't delete: " + errText(e), 3500); }
   }
   function readerMenu(w, auth) {
@@ -321,7 +321,7 @@
       box.querySelector('[data-a="yes"]').onclick = async ev => {
         const b = ev.currentTarget; b.disabled = true; b.textContent = "Deleting\u2026";
         try {
-          await api("/api/writings/" + encodeURIComponent(w.id), { method: "DELETE" });
+          await api(c => API.deleteWriting(c, w.id));
           cache.delete(w.id); L.items = L.items.filter(x => x.id !== w.id); mapDropWriting(w.id); if (SH()) SH().dropWriting(w.id); closeModal(); toast("Writing deleted");
           if (top() && top().v === "read") history.back(); else paintList();
         } catch (e) { b.disabled = false; b.textContent = "Delete"; toast("Couldn't delete: " + errText(e), 3500); }
@@ -344,10 +344,10 @@
         go.disabled = true; go.textContent = "Finding\u2026";
         try {
           let user;
-          try { const j = await api("/api/users/lookup?username=" + encodeURIComponent(u)); user = j.user || j; }
+          try { const j = await api(c => API.lookupUser(c, u)); user = j.user || j; }
           catch (e) { if (e.kind === "notfound") { go.disabled = false; go.textContent = "Add"; return fail("No Bibley user called @" + u + "."); } throw e; }
           go.textContent = "Adding\u2026";
-          const j2 = await api("/api/writings/" + encodeURIComponent(w.id) + "/editors", { method: "POST", body: { username: user.username || u } });
+          const j2 = await api(c => API.addWritingEditor(c, w.id, { username: user.username || u }));
           w.editors = Array.isArray(j2.editors) ? j2.editors : (w.editors || []).concat([{ username: user.username || u, display_name: user.display_name }]);
           toast(nameOf(user) + " can now edit this"); draw(box); if (top() && top().v === "read") paintReader(w.id);
         } catch (e) { go.disabled = false; go.textContent = "Add"; fail(e.kind === "notfound" ? "No Bibley user called @" + u + "." : errText(e)); }
@@ -355,7 +355,7 @@
       $$("[data-rm]", box).forEach(b => b.onclick = async () => {
         const u = b.dataset.rm; if (!(await bConfirm("Stop @" + u + " from editing this?", { title: "Remove editor?", okLabel: "Remove", danger: true }))) return; b.disabled = true;
         try {
-          const j = await api("/api/writings/" + encodeURIComponent(w.id) + "/editors/" + encodeURIComponent(u), { method: "DELETE" });
+          const j = await api(c => API.removeWritingEditor(c, w.id, u));
           w.editors = Array.isArray(j.editors) ? j.editors : (w.editors || []).filter(x => x.username !== u);
           toast("@" + u + " removed"); draw(box); if (top() && top().v === "read") paintReader(w.id);
         } catch (e) { b.disabled = false; toast("Couldn't remove: " + errText(e), 3500); }
@@ -432,8 +432,8 @@
           go.disabled = true; go.textContent = upd ? "Updating\u2026" : "Posting\u2026"; err.hidden = true;
           try {
             let w;
-            if (upd) w = pickW(await api("/api/writings/" + encodeURIComponent(existing.id), { method: "PATCH", body: { title, body, version: existing.version } }));
-            else w = pickW(await api("/api/writings", { method: "POST", body: { title, body } }));
+            if (upd) w = pickW(await api(c => API.saveWriting(c, existing.id, { title, body, version: existing.version })));
+            else w = pickW(await api(c => API.createWriting(c, { title, body }), true));
             if (!w || !w.id) w = Object.assign({}, existing || {}, { title, body });
             mapPut(n.id, w); cache.set(w.id, w); L.state = ""; L.items = L.items.filter(x => x.id !== w.id);
             if (upd && SH()) SH().afterSave(w.id);
@@ -460,7 +460,7 @@
     }
     show("Update your post", '<div class="bwr-sk bwr-skb"><i></i><i></i><i></i></div>');
     try {
-      const w = pickW(await api("/api/writings/" + encodeURIComponent(prev.id)));
+      const w = pickW(await api(c => API.getWriting(c, prev.id)));
       if (!w) throw mkErr("notfound", 404, "Not found");
       const warn = w.updated_by && !isMe(w.updated_by) ? nameOf(w.updated_by) + " (@" + w.updated_by.username + ") edited this post " + fmtDate(w.updated_at) + ". Updating replaces their changes with your note." : "";
       ask(w, warn);

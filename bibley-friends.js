@@ -2,7 +2,7 @@
   "use strict";
   if (window.BibleyFriends) return;
   const FX = window.BibleyFX;
-  const API = "https://uofemjzghwmyaewsonbl.supabase.co/functions/v1/bibley";
+  const API = window.BibleyAPI;
   const K_ACC = "bibley_account_v1", K_X = "bibley_explore_v1";
   const LIM = { NOTE: 2000, ENC: 500, COMMENT: 2000, GNAME: 60, CUSTOM: 365 };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,12 +29,11 @@
   const me = () => { const a = acc(); return a ? a.user : null; };
   const signedIn = () => !!acc() && (!window.BibleySync || window.BibleySync.isSignedIn());
   function mkErr(kind, status, msg) { const e = new Error(msg); e.kind = kind; e.status = status; return e; }
-  async function api(path, opts) {
-    opts = opts || {};
+  async function api(fn, ...args) {
     const a = acc(); if (!a) throw mkErr("signedout", 401, "Sign in to use Friends");
     let r;
     let cred = a.token; try { if (window.BibleyServer && window.BibleyServer.socialAuth) cred = await window.BibleyServer.socialAuth(a); } catch { throw mkErr("signedout", 401, "Your sign-in has ended. Sign in again to use Friends."); }
-    try { r = await fetch(API + path, { method: opts.method || "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cred }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }); }
+    try { r = await fn({ token: cred }, ...args); }
     catch { throw mkErr("offline", 0, "You're offline. Friends needs a connection."); }
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j && j.ok !== false) return j;
@@ -111,26 +110,26 @@
 
   async function refresh() {
     if (!signedIn()) { paintHome(); return; }
-    if (S.tab === "feed") { try { await api("/api/social/encourage/read", { method: "POST" }); } catch {} }
+    if (S.tab === "feed") { try { await api(API.markEncouragementsRead); } catch {} }
     const jobs = [loadMe(), loadFriends(), loadFeed(true), loadEnc(), loadGroups()];
     await Promise.allSettled(jobs);
   }
   async function loadMe() {
     try {
-      const j = await api("/api/social/me"); S.me = j.me; S.counts = j.counts; S.settings = j.settings; setBadge(j.counts);
+      const j = await api(API.socialMe); S.me = j.me; S.counts = j.counts; S.settings = j.settings; setBadge(j.counts);
       const want = xp().share; if (j.settings.share_reading !== want) { await pushShare(want); S.settings.share_reading = want; }
     } catch (e) { S.err.me = e; if (e.kind === "signedout") { paintHome(); return; } }
     if (top() && top().v === "home") paintHeader();
   }
-  async function loadFriends() { S.loading.friends = true; try { S.friends = await api("/api/social/friends"); S.err.friends = null; } catch (e) { S.err.friends = e; } S.loading.friends = false; paintTab("friends"); paintTab("feed"); }
+  async function loadFriends() { S.loading.friends = true; try { S.friends = await api(API.getFriends); S.err.friends = null; } catch (e) { S.err.friends = e; } S.loading.friends = false; paintTab("friends"); paintTab("feed"); }
   async function loadFeed(reset) {
     if (S.loading.feed) return; S.loading.feed = true;
-    try { const before = !reset && S.feed && S.feed.next ? "&before=" + S.feed.next : ""; const j = await api("/api/social/feed?limit=30" + before); S.feed = { items: (reset || !S.feed ? [] : S.feed.items).concat(j.items), next: j.next_before, friends: j.friends }; S.err.feed = null; }
+    try { const before = !reset && S.feed && S.feed.next ? S.feed.next : ""; const j = await api(API.getFeed, before); S.feed = { items: (reset || !S.feed ? [] : S.feed.items).concat(j.items), next: j.next_before, friends: j.friends }; S.err.feed = null; }
     catch (e) { S.err.feed = e; }
     S.loading.feed = false; paintTab("feed");
   }
-  async function loadEnc() { try { const j = await api("/api/social/encourage"); S.enc = j.items; S.err.enc = null; } catch (e) { S.err.enc = e; } paintTab("feed"); }
-  async function loadGroups() { S.loading.groups = true; try { S.groups = await api("/api/social/groups"); S.err.groups = null; } catch (e) { S.err.groups = e; } S.loading.groups = false; paintTab("groups"); }
+  async function loadEnc() { try { const j = await api(API.getEncouragements); S.enc = j.items; S.err.enc = null; } catch (e) { S.err.enc = e; } paintTab("feed"); }
+  async function loadGroups() { S.loading.groups = true; try { S.groups = await api(API.getGroups); S.err.groups = null; } catch (e) { S.err.groups = e; } S.loading.groups = false; paintTab("groups"); }
   function setBadge(c) { badgeN = c ? (c.requests || 0) + (c.invites || 0) + (c.encouragements || 0) : 0; }
 
   function paintHome() {
@@ -167,8 +166,8 @@
     act('[data-a="sharenote"]', () => shareNoteSheet({}));
     act('[data-a="shareset"]', () => { const on = !xp().share; if (window.BibleyExplore) window.BibleyExplore.setPrefs({ share: on }); else pushShare(on); toast(on ? "Your reading is shared with friends" : "Your reading is no longer shared"); paintTab("feed"); });
     act('[data-a="more"]', () => loadFeed(false));
-    act("[data-delev]", async b => { if (!(await bConfirm("Remove this from your friends' feed?", { title: "Remove from feed?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/events/" + encodeURIComponent(b.dataset.delev), { method: "DELETE" }); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
-    act("[data-delenc]", async b => { try { await api("/api/social/encourage/" + encodeURIComponent(b.dataset.delenc), { method: "DELETE" }); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
+    act("[data-delev]", async b => { if (!(await bConfirm("Remove this from your friends' feed?", { title: "Remove from feed?", okLabel: "Remove", danger: true }))) return; try { await api(API.deleteEvent, b.dataset.delev); S.feed.items = S.feed.items.filter(x => x.id !== b.dataset.delev); paintTab("feed"); toast("Removed"); } catch (e) { toast(errText(e)); } });
+    act("[data-delenc]", async b => { try { await api(API.deleteEncouragement, b.dataset.delenc); S.enc = S.enc.filter(x => x.id !== b.dataset.delenc); paintTab("feed"); } catch (e) { toast(errText(e)); } });
     act("[data-enc]", b => encourageSheet({ to: b.dataset.enc }));
     act('[data-a="encourage"]', () => encourageSheet({}));
     const form = pane.querySelector(".bfr-add");
@@ -176,21 +175,21 @@
       e.preventDefault(); const inp = form.querySelector("input"), btn = form.querySelector("button"), u = inp.value.trim().replace(/^@/, "");
       if (!u) { inp.focus(); return; }
       btn.disabled = true;
-      try { const j = await api("/api/social/friends/requests", { method: "POST", body: { username: u } }); toast(j.status === "accepted" ? "You and @" + j.user.username + " are now friends" : "Friend request sent to @" + j.user.username); inp.value = ""; await loadFriends(); loadFeed(true); }
+      try { const j = await api(API.sendFriendRequest, { username: u }); toast(j.status === "accepted" ? "You and @" + j.user.username + " are now friends" : "Friend request sent to @" + j.user.username); inp.value = ""; await loadFriends(); loadFeed(true); }
       catch (er) { toast(errText(er), 4200); }
       btn.disabled = false;
     };
-    act("[data-accept]", async b => { b.disabled = true; try { const j = await api("/api/social/friends/requests/" + b.dataset.accept + "/accept", { method: "POST" }); toast("You and " + nameOf(j.user) + " are now friends"); bump("requests", -1); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-decline]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.decline + "/decline", { method: "POST" }); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-cancel]", async b => { b.disabled = true; try { await api("/api/social/friends/requests/" + b.dataset.cancel, { method: "DELETE" }); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/friends/" + encodeURIComponent(u), { method: "DELETE" }); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
+    act("[data-accept]", async b => { b.disabled = true; try { const j = await api(API.acceptFriendRequest, b.dataset.accept); toast("You and " + nameOf(j.user) + " are now friends"); bump("requests", -1); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-decline]", async b => { b.disabled = true; try { await api(API.declineFriendRequest, b.dataset.decline); bump("requests", -1); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-cancel]", async b => { b.disabled = true; try { await api(API.cancelFriendRequest, b.dataset.cancel); await loadFriends(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-remove]", async b => { const u = b.dataset.remove; if (!(await bConfirm("Remove @" + u + " from your friends? You'll stop seeing each other's activity.", { title: "Remove friend?", okLabel: "Remove", danger: true }))) return; try { await api(API.removeFriend, u); toast("Removed @" + u); await loadFriends(); loadFeed(true); } catch (e) { toast(errText(e)); } });
     act('[data-a="newgroup"]', () => newGroup());
     act("[data-group]", b => openGroup(b.dataset.group));
-    act("[data-join]", async b => { b.disabled = true; try { await api("/api/social/groups/" + b.dataset.join + "/join", { method: "POST" }); bump("invites", -1); toast("You joined the group"); await loadGroups(); openGroup(b.dataset.join); } catch (e) { toast(errText(e)); b.disabled = false; } });
-    act("[data-gdecline]", async b => { b.disabled = true; try { await api("/api/social/groups/" + b.dataset.gdecline + "/decline", { method: "POST" }); bump("invites", -1); await loadGroups(); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-join]", async b => { b.disabled = true; try { await api(API.joinGroup, b.dataset.join); bump("invites", -1); toast("You joined the group"); await loadGroups(); openGroup(b.dataset.join); } catch (e) { toast(errText(e)); b.disabled = false; } });
+    act("[data-gdecline]", async b => { b.disabled = true; try { await api(API.declineGroup, b.dataset.gdecline); bump("invites", -1); await loadGroups(); } catch (e) { toast(errText(e)); b.disabled = false; } });
   }
   function bump(k, d) { if (!S.counts) return; S.counts[k] = Math.max(0, (S.counts[k] || 0) + d); setBadge(S.counts); const seg = root.querySelector('[data-tab="' + (k === "requests" ? "friends" : k === "invites" ? "groups" : "feed") + '"] .bfr-badge'); if (seg) { if (S.counts[k]) seg.textContent = S.counts[k]; else seg.remove(); } }
-  async function markEncRead() { try { await api("/api/social/encourage/read", { method: "POST" }); } catch {} if (S.counts) { S.counts.encouragements = 0; setBadge(S.counts); const b = root.querySelector('[data-tab="feed"] .bfr-badge'); if (b) b.remove(); } }
+  async function markEncRead() { try { await api(API.markEncouragementsRead); } catch {} if (S.counts) { S.counts.encouragements = 0; setBadge(S.counts); const b = root.querySelector('[data-tab="feed"] .bfr-badge'); if (b) b.remove(); } }
 
   function feedHtml() {
     const share = xp().share;
@@ -253,7 +252,7 @@
   function closeModal() { const m = root && $(".bfr-modal"); if (m) { m.hidden = true; m.innerHTML = ""; } if (sheetOnly) { sheetOnly = false; close(); } }
   const counter = (ta, out, max) => { const f = () => { out.textContent = ta.value.length + " / " + max; out.classList.toggle("over", ta.value.length > max); }; ta.addEventListener("input", f); f(); };
   function friendOptions(sel) { const fs = (S.friends && S.friends.friends) || []; return fs.map(f => '<option value="' + esc(f.username) + '"' + (f.username === sel ? " selected" : "") + ">" + esc(nameOf(f)) + " (@" + esc(f.username) + ")</option>").join(""); }
-  async function ensureFriends() { if (!S.friends) try { S.friends = await api("/api/social/friends"); } catch {} return (S.friends && S.friends.friends) || []; }
+  async function ensureFriends() { if (!S.friends) try { S.friends = await api(API.getFriends); } catch {} return (S.friends && S.friends.friends) || []; }
 
   function shareNoteSheet(t) {
     if (!signedIn()) { signIn(); return; }
@@ -271,7 +270,7 @@
       if (!r) { toast("Add the passage it's about"); return; }
       ev.target.disabled = true;
       const loc = t.b != null ? { b: t.b, c: t.c, v: t.v } : refEl && cur && r === ref ? { b: cur.bookIdx, c: cur.chapter } : parseRef(r);
-      try { await api("/api/social/events", { method: "POST", body: Object.assign({ kind: "note", ref: r.slice(0, 80), body: text }, loc || {}) }); closeModal(); toast("Shared with your friends"); if (isOpen()) loadFeed(true); }
+      try { await api(API.postEvent, Object.assign({ kind: "note", ref: r.slice(0, 80), body: text }, loc || {})); closeModal(); toast("Shared with your friends"); if (isOpen()) loadFeed(true); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -298,7 +297,7 @@
       ev.target.disabled = true;
       let vt = o.text || "";
       if (!vt && ref) { const p = parseRef(ref); if (p && p.v) vt = await verseText(p).catch(() => ""); }
-      try { await api("/api/social/encourage", { method: "POST", body: { username: to, body: note, ref: ref.slice(0, 80), verse_text: String(vt || "").slice(0, 1200) } }); closeModal(); toast("Encouragement sent"); }
+      try { await api(API.encourage, { username: to, body: note, ref: ref.slice(0, 80), verse_text: String(vt || "").slice(0, 1200) }); closeModal(); toast("Encouragement sent"); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -346,7 +345,7 @@
       else { const items = body.querySelector('[data-f="items"]').value.split("\n").map(s => s.trim()).filter(Boolean); if (!items.length) { toast("Add at least one reading"); return; } if (items.length > LIM.CUSTOM) { toast("Up to " + LIM.CUSTOM + " days"); return; } plan = { type: "custom", items }; }
       const invite = [...body.querySelectorAll(".bfr-inv input:checked")].map(i => i.value);
       ev.target.disabled = true;
-      try { const j = await api("/api/social/groups", { method: "POST", body: { name, plan, start_date: start, invite } }); closeModal(); toast("Group created" + (j.invited && j.invited.length ? " \u00b7 invited " + j.invited.length : "")); S.tab = "groups"; await loadGroups(); paintHome(); openGroup(j.group.id); }
+      try { const j = await api(API.createGroup, { name, plan, start_date: start, invite }); closeModal(); toast("Group created" + (j.invited && j.invited.length ? " \u00b7 invited " + j.invited.length : "")); S.tab = "groups"; await loadGroups(); paintHome(); openGroup(j.group.id); }
       catch (e) { toast(errText(e), 4000); ev.target.disabled = false; }
     };
   }
@@ -356,7 +355,7 @@
     const id = G.id;
     try {
       const want = day || G.day || 0;
-      const j = await api("/api/social/groups/" + id + (want ? "?day=" + want : ""));
+      const j = await api(API.getGroup, id, want);
       if (G.id !== id) return;
       G.data = j.group;
       if (j.group.my_status !== "joined") { G.dayData = null; paintGroup(); return; }
@@ -366,7 +365,7 @@
   }
   async function loadDay(d) {
     const id = G.id; G.day = d; G.dayData = null; paintGroup();
-    try { const j = await api("/api/social/groups/" + id + "/days/" + d); if (G.id !== id || G.day !== d) return; G.dayData = j.day; paintGroup(); }
+    try { const j = await api(API.getGroupDay, id, d); if (G.id !== id || G.day !== d) return; G.dayData = j.day; paintGroup(); }
     catch (e) { G.err = e; paintGroup(); }
   }
   function paintGroup() {
@@ -381,8 +380,8 @@
     if (g.my_status !== "joined") {
       pane.innerHTML = '<div class="bfr-state">' + I.group + "<b>You\u2019re invited to " + esc(g.name) + "</b><span>" + esc(nameOf(g.owner)) + " started this group: " + g.days + " days of reading.</span>" +
         '<div class="bfr-acts"><button type="button" class="fx-btn primary" data-join="' + esc(g.id) + '">Join</button><button type="button" class="fx-btn" data-gdecline="' + esc(g.id) + '">Decline</button></div></div>';
-      pane.querySelector("[data-join]").onclick = async () => { try { await api("/api/social/groups/" + g.id + "/join", { method: "POST" }); bump("invites", -1); loadGroups(); G.data = null; loadGroup(); } catch (e) { toast(errText(e)); } };
-      pane.querySelector("[data-gdecline]").onclick = async () => { try { await api("/api/social/groups/" + g.id + "/decline", { method: "POST" }); bump("invites", -1); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } };
+      pane.querySelector("[data-join]").onclick = async () => { try { await api(API.joinGroup, g.id); bump("invites", -1); loadGroups(); G.data = null; loadGroup(); } catch (e) { toast(errText(e)); } };
+      pane.querySelector("[data-gdecline]").onclick = async () => { try { await api(API.declineGroup, g.id); bump("invites", -1); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } };
       return;
     }
     const d = G.day || 1, today = dayToday(g), dt = dayDate(g.start_date, d), D = G.dayData, rd = g.plan[d - 1];
@@ -405,16 +404,16 @@
     pane.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => { const [bb, c] = b.dataset.jump.split(",").map(Number); jump(bb, c); });
     pane.querySelectorAll("[data-jumpref]").forEach(b => b.onclick = () => { const p = parseRef(b.dataset.jumpref); if (p) jump(p.b, p.c, p.v); });
     const done = pane.querySelector('[data-a="done"]');
-    if (done) done.onclick = async () => { done.disabled = true; try { const j = await api("/api/social/groups/" + g.id + "/days/" + d + "/done", { method: "PUT", body: { done: !(D && D.i_done) } }); G.dayData = j.day; if (j.day.i_done) toast("Day " + d + " done \u2713"); paintGroup(); } catch (e) { toast(errText(e)); done.disabled = false; } };
+    if (done) done.onclick = async () => { done.disabled = true; try { const j = await api(API.setGroupDayDone, g.id, d, { done: !(D && D.i_done) }); G.dayData = j.day; if (j.day.i_done) toast("Day " + d + " done \u2713"); paintGroup(); } catch (e) { toast(errText(e)); done.disabled = false; } };
     const inv = pane.querySelector('[data-a="invite"]'); if (inv) inv.onclick = () => inviteSheet(g);
-    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Remove @" + b.dataset.kick + " from " + g.name + "?", { title: "Remove member?", okLabel: "Remove", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/members/" + encodeURIComponent(b.dataset.kick), { method: "DELETE" }); loadDay(d); } catch (e) { toast(errText(e)); } });
-    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/comments/" + b.dataset.delc, { method: "DELETE" }); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Remove @" + b.dataset.kick + " from " + g.name + "?", { title: "Remove member?", okLabel: "Remove", danger: true }))) return; try { await api(API.removeGroupMember, g.id, b.dataset.kick); loadDay(d); } catch (e) { toast(errText(e)); } });
+    pane.querySelectorAll("[data-delc]").forEach(b => b.onclick = async () => { if (!(await bConfirm("Delete this comment?", { title: "Delete comment?", okLabel: "Delete", danger: true }))) return; try { await api(API.deleteGroupComment, g.id, b.dataset.delc); G.dayData.comments = G.dayData.comments.filter(c => c.id !== b.dataset.delc); paintGroup(); } catch (e) { toast(errText(e)); } });
     const cf = pane.querySelector(".bfr-cform");
     if (cf) cf.onsubmit = async e => {
       e.preventDefault(); const ta = cf.querySelector("textarea"), t = ta.value.trim(); if (!t) return;
       if (t.length > LIM.COMMENT) { toast("Comment is too long"); return; }
       cf.querySelector("button").disabled = true;
-      try { const j = await api("/api/social/groups/" + g.id + "/days/" + d + "/comments", { method: "POST", body: { body: t } }); G.dayData.comments.push(j.comment); paintGroup(); const sc = el.querySelector(".bfr-scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
+      try { const j = await api(API.addGroupComment, g.id, d, { body: t }); G.dayData.comments.push(j.comment); paintGroup(); const sc = el.querySelector(".bfr-scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
       catch (er) { toast(errText(er), 4000); cf.querySelector("button").disabled = false; }
     };
   }
@@ -426,7 +425,7 @@
     body.querySelector('[data-a="go"]').onclick = async ev => {
       const us = [...body.querySelectorAll("input:checked")].map(i => i.value); if (!us.length) { toast("Pick someone to invite"); return; }
       ev.target.disabled = true; let n = 0;
-      for (const u of us) { try { await api("/api/social/groups/" + g.id + "/invite", { method: "POST", body: { username: u } }); n++; } catch (e) { toast(errText(e), 3500); } }
+      for (const u of us) { try { await api(API.inviteToGroup, g.id, { username: u }); n++; } catch (e) { toast(errText(e), 3500); } }
       closeModal(); if (n) toast("Invited " + n); loadDay(G.day);
     };
   }
@@ -439,29 +438,29 @@
       (g.is_owner ? '<button type="button" class="bfr-choice danger" data-a="del">' + I.trash + "<span><b>Delete group</b><small>Removes it for everyone, with its discussion</small></span></button>" : ""));
     const on = (a, fn) => { const b = body.querySelector('[data-a="' + a + '"]'); if (b) b.onclick = fn; };
     on("invite", () => { closeModal(); inviteSheet(g); });
-    on("rename", async () => { const n = await bPrompt("Group name", g.name, { title: "Rename group", okLabel: "Save" }); if (n == null || !n.trim()) return; try { const j = await api("/api/social/groups/" + g.id, { method: "PATCH", body: { name: n.trim().slice(0, LIM.GNAME) } }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
+    on("rename", async () => { const n = await bPrompt("Group name", g.name, { title: "Rename group", okLabel: "Save" }); if (n == null || !n.trim()) return; try { const j = await api(API.renameGroup, g.id, { name: n.trim().slice(0, LIM.GNAME) }); G.data.name = j.group.name; closeModal(); paintGroup(); loadGroups(); } catch (e) { toast(errText(e)); } });
     on("plan", () => {
       const mine = new Set(g.my_done || []);
       const b2 = modal("The plan", '<ol class="bfr-plan">' + g.plan.map(p => '<li><button type="button" data-pday="' + p.day + '"' + (p.day === G.day ? ' class="on"' : "") + '><span>Day ' + p.day + "</span><b>" + esc(p.label) + "</b>" + (mine.has(p.day) ? I.check : "") + "</button></li>").join("") + "</ol>");
       b2.querySelectorAll("[data-pday]").forEach(x => x.onclick = () => { closeModal(); loadDay(+x.dataset.pday); });
       const cur = b2.querySelector(".on"); if (cur) setTimeout(() => cur.scrollIntoView({ block: "center" }), 30);
     });
-    on("leave", async () => { if (!(await bConfirm("Leave " + g.name + "?", { title: "Leave group?", okLabel: "Leave", danger: true }))) return; try { await api("/api/social/groups/" + g.id + "/leave", { method: "POST" }); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
-    on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api("/api/social/groups/" + g.id, { method: "DELETE" }); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("leave", async () => { if (!(await bConfirm("Leave " + g.name + "?", { title: "Leave group?", okLabel: "Leave", danger: true }))) return; try { await api(API.leaveGroup, g.id); closeModal(); toast("You left " + g.name); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
+    on("del", async () => { if (!(await bConfirm("Delete " + g.name + " for everyone? Its discussion is deleted too.", { title: "Delete group?", okLabel: "Delete", danger: true }))) return; try { await api(API.deleteGroup, g.id); closeModal(); toast("Group deleted"); await loadGroups(); history.back(); } catch (e) { toast(errText(e)); } });
   }
 
   let pendingShare = null;
   async function pushShare(on) {
     if (!signedIn()) { pendingShare = on; return false; }
-    try { await api("/api/social/settings", { method: "PUT", body: { share_reading: !!on } }); pendingShare = null; if (S.settings) S.settings.share_reading = !!on; return true; } catch { pendingShare = on; return false; }
+    try { await api(API.setSocialSettings, { share_reading: !!on }); pendingShare = null; if (S.settings) S.settings.share_reading = !!on; return true; } catch { pendingShare = on; return false; }
   }
   const sentRead = new Set();
   async function postRead(b, c) {
     const p = xp(); if (!p.share || !p.friends || !signedIn()) return;
     const k = b + ":" + c + ":" + todayStr(); if (sentRead.has(k)) return; sentRead.add(k);
     const body = { kind: "read", ref: bookName(b) + " " + c, b, c };
-    try { await api("/api/social/events", { method: "POST", body }); }
-    catch (e) { if (e.status === 403 && await pushShare(true)) { try { await api("/api/social/events", { method: "POST", body }); } catch {} } }
+    try { await api(API.postEvent, body); }
+    catch (e) { if (e.status === 403 && await pushShare(true)) { try { await api(API.postEvent, body); } catch {} } }
   }
 
   function writingsButton(bwr) {
@@ -474,7 +473,7 @@
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains("bwr")) setTimeout(() => writingsButton(n), 0); }))).observe(document.body, { childList: true });
   const bw = document.querySelector(".bwr"); if (bw) writingsButton(bw);
   window.addEventListener("bibley:explore-prefs", e => { const p = e.detail || xp(); if (!p.friends && isOpen()) close(); });
-  setTimeout(async () => { if (!xp().friends || !signedIn()) return; try { const j = await api("/api/social/me"); setBadge(j.counts); const want = xp().share; if (j.settings.share_reading !== want) pushShare(want); } catch {} }, 7000);
+  setTimeout(async () => { if (!xp().friends || !signedIn()) return; try { const j = await api(API.socialMe); setBadge(j.counts); const want = xp().share; if (j.settings.share_reading !== want) pushShare(want); } catch {} }, 7000);
 
   window.BibleyFriends = { open, close, isOpen, shareVerse, postRead, pushShare, badge: () => badgeN, icon: I.users, _api: api };
 })();

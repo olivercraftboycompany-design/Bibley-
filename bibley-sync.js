@@ -2,7 +2,8 @@
   "use strict";
   if (window.BibleySync) return;
   const K_ACC = "bibley_account_v1", K_META = "bibley_sync_meta_v1";
-  const HOME = "https://bibley.sites.tab.bot";
+  const API = window.BibleyAPI;
+  const HOME = API.OLD_BASE;
   const SRV = window.BibleyServer;
   const apiBase = () => SRV ? SRV.base(acc) : (location.origin === HOME ? "" : HOME);
   const SKIP = new Set([K_ACC, K_META, "bible_search_index_v1", "bible_esv_api_key_v1", "bible_chat_history_v1", "bible_chat_summary_v1",
@@ -53,12 +54,12 @@
     return out;
   }
 
-  async function call(path, opts) {
+  async function call(go, opts) {
     opts = opts || {};
-    const headers = { "Content-Type": "application/json" };
-    if (opts.auth !== false && acc) headers.Authorization = "Bearer " + acc.token;
+    const c = { base: opts.base != null ? opts.base : apiBase(), keepalive: !!opts.keepalive };
+    if (opts.auth !== false && acc) c.token = acc.token;
     let r;
-    try { r = await fetch((opts.base != null ? opts.base : apiBase()) + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined, keepalive: !!opts.keepalive, cache: "no-store" }); }
+    try { r = await go(c); }
     catch (e) { const err = new Error("You're offline. Bibley will sync when you're back online."); err.offline = true; throw err; }
     let j = null; try { j = await r.json(); } catch {}
     if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || ("Server error " + r.status)); err.status = r.status; err.code = j && j.code; throw err; }
@@ -116,7 +117,7 @@
     try {
       const first = meta.user !== me.user.id;
       if (first) { meta.keys = {}; }
-      const pull = await call("/api/sync");
+      const pull = await call(c => API.syncPull(c));
       if (acc !== me) return status();
       const cloud = pull.items || {}, now = Date.now(), applied = [], push = {};
       if (meta.rebase && !first) Object.keys(meta.keys).forEach(k => { const m = meta.keys[k], c = cloud[k]; if (m && (!c ? m.h !== "-" : c.updated_at < m.u)) m.h = "re:" + m.h; });
@@ -144,7 +145,7 @@
         const keys = Object.keys(push);
         for (let i = 0; i < keys.length; i += 40) {
           const part = {}; keys.slice(i, i + 40).forEach(k => part[k] = push[k]);
-          const r = await call("/api/sync", { method: "POST", body: { items: part } });
+          const r = await call(c => API.syncPush(c, part));
           if (acc !== me) return status();
           const items = r.items || {};
           Object.keys(part).forEach(k => { const it = items[k]; if (it) meta.keys[k] = { h: hash(part[k].value), u: it.updated_at }; });
@@ -180,20 +181,20 @@
   const NEWB = () => SRV ? SRV.NEW : "", TABB = () => SRV ? SRV.TAB_BASE : (location.origin === HOME ? "" : HOME);
   async function register(username, password, display_name) {
     username = String(username || "").trim();
-    const r = SRV && SRV.withKey ? await SRV.withKey(username, password, f => call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: Object.assign({ username, display_name }, f) }))
-      : await call("/api/auth/register", { method: "POST", auth: false, base: NEWB(), body: { username, password, display_name } });
+    const r = SRV && SRV.withKey ? await SRV.withKey(username, password, f => call(c => API.register(c, Object.assign({ username, display_name }, f)), { auth: false, base: NEWB() }))
+      : await call(c => API.register(c, { username, password, display_name }), { auth: false, base: NEWB() });
     try { const W = window.BibleyWelcome; if (W && W.signedUp) W.signedUp(r.user); } catch (x) {}
     return begin(r, SRV ? "cf" : undefined);
   }
   async function login(username, password) {
     username = String(username || "").trim();
-    if (!SRV) return begin(await call("/api/auth/login", { method: "POST", auth: false, body: { username, password } }));
+    if (!SRV) return begin(await call(c => API.login(c, { username, password }), { auth: false }));
     let first;
-    const newLogin = f => call("/api/auth/login", { method: "POST", auth: false, base: NEWB(), body: Object.assign({ username }, f) });
+    const newLogin = f => call(c => API.login(c, Object.assign({ username }, f)), { auth: false, base: NEWB() });
     try { return begin(SRV.withKey ? await SRV.withKey(username, password, newLogin) : await newLogin({ password }), "cf"); }
     catch (e) { first = e; if (e.status !== 401 && !e.offline && !(e.status >= 500)) throw e; }
     let t;
-    try { t = await call("/api/auth/login", { method: "POST", auth: false, base: TABB(), body: { username, password } }); }
+    try { t = await call(c => API.login(c, { username, password }), { auth: false, base: TABB() }); }
     catch (e) { throw (first && first.status === 401) ? first : e; }
     if (window.BibleyMove && window.BibleyMove.moveFromTab) {
       try {
@@ -216,25 +217,25 @@
   async function logout() {
     const had = acc; if (!had) return status();
     try { await sync({ reason: "signout" }); } catch {}
-    try { await call("/api/auth/logout", { method: "POST" }); } catch {}
+    try { await call(c => API.logout(c)); } catch {}
     acc = null; saveAcc(); meta.user = null; meta.keys = {}; saveMeta(true);
     set({ state: "signedout", error: "" }); return status();
   }
   async function me() {
-    const r = await call("/api/auth/me");
+    const r = await call(c => API.me(c));
     if (acc) { acc.user = r.user; saveAcc(); }
     set({ keys: r.synced_keys }); return r;
   }
   const onCF = () => !!(SRV && SRV.withKey && acc && acc.srv === "cf");
   async function changePassword(current_password, new_password) {
-    if (!onCF()) return call("/api/auth/password", { method: "POST", body: { current_password, new_password } });
+    if (!onCF()) return call(c => API.changePassword(c, { current_password, new_password }));
     const new_key = await SRV.key(acc.user.username, new_password);
-    if (!new_key) return call("/api/auth/password", { method: "POST", body: { current_password, new_password } });
-    return SRV.withKey(acc.user.username, current_password, f => call("/api/auth/password", { method: "POST", body: Object.assign({ new_key }, f) }), "current_key", "current_password");
+    if (!new_key) return call(c => API.changePassword(c, { current_password, new_password }));
+    return SRV.withKey(acc.user.username, current_password, f => call(c => API.changePassword(c, Object.assign({ new_key }, f))), "current_key", "current_password");
   }
   async function deleteAccount(password) {
-    if (onCF()) await SRV.withKey(acc.user.username, password, f => call("/api/auth/account", { method: "DELETE", body: f }));
-    else await call("/api/auth/account", { method: "DELETE", body: { password } });
+    if (onCF()) await SRV.withKey(acc.user.username, password, f => call(c => API.deleteAccount(c, f)));
+    else await call(c => API.deleteAccount(c, { password }));
     acc = null; saveAcc(); meta.user = null; meta.keys = {}; saveMeta(true);
     set({ state: "signedout", error: "" }); return true;
   }
@@ -254,7 +255,7 @@
     const items = {}, now = Date.now(); let size = 0;
     d.forEach(k => { const v = get(k); if (v && v.length > MAX_VALUE) return; size += (v || "").length; if (size < 60000) items[k] = { value: v, updated_at: now }; });
     if (!Object.keys(items).length) return;
-    try { fetch(apiBase() + "/api/sync", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: "Bearer " + acc.token }, body: JSON.stringify({ items }) }); } catch {}
+    try { API.syncPush({ base: apiBase(), token: acc.token, keepalive: true, cache: false }, items); } catch {}
   }
   if (acc && auto()) setTimeout(() => sync({ reason: "load" }), 1200);
   try { if (sessionStorage.getItem("bibley_sync_reloaded")) { sessionStorage.removeItem("bibley_sync_reloaded"); setTimeout(() => { if (typeof window.bibleyToast === "function") window.bibleyToast("Synced from your Bibley account \u2713"); }, 1500); } } catch {}

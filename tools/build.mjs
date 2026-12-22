@@ -13,14 +13,14 @@ export const BUNDLES = {
     "bibley-studytools.css", "bibley-words.css", "bibley-writings.css", "bibley-writehelp.css", "bibley-maps.css",
     "bibley-friends.css", "bibley-share.css", "bibley-desktop-layout.css", "bibley-voice.css", "bibley-drama.css",
     "bibley-tools-hub.css", "bibley-deepstudy.css", "bibley-dockfit.css", "bibley-dialog.css", "bibley-move.css",
-    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-themes.css"
+    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-fellowship.css", "bibley-themes.css"
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",
     "bibley-wisdom.css", "bibley-fathers.css", "lostbooks.css"
   ],
   "bundle-core.js": [
-    "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
+    "bibley-api.js", "bibley-voiceclean.js", "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
     "bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-server.js", "bibley-sync.js"
   ],
   "bundle-features.js": [
@@ -28,7 +28,7 @@ export const BUNDLES = {
     "bibley-planmaker.js", "bibley-memory-verse.js", "bibley-recap-story.js", "bibley-sections.js", "bibley-study.js", "bibley-memory.js", "bibley-call.js", "bibley-markdown-editor.js", "bibley-verse-search.js",
     "bibley-versefind.js", "bibley-prophecy.js", "bibley-share.js", "bibley-writings.js", "bibley-move.js",
     "bibley-cloud.js", "bibley-writehelp.js", "bibley-fathers.js", "bibley-studytools.js", "bibley-maps.js",
-    "bibley-friends.js", "bibley-explore.js", "bibley-desktop-layout.js", "bibley-narration.js", "bibley-voice.js",
+    "bibley-friends.js", "bibley-explore.js", "bibley-fellowship.js", "bibley-desktop-layout.js", "bibley-narration.js", "bibley-voice.js",
     "bibley-tools-hub.js", "bibley-legend.js", "bibley-reading-position.js", "bibley-split.js", "bibley-journal.js",
     "bibley-dictionary.js", "bibley-lexicon.js", "bibley-words.js", "bibley-deepstudy.js", "bibley-family.js",
     "bibley-stats.js", "bibley-calendar.js", "bibley-fasting.js", "bibley-hymns.js",
