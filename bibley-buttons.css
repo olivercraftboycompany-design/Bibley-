@@ -1,0 +1,77 @@
+/* Bibley 10.10.21 — one button style everywhere.
+   Every button is a pill (border-radius 999px) with the same 1.5px border in the theme's gold
+   border colour (--border), the same surface (--ui-surface) and the same text colour (--gold-soft,
+   --gold on Light / Sepia), in every theme, through the existing theme variables only.
+   The rules sit in a cascade layer with !important: a layered !important declaration wins over
+   every older (unlayered) rule, whatever its specificity, so per-feature styles can't bring back
+   their own corners, border widths or fills. No new colours, no transparency or blur effects.
+   Loaded last (after bundle-panels.css).
+
+   Left as they were on purpose:
+   - text that only acts like a link: reader section headings (.bx-sec-h), note titles in the
+     Notebook list (.snbx-card-open), verse references inside a note's preview text (.snb-ref without
+     .chip; the reference chips stay pills), the verse reference under the Daily Dose of Wisdom (.fx-wis-ref),
+     the "Highlight colours" label row (.bt-sw-lab-btn) — a border round running text would crowd it;
+   - colour swatches whose fill IS the choice (.fx-sw highlight colours);
+   - checkboxes and switches ([role=checkbox], [role=switch], .snb-cb): a pill would read as a radio.
+   Add data-pill-exempt to any element to keep it (and everything inside it) out. */
+
+@layer bibley-pill {
+  :root {
+    --pill-r: 999px;
+    --pill-bw: 1.5px;
+    --pill-bc: var(--border);
+    --pill-bg: var(--ui-surface, transparent);
+    --pill-ink: var(--gold-soft);
+    --pill-press: var(--ui-press, var(--border));
+    --pill-on-bc: var(--gold);
+  }
+  html.theme-light, html.theme-sepia { --pill-ink: var(--gold); }
+
+  /* The pill */
+  :where(button, [role="button"], [role="tab"], input[type="button"], input[type="submit"], input[type="reset"], .fx-btn, .fx-chip, .fx-tab):not(:where(
+    [data-pill-exempt], [data-pill-exempt] *, [role="checkbox"], [role="switch"],
+    .bx-sec-h, .snbx-card-open, .fx-wis-ref, .snb-ref:not(.chip), .snb-cb, .fx-sw, .bt-sw-lab-btn)) {
+    border-radius: var(--pill-r) !important;
+    border-width: var(--pill-bw) !important;
+    border-style: solid !important;
+    border-color: var(--pill-bc) !important;
+    background-color: var(--pill-bg) !important;
+    background-image: none !important;
+    color: var(--pill-ink) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Pressed: the existing --ui-press tint */
+  :where(button, [role="button"], [role="tab"], input[type="button"], input[type="submit"], input[type="reset"], .fx-btn, .fx-chip, .fx-tab):not(:where(
+    [data-pill-exempt], [data-pill-exempt] *, [role="checkbox"], [role="switch"],
+    .bx-sec-h, .snbx-card-open, .fx-wis-ref, .snb-ref:not(.chip), .snb-cb, .fx-sw, .bt-sw-lab-btn)):not(:disabled):active {
+    background-color: var(--pill-press) !important;
+  }
+
+  /* Selected / current: same pill, width and surface; the border is full gold so the choice still shows. */
+  :where(button, [role="button"], [role="tab"], .fx-btn, .fx-chip, .fx-tab):not(:where(
+    [data-pill-exempt], [data-pill-exempt] *, [role="checkbox"], [role="switch"],
+    .bx-sec-h, .snbx-card-open, .fx-wis-ref, .snb-ref:not(.chip), .snb-cb, .fx-sw, .bt-sw-lab-btn)):where(
+    .active, .on, .sel, .selected, .is-active, [aria-pressed="true"], [aria-selected="true"], [aria-current="true"], [aria-current="page"], [aria-checked="true"]) {
+    border-color: var(--pill-on-bc) !important;
+  }
+
+  /* Room between neighbouring pills, so borders never touch */
+  html body header { gap: 4px !important; }
+  html body .header-right { gap: 4px !important; }
+  html body .pager { gap: 2px !important; padding-left: max(2px, env(safe-area-inset-left)) !important; padding-right: max(2px, env(safe-area-inset-right)) !important; }
+  html body .pager .fx-dock { gap: 2px !important; }
+  html body .snbx-action-group, html body .snbx-tool-group { gap: 4px !important; }
+
+  /* Rows of buttons stacked in a list (Settings, menus, Books, pickers, Notebook) */
+  :where(.bs-row, .bn-book, .bpg-drow, .snbx-nav, .snbx-mi, [role="menuitem"], [role="option"], .vp-row, .dkf-row)
+    + :where(.bs-row, .bn-book, .bpg-drow, .snbx-nav, .snbx-mi, [role="menuitem"], [role="option"], .vp-row, .dkf-row) { margin-top: 4px !important; }
+  html body .bs-card { padding: 4px !important; }
+  html body .snbx-nbrow { gap: 4px !important; }
+  html body .snbx-nbrow + .snbx-nbrow { margin-top: 4px !important; }
+  /* Narrow phones: the Notebook header title ran under the page button (hidden before, visible now that
+     the button has a border); let it shorten with an ellipsis instead. */
+  html body .snbx-hub-title { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+}

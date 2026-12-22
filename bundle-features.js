@@ -13071,7 +13071,7 @@ try {
 (() => {
   "use strict";
   const K_USE = "bibley_dock_use_v1";
-  const MIN = 44, GAP_LABEL = 4;
+  const MIN = 44, GAP_LABEL = 16; // 16: room for the label inside the pill-shaped tab (10.10.21)
   const load = () => { try { return JSON.parse(localStorage.getItem(K_USE)) || {}; } catch { return {}; } };
   const save = v => { try { localStorage.setItem(K_USE, JSON.stringify(v)); } catch {} };
   const MORE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></svg>';
@@ -13106,7 +13106,8 @@ try {
     return Math.max(MIN, textW(s, labelOf(b)) + GAP_LABEL);
   }
   function fits(list, width, labels) {
-    let sum = 0; list.forEach(b => { sum += need(b, labels); });
+    const gap = parseFloat(getComputedStyle(dock).columnGap) || 0;
+    let sum = gap * Math.max(0, list.length - 1); list.forEach(b => { sum += need(b, labels); });
     return sum <= width + 0.01;
   }
   function setBasis(list, labels) {
