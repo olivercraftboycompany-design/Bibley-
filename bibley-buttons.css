@@ -68,10 +68,70 @@
   /* Rows of buttons stacked in a list (Settings, menus, Books, pickers, Notebook) */
   :where(.bs-row, .bn-book, .bpg-drow, .snbx-nav, .snbx-mi, [role="menuitem"], [role="option"], .vp-row, .dkf-row)
     + :where(.bs-row, .bn-book, .bpg-drow, .snbx-nav, .snbx-mi, [role="menuitem"], [role="option"], .vp-row, .dkf-row) { margin-top: 4px !important; }
-  html body .bs-card { padding: 4px !important; }
   html body .snbx-nbrow { gap: 4px !important; }
   html body .snbx-nbrow + .snbx-nbrow { margin-top: 4px !important; }
   /* Narrow phones: the Notebook header title ran under the page button (hidden before, visible now that
      the button has a border); let it shorten with an ellipsis instead. */
   html body .snbx-hub-title { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+
+  /* ---- 10.10.22: clean pill lists and a bottom bar with no box behind it (same in every theme) ---- */
+
+  /* Settings / Potter's Wheel / every Settings screen: a group of rows is no longer a rounded card behind the
+     pills. The group is a plain column (no border, background, corners or padding) and each row is its own
+     pill with an even 8px gap. Cards that hold no rows (key/value lists, long text) keep their card. */
+  html body .bs-card:has(> .bs-row) {
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    padding: 0 !important; overflow: visible !important; display: flex; flex-direction: column; gap: 8px;
+  }
+  html body .bs-card:has(> .bs-row) > * { margin-top: 0 !important; }
+  html body .bs-card:has(> .bs-row) > .bs-row {
+    border: var(--pill-bw) solid var(--pill-bc) !important; border-radius: var(--pill-r) !important;
+    background-color: var(--pill-bg) !important; background-image: none !important;
+    padding: 10px 20px 10px 13px !important; gap: 11px !important; min-height: 60px;
+  }
+  /* Toggle rows (Focus mode etc.) read exactly like the rows beside them */
+  html body .bs-card:has(> .bs-row) > .bs-row.bs-static { color: var(--pill-ink) !important; }
+  /* Rows that hold controls or several lines (sliders, segmented choices, schedules, offline Bibles) keep
+     the same border and surface with rounded ends sized to the row, so nothing pokes into the curve. */
+  html body .bs-card:has(> .bs-row) > .bs-row:is(.bs-col, .ob-row, .bs-ord, :has(.bs-field, input[type="range"], .fx-seg, select, textarea, .bs-sched, .bs-mline)) {
+    border-radius: 28px !important; padding: 12px 18px !important;
+  }
+  html body .bs-card:has(> .bs-row) > :not(.bs-row) { padding-left: 14px; padding-right: 14px; }
+  /* Subtitles may take two lines instead of cutting off mid-word */
+  html body button.bs-row .bs-t small { white-space: normal !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  /* Icon tiles: circles, same colours */
+  html body .bs-ic, html body .bs-ic.big, html body .bs-pw-mark, html body .dkf-row .dkf-ic { border-radius: 50% !important; }
+  html body .bs-row .bs-tag { padding: 3px 7px; letter-spacing: .06em; }
+
+  /* More (bottom-bar overflow) sheet: the same separate pills */
+  html body .dkf-list { gap: 8px; }
+  html body .dkf-list > .dkf-row { border-radius: var(--pill-r) !important; padding: 8px 18px 8px 14px; margin-top: 0 !important; }
+  html body .dkf-list > .dkf-row + .dkf-row { border-top-width: var(--pill-bw) !important; }
+
+  /* Bottom bar: no bar box behind the pills (no fill, border, corners, shadow or blur; the floating-bar test
+     flag too), and the tab pills have no fill: just the 1.5px pill outline, icon and label. */
+  html body .pane .pager, html.flag-floatnav body .pane .pager, html.btm-grad body .pane .pager {
+    background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    margin-left: 0 !important; margin-right: 0 !important; margin-bottom: 0 !important;
+    padding: 2px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left)) !important;
+    gap: 4px !important;
+  }
+  html body .pager .fx-dock > button, html body .pager .prev-btn, html body .pager .next-btn { background-color: transparent !important; }
+  html body .pager .fx-dock > button:not(:disabled):active, html body .pager .prev-btn:not(:disabled):active, html body .pager .next-btn:not(:disabled):active { background-color: var(--pill-press) !important; }
+  /* Equal-width tabs with even gaps; the badge needs room above the pills, so the row clips 10px out */
+  html body .pager .fx-dock { gap: 5px !important; padding-top: 8px; overflow: clip !important; overflow-clip-margin: 10px; }
+  html body .pager.dkf-ready .fx-dock > button { flex: 1 1 0 !important; min-width: var(--dkf-w, 44px) !important; max-width: none !important; overflow: visible !important; padding: 4px 8px 3px !important; }
+  html body .pager .fx-dock > button span { max-width: 100%; overflow: hidden; text-overflow: clip; }
+  /* Arrows: the same 48px-tall pill; when there's nowhere to go only the arrow dims, the pill stays */
+  html body .pager .prev-btn, html body .pager .next-btn { height: 48px !important; width: 38px !important; min-width: 38px !important; margin-top: 8px; opacity: 1 !important; }
+  html body .pager.dkf-wide .prev-btn, html body .pager.dkf-wide .next-btn { width: 46px !important; min-width: 46px !important; }
+  html body .pager .prev-btn:disabled::before, html body .pager .next-btn:disabled::before { opacity: .35; }
+  /* Plans / More count: sits on the pill's top-right shoulder, never cut off */
+  html body .pager .fx-dock .fx-streak-b b, html body .pager .fx-dock .dkf-more .dkf-badge {
+    top: -7px !important; right: 2px !important; left: auto !important; box-shadow: none; z-index: 1;
+  }
+
+  /* Segmented choices (Low / Medium / High, line spacing, width, margins, AI engine…): no box behind the pills */
+  html body .fx-seg { border: 0 !important; background: none !important; border-radius: 0 !important; padding: 0 !important; gap: 6px !important; box-shadow: none !important; }
 }
