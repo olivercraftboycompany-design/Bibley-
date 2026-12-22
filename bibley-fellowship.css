@@ -316,3 +316,7 @@ html:not(.bd-wide) .bf-cleantoggle { flex: 1 1 40%; height: 40px; min-width: 0; 
 html:not(.bd-wide) .bf-cleantoggle .bf-check-t > span { font-size: 12.5px; }
 html.bf-open body #app > header, html.bf-open body #offlineBar { display: none !important; }
 html.bf-open body .bf-root { padding-top: env(safe-area-inset-top, 0px); }
+html.bf-open body .fx-dock { display: none !important; }
+html.bf-open:not(.bd-wide):not(.bf-mdetail) .bf-top { display: flex; }
+html.bf-open body .bf-root { padding-bottom: env(safe-area-inset-bottom, 0px); }
+html.bf-open body .pane[data-pane="a"] .pager { display: none !important; }
