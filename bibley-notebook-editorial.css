@@ -1,0 +1,561 @@
+/* Bibley Notebook — Editorial Flat Theme
+ * Loaded after bundle-panels.css.
+ * Scoped strictly to Notebook (.snb, .snbx, .nb-paper, .nb-add-btn).
+ * Style: classic printed-study-Bible editorial flat — no blur, no glass,
+ * no transparency, no pills (999px), 4px–6px max radius, 1px solid borders.
+ */
+
+/* 1. Z-index & full-screen layering (clears header/.bn-menu z-index: 70) */
+.snbx {
+  z-index: 120 !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: 0;
+  padding-bottom: 0;
+  box-sizing: border-box;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.snbx .snbx-modal {
+  z-index: 130 !important;
+  background: var(--bg-header) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (min-width: 840px) {
+  .snbx .snbx-modal:not(.anchored):not(.note-settings) {
+    background: var(--bg) !important;
+  }
+}
+
+.snbx-pop {
+  z-index: 140 !important;
+}
+
+.snbx .snbx-bible-shade {
+  z-index: 15 !important;
+  background: var(--bg) !important;
+  opacity: 0.72;
+}
+
+.snbx.snbx-with-bible > .snbx-bible {
+  z-index: 16 !important;
+}
+
+.snbx .snbx-drawer-shade {
+  z-index: 20 !important;
+  background: var(--bg) !important;
+  opacity: 0.72;
+}
+
+@media (max-width: 1199.98px) {
+  .snbx[data-view="side"] > .snbx-side {
+    z-index: 21 !important;
+    box-shadow: none !important;
+    border-inline-end: 1px solid var(--nb-border) !important;
+  }
+}
+
+/* 2. Strict theme CSS variables (Dark = navy + gold, Light = ivory, Sepia = parchment)
+ * Overrides the warm-brown dark block in bundle-panels.css / bibley-study-notebook.css.
+ */
+.snb,
+.snbx,
+html:not(.theme-light):not(.theme-sepia):not(.btm-pal):not(.theme-black):not([class*="bs-night"]):not(.bs-contrast) .snbx,
+html:is(.theme-light, .theme-sepia, .btm-lt) .snbx,
+html.btm-pal .snbx,
+html.theme-black:not(.btm-pal) .snbx {
+  --nb-bg: var(--bg, #0f1524);
+  --nb-rail-bg: var(--bg-header, #0f1524);
+  --nb-panel: var(--bg-panel, #141b2e);
+  --nb-text: var(--ink, #e8e1d0);
+  --nb-muted: var(--ink-dim, #b7b3a8);
+  --nb-border: var(--panel-border, #2a3658);
+  --nb-accent: var(--gold, #c9a867);
+  --nb-focus: var(--gold, #c9a867);
+  --nb-on-accent: var(--bg, #0f1524);
+  --nb-selection: var(--bg-header, #0f1524);
+  --nb-button: var(--gold, #c9a867);
+  --nb-shadow: none;
+
+  --nb-r-sm: 4px;
+  --nb-r-md: 6px;
+  --nb-r-lg: 6px;
+  --nb-r-pill: 4px;
+
+  --nb-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --nb-display: 'Fraunces', Georgia, serif;
+  --nb-writing: 'Source Serif 4', Georgia, serif;
+
+  --snb-hair: var(--panel-border, #2a3658);
+  --snb-surf: var(--bg-panel, #141b2e);
+  --snb-surf2: var(--bg-header, #0f1524);
+}
+
+html:is(.theme-light, .theme-sepia, .btm-lt) .snbx {
+  --nb-on-accent: #ffffff;
+  --nb-button: var(--gold, #8a6420);
+  --nb-danger: #98291c;
+}
+
+html.bs-contrast .snbx {
+  --nb-border: var(--ink);
+  --nb-muted: var(--ink);
+}
+
+/* Ensure solid flat fills & zero blur/shadow everywhere inside Notebook */
+.snb,
+.snbx,
+.snbx > header.snbx-hub,
+.snbx-side,
+.snbx-list,
+.snbx-ed,
+.snbx-eh,
+.snbx-actions,
+.snbx-tools,
+.snbx-paper,
+.snbx-foot,
+.snbx-bible,
+.snbx-bhead,
+.snbx-bnav,
+.snbx-mbox,
+.snbx-mh,
+.snbx-ins,
+.snbx-pop,
+.snbx-voice,
+.snb-tools,
+.nb-paper {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.snb {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: var(--ink);
+}
+
+/* 3. Typography: serif for titles/headings/Scripture quotes, sans-serif for UI/meta */
+.snbx .snbx-hub-brand,
+.snbx .snbx-brand,
+.snbx .snbx-lh h2,
+.snbx .snbx-bhead h2,
+.snbx .snbx-mh h2,
+.snbx .snb-tin,
+.snbx .snbx-tv,
+.snb .snb-title,
+.snb .snb-card h3,
+.snb .snb-tpl b,
+.snbx .snbx-bk-cht,
+.snbx .snbx-bk-where b,
+.snbx .snbx-bk-ct b {
+  font-family: 'Fraunces', 'Source Serif 4', Georgia, serif !important;
+}
+
+.snb .snb-body,
+.snbx .snb-wys,
+.snbx .snb-ta,
+.snbx .snbx-pv,
+.snbx .snbx-btext,
+.snb .snb-vq,
+.snb .snb-body .snb-bq,
+.snb .snb-wys blockquote.mde-quote,
+.snb .snb-card p.snb-vq,
+.snb .snb-hl p,
+.snbx .snbx-pop-t,
+.snbx .snbx-gtext,
+.nb-paper {
+  font-family: 'Source Serif 4', Georgia, serif !important;
+}
+
+.snbx .snbx-hub-title,
+.snbx .snbx-kicker,
+.snbx .snbx-sec,
+.snbx .snbx-nav,
+.snbx .snbx-seg button,
+.snbx .snbx-editor-context,
+.snbx .snbx-actions button,
+.snbx .snbx-tools button,
+.snbx .snbx-meta,
+.snbx .snbx-mdate,
+.snbx .snbx-foot,
+.snbx .snbx-mt,
+.snbx .snbx-mi,
+.snbx .snbx-linked-label,
+.snb .snb-tab,
+.snb .snb-chip,
+.snbx .snbx-pill,
+.snb .snb-search input,
+.snb .snb-sort,
+.snb .snb-sort select,
+.snb .snb-nbsel,
+.snb .snb-date,
+.snb .snb-meta,
+.snb .snb-lbl,
+.snb .snb-ref.chip,
+.snb .snb-tg,
+.snb-body .snb-callout > b,
+.snb-wys blockquote.mde-callout::before,
+.snb-add-btn {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif !important;
+}
+
+/* 4. Editorial flat surfaces, 1px solid borders, 4px–6px max corners, NO pills */
+.snb-search,
+.snbx .snb-search {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: 4px !important;
+}
+
+.snb-tab {
+  border-radius: 0 !important;
+  border-bottom: 1px solid transparent;
+}
+
+.snb-tab.on {
+  color: var(--gold) !important;
+  border-bottom: 2px solid var(--gold) !important;
+}
+
+/* Remove all pill/capsule radii (999px -> 4px) */
+.snb-chip,
+.snbx .snb-chip,
+.snbx-pill,
+.snbx .snbx-pill {
+  border-radius: 4px !important;
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  color: var(--ink-dim) !important;
+}
+
+.snb-chip.on,
+.snbx .snb-chip.on,
+.snbx-pill.on,
+.snbx .snbx-pill.on {
+  background: var(--bg-header) !important;
+  border-color: var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+.snbx-pill.add {
+  border-style: dashed !important;
+  border-color: var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+.snb-ref.chip,
+.snbx .snb-ref.chip {
+  border-radius: 4px !important;
+  border: 1px solid var(--panel-border) !important;
+  background: var(--bg-panel) !important;
+  color: var(--gold) !important;
+}
+
+.snb-sort select,
+.snb-nbsel,
+.snbx .snb-sort select,
+.snbx .snb-nbsel,
+.snbx-bnav input,
+.snbx .snbx-voice .snbx-transcript,
+.snbx .snbx-page .snb-tags-in {
+  border-radius: 4px !important;
+  border: 1px solid var(--panel-border) !important;
+  background: var(--bg-panel) !important;
+  color: var(--ink) !important;
+}
+
+/* Buttons & segmented controls */
+.snb-ib,
+.snbx .snb-ib,
+.snbx .snb-ib.sm,
+.snbx-action,
+.snbx .snbx-tools button,
+.snbx .snbx-actions button,
+.snbx .fx-btn,
+.snbx-seg,
+.snbx-seg button,
+.snbx .snbx-nav,
+.snbx .snbx-mi,
+.snbx-ins-r,
+.snb-tools button,
+.snbx-bk-where,
+.nb-add-btn {
+  border-radius: 4px !important;
+}
+
+.snbx .snbx-seg {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+}
+
+.snbx .snbx-seg button {
+  background: transparent !important;
+  color: var(--ink-dim) !important;
+}
+
+.snbx .snbx-seg button.on {
+  background: var(--bg-header) !important;
+  border: 1px solid var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+.snbx .fx-btn.primary {
+  background: var(--gold) !important;
+  border: 1px solid var(--gold) !important;
+  color: var(--nb-on-accent) !important;
+}
+
+.snbx .snbx-control {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  color: var(--ink) !important;
+}
+
+.snbx .snbx-control-emphasis {
+  background: var(--bg-header) !important;
+  border: 1px solid var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+.snbx .snbx-nav {
+  border: 1px solid transparent !important;
+}
+
+.snbx .snbx-nav.on {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-inline-start: 2px solid var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+/* Cards, groups, empty states, templates, highlights (6px max) */
+.snb-card,
+.snb-group,
+.snb-empty,
+.snb-tpl,
+.snb-hl,
+.snb-imp,
+.snb-attach,
+.snbx-ins,
+.snbx-voice,
+.snbx-gok,
+.snbx-gtext,
+.snbx-gerr,
+.snbx-pop,
+.nb-paper {
+  border-radius: 6px !important;
+  border: 1px solid var(--panel-border) !important;
+  background: var(--bg-panel) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.snbx .snbx-items .snb-card {
+  border-radius: 4px !important;
+  border: 1px solid transparent !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+  background: transparent !important;
+}
+
+.snbx .snbx-items .snb-card:hover {
+  background: var(--bg-header) !important;
+}
+
+.snbx .snbx-items .snb-card.on {
+  background: var(--bg-header) !important;
+  border: 1px solid var(--gold) !important;
+  border-radius: 4px !important;
+}
+
+/* Scripture quotes & callouts — solid flat editorial blocks */
+.snb .snb-vq,
+.snb .snb-body .snb-bq,
+.snb .snb-wys blockquote,
+.snbx .snbx-page :is(.snb-bq, .snb-vq, .snb-wys blockquote:not(.mde-callout)) {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-inline-start: 3px solid var(--gold) !important;
+  border-radius: 4px !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.snb .snb-body .snb-callout,
+.snb .snb-wys blockquote.mde-callout {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-inline-start: 3px solid var(--gold) !important;
+  border-radius: 4px !important;
+}
+
+.snb .snb-body pre.snb-code,
+.snb .snb-wys pre.mde-code {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: 4px !important;
+}
+
+/* Modals / sheets (6px max, flat) */
+.snbx .snbx-mbox {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: 6px 6px 0 0 !important;
+  box-shadow: none !important;
+}
+
+@media (min-width: 840px) {
+  .snbx .snbx-mbox {
+    border-radius: 6px !important;
+  }
+  .snbx .snbx-modal.note-settings .snbx-mbox {
+    border-radius: 6px 0 0 6px !important;
+  }
+}
+
+.snbx.snbx-with-bible > .snbx-bible {
+  border-radius: 6px 6px 0 0 !important;
+  border: 1px solid var(--panel-border) !important;
+  background: var(--bg-panel) !important;
+  box-shadow: none !important;
+}
+
+@media (min-width: 1340px) {
+  .snbx.snbx-with-bible > .snbx-bible {
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-inline-start: 1px solid var(--panel-border) !important;
+  }
+}
+
+/* Book cover flat editorial */
+.snbx-bk-cover {
+  border-radius: 4px 6px 6px 4px !important;
+  box-shadow: none !important;
+  border: 1px solid var(--panel-border) !important;
+}
+
+/* Solid parchment paper mode (no radial/linear gradient) */
+.snbx[data-paper="parchment"] .snbx-paper {
+  background: var(--bg-panel) !important;
+}
+
+html:is(.theme-light, .theme-sepia, .btm-lt) .snbx[data-paper="parchment"] .snbx-paper {
+  background: var(--bg-panel) !important;
+}
+
+/* Sparing gold accents for icons & active states */
+.snbx-hub-brand,
+.snbx-nav.on .ui-ic,
+.snbx-tools button.on,
+.snbx-actions button[aria-pressed="true"],
+.snbx-actions button[aria-expanded="true"],
+.snbx-bhead,
+.snbx-btext sup,
+.snb-pinned,
+.snb-h {
+  color: var(--gold) !important;
+}
+
+.snbx-saved:not(.error) {
+  color: var(--gold) !important;
+}
+
+.snb-cb,
+.snb-wys ul.snb-cl li::before {
+  border-radius: 3px !important;
+  border: 1px solid var(--gold) !important;
+}
+
+/* Legacy Notebook add button (.nb-add-btn) */
+.nb-add-btn {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--panel-border) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.nb-add-btn.added {
+  background: var(--bg-header) !important;
+  border-color: var(--gold) !important;
+  color: var(--gold) !important;
+}
+
+/* 5. Clean header, toolbar, rail, editor & mobile safe-area layout */
+html body .snbx > header.snbx-hub {
+  background: var(--bg-header) !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+  padding-top: max(8px, env(safe-area-inset-top)) !important;
+  padding-bottom: 8px !important;
+  padding-inline: 16px !important;
+  min-height: 48px;
+}
+
+.snbx .snbx-side {
+  background: var(--bg-header) !important;
+  border-inline-end: 1px solid var(--panel-border) !important;
+}
+
+.snbx .snbx-list {
+  background: var(--bg-panel) !important;
+  border-inline-end: 1px solid var(--panel-border) !important;
+}
+
+.snbx .snbx-ed {
+  background: var(--bg) !important;
+}
+
+.snbx .snbx-eh {
+  background: var(--bg-panel) !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+}
+
+.snbx :is(.snbx-actions, .snbx-tools) {
+  background: var(--bg-header) !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+  gap: 6px;
+}
+
+.snbx .snbx-foot {
+  background: var(--bg-header) !important;
+  border-top: 1px solid var(--panel-border) !important;
+  padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+}
+
+.snbx .snbx-items {
+  padding-bottom: max(20px, env(safe-area-inset-bottom)) !important;
+}
+
+.snbx .snbx-sfoot {
+  background: var(--bg-header) !important;
+  border-top: 1px solid var(--panel-border) !important;
+  padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+}
+
+.snbx .snbx-page {
+  padding-inline: clamp(16px, 4cqi, 44px) !important;
+  padding-block: 24px 48px !important;
+}
+
+/* Focus outline crisp and flat */
+.snbx :is(button, input, select, textarea, a, [contenteditable], [tabindex]):focus-visible,
+.snbx .snb-search:focus-within {
+  outline: 1px solid var(--gold) !important;
+  outline-offset: 2px;
+}
+
+/* Keep focus mode clean */
+.snbx.focus .snbx-eh,
+.snbx.focus .snbx-tools,
+.snbx.focus .snbx-foot {
+  background: var(--bg) !important;
+  border-color: var(--panel-border) !important;
+}
