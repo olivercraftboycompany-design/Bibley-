@@ -48,6 +48,7 @@
     t_word: sv('<path d="M4 18l4.5-12L13 18M5.6 14h5.8M15.5 11.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.3 1 2.3 2.4V18M20.5 14.5c-3 0-5 .6-5 2.1 0 .9.7 1.5 1.8 1.5 1.8 0 3.2-1.4 3.2-3.6"/>', 22),
     t_prayer: sv('<path d="M12 21s-7-4.4-7-10.2A4 4 0 0 1 12 8a4 4 0 0 1 7 2.8C19 16.6 12 21 12 21z"/>', 22)
   };
+  I.people = sv('<circle cx="9" cy="8.5" r="3.4"/><path d="M3 19.5c.5-3.3 2.9-5.2 6-5.2s5.5 1.9 6 5.2"/><path d="M15.5 5.3a3.3 3.3 0 0 1 0 6.4M17.5 14.6c1.9.6 3.2 2.3 3.5 4.9"/>');
   const SB = sv('<path d="M7 4h10v16l-5-4-5 4V4z"/><path d="M10 9h4"/>');
 
   Object.assign(I, {
@@ -214,7 +215,7 @@
   }
   const bookName = id => { const b = books().concat(virtBooks()).find(x => x.id === id); return b ? b.name : "No notebook"; };
   function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = Object.assign({}, i >= 0 ? all[i] : null, { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated });
-    if (n.from) clean.from = n.from; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
+    if (n.from) clean.from = n.from; if (n.shared) clean.shared = n.shared; else delete clean.shared; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
 
   const today = () => new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const vq = v => v ? (v.text ? `> "${v.text}" \u2014 ${v.ref}` : v.ref) : "";
@@ -287,6 +288,7 @@
 
   function open(opts) {
     ensureDefault(); opts = opts || {};
+    setTimeout(() => { syncShared(); }, 0);
     if (st.tab === "book" && !bookOf(st.book)) { st.tab = "notes"; st.nb = "all"; }
     if (opts.nb) { st.nb = opts.nb; st.tab = "notes"; }
     if (opts.tab) st.tab = opts.tab;
@@ -472,6 +474,7 @@
   };
   function close() {
     if (!flushDraft()) return;
+    liveStop();
     detachDictation(); closePop();
     ++sideRequest; sideRef = null; bibleFocus = null; bibleRange = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
@@ -604,6 +607,7 @@
   }
   function backToNotes() {
     if (!flushDraft()) return;
+    liveStop();
     const id = cur?.n.id; cur = null; relist(); drawEmpty(); setView("list");
     const card = [...root.querySelectorAll(".snb-card")].find(x => x.dataset.id === id);
     focusHere(card?.querySelector(".snbx-card-open") || $(".snb-q"));
@@ -626,6 +630,7 @@
       <div class="snbx-actions" aria-label="Note actions" role="group">
         ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
         <div class="snbx-action-group">${btn("bible", I.book, "Bible", "Bible", `aria-controls="snbx-bible" aria-pressed="${bibleOn}"`, "snbx-bible-toggle")}
+        ${imp || bk ? "" : btn("share-live", I.people, n.shared ? "Shared: add people" : "Share with friends", n.shared ? "Shared" : "Share", `aria-haspopup="dialog"${n.shared ? ' aria-pressed="true"' : ""}`, "snbx-share-live" + (n.shared ? " on" : ""))}
         ${imp ? "" : `<button type="button" class="snbx-action snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}</div>
         <div class="snbx-action-group snbx-secondary-actions">
         ${imp ? "" : btn("grammar", I.spark, "Check spelling and grammar", "Grammar", "", "snbx-extra-action") + btn("post", I.share, "Post to Writings", "Post", "", "snbx-extra-action")}
@@ -644,6 +649,7 @@
         ${prefs?.proverb ? `<div class="snbx-tool-group snbx-writing-shortcuts">${btn("proverb", WH().icons.proverb, "Proverb maker", "Proverb")}</div>` : ""}
       </div>`}
       ${bk ? `<div class="snbx-bk-nav" role="navigation" aria-label="Pages"><button type="button" class="snb-ib" data-a="pprev" aria-label="Previous page" title="Previous page"${pi ? "" : " disabled"}>${I.back}</button><button type="button" class="snbx-bk-where" data-a="ptoc" aria-label="Contents"><b>${esc(chapterAt(bk, pi) || bk.title || "Untitled book")}</b><span>Page ${pi + 1} of ${pN}</span></button><button type="button" class="snb-ib" data-a="pnext" aria-label="${pi >= pN - 1 ? "Add a page" : "Next page"}" title="${pi >= pN - 1 ? "Add a page" : "Next page"}">${pi >= pN - 1 ? I.plus : sv('<path d="M9 5l7 7-7 7"/>')}</button></div>` : ""}
+      ${!imp && !bk && n.shared ? `<div class="snbx-livebar" role="status" aria-live="polite"><span class="snbx-live-dot" aria-hidden="true"></span><span class="snbx-live-who"><b>Shared</b> <span class="snbx-live-peers"></span></span><span class="snbx-live-st">Connecting…</span></div>` : ""}
       <div class="snbx-paper" tabindex="-1"><div class="snbx-page">
         ${imp ? `<h2 class="snbx-tv" tabindex="-1">${esc(n.title || "Untitled")}</h2><div class="snb-imp">${I.book}<span>Imported from your earlier notes. The original is kept as it was.</span><button type="button" class="fx-btn small primary" data-a="convert">${I.edit}Edit as study note</button></div>
           ${n.verseText ? `<blockquote class="snb-vq">${esc(n.verseText)}<cite>${n.ref0 ? refBtn(n.ref0) : ""}${n.version ? " \u00b7 " + esc(vname(n.version)) : ""}</cite></blockquote>` : ""}`
@@ -704,8 +710,10 @@
       snap();
     }
     $(".snbx-pv", ed).addEventListener("click", e => { const cb = e.target.closest(".snb-cb"); if (!cb) return; e.preventDefault(); if (imp) { toast("Choose Edit as study note to tick items"); return; } const i = +cb.dataset.line; toggleLine(i); focusHere($(`.snbx-pv [data-line="${i}"]`, ed)); });
+    const shb = $('[data-a="share-live"]', ed); if (shb) { shb.addEventListener("mousedown", e => e.preventDefault()); shb.onclick = e => shareModal(e.currentTarget); }
     refresh(true);
     if (c.voice?.open) showDictation(false);
+    liveAttach();
   }
   let rt;
   let wys = null, pendingCaret = null;
@@ -746,6 +754,7 @@
   function dirty() {
     if (!cur || cur.imp) return;
     cur.saved = false;
+    if (LIVE.doc && LIVE.cur === cur && !LIVE.applying) LIVE.doc.input();
     // Keep the persistent error and recovery buttons available while correcting the draft.
     if (!cur.saveError) savedLabel("Saving…");
     clearTimeout(saveT); saveT = setTimeout(finishSave, 650);
@@ -1540,5 +1549,132 @@
     open({ nb }); openNote(n.id); return n.id;
   }
 
-  window.BibleyStudyNB = { openWritingDraft, version: "7.1", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
+  // ---- 10.11.7 shared notebook pages: Share with Fellowship friends or a group chat, then everyone on the page edits it live ----
+  const FS = () => window.BibleyAPI && window.BibleyAPI.fellowship;
+  const COL = () => window.BibleyCollab;
+  const LIVE = { doc: null, cur: null, applying: false, peers: [], caret: [0, 0], sync: 0 };
+  const SHARED_NB = "nb_shared";
+  function sharedBook() { const b = books(); if (!b.some(x => x.id === SHARED_NB)) { b.push({ id: SHARED_NB, name: "Shared with me", color: "sky", created: Date.now() }); wr(KN, b); } return SHARED_NB; }
+  const fsOn = () => { const F = FS(); return !!(F && F.hasAccount && F.hasAccount()); };
+  function liveStop() { if (LIVE.doc) { try { LIVE.doc.stop(); } catch {} } LIVE.doc = null; LIVE.cur = null; LIVE.peers = []; }
+  function caretNow() {
+    try { if (wysOn() && wys.hasFocus()) { const r = wys.selectionMd(); if (r) return (LIVE.caret = [r.s, r.e]); } } catch {}
+    const ta = root && $(".snb-ta"); if (ta && document.activeElement === ta) LIVE.caret = [ta.selectionStart, ta.selectionEnd];
+    return LIVE.caret;
+  }
+  function storeBase(b) {
+    if (!cur || !cur.n.shared || !b) return;
+    cur.n.shared = Object.assign({}, cur.n.shared, { v: b.version, base: { title: b.title, body: b.body } });
+    if (cur.n.id) { const all = own(), i = all.findIndex(x => x.id === cur.n.id); if (i >= 0) { all[i].shared = cur.n.shared; wr(KT, all); } }
+  }
+  function liveAttach() {
+    if (!cur || cur.imp || cur.book || !cur.n.shared || !cur.n.shared.id || cur.n.shared.gone) { if (LIVE.cur !== cur) liveStop(); return; }
+    paintLive();
+    if (LIVE.doc && LIVE.cur === cur) { LIVE.doc.now(); return; }
+    liveStop();
+    if (!fsOn() || !COL()) { liveStatus(fsOn() ? "Live editing is unavailable" : "Sign in to Fellowship to edit this together", "err"); return; }
+    const c = cur, sh = c.n.shared;
+    LIVE.cur = c;
+    LIVE.doc = COL().live({ id: sh.id, api: FS(),
+      get: () => { const ta = root && $(".snb-ta"), tin = root && $(".snb-tin"); return { title: tin ? tin.value : c.n.title || "", body: ta ? ta.value : c.n.body || "" }; },
+      caret: caretNow,
+      set: (v, map) => {
+        if (cur !== c || !root) return;
+        const ta = $(".snb-ta"), tin = $(".snb-tin"); if (!ta) return;
+        LIVE.applying = true;
+        try {
+          if (tin && tin.value !== v.title) { const a = tin.selectionStart, z = tin.selectionEnd, f = document.activeElement === tin; tin.value = v.title; if (f) try { tin.setSelectionRange(Math.min(a, v.title.length), Math.min(z, v.title.length)); } catch {} }
+          if (ta.value !== v.body) {
+            let sel = null;
+            if (wysOn() && wys.hasFocus()) { const r = wys.selectionMd(); if (r) pendingCaret = map(r.s); }
+            else if (document.activeElement === ta) sel = [map(ta.selectionStart), map(ta.selectionEnd)];
+            LIVE.caret = [map(LIVE.caret[0]), map(LIVE.caret[1])];
+            ta.value = v.body; if (sel) ta.setSelectionRange(sel[0], sel[1]);
+            refresh(true);
+          }
+          c.saved = false; clearTimeout(saveT); saveT = setTimeout(finishSave, 650);
+        } finally { LIVE.applying = false; }
+      },
+      onBase: storeBase,
+      onPeers: p => { LIVE.peers = p; paintLive(); },
+      onStatus: (t, k) => liveStatus(t, k),
+      onGone: () => { if (c.n.shared) { c.n.shared = Object.assign({}, c.n.shared, { gone: true }); storeBase(null); const all = own(), i = all.findIndex(x => x.id === c.n.id); if (i >= 0) { all[i].shared = c.n.shared; wr(KT, all); } } }
+    }).start(sh.base && sh.v ? { version: sh.v, title: sh.base.title, body: sh.base.body } : null);
+  }
+  function liveStatus(t, k) { const el = root && $(".snbx-live-st"); if (el) { el.textContent = t; el.dataset.k = k || ""; } const bar = root && $(".snbx-livebar"); if (bar) bar.dataset.k = k || ""; }
+  const lineOf = (body, pos) => String(body || "").slice(0, pos).split("\n").length;
+  function paintLive() {
+    const el = root && $(".snbx-live-peers"); if (!el) return;
+    const P = LIVE.peers || [], body = ($(".snb-ta") || {}).value || "", hue = COL() ? COL().hue : () => 40;
+    el.innerHTML = P.length ? P.map(p => `<span class="snbx-peer${p.typing ? " typing" : ""}" style="--h:${hue(p.username)}" title="${esc(p.name)} (@${esc(p.username)}) · line ${lineOf(body, p.caret && p.caret[0])}"><i aria-hidden="true">${esc(String(p.name || "?").charAt(0).toUpperCase())}</i><span>${esc(p.name)} ${p.typing ? "is typing…" : "is here"}<small> · line ${lineOf(body, p.caret && p.caret[0])}</small></span></span>`).join("")
+      : `<span class="snbx-peer-none">Only you right now</span>`;
+  }
+  async function shareModal(anchor) {
+    if (!cur || cur.imp) return;
+    if (!fsOn()) { toast("Sign in to Fellowship to share notes with friends"); return; }
+    const F = FS(), n = cur.n;
+    let t, note = null;
+    try { [t, note] = await Promise.all([F.shareTargets(), n.shared && n.shared.id ? F.getNote(n.shared.id).catch(() => null) : null]); } catch (e) { toast(e && e.message || "Couldn't load your friends"); return; }
+    const have = new Set((note && note.collaborators || []).map(u => u.username));
+    const row = (name, val, title, sub, on, dis) => `<label class="snbx-sh-row"><input type="checkbox" name="${name}" value="${esc(val)}"${on ? " checked" : ""}${dis ? " disabled" : ""}><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></label>`;
+    modal(n.shared ? "Shared page" : "Share this page", `<form class="snbx-share">
+      <p class="snb-hint">${n.shared ? "Everyone listed can open this page in their Notebook and edit it with you, live." : "Friends you pick get a message with an Open in Notebook button, and can edit this page with you live."}</p>
+      <div class="snb-h">Friends</div><div class="snbx-sh-list">${t.friends.length ? t.friends.map(u => row("u", u.username, u.name, "@" + u.username + (have.has(u.username) ? " · already editing" : ""), have.has(u.username), have.has(u.username))).join("") : `<div class="snb-empty sm">No friends yet. Add friends in Fellowship.</div>`}</div>
+      ${t.groups.length ? `<div class="snb-h">Group chats</div><div class="snbx-sh-list">${t.groups.map(g => row("g", g.id, g.name, g.memberCount + " members", false, false)).join("")}</div>` : ""}
+      <div class="snbx-sh-foot"><span class="snbx-sh-msg" role="status"></span><button type="submit" class="fx-btn primary">${n.shared ? "Add" : "Share"}</button></div></form>`, el => {
+      el.querySelector("form").onsubmit = async e => {
+        e.preventDefault();
+        const f = e.target, us = [...f.querySelectorAll('input[name=u]:checked:not(:disabled)')].map(x => x.value), gs = [...f.querySelectorAll('input[name=g]:checked')].map(x => x.value), msg = f.querySelector(".snbx-sh-msg");
+        if (!us.length && !gs.length) { msg.textContent = "Pick a friend or a group chat."; return; }
+        f.querySelector("button[type=submit]").disabled = true; msg.textContent = "Sharing…";
+        try { await shareNow(us, gs); closeModal(); toast(gs.length ? "Shared to the chat" : "Shared with " + us.length + (us.length === 1 ? " friend" : " friends")); }
+        catch (err) { msg.textContent = err && err.message || "Couldn't share"; f.querySelector("button[type=submit]").disabled = false; }
+      };
+    }, { anchor });
+  }
+  async function shareNow(us, gs) {
+    const F = FS(), c = cur; if (!c) return;
+    commit();
+    if (!c.n.id) { const id = uid("sn_"), now = Date.now(); Object.assign(c.n, { id, title: ($(".snb-tin") || {}).value || c.n.title || "Untitled", body: ($(".snb-ta") || {}).value || "", created: now, updated: now, tags: c.n.tags || [] }); }
+    let sid = c.n.shared && c.n.shared.id, made = null;
+    const title = (($(".snb-tin") || {}).value || c.n.title || "Untitled").trim() || "Untitled", body = ($(".snb-ta") || {}).value || "";
+    if (!sid || c.n.shared.gone) {
+      made = gs.length ? await F.createNote({ title, body, chatId: gs[0], members: [] }) : await F.createNote({ title, body, members: us });
+      sid = made.id;
+      if (gs.length && us.length) await F.shareNote(sid, { usernames: us });
+      for (const g of gs.slice(1)) await F.shareNote(sid, { chatId: g });
+    } else {
+      if (us.length) await F.shareNote(sid, { usernames: us });
+      for (const g of gs) await F.shareNote(sid, { chatId: g });
+    }
+    if (made) { c.n.shared = { id: sid, v: made.version, base: { title: made.title, body: made.body } }; saveNote(Object.assign({}, c.n, { updated: Date.now() })); }
+    if (cur === c) { drawEditor(); relist(); }
+  }
+  // the Notebook's "Shared with me" notebook mirrors every Fellowship shared note; opening one starts live editing
+  async function syncShared() {
+    if (!fsOn() || Date.now() - LIVE.sync < 15000) return; LIVE.sync = Date.now();
+    let list; try { list = await FS().getNotes(); } catch { return; }
+    const all = own(), have = new Set(all.filter(n => n.shared).map(n => n.shared.id)), add = [];
+    for (const x of list || []) if (!have.has(x.id)) add.push({ id: uid("sn_"), nb: sharedBook(), title: x.title || "Shared note", body: x.preview || "", tags: [], pinned: false, tpl: "blank", created: x.updated || Date.now(), updated: x.updated || Date.now(), shared: { id: x.id } });
+    if (!add.length) return;
+    wr(KT, add.concat(own()));
+    if (isOpen()) { refreshSide(); relist(); }
+  }
+  async function openShared(id, o) {
+    o = o || {};
+    if (!fsOn()) return false;
+    let local = own().find(n => n.shared && n.shared.id === id);
+    if (!local) {
+      let r; try { r = await FS().getNote(id); } catch (e) { toast(e && e.message || "Couldn't open that note"); return false; }
+      local = { id: uid("sn_"), nb: sharedBook(), title: r.title || "Shared note", body: r.body || "", tags: [], pinned: false, tpl: "blank", created: Date.now(), updated: r.updated || Date.now(), shared: { id, v: r.version, base: { title: r.title, body: r.body } } };
+      if (!saveNote(local)) return false;
+    }
+    if (!isOpen()) open({ nb: local.nb });
+    if (!cur || cur.n.id !== local.id) openNote(local.id);
+    setView("ed");
+    return true;
+  }
+  const sharedIdOf = () => cur && cur.n.shared && !cur.n.shared.gone ? cur.n.shared.id : null;
+
+  window.BibleyStudyNB = { openWritingDraft, openShared, sharedId: sharedIdOf, syncShared, version: "7.2", grammar: () => grammar(), open, close, isOpen, newFromVerse, exportData, importData, KEYS: [KN, KT, KM, KB], openBook: id => { open({}); openBook(id); }, newBook: () => { open({}); bookForm(null); }, TEMPLATES: TPL.map(t => ({ id: t.id, name: t.name })), _test: { findRefs, render, allItems, plain, lookupVerses, quoteOf, mdOf, gClean, diff, books: () => bks(), bookMd, chaptersOf, openPage, addPage, movePage, turnPage } };
 })();
