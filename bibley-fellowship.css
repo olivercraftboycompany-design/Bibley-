@@ -670,3 +670,10 @@ html:not(.bd-wide) .bf-cbar .bf-cb.bf-cb-end { width: 58px; height: 50px; margin
 .bf-sh-mic { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; padding: 12px 14px; border: 1px solid var(--bf-hair); border-radius: 14px; background: var(--bf-surf); }
 .bf-sh-mic .bf-meter span { flex-basis: 64px; }
 .bf-sh-mic .bf-micst { line-height: 1.4; }
+/* ---- 10.11.7 movable in-call pill: dragged with touch or mouse, snaps to a side or corner ---- */
+.bc-bar.bf-pillbar { touch-action: none; user-select: none; -webkit-user-select: none; }
+html .bc-bar.bf-pillbar.bf-pill-moved { margin: 0; right: auto; bottom: auto; width: min(400px, calc(100vw - 20px)); }
+html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved { width: min(272px, calc(100vw - 20px)); gap: 6px; }
+html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved .bc-bar-st { display: none; }
+.bc-bar.bf-pillbar.bf-pill-drag { cursor: grabbing; box-shadow: 0 16px 38px #000a; transform: scale(1.02); transition: none; }
+.bc-bar.bf-pillbar.bf-pill-snap { transition: left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }

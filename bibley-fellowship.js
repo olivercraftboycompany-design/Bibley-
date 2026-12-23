@@ -1452,9 +1452,11 @@
     if (!bar) {
       bar = document.createElement("div"); bar.className = "bc-bar bf-pillbar"; bar.hidden = true;
       bar.setAttribute("role", "button"); bar.setAttribute("tabindex", "0"); bar.dataset.act = "callexpand";
-      bar.addEventListener("click", onClick);
+      bar.addEventListener("click", e => { if (PILL.justDragged) { e.preventDefault(); e.stopPropagation(); PILL.justDragged = false; return; } onClick(e); });
       bar.addEventListener("keydown", e => { if (e.target === bar && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); expandCall(); } });
+      pillDrag(bar);
       document.body.appendChild(bar);
+      window.addEventListener("resize", () => { if (bar && !bar.hidden) pillPlace(); });
     }
     const c = S.call;
     const show = !!c && c.phase === "active" && !callRoomShown();
@@ -1469,6 +1471,66 @@
       '<button type="button" class="bc-bar-btn" data-act="callmute" aria-pressed="' + !!c.muted + '" aria-label="' + (c.muted ? "Unmute" : "Mute") + '" title="' + (c.muted ? "Unmute" : "Mute") + '">' + pillMic(c.muted) + "</button>" +
       '<button type="button" class="bc-bar-btn bf-pill-deaf" data-act="calldeaf" aria-pressed="' + !!c.deafened + '" aria-label="' + (c.deafened ? "Undeafen" : "Deafen") + '" title="' + (c.deafened ? "Undeafen" : "Deafen") + '">' + pillDeaf(c.deafened) + "</button>" +
       '<button type="button" class="bc-bar-btn bc-bar-end" data-act="callend" aria-label="Hang up" title="Hang up">' + PILL_HANG + "</button>";
+    pillPlace();
+  }
+  // 10.11.7 the pill can be dragged anywhere (touch and mouse); on release it snaps to the nearest side or corner inside the safe area,
+  // and the spot is kept on this device. A tap still opens the call and the buttons still work: only a move past 8 px counts as a drag.
+  const K_PILL = "bibley_fs_pill_v1", PILL = { pos: null, justDragged: false, d: null };
+  try { PILL.pos = JSON.parse(localStorage.getItem(K_PILL) || "null"); } catch (e) {}
+  function safeInsets() {
+    let pr = PILL.probe;
+    if (!pr) { pr = PILL.probe = document.createElement("div"); pr.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)"; document.body.appendChild(pr); }
+    const cs = getComputedStyle(pr); return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  }
+  const PM = 10;
+  function pillBox(x, y, w, h) {
+    const si = safeInsets(), W = innerWidth, H = innerHeight;
+    return { x: Math.min(Math.max(x, si.l + PM), Math.max(si.l + PM, W - si.r - PM - w)), y: Math.min(Math.max(y, si.t + PM), Math.max(si.t + PM, H - si.b - PM - h)) };
+  }
+  function pillPlace() {
+    if (!bar || bar.hidden || (PILL.d && PILL.d.on)) return;
+    const p = PILL.pos;
+    if (!p) { bar.classList.remove("bf-pill-moved"); bar.style.left = bar.style.top = bar.style.right = bar.style.bottom = bar.style.width = ""; return; }
+    bar.classList.add("bf-pill-moved");
+    bar.style.width = ""; bar.style.right = "auto"; bar.style.bottom = "auto"; bar.style.left = "0px"; bar.style.top = "0px";
+    const r = bar.getBoundingClientRect(), si = safeInsets(), W = innerWidth, H = innerHeight;
+    const x = p.side === "l" ? 0 : p.side === "r" ? W : (W - r.width) / 2;
+    const y = si.t + PM + p.fy * Math.max(0, H - si.t - si.b - 2 * PM - r.height);
+    const b = pillBox(p.side === "r" ? x - r.width : x, y, r.width, r.height);
+    bar.style.left = b.x + "px"; bar.style.top = b.y + "px";
+  }
+  function pillDrag(el) {
+    el.addEventListener("pointerdown", e => {
+      if (e.button != null && e.button !== 0) return;
+      const r = el.getBoundingClientRect();
+      PILL.d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height, on: false };
+    });
+    window.addEventListener("pointermove", e => {
+      const d = PILL.d; if (!d || d.id !== e.pointerId) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
+        d.on = true; try { el.setPointerCapture(e.pointerId); } catch (x) {}
+        el.classList.add("bf-pill-drag", "bf-pill-moved"); el.style.right = "auto"; el.style.bottom = "auto"; el.style.width = "";
+        const r2 = el.getBoundingClientRect(); d.dx = Math.min(d.dx, r2.width - 24); d.w = r2.width; d.h = r2.height;
+      }
+      if (e.cancelable) e.preventDefault();
+      const b = pillBox(e.clientX - d.dx, e.clientY - d.dy, d.w, d.h);
+      el.style.left = b.x + "px"; el.style.top = b.y + "px";
+    });
+    const end = e => {
+      const d = PILL.d; if (!d || d.id !== e.pointerId) return; PILL.d = null;
+      if (!d.on) return;
+      PILL.justDragged = true; setTimeout(() => { PILL.justDragged = false; }, 350);
+      el.classList.remove("bf-pill-drag");
+      const r = el.getBoundingClientRect(), si = safeInsets(), W = innerWidth, H = innerHeight, cx = r.left + r.width / 2;
+      const side = r.width > W * 0.92 ? "c" : cx < W * 0.42 ? "l" : cx > W * 0.58 ? "r" : "c";
+      const span = Math.max(1, H - si.t - si.b - 2 * PM - r.height);
+      let fy = (r.top - si.t - PM) / span; fy = fy < 0.2 ? 0 : fy > 0.8 ? 1 : Math.min(1, Math.max(0, fy)); // near the top or bottom: snap to that edge (a corner when it is also on a side)
+      PILL.pos = { side, fy: Math.round(fy * 1000) / 1000 };
+      try { localStorage.setItem(K_PILL, JSON.stringify(PILL.pos)); } catch (x) {}
+      el.classList.add("bf-pill-snap"); pillPlace(); setTimeout(() => el.classList.remove("bf-pill-snap"), 260);
+    };
+    window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
   }
   function startTimers() {
     clearInterval(tick); clearInterval(speakT);

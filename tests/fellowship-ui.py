@@ -6,7 +6,7 @@ the floating in-call bar, a signed-out device showing the username form, and no 
 
     PORT=8787 SEED_OUT=/tmp/fs-seed.json node tests/fs-local-server.mjs &
     (python3 -m http.server 8765 &)
-    python3 tests/fellowship-ui.py [app_url]
+    python3 tests/fellowship-ui.py [app_url]      (ONLY=phone or ONLY=desktop runs one half)
 (restart fs-local-server between runs: it keeps its data in memory and the Worker allows 5 new servers a day per person)
 """
 import json, sys, time, urllib.request
@@ -53,7 +53,7 @@ def back(pg, mobile):
 import os
 if os.environ.get("FAST"): pass
 with sync_playwright() as p:
-    for mobile in (True, False):
+    for mobile in ((True,) if os.environ.get("ONLY") == "phone" else (False,) if os.environ.get("ONLY") == "desktop" else (True, False)):
         tag = "phone" if mobile else "desktop"
         uniq = str(int(time.time() * 1000) % 10000000)
         kc = as_("kristiyan", "POST", "/api/fs/chats/direct", {"username": "oliver"}); as_("kristiyan", "POST", "/api/fs/chats/" + kc["id"] + "/messages", {"text": "Unread for " + tag})
@@ -155,6 +155,18 @@ with sync_playwright() as p:
         pg.evaluate("window.BibleyFellowship.close()"); pg.wait_for_timeout(500)
         ok(pg.locator(".bf-pillbar:not([hidden])").count() == 1 and pg.locator(".bf-pillbar .bc-bar-end").count() == 1, tag + ": floating call pill after leaving Fellowship")
         ok("Boris" in pg.inner_text(".bf-pillbar .bc-bar-top b"), tag + ": the pill names the friend")
+        # 10.11.7 the pill can be dragged; it snaps to a side / corner, stays on screen, is remembered, and the drag is not a tap
+        r = pg.locator(".bf-pillbar").bounding_box(); x, y = r["x"] + 60, r["y"] + r["height"] / 2
+        pg.mouse.move(x, y); pg.mouse.down()
+        for i in range(1, 11): pg.mouse.move(x + i * 60, y - i * 80)
+        pg.mouse.up(); pg.wait_for_timeout(450)
+        r2 = pg.locator(".bf-pillbar").bounding_box(); vw = pg.evaluate("innerWidth"); vh = pg.evaluate("innerHeight")
+        pos = json.loads(pg.evaluate("localStorage.getItem('bibley_fs_pill_v1')") or "null")
+        ok(pos and pos["side"] == "r" and pos["fy"] == 0 and r2["y"] <= 12 and abs(vw - 10 - (r2["x"] + r2["width"])) < 2 and r2["x"] >= 0, tag + ": the pill drags to the top-right corner and snaps there")
+        ok(not pg.evaluate("window.BibleyFellowship.isOpen()"), tag + ": dragging the pill does not open the call")
+        pg.evaluate("window.BibleyFellowship._state.call && 0"); pg.evaluate("document.querySelector('.bf-pillbar') && window.dispatchEvent(new Event('resize'))"); pg.wait_for_timeout(200)
+        r3 = pg.locator(".bf-pillbar").bounding_box()
+        ok(abs(r3["x"] - r2["x"]) < 2 and abs(r3["y"] - r2["y"]) < 2, tag + ": the pill keeps its spot")
         pg.click(".bf-pillbar [data-act='callmute']"); pg.wait_for_timeout(300)
         ok(pg.evaluate("window.BibleyFellowship._state.call.muted") is True and pg.get_attribute(".bf-pillbar [data-act='callmute']", "aria-pressed") == "true", tag + ": the pill mutes")
         pg.click(".bf-pillbar [data-act='callmute']"); pg.wait_for_timeout(200)
