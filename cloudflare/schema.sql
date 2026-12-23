@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS fs_messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id 
 CREATE INDEX IF NOT EXISTS fs_messages_chat ON fs_messages (chat_id, n);
 CREATE INDEX IF NOT EXISTS fs_messages_channel ON fs_messages (channel_id, n);
 CREATE TABLE IF NOT EXISTS fs_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL,
-  member_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0);
+  member_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0,
+  visibility TEXT NOT NULL DEFAULT 'public');
 CREATE INDEX IF NOT EXISTS fs_communities_pop ON fs_communities (member_count DESC, last_post_at DESC);
 CREATE TABLE IF NOT EXISTS fs_community_members (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
   joined_at INTEGER NOT NULL, PRIMARY KEY (community_id, user_id));
@@ -77,6 +78,9 @@ CREATE INDEX IF NOT EXISTS fs_community_members_user ON fs_community_members (us
 CREATE TABLE IF NOT EXISTS fs_channels (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
   position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS fs_channels_com ON fs_channels (community_id, position);
+CREATE TABLE IF NOT EXISTS fs_invites (code TEXT PRIMARY KEY, community_id TEXT NOT NULL, created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0, max_uses INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS fs_invites_com ON fs_invites (community_id, created_at);
 CREATE TABLE IF NOT EXISTS fs_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL, chat_id TEXT,
   version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS fs_note_members (note_id TEXT NOT NULL, user_id TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY (note_id, user_id));
