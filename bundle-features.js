@@ -10354,8 +10354,11 @@ try {
   const I = {
     rings: sv('<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>', 20),
     msg: sv('<path d="M4 5h16v11H10l-4 3.5V16H4z"/>'),
+    msgL: sv('<path d="M4 5h16v11H10l-4 3.5V16H4z"/>', 24),
     call: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>'),
+    callL: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>', 24),
     note: sv('<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11h8M8 14.5h8M8 18h5"/>'),
+    noteL: sv('<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11h8M8 14.5h8M8 18h5"/>', 22),
     more: sv('<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
     info: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 10.5V17M12 7v.01"/>'),
     mic: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
@@ -10364,23 +10367,44 @@ try {
     expand: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     minimize: sv('<path d="M4 8h16M8 4v4M16 4v4"/><rect x="4" y="11" width="16" height="9" rx="2"/>'),
     end: sv('<path d="M3.5 14.5c5-4.5 12-4.5 17 0l-2.5 2.5-3-1.5v-2.5a9 9 0 0 0-6 0v2.5l-3 1.5z"/>'),
+    endL: sv('<path d="M3.5 14.5c5-4.5 12-4.5 17 0l-2.5 2.5-3-1.5v-2.5a9 9 0 0 0-6 0v2.5l-3 1.5z"/>', 26),
+    acceptL: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>', 26),
     addUser: sv('<circle cx="9" cy="8" r="4"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M18 8v6M15 11h6"/>'),
+    addUserL: sv('<circle cx="9" cy="8" r="4"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M18 8v6M15 11h6"/>', 21),
     book: sv('<path d="M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z"/><path d="M12 6.5v14"/>'),
+    bookL: sv('<path d="M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z"/><path d="M12 6.5v14"/>', 22),
     chev: sv('<path d="M9 6l6 6-6 6"/>', 14),
     chevDown: sv('<path d="M6 9l6 6 6-6"/>', 14),
     back: sv('<path d="M15 6l-6 6 6 6"/>', 16),
     users: sv('<circle cx="7.5" cy="8" r="3.5"/><path d="M2.5 20c.4-3.2 2.6-5 5-5s4.6 1.8 5 5M15 6h6M15 10h6M15 14h5"/>'),
-    share: sv('<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>')
+    friendsL: sv('<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20c.5-3.3 2.8-5.2 6-5.2s5.5 1.9 6 5.2"/><path d="M15.5 5.2a3.4 3.4 0 0 1 0 6.6M17.5 14.9c1.9.6 3.2 2.3 3.5 5.1"/>', 22),
+    share: sv('<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>'),
+    search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 19),
+    plus: sv('<path d="M12 5v14M5 12h14"/>', 20),
+    plusL: sv('<path d="M12 5v14M5 12h14"/>', 24),
+    compassL: sv('<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', 23),
+    gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>', 19),
+    hash: sv('<path d="M9.5 4l-2 16M16.5 4l-2 16M4.5 9h16M3.5 15h16"/>', 18),
+    link: sv('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>'),
+    globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z"/>'),
+    lock: sv('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
+    x: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+    shield: sv('<path d="M12 3.5l7 3v5.5c0 4.3-3 7.6-7 8.5-4-.9-7-4.2-7-8.5V6.5z"/>'),
+    user: sv('<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/>'),
+    bell: sv('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+    out: sv('<path d="M14 4.5h5.5v15H14M10 8l-4 4 4 4M6 12h10"/>')
   };
   const SHARE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>';
 
   const mq = window.matchMedia ? matchMedia("(min-width: 960px)") : null;
   const wide = () => mq ? mq.matches : window.innerWidth >= 960;
-  const TABS = [["chats", "Chats"], ["communities", "Communities"], ["friends", "Friends"], ["notes", "Notes"], ["account", "Account"]];
-  const K_ON = "bibley_fellowship_v1";
-  const S = { open: false, tab: "chats", view: null, mdetail: false, info: false, session: null, friendsOpenMenu: null, pendingOpen: true, search: null, searchQ: "", flash: {}, call: null, share: null, note: null, badges: { chats: 0, friends: 0 }, imported: false, acct: null };
-  let root = null, side = null, list = null, main = null, bar = null, tabsEl = null;
-  let tick = 0, speakT = 0, saveT = 0, genL = 0, genM = 0;
+  // 10.11: Discord-style sections. Old tab names (chats, communities, friends, notes, account) still open the matching section.
+  const SEC_OF = { chats: "home", home: "home", communities: "discover", discover: "discover", friends: "friends", notes: "notes", account: "settings", settings: "settings" };
+  const K_ON = "bibley_fellowship_v1", K_CACHE = "bibley_fs_cache_v1", K_SEEN = "bibley_fs_seen_v1", K_PREF = "bibley_fs_prefs_v1";
+  const S = { open: false, sec: "home", server: null, view: null, mdetail: false, info: false, session: null, friendsOpenMenu: null, friendsFilter: "all", search: null, searchQ: "",
+    dmQ: "", dmSearch: false, pubQ: "", menu: null, flash: {}, call: null, share: null, note: null, badges: { chats: 0, friends: 0 }, imported: false, acct: null, offline: false, mkeys: null, lastCh: {} };
+  let root = null, rail = null, side = null, sideHead = null, list = null, meBar = null, main = null, bar = null, ring = null;
+  let tick = 0, speakT = 0, saveT = 0, genM = 0;
 
   function toast(msg) {
     try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(msg); } catch (e) {}
@@ -10389,7 +10413,7 @@ try {
   function ago(t) {
     if (!t) return ""; const s = (Date.now() - t) / 1000;
     if (s < 60) return "now"; if (s < 3600) return Math.floor(s / 60) + "m"; if (s < 86400) return Math.floor(s / 3600) + "h";
-    if (s < 2 * 86400) return "Yesterday"; if (s < 7 * 86400) return new Date(t).toLocaleDateString(undefined, { weekday: "short" });
+    if (s < 7 * 86400) return Math.floor(s / 86400) + "d";
     return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
   function stamp(t) {
@@ -10406,55 +10430,153 @@ try {
   const btn = (act, label, cls, extra) => '<button type="button" class="bf-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
   const ibtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-ib' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "</button>";
   const lbtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-lb' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span></button>";
-  const av = (name, me) => '<span class="bfr-av bf-av' + (me ? " me" : "") + '" aria-hidden="true">' + esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
+  const hue = s => { let h = 7; for (const ch of String(s || "")) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+  const initials = s => { const w = String(s || "?").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase(); };
+  const av = (name, me, key) => '<span class="bfr-av bf-av' + (me ? " me" : "") + '" style="--h:' + hue(key || name) + '" aria-hidden="true">' + esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
+  const avDot = (u, me) => '<span class="bf-avw">' + av(u.name, me, u.username) + (u.online ? '<i class="bf-avdot" aria-label="Online"></i>' : '<i class="bf-avdot off" aria-hidden="true"></i>') + "</span>";
   const sw = (attrs, title, sub, cls) => '<label class="bf-check bf-sw-row' + (cls ? " " + cls : "") + '"><span class="bf-check-t"><span>' + esc(title) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><span class="dv-sw bs-sw bf-sw"><input type="checkbox"' + attrs + "><span></span></span></label>";
   const dot = u => u && u.online ? '<i class="bf-dot" aria-label="Online"></i>' : '<i class="bf-dot bf-dot-off" aria-hidden="true"></i>';
   const backBtn = () => '<button type="button" class="bf-back" data-act="back" aria-label="Back">' + I.back + "<span>Back</span></button>";
-  const head = (title, sub, right) => '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(title) + "</h2>" + (sub ? '<div class="bf-dh-s">' + sub + "</div>" : "") + "</div>" + (right ? '<div class="bf-dh-r">' + right + "</div>" : "") + "</div>";
+  const head = (title, sub, right, lead) => '<div class="bf-dh">' + backBtn() + (lead || "") + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(title) + "</h2>" + (sub ? '<div class="bf-dh-s">' + sub + "</div>" : "") + "</div>" + (right ? '<div class="bf-dh-r">' + right + "</div>" : "") + "</div>";
   const meName = () => S.session && S.session.user ? S.session.user.username : "";
   const signedIn = () => !!(S.session && S.session.signedIn);
+  const srvIcon = (k, cls) => '<span class="bf-srv' + (cls ? " " + cls : "") + '" style="--h:' + hue(k.id || k.name) + '" aria-hidden="true">' + esc(initials(k.name)) + "</span>";
+  const appUrl = () => { try { return location.origin + location.pathname; } catch (e) { return ""; } };
+  const inviteUrl = code => appUrl() + "?invite=" + encodeURIComponent(code);
+  const prefs = () => { try { return Object.assign({ ring: true }, JSON.parse(localStorage.getItem(K_PREF) || "{}")); } catch (e) { return { ring: true }; } };
+  const setPref = (k, v) => { try { const p = prefs(); p[k] = v; localStorage.setItem(K_PREF, JSON.stringify(p)); } catch (e) {} };
 
-  function verseBlock(v) {
-    if (!v) return "";
-    return '<div class="bf-verse"><div class="bf-verse-ref">' + esc(v.ref) + (v.version ? ' <small>' + esc(String(v.version).toUpperCase()) + "</small>" : "") + "</div>" +
-      (v.text ? '<div class="bf-verse-t">' + esc(v.text) + "</div>" : "") +
-      (v.b != null ? '<button type="button" class="bf-link" data-act="goverse" data-b="' + (+v.b) + '" data-c="' + (+v.c || 1) + '">Open passage</button>' : "") + "</div>";
+  // ---- 10.11 local store: everything Fellowship showed last time is kept per account and drawn at once, then refreshed behind it ----
+  const DS = { d: Object.create(null), at: Object.create(null), fly: Object.create(null), order: [], acct: null };
+  const LIST_KEYS = ["me", "chats", "friends", "coms", "notes", "pub"];
+  function dsLoad() {
+    const id = API.accountId();
+    if (DS.acct === id) return;
+    DS.d = Object.create(null); DS.at = Object.create(null); DS.fly = Object.create(null); DS.order = []; DS.acct = id;
+    if (!id) return;
+    try {
+      const j = JSON.parse(localStorage.getItem(K_CACHE) || "null");
+      if (j && j.v === 1 && j.acct === id && j.d) { Object.keys(j.d).forEach(k => { DS.d[k] = j.d[k]; }); DS.order = Array.isArray(j.order) ? j.order : []; }
+    } catch (e) {}
   }
-  function msgEntry(m) {
-    const s = m.sender || {};
-    const mine = s.username === meName();
-    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
-      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + "</div></article>";
+  let dsSaveT = 0;
+  function dsSave() {
+    clearTimeout(dsSaveT);
+    dsSaveT = setTimeout(() => {
+      const id = API.accountId(); if (!id || id !== DS.acct) return;
+      const d = {};
+      LIST_KEYS.forEach(k => { if (DS.d[k] !== undefined) d[k] = DS.d[k]; });
+      const order = DS.order.filter(k => DS.d[k] !== undefined).slice(-24);
+      order.forEach(k => { const v = DS.d[k]; d[k] = v && Array.isArray(v.messages) && v.messages.length > 60 ? Object.assign({}, v, { messages: v.messages.slice(-60) }) : v; });
+      try { localStorage.setItem(K_CACHE, JSON.stringify({ v: 1, acct: id, at: Date.now(), d, order })); }
+      catch (e) { try { localStorage.removeItem(K_CACHE); } catch (x) {} }
+    }, 500);
   }
-  function stream(msgs, empty) {
-    return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
+  function dsClear() { DS.acct = null; try { localStorage.removeItem(K_CACHE); } catch (e) {} dsLoad(); }
+  const dget = k => DS.d[k];
+  function dset(k, v, quiet) {
+    DS.at[k] = Date.now();
+    const old = DS.d[k];
+    if (old !== undefined && JSON.stringify(old) === JSON.stringify(v)) return false;
+    DS.d[k] = v;
+    if (LIST_KEYS.indexOf(k) < 0) { const i = DS.order.indexOf(k); if (i >= 0) DS.order.splice(i, 1); DS.order.push(k); }
+    dsSave();
+    if (!quiet) changed(k);
+    return true;
   }
-  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-btn bf-btn-gold">Send</button></form>';
-  function scrollStream() { const s = main && main.querySelector(".bf-stream"); if (s) s.scrollTop = s.scrollHeight; }
+  function fetchKey(k, fn, maxAge) {
+    if (DS.fly[k]) return DS.fly[k];
+    if (maxAge && DS.at[k] && Date.now() - DS.at[k] < maxAge && DS.d[k] !== undefined) return Promise.resolve(DS.d[k]);
+    const acct = API.accountId();
+    const p = DS.fly[k] = Promise.resolve().then(fn).then(v => { delete DS.fly[k]; if (API.accountId() === acct) { S.offline = false; dset(k, v); } return v; },
+      e => { delete DS.fly[k]; if (e && e.offline && !S.offline) { S.offline = true; schedulePaint(); } throw e; });
+    return p;
+  }
+  function bgErr(e) { if (e && e.signedOut) signedOutNow(e); }
+  // a view asks for its data: cached data comes back at once (refreshed behind it), otherwise it waits for the network
+  function load(k, fn) {
+    if (S.mkeys) S.mkeys.add(k);
+    if (DS.d[k] !== undefined) { fetchKey(k, fn, 1500).catch(bgErr); return Promise.resolve(DS.d[k]); }
+    return fetchKey(k, fn);
+  }
+  const FETCH = {
+    me: () => API.session().then(s => { if (!s.signedIn) { const e = new Error("signed out"); e.signedOut = true; e.moving = s.moving; throw e; } return { user: s.user, profile: s.profile }; }),
+    chats: () => API.getChats(),
+    friends: () => API.getFriends().then(d => ({ friends: d.friends, requests: d.requests, blocked: d.blocked || [] })),
+    coms: () => API.getCommunities().then(ks => ks.filter(k => k.joined)),
+    notes: () => API.getNotes(),
+    pub: () => API.getPublicCommunities(S.pubQ || "")
+  };
+  const refresh = (k, maxAge) => fetchKey(k, FETCH[k], maxAge).catch(e => { bgErr(e); return DS.d[k]; });
+  let bootP = null;
+  function boot(force) {
+    if (bootP) return bootP;
+    if (!API.hasAccount()) return Promise.resolve(null);
+    if (!force && DS.at.boot && Date.now() - DS.at.boot < 5000) return Promise.resolve(null);
+    const acct = API.accountId();
+    bootP = API.bootstrap().then(j => {
+      bootP = null;
+      if (API.accountId() !== acct) return null;
+      DS.at.boot = Date.now(); S.offline = false;
+      S.session = { signedIn: true, user: j.user, profile: j.profile };
+      dset("me", { user: j.user, profile: j.profile }); dset("chats", j.chats); dset("friends", j.friends); dset("coms", j.communities); dset("notes", j.notes);
+      onSignedIn();
+      return j;
+    }, e => {
+      bootP = null;
+      if (e && e.signedOut) signedOutNow(e);
+      else if (e && e.offline) { S.offline = true; schedulePaint(); }
+      else if (!dget("me")) { S.session = { signedIn: false, error: errText(e) }; schedulePaint(); }
+      return null;
+    });
+    return bootP;
+  }
+  function onSignedIn() {
+    try { localStorage.setItem(K_ON, JSON.stringify({ on: 1 })); } catch (e) {}
+    if (!S.imported && S.open) { S.imported = true; API.importFriends().then(r => { if (r && r.imported) refresh("friends"); }).catch(() => {}); }
+    pollSoon(PL.t ? undefined : 300);
+  }
+  function sessionFromCache() {
+    if (!API.hasAccount()) { S.session = { signedIn: false }; return; }
+    const m = dget("me");
+    if (m && m.user && (!S.session || !S.session.signedIn)) { S.session = { signedIn: true, user: m.user, profile: m.profile, cached: true }; return; }
+    if (!S.session || (!S.session.signedIn && !S.session.expired && !S.session.moving && !S.session.error)) {
+      // nothing saved yet: trust the Bibley account on this device until the server says otherwise, so the gate never flashes
+      let u = null; try { u = (JSON.parse(localStorage.getItem("bibley_account_v1") || "null") || {}).user; } catch (e) {}
+      S.session = { signedIn: true, pending: true, user: { id: u && u.id, username: (u && u.username) || "", name: (u && (u.display_name || u.name || u.username)) || "" }, profile: null };
+    }
+  }
+  const seenMap = () => { try { return JSON.parse(localStorage.getItem(K_SEEN) || "{}") || {}; } catch (e) { return {}; } };
+  function markSeen(id, at) { const m = seenMap(); if ((m[id] || 0) >= (at || 0) && m[id] != null) return; m[id] = at || 0; try { localStorage.setItem(K_SEEN, JSON.stringify(m)); } catch (e) {} }
+  function srvUnread(k, seen) { const at = k.last ? k.last.at : 0; if (seen[k.id] == null) { markSeen(k.id, at); return false; } return at > seen[k.id]; }
+  function badgesFromData() {
+    const ch = dget("chats"), fr = dget("friends");
+    if (ch) S.badges.chats = ch.reduce((a, c) => a + (c.unread || 0), 0);
+    if (fr) S.badges.friends = fr.requests.filter(r => r.dir === "in").length;
+  }
+  let paintQ = 0, mainQ = 0;
+  function changed(k) {
+    if (LIST_KEYS.indexOf(k) >= 0 || k.startsWith("com:")) schedulePaint();
+    if (S.open && S.mkeys && S.mkeys.has(k)) scheduleMain();
+  }
+  function schedulePaint() { if (paintQ || !root) return; paintQ = requestAnimationFrame(() => { paintQ = 0; paintChrome(); }); }
+  function scheduleMain() { if (mainQ) return; mainQ = setTimeout(() => { mainQ = 0; if (S.open) renderMain({ keep: true }); }, 60); }
 
   function build() {
     if (root) return;
     root = document.createElement("section"); root.className = "bf-root"; root.setAttribute("aria-label", "Fellowship"); root.hidden = true;
-    root.innerHTML = '<div class="bf-side"><div class="bf-top"><span class="bf-brand">' + I.rings + '<span>Fellowship</span></span><button type="button" class="bf-btn bf-btn-sm bf-close" data-act="close" aria-label="Close Fellowship and return to the Bible">' + I.back + '<span>Back to Bible</span></button></div>' +
-      '<div class="bf-tabs" role="tablist" aria-label="Fellowship sections">' + TABS.map(([k, t]) => '<button type="button" role="tab" data-tab="' + k + '">' + t + '<i class="bf-tabn" hidden></i></button>').join("") + "</div>" +
-      '<div class="bf-list" role="tabpanel"></div></div><div class="bf-main"></div>';
-    side = root.querySelector(".bf-side"); list = root.querySelector(".bf-list"); main = root.querySelector(".bf-main"); tabsEl = root.querySelector(".bf-tabs");
+    root.innerHTML = '<nav class="bf-rail" aria-label="Fellowship servers"></nav><div class="bf-side"><div class="bf-sidehead"></div><div class="bf-list"></div><div class="bf-me"></div></div><div class="bf-main"></div>';
+    rail = root.querySelector(".bf-rail"); side = root.querySelector(".bf-side"); sideHead = root.querySelector(".bf-sidehead"); list = root.querySelector(".bf-list"); meBar = root.querySelector(".bf-me"); main = root.querySelector(".bf-main");
     root.addEventListener("click", onClick);
     root.addEventListener("submit", onSubmit);
     root.addEventListener("input", onInput);
     root.addEventListener("change", onChange);
+    root.addEventListener("focusout", e => { if (S.pendingPaint && list.contains(e.target)) setTimeout(() => { if (!list.contains(document.activeElement)) { S.pendingPaint = false; schedulePaint(); } }, 0); });
     root.addEventListener("keydown", e => {
-      const t = e.target.closest('[role="tab"]'); if (!t || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
-      const all = [...tabsEl.children], i = all.indexOf(t), n = all[(i + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
-      e.preventDefault(); n.focus(); setTab(n.dataset.tab);
-    });
-    paintBadges();
-  }
-  function paintBadges() {
-    if (!tabsEl) return;
-    [["chats", S.badges.chats], ["friends", S.badges.friends]].forEach(([k, n]) => {
-      const el = tabsEl.querySelector('[data-tab="' + k + '"] .bf-tabn'); if (!el) return;
-      el.hidden = !n; el.textContent = n > 99 ? "99+" : String(n || ""); el.setAttribute("aria-label", n + (k === "chats" ? " unread messages" : " friend requests"));
+      if (e.key === "Escape" && S.menu) { S.menu = null; paintSide(); return; }
+      const t = e.target.closest(".bf-rail-b"); if (!t || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      const all = [...rail.querySelectorAll(".bf-rail-b")], i = all.indexOf(t), n = all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length];
+      e.preventDefault(); n.focus();
     });
   }
   function place() {
@@ -10464,46 +10586,155 @@ try {
     html.classList.toggle("bf-mdetail", S.open && !wide() && S.mdetail);
   }
   function syncDock() {
-    document.querySelectorAll('.fx-dock [data-a="fellow"], .bf-hbtn').forEach(b => { b.classList.toggle("bf-on", S.open); b.setAttribute("aria-pressed", S.open ? "true" : "false"); });
+    const n = (S.badges.chats || 0) + (S.badges.friends || 0);
+    document.querySelectorAll('.fx-dock [data-a="fellow"], .bf-hbtn').forEach(b => {
+      b.classList.toggle("bf-on", S.open); b.setAttribute("aria-pressed", S.open ? "true" : "false");
+      let x = b.querySelector(".bf-dockn"); if (!n) { if (x) x.remove(); return; }
+      if (!x) { x = document.createElement("b"); x.className = "bf-dockn"; b.appendChild(x); }
+      x.textContent = n > 99 ? "99+" : String(n);
+    });
   }
-  async function loadSession() {
-    try { S.session = await API.session(); }
-    catch (e) { S.session = { signedIn: false, error: errText(e) }; }
-    S.acct = API.accountId();
-    if (signedIn()) {
-      try { localStorage.setItem(K_ON, JSON.stringify({ on: 1 })); } catch (e) {}
-      if (!S.imported) { S.imported = true; API.importFriends().then(r => { if (r && r.imported && S.open) renderListSoft(); }).catch(() => {}); }
-      pollSoon(300);
+  function paintChrome() {
+    if (!root) return;
+    badgesFromData(); syncDock();
+    if (!S.open) return;
+    paintRail(); paintSide(); paintMe();
+  }
+  const badge = n => n ? '<b class="bf-badge">' + (n > 99 ? "99+" : n) + "</b>" : "";
+  function railItem(act, label, inner, on, extra, cls, n) {
+    return '<div class="bf-rail-it' + (on ? " on" : "") + (cls ? " " + cls : "") + '"><i class="bf-pip" aria-hidden="true"></i><button type="button" class="bf-rail-b" data-act="' + act + '" aria-label="' + esc(label + (n ? ", " + n + " unread" : "")) + '" title="' + esc(label) + '"' + (on ? ' aria-current="page"' : "") + (extra || "") + ">" + inner + "</button>" + badge(n) + "</div>";
+  }
+  function paintRail() {
+    if (!signedIn()) { rail.innerHTML = railItem("sec", "Direct Messages", I.msgL, false, ' data-sec="home"', "bf-rail-home") + '<div class="bf-rail-fill"></div>' + railItem("close", "Back to Bible", I.bookL, false, "", "bf-rail-tool"); return; }
+    const coms = dget("coms") || [], seen = seenMap(), v = S.view || {};
+    let h = railItem("sec", "Direct Messages", I.msgL, S.sec === "home", ' data-sec="home"', "bf-rail-home", S.badges.chats) +
+      railItem("sec", "Friends", I.friendsL, S.sec === "friends", ' data-sec="friends"', "bf-rail-tool", S.badges.friends) +
+      railItem("sec", "Shared Notes", I.noteL, S.sec === "notes", ' data-sec="notes"', "bf-rail-tool") + '<i class="bf-rail-sep" aria-hidden="true"></i>';
+    h += coms.map(k => railItem("server", k.name, srvIcon(k), S.sec === "server" && S.server === k.id, ' data-id="' + esc(k.id) + '"', srvUnread(k, seen) && !(S.sec === "server" && S.server === k.id) ? "unread" : "")).join("");
+    if (S.sec === "server" && S.server && !coms.some(k => k.id === S.server)) { const k = dget("com:" + S.server); if (k) h += railItem("server", k.name + " (preview)", srvIcon(k), true, ' data-id="' + esc(k.id) + '"', "preview"); }
+    h += railItem("addserver", "Add a Server", I.plusL, v.type === "addserver" || v.type === "newcom" || v.type === "joininvite", "", "bf-rail-add") +
+      railItem("sec", "Discover Public Servers", I.compassL, S.sec === "discover", ' data-sec="discover"', "bf-rail-add") +
+      '<div class="bf-rail-fill"></div>' + railItem("close", "Back to Bible", I.bookL, false, "", "bf-rail-tool");
+    const y = rail.scrollTop; rail.innerHTML = h; rail.scrollTop = y;
+  }
+  function paintMe() {
+    if (!signedIn()) { meBar.hidden = true; return; }
+    meBar.hidden = false;
+    const m = dget("me") || S.session, u = (m && m.user) || {}, p = (m && m.profile) || {};
+    meBar.innerHTML = '<button type="button" class="bf-me-id" data-act="settings" data-page="account" aria-label="Your profile: ' + esc(u.name || "") + '">' + avDot({ name: u.name, username: u.username, online: p.showOnline !== false }, true) +
+      '<span class="bf-me-t"><b>' + esc(u.name || "") + "</b><small>" + esc(p.status || "@" + (u.username || "")) + "</small></span></button>" +
+      ibtn("settings", I.gear, "Settings", ' data-page="account"', S.sec === "settings" ? "on" : "");
+  }
+  function sideHeader() {
+    const t = (title, acts) => '<div class="bf-sh"><h2 class="bf-sh-t">' + esc(title) + '</h2><div class="bf-sh-a">' + (acts || "") + "</div></div>";
+    if (!signedIn()) return t("Fellowship", "");
+    const off = S.offline ? '<div class="bf-offline" role="status">Offline. Showing what was saved on this device.</div>' : "";
+    if (S.sec === "home") return t("Messages", ibtn("dmsearch", I.search, "Search messages", ' aria-pressed="' + S.dmSearch + '"', S.dmSearch ? "on" : "") + ibtn("addfriend", I.addUserL, "Add Friends") + ibtn("newchat", I.plus, "New Message", "", "bf-ib-gold")) +
+      (S.dmSearch ? '<div class="bf-sh-search"><input class="bf-input bf-input-sm" type="search" data-filter="dm" placeholder="Find a conversation" aria-label="Find a conversation" value="' + esc(S.dmQ) + '" autocomplete="off"></div>' : "") + off;
+    if (S.sec === "friends") return t("Friends", ibtn("addfriend", I.addUserL, "Add Friends")) + off;
+    if (S.sec === "notes") return t("Shared Notes", ibtn("newnote", I.plus, "New Shared Note", "", "bf-ib-gold")) + off;
+    if (S.sec === "discover") return t("Discover", "") + off;
+    if (S.sec === "settings") return t("Settings", "") + off;
+    if (S.sec === "server") {
+      const k = dget("com:" + S.server) || (dget("coms") || []).find(x => x.id === S.server) || { name: "Server" };
+      const owner = !!k.isOwner, open = S.menu === "srv";
+      return '<div class="bf-sh bf-sh-srv"><button type="button" class="bf-srvname" data-act="srvmenu" aria-expanded="' + open + '" aria-haspopup="menu"><span>' + esc(k.name) + "</span>" + (k.visibility === "invite" ? '<span class="bf-vis" title="Invite only">' + I.lock + "</span>" : "") + (open ? I.x : I.chevDown) + "</button></div>" +
+        (open ? '<div class="bf-menu" role="menu">' + (k.joined ? menuItem("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "gold") : "") +
+          (owner ? menuItem("srvsettings", I.gear, "Server Settings", ' data-id="' + esc(k.id) + '"') + menuItem("newchan", I.hash, "Create Channel", ' data-id="' + esc(k.id) + '"') : "") +
+          (k.joined && !owner ? menuItem("leavecom", I.out, "Leave Server", ' data-id="' + esc(k.id) + '"', "danger") : "") + (!k.joined ? menuItem("joincom", I.plus, "Join Server", ' data-id="' + esc(k.id) + '"', "gold") : "") + "</div>" : "") + off;
     }
+    return "";
+  }
+  const menuItem = (act, ic, label, extra, cls) => '<button type="button" role="menuitem" class="bf-mi' + (cls ? " bf-mi-" + cls : "") + '" data-act="' + act + '"' + (extra || "") + "><span>" + esc(label) + "</span>" + ic + "</button>";
+  function paintSide() {
+    if (!root) return;
+    const focusFilter = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.filter;
+    sideHead.innerHTML = sideHeader();
+    if (focusFilter) { const f = sideHead.querySelector('[data-filter="' + focusFilter + '"]'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
+    const a = document.activeElement;
+    if (a && list.contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")) { S.pendingPaint = true; return; }
+    const y = list.scrollTop;
+    list.innerHTML = sideBody();
+    list.scrollTop = y;
+    markActive();
+  }
+  function sideBody() {
+    if (!signedIn()) return wide() ? '<div class="bf-acc-side"><p class="bf-serif">Welcome to Fellowship.</p><p class="bf-muted">' + esc(gateMsg()) + "</p></div>" : accountFormHTML();
+    if (S.sec === "home") return listChats();
+    if (S.sec === "friends") return listFriends();
+    if (S.sec === "notes") return listNotes();
+    if (S.sec === "discover") return listDiscover();
+    if (S.sec === "settings") return listSettings();
+    if (S.sec === "server") return listServer();
+    return "";
+  }
+  const skel = n => '<div class="bf-skel" aria-busy="true" aria-label="Loading">' + Array(n || 5).fill('<div class="bf-skel-r"><i></i><span><b></b><em></em></span></div>').join("") + "</div>";
+  function loadErr(k) { return '<div class="bf-status bf-status-err">' + (S.offline ? "You're offline. Fellowship needs a connection the first time." : "Couldn't load this. ") + btn("retry", "Try Again", "bf-btn-sm", ' data-k="' + k + '"') + "</div>"; }
+  function need(k) {
+    if (dget(k) !== undefined) return true;
+    if (!DS.fly[k]) (k === "chats" || k === "friends" || k === "coms" || k === "notes" ? (DS.at.boot ? refresh(k) : boot()) : refresh(k));
+    return false;
+  }
+
+  async function loadSession() {
+    dsLoad(); sessionFromCache();
+    if (!API.hasAccount()) { S.session = { signedIn: false }; return S.session; }
+    await boot(true);
     return S.session;
   }
-  async function open(tab) {
-    build();
-    await loadSession();
-    S.open = true; root.hidden = false; html.classList.add("bf-open");
-    if (tab) S.tab = tab; else if (!signedIn()) S.tab = "account";
-    place(); syncDock(); setTab(S.tab, true);
-    if (!S.view) showView(wide() ? defaultView() : null);
-    else renderMain();
+  function open(tab) {
+    build(); dsLoad();
+    const acct = API.accountId(); if (acct !== S.acct) { S.acct = acct; S.imported = false; }
+    sessionFromCache();
+    if (!API.hasAccount()) S.session = { signedIn: false };
+    S.open = true; S.openedAt = Date.now(); root.hidden = false; html.classList.add("bf-open");
+    if (tab) S.sec = SEC_OF[tab] || S.sec;
+    if (!signedIn()) S.sec = "settings";
+    place(); syncDock(); paintChrome();
+    if (!S.view && wide()) showView(defaultView()); else renderMain();
     nudge();
+    const p = API.hasAccount() ? boot() : Promise.resolve(null);
+    p.then(() => { if (!S.open) return; if (signedIn() && S.sec === "settings" && !tab && S.view && S.view.type === "account") {} paintChrome(); prefetch(); });
+    if (signedIn()) onSignedIn();
+    return p;
+  }
+  // the newest conversations are fetched quietly so they open at once
+  let prefetched = false;
+  function prefetch() {
+    if (prefetched || !signedIn()) return; prefetched = true;
+    const go = () => (dget("chats") || []).slice(0, 4).forEach((c, i) => setTimeout(() => { if (!dget("chat:" + c.id)) fetchKey("chat:" + c.id, () => API.getChat(c.id)).catch(() => {}); }, 250 * i));
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 600);
   }
   function close() {
     if (!root) return;
-    S.open = false; S.mdetail = false; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
-    PL.key = ""; pollSoon();
+    S.open = false; S.mdetail = false; S.menu = null; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
+    PL.key = ""; pollSoon(); renderBar();
   }
   const toggle = () => S.open ? close() : open();
   function nudge() { setTimeout(() => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} }, 0); }
-  function defaultView() { return S.tab === "account" ? { type: "account" } : null; }
-
-  function setTab(tab, keepView) {
-    S.tab = tab; S.friendsOpenMenu = null;
-    [...tabsEl.children].forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
-    renderList();
+  function defaultView() {
+    if (S.sec === "settings") return signedIn() ? { type: "settings", page: "account" } : { type: "account" };
+    if (S.sec === "server" && S.server) return { type: "community", id: S.server, channel: S.lastCh[S.server] || null };
+    if (S.sec === "discover") return { type: "discoverhome" };
+    return null;
+  }
+  function setSec(sec, keepView) {
+    S.sec = sec; S.friendsOpenMenu = null; S.menu = null;
+    if (sec === "discover") refresh("pub", 15000);
+    paintChrome();
     if (!keepView) {
       if (wide()) { const keep = S.view && (S.view.type === "call" || S.view.type === "share"); if (!keep) showView(defaultView()); }
       else { S.mdetail = false; S.view = null; place(); }
     }
+  }
+  // kept for old callers: setTab("chats") etc.
+  const setTab = (tab, keepView) => setSec(SEC_OF[tab] || tab, keepView);
+  function openServer(id, channel) {
+    S.sec = "server"; S.server = id; S.menu = null;
+    paintChrome();
+    fetchKey("com:" + id, () => API.getCommunity(id)).catch(e => { bgErr(e); if (S.sec === "server" && S.server === id) { flash("srv", errText(e), "err"); paintSide(); } });
+    if (wide() || channel) showView({ type: "community", id, channel: channel || S.lastCh[id] || null });
+    else { S.view = null; S.mdetail = false; place(); }
   }
   function showView(v, opts) {
     S.view = v; S.info = !!(opts && opts.info);
@@ -10511,171 +10742,244 @@ try {
     if (!wide()) S.mdetail = !!v;
     place(); renderMain();
     if (!wide() && v) { const st = main.querySelector(".bf-dbody, .bf-thread"); if (st) st.scrollTop = 0; }
-    markActive();
+    markActive(); paintRail();
   }
   function markActive() {
     if (!list) return;
-    list.querySelectorAll("[data-key]").forEach(r => r.classList.toggle("on", !!S.view && r.dataset.key === viewKey(S.view)));
+    const vk = viewKey(S.view);
+    list.querySelectorAll("[data-key]").forEach(r => { const on = !!S.view && r.dataset.key === vk; r.classList.toggle("on", on); if (on) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current"); });
   }
-  const viewKey = v => v ? v.type + ":" + (v.id || "") : "";
+  const viewKey = v => !v ? "" : v.type === "community" ? "channel:" + (v.channel || S.lastCh[v.id] || "") : v.type === "settings" ? "settings:" + v.page : v.type + ":" + (v.id || "");
 
+  function gateMsg() {
+    const s = S.session || {};
+    return s.moving ? "Your Bibley account is still moving to the new server. Open Settings to finish, then come back." : s.expired ? "Your Bibley sign-in has ended. Sign in again to use Fellowship." : s.error ? s.error : "Choose a @username to start reading, praying and studying with friends.";
+  }
   function gate() {
     const s = S.session || {};
-    const msg = s.moving ? "Your Bibley account is still moving to the new server. Open Settings to finish, then come back." : s.expired ? "Your Bibley sign-in has ended. Sign in again to use Fellowship." : s.error ? s.error : "Choose a @username to start reading, praying and studying with friends.";
-    return '<div class="bf-gate"><p class="bf-serif">' + esc(msg) + "</p>" + (s.moving || s.expired ? btn("opensettings", "Open Account Settings", "bf-btn-gold") : btn("tab-account", "Choose a Username", "bf-btn-gold")) + "</div>";
+    return '<div class="bf-gate"><p class="bf-serif">' + esc(gateMsg()) + "</p>" + (s.moving || s.expired ? btn("opensettings", "Open Account Settings", "bf-btn-gold") : btn("tab-account", "Choose a Username", "bf-btn-gold")) + "</div>";
   }
-  async function renderList() {
-    const my = ++genL, tab = S.tab;
-    if (tab !== "account" && !signedIn()) { list.innerHTML = gate(); return; }
-    let out = "";
-    try {
-      if (tab === "chats") out = await listChats();
-      else if (tab === "communities") out = await listCommunities();
-      else if (tab === "friends") out = await listFriends();
-      else if (tab === "notes") out = await listNotes();
-      else out = wide() ? await listAccountSide() : await accountForm();
-    } catch (e) { if (e && e.signedOut) return signedOutNow(); out = '<div class="bf-status bf-status-err">' + esc(errText(e)) + "</div>"; }
-    if (my !== genL || tab !== S.tab) return;
-    list.innerHTML = out; markActive();
-  }
+  function renderList() { paintChrome(); if (!signedIn()) return; const k = { home: "chats", friends: "friends", notes: "notes", discover: "pub" }[S.sec]; if (k) refresh(k); if (S.sec === "server" && S.server) fetchKey("com:" + S.server, () => API.getCommunity(S.server)).catch(bgErr); }
+  let softT = 0;
+  function renderListSoft() { clearTimeout(softT); softT = setTimeout(renderList, 120); }
 
-  async function listChats() {
-    const chats = await API.getChats();
-    S.badges.chats = chats.reduce((a, c) => a + (c.unread || 0), 0); paintBadges();
-    return '<div class="bf-actrow">' + btn("newdm", "+ New Direct Chat") + btn("newgroup", "+ New Group Chat") + "</div>" + flashRow("chats") +
-      (chats.length ? '<ul class="bf-rows">' + chats.map(c => '<li><button type="button" class="bf-row bf-chatrow" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' + av(c.title) +
-        '<span class="bf-row-l"><span class="bf-row-t">' + (c.kind === "direct" ? dot(c) : "") + esc(c.title) + '</span><span class="bf-row-s">' + (c.kind === "group" ? c.memberCount + " members" : "@" + esc(c.username)) + "</span>" +
-        '<span class="bf-row-p">' + (c.last ? esc((c.last.from.username === meName() ? "You: " : "") + c.last.text) : "No messages yet") + "</span></span>" +
-        '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (c.unread ? '<i class="bf-unread" aria-label="' + c.unread + ' unread"></i>' : "") + "</span></button></li>").join("") + "</ul>"
-        : '<div class="bf-empty-row">No conversations yet. Add a friend in the Friends tab, then message them here.</div>');
+  function chatRow(c) {
+    const me = meName(), mine = c.last && c.last.from && c.last.from.username === me;
+    const avh = c.kind === "direct" ? avDot({ name: c.title, username: c.username, online: c.online }) : '<span class="bf-avw bf-avg">' + av(c.title, false, c.id) + "</span>";
+    return '<li><button type="button" class="bf-row bf-chatrow' + (c.unread ? " bf-unread-row" : "") + '" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' + avh +
+      '<span class="bf-row-l"><span class="bf-row-t">' + esc(c.title) + (c.kind === "group" ? '<span class="bf-pill">' + c.memberCount + "</span>" : "") + "</span>" +
+      '<span class="bf-row-p">' + (c.last ? esc((mine ? "You: " : c.kind === "group" ? (c.last.from.name || "") + ": " : "") + c.last.text) : c.kind === "group" ? esc(c.topic || "Group chat") : "@" + esc(c.username)) + "</span></span>" +
+      '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (c.unread ? '<b class="bf-badge bf-badge-in" aria-label="' + c.unread + ' unread">' + c.unread + "</b>" : "") + "</span></button></li>";
   }
-  async function listCommunities() {
-    const ks = await API.getCommunities();
-    const row = k => '<li><button type="button" class="bf-row" data-act="community" data-id="' + esc(k.id) + '" data-key="community:' + esc(k.id) + '"><span class="bf-row-l"><span class="bf-row-t">' + esc(k.name) + "</span>" +
-      (k.about ? '<span class="bf-row-p">' + esc(k.about) + "</span>" : "") + '<span class="bf-row-s">' + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + " &middot; " + k.channelCount + (k.channelCount === 1 ? " channel" : " channels") + "</span></span>" +
-      '<span class="bf-row-r">' + (k.last ? "<time>" + esc(ago(k.last.at)) + "</time>" : "") + "</span></button></li>";
-    const mine = ks.filter(k => k.joined), other = ks.filter(k => !k.joined);
-    return '<div class="bf-actrow bf-actrow-1">' + btn("newcom", "+ New Community") + "</div>" + flashRow("communities") +
-      '<h3 class="bf-sec">Your Communities</h3>' + (mine.length ? '<ul class="bf-rows">' + mine.map(row).join("") + "</ul>" : '<div class="bf-empty-row">You have not joined a community yet.</div>') +
-      '<h3 class="bf-sec">Discover</h3>' + (other.length ? '<ul class="bf-rows">' + other.map(row).join("") + "</ul>" : '<div class="bf-empty-row">' + (ks.length ? "You have joined every community." : "No communities yet. Start the first one for your church, class or reading plan.") + "</div>");
+  function listChats() {
+    if (!need("chats")) return skel(6);
+    let chats = dget("chats");
+    const q = S.dmQ.trim().toLowerCase();
+    if (q) chats = chats.filter(c => (c.title + " " + (c.username || "") + " " + (c.topic || "")).toLowerCase().includes(q));
+    const fr = dget("friends"), online = fr ? fr.friends.filter(f => f.online) : [];
+    const strip = !q && online.length ? '<div class="bf-online" aria-label="Friends online now">' + online.slice(0, 12).map(f => '<button type="button" class="bf-on-f" data-act="fmsg" data-u="' + esc(f.username) + '" title="Message ' + esc(f.name) + '">' + avDot(f) + "<small>" + esc(f.name.split(" ")[0]) + "</small></button>").join("") + "</div>" : "";
+    return flashRow("chats") + strip + (chats.length ? '<ul class="bf-rows bf-rows-flat">' + chats.map(chatRow).join("") + "</ul>"
+      : '<div class="bf-empty-row">' + (q ? "No conversation matches." : "No conversations yet. Tap the add-friend button to find friends, then message them here.") + "</div>");
   }
-  async function listFriends() {
-    const d = await API.getFriends();
-    const incoming = d.requests.filter(r => r.dir === "in"), outgoing = d.requests.filter(r => r.dir === "out");
-    S.badges.friends = incoming.length; paintBadges();
-    let h = '<form class="bf-searchrow" data-form="usersearch"><input class="bf-input" type="search" name="q" placeholder="Search by @username..." aria-label="Search by username" value="' + esc(S.searchQ) + '" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="bf-btn">Search</button></form>';
+  function listServer() {
+    const id = S.server, k = dget("com:" + id);
+    if (!k) return flashRow("srv") + skel(4);
+    const chOn = S.view && S.view.type === "community" && S.view.id === id ? (S.view.channel || S.lastCh[id] || (k.channels[0] || {}).id) : null;
+    let h = flashRow("srv");
+    if (k.about) h += '<p class="bf-srv-about">' + esc(k.about) + "</p>";
+    h += '<div class="bf-srv-meta">' + (k.visibility === "invite" ? I.lock + "Invite only" : I.globe + "Public") + " &middot; " + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + "</div>";
+    if (k.joined) h += '<button type="button" class="bf-invitecta" data-act="invite" data-id="' + esc(k.id) + '">' + I.addUser + "<span>Invite People</span></button>";
+    else h += '<div class="bf-joincard"><span>You are previewing this server.</span>' + btn("joincom", "Join Server", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</div>";
+    h += '<div class="bf-chsec"><span>Text Channels</span>' + (k.isOwner ? ibtn("newchan", I.plus, "Create Channel", ' data-id="' + esc(k.id) + '"', "bf-ib-sm") : "") + "</div>";
+    h += '<ul class="bf-chlist">' + k.channels.map(ch => '<li><button type="button" class="bf-chan' + (ch.id === chOn ? " on" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '" data-key="channel:' + esc(ch.id) + '">' + I.hash + "<span>" + esc(ch.name) + "</span></button></li>").join("") + "</ul>";
+    return h;
+  }
+  function listDiscover() {
+    let h = '<form class="bf-searchrow" data-form="pubsearch"><input class="bf-input" type="search" name="q" placeholder="Search public servers" aria-label="Search public servers" value="' + esc(S.pubQ) + '" autocomplete="off"><button type="submit" class="bf-btn">Search</button></form>' +
+      '<button type="button" class="bf-row bf-row-card" data-act="joinserver">' + '<span class="bf-srv bf-srv-ic">' + I.link + '</span><span class="bf-row-l"><span class="bf-row-t">Have an invite?</span><span class="bf-row-p">Join a server with an invite link or code</span></span>' + I.chev + "</button>" + flashRow("discover");
+    if (!need("pub")) return h + skel(4);
+    const ks = dget("pub");
+    h += '<h3 class="bf-sec">' + (S.pubQ ? "Results" : "Popular public servers") + "</h3>";
+    h += ks.length ? '<ul class="bf-rows bf-rows-flat">' + ks.map(k => '<li><button type="button" class="bf-row" data-act="community" data-id="' + esc(k.id) + '" data-key="community:' + esc(k.id) + '">' + srvIcon(k, "bf-srv-row") +
+      '<span class="bf-row-l"><span class="bf-row-t">' + esc(k.name) + (k.joined ? '<span class="bf-pill bf-pill-gold">Joined</span>' : "") + "</span>" + (k.about ? '<span class="bf-row-p">' + esc(k.about) + "</span>" : "") +
+      '<span class="bf-row-s">' + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + " &middot; " + k.channelCount + (k.channelCount === 1 ? " channel" : " channels") + "</span></span></button></li>").join("") + "</ul>"
+      : '<div class="bf-empty-row">' + (S.pubQ ? "No public server matches." : "No public servers yet. Start the first one for your church, class or reading plan.") + "</div>";
+    return h;
+  }
+  function listFriends() {
+    let h = '<form class="bf-addf" data-form="usersearch"><label class="bf-label" for="bf-addf-q">Add Friend</label><div class="bf-searchrow"><input id="bf-addf-q" class="bf-input" type="search" name="q" placeholder="Search by @username" aria-label="Search by username" value="' + esc(S.searchQ) + '" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="bf-btn bf-btn-gold">Search</button></div></form>';
     if (S.search) {
-      const act = u => u.relation === "none" ? btn("sendreq", "Send Friend Request", "bf-btn-sm bf-btn-gold", ' data-u="' + esc(u.username) + '"')
-        : u.relation === "incoming" && u.requestId ? btn("acceptreq", "Accept Request", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(u.requestId) + '"')
+      const act = u => u.relation === "none" ? btn("sendreq", "Add", "bf-btn-sm bf-btn-gold", ' data-u="' + esc(u.username) + '"')
+        : u.relation === "incoming" && u.requestId ? btn("acceptreq", "Accept", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(u.requestId) + '"')
         : u.relation === "blocked" ? btn("funblock", "Unblock", "bf-btn-sm", ' data-u="' + esc(u.username) + '"')
         : '<span class="bf-tag">' + ({ friend: "Friends", outgoing: "Request sent", incoming: "Wants to be friends" }[u.relation] || "") + "</span>";
-      h += '<div class="bf-results" aria-live="polite">' + (S.search.length ? S.search.map(u => '<div class="bf-res"><span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" + act(u) + "</div>").join("")
+      h += '<div class="bf-results" aria-live="polite">' + (S.search.length ? S.search.map(u => '<div class="bf-res">' + av(u.name, false, u.username) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" + act(u) + "</div>").join("")
         : '<div class="bf-empty-row">No one matches that username.</div>') + "</div>";
     }
     h += flashRow("friends");
-    const pn = incoming.length + outgoing.length;
-    h += '<button type="button" class="bf-sec bf-sec-btn" data-act="togglepending" aria-expanded="' + S.pendingOpen + '"><span>Pending (' + pn + ")</span>" + (S.pendingOpen ? I.chevDown : I.chev) + "</button>";
-    if (S.pendingOpen) {
-      h += pn ? '<ul class="bf-rows">' + incoming.map(r => '<li class="bf-req"><span class="bf-row-l"><span class="bf-row-t">' + esc(r.user.name) + '</span><span class="bf-row-s">@' + esc(r.user.username) + " &middot; wants to be friends</span></span>" +
-        '<span class="bf-req-a">' + btn("acceptreq", "Accept", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(r.id) + '"') + btn("declinereq", "Decline", "bf-btn-sm", ' data-id="' + esc(r.id) + '"') + "</span></li>").join("") +
-        outgoing.map(r => '<li class="bf-req"><span class="bf-row-l"><span class="bf-row-t">' + esc(r.user.name) + '</span><span class="bf-row-s">@' + esc(r.user.username) + " &middot; request sent</span></span>" +
-        '<span class="bf-req-a">' + btn("cancelreq", "Cancel", "bf-btn-sm", ' data-id="' + esc(r.id) + '"') + "</span></li>").join("") + "</ul>" : '<div class="bf-empty-row">No pending requests.</div>';
-    }
-    h += '<h3 class="bf-sec">All Friends (' + d.friends.length + ")</h3>";
-    h += d.friends.length ? '<ul class="bf-rows">' + d.friends.map(u => {
+    if (!need("friends")) return h + skel(5);
+    const d = dget("friends");
+    const incoming = d.requests.filter(r => r.dir === "in"), outgoing = d.requests.filter(r => r.dir === "out"), pn = incoming.length + outgoing.length;
+    const F = S.friendsFilter;
+    h += '<div class="bf-chips" role="tablist" aria-label="Show friends">' + [["online", "Online"], ["all", "All"], ["pending", "Pending" + (incoming.length ? " (" + incoming.length + ")" : "")], ["blocked", "Blocked"]].map(([k, t]) => '<button type="button" role="tab" class="bf-chip' + (F === k ? " on" : "") + '" aria-selected="' + (F === k) + '" data-act="ffilter" data-f="' + k + '">' + esc(t) + "</button>").join("") + "</div>";
+    const friendRow = u => {
       const menuOpen = S.friendsOpenMenu === u.username;
-      return '<li class="bf-friend"><div class="bf-friend-r">' + av(u.name) + '<span class="bf-row-l"><span class="bf-row-t">' + dot(u) + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span>" + (u.status ? '<span class="bf-row-p">' + esc(u.status) + "</span>" : "") + "</span>" +
-        '<span class="bf-friend-a">' + ibtn("fmsg", I.msg, "Message " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fcall", I.call, "Call " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fnote", I.note, "Shared note with " + u.name, ' data-u="' + esc(u.username) + '"') +
+      return '<li class="bf-friend"><div class="bf-friend-r">' + avDot(u) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">' + (u.status ? esc(u.status) : "@" + esc(u.username)) + "</span></span>" +
+        '<span class="bf-friend-a">' + ibtn("fmsg", I.msg, "Message " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fcall", I.call, "Call " + u.name, ' data-u="' + esc(u.username) + '"') +
         ibtn("fmenu", I.more, "More for " + u.name, ' data-u="' + esc(u.username) + '" aria-expanded="' + menuOpen + '"', menuOpen ? "on" : "") + "</span></div>" +
-        (menuOpen ? '<div class="bf-inline">' + btn("fremove", "Remove Friend", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fblock", "Block User", "bf-btn-sm bf-btn-crimsonline", ' data-u="' + esc(u.username) + '"') + btn("fmenu", "Cancel", "bf-btn-sm bf-btn-quiet", ' data-u="' + esc(u.username) + '"') + "</div>" : "") + "</li>";
-    }).join("") + "</ul>" : '<div class="bf-empty-row">No friends yet. Search by @username above to send your first friend request.</div>';
-    if (d.blocked && d.blocked.length) h += '<h3 class="bf-sec">Blocked (' + d.blocked.length + ')</h3><ul class="bf-rows">' + d.blocked.map(u => '<li class="bf-req"><span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + '</span></span><span class="bf-req-a">' + btn("funblock", "Unblock", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + "</span></li>").join("") + "</ul>";
+        (menuOpen ? '<div class="bf-inline">' + btn("fnote", "Shared Note", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fremove", "Remove Friend", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fblock", "Block", "bf-btn-sm bf-btn-crimsonline", ' data-u="' + esc(u.username) + '"') + "</div>" : "") + "</li>";
+    };
+    if (F === "pending" || (F === "all" && incoming.length)) {
+      const n = F === "pending" ? pn : incoming.length;
+      h += '<h3 class="bf-sec">Pending &mdash; ' + n + "</h3>";
+      h += n ? '<ul class="bf-rows bf-rows-flat">' + incoming.map(r => '<li class="bf-req">' + av(r.user.name, false, r.user.username) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(r.user.name) + '</span><span class="bf-row-s">@' + esc(r.user.username) + " &middot; wants to be friends</span></span>" +
+        '<span class="bf-req-a">' + btn("acceptreq", "Accept", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(r.id) + '"') + btn("declinereq", "Decline", "bf-btn-sm", ' data-id="' + esc(r.id) + '"') + "</span></li>").join("") +
+        (F === "pending" ? outgoing.map(r => '<li class="bf-req">' + av(r.user.name, false, r.user.username) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(r.user.name) + '</span><span class="bf-row-s">@' + esc(r.user.username) + " &middot; request sent</span></span>" +
+        '<span class="bf-req-a">' + btn("cancelreq", "Cancel", "bf-btn-sm", ' data-id="' + esc(r.id) + '"') + "</span></li>").join("") : "") + "</ul>" : '<div class="bf-empty-row">No pending requests.</div>';
+    }
+    if (F === "online" || F === "all") {
+      const on = d.friends.filter(f => f.online), off = d.friends.filter(f => !f.online);
+      h += '<h3 class="bf-sec">Online &mdash; ' + on.length + "</h3>" + (on.length ? '<ul class="bf-rows bf-rows-flat">' + on.map(friendRow).join("") + "</ul>" : '<div class="bf-empty-row">' + (d.friends.length ? "No friends are online right now." : "No friends yet. Search by @username above to send your first friend request.") + "</div>");
+      if (F === "all" && off.length) h += '<h3 class="bf-sec">Offline &mdash; ' + off.length + '</h3><ul class="bf-rows bf-rows-flat">' + off.map(friendRow).join("") + "</ul>";
+    }
+    if (F === "blocked") h += '<h3 class="bf-sec">Blocked &mdash; ' + (d.blocked || []).length + "</h3>" + ((d.blocked || []).length ? '<ul class="bf-rows bf-rows-flat">' + d.blocked.map(u => '<li class="bf-req">' + av(u.name, false, u.username) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + '</span></span><span class="bf-req-a">' + btn("funblock", "Unblock", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + "</span></li>").join("") + "</ul>" : '<div class="bf-empty-row">You have not blocked anyone.</div>');
     return h;
   }
-  async function listNotes() {
-    const ns = await API.getNotes();
-    return '<div class="bf-actrow bf-actrow-1">' + btn("newnote", "+ New Shared Note") + "</div>" + flashRow("notes") +
-      (ns.length ? '<ul class="bf-rows">' + ns.map(n => '<li><button type="button" class="bf-row" data-act="note" data-id="' + esc(n.id) + '" data-key="note:' + esc(n.id) + '"><span class="bf-row-l"><span class="bf-row-t bf-serif">' + esc(n.title) + "</span>" +
-        '<span class="bf-row-s">' + (n.kind === "direct" ? "1-on-1 with " + esc((n.collaborators.find(c => c.username !== meName()) || {}).name || "") : "Group &middot; " + n.collaborators.length + " collaborators") + "</span>" +
-        '<span class="bf-row-p">' + esc(n.preview || "Empty note") + '</span></span><span class="bf-row-r"><time>' + esc(ago(n.updated)) + "</time></span></button></li>").join("") + "</ul>"
-        : '<div class="bf-empty-row">No shared notes yet. Start one with a friend to study together.</div>');
+  function listNotes() {
+    if (!need("notes")) return flashRow("notes") + skel(4);
+    const ns = dget("notes");
+    return flashRow("notes") + (ns.length ? '<ul class="bf-rows bf-rows-flat">' + ns.map(n => '<li><button type="button" class="bf-row" data-act="note" data-id="' + esc(n.id) + '" data-key="note:' + esc(n.id) + '"><span class="bf-avw bf-avnote">' + I.note + '</span><span class="bf-row-l"><span class="bf-row-t">' + esc(n.title) + "</span>" +
+      '<span class="bf-row-s">' + (n.kind === "direct" ? "With " + esc((n.collaborators.find(c => c.username !== meName()) || {}).name || "") : "Group &middot; " + n.collaborators.length + " people") + "</span>" +
+      '<span class="bf-row-p">' + esc(n.preview || "Empty note") + '</span></span><span class="bf-row-r"><time>' + esc(ago(n.updated)) + "</time></span></button></li>").join("") + "</ul>"
+      : '<div class="bf-empty-row">No shared notes yet. Start one with a friend to study together.</div>');
   }
-  async function listAccountSide() {
-    if (!signedIn()) return '<div class="bf-acc-side"><p class="bf-serif">Welcome to Fellowship.</p><p class="bf-muted">Choose your @username in the panel to the right.</p></div>';
-    const p = S.session.profile || await API.getProfile();
-    return '<div class="bf-acc-side"><div class="bf-row-t bf-serif bf-big">' + esc(p.name) + '</div><div class="bf-row-s">@' + esc(p.username) + "</div>" + (p.status ? '<div class="bf-row-p">' + esc(p.status) + "</div>" : "") + "</div>" +
-      '<ul class="bf-rows"><li><button type="button" class="bf-row" data-act="jump" data-to="bf-acc-id"><span class="bf-row-l"><span class="bf-row-t">Identity</span></span>' + I.chev + "</button></li>" +
-      '<li><button type="button" class="bf-row" data-act="jump" data-to="bf-acc-priv"><span class="bf-row-l"><span class="bf-row-t">Presence &amp; Privacy</span></span>' + I.chev + "</button></li></ul>";
+  const SETTINGS = [["account", "My Account", I.user], ["privacy", "Privacy & Safety", I.shield], ["calls", "Voice & Calls", I.call], ["app", "Bibley Account & Sync", I.gear]];
+  function listSettings() {
+    const m = dget("me") || S.session || {}, u = m.user || {};
+    return '<div class="bf-set-id">' + avDot({ name: u.name, username: u.username, online: true }, true) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name || "") + '</span><span class="bf-row-s">@' + esc(u.username || "") + "</span></span></div>" +
+      '<h3 class="bf-sec">User Settings</h3><ul class="bf-rows bf-rows-flat">' + SETTINGS.map(([k, t, ic]) => '<li><button type="button" class="bf-row bf-setrow" data-act="settings" data-page="' + k + '" data-key="settings:' + k + '"><span class="bf-avw bf-avnote">' + ic + '</span><span class="bf-row-l"><span class="bf-row-t">' + esc(t) + "</span></span>" + I.chev + "</button></li>").join("") + "</ul>" +
+      '<ul class="bf-rows bf-rows-flat bf-rows-gap"><li><button type="button" class="bf-row bf-setrow" data-act="close"><span class="bf-avw bf-avnote">' + I.book + '</span><span class="bf-row-l"><span class="bf-row-t">Back to Bible</span></span></button></li></ul>';
   }
 
-  async function accountForm() {
-    if (!signedIn()) {
-      const s = S.session || {};
-      if (s.moving || s.expired) return '<div class="bf-form bf-titlepage"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div>' + gate() + "</div>";
-      return '<div class="bf-form bf-titlepage"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">Read together. Pray together. Study together.</p>' +
-        '<form data-form="claim" class="bf-fields">' + field("Display Name", "name", "text", "", "name", "bf-input-serif", "Your name") + field("@username", "username", "text", "", "username", "", "3 to 24 letters, numbers, _ or -") +
-        '<button type="submit" class="bf-btn bf-btn-gold bf-btn-block">Start Fellowship</button>' + flashRow("auth") +
-        '<p class="bf-muted bf-small">This becomes your Bibley account on this device, with no password needed. Add one later in Settings to use it on another device.</p>' +
-        btn("opensettings", "I already have a Bibley account", "bf-btn-quiet bf-btn-block") + "</form></div>";
-    }
-    const p = await API.getProfile();
-    S.session.profile = p;
-    return '<form class="bf-form" data-form="profile"><section id="bf-acc-id" class="bf-fsec"><h3 class="bf-fh">Identity</h3>' +
-      field("Display Name", "name", "text", p.name, "name", "bf-input-serif") +
-      '<div class="bf-field"><span class="bf-label">@username</span><div class="bf-serif">@' + esc(p.username) + '</div><small class="bf-muted bf-small">Friends find you by this name.</small></div>' +
-      field("Current Study Status", "status", "text", p.status, "off", "", "Reading through Isaiah") + "</section>" +
-      '<section id="bf-acc-priv" class="bf-fsec"><h3 class="bf-fh">Presence &amp; Privacy</h3>' +
-      check("showOnline", "Show Online Status", "Displays a small dot next to your name in friends lists.", p.showOnline) +
-      check("allowCommunityDM", "Allow Direct Messages from Community Members", "Members of communities you joined can start a chat with you.", p.allowCommunityDM) +
-      check("callsFriendsOnly", "Allow Voice Calls from Friends Only", "People who are not your friends cannot ring you.", p.callsFriendsOnly) + "</section>" +
-      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button>' + btn("opensettings", "Account Settings") + "</div>" + flashRow("profile") +
-      (p.hasPassword ? "" : '<p class="bf-muted bf-small">Your account has no password yet. Set one in Account Settings to sign in on another device.</p>') + "</section></form>";
+  function verseBlock(v) {
+    if (!v) return "";
+    return '<div class="bf-verse"><div class="bf-verse-ref">' + esc(v.ref) + (v.version ? ' <small>' + esc(String(v.version).toUpperCase()) + "</small>" : "") + "</div>" +
+      (v.text ? '<div class="bf-verse-t">' + esc(v.text) + "</div>" : "") +
+      (v.b != null ? '<button type="button" class="bf-link" data-act="goverse" data-b="' + (+v.b) + '" data-c="' + (+v.c || 1) + '">Open passage</button>' : "") + "</div>";
   }
+  const INV_RE = /[?&#]invite=([a-z0-9]{6,16})/i;
+  function msgEntry(m) {
+    const s = m.sender || {};
+    const mine = s.username === meName();
+    const inv = m.text && m.text.match(INV_RE);
+    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine, s.username) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
+      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) +
+      (inv ? '<button type="button" class="bf-invcard" data-act="joininvite" data-code="' + esc(inv[1].toLowerCase()) + '">' + I.link + "<span>Server invite</span><b>Open</b></button>" : "") + "</div></article>";
+  }
+  function stream(msgs, empty) {
+    return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
+  }
+  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-btn bf-btn-gold">Send</button></form>';
+  function scrollStream() { const s = main && main.querySelector(".bf-stream"); if (s) s.scrollTop = s.scrollHeight; }
   function field(label, name, type, val, ac, cls, ph) {
     const id = "bf-f-" + name + "-" + Math.random().toString(36).slice(2, 6);
     return '<label class="bf-field" for="' + id + '"><span class="bf-label">' + esc(label) + '</span><input id="' + id + '" class="bf-input' + (cls ? " " + cls : "") + '" type="' + type + '" name="' + name + '" value="' + esc(val) + '" autocomplete="' + ac + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + (type !== "password" ? ' maxlength="120"' : "") + "></label>";
   }
   function check(name, label, hint, on) { return sw(' name="' + name + '"' + (on ? " checked" : ""), label, hint); }
+  const radio = (name, val, title, sub, on, ic) => '<label class="bf-check bf-check-row bf-radio">' + (ic ? '<span class="bf-avw bf-avnote">' + ic + "</span>" : "") + '<span class="bf-check-t"><span>' + esc(title) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><input type="radio" name="' + name + '" value="' + esc(val) + '"' + (on ? " checked" : "") + "></label>";
 
-  async function renderMain() {
+  function accountFormHTML() {
+    const s = S.session || {};
+    if (s.moving || s.expired) return '<div class="bf-form bf-titlepage"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div>' + gate() + "</div>";
+    return '<div class="bf-form bf-titlepage"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">Read together. Pray together. Study together.</p>' +
+      '<form data-form="claim" class="bf-fields">' + field("Display Name", "name", "text", "", "name", "bf-input-serif", "Your name") + field("@username", "username", "text", "", "username", "", "3 to 24 letters, numbers, _ or -") +
+      '<button type="submit" class="bf-btn bf-btn-gold bf-btn-block">Start Fellowship</button>' + flashRow("auth") +
+      '<p class="bf-muted bf-small">This becomes your Bibley account on this device, with no password needed. Add one later in Settings to use it on another device.</p>' +
+      btn("opensettings", "I already have a Bibley account", "bf-btn-quiet bf-btn-block") + "</form></div>";
+  }
+  async function viewSettings(v) {
+    const page = v.page || "account", title = (SETTINGS.find(x => x[0] === page) || [0, "Settings"])[1];
+    if (page === "app") return head(title, "") + '<div class="bf-dbody bf-form"><section class="bf-fsec"><p class="bf-muted">Your Bibley account, password, devices and Cloud Sync live in the app Settings.</p><div class="bf-btnrow">' + btn("opensettings", "Open Account Settings", "bf-btn-gold") + "</div></section></div>";
+    if (page === "calls") {
+      const vc = window.BibleyVoiceClean, np = "Notification" in window ? Notification.permission : "unsupported";
+      return head(title, "") + '<form class="bf-dbody bf-form" data-form="prefs"><section class="bf-fsec"><h3 class="bf-fh">Incoming Calls</h3>' +
+        sw(' data-pref="ring"' + (prefs().ring ? " checked" : ""), "Ringtone", "Play a soft ring when a friend calls you, on any screen in Bibley.") +
+        '<div class="bf-sw-row bf-check"><span class="bf-check-t"><span>Alerts when Bibley is in the background</span><small>' + esc(np === "granted" ? "On. A call shows as a notification while Bibley is open in another tab." : np === "denied" ? "Blocked in your browser settings." : np === "unsupported" ? "This browser can't show notifications." : "Show a notification for a call while Bibley is in another tab.") + "</small></span>" +
+        (np === "default" ? btn("notifyperm", "Turn On", "bf-btn-sm") : "") + "</div></section>" +
+        (vc ? '<section class="bf-fsec"><h3 class="bf-fh">Your Voice</h3>' + sw(' data-pref="clean"' + (vc.enabled() ? " checked" : ""), "Clean my voice", "Removes background noise from your microphone before friends hear it (voiceclean " + esc(vc.version) + ").") + "</section>" : "") +
+        flashRow("prefs") + "</form>";
+    }
+    const p = await load("me", FETCH.me).then(m => m.profile);
+    if (page === "privacy") return head(title, "") + '<form class="bf-dbody bf-form" data-form="privacy"><section class="bf-fsec"><h3 class="bf-fh">Presence</h3>' +
+      check("showOnline", "Show Online Status", "Friends see a green dot on your picture while you use Bibley.", p.showOnline) + "</section>" +
+      '<section class="bf-fsec"><h3 class="bf-fh">Who Can Reach You</h3>' + check("allowCommunityDM", "Direct Messages from Server Members", "People in servers you joined can start a chat with you.", p.allowCommunityDM) +
+      check("callsFriendsOnly", "Voice Calls from Friends Only", "People who are not your friends cannot ring you.", p.callsFriendsOnly) + "</section>" + flashRow("privacy") + "<p class=\"bf-muted bf-small\">Changes save as you switch them.</p></form>";
+    return head(title, "") + '<form class="bf-dbody bf-form" data-form="profile"><section class="bf-fsec bf-profile-card"><div class="bf-banner" style="--h:' + hue(p.username) + '"></div><div class="bf-profile-id">' + avDot({ name: p.name, username: p.username, online: p.showOnline }, true) +
+      '<span><b class="bf-serif">' + esc(p.name) + "</b><small>@" + esc(p.username) + "</small></span></div></section>" +
+      '<section class="bf-fsec"><h3 class="bf-fh">Profile</h3>' + field("Display Name", "name", "text", p.name, "name", "bf-input-serif") +
+      '<div class="bf-field"><span class="bf-label">@username</span><div class="bf-serif">@' + esc(p.username) + '</div><small class="bf-muted bf-small">Friends find you by this name.</small></div>' +
+      field("Study Status", "status", "text", p.status, "off", "", "Reading through Isaiah") + "</section>" +
+      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("profile") +
+      (p.hasPassword ? "" : '<p class="bf-muted bf-small">Your account has no password yet. Set one in Bibley Account &amp; Sync to sign in on another device.</p>') + "</section></form>";
+  }
+
+  async function renderMain(o) {
+    const keep = !!(o && o.keep);
     const v = S.view, my = ++genM;
+    if (keep && (!v || (v.type !== "chat" && v.type !== "community"))) return;
+    let snap = null;
+    if (keep) {
+      const inp = main.querySelector(".bf-composer input"), st = main.querySelector(".bf-stream");
+      snap = { text: inp ? inp.value : "", focus: !!inp && document.activeElement === inp, sel: inp ? [inp.selectionStart, inp.selectionEnd] : null,
+        bottom: st ? st.scrollHeight - st.scrollTop - st.clientHeight < 80 : true, top: st ? st.scrollTop : 0, view: viewKey(v) };
+    }
+    S.mkeys = new Set();
     let out = "";
     PL.key = ""; PL.m = 0;
     try {
       if (!v) out = emptyMain();
       else if (v.type === "chat") out = await viewChat(v);
-      else if (v.type === "newdm") out = await viewNewDM();
-      else if (v.type === "newgroup") out = await viewNewGroup();
+      else if (v.type === "newdm" || v.type === "newchat") out = await viewNewChat();
+      else if (v.type === "newgroup") out = await viewNewChat(true);
       else if (v.type === "community") out = await viewCommunity(v);
       else if (v.type === "newcom") out = viewNewCommunity();
+      else if (v.type === "addserver") out = viewAddServer();
+      else if (v.type === "joininvite") out = await viewJoinInvite(v);
+      else if (v.type === "invite") out = await viewInvite(v);
+      else if (v.type === "srvsettings") out = await viewSrvSettings(v);
+      else if (v.type === "newchan") out = viewNewChannel(v);
+      else if (v.type === "discoverhome") out = emptyMain();
       else if (v.type === "note") out = await viewNote(v);
       else if (v.type === "newnote") out = await viewNewNote(v);
       else if (v.type === "call") out = viewCall();
       else if (v.type === "share") out = await viewShare(v);
-      else if (v.type === "account") out = '<div class="bf-dbody bf-acc-main">' + await accountForm() + "</div>";
-    } catch (e) { if (e && e.signedOut) { signedOutNow(); return; } out = head("Fellowship", "") + '<div class="bf-dbody"><div class="bf-status bf-status-err">' + esc(errText(e)) + "</div></div>"; }
+      else if (v.type === "settings") out = await viewSettings(v);
+      else if (v.type === "account") out = '<div class="bf-dbody bf-acc-main">' + accountFormHTML() + "</div>";
+    } catch (e) { if (e && e.signedOut) { signedOutNow(e); return; } out = head("Fellowship", "") + '<div class="bf-dbody"><div class="bf-status bf-status-err">' + esc(errText(e)) + "</div></div>"; }
     if (my !== genM) return;
     main.innerHTML = out;
     main.dataset.view = v ? v.type : "";
-    if (v && (v.type === "chat" || v.type === "community")) scrollStream();
+    if (keep && snap && snap.view === viewKey(v)) {
+      const inp = main.querySelector(".bf-composer input"); if (inp) { inp.value = snap.text; if (snap.focus) { inp.focus(); try { inp.setSelectionRange(snap.sel[0], snap.sel[1]); } catch (e) {} } }
+      const st = main.querySelector(".bf-stream"); if (st) st.scrollTop = snap.bottom ? st.scrollHeight : snap.top;
+    } else if (v && (v.type === "chat" || v.type === "community")) scrollStream();
     if (v && v.type === "call") meterPaint();
-    pollSoon();
+    if (!keep) pollSoon();
   }
-  function renderListSoft() { const y = list.scrollTop; renderList().then(() => { list.scrollTop = y; }); }
   function emptyMain() {
-    return '<div class="bf-blank"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">' +
-      esc({ chats: "Choose a conversation, or start a new one.", communities: "Choose a community to read its channels.", friends: "Message, call or share a note with a friend.", notes: "Choose a shared note to open it.", account: "" }[S.tab] || "") + "</p></div>";
+    const line = { home: "Choose a conversation, or start a new one.", server: "Choose a channel.", discover: "Choose a public server to preview it, or join one with an invite.", friends: "Message, call or share a note with a friend.", notes: "Choose a shared note to open it.", settings: "" }[S.sec] || "";
+    return '<div class="bf-blank"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">' + esc(line) + "</p></div>";
   }
   function setStream(key, msgs) { PL.key = key; PL.m = msgs.reduce((a, m) => Math.max(a, +m.n || 0), 0); }
 
   async function viewChat(v) {
-    const c = await API.getChat(v.id);
+    const c = await load("chat:" + v.id, () => API.getChat(v.id));
     const sub = c.kind === "group" ? c.memberCount + " Members" + (c.topic ? " &middot; " + esc(c.topic) : "") : "@" + esc(c.username);
-    const right = lbtn("callchat", I.call, "Voice Call", ' data-id="' + esc(c.id) + '"') + lbtn("chatnote", I.note, "Shared Note", ' data-id="' + esc(c.id) + '"') +
-      (c.kind === "group" ? lbtn("groupinfo", I.info, "Group Info", ' aria-pressed="' + S.info + '"', S.info ? "on" : "") : "");
+    const right = ibtn("callchat", I.call, "Start Voice Call", ' data-id="' + esc(c.id) + '"', "bf-ib-ring") + ibtn("chatnote", I.note, "Shared Note", ' data-id="' + esc(c.id) + '"', "bf-ib-ring") +
+      (c.kind === "group" ? ibtn("groupinfo", I.users, "Group Info", ' aria-pressed="' + S.info + '"', "bf-ib-ring" + (S.info ? " on" : "")) : "");
     let info = "";
     if (c.kind === "group" && S.info) {
-      const fr = await API.getFriends(), can = fr.friends.filter(f => !c.members.some(m => m.username === f.username));
+      const fr = await load("friends", FETCH.friends), can = fr.friends.filter(f => !c.members.some(m => m.username === f.username));
       info = '<aside class="bf-sub" aria-label="Group Info"><div class="bf-sub-h"><h3 class="bf-fh">Group Info</h3>' + btn("groupinfo", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
         (c.topic ? '<div class="bf-sub-sec"><span class="bf-label">Topic</span><div class="bf-serif">' + esc(c.topic) + "</div></div>" : "") +
         '<div class="bf-sub-sec"><span class="bf-label">Members (' + c.members.length + ')</span><ul class="bf-mini">' + c.members.map(m => '<li><span><b>' + esc(m.name) + '</b><small>@' + esc(m.username) + '</small></span><em>' + esc(m.role) + "</em></li>").join("") + "</ul></div>" +
@@ -10683,47 +10987,104 @@ try {
         flashRow("group") + '<div class="bf-sub-sec">' + btn("leavegroup", "Leave Group", "bf-btn-crimsonline bf-btn-block", ' data-id="' + esc(c.id) + '"') + "</div></aside>";
     }
     setStream("chat:" + c.id, c.messages);
-    const last = PL.m; if (last) API.markChatRead(c.id, last).then(() => { if (S.tab === "chats" && S.open) renderListSoft(); }).catch(() => {});
-    const thread = '<div class="bf-thread">' + flashRow("chat") + stream(c.messages) + composer("chatsend", "Write a message") + "</div>";
-    return head(c.title, sub, right) + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + thread + info + "</div>";
+    const last = PL.m;
+    const row = (dget("chats") || []).find(x => x.id === c.id);
+    if (last && (!row || row.unread)) {
+      if (row) { const ch = dget("chats").map(x => x.id === c.id ? Object.assign({}, x, { unread: 0 }) : x); dset("chats", ch); }
+      API.markChatRead(c.id, last).catch(() => {});
+    }
+    const lead = c.kind === "direct" ? avDot({ name: c.title, username: c.username, online: c.online }) : '<span class="bf-avw bf-avg">' + av(c.title, false, c.id) + "</span>";
+    const thread = '<div class="bf-thread">' + flashRow("chat") + stream(c.messages, c.kind === "direct" ? "This is the beginning of your conversation with " + c.title + "." : "Welcome to " + c.title + ". Say hello.") + composer("chatsend", "Message " + (c.kind === "direct" ? "@" + c.username : c.title)) + "</div>";
+    return head(c.title, sub, right, lead) + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + thread + info + "</div>";
   }
-  async function viewNewDM() {
-    const d = await API.getFriends();
-    return head("New Direct Chat", "Choose a friend") + '<div class="bf-dbody">' + (d.friends.length ? '<ul class="bf-rows bf-rows-boxed">' + d.friends.map(u => '<li><button type="button" class="bf-row" data-act="fmsg" data-u="' + esc(u.username) + '"><span class="bf-row-l"><span class="bf-row-t">' + dot(u) + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" + I.chev + "</button></li>").join("") + "</ul>"
-      : '<div class="bf-empty-row">No friends yet. Search by @username in the Friends tab first.</div>') + "</div>";
-  }
-  async function viewNewGroup() {
-    const d = await API.getFriends();
-    return head("New Group Chat", "Name it and choose friends") + '<form class="bf-dbody bf-form" data-form="creategroup">' +
+  async function viewNewChat(groupFirst) {
+    const d = await load("friends", FETCH.friends);
+    const rows = d.friends.length ? '<ul class="bf-rows bf-rows-boxed">' + d.friends.map(u => '<li><button type="button" class="bf-row" data-act="fmsg" data-u="' + esc(u.username) + '">' + avDot(u) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" + I.chev + "</button></li>").join("") + "</ul>"
+      : '<div class="bf-empty-row">No friends yet. Use Add Friends first.</div>';
+    const group = '<form class="bf-form bf-form-inline" data-form="creategroup"><h3 class="bf-fh">New Group Chat</h3>' +
       field("Group Name", "name", "text", "", "off", "bf-input-serif", "Wednesday Men's Study") + field("Group Topic / Book (optional)", "topic", "text", "", "off", "", "Romans") +
       '<div class="bf-field"><span class="bf-label">Friends</span><div class="bf-checklist">' + (d.friends.length ? d.friends.map(u => sw(' name="m" value="' + esc(u.username) + '"', u.name, "@" + u.username, "bf-check-row")).join("") : '<div class="bf-empty-row">No friends yet. Add friends first.</div>') + "</div></div>" +
-      flashRow("newgroup") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Group</button>' + btn("back", "Cancel") + "</div></form>";
+      flashRow("newgroup") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Group</button></div></form>';
+    return head("New Message", "Message one friend, or start a group") + '<div class="bf-dbody bf-pad">' + (groupFirst ? group + '<h3 class="bf-sec">Direct Message</h3>' + rows : '<h3 class="bf-sec">Direct Message</h3>' + rows + group) + "</div>";
+  }
+  function viewAddServer() {
+    return head("Add a Server", "Your servers are where you read and pray together") + '<div class="bf-dbody bf-pad bf-addsrv">' +
+      '<button type="button" class="bf-bigopt" data-act="newcom">' + '<span class="bf-srv bf-srv-ic">' + I.plus + '</span><span><b>Create My Own</b><small>For your church, small group, class or family</small></span>' + I.chev + "</button>" +
+      '<h3 class="bf-sec">Have an invite already?</h3><form class="bf-form bf-form-inline" data-form="joincode"><label class="bf-field"><span class="bf-label">Invite link or code</span><input class="bf-input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="' + esc(inviteUrl("hTKzmak2")) + '"></label>' +
+      flashRow("joincode") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Join Server</button></div></form>' +
+      '<button type="button" class="bf-bigopt" data-act="sec" data-sec="discover">' + '<span class="bf-srv bf-srv-ic">' + I.compassL + '</span><span><b>Explore Public Servers</b><small>Find a community in the Bibley directory</small></span>' + I.chev + "</button></div>";
   }
   function viewNewCommunity() {
-    return head("New Community", "Anyone on Bibley can find and join it") + '<form class="bf-dbody bf-form" data-form="createcom">' +
-      field("Community Name", "name", "text", "", "off", "bf-input-serif", "Through the Bible in a Year") +
+    return head("Create a Server", "Give it a name and choose who can find it") + '<form class="bf-dbody bf-form" data-form="createcom">' +
+      field("Server Name", "name", "text", "", "off", "bf-input-serif", "Through the Bible in a Year") +
       '<label class="bf-field"><span class="bf-label">About (optional)</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" placeholder="What you read and when"></label>' +
-      flashRow("newcom") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Community</button>' + btn("back", "Cancel") + "</div></form>";
+      '<div class="bf-field"><span class="bf-label">Who can join</span><div class="bf-checklist bf-checklist-flat">' +
+      radio("visibility", "invite", "Invite only", "Hidden from Discover. People join with an invite link from a member.", true, I.lock) +
+      radio("visibility", "public", "Public", "Listed in Discover, so anyone on Bibley can find and join it.", false, I.globe) + "</div></div>" +
+      flashRow("newcom") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Server</button>' + btn("back", "Cancel") + "</div></form>";
+  }
+  function viewNewChannel(v) {
+    return head("Create Channel", "") + '<form class="bf-dbody bf-form" data-form="addchan" data-id="' + esc(v.id) + '">' +
+      '<label class="bf-field"><span class="bf-label">Channel Name</span><span class="bf-hashin">' + I.hash + '<input class="bf-input" name="name" maxlength="40" placeholder="prayer-requests" autocomplete="off" autocapitalize="none"></span></label>' +
+      '<label class="bf-field"><span class="bf-label">Topic (optional)</span><input class="bf-input" name="topic" maxlength="120" placeholder="What this channel is for" autocomplete="off"></label>' +
+      flashRow("newchan") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Channel</button>' + btn("back", "Cancel") + "</div></form>";
+  }
+  async function viewJoinInvite(v) {
+    let j = null, err = "";
+    try { j = await API.getInvite(v.code); } catch (e) { if (e && e.signedOut) throw e; err = errText(e); }
+    if (!j) return head("Join a Server", "") + '<div class="bf-dbody bf-pad"><div class="bf-status bf-status-err">' + esc(err) + '</div><div class="bf-btnrow">' + btn("addserver", "Try Another Invite") + "</div></div>";
+    const k = j.community;
+    return head("Join a Server", "") + '<div class="bf-dbody bf-pad"><div class="bf-invprev">' + srvIcon(k, "bf-srv-big") + '<div class="bf-label">You have been invited to join</div><h3 class="bf-tp-title bf-invname">' + esc(k.name) + "</h3>" +
+      (k.about ? '<p class="bf-muted">' + esc(k.about) + "</p>" : "") + '<div class="bf-srv-meta">' + (k.visibility === "invite" ? I.lock + "Invite only" : I.globe + "Public") + " &middot; " + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + "</div>" +
+      flashRow("joininvite") + (k.joined ? btn("server", "Open Server", "bf-btn-gold bf-btn-block", ' data-id="' + esc(k.id) + '"') : btn("acceptinvite", "Accept Invite", "bf-btn-gold bf-btn-block", ' data-code="' + esc(j.invite.code) + '"')) + "</div></div>";
+  }
+  async function viewInvite(v) {
+    const k = await load("com:" + v.id, () => API.getCommunity(v.id));
+    const inv = S.invite && S.invite.id === v.id ? S.invite : null;
+    if (!inv) {
+      S.invite = { id: v.id, loading: true };
+      API.createInvite(v.id, {}).then(r => { if (S.invite && S.invite.id === v.id) { S.invite = { id: v.id, code: r.code, maxUses: r.maxUses, expires: r.expires }; if (S.view && S.view.type === "invite") renderMain(); } })
+        .catch(e => { if (S.invite && S.invite.id === v.id) { S.invite = { id: v.id, err: errText(e) }; if (S.view && S.view.type === "invite") renderMain(); } });
+    }
+    const fr = await load("friends", FETCH.friends);
+    const url = inv && inv.code ? inviteUrl(inv.code) : "";
+    const box = inv && inv.err ? '<div class="bf-status bf-status-err">' + esc(inv.err) + "</div>" : '<div class="bf-linkbox"><input class="bf-input" readonly value="' + esc(url || "Making your link...") + '" aria-label="Invite link" data-sel="1"><button type="button" class="bf-btn bf-btn-gold" data-act="copyinvite"' + (url ? "" : " disabled") + ">Copy</button></div>";
+    const life = inv && inv.code ? (inv.expires ? "Expires " + stamp(inv.expires) : "Never expires") + (inv.maxUses ? " &middot; " + inv.maxUses + (inv.maxUses === 1 ? " use" : " uses") : "") : "";
+    const sent = S.invSent || {};
+    return head("Invite People", esc(k.name)) + '<div class="bf-dbody bf-pad"><div class="bf-field"><span class="bf-label">Send a server invite link</span>' + box + '<small class="bf-muted bf-small">' + life + "</small></div>" +
+      '<div class="bf-btnrow">' + (navigator.share ? btn("shareinvite", I.share + "<span>Share</span>", "bf-btn-sm", url ? "" : " disabled") : "") + btn("newinvite", "New Link", "bf-btn-sm", ' data-id="' + esc(k.id) + '" data-h="0"') + btn("newinvite", "24-Hour Link", "bf-btn-sm", ' data-id="' + esc(k.id) + '" data-h="24"') + btn("newinvite", "One-Use Link", "bf-btn-sm", ' data-id="' + esc(k.id) + '" data-h="0" data-max="1"') + "</div>" +
+      flashRow("invite") + '<h3 class="bf-sec">Invite Friends</h3>' + (fr.friends.length ? '<ul class="bf-rows bf-rows-flat">' + fr.friends.map(u => '<li class="bf-req">' + avDot(u) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" +
+        (sent[u.username] ? '<span class="bf-tag">Sent</span>' : btn("invitefriend", "Invite", "bf-btn-sm bf-btn-goldline", ' data-u="' + esc(u.username) + '"' + (url ? "" : " disabled"))) + "</li>").join("") + "</ul>" : '<div class="bf-empty-row">No friends yet. Copy the link and send it anywhere.</div>') +
+      (k.isOwner ? '<div class="bf-btnrow bf-mt">' + btn("srvsettings", "Manage Invites in Server Settings", "bf-btn-quiet", ' data-id="' + esc(k.id) + '"') + "</div>" : "") + "</div>";
+  }
+  async function viewSrvSettings(v) {
+    const k = await load("com:" + v.id, () => API.getCommunity(v.id));
+    if (!k.isOwner) return head("Server Settings", esc(k.name)) + '<div class="bf-dbody bf-pad">' + flashRow("srvset") + '<div class="bf-btnrow">' + btn("leavecom", "Leave Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></div>";
+    let invs = [];
+    try { invs = await API.getInvites(k.id); } catch (e) { if (e && e.signedOut) throw e; }
+    return head("Server Settings", esc(k.name)) + '<form class="bf-dbody bf-form" data-form="srvsettings" data-id="' + esc(k.id) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
+      field("Server Name", "name", "text", k.name, "off", "bf-input-serif") + '<label class="bf-field"><span class="bf-label">About</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" value="' + esc(k.about || "") + '"></label></section>' +
+      '<section class="bf-fsec"><h3 class="bf-fh">Who Can Join</h3><div class="bf-checklist bf-checklist-flat">' + radio("visibility", "invite", "Invite only", "Hidden from Discover. People need an invite link.", k.visibility === "invite", I.lock) +
+      radio("visibility", "public", "Public", "Listed in Discover for everyone on Bibley.", k.visibility !== "invite", I.globe) + "</div></section>" +
+      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("srvset") + "</section>" +
+      '<section class="bf-fsec"><h3 class="bf-fh">Channels</h3><ul class="bf-mini">' + k.channels.map(ch => "<li><span><b># " + esc(ch.name) + "</b><small>" + esc(ch.topic || "") + "</small></span></li>").join("") + "</ul>" + btn("newchan", "Create Channel", "bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</section>" +
+      '<section class="bf-fsec"><h3 class="bf-fh">Invites</h3>' + (invs.length ? '<ul class="bf-mini">' + invs.map(i => '<li><span><b class="bf-code">' + esc(i.code) + "</b><small>by @" + esc(i.by.username) + " &middot; " + i.uses + (i.maxUses ? "/" + i.maxUses : "") + " uses" + (i.expires ? " &middot; " + (i.expires < Date.now() ? "expired" : "expires " + esc(stamp(i.expires))) : "") + "</small></span>" + btn("revokeinvite", "Revoke", "bf-btn-sm bf-btn-quiet", ' data-code="' + esc(i.code) + '" data-id="' + esc(k.id) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">No invite links yet.</div>') + "</section>" +
+      '<section class="bf-fsec bf-danger"><h3 class="bf-fh">Delete Server</h3><p class="bf-muted bf-small">Deletes every channel and post. This cannot be undone.</p><div class="bf-btnrow">' + btn("delcom", "Delete Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></section></form>";
   }
 
   async function viewCommunity(v) {
-    const k = await API.getCommunity(v.id);
-    const chId = v.channel || (wide() ? k.channels[0] && k.channels[0].id : null);
-    const right = (k.joined ? btn("leavecom", "Leave", "", ' data-id="' + esc(k.id) + '"') : btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"'));
-    const owner = k.isOwner ? '<form class="bf-callrow" data-form="addchan" data-id="' + esc(k.id) + '"><span class="bf-label">Add Channel</span><div class="bf-callrow-list"><input class="bf-input" name="name" maxlength="40" placeholder="prayer-requests" aria-label="Channel name" autocomplete="off"><input class="bf-input" name="topic" maxlength="120" placeholder="Topic (optional)" aria-label="Channel topic" autocomplete="off"><button type="submit" class="bf-btn bf-btn-sm bf-btn-gold">Add</button></div></form>' +
-      '<div class="bf-btnrow">' + btn("delcom", "Delete Community", "bf-btn-sm bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div>" : "";
-    const chans = '<nav class="bf-chans" aria-label="Channels"><span class="bf-label">Channels</span><ul>' + k.channels.map(ch => '<li><button type="button" class="bf-chan' + (ch.id === chId ? " on" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '"' + (ch.id === chId ? ' aria-current="true"' : "") + '><span># ' + esc(ch.name) + "</span><small>" + esc(ch.topic) + "</small></button></li>").join("") + "</ul>" + owner + "</nav>";
-    let pane = "";
-    if (chId) {
-      const ch = await API.getChannel(k.id, chId);
-      setStream("channel:" + ch.id, ch.messages);
-      pane = '<div class="bf-thread"><div class="bf-chanh"><b># ' + esc(ch.name) + "</b><span>" + esc(ch.topic) + "</span></div>" + flashRow("channel") + stream(ch.messages, "No posts in this channel yet. Start the conversation.") +
-        (k.joined ? composer("chansend", "Post in #" + ch.name) : '<div class="bf-composer bf-joinrow"><span class="bf-muted">Join this community to post.</span>' + btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"') + "</div>") + "</div>";
-    }
-    const narrowCh = !wide() && v.channel;
-    const sub = narrowCh ? esc(k.name) : k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + (k.joined ? " &middot; Joined" : "");
-    const body = narrowCh ? pane : wide() ? '<div class="bf-split bf-split-ch">' + chans + pane + "</div>" : '<div class="bf-dbody">' + (k.about ? '<p class="bf-about">' + esc(k.about) + "</p>" : "") + flashRow("community") + chans + "</div>";
-    return head(narrowCh ? "# " + (k.channels.find(c => c.id === chId) || {}).name : k.name, sub, right) + (wide() ? (k.about ? '<p class="bf-about bf-about-w">' + esc(k.about) + "</p>" : "") + flashRow("community") : "") + body;
+    const k = await load("com:" + v.id, () => API.getCommunity(v.id));
+    const chId = v.channel || S.lastCh[k.id] || (k.channels[0] && k.channels[0].id);
+    const ch0 = k.channels.find(c => c.id === chId) || k.channels[0];
+    if (!ch0) return head(k.name, "") + '<div class="bf-dbody"><div class="bf-empty-row">This server has no channels yet.</div></div>';
+    S.lastCh[k.id] = ch0.id;
+    const ch = await load("ch:" + ch0.id, () => API.getChannel(k.id, ch0.id));
+    setStream("channel:" + ch.id, ch.messages);
+    markSeen(k.id, k.last ? k.last.at : 0);
+    const right = (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
+    const pane = '<div class="bf-thread">' + flashRow("channel") + flashRow("community") + stream(ch.messages, "Welcome to #" + ch.name + ". This is the start of the channel.") +
+      (k.joined ? composer("chansend", "Message #" + ch.name) : '<div class="bf-composer bf-joinrow"><span class="bf-muted">Join ' + esc(k.name) + " to post.</span>" + btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"') + "</div>") + "</div>";
+    return head(ch.name, esc(ch.topic || k.name), right, '<span class="bf-dh-hash">' + I.hash + "</span>") + pane;
   }
 
   async function viewNote(v) {
@@ -10735,7 +11096,7 @@ try {
     const right = (n.chatId ? lbtn("chat", I.msg, "Open Chat", ' data-id="' + esc(n.chatId) + '"') : "") + lbtn("noteinfo", I.users, "Collaborators", ' aria-pressed="' + S.info + '"', S.info ? "on" : "");
     let info = "";
     if (S.info) {
-      const fr = await API.getFriends(), can = fr.friends.filter(f => !n.collaborators.some(m => m.username === f.username));
+      const fr = await load("friends", FETCH.friends), can = fr.friends.filter(f => !n.collaborators.some(m => m.username === f.username));
       info = '<aside class="bf-sub" aria-label="Collaborators"><div class="bf-sub-h"><h3 class="bf-fh">Collaborators</h3>' + btn("noteinfo", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
         '<div class="bf-sub-sec"><ul class="bf-mini">' + n.collaborators.map(m => '<li><span><b>' + esc(m.name) + '</b><small>@' + esc(m.username) + "</small></span>" + (m.username === meId ? "<em>You</em>" : n.isOwner ? btn("noteremove", "Remove", "bf-btn-sm bf-btn-quiet", ' data-id="' + esc(n.id) + '" data-u="' + esc(m.username) + '"') : "") + "</li>").join("") + "</ul></div>" +
         '<div class="bf-sub-sec"><span class="bf-label">Add Collaborator</span>' + (can.length ? '<ul class="bf-mini">' + can.map(f => '<li><span><b>' + esc(f.name) + '</b><small>@' + esc(f.username) + "</small></span>" + btn("noteadd", "Add", "bf-btn-sm", ' data-id="' + esc(n.id) + '" data-u="' + esc(f.username) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">Every friend is already a collaborator.</div>') + "</div>" +
@@ -10747,7 +11108,7 @@ try {
     return head("Shared Note", sub, right) + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + editor + info + "</div>";
   }
   async function viewNewNote(v) {
-    const d = await API.getFriends(), pre = v.with || [];
+    const d = await load("friends", FETCH.friends), pre = v.with || [];
     return head("New Shared Note", "One friend makes a 1-on-1 note; more makes a group note") + '<form class="bf-dbody bf-form" data-form="createnote">' +
       field("Note Title", "title", "text", v.title || "", "off", "bf-input-serif", "Romans 8 study notes") +
       '<div class="bf-field"><span class="bf-label">Share With</span><div class="bf-checklist">' + (d.friends.length ? d.friends.map(u => sw(' name="m" value="' + esc(u.username) + '"' + (pre.includes(u.username) ? " checked" : ""), u.name, "@" + u.username, "bf-check-row")).join("") : '<div class="bf-empty-row">No friends yet. Add friends first.</div>') + "</div></div>" +
@@ -11004,31 +11365,82 @@ try {
     return { b: j, c: ch, v: m[3] ? +m[3] : null, ref: c.BOOKS[j][1] + " " + ch + (m[3] ? ":" + m[3] : "") };
   }
 
+  // ---- 10.11 calls anywhere in Bibley: a floating incoming-call card with a ringtone, and a small floating bar while a call runs ----
+  const RING = { ac: null, t: 0, on: false };
+  function ringStart() {
+    if (RING.on) return; RING.on = true;
+    const beat = () => {
+      if (!RING.on) return;
+      if (prefs().ring) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!RING.ac || RING.ac.state === "closed") RING.ac = new AC();
+          const ac = RING.ac; if (ac.state === "suspended") ac.resume().catch(() => {});
+          const t0 = ac.currentTime + 0.03;
+          [[659.25, 0], [830.61, 0.18], [987.77, 0.36], [659.25, 0.9], [830.61, 1.08], [987.77, 1.26]].forEach(([f, at]) => {
+            const o = ac.createOscillator(), g = ac.createGain();
+            o.type = "sine"; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(0.11, t0 + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.7);
+            o.connect(g); g.connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + 0.75);
+          });
+        } catch (e) {}
+      }
+      try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
+      RING.t = setTimeout(beat, 3200);
+    };
+    beat();
+  }
+  function ringStop() {
+    if (!RING.on) return; RING.on = false; clearTimeout(RING.t);
+    if (RING.ac) { try { RING.ac.close(); } catch (e) {} RING.ac = null; }
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+  }
+  function ringNotify(c, show) {
+    try {
+      if (!("Notification" in window) || Notification.permission !== "granted" || !navigator.serviceWorker) return;
+      const tag = "bf-call-" + c.id;
+      navigator.serviceWorker.getRegistration().then(r => {
+        if (!r) return;
+        if (show) { const u = c.callerUser || {}; return r.showNotification((u.name || "A friend") + " is calling", { body: c.kind === "group" ? "Group call: " + c.title : "Open Bibley to answer", tag, icon: "icons/icon-192.png", renotify: true, requireInteraction: true, data: { url: "./" } }); }
+        return r.getNotifications({ tag }).then(ns => ns.forEach(n => n.close()));
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  function renderRing() {
+    const c = S.call, inc = !!c && c.phase === "incoming";
+    if (!inc) { if (ring) { ring.hidden = true; ring.innerHTML = ""; } html.classList.remove("bf-ringing"); ringStop(); return; }
+    if (!ring) {
+      ring = document.createElement("div"); ring.className = "bf-ring"; ring.hidden = true;
+      ring.setAttribute("role", "alertdialog"); ring.setAttribute("aria-live", "assertive"); ring.setAttribute("aria-label", "Incoming call");
+      ring.addEventListener("click", onClick);
+      document.body.appendChild(ring);
+    }
+    const u = c.callerUser || {}, key = c.id;
+    if (ring.dataset.call !== key || ring.hidden) {
+      ring.dataset.call = key;
+      ring.innerHTML = '<div class="bf-ring-card"><div class="bf-ring-av"><i class="bf-ring-pulse"></i>' + av(u.name, false, u.username) + '</div><div class="bf-ring-t"><b>' + esc(u.name || "A friend") + "</b><span>" + (c.kind === "group" ? "Group call &middot; " + esc(c.title) : "@" + esc(u.username || "") + " &middot; Voice call") + "</span><small>Incoming call\u2026</small></div>" +
+        '<div class="bf-ring-acts"><button type="button" class="bf-ring-b bf-ring-no" data-act="calldecline" aria-label="Decline call">' + I.endL + '</button><button type="button" class="bf-ring-b bf-ring-yes" data-act="callaccept" aria-label="Accept call">' + I.acceptL + "</button></div></div>";
+      ring.hidden = false; html.classList.add("bf-ringing");
+      ringStart();
+      if (document.hidden) ringNotify(c, true);
+      setTimeout(() => { const b = ring.querySelector(".bf-ring-yes"); if (b && !ring.hidden && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) try { b.focus({ preventScroll: true }); } catch (e) {} }, 50);
+    }
+  }
   function renderBar() {
+    renderRing();
     if (!bar) {
-      bar = document.createElement("div"); bar.className = "bf-callbar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Call"); bar.hidden = true;
+      bar = document.createElement("div"); bar.className = "bf-callbar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Call in progress"); bar.hidden = true;
       bar.addEventListener("click", onClick);
-      const app = $("app"), header = document.querySelector("#app > header");
-      if (app && header) app.insertBefore(bar, header); else document.body.insertBefore(bar, document.body.firstChild);
+      document.body.appendChild(bar);
     }
     const c = S.call;
-    const show = !!c && !(c.phase === "active" && c.expanded && S.open);
-    const was = !bar.hidden;
+    const show = !!c && c.phase === "active" && !(c.expanded && S.open && S.view && S.view.type === "call");
     bar.hidden = !show; html.classList.toggle("bf-has-call", show);
-    if (!c) { if (was) nudge(); return; }
-    if (c.phase === "incoming") {
-      const u = c.callerUser || {};
-      bar.className = "bf-callbar bf-cb-in";
-      bar.innerHTML = '<div class="bf-cb-l"><b class="bf-cb-name">' + esc(u.name) + '</b><span class="bf-handle">@' + esc(u.username) + '</span><span class="bf-cb-lab">' + (c.kind === "group" ? "Incoming Group Call: " + esc(c.title) : "Incoming 1-on-1 Call") + "</span></div>" +
-        '<div class="bf-cb-r">' + btn("callaccept", "Accept", "bf-btn-gold") + btn("calldecline", "Decline") + "</div>";
-    } else {
-      const sp = c.people.find(p => p.username === c.speaking);
-      bar.className = "bf-callbar bf-cb-on";
-      bar.innerHTML = '<div class="bf-cb-l"><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + '</span><span class="bf-cb-title">' + esc(c.title) + '</span><span class="bf-speaking" aria-live="off">' + (sp ? "Speaking: @" + esc(sp.username) : c.people.length < 2 ? "Ringing..." : "Connected") + "</span></div>" +
-        '<div class="bf-cb-r">' + ibtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute" : "Mute", "", c.muted ? "on" : "") + ibtn("callout", I.speaker, c.outLabel || "Speaker", "", c.outOpen ? "on" : "") +
-        ibtn("callexpand", I.expand, "Expand Call Room") + ibtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
-    }
-    if (show !== was) nudge();
+    if (!show) return;
+    const sp = c.people.find(p => p.username === c.speaking);
+    bar.className = "bf-callbar bf-cb-on";
+    bar.innerHTML = '<button type="button" class="bf-cb-l" data-act="callexpand" aria-label="Open the call room"><i class="bf-cb-live" aria-hidden="true"></i><span class="bf-cb-tx"><b class="bf-cb-title">' + esc(c.title) + '</b><span><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + '</span> &middot; <span class="bf-speaking" aria-live="off">' + (sp ? "@" + esc(sp.username) + " speaking" : c.people.length < 2 ? "Ringing\u2026" : "Voice connected") + "</span></span></span></button>" +
+      '<div class="bf-cb-r">' + ibtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute" : "Mute", "", c.muted ? "on" : "") + ibtn("callexpand", I.expand, "Open Call Room") + ibtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
   }
   function startTimers() {
     clearInterval(tick); clearInterval(speakT);
@@ -11050,6 +11462,7 @@ try {
     if (!call) {
       const had = S.call;
       if (had && had.phase === "active") { try { window.removeEventListener("pagehide", onLeavePage); } catch (e) {} }
+      if (had) ringNotify(had, false);
       rtcStop(); micStop(); S.call = null; clearInterval(tick); clearInterval(speakT); renderBar();
       if (S.view && S.view.type === "call") { S.view = null; if (wide()) renderMain(); else { S.mdetail = false; place(); } }
       pollSoon(); return;
@@ -11058,6 +11471,7 @@ try {
     const wasActive = prev.phase === "active";
     S.call = Object.assign({ clean: !window.BibleyVoiceClean || window.BibleyVoiceClean.enabled(), muted: false, outLabel: "Speaker", expanded: false, addOpen: false, syncOpen: false, outOpen: false, synced: null, speaking: null, since: Date.now() }, prev, call, { phase });
     if (!S.call.startedAt) S.call.startedAt = Date.now();
+    if (phase === "active") ringNotify(S.call, false);
     if (phase === "active" && !wasActive) { S.call.joinedAt = Date.now(); window.addEventListener("pagehide", onLeavePage); micStart(); }
     if (phase === "active") reconcileCall(S.call);
     renderBar(); if (phase === "active" && !wasActive) startTimers();
@@ -11074,15 +11488,16 @@ try {
   function minimizeCall() {
     if (!S.call) return;
     S.call.expanded = false; renderBar();
-    if (wide()) showView(null); else { S.view = null; S.mdetail = false; place(); }
+    if (wide()) showView(defaultView()); else { S.view = null; S.mdetail = false; place(); }
   }
   async function startCall(target) {
     if (S.call) { toast("End the current call before starting another."); return; }
     try { const c = await API.startCall(target); setCall(c, "active"); expandCall(); }
-    catch (e) { flash("friends", errText(e), "err"); toast(errText(e)); renderList(); }
+    catch (e) { if (e && e.signedOut) return signedOutNow(e); toast(errText(e)); flash(S.view && S.view.type === "chat" ? "chat" : "friends", errText(e), "err"); if (S.view && S.view.type === "chat") renderMain(); else paintSide(); }
   }
   async function acceptCall() {
     const id = S.call && S.call.id; if (!id) return;
+    ringStop();
     const c = await API.acceptCall(id);
     setCall(c, "active");
     await micStart();
@@ -11096,7 +11511,7 @@ try {
     try { if (c.phase === "incoming") await API.declineCall(c.id); else await API.endCall(c.id); } catch (e) {}
   }
 
-  const PL = { t: 0, s: "", busy: false, fails: 0, stamp: null, reqs: null, unread: null, key: "", m: 0 };
+  const PL = { t: 0, s: "", busy: false, fails: 0, stamp: null, kstamp: null, reqs: null, unread: null, key: "", m: 0 };
   function pollDelay() {
     if (PL.fails) return Math.min(60000, 2000 * Math.pow(2, PL.fails));
     const c = S.call;
@@ -11105,10 +11520,10 @@ try {
     if (document.hidden) return 60000;
     if (S.open && S.view && (S.view.type === "chat" || S.view.type === "community" || S.view.type === "note")) return 2500;
     if (S.open) return 8000;
-    return 25000;
+    return 10000; // 10.11: was 25 s; a call now rings on any screen, so it has to be noticed within a ring (45 s)
   }
   function wanted() { if (!API.hasAccount()) return false; if (S.open || S.call) return true; try { return !!(JSON.parse(localStorage.getItem(K_ON) || "{}") || {}).on; } catch (e) { return false; } }
-  function pollSoon(ms) { clearTimeout(PL.t); if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
+  function pollSoon(ms) { clearTimeout(PL.t); PL.t = 0; if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
   async function pollNow() {
     clearTimeout(PL.t);
     if (PL.busy || !wanted()) return;
@@ -11120,9 +11535,10 @@ try {
     try {
       const r = await API.poll(q);
       PL.fails = 0; PL.s = r.s;
+      if (S.offline) { S.offline = false; schedulePaint(); }
       handlePoll(r, started, key, v);
     } catch (e) {
-      if (e && e.signedOut) { PL.busy = false; signedOutNow(); return; }
+      if (e && e.signedOut) { PL.busy = false; signedOutNow(e); return; }
       PL.fails = Math.min(PL.fails + 1, 5);
     }
     PL.busy = false;
@@ -11132,7 +11548,7 @@ try {
     (r.signals || []).forEach(onSignal);
     const c = r.call;
     if (c) {
-      if (!S.call && c.myState === "ringing") { setCall(c, "incoming"); try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+      if (!S.call && c.myState === "ringing") setCall(c, "incoming");
       else if (S.call && S.call.id === c.id) {
         if (S.call.phase === "active" && c.myState === "joined") { const before = S.call.people.map(p => p.username + (p.muted ? "m" : "")).join() + "|" + (S.call.ringing || []).length; Object.assign(S.call, { people: c.people, ringing: c.ringing, title: c.title, kind: c.kind, participants: c.participants }); reconcileCall(S.call); const after = S.call.people.map(p => p.username + (p.muted ? "m" : "")).join() + "|" + (S.call.ringing || []).length; if (before !== after) renderCallSoft(); }
         else if (S.call.phase === "incoming" && c.myState !== "ringing") setCall(null);
@@ -11141,32 +11557,45 @@ try {
       const was = S.call.phase; setCall(null);
       toast(was === "incoming" ? "Missed call" : "The call has ended");
     }
-    if (S.badges.chats !== r.unread || S.badges.friends !== r.requests) { S.badges.chats = r.unread; S.badges.friends = r.requests; paintBadges(); }
-    const listChanged = PL.stamp !== null && (PL.stamp !== r.stamp || PL.reqs !== r.requests || PL.unread !== r.unread);
-    PL.stamp = r.stamp; PL.reqs = r.requests; PL.unread = r.unread;
-    if (listChanged && S.open && (S.tab === "chats" || S.tab === "friends") && !list.querySelector("input:focus")) renderListSoft();
+    if (S.badges.chats !== r.unread || S.badges.friends !== r.requests) { S.badges.chats = r.unread; S.badges.friends = r.requests; syncDock(); if (S.open) paintRail(); }
+    const chatsChanged = PL.stamp !== null && (PL.stamp !== r.stamp || PL.unread !== r.unread);
+    const reqChanged = PL.reqs !== null && PL.reqs !== r.requests;
+    const comsChanged = PL.kstamp !== null && r.kstamp != null && PL.kstamp !== r.kstamp;
+    PL.stamp = r.stamp; PL.reqs = r.requests; PL.unread = r.unread; if (r.kstamp != null) PL.kstamp = r.kstamp;
+    if (chatsChanged) refresh("chats");
+    if (reqChanged) refresh("friends");
+    if (comsChanged && (S.open || dget("coms"))) refresh("coms");
     if (r.messages && r.messages.length && key && key === PL.key && S.open) appendMessages(r.messages, key);
     if (r.note && S.note && r.note.id === S.note.id && r.note.version > S.note.version) {
       if (!S.note.dirty) reloadNote();
       else { const st = main.querySelector(".bf-editor .bf-save"); if (st) st.textContent = "@" + r.note.updatedByUser.username + " saved a newer version"; }
     }
   }
+  function cacheMessages(key, msgs) {
+    const dk = key.startsWith("chat:") ? key : "ch:" + key.slice(8), d = dget(dk);
+    if (!d || !Array.isArray(d.messages)) return;
+    const have = new Set(d.messages.map(m => +m.n)), add = msgs.filter(m => !have.has(+m.n));
+    if (add.length) dset(dk, Object.assign({}, d, { messages: d.messages.concat(add).sort((a, b) => a.n - b.n).slice(-100) }), true);
+  }
   function appendMessages(msgs, key) {
     const s = main && main.querySelector(".bf-stream"); if (!s) return;
     const fresh = msgs.filter(m => +m.n > PL.m && !s.querySelector('[data-n="' + (+m.n) + '"]'));
+    cacheMessages(key, msgs);
     if (!fresh.length) return;
     const near = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
     const empty = s.querySelector(".bf-empty-row"); if (empty) empty.remove();
     s.insertAdjacentHTML("beforeend", fresh.map(msgEntry).join(""));
     PL.m = Math.max(PL.m, ...fresh.map(m => +m.n));
     if (near) s.scrollTop = s.scrollHeight;
-    if (key.startsWith("chat:")) API.markChatRead(key.slice(5), PL.m).then(() => { if (S.tab === "chats") renderListSoft(); }).catch(() => {});
+    if (key.startsWith("chat:")) API.markChatRead(key.slice(5), PL.m).catch(() => {});
   }
-  function signedOutNow() {
-    S.session = { signedIn: false, expired: API.hasAccount() };
+  function signedOutNow(e) {
+    const was = signedIn();
+    S.session = { signedIn: false, moving: !!(e && e.moving), expired: !(e && e.moving) && API.hasAccount() };
     if (S.call) setCall(null);
-    clearTimeout(PL.t);
-    if (S.open) { setTab("account", true); if (wide()) showView({ type: "account" }); else renderMain(); }
+    clearTimeout(PL.t); PL.t = 0;
+    if (S.open) { S.sec = "settings"; paintChrome(); if (wide()) showView({ type: "account" }); else { S.view = null; S.mdetail = false; place(); renderMain(); } }
+    else if (was) syncDock();
   }
   function openSettings() {
     close();
@@ -11183,51 +11612,83 @@ try {
         S.claiming = true;
         try {
           S.session = await API.createAccount({ name: val("name"), username: val("username") });
-          S.acct = API.accountId(); S.claiming = false;
-          flash("auth", null); flash("profile", "Welcome, @" + S.session.user.username + ". Search for friends by their @username.");
-          await loadSession();
-          S.tab = "friends"; setTab("friends"); if (wide()) showView(null);
-        } catch (err) { S.claiming = false; flash("auth", errText(err), "err"); refreshAccount(); }
+          S.acct = API.accountId(); S.claiming = false; dsLoad();
+          flash("auth", null); flash("friends", "Welcome, @" + S.session.user.username + ". Search for friends by their @username.");
+          await boot(true);
+          if (S.pendingInvite) { const code = S.pendingInvite; S.pendingInvite = null; setSec("home", true); showView({ type: "joininvite", code }); }
+          else setSec("friends");
+        } catch (err) { S.claiming = false; flash("auth", errText(err), "err"); paintSide(); if (S.view && S.view.type === "account") renderMain(); }
       } else if (k === "profile") {
         try {
-          const p = await API.saveProfile({ name: val("name"), status: val("status"), showOnline: !!fd.get("showOnline"), allowCommunityDM: !!fd.get("allowCommunityDM"), callsFriendsOnly: !!fd.get("callsFriendsOnly") });
-          S.session.profile = p; S.session.user.name = p.name; flash("profile", "Changes saved.");
-        } catch (err) { flash("profile", errText(err), "err"); }
-        refreshAccount();
+          const p = await API.saveProfile({ name: val("name"), status: val("status") });
+          applyProfile(p); flash("profile", "Changes saved.");
+        } catch (err) { if (err && err.signedOut) return signedOutNow(err); flash("profile", errText(err), "err"); }
+        renderMain();
       } else if (k === "usersearch") {
         S.searchQ = val("q");
         try { S.search = S.searchQ ? await API.searchUsers(S.searchQ) : null; flash("friends", null); } catch (err) { flash("friends", errText(err), "err"); }
-        renderList();
+        const inp = list.querySelector('input[name="q"]'); if (inp) inp.blur();
+        S.pendingPaint = false; paintSide();
+      } else if (k === "pubsearch") {
+        S.pubQ = val("q"); const inp = list.querySelector('input[name="q"]'); if (inp) inp.blur();
+        DS.d.pub = undefined; S.pendingPaint = false; paintSide(); refresh("pub");
       } else if (k === "chatsend") {
         const text = val("text"); if (!text) return;
-        try { await API.sendMessage(S.view.id, { text }); flash("chat", null); f.reset(); } catch (err) { flash("chat", errText(err), "err"); }
-        await renderMain(); renderListSoft();
-        const inp = main.querySelector(".bf-composer input"); if (inp && wide()) inp.focus();
+        const inp = f.querySelector("input"); if (inp) inp.value = "";
+        const id = S.view.id;
+        try {
+          const m = await API.sendMessage(id, { text }); flash("chat", null);
+          if (S.view && S.view.type === "chat" && S.view.id === id && m) { appendMessages([m], "chat:" + id); scrollStream(); }
+          fetchKey("chat:" + id, () => API.getChat(id)).catch(() => {}); refresh("chats");
+        } catch (err) { if (inp && !inp.value) inp.value = text; flash("chat", errText(err), "err"); renderMain({ keep: true }); }
+        const i2 = main.querySelector(".bf-composer input"); if (i2 && wide()) i2.focus();
       } else if (k === "chansend") {
         const text = val("text"); if (!text) return;
-        const v = S.view, on = main.querySelector(".bf-chan.on"), chId = v.channel || (on && on.dataset.ch);
-        try { await API.postToChannel(v.id, chId, { text }); flash("channel", null); } catch (err) { flash("channel", errText(err), "err"); }
-        await renderMain();
+        const inp = f.querySelector("input"); if (inp) inp.value = "";
+        const v = S.view, chId = v.channel || S.lastCh[v.id];
+        try {
+          const m = await API.postToChannel(v.id, chId, { text }); flash("channel", null);
+          if (S.view === v && m) { appendMessages([m], "channel:" + chId); scrollStream(); }
+          fetchKey("ch:" + chId, () => API.getChannel(v.id, chId)).catch(() => {}); refresh("coms");
+        } catch (err) { if (inp && !inp.value) inp.value = text; flash("channel", errText(err), "err"); renderMain({ keep: true }); }
       } else if (k === "creategroup") {
-        try { const r = await API.createGroupChat({ name: val("name"), topic: val("topic"), members: fd.getAll("m") }); flash("newgroup", null); S.tab = "chats"; setTab("chats", true); showView({ type: "chat", id: r.id }); }
+        try { const r = await API.createGroupChat({ name: val("name"), topic: val("topic"), members: fd.getAll("m") }); flash("newgroup", null); refresh("chats"); setSec("home", true); showView({ type: "chat", id: r.id }); }
         catch (err) { flash("newgroup", errText(err), "err"); renderMain(); }
       } else if (k === "createcom") {
-        try { const r = await API.createCommunity({ name: val("name"), about: val("about") }); flash("newcom", null); flash("community", "Your community is ready. Invite friends to join it."); S.tab = "communities"; setTab("communities", true); showView({ type: "community", id: r.id }); }
-        catch (err) { flash("newcom", errText(err), "err"); renderMain(); }
+        try {
+          const r = await API.createCommunity({ name: val("name"), about: val("about"), visibility: val("visibility") || "invite" });
+          flash("newcom", null); flash("community", "Your server is ready. Invite people to join it.");
+          await refresh("coms"); openServer(r.id); if (!wide()) showView({ type: "invite", id: r.id });
+        } catch (err) { flash("newcom", errText(err), "err"); renderMain(); }
       } else if (k === "addchan") {
-        try { await API.addChannel(f.dataset.id, { name: val("name"), topic: val("topic") }); flash("community", "Channel added."); } catch (err) { flash("community", errText(err), "err"); }
+        const id = f.dataset.id;
+        try { const r = await API.addChannel(id, { name: val("name"), topic: val("topic") }); flash("newchan", null); await fetchKey("com:" + id, () => API.getCommunity(id)); openServer(id, r.id); }
+        catch (err) { flash("newchan", errText(err), "err"); renderMain(); }
+      } else if (k === "srvsettings") {
+        const id = f.dataset.id;
+        try { await API.updateCommunity(id, { name: val("name"), about: val("about"), visibility: val("visibility") }); flash("srvset", "Changes saved."); await fetchKey("com:" + id, () => API.getCommunity(id)); refresh("coms"); DS.at.pub = 0; }
+        catch (err) { flash("srvset", errText(err), "err"); }
         renderMain();
+      } else if (k === "joincode") {
+        const code = API.inviteCode(val("code"));
+        if (!code) { flash("joincode", "Paste an invite link or code.", "err"); renderMain(); return; }
+        flash("joincode", null); showView({ type: "joininvite", code });
       } else if (k === "createnote") {
         const m = fd.getAll("m");
         if (!m.length) { flash("newnote", "Choose at least one friend to share with.", "err"); renderMain(); return; }
-        try { const n = await API.createNote({ title: val("title"), members: m, chatId: S.view.chatId || null }); flash("newnote", null); S.tab = "notes"; setTab("notes", true); showView({ type: "note", id: n.id }); }
+        try { const n = await API.createNote({ title: val("title"), members: m, chatId: S.view.chatId || null }); flash("newnote", null); refresh("notes"); setSec("notes", true); showView({ type: "note", id: n.id }); }
         catch (err) { flash("newnote", errText(err), "err"); renderMain(); }
       } else if (k === "syncpass") {
         await syncPassage(val("ref"));
       }
     } finally { if (busy && busy.isConnected) busy.disabled = false; }
   }
-  function refreshAccount() { if (S.tab === "account") renderList(); if (S.view && S.view.type === "account") renderMain(); }
+  function applyProfile(p) {
+    if (!p) return;
+    const m = dget("me") || {}, user = Object.assign({}, m.user || (S.session && S.session.user) || {}, { name: p.name, status: p.status });
+    dset("me", { user, profile: p });
+    if (S.session) { S.session.profile = p; S.session.user = user; }
+  }
   async function syncPassage(ref) {
     const p = parseRef(ref);
     if (!p) { flash("call", "Type a passage such as John 3:16.", "err"); renderMain(); return; }
@@ -11248,7 +11709,7 @@ try {
       if (!S.note || S.note.id !== id) return;
       S.note.version = n.version;
       if (S.note.edits === mark) { S.note.dirty = 0; if (st && st.isConnected) st.textContent = "Saved"; const by = ed.querySelector(".bf-note-by"); if (by) by.textContent = "Last edited by " + n.updatedByUser.name + " \u00b7 " + stamp(n.updated); }
-      if (S.tab === "notes") renderListSoft();
+      refresh("notes");
     } catch (err) {
       if (err && err.status === 409 && err.data && err.data.note) {
         S.note.conflict = err.data.note;
@@ -11257,6 +11718,8 @@ try {
     }
   }
   function onInput(e) {
+    const flt = e.target.closest("[data-filter]");
+    if (flt) { S.dmQ = flt.value; const y = list.scrollTop; list.innerHTML = listChats(); list.scrollTop = y; markActive(); return; }
     const ed = e.target.closest(".bf-editor"); if (!ed || !S.note) return;
     S.note.dirty = 1; S.note.edits++;
     const st = ed.querySelector(".bf-save"); if (st && !S.note.conflict) st.textContent = "Editing...";
@@ -11264,9 +11727,24 @@ try {
     if (S.note.conflict) return;
     saveT = setTimeout(() => saveNoteNow(ed), 700);
   }
-  function onChange(e) {
+  async function onChange(e) {
     const cl = e.target.closest("input[data-clean]");
     if (cl && S.call) { setClean(cl.checked); return; }
+    const pf = e.target.closest("input[data-pref]");
+    if (pf) {
+      if (pf.dataset.pref === "clean" && window.BibleyVoiceClean) window.BibleyVoiceClean.setEnabled(pf.checked);
+      else setPref(pf.dataset.pref, pf.checked);
+      if (pf.dataset.pref === "ring" && pf.checked) { ringStart(); setTimeout(ringStop, 1600); }
+      return;
+    }
+    const pv = e.target.closest('form[data-form="privacy"] input[type="checkbox"]');
+    if (pv) {
+      const body = {}; body[pv.name] = pv.checked;
+      try { const p = await API.saveProfile(body); applyProfile(p); flash("privacy", "Saved."); }
+      catch (err) { pv.checked = !pv.checked; flash("privacy", errText(err), "err"); }
+      const fr = main.querySelector('form[data-form="privacy"]'); if (fr) { const old = fr.querySelector(".bf-status"); if (old) old.remove(); fr.insertAdjacentHTML("beforeend", flashRow("privacy")); flash("privacy", null); }
+      return;
+    }
     const r = e.target.closest('input[name="target"]'); if (r) { S.share = Object.assign(S.share || {}, { sel: r.value, done: null }); flash("share", null); const fr = main.querySelector(".bf-ctrl-share .bf-status"); if (fr) fr.remove(); }
   }
   async function pickOutput() {
@@ -11286,60 +11764,84 @@ try {
   }
 
   async function onClick(e) {
-    const tab = e.target.closest("[data-tab]");
-    if (tab && root && root.contains(tab)) { setTab(tab.dataset.tab); return; }
-    const b = e.target.closest("[data-act]"); if (!b) return;
+    if (S.menu && !e.target.closest(".bf-menu, .bf-srvname")) { S.menu = null; paintSide(); }
+    const sel = e.target.closest("input[data-sel]"); if (sel) { try { sel.select(); } catch (x) {} }
+    const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
     try { await act(b); }
     catch (err) {
-      if (err && err.signedOut) { signedOutNow(); return; }
+      if (err && err.signedOut) { signedOutNow(err); return; }
       toast(errText(err));
-      const k = S.view && S.view.type === "call" ? "call" : S.tab;
+      const k = S.view && S.view.type === "call" ? "call" : S.view && S.view.type === "community" ? "community" : S.view && S.view.type === "chat" ? "chat" : { home: "chats", server: "srv" }[S.sec] || S.sec;
       flash(k, errText(err), "err");
-      if (k === "call") renderCallSoft(); else renderList();
+      if (k === "call") renderCallSoft(); else if (S.view && (k === "community" || k === "chat")) renderMain({ keep: true }); else paintSide();
     }
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(() => true, () => false);
+    try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return Promise.resolve(ok); } catch (e) { return Promise.resolve(false); }
   }
   async function act(b) {
     const a = b.dataset.act, id = b.dataset.id, u = b.dataset.u;
     switch (a) {
       case "close": close(); break;
       case "back": goBack(); break;
-      case "tab-account": setTab("account"); if (wide()) showView({ type: "account" }); break;
+      case "retry": DS.at.boot = 0; boot(true).then(() => paintChrome()); paintSide(); break;
+      case "sec": setSec(b.dataset.sec); break;
+      case "server": if (S.sec === "server" && S.server === id && wide()) break; openServer(id); break;
+      case "settings": if (S.sec !== "settings") setSec("settings", true); showView({ type: "settings", page: b.dataset.page || "account" }); break;
+      case "tab-account": setSec("settings"); if (wide()) showView({ type: "account" }); break;
       case "opensettings": openSettings(); break;
-      case "jump": { const t = main.querySelector("#" + b.dataset.to); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); break; }
-      case "newdm": showView({ type: "newdm" }); break;
+      case "dmsearch": S.dmSearch = !S.dmSearch; if (!S.dmSearch) S.dmQ = ""; paintSide(); { const f = sideHead.querySelector("[data-filter]"); if (f) f.focus(); } break;
+      case "addfriend": setSec("friends", true); if (wide()) showView(null); else { S.view = null; S.mdetail = false; place(); } setTimeout(() => { const q = list.querySelector("#bf-addf-q"); if (q) q.focus(); }, 30); break;
+      case "ffilter": S.friendsFilter = b.dataset.f; paintSide(); break;
+      case "newchat": case "newdm": flash("newgroup", null); showView({ type: "newchat" }); break;
       case "newgroup": flash("newgroup", null); showView({ type: "newgroup" }); break;
+      case "addserver": showView({ type: "addserver" }); break;
+      case "joinserver": flash("joincode", null); showView({ type: "addserver" }); setTimeout(() => { const i = main.querySelector('input[name="code"]'); if (i) i.focus(); }, 30); break;
       case "newcom": flash("newcom", null); showView({ type: "newcom" }); break;
-      case "chat": S.info = false; if (S.tab !== "chats") setTab("chats", true); showView({ type: "chat", id }); break;
+      case "newchan": flash("newchan", null); S.menu = null; paintSide(); showView({ type: "newchan", id }); break;
+      case "srvmenu": S.menu = S.menu === "srv" ? null : "srv"; paintSide(); break;
+      case "invite": S.menu = null; S.invite = null; S.invSent = {}; flash("invite", null); paintSide(); showView({ type: "invite", id }); break;
+      case "newinvite": { const r = await API.createInvite(id, { fresh: true, expiresHours: +b.dataset.h || 0, maxUses: +b.dataset.max || 0 }); S.invite = { id, code: r.code, maxUses: r.maxUses, expires: r.expires }; S.invSent = {}; flash("invite", "New link ready."); renderMain(); break; }
+      case "copyinvite": { const i = S.invite; if (!i || !i.code) break; const ok = await copyText(inviteUrl(i.code)); toast(ok ? "Invite link copied" : "Select the link and copy it"); b.textContent = ok ? "Copied" : "Copy"; break; }
+      case "shareinvite": { const i = S.invite; if (!i || !i.code || !navigator.share) break; const k = dget("com:" + i.id) || {}; try { await navigator.share({ title: "Join " + (k.name || "my server") + " on Bibley", text: "Join " + (k.name || "my server") + " on Bibley Fellowship", url: inviteUrl(i.code) }); } catch (e) {} break; }
+      case "invitefriend": { const i = S.invite; if (!i || !i.code) break; const k = dget("com:" + i.id) || {}; const c = await API.openDirectChat(u); await API.sendMessage(c.id, { text: "Join me in " + (k.name || "my server") + " on Bibley: " + inviteUrl(i.code) }); S.invSent = Object.assign(S.invSent || {}, { [u]: 1 }); refresh("chats"); renderMain(); break; }
+      case "revokeinvite": await API.revokeInvite(b.dataset.code); if (S.invite && S.invite.code === b.dataset.code) S.invite = null; flash("srvset", "Invite revoked."); renderMain(); break;
+      case "joininvite": showView({ type: "joininvite", code: b.dataset.code }); break;
+      case "acceptinvite": { const r = await API.joinByInvite(b.dataset.code); flash("community", r.already ? "You're already in this server." : "Welcome! You joined the server."); await refresh("coms"); openServer(r.id); break; }
+      case "notifyperm": try { await Notification.requestPermission(); } catch (e) {} renderMain(); break;
+      case "chat": S.info = false; if (S.sec !== "home") setSec("home", true); showView({ type: "chat", id }); break;
       case "groupinfo": S.info = !S.info; renderMain(); break;
-      case "groupadd": await API.addGroupMember(id, u); flash("group", "Added to the group."); renderMain(); renderListSoft(); break;
-      case "leavegroup": await API.leaveGroup(id); flash("group", null); S.view = null; setTab("chats"); break;
-      case "callchat": { const c = await API.getChat(id); startCall(c.kind === "group" ? { type: "group", id } : { type: "friend", id: c.username }); break; }
-      case "chatnote": { const r = await API.noteForChat(id); S.tab = "notes"; setTab("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
-      case "community": if (S.tab !== "communities") setTab("communities", true); showView({ type: "community", id }); break;
-      case "channel": S.view = { type: "community", id, channel: b.dataset.ch }; if (!wide()) S.mdetail = true; place(); renderMain(); break;
-      case "joincom": await API.joinCommunity(id); flash("community", "You joined this community."); renderMain(); renderListSoft(); break;
-      case "leavecom": await API.leaveCommunity(id); flash("community", "You left this community. You can still read it."); flash("communities", null); renderMain(); renderListSoft(); break;
-      case "delcom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Delete this community and every post in it? This cannot be undone.", { title: "Delete community?", okLabel: "Delete", danger: true }) : window.confirm("Delete this community and every post in it?"); if (!yes) break; await API.deleteCommunity(id); flash("communities", "Community deleted."); S.view = null; setTab("communities"); break; }
-      case "note": S.info = false; if (S.tab !== "notes") setTab("notes", true); showView({ type: "note", id }); break;
-      case "newnote": flash("newnote", null); showView({ type: "newnote" }); break;
+      case "groupadd": await API.addGroupMember(id, u); flash("group", "Added to the group."); await fetchKey("chat:" + id, () => API.getChat(id)); renderMain(); refresh("chats"); break;
+      case "leavegroup": await API.leaveGroup(id); flash("group", null); S.view = null; await refresh("chats"); setSec("home"); break;
+      case "callchat": { const c = dget("chat:" + id) || await API.getChat(id); startCall(c.kind === "group" ? { type: "group", id } : { type: "friend", id: c.username }); break; }
+      case "chatnote": { const r = await API.noteForChat(id); refresh("notes"); setSec("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
+      case "community": { const mine = (dget("coms") || []).some(k => k.id === id); if (mine) openServer(id); else { S.sec = "server"; S.server = id; paintChrome(); fetchKey("com:" + id, () => API.getCommunity(id)).catch(bgErr); showView({ type: "community", id }); } break; }
+      case "channel": S.lastCh[id] = b.dataset.ch; showView({ type: "community", id, channel: b.dataset.ch }); paintSide(); break;
+      case "joincom": await API.joinCommunity(id); flash("community", "You joined this server."); S.menu = null; await Promise.all([refresh("coms"), fetchKey("com:" + id, () => API.getCommunity(id))]); DS.at.pub = 0; paintChrome(); renderMain(); break;
+      case "leavecom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Leave this server? You can rejoin later" + ((dget("com:" + id) || {}).visibility === "invite" ? " with a new invite." : "."), { title: "Leave server?", okLabel: "Leave", danger: true }) : window.confirm("Leave this server?"); if (!yes) break;
+        await API.leaveCommunity(id); S.menu = null; delete DS.d["com:" + id]; await refresh("coms"); S.server = null; setSec("home"); toast("You left the server."); break; }
+      case "delcom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Delete this server and every post in it? This cannot be undone.", { title: "Delete server?", okLabel: "Delete", danger: true }) : window.confirm("Delete this server and every post in it?"); if (!yes) break;
+        await API.deleteCommunity(id); delete DS.d["com:" + id]; await refresh("coms"); S.server = null; S.view = null; setSec("home"); toast("Server deleted."); break; }
+      case "note": S.info = false; if (S.sec !== "notes") setSec("notes", true); showView({ type: "note", id }); break;
+      case "newnote": flash("newnote", null); if (S.sec !== "notes") setSec("notes", true); showView({ type: "newnote" }); break;
       case "noteinfo": S.info = !S.info; renderMain(); break;
-      case "noteadd": await API.addNoteCollaborator(id, u); renderMain(); renderListSoft(); break;
-      case "noteremove": await API.removeNoteCollaborator(id, u); renderMain(); renderListSoft(); break;
-      case "notedelete": { const r = await API.deleteNote(id); flash("notes", r && r.left ? "You left the note." : "Note deleted."); S.view = null; setTab("notes"); break; }
+      case "noteadd": await API.addNoteCollaborator(id, u); renderMain(); refresh("notes"); break;
+      case "noteremove": await API.removeNoteCollaborator(id, u); renderMain(); refresh("notes"); break;
+      case "notedelete": { const r = await API.deleteNote(id); flash("notes", r && r.left ? "You left the note." : "Note deleted."); S.view = null; await refresh("notes"); setSec("notes"); break; }
       case "notetheirs": { const n = S.note && S.note.conflict; if (n) { S.note.conflict = null; noteFill(n); } break; }
       case "notemine": { const n = S.note && S.note.conflict, ed = main.querySelector(".bf-editor"); if (n && ed) { S.note.conflict = null; S.note.version = n.version; saveNoteNow(ed, n.version); } break; }
-      case "togglepending": S.pendingOpen = !S.pendingOpen; renderList(); break;
-      case "sendreq": { const r = await API.sendFriendRequest(u); S.search = S.searchQ ? await API.searchUsers(S.searchQ) : null; flash("friends", r.status === "accepted" ? "You and @" + u + " are now friends." : "Friend request sent to @" + u + "."); renderList(); break; }
-      case "acceptreq": await API.acceptFriendRequest(id); if (S.searchQ) S.search = await API.searchUsers(S.searchQ); flash("friends", "Friend request accepted."); renderList(); break;
-      case "declinereq": await API.declineFriendRequest(id); flash("friends", "Request declined."); renderList(); break;
-      case "cancelreq": await API.cancelFriendRequest(id); flash("friends", "Request cancelled."); renderList(); break;
-      case "fmenu": S.friendsOpenMenu = S.friendsOpenMenu === u ? null : u; renderListSoft(); break;
-      case "fremove": await API.removeFriend(u); S.friendsOpenMenu = null; flash("friends", "@" + u + " was removed from your friends."); renderList(); break;
-      case "fblock": await API.blockUser(u); S.friendsOpenMenu = null; flash("friends", "@" + u + " is blocked."); renderList(); break;
-      case "funblock": await API.unblockUser(u); if (S.searchQ) S.search = await API.searchUsers(S.searchQ); flash("friends", "@" + u + " is unblocked."); renderList(); break;
-      case "fmsg": { const r = await API.openDirectChat(u); S.tab = "chats"; setTab("chats", true); S.info = false; showView({ type: "chat", id: r.id }); break; }
+      case "sendreq": { const r = await API.sendFriendRequest(u); S.search = S.searchQ ? await API.searchUsers(S.searchQ) : null; flash("friends", r.status === "accepted" ? "You and @" + u + " are now friends." : "Friend request sent to @" + u + "."); await refresh("friends"); paintSide(); break; }
+      case "acceptreq": await API.acceptFriendRequest(id); if (S.searchQ) S.search = await API.searchUsers(S.searchQ); flash("friends", "Friend request accepted."); await refresh("friends"); paintSide(); break;
+      case "declinereq": await API.declineFriendRequest(id); flash("friends", "Request declined."); await refresh("friends"); paintSide(); break;
+      case "cancelreq": await API.cancelFriendRequest(id); flash("friends", "Request cancelled."); await refresh("friends"); paintSide(); break;
+      case "fmenu": S.friendsOpenMenu = S.friendsOpenMenu === u ? null : u; paintSide(); break;
+      case "fremove": await API.removeFriend(u); S.friendsOpenMenu = null; flash("friends", "@" + u + " was removed from your friends."); await refresh("friends"); paintSide(); break;
+      case "fblock": await API.blockUser(u); S.friendsOpenMenu = null; flash("friends", "@" + u + " is blocked."); await refresh("friends"); refresh("chats"); paintSide(); break;
+      case "funblock": await API.unblockUser(u); if (S.searchQ) S.search = await API.searchUsers(S.searchQ); flash("friends", "@" + u + " is unblocked."); await refresh("friends"); paintSide(); break;
+      case "fmsg": { const known = (dget("chats") || []).find(c => c.kind === "direct" && c.username === u); const cid = known ? known.id : (await API.openDirectChat(u)).id; setSec("home", true); S.info = false; showView({ type: "chat", id: cid }); if (!known) refresh("chats"); break; }
       case "fcall": startCall({ type: "friend", id: u }); break;
-      case "fnote": { const r = await API.noteForFriend(u); S.tab = "notes"; setTab("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
+      case "fnote": { const r = await API.noteForFriend(u); refresh("notes"); setSec("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
       case "goverse": goVerse(+b.dataset.b, +b.dataset.c); break;
       case "callaccept": try { await acceptCall(); } catch (err) { setCall(null); throw err; } break;
       case "calldecline": await endCall(); break;
@@ -11350,7 +11852,7 @@ try {
       case "callsink": await setSink(b.dataset.sink); break;
       case "callexpand": expandCall(); break;
       case "callmin": minimizeCall(); break;
-      case "calladdopen": { S.call.addOpen = !S.call.addOpen; if (S.call.addOpen) { const fr = await API.getFriends(); S.call.addable = fr.friends.filter(f => !S.call.people.some(p => p.username === f.username) && !(S.call.ringing || []).some(p => p.username === f.username)); } renderMain(); break; }
+      case "calladdopen": { S.call.addOpen = !S.call.addOpen; if (S.call.addOpen) { const fr = await load("friends", FETCH.friends); S.call.addable = fr.friends.filter(f => !S.call.people.some(p => p.username === f.username) && !(S.call.ringing || []).some(p => p.username === f.username)); } renderMain(); break; }
       case "calladd": { const c = await API.addToCall(S.call.id, u); Object.assign(S.call, { people: c.people, ringing: c.ringing, kind: c.kind, title: c.title }); S.call.addable = (S.call.addable || []).filter(f => f.username !== u); flash("call", "Ringing @" + u + "."); renderMain(); renderBar(); break; }
       case "syncopen": S.call.syncOpen = !S.call.syncOpen; renderMain(); break;
       case "synccur": { const inp = main.querySelector('.bf-syncbar input[name="ref"]'); if (inp) inp.value = currentRef(); break; }
@@ -11360,12 +11862,13 @@ try {
   }
   function goBack() {
     const v = S.view;
-    if (v && v.type === "community" && v.channel && !wide()) { S.view = { type: "community", id: v.id }; renderMain(); return; }
     if (v && (v.type === "chat" || v.type === "note") && S.info && !wide()) { S.info = false; renderMain(); return; }
     if (v && v.type === "call") { minimizeCall(); return; }
     if (v && v.type === "share") S.share = null;
+    if (v && (v.type === "newcom") ) { showView({ type: "addserver" }); return; }
+    if (v && (v.type === "invite" || v.type === "srvsettings" || v.type === "newchan") && wide()) { showView({ type: "community", id: v.id }); return; }
     S.info = false;
-    if (wide()) showView(defaultView()); else { S.view = null; S.note = null; S.mdetail = false; place(); markActive(); PL.key = ""; }
+    if (wide()) showView(defaultView()); else { S.view = null; S.note = null; S.mdetail = false; place(); markActive(); PL.key = ""; paintChrome(); }
   }
   function goVerse(b, c) {
     const core = C(); if (!core || !core.goTo || !(b >= 0)) return;
@@ -11379,9 +11882,10 @@ try {
     const inp = main.querySelector('form[data-form="share"] input[name="text"]'), text = inp ? inp.value.trim() : "";
     try {
       const r = await API.shareVerse({ type, id: tid }, S.view.verse, text);
-      const lab = main.querySelector('input[name="target"]:checked + .bf-check-t span');
+      const lab = main.querySelector('input[name="target"]:checked + .bf-check-t span') || main.querySelector('input[name="target"]:checked') && main.querySelector('input[name="target"]:checked').closest("label").querySelector(".bf-check-t span");
       S.share.done = Object.assign(r, { label: r.kind === "note" ? "Note" : r.kind === "channel" ? "Channel" : "Chat" });
       flash("share", "Shared " + S.view.verse.ref + " with " + (lab ? lab.textContent : "Fellowship") + ".");
+      refresh("chats");
     } catch (e) { flash("share", errText(e), "err"); }
     renderShareFooter();
   }
@@ -11393,16 +11897,33 @@ try {
   function openShared() {
     const d = S.share && S.share.done; if (!d) return;
     S.share = null; flash("share", null);
-    if (d.kind === "chat") { setTab("chats", true); showView({ type: "chat", id: d.id }); }
-    else if (d.kind === "channel") { setTab("communities", true); showView({ type: "community", id: d.id, channel: d.channel }); }
-    else { setTab("notes", true); showView({ type: "note", id: d.id }); }
+    if (d.kind === "chat") { setSec("home", true); showView({ type: "chat", id: d.id }); }
+    else if (d.kind === "channel") { S.lastCh[d.id] = d.channel; openServer(d.id, d.channel); }
+    else { setSec("notes", true); showView({ type: "note", id: d.id }); }
   }
   async function shareVerse(verse) {
     if (!verse || !verse.ref) return;
-    await open();
-    if (!signedIn()) { setTab("account"); if (wide()) showView({ type: "account" }); flash("auth", "Choose a username to share " + verse.ref + ".", "err"); refreshAccount(); return; }
+    open();
+    if (!signedIn()) { setSec("settings"); if (wide()) showView({ type: "account" }); flash("auth", "Choose a username to share " + verse.ref + ".", "err"); paintSide(); return; }
     S.share = { sel: null, done: null }; flash("share", null);
     showView({ type: "share", verse });
+  }
+  // ?invite=CODE (or #invite=CODE) opens the join card; the code is taken out of the address so a reload doesn't repeat it
+  function takeInvite() {
+    let code = "";
+    try {
+      const u = new URL(location.href), q = u.searchParams.get("invite"), h = (u.hash.match(/invite=([a-z0-9]{6,16})/i) || [])[1];
+      code = (q || h || "").toLowerCase();
+      if (!/^[a-z0-9]{6,16}$/.test(code)) return;
+      u.searchParams.delete("invite"); if (h) u.hash = "";
+      history.replaceState(history.state, "", u.pathname + (u.search || "") + (u.hash || ""));
+    } catch (e) { return; }
+    const go = () => {
+      open();
+      if (!signedIn()) { S.pendingInvite = code; flash("auth", "Choose a username to join the server you were invited to.", "err"); paintSide(); return; }
+      showView({ type: "joininvite", code });
+    };
+    if (document.readyState === "complete") setTimeout(go, 300); else window.addEventListener("load", () => setTimeout(go, 300), { once: true });
   }
 
   function selection() {
@@ -11434,33 +11955,50 @@ try {
     b.innerHTML = I.rings + "<span>Fellowship</span>";
     const sb = $("bnSearchBtn"); hr.insertBefore(b, sb || null);
     b.addEventListener("click", toggle);
+    warmOn(b);
   }
+  // pressing (not yet releasing) the Fellowship button already starts the network request
+  function warmOn(el) { if (!el || el.dataset.bfWarm) return; el.dataset.bfWarm = "1"; const w = () => { if (!S.open && API.hasAccount()) { dsLoad(); boot(); } }; el.addEventListener("pointerdown", w, { passive: true }); el.addEventListener("mouseenter", w, { passive: true }); }
 
   new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains("fx-selbar")) addSelbar(n); })); }).observe(document.body, { childList: true });
   const sb0 = document.querySelector(".fx-selbar"); if (sb0) addSelbar(sb0);
   addHeaderBtn(); setTimeout(addHeaderBtn, 800);
+  setTimeout(() => warmOn(document.querySelector('.fx-dock [data-a="fellow"]')), 900);
   document.addEventListener("click", e => {
     const d = e.target.closest && e.target.closest(".fx-dock button");
     if (d && S.open && d.dataset.a !== "fellow" && d.dataset.a !== "dkmore") close();
     if (d && d.dataset.a === "fellow") syncDock();
   }, true);
-  document.addEventListener("bibley:chapter", () => { if (S.open && !(S.view && S.view.type === "call")) close(); });
+  // the reader's own first chapter render at startup must not shut a Fellowship the person just opened
+  document.addEventListener("bibley:chapter", () => { if (S.open && !(S.view && S.view.type === "call") && Date.now() - (S.openedAt || 0) > 2500) close(); });
   document.addEventListener("click", e => { if (S.open && wide() && e.target.closest && e.target.closest("#openNavBtn")) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
-  if (mq) { const re = () => { if (!S.open) return; place(); if (wide() && !S.view) showView(defaultView()); else renderMain(); renderList(); }; if (mq.addEventListener) mq.addEventListener("change", re); else if (mq.addListener) mq.addListener(re); }
-  setInterval(syncDock, 1500);
+  document.addEventListener("keydown", e => {
+    if (!S.call || S.call.phase !== "incoming" || !ring || ring.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); act({ dataset: { act: "calldecline" } }).catch(() => {}); }
+  });
+  if (mq) { const re = () => { if (!S.open) return; place(); paintChrome(); if (wide() && !S.view) showView(defaultView()); else renderMain(); }; if (mq.addEventListener) mq.addEventListener("change", re); else if (mq.addListener) mq.addListener(re); }
+  setInterval(() => { syncDock(); warmOn(document.querySelector('.fx-dock [data-a="fellow"]')); }, 1500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollSoon(400); });
-  window.addEventListener("online", () => { PL.fails = 0; pollSoon(400); });
+  window.addEventListener("online", () => { PL.fails = 0; S.offline = false; pollSoon(400); if (S.open) boot(true); });
   if (window.BibleySync && window.BibleySync.on) window.BibleySync.on(() => {
     const id = API.accountId(); if (id === S.acct) return;
     if (S.claiming) { S.acct = id; return; }
-    S.acct = id; S.imported = false; S.view = null; S.note = null; PL.s = ""; PL.stamp = null;
+    S.acct = id; S.imported = false; S.view = null; S.note = null; S.server = null; PL.s = ""; PL.stamp = null; PL.kstamp = null; prefetched = false;
+    dsLoad(); S.session = null; sessionFromCache();
     if (S.call) setCall(null);
-    if (S.open) open(); else loadSession().catch(() => {});
+    if (S.open) open(); else if (wanted()) boot(true);
   });
   S.acct = API.accountId();
-  if (wanted()) loadSession().catch(() => {});
+  // 10.11: startup does no Fellowship network work in the critical path; the saved state is read now and refreshed once the app is idle
+  if (wanted()) {
+    dsLoad(); sessionFromCache(); badgesFromData();
+    const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 4000 }) : f => setTimeout(f, 1500);
+    idle(() => { boot().then(() => syncDock()); });
+    setTimeout(syncDock, 1000);
+  }
+  takeInvite();
 
-  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, _state: S, _rtc: RTC, _mic: MIC, _poll: pollNow };
+  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, _state: S, _rtc: RTC, _mic: MIC, _poll: pollNow, _store: DS };
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {
