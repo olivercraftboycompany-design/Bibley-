@@ -76,7 +76,9 @@ api.state="off";check();
 <script>try{if(/[?&]w=/.test(location.search))document.documentElement.classList.add("bsh-pub-on");}catch(e){}</script>
 <script>try{var bs=JSON.parse(localStorage.getItem("bibley_settings_v2")||"{}"),de=document.documentElement,bc=[];if(bs.themeMode==="black")bc.push("theme-black");if(bs.mode)bc.push("mode-"+bs.mode);if(bs.density==="compact")bc.push("bs-compact");if(bs.radius)bc.push("bs-r-"+bs.radius);if(bs.motion&&bs.motion!=="on")bc.push("bs-motion-"+bs.motion);if(bs.accent&&bs.accent!=="gold")de.setAttribute("data-accent",bs.accent);var bf=JSON.parse(localStorage.getItem("bibley_flags_v1")||"{}").flags||{};for(var k in bf)if(bf[k])bc.push("flag-"+k);var bpm=bs.mode||"",bpt=(JSON.parse(localStorage.getItem("bibley_prefs_v1")||"{}").theme)||"dark";if(bs.palette&&bs.pcls&&bs.pbase===bpt&&bpm!=="night"&&bpm!=="prayer"){String(bs.pcls).split(" ").forEach(function(c){if(/^btm-[a-z]+$/.test(c))bc.push(c)});if(bs.palette==="custom"&&bs.tv)for(var tk in bs.tv)if(/^--[a-z0-9-]+$/.test(tk)&&typeof bs.tv[tk]==="string")de.style.setProperty(tk,bs.tv[tk]);}bc.forEach(function(c){de.classList.add(c)});}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet"></noscript>
 <style>
   :root {
     --bg: #141b2e;

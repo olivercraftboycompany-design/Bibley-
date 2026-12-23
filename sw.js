@@ -125,9 +125,38 @@ async function fonts(req) {
   } catch { return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } }); }
 }
 
+// 10.11: on a very slow connection the app no longer waits for the network forever. When the page itself (navigation)
+// takes longer than NAV_WAIT and a saved copy exists, the saved copy opens, and every file that page asks for
+// comes from the same saved version (STALE holds its client id), so an old page never mixes with new bundles.
+const NAV_WAIT = 3500;
+const STALE = new Map();
+function isAppPage(u) { try { const p = new URL(u).pathname, root = new URL('./', self.location).pathname; return p === root || p === root + 'index.html'; } catch { return false; } }
+function staleClient(id) { const t = id && STALE.get(id); if (!t) return false; if (Date.now() - t > 120e3) { STALE.delete(id); return false; } return true; }
 async function shell(e) {
   const req = e.request;
   const cache = await caches.open(SHELL_CACHE);
+  if (req.mode !== 'navigate' && staleClient(e.clientId)) {
+    const hit = await cache.match(req, { ignoreSearch: true });
+    if (hit) return await isolate(req, hit);
+  }
+  if (req.mode === 'navigate' && isAppPage(req.url)) {
+    const saved = await cache.match('./index.html');
+    if (saved) {
+      const net = (async () => {
+        const pre = e.preloadResponse ? await e.preloadResponse : null;
+        const res = pre || await fetch(req);
+        if (res.ok && res.type === 'basic') { const c = res.clone(); e.waitUntil(cache.put('./index.html', c).catch(() => {})); }
+        return res;
+      })();
+      const slow = new Promise(r => setTimeout(() => r(null), NAV_WAIT));
+      let res = null;
+      try { res = await Promise.race([net, slow]); } catch { res = null; }
+      if (res) return await isolate(req, res);
+      e.waitUntil(net.catch(() => {}));
+      if (e.resultingClientId) { STALE.set(e.resultingClientId, Date.now()); if (STALE.size > 20) STALE.delete(STALE.keys().next().value); }
+      return await isolate(req, saved);
+    }
+  }
   try {
     const pre = e.preloadResponse ? await e.preloadResponse : null;
     const res = pre || await fetch(req);
