@@ -1305,12 +1305,13 @@
   }
   async function startCall(target) {
     if (S.call) { toast("End the current call before starting another."); return; }
+    endAiCall();
     try { const c = await API.startCall(target); setCall(c, "active"); expandCall(); }
     catch (e) { if (e && e.signedOut) return signedOutNow(e); toast(errText(e)); flash(S.view && S.view.type === "chat" ? "chat" : "friends", errText(e), "err"); if (S.view && S.view.type === "chat") renderMain(); else paintSide(); }
   }
   async function acceptCall() {
     const id = S.call && S.call.id; if (!id) return;
-    ringStop();
+    ringStop(); endAiCall();
     const c = await API.acceptCall(id);
     setCall(c, "active");
     await micStart();
@@ -1321,8 +1322,12 @@
   async function endCall() {
     const c = S.call; if (!c) return;
     setCall(null);
+    // 10.11.4 tell the others first ("bye" closes their connection to us at once), then leave the call on the Worker
+    if (c.phase === "active") { try { await Promise.race([API.signal(c.id, "*", "bye", {}).catch(() => {}), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
     try { if (c.phase === "incoming") await API.declineCall(c.id); else await API.endCall(c.id); } catch (e) {}
   }
+  // 10.11.4 one call at a time: a Fellowship call ends the Bibley AI call, and the AI call ends a Fellowship call (bibley-call.js)
+  function endAiCall() { try { const B = window.BibleyCall; if (B && B.active) B.hangUp(); } catch (e) {} }
 
   const PL = { t: 0, s: "", busy: false, fails: 0, stamp: null, kstamp: null, reqs: null, unread: null, key: "", m: 0 };
   function pollDelay() {
@@ -1813,5 +1818,5 @@
   }
   takeInvite();
 
-  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, _state: S, _rtc: RTC, _mic: MIC, _poll: pollNow, _store: DS };
+  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, inCall: () => !!(S.call && S.call.phase === "active"), hangUp: () => endCall(), _state: S, _rtc: RTC, _mic: MIC, _poll: pollNow, _store: DS };
 })();

@@ -93,6 +93,8 @@
 
   function open() {
     if (S) return;
+    // one call at a time: calling Bibley hangs up a Fellowship call first (it tells the others and leaves on the Worker)
+    try { var F = window.BibleyFellowship; if (F && F.inCall && F.inCall()) F.hangUp(); } catch (e) {}
     S = { el: build(), started: Date.now(), history: [], log: [], muted: false, state: "idle", gen: 0, turnId: 0, ctls: [], emptyStreak: 0 };
     try { var AC0 = window.AudioContext || window.webkitAudioContext; if (AC0) { S.ac = new AC0(); if (S.ac.state === "suspended" && S.ac.resume) S.ac.resume().catch(function () {}); } } catch (e) { S.ac = null; }
     S.timer = setInterval(function () { var t = $("bcTimer"); if (t && S) t.textContent = fmt(Date.now() - S.started); var bt = $("bcBarTimer"); if (bt && S) bt.textContent = fmt(Date.now() - S.started); }, 500);
