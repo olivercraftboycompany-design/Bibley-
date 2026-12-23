@@ -588,3 +588,42 @@ html.bd-wide .bc-bar.bf-pillbar { left: auto; right: 16px; width: min(400px, cal
 .bf-tile-vid .bf-tile-n, .bf-tile-vid .bf-handle, .bf-tile-vid .bf-tile-f { padding: 0 6px; }
 .bf-room-share .bf-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 220px)); }
 html:not(.bd-wide) .bf-room-share .bf-tiles { grid-template-columns: 1fr 1fr; }
+
+/* ---- 10.11.6 Icon-only call controls (Discord-style bottom bar), the chat bubble, icon Send / Search ---- */
+.bf-bubble { color: var(--gold); }
+.bf-blank-ic { display: grid; place-items: center; margin: 0 auto 14px; }
+.bf-blank-ic .bf-bubble { width: 44px; height: 44px; }
+/* the round button: the version picker pill's cream fill and line, the icon in the accent */
+.bf-cb { position: relative; flex: none; display: inline-grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid var(--bf-pill-line); border-radius: 50%;
+  background: var(--bf-pill-bg); color: var(--bf-pill-ic); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s, transform .1s; }
+.bf-cb .bf-ic { color: currentColor; }
+.bf-cb:active { transform: scale(.94); }
+.bf-cb:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bf-cb.on { border-color: var(--bf-pill-strong); background: linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), var(--bf-pill-bg); color: var(--gold); }
+/* muted / deafened: slashed icon on a reddish tint */
+.bf-cb.off { border-color: var(--bf-danger-line); background: color-mix(in srgb, var(--bf-end) 16%, var(--bg-panel, var(--bg))); color: var(--bf-danger); }
+.bf-cb .bf-slash { stroke-width: 2.1; }
+.bf-cb-end, html .bf-ctrl .bf-cb-end { width: 56px; height: 56px; border-color: var(--bf-end); background: var(--bf-end); color: var(--bf-end-ink); }
+.bf-cb-end .bf-ic { color: var(--bf-end-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .bf-cb:not(.off):not(.bf-cb-end):hover { border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), var(--bf-pill-bg); }
+  .bf-cb-end:hover { filter: brightness(1.08); }
+}
+/* the bar: [mic deafen camera screen] [speaker add sync clean] [hang up] in one row on wide screens; two rows on phones */
+html .bf-ctrl.bf-cbar { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 18px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.bf-cbar-g { display: flex; align-items: center; gap: 10px; }
+html:not(.bd-wide) .bf-ctrl.bf-cbar { flex-wrap: wrap; gap: 10px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+html:not(.bd-wide) .bf-cbar-tools { order: -1; flex: 1 1 100%; justify-content: center; gap: 12px; }
+html:not(.bd-wide) .bf-cbar-tools .bf-cb { width: 48px; height: 48px; }
+html:not(.bd-wide) .bf-cbar-main { gap: 12px; }
+html:not(.bd-wide) .bf-cbar-main .bf-cb { width: 54px; height: 54px; }
+html:not(.bd-wide) .bf-cbar-end { margin-left: 4px; }
+/* participant tiles: deafened headphones beside the mic */
+.bf-tile-ics { display: inline-flex; align-items: center; gap: 6px; }
+.bf-tile-deaf, .bf-tile-mic { display: inline-grid; place-items: center; }
+.bf-tile-deaf .bf-ic { color: var(--bf-danger); }
+/* in-call pill: deafen on a reddish tint when on */
+.bf-pillbar .bc-bar-btn[aria-pressed="true"] { background: #e78a8a2e; color: #f0a5a0; }
+/* Send and Search as round icon buttons */
+html :is(.bf-root, .bf-sheet-wrap) .bf-composer .bf-cb-send, html :is(.bf-root, .bf-sheet-wrap) .bf-searchrow .bf-cb-search { width: 44px; height: 44px; }
+.bf-cb-send .bf-ic { transform: translateX(1px); }

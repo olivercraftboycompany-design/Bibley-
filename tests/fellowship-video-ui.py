@@ -60,6 +60,12 @@ with sync_playwright() as p:
     ok(r.evaluate(size + "('.bf-vstage')") > 0 and "Oliver is sharing" in r.inner_text(".bf-vcap"), "Boris sees Oliver's screen large")
     o.click(".bf-ctrl [data-act='callscreen']"); o.wait_for_timeout(2500)
     ok(r.locator(".bf-vstage").count() == 0, "stopping the share removes the big screen")
+    # 10.11.6 deafen over real WebRTC: Oliver hears nothing, Boris sees the headphones on Oliver's tile
+    o.click(".bf-ctrl [data-act='calldeaf']"); o.wait_for_timeout(1200)
+    ok(o.evaluate("[...document.querySelectorAll('audio.bf-raudio')].every(a=>a.muted)") and o.evaluate("window.BibleyFellowship._mic.raw ? window.BibleyFellowship._mic.raw.getAudioTracks().every(t=>!t.enabled) : true"), "deafen silences the other voices and the mic")
+    ok(r.locator(".bf-tile[data-u='oliver'] .bf-tile-deaf").count() == 1, "the other side sees Oliver deafened")
+    o.click(".bf-ctrl [data-act='calldeaf']"); o.wait_for_timeout(1200)
+    ok(o.evaluate("[...document.querySelectorAll('audio.bf-raudio')].every(a=>!a.muted)") and r.locator(".bf-tile[data-u='oliver'] .bf-tile-deaf").count() == 0, "undeafen restores audio and clears the indicator")
     o.click(".bf-ctrl [data-act='callend']"); o.wait_for_timeout(900)
     ok(o.evaluate("(v=>!v.cam&&!v.screen&&v.els.size===0)(window.BibleyFellowship._vid)"), "hang up stops camera / screen tracks")
     r.evaluate("window.BibleyFellowship._poll()"); r.wait_for_timeout(1200)

@@ -8,10 +8,17 @@
   const C = () => window.BibleyCore;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sv = (d, s) => '<svg class="bf-ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+  // 10.11.6 the Fellowship chat bubble: a solid rounded blob with a small round tail over its bottom-right corner (like a "Q").
+  // Filled with currentColor; bubble(s, true) cuts a plus out of the body (New Message). Body and tail are both wound clockwise so their overlap stays filled (nonzero); the plus is wound the other way, so it is a hole.
+  const BUBBLE_D = "M9 3.2h3.6a7 7 0 0 1 7 7V12a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7v-1.8a7 7 0 0 1 7-7z M13.7 16.9a4.1 4.1 0 1 1 8.2 0a4.1 4.1 0 1 1-8.2 0z";
+  const BUBBLE_PLUS = "M9.85 10.15 7.2 10.15 7.2 12.05 9.85 12.05 9.85 14.7 11.75 14.7 11.75 12.05 14.4 12.05 14.4 10.15 11.75 10.15 11.75 7.5 9.85 7.5z";
+  const bubble = (s, plus, cls) => '<svg class="' + (cls || "bf-ic") + ' bf-bubble" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="currentColor" stroke="none"><path d="' + BUBBLE_D + (plus ? " " + BUBBLE_PLUS : "") + '"/></svg>';
+  const svf = (d, s) => '<svg class="bf-ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="currentColor" stroke="none">' + d + "</svg>";
   const I = {
-    rings: sv('<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>', 20),
-    msg: sv('<path d="M4 5h16v11H10l-4 3.5V16H4z"/>'),
-    msgL: sv('<path d="M4 5h16v11H10l-4 3.5V16H4z"/>', 24),
+    rings: bubble(20),
+    msg: bubble(20),
+    msgL: bubble(24),
+    msgPlus: bubble(20, true),
     call: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>'),
     callL: sv('<path d="M5 4h4l1.5 4.5-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3L20 15v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>', 24),
     note: sv('<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11h8M8 14.5h8M8 18h5"/>'),
@@ -52,9 +59,26 @@
     shield: sv('<path d="M12 3.5l7 3v5.5c0 4.3-3 7.6-7 8.5-4-.9-7-4.2-7-8.5V6.5z"/>'),
     user: sv('<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/>'),
     bell: sv('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
-    out: sv('<path d="M14 4.5h5.5v15H14M10 8l-4 4 4 4M6 12h10"/>')
+    out: sv('<path d="M14 4.5h5.5v15H14M10 8l-4 4 4 4M6 12h10"/>'),
+    // 10.11.6 call bar icons (24 px)
+    micC: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>', 24),
+    micOffC: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/><path class="bf-slash" d="M4 3.5l16 17"/>', 24),
+    deaf: sv('<path d="M4 15v-2.5a8 8 0 0 1 16 0V15"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.6"/>', 24),
+    deafOff: sv('<path d="M4 15v-2.5a8 8 0 0 1 16 0V15"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.6"/><path class="bf-slash" d="M3.5 3.5l17 17"/>', 24),
+    deafS: sv('<path d="M4 15v-2.5a8 8 0 0 1 16 0V15"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.6"/><path class="bf-slash" d="M3.5 3.5l17 17"/>', 16),
+    camC: sv('<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/>', 24),
+    camOffC: sv('<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/><path class="bf-slash" d="M3 3l18 18"/>', 24),
+    screenC: sv('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20M12 13.5V8.5M9.5 11L12 8.5l2.5 2.5"/>', 24),
+    speakerC: sv('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', 24),
+    addUserC: sv('<circle cx="9" cy="8" r="4"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M18 8v6M15 11h6"/>', 24),
+    bookC: sv('<path d="M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z"/><path d="M12 6.5v14"/>', 24),
+    clean: sv('<path d="M3 12h1.5M6.5 9v6M9.5 6.5v11M12.5 10v4"/><path d="M18 3.5l1 2.6 2.5 1-2.5 1-1 2.6-1-2.6-2.5-1 2.5-1zM17 14.5l.7 1.7 1.8.8-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.8z" fill="currentColor"/>', 24),
+    hang: svf('<path d="M2.6 14.2c5.2-5.1 13.6-5.1 18.8 0 .5.5.5 1.2.1 1.7l-1.8 2a1.2 1.2 0 0 1-1.5.2l-2.6-1.4a1.2 1.2 0 0 1-.6-1.2l.3-2a11 11 0 0 0-6.6 0l.3 2a1.2 1.2 0 0 1-.6 1.2l-2.6 1.4a1.2 1.2 0 0 1-1.5-.2l-1.8-2c-.4-.5-.4-1.2.1-1.7z"/>', 26),
+    phoneF: svf('<path d="M6.6 3.5c.5-.3 1.2-.2 1.6.3l2.1 2.7c.4.5.4 1.2 0 1.7L9 9.7a.9.9 0 0 0-.1 1 12.6 12.6 0 0 0 4.4 4.4.9.9 0 0 0 1-.1l1.5-1.3c.5-.4 1.2-.4 1.7 0l2.7 2.1c.5.4.6 1.1.3 1.6l-1.2 2c-.6 1-1.8 1.5-3 1.2C9.7 19.3 4.7 14.3 3.4 8.6c-.3-1.2.2-2.4 1.2-3z"/>', 26),
+    sendC: svf('<path d="M3.4 3.9a.8.8 0 0 1 1-.9l16.4 8.2a.9.9 0 0 1 0 1.6L4.4 21a.8.8 0 0 1-1-.9l1.5-6.6 8.3-1.5-8.3-1.5z"/>', 22),
+    searchC: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 22)
   };
-  const SHARE_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>';
+  const SHARE_IC = bubble(20, false, "ui-ic");
 
   const mq = window.matchMedia ? matchMedia("(min-width: 960px)") : null;
   const wide = () => mq ? mq.matches : window.innerWidth >= 960;
@@ -89,6 +113,8 @@
   const flashRow = k => { const f = S.flash[k]; return f ? '<div class="bf-status bf-status-' + f.kind + '" role="status">' + esc(f.msg) + "</div>" : ""; };
   const btn = (act, label, cls, extra) => '<button type="button" class="bf-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
   const ibtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-ib' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "</button>";
+  // 10.11.6 round icon-only call button: the label lives in aria-label and the tooltip
+  const cbtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-cb' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "</button>";
   const lbtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-lb' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span></button>";
   const hue = s => { let h = 7; for (const ch of String(s || "")) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
   const initials = s => { const w = String(s || "?").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase(); };
@@ -292,7 +318,7 @@
     const t = (title, acts) => '<div class="bf-sh"><h2 class="bf-sh-t">' + esc(title) + '</h2><div class="bf-sh-a">' + (acts || "") + "</div></div>";
     if (!signedIn()) return t("Fellowship", "");
     const off = S.offline ? '<div class="bf-offline" role="status">Offline. Showing what was saved on this device.</div>' : "";
-    if (S.sec === "home") return t("Messages", ibtn("dmsearch", I.search, "Search messages", ' aria-pressed="' + S.dmSearch + '"', S.dmSearch ? "on" : "") + ibtn("addfriend", I.addUserL, "Add Friends") + ibtn("newchat", I.plus, "New Message", "", "bf-ib-gold")) +
+    if (S.sec === "home") return t("Messages", ibtn("dmsearch", I.search, "Search messages", ' aria-pressed="' + S.dmSearch + '"', S.dmSearch ? "on" : "") + ibtn("addfriend", I.addUserL, "Add Friends") + ibtn("newchat", I.msgPlus, "New Message", "", "bf-ib-gold")) +
       (S.dmSearch ? '<div class="bf-sh-search"><input class="bf-input bf-input-sm" type="search" data-filter="dm" placeholder="Find a conversation" aria-label="Find a conversation" value="' + esc(S.dmQ) + '" autocomplete="off"></div>' : "") + off;
     if (S.sec === "friends") return t("Friends", ibtn("addfriend", I.addUserL, "Add Friends")) + off;
     if (S.sec === "notes") return t("Shared Notes", ibtn("newnote", I.plus, "New Shared Note", "", "bf-ib-gold")) + off;
@@ -458,7 +484,7 @@
     return h;
   }
   function listDiscover() {
-    let h = '<form class="bf-searchrow" data-form="pubsearch"><input class="bf-input" type="search" name="q" placeholder="Search public servers" aria-label="Search public servers" value="' + esc(S.pubQ) + '" autocomplete="off"><button type="submit" class="bf-btn">Search</button></form>' +
+    let h = '<form class="bf-searchrow" data-form="pubsearch"><input class="bf-input" type="search" name="q" placeholder="Search public servers" aria-label="Search public servers" value="' + esc(S.pubQ) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-search" aria-label="Search" title="Search">' + I.searchC + '</button></form>' +
       '<button type="button" class="bf-row bf-row-card" data-act="joinserver">' + '<span class="bf-srv bf-srv-ic">' + I.link + '</span><span class="bf-row-l"><span class="bf-row-t">Have an invite?</span><span class="bf-row-p">Join a server with an invite link or code</span></span>' + I.chev + "</button>" + flashRow("discover");
     if (!need("pub")) return h + skel(4);
     const ks = dget("pub");
@@ -470,7 +496,7 @@
     return h;
   }
   function listFriends() {
-    let h = '<form class="bf-addf" data-form="usersearch"><label class="bf-label" for="bf-addf-q">Add Friend</label><div class="bf-searchrow"><input id="bf-addf-q" class="bf-input" type="search" name="q" placeholder="Search by @username" aria-label="Search by username" value="' + esc(S.searchQ) + '" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="bf-btn bf-btn-gold">Search</button></div></form>';
+    let h = '<form class="bf-addf" data-form="usersearch"><label class="bf-label" for="bf-addf-q">Add Friend</label><div class="bf-searchrow"><input id="bf-addf-q" class="bf-input" type="search" name="q" placeholder="Search by @username" aria-label="Search by username" value="' + esc(S.searchQ) + '" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="bf-cb bf-cb-search" aria-label="Search" title="Search">' + I.searchC + '</button></div></form>';
     if (S.search) {
       const act = u => u.relation === "none" ? btn("sendreq", "Add", "bf-btn-sm bf-btn-gold", ' data-u="' + esc(u.username) + '"')
         : u.relation === "incoming" && u.requestId ? btn("acceptreq", "Accept", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(u.requestId) + '"')
@@ -542,7 +568,7 @@
   function stream(msgs, empty) {
     return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
   }
-  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-btn bf-btn-gold">Send</button></form>';
+  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-send" aria-label="Send" title="Send">' + I.sendC + "</button></form>";
   function scrollStream() { const s = main && main.querySelector(".bf-stream"); if (s) s.scrollTop = s.scrollHeight; }
   function field(label, name, type, val, ac, cls, ph) {
     const id = "bf-f-" + name + "-" + Math.random().toString(36).slice(2, 6);
@@ -631,7 +657,7 @@
   }
   function emptyMain() {
     const line = { home: "Choose a conversation, or start a new one.", server: "Choose a channel.", discover: "Choose a public server to preview it, or join one with an invite.", friends: "Message, call or share a note with a friend.", notes: "Choose a shared note to open it.", settings: "" }[S.sec] || "";
-    return '<div class="bf-blank"><div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">' + esc(line) + "</p></div>";
+    return '<div class="bf-blank">' + (S.sec === "home" ? '<span class="bf-blank-ic">' + bubble(44) + "</span>" : "") + '<div class="bf-tp-kicker">Bibley</div><h2 class="bf-tp-title">Fellowship</h2><div class="bf-tp-rule"></div><p class="bf-tp-line">' + esc(line) + "</p></div>";
   }
   function setStream(key, msgs) { PL.key = key; PL.m = msgs.reduce((a, m) => Math.max(a, +m.n || 0), 0); }
 
@@ -849,6 +875,29 @@
     if (MIC.raw) MIC.raw.getAudioTracks().forEach(t => { t.enabled = on; });
     try { if (MIC.vc && MIC.vc.sync) MIC.vc.sync(); } catch (e) {}
   }
+  // mute: the mic track off, told to everyone in the call (data channel now, the Worker for the next poll)
+  function setMuted(m, quiet) {
+    const c = S.call; if (!c) return;
+    c.muted = !!m; applyMute();
+    RTC.peers.forEach(p => dcSend(p, { kind: "mute", muted: c.muted }));
+    API.setMuted(c.id, c.muted).catch(() => {});
+    if (!quiet) renderCallSoft();
+  }
+  // 10.11.6 deafen (like Discord): every remote voice silenced on this device and the mic muted too; undeafen puts the mic back as it was.
+  // Unmuting while deafened undeafens and unmutes (setDeaf(false, false)).
+  function setDeaf(on, micAfter) {
+    const c = S.call; if (!c) return;
+    on = !!on;
+    if (on && !c.deafened) c.preDeafMuted = !!c.muted;
+    const mic = on ? true : (micAfter === undefined ? !!c.preDeafMuted : !!micAfter);
+    c.deafened = on;
+    applyDeaf();
+    RTC.peers.forEach(p => dcSend(p, { kind: "deaf", deaf: on }));
+    if (mic !== !!c.muted) setMuted(mic, true);
+    renderCallSoft();
+  }
+  function applyDeaf() { const d = !!(S.call && S.call.deafened); RTC.peers.forEach(p => { if (p.audio) p.audio.muted = d; }); }
+  const isDeaf = p => S.call && p.username === meName() ? !!S.call.deafened : !!((RTC.peers.get(p.username) || {}).deaf);
   function setClean(on, quiet) {
     if (!S.call) return;
     S.call.clean = !!on;
@@ -898,8 +947,8 @@
   }
   function wireDc(p, dc) {
     p.dc = dc;
-    dc.onopen = () => dcSend(p, mediaState());
-    dc.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (x) {} if (m && m.kind === "sync") applySync(m, p.u); if (m && m.kind === "media") { p.media = { cam: !!m.cam, screen: !!m.screen }; paintVideoSoon(); } if (m && m.kind === "mute" && S.call) { const x = S.call.people.find(q => q.username === p.u); if (x) { x.muted = !!m.muted; paintTiles(); } } };
+    dc.onopen = () => { dcSend(p, mediaState()); if (S.call && S.call.deafened) dcSend(p, { kind: "deaf", deaf: true }); };
+    dc.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (x) {} if (m && m.kind === "sync") applySync(m, p.u); if (m && m.kind === "media") { p.media = { cam: !!m.cam, screen: !!m.screen }; paintVideoSoon(); } if (m && m.kind === "mute" && S.call) { const x = S.call.people.find(q => q.username === p.u); if (x) { x.muted = !!m.muted; paintTiles(); } } if (m && m.kind === "deaf") { p.deaf = !!m.deaf; renderCallSoft(); } };
   }
   function flushIce(p) {
     if (!p.ready || !p.out.length || !S.call) return;
@@ -909,7 +958,7 @@
   function attachRemote(p, stream) {
     if (p.audio && p.audio.srcObject === stream) return;
     const a = p.audio || document.createElement("audio");
-    a.autoplay = true; a.playsInline = true; a.className = "bf-raudio"; a.dataset.u = p.u; a.srcObject = stream;
+    a.autoplay = true; a.playsInline = true; a.className = "bf-raudio"; a.dataset.u = p.u; a.srcObject = stream; a.muted = !!(S.call && S.call.deafened);
     if (!a.isConnected) document.body.appendChild(a);
     if (RTC.sink && a.setSinkId) a.setSinkId(RTC.sink).catch(() => {});
     const pl = a.play(); if (pl && pl.catch) pl.catch(() => {});
@@ -1091,7 +1140,7 @@
     if (!c || c.phase !== "active") return head("Call Room", "") + '<div class="bf-dbody"><div class="bf-empty-row">There is no call right now.</div></div>';
     const me = meName();
     const st = p => { if (p.username === me) return ""; const x = RTC.peers.get(p.username), s = x ? x.pc.connectionState : "new"; return s === "connected" ? "" : s === "failed" ? " &middot; No audio" : " &middot; Connecting"; };
-    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + (camOf(p.username) ? " bf-tile-vid" : "") + '" data-u="' + esc(p.username) + '">' + (camOf(p.username) ? '<div class="bf-vslot" data-v="' + esc(p.username) + ':cam"></div>' : av(p.name, p.username === me)) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-mic" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></div></div>").join("") +
+    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + (camOf(p.username) ? " bf-tile-vid" : "") + '" data-u="' + esc(p.username) + '">' + (camOf(p.username) ? '<div class="bf-vslot" data-v="' + esc(p.username) + ':cam"></div>' : av(p.name, p.username === me)) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-ics">' + (isDeaf(p) ? '<span class="bf-tile-deaf" role="img" aria-label="Deafened" title="Deafened">' + I.deafS + "</span>" : "") + '<span class="bf-tile-mic" role="img" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '" title="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></span></div></div>").join("") +
       (c.ringing || []).map(p => '<div class="bf-tile bf-tile-ring" data-u="' + esc(p.username) + '">' + av(p.name) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + '</div><div class="bf-tile-f"><span class="bf-role">Ringing...</span></div></div>').join("");
     const sk = screenKey(), sharer = sk && sk.slice(0, sk.lastIndexOf(":")), sp = sharer && c.people.find(p => p.username === sharer);
     const stage = sk ? '<div class="bf-vstage"><div class="bf-vslot bf-vslot-big" data-v="' + esc(sk) + '"></div><div class="bf-vcap">' + (sharer === me ? "You are sharing your screen" : esc((sp && sp.name) || "@" + sharer) + " is sharing their screen") + "</div></div>" : "";
@@ -1104,10 +1153,17 @@
     rows += flashRow("call");
     return '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(c.title) + '</h2><div class="bf-dh-s"><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + "</span> &middot; " + c.people.length + (c.people.length === 1 ? " participant" : " participants") + "</div></div><div class=\"bf-dh-r\">" + lbtn("callmin", I.minimize, "Minimize to Top Bar") + "</div></div>" +
       '<div class="bf-dbody bf-room' + (stage ? " bf-room-share" : "") + '">' + stage + '<div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" +
-      '<div class="bf-ctrl">' + lbtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute Mic" : "Mute Mic", "", c.muted ? "on" : "") +
-      (canCam() ? lbtn("callcam", VID.cam ? I.camOff : I.cam, VID.cam ? "Turn Off Camera" : "Turn On Camera", ' aria-pressed="' + !!VID.cam + '"', VID.cam ? "on" : "") : "") +
-      (canScreen() ? lbtn("callscreen", I.screen, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "") + lbtn("callout", I.speaker, c.outLabel || "Speaker", "", c.outOpen ? "on" : "") +
-      lbtn("calladdopen", I.addUser, "Add Friend to Call", "", c.addOpen ? "on" : "") + lbtn("syncopen", I.book, "Sync Scripture Passage", "", c.syncOpen ? "on" : "") + sw(' data-clean="1"' + (c.clean ? " checked" : ""), "Clean my voice", "", "bf-cleantoggle") + lbtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
+      '<div class="bf-ctrl bf-cbar" role="toolbar" aria-label="Call controls"><div class="bf-cbar-g bf-cbar-main">' +
+      cbtn("callmute", c.muted ? I.micOffC : I.micC, c.muted ? "Unmute" : "Mute", ' aria-pressed="' + !!c.muted + '"', c.muted ? "off" : "") +
+      cbtn("calldeaf", c.deafened ? I.deafOff : I.deaf, c.deafened ? "Undeafen" : "Deafen", ' aria-pressed="' + !!c.deafened + '"', c.deafened ? "off" : "") +
+      (canCam() ? cbtn("callcam", VID.cam ? I.camC : I.camOffC, VID.cam ? "Turn Off Camera" : "Turn On Camera", ' aria-pressed="' + !!VID.cam + '"', VID.cam ? "on" : "") : "") +
+      (canScreen() ? cbtn("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "") +
+      '</div><div class="bf-cbar-g bf-cbar-tools">' +
+      cbtn("callout", I.speakerC, "Speaker: " + (c.outLabel || "Speaker"), ' aria-expanded="' + !!c.outOpen + '"', c.outOpen ? "on" : "") +
+      cbtn("calladdopen", I.addUserC, "Add Friend to Call", ' aria-expanded="' + !!c.addOpen + '"', c.addOpen ? "on" : "") +
+      cbtn("syncopen", I.bookC, "Sync Scripture Passage", ' aria-expanded="' + !!c.syncOpen + '"', c.syncOpen ? "on" : "") +
+      cbtn("callclean", I.clean, c.clean ? "Clean my voice: on" : "Clean my voice: off", ' data-clean="1" aria-pressed="' + !!c.clean + '"', c.clean ? "on" : "") +
+      '</div><div class="bf-cbar-g bf-cbar-end">' + cbtn("callend", I.hang, "End Call", "", "bf-cb-end") + "</div></div>";
   }
   function micRow() {
     const m = MIC, c = S.call;
@@ -1329,7 +1385,7 @@
     if (ring.dataset.call !== key || ring.hidden) {
       ring.dataset.call = key;
       ring.innerHTML = '<div class="bf-ring-card"><div class="bf-ring-av"><i class="bf-ring-pulse"></i>' + av(u.name, false, u.username) + '</div><div class="bf-ring-t"><b>' + esc(u.name || "A friend") + "</b><span>" + (c.kind === "group" ? "Group call &middot; " + esc(c.title) : "@" + esc(u.username || "") + " &middot; Voice call") + "</span><small>Incoming call\u2026</small></div>" +
-        '<div class="bf-ring-acts"><button type="button" class="bf-ring-b bf-ring-no" data-act="calldecline" aria-label="Decline call">' + I.endL + '</button><button type="button" class="bf-ring-b bf-ring-yes" data-act="callaccept" aria-label="Accept call">' + I.acceptL + "</button></div></div>";
+        '<div class="bf-ring-acts"><button type="button" class="bf-ring-b bf-ring-no" data-act="calldecline" aria-label="Decline call" title="Decline">' + I.hang + '</button><button type="button" class="bf-ring-b bf-ring-yes" data-act="callaccept" aria-label="Accept call" title="Accept">' + I.phoneF + "</button></div></div>";
       ring.hidden = false; html.classList.add("bf-ringing");
       ringStart();
       if (document.hidden) ringNotify(c, true);
@@ -1340,14 +1396,17 @@
   // the timer, a status line, mute and hang up; tapping it returns to the call. Hidden while the call room is on screen.
   const PILL_HANG = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3.2 13.6c4.9-4.4 12.7-4.4 17.6 0l-1.9 2.6-3.4-1.2v-2.3a10.6 10.6 0 0 0-7 0V15l-3.4 1.2z" fill="currentColor"/></svg>';
   const pillMic = m => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (m ? '<path d="M9 9v2.5a3 3 0 0 0 5.1 2.1M15 10.5V6.5a3 3 0 0 0-5.7-1.3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 10.8 4.9M18.5 11.5a6.4 6.4 0 0 1-.6 2.7M12 18v3M4 4l16 16"/>' : '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>') + "</svg>";
+  const pillDeaf = d => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-2.5a8 8 0 0 1 16 0V15"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.6"/>' + (d ? '<path d="M3.5 3.5l17 17"/>' : "") + "</svg>";
   const callRoomShown = () => !!(S.open && S.view && S.view.type === "call" && (wide() || S.mdetail));
   function pillStatus(c) {
     const sp = c.speaking && c.people.find(p => p.username === c.speaking && p.username !== meName());
     if (sp) return sp.name + " is speaking";
-    if (c.people.length < 2) return (c.ringing && c.ringing.length) || c.kind !== "group" ? "Ringing\u2026" : "Waiting for others\u2026";
-    if (RTC.peers.size && ![...RTC.peers.values()].some(p => p.pc.connectionState === "connected")) return "Connecting\u2026";
-    return (c.muted ? "Muted \u00b7 " : "") + (c.kind === "group" ? "Voice connected \u00b7 " + c.people.length + " people" : "Voice connected");
+    const d = c.deafened ? "Deafened \u00b7 " : "";
+    if (c.people.length < 2) return d + ((c.ringing && c.ringing.length) || c.kind !== "group" ? "Ringing\u2026" : "Waiting for others\u2026");
+    if (RTC.peers.size && ![...RTC.peers.values()].some(p => p.pc.connectionState === "connected")) return d + "Connecting\u2026";
+    return (d || (c.muted ? "Muted \u00b7 " : "")) + (c.kind === "group" ? "Voice connected \u00b7 " + c.people.length + " people" : "Voice connected");
   }
+
   function renderBar() {
     renderRing();
     if (!bar) {
@@ -1367,8 +1426,9 @@
     bar.setAttribute("data-state", c.speaking && c.speaking !== me ? "speaking" : "");
     bar.innerHTML = '<span class="bc-bar-ava bf-pill-ava">' + (other ? av(other.name, false, other.username) : srvIcon({ id: c.id, name: c.title || "Group" })) + "</span>" +
       '<span class="bc-bar-txt"><span class="bc-bar-top"><b>' + esc(name) + '</b><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + '</span></span><span class="bc-bar-st bf-speaking" aria-live="off">' + esc(pillStatus(c)) + "</span></span>" +
-      '<button type="button" class="bc-bar-btn" data-act="callmute" aria-pressed="' + !!c.muted + '" aria-label="' + (c.muted ? "Unmute" : "Mute") + '">' + pillMic(c.muted) + "</button>" +
-      '<button type="button" class="bc-bar-btn bc-bar-end" data-act="callend" aria-label="Hang up">' + PILL_HANG + "</button>";
+      '<button type="button" class="bc-bar-btn" data-act="callmute" aria-pressed="' + !!c.muted + '" aria-label="' + (c.muted ? "Unmute" : "Mute") + '" title="' + (c.muted ? "Unmute" : "Mute") + '">' + pillMic(c.muted) + "</button>" +
+      '<button type="button" class="bc-bar-btn bf-pill-deaf" data-act="calldeaf" aria-pressed="' + !!c.deafened + '" aria-label="' + (c.deafened ? "Undeafen" : "Deafen") + '" title="' + (c.deafened ? "Undeafen" : "Deafen") + '">' + pillDeaf(c.deafened) + "</button>" +
+      '<button type="button" class="bc-bar-btn bc-bar-end" data-act="callend" aria-label="Hang up" title="Hang up">' + PILL_HANG + "</button>";
   }
   function startTimers() {
     clearInterval(tick); clearInterval(speakT);
@@ -1787,7 +1847,9 @@
       case "calldecline": await endCall(); break;
       case "callend": flash("call", null); await endCall(); break;
       case "micstart": MIC.p = null; MIC.state = "off"; await micStart(); RTC.peers.forEach(p => { const tr = sendTrack(); if (p.sender && tr) p.sender.replaceTrack(tr).catch(() => {}); }); break;
-      case "callmute": S.call.muted = !S.call.muted; applyMute(); RTC.peers.forEach(p => { if (p.dc && p.dc.readyState === "open") try { p.dc.send(JSON.stringify({ kind: "mute", muted: S.call.muted })); } catch (x) {} }); renderBar(); if (S.view && S.view.type === "call") renderMain(); API.setMuted(S.call.id, S.call.muted).catch(() => {}); break;
+      case "callmute": if (S.call.deafened) setDeaf(false, false); else setMuted(!S.call.muted); break;
+      case "calldeaf": setDeaf(!S.call.deafened); break;
+      case "callclean": setClean(!S.call.clean); break;
       case "callout": await pickOutput(); break;
       case "callcam": if (VID.cam) camOff(); else await camOn(); break;
       case "callscreen": if (VID.screen) screenOff(); else await screenOn(); break;
