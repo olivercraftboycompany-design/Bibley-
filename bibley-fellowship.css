@@ -502,3 +502,45 @@ html .bf-chlist .bf-chan { justify-content: flex-start; }
 html.bd-wide .bf-main:is([data-view="invite"], [data-view="srvsettings"], [data-view="newchan"], [data-view="newcom"], [data-view="joininvite"]) .bf-back { display: inline-grid; }
 html.bf-open.bd-wide .bf-callbar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 .bf-status-retry { justify-content: space-between; gap: 10px; }
+
+/* ---- 10.11.1 Buttons look like the Bible version picker pill (.vp-trigger): fully rounded, --ui-surface fill, --ui-hair line, Fraunces in the accent ---- */
+html { --bf-pill-bg: var(--ui-surface, transparent); --bf-pill-line: var(--ui-hair, var(--border)); --bf-pill-ink: var(--gold-soft); --bf-pill-ic: var(--gold);
+  --bf-pill-tint: var(--ui-press, #c9a8671a); --bf-pill-strong: var(--border); --bf-pill-font: 600 14px/1 'Fraunces', Georgia, serif; }
+html.theme-light, html.theme-sepia { --bf-pill-ink: var(--gold); }
+/* the shared look */
+html .bf-root :is(.bf-btn, .bf-chip, .bf-sh-a .bf-ib, .bf-friend-a .bf-ib, .bf-ib-ring, .bf-ib-sm, .bf-dh .bf-lb, .bf-invitecta),
+html .bf-root :is(.bf-rail-home, .bf-rail-tool, .bf-rail-add) .bf-rail-b {
+  border: 1px solid var(--bf-pill-line); border-radius: 999px; background: var(--bf-pill-bg); color: var(--bf-pill-ink); font: var(--bf-pill-font); letter-spacing: .02em; box-shadow: none; }
+html .bf-root :is(.bf-btn, .bf-chip, .bf-sh-a .bf-ib, .bf-friend-a .bf-ib, .bf-ib-ring, .bf-ib-sm, .bf-dh .bf-lb, .bf-invitecta) .bf-ic,
+html .bf-root :is(.bf-rail-home, .bf-rail-tool, .bf-rail-add) .bf-rail-b .bf-ic { color: var(--bf-pill-ic); }
+/* primary (was gold-filled) and selected: a touch more tint and a stronger line, never a dark fill */
+html .bf-root :is(.bf-btn-gold, .bf-btn-goldline, .bf-ib-gold, .bf-invitecta),
+html .bf-root :is(.bf-chip.on, .bf-sh-a .bf-ib.on, .bf-friend-a .bf-ib.on, .bf-ib-ring.on, .bf-dh .bf-lb.on),
+html .bf-root :is(.bf-rail-home, .bf-rail-tool, .bf-rail-add).on .bf-rail-b {
+  border-color: var(--bf-pill-strong); background: linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), var(--bf-pill-bg); color: var(--bf-pill-ink); }
+html .bf-root .bf-chip.on { background: linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), var(--bf-pill-bg); }
+html .bf-root .bf-btn-crimsonline { border-color: var(--bf-danger-line); color: var(--bf-danger); }
+html .bf-root .bf-btn-crimsonline .bf-ic { color: var(--bf-danger); }
+html .bf-root .bf-btn-quiet { color: var(--bf-pill-ink); }
+/* sizes: 44px tap targets */
+html .bf-root .bf-btn { min-height: 44px; padding: 0 18px; }
+html .bf-root .bf-btn-sm { min-height: 44px; padding: 0 14px; font-size: 13px; }
+html .bf-root .bf-actrow .bf-btn { min-height: 44px; }
+html .bf-root .bf-composer .bf-btn { padding: 0 20px; }
+html .bf-root .bf-chip { position: relative; height: 38px; padding: 0 12px; font-size: 13px; letter-spacing: 0; }
+html .bf-root .bf-chip::before { content: ""; position: absolute; inset: -3px 0; }
+html .bf-root .bf-sh-a .bf-ib, html .bf-root .bf-ib-ring { width: 44px; height: 44px; }
+html .bf-root .bf-friend-a { gap: 6px; }
+html .bf-root .bf-friend-a .bf-ib { width: 44px; height: 44px; }
+html .bf-root .bf-ib-sm { position: relative; width: 30px; height: 30px; }
+html .bf-root .bf-ib-sm::before { content: ""; position: absolute; inset: -7px; }
+html .bf-root .bf-dh .bf-lb { height: 44px; min-width: 44px; }
+html .bf-root .bf-invitecta { min-height: 44px; font-size: 14.5px; }
+html .bf-root .bf-rail-b { border-radius: 50%; }
+html .bf-root .bf-rail-it.on .bf-rail-b { border-radius: 16px; }
+html .bf-root .bf-btn:active, html .bf-root .bf-chip:active, html .bf-root .bf-ib:active, html .bf-root .bf-invitecta:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  html .bf-root :is(.bf-btn, .bf-chip, .bf-sh-a .bf-ib, .bf-friend-a .bf-ib, .bf-ib-ring, .bf-ib-sm, .bf-dh .bf-lb, .bf-invitecta):not(:disabled):hover,
+  html .bf-root :is(.bf-rail-home, .bf-rail-tool, .bf-rail-add) .bf-rail-b:hover {
+    border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: linear-gradient(var(--bf-pill-tint), var(--bf-pill-tint)), var(--bf-pill-bg); color: var(--bf-pill-ink); filter: none; }
+}
