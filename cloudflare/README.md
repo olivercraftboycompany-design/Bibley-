@@ -15,6 +15,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `migrate-10.2.sql` | the 10.2 D1 change (Bibley Cloud replies per model per day), run once: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.sql` (also in `schema.sql`; safe to re-run) |
 | `migrate-10.10.7.sql` | the 10.10.7 D1 change (`kv` table for Lightning's tunnel address and wake time): `npx wrangler d1 execute bibley --remote --file=migrate-10.10.7.sql` (also in `schema.sql`; safe to re-run; the Worker also creates it on the first register) |
 | `migrate-10.2.1.sql` | the 10.2.1 D1 change (`users.pw_v`), run once **before** deploying 10.2.1: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.1.sql` (a second run only says the column exists) |
+| `migrate-fellowship-servers.sql` | the 10.11 D1 change (Fellowship servers: `fs_communities.visibility` public / invite, `fs_invites` invite codes), run once **before** deploying the 10.11 Worker: `npx wrangler d1 execute bibley --remote --file=migrate-fellowship-servers.sql` (a second run only says the column exists; existing servers stay public). Run it before re-running `schema.sql` on the live database. |
 | `auth_test.py` | 10.2.1 sign-in test against the live Worker (or `wrangler dev` with `--local`): keys, the one-time legacy upgrade, older apps' passwords, change password, delete, Move my account, and with `--limits` the attempt limits. Plants throwaway legacy rows with wrangler and deletes everything it made. |
 | `loadtest.py` | steady sign-in load (default 8 a second for 4 minutes over 100 throwaway accounts planted in D1, deleted afterwards); raise `LOGIN_IP_MAX` for the run. |
 | `smoke.py` | end-to-end test against the live Worker (`python3 smoke.py`). The admin checks need `smoke_admin` in `ADMIN_USERS` while it runs; the moving checks make a throwaway account on the Tab server and delete it afterwards. |
@@ -24,6 +25,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 ```bash
 cd cloudflare
 export CLOUDFLARE_ACCOUNT_ID=41522ed27183a43c57b5155c44b64116   # CLOUDFLARE_API_TOKEN = a token with Workers Scripts, D1, Workers AI edit
+npx wrangler d1 execute bibley --remote --file=migrate-fellowship-servers.sql   # 10.11, once (before deploy; a re-run says "duplicate column")
 npx wrangler d1 execute bibley --remote --file=schema.sql   # safe to re-run (CREATE ... IF NOT EXISTS)
 npx wrangler deploy
 ```

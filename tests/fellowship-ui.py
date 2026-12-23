@@ -1,0 +1,164 @@
+"""10.11 Fellowship through the real UI against tests/fs-local-server.mjs (the real Worker on local SQLite), at 390x844 and 1440x900:
+Discord-style rail / Messages list / profile bar, a direct message sent and a reply arriving by poll, a new invite-only server
+created from the "+" rail button, its invite link joined by another person, ?invite= links opening the join card, the public
+directory, friend search, Privacy switches saving, verse sharing, the incoming-call card on the reader with Accept / Decline,
+the floating in-call bar, a signed-out device showing the username form, and no page errors.
+
+    PORT=8787 SEED_OUT=/tmp/fs-seed.json node tests/fs-local-server.mjs &
+    (python3 -m http.server 8765 &)
+    python3 tests/fellowship-ui.py [app_url]
+(restart fs-local-server between runs: it keeps its data in memory and the Worker allows 5 new servers a day per person)
+"""
+import json, sys, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+APP = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/")
+SEED = json.load(open("/tmp/fs-seed.json")); API = SEED["base"]
+op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def as_(who, method, path, body=None):
+    req = urllib.request.Request(API + "/__as/" + who + "/" + method + path, data=json.dumps(body if body is not None else {}).encode() if method != "GET" else None, method="POST" if method != "GET" else "GET", headers={"Content-Type": "application/json"})
+    return json.load(op.open(req))
+passed = failed = 0
+def ok(c, m):
+    global passed, failed
+    if c: passed += 1
+    else: failed += 1; print("FAIL " + m)
+
+def page(p, mobile, signed=True, url=None):
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 390, "height": 844} if mobile else {"width": 1440, "height": 900}, service_workers="block", is_mobile=mobile, has_touch=mobile)
+    acc = {"token": SEED["tokens"]["oliver"]["token"], "user": SEED["tokens"]["oliver"]["user"], "srv": "cf", "auto": True, "since": 1}
+    js = "try{localStorage.setItem('bibley_seen_version','10.10.20');"
+    if signed: js += "localStorage.setItem('bibley_account_v1',%s);localStorage.setItem('bibley_fellowship_v1','{\"on\":1}');" % json.dumps(json.dumps(acc))
+    ctx.add_init_script(js + "}catch(e){}")
+    def route(r):
+        u = r.request.url
+        if u.startswith("https://bibley-api.bibley.workers.dev"):
+            try: r.fulfill(response=r.fetch(url=API + u[len("https://bibley-api.bibley.workers.dev"):]))
+            except Exception: r.abort()
+        elif u.startswith(APP.split("?")[0].rstrip("/")) or u.startswith("data:") or u.startswith("blob:"): r.continue_()
+        else: r.fulfill(status=204, body="")
+    ctx.route("**/*", route)
+    pg = ctx.new_page(); errs = []
+    pg.set_default_timeout(6000)
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "getUserMedia" not in m.text and "Permission" not in m.text else None)
+    pg.goto(url or APP, wait_until="load"); pg.wait_for_function("!!window.BibleyFellowship", timeout=20000); pg.wait_for_timeout(2600)
+    pg.keyboard.press("Escape")
+    pg.evaluate("document.querySelectorAll('.fx-sheet.open').forEach(s=>{const x=s.querySelector('[aria-label=Close],.fx-x,.x'); if(x) x.click();})"); pg.wait_for_timeout(300)
+    return b, pg, errs
+def back(pg, mobile):
+    if mobile and pg.locator(".bf-main .bf-back").first.is_visible(): pg.click(".bf-main .bf-back"); pg.wait_for_timeout(250)
+
+import os
+if os.environ.get("FAST"): pass
+with sync_playwright() as p:
+    for mobile in (True, False):
+        tag = "phone" if mobile else "desktop"
+        uniq = str(int(time.time() * 1000) % 10000000)
+        kc = as_("kristiyan", "POST", "/api/fs/chats/direct", {"username": "oliver"}); as_("kristiyan", "POST", "/api/fs/chats/" + kc["id"] + "/messages", {"text": "Unread for " + tag})
+        pub_name = "Open Hymns " + tag + " " + str(int(time.time()) % 100000); as_("anna", "POST", "/api/fs/communities", {"name": pub_name, "about": "Sing along", "visibility": "public"})
+        b, pg, errs = page(p, mobile)
+        pg.evaluate("window.BibleyFellowship.open()"); pg.wait_for_timeout(1200)
+        ok(pg.locator(".bf-rail .bf-rail-b").count() >= 7, tag + ": rail with Messages, Friends, Notes, servers, Add, Discover, Back")
+        ok(pg.inner_text(".bf-sh-t") == "Messages", tag + ": Messages header")
+        acts = pg.eval_on_selector_all(".bf-sh-a .bf-ib", "e => e.map(x => [x.dataset.act, x.textContent.trim()])")
+        ok([a for a, _ in acts] == ["dmsearch", "addfriend", "newchat"] and all(t == "" for _, t in acts), tag + ": search, icon-only Add Friends, + new chat " + str(acts))
+        ok(pg.locator(".bf-list [data-key^='chat:']").count() >= 4, tag + ": DM list")
+        ok(pg.locator(".bf-me .bf-me-t b").inner_text() == "Oliver" and pg.locator(".bf-me [data-act='settings']").count() == 2, tag + ": profile bar with settings")
+        ok(pg.locator(".bf-rail .bf-badge").count() >= 1, tag + ": unread badge on the rail")
+        # DM: send + reply by poll
+        pg.locator(".bf-list .bf-chatrow:has(.bf-row-t:text-is('Ray'))").first.click(); pg.wait_for_timeout(700)
+        ok(pg.locator(".bf-main .bf-msg").count() >= 3, tag + ": DM thread")
+        pg.fill(".bf-composer input", "Hello from " + tag + " " + uniq); pg.press(".bf-composer input", "Enter"); pg.wait_for_timeout(900)
+        n_me = pg.locator(".bf-main .bf-msg.bf-me", has_text="Hello from " + tag + " " + uniq).count()
+        ok(n_me == 1, tag + ": my message appears once (" + str(n_me) + ") " + json.dumps(pg.evaluate("[window.BibleyFellowship._state.view, document.querySelector('.bf-main .bf-dh') && document.querySelector('.bf-main .bf-dh').innerText]")))
+        cid = pg.evaluate("window.BibleyFellowship._state.view.id")
+        as_("ray", "POST", "/api/fs/chats/" + cid + "/messages", {"text": "Reply to " + tag + " " + uniq})
+        pg.evaluate("window.BibleyFellowship._poll()"); pg.wait_for_timeout(900)
+        ok(pg.locator(".bf-main .bf-msg", has_text="Reply to " + tag + " " + uniq).count() == 1, tag + ": reply arrives by poll")
+        back(pg, mobile)
+        # create invite-only server from the rail +
+        pg.click(".bf-rail [data-act='addserver']"); pg.wait_for_timeout(300)
+        pg.click(".bf-main [data-act='newcom']"); pg.wait_for_timeout(300)
+        name = "Study " + tag + " " + str(int(time.time()) % 10000)
+        pg.fill(".bf-main input[name='name']", name)
+        ok(pg.locator(".bf-main input[name='visibility'][value='invite']").is_checked(), tag + ": invite-only is the default")
+        pg.click(".bf-main button[type='submit']"); pg.wait_for_timeout(1500)
+        ok(pg.locator(".bf-rail [data-act='server'][aria-label='" + name + "']").count() == 1, tag + ": new server in the rail")
+        if not mobile: pg.click(".bf-list [data-act='invite']"); pg.wait_for_timeout(1500)
+        else: pg.wait_for_timeout(1200)
+        url = pg.input_value(".bf-main .bf-linkbox input")
+        ok("?invite=" in url, tag + ": invite link " + url)
+        code = url.split("invite=")[1]
+        j = as_("anna", "POST", "/api/fs/invites/" + code + "/join", {})
+        ok(j.get("ok") and j.get("joined"), tag + ": another person joins with the code")
+        pub = as_("boris", "GET", "/api/fs/communities/public")
+        ok(not any(k["name"] == name for k in pub["communities"]), tag + ": invite-only server is not in the directory")
+        pg.click(".bf-main [data-act='invitefriend'][data-u='ray']"); pg.wait_for_timeout(1000)
+        ok(pg.locator(".bf-main .bf-tag", has_text="Sent").count() == 1, tag + ": invite sent to a friend by DM")
+        back(pg, mobile)
+        # discover
+        pg.click(".bf-rail [data-sec='discover']"); pg.wait_for_timeout(1000)
+        ok(pg.locator(".bf-list", has_text=pub_name).count() == 1, tag + ": directory shows a public server")
+        pg.locator(".bf-list [data-act='community']", has_text=pub_name).click(); pg.wait_for_timeout(1200)
+        ok(pg.locator(".bf-main [data-act='joincom']").count() >= 1, tag + ": preview with Join")
+        pg.locator(".bf-main [data-act='joincom']").first.click(); pg.wait_for_timeout(1500)
+        ok(pg.locator(".bf-rail [data-act='server'][aria-label='" + pub_name + "']").count() == 1, tag + ": joined server joins the rail")
+        ok(pg.locator(".bf-main .bf-composer input").count() == 1, tag + ": can post after joining")
+        back(pg, mobile)
+        # friends
+        pg.click(".bf-rail [data-sec='friends']"); pg.wait_for_timeout(600)
+        pg.fill("#bf-addf-q", "aure"); pg.press("#bf-addf-q", "Enter"); pg.wait_for_timeout(900)
+        ok(pg.locator(".bf-results", has_text="Aurelius").count() == 1, tag + ": user search")
+        # privacy switch saves
+        pg.click(".bf-me .bf-ib[data-act='settings']"); pg.wait_for_timeout(500)
+        back(pg, mobile)
+        pg.click(".bf-list [data-page='privacy']"); pg.wait_for_timeout(800)
+        before = as_("oliver", "GET", "/api/fs/me")["profile"]["showOnline"]
+        pg.click(".bf-main form[data-form='privacy'] label:has(input[name='showOnline'])"); pg.wait_for_timeout(1000)
+        after = as_("oliver", "GET", "/api/fs/me")["profile"]["showOnline"]
+        ok(before != after, tag + ": privacy switch saves at once")
+        as_("oliver", "PATCH", "/api/fs/me", {"showOnline": True})
+        back(pg, mobile)
+        # share a verse
+        pg.evaluate("window.BibleyFellowship.shareVerse({ref:'John 3:16', text:'For God so loved the world', b:42, c:3, v:16, version:'web'})"); pg.wait_for_timeout(1200)
+        pg.locator(".bf-main label:has(input[name='target'][value='friend|anna'])").click()
+        pg.click(".bf-main [data-act='sharesend']"); pg.wait_for_timeout(1200)
+        ok(pg.locator(".bf-main .bf-status-ok", has_text="Shared John 3:16").count() == 1, tag + ": verse shared")
+        # call while reading
+        pg.evaluate("window.BibleyFellowship.close()"); pg.wait_for_timeout(400)
+        c = as_("boris", "POST", "/api/fs/calls", {"type": "friend", "id": "oliver"})
+        pg.evaluate("window.BibleyFellowship._poll()"); pg.wait_for_timeout(1200)
+        ok(pg.locator(".bf-ring:not([hidden]) .bf-ring-t", has_text="Boris").count() == 1, tag + ": incoming-call card over the reader")
+        pg.click(".bf-ring .bf-ring-no"); pg.wait_for_timeout(800)
+        ok(pg.locator(".bf-ring:not([hidden])").count() == 0 and as_("boris", "GET", "/api/fs/calls/current").get("call") is None, tag + ": Decline ends it")
+        c = as_("boris", "POST", "/api/fs/calls", {"type": "friend", "id": "oliver"})
+        pg.evaluate("window.BibleyFellowship._poll()"); pg.wait_for_timeout(1200)
+        pg.click(".bf-ring .bf-ring-yes"); pg.wait_for_timeout(1500)
+        ok(pg.evaluate("window.BibleyFellowship.isOpen() && window.BibleyFellowship._state.view.type === 'call'"), tag + ": Accept opens the call room")
+        pg.evaluate("window.BibleyFellowship.close()"); pg.wait_for_timeout(500)
+        ok(pg.locator(".bf-callbar:not([hidden])").count() == 1, tag + ": floating call bar after leaving Fellowship")
+        pg.click(".bf-callbar [data-act='callexpand']"); pg.wait_for_timeout(800)
+        ok(pg.evaluate("window.BibleyFellowship._state.view.type === 'call'"), tag + ": the bar opens the call room")
+        pg.click(".bf-main .bf-ctrl [data-act='callend']"); pg.wait_for_timeout(600)
+        ok(pg.locator(".bf-callbar:not([hidden])").count() == 0, tag + ": call ended")
+        as_("boris", "POST", "/api/fs/calls/" + c["id"] + "/leave", {})
+        ok(not errs, tag + ": no page errors " + json.dumps(errs[:5]))
+        b.close()
+        # ?invite= link from another person's invite-only server
+        inv = as_("ray", "POST", "/api/fs/communities/" + SEED["servers"]["youth"] + "/invites", {"fresh": True})
+        b, pg, errs = page(p, mobile, url=APP + "?invite=" + inv["code"])
+        pg.wait_for_timeout(800)
+        ok(pg.locator(".bf-main .bf-invprev", has_text="Youth Group").count() == 1, tag + ": ?invite= opens the join card")
+        ok("invite=" not in pg.url, tag + ": invite code taken out of the address")
+        ok(not errs, tag + ": no page errors on invite link " + json.dumps(errs[:5]))
+        b.close()
+        # signed out device
+        b, pg, errs = page(p, mobile, signed=False)
+        pg.evaluate("window.BibleyFellowship.open()"); pg.wait_for_timeout(900)
+        ok(pg.locator("form[data-form='claim']").count() == 1, tag + ": no account -> choose a username")
+        ok(not errs, tag + ": no page errors signed out " + json.dumps(errs[:5]))
+        b.close()
+print(("FAILED " if failed else "ok ") + str(passed) + " passed, " + str(failed) + " failed")
+sys.exit(1 if failed else 0)
