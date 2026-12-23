@@ -320,3 +320,11 @@ html.bf-open body .fx-dock { display: none !important; }
 html.bf-open:not(.bd-wide):not(.bf-mdetail) .bf-top { display: flex; }
 html.bf-open body .bf-root { padding-bottom: env(safe-area-inset-bottom, 0px); }
 html.bf-open body .pane[data-pane="a"] .pager { display: none !important; }
+.bf-tabs [role="tab"] { position: relative; }
+.bf-tabn { display: inline-block; min-width: 16px; margin-left: 6px; padding: 1px 5px; border-radius: 999px; background: var(--gold); color: var(--bg); font: 600 10px/14px var(--bf-head); font-style: normal; text-align: center; vertical-align: 1px; }
+.bf-tabn[hidden] { display: none; }
+.bf-tile-ring { opacity: .62; }
+.bf-tile-st { color: var(--ink-faint); }
+.bf-chans .bf-callrow { margin-top: 12px; }
+.bf-chans .bf-btnrow { margin-top: 8px; }
+.bf-save .bf-link { margin-left: 6px; }

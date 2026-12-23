@@ -52,3 +52,41 @@ CREATE TABLE IF NOT EXISTS ai_model_day (day TEXT NOT NULL, model TEXT NOT NULL,
   neurons REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, model));
 
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER);
+
+CREATE TABLE IF NOT EXISTS fs_profiles (user_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT '', show_online INTEGER NOT NULL DEFAULT 1,
+  allow_community_dm INTEGER NOT NULL DEFAULT 1, calls_friends_only INTEGER NOT NULL DEFAULT 1, last_seen INTEGER NOT NULL DEFAULT 0,
+  imported_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_u ON friendships (min(requester_id, addressee_id), max(requester_id, addressee_id));
+CREATE INDEX IF NOT EXISTS friendships_addr ON friendships (addressee_id, status);
+CREATE INDEX IF NOT EXISTS friendships_req ON friendships (requester_id, status);
+CREATE TABLE IF NOT EXISTS fs_chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '',
+  owner_id TEXT, dm_key TEXT UNIQUE, note_id TEXT, created_at INTEGER NOT NULL, last_msg_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS fs_chat_members (chat_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
+  joined_at INTEGER NOT NULL, last_read_n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (chat_id, user_id));
+CREATE INDEX IF NOT EXISTS fs_chat_members_user ON fs_chat_members (user_id);
+CREATE TABLE IF NOT EXISTS fs_messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, chat_id TEXT, channel_id TEXT,
+  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS fs_messages_chat ON fs_messages (chat_id, n);
+CREATE INDEX IF NOT EXISTS fs_messages_channel ON fs_messages (channel_id, n);
+CREATE TABLE IF NOT EXISTS fs_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL,
+  member_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS fs_communities_pop ON fs_communities (member_count DESC, last_post_at DESC);
+CREATE TABLE IF NOT EXISTS fs_community_members (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
+  joined_at INTEGER NOT NULL, PRIMARY KEY (community_id, user_id));
+CREATE INDEX IF NOT EXISTS fs_community_members_user ON fs_community_members (user_id);
+CREATE TABLE IF NOT EXISTS fs_channels (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS fs_channels_com ON fs_channels (community_id, position);
+CREATE TABLE IF NOT EXISTS fs_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL, chat_id TEXT,
+  version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS fs_note_members (note_id TEXT NOT NULL, user_id TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY (note_id, user_id));
+CREATE INDEX IF NOT EXISTS fs_note_members_user ON fs_note_members (user_id);
+CREATE TABLE IF NOT EXISTS fs_calls (id TEXT PRIMARY KEY, kind TEXT NOT NULL, chat_id TEXT, host_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active',
+  created_at INTEGER NOT NULL, ended_at INTEGER);
+CREATE TABLE IF NOT EXISTS fs_call_members (call_id TEXT NOT NULL, user_id TEXT NOT NULL, state TEXT NOT NULL, invited_by TEXT, muted INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, joined_at INTEGER, PRIMARY KEY (call_id, user_id));
+CREATE INDEX IF NOT EXISTS fs_call_members_user ON fs_call_members (user_id, state);
+CREATE TABLE IF NOT EXISTS fs_signals (n INTEGER PRIMARY KEY AUTOINCREMENT, call_id TEXT NOT NULL, from_id TEXT NOT NULL, to_id TEXT NOT NULL,
+  kind TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS fs_signals_to ON fs_signals (to_id, n);
+CREATE INDEX IF NOT EXISTS fs_signals_at ON fs_signals (created_at);
