@@ -10586,6 +10586,7 @@ try {
     const pane = document.querySelector('.pane[data-pane="a"]'), pager = pane && pane.querySelector(".pager");
     if (pane && root.parentNode !== pane) pane.insertBefore(root, pager || null);
     html.classList.toggle("bf-mdetail", S.open && !wide() && S.mdetail);
+    if (S.call && bar) renderBar();
   }
   function syncDock() {
     const n = (S.badges.chats || 0) + (S.badges.friends || 0);
@@ -11347,7 +11348,7 @@ try {
     if (!S.call) return;
     const c = S.call;
     document.querySelectorAll(".bf-tile").forEach(t => t.classList.toggle("speaking", t.dataset.u === c.speaking));
-    const sp = bar && bar.querySelector(".bf-speaking"); if (sp) sp.textContent = c.speaking ? "Speaking: @" + c.speaking : RTC.peers.size && ![...RTC.peers.values()].some(p => p.pc.connectionState === "connected") ? "Connecting..." : "Connected";
+    const sp = bar && !bar.hidden && bar.querySelector(".bf-speaking"); if (sp) { sp.textContent = pillStatus(c); bar.setAttribute("data-state", c.speaking && c.speaking !== meName() ? "speaking" : ""); }
     document.querySelectorAll(".bf-tile[data-u]").forEach(t => {
       const p = RTC.peers.get(t.dataset.u), el = t.querySelector(".bf-tile-st"); if (!el || !p) return;
       const s = p.pc.connectionState; el.textContent = s === "connected" ? "" : s === "failed" ? " \u00b7 No audio" : " \u00b7 Connecting";
@@ -11557,21 +11558,39 @@ try {
       setTimeout(() => { const b = ring.querySelector(".bf-ring-yes"); if (b && !ring.hidden && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) try { b.focus({ preventScroll: true }); } catch (e) {} }, 50);
     }
   }
+  // 10.11.3 the floating in-call pill outside the call room: the Bibley AI call pill (.bc-bar from bibley-call.css) with the friend or group,
+  // the timer, a status line, mute and hang up; tapping it returns to the call. Hidden while the call room is on screen.
+  const PILL_HANG = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3.2 13.6c4.9-4.4 12.7-4.4 17.6 0l-1.9 2.6-3.4-1.2v-2.3a10.6 10.6 0 0 0-7 0V15l-3.4 1.2z" fill="currentColor"/></svg>';
+  const pillMic = m => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (m ? '<path d="M9 9v2.5a3 3 0 0 0 5.1 2.1M15 10.5V6.5a3 3 0 0 0-5.7-1.3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 10.8 4.9M18.5 11.5a6.4 6.4 0 0 1-.6 2.7M12 18v3M4 4l16 16"/>' : '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>') + "</svg>";
+  const callRoomShown = () => !!(S.open && S.view && S.view.type === "call" && (wide() || S.mdetail));
+  function pillStatus(c) {
+    const sp = c.speaking && c.people.find(p => p.username === c.speaking && p.username !== meName());
+    if (sp) return sp.name + " is speaking";
+    if (c.people.length < 2) return (c.ringing && c.ringing.length) || c.kind !== "group" ? "Ringing\u2026" : "Waiting for others\u2026";
+    if (RTC.peers.size && ![...RTC.peers.values()].some(p => p.pc.connectionState === "connected")) return "Connecting\u2026";
+    return (c.muted ? "Muted \u00b7 " : "") + (c.kind === "group" ? "Voice connected \u00b7 " + c.people.length + " people" : "Voice connected");
+  }
   function renderBar() {
     renderRing();
     if (!bar) {
-      bar = document.createElement("div"); bar.className = "bf-callbar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Call in progress"); bar.hidden = true;
+      bar = document.createElement("div"); bar.className = "bc-bar bf-pillbar"; bar.hidden = true;
+      bar.setAttribute("role", "button"); bar.setAttribute("tabindex", "0"); bar.dataset.act = "callexpand";
       bar.addEventListener("click", onClick);
+      bar.addEventListener("keydown", e => { if (e.target === bar && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); expandCall(); } });
       document.body.appendChild(bar);
     }
     const c = S.call;
-    const show = !!c && c.phase === "active" && !(c.expanded && S.open && S.view && S.view.type === "call");
+    const show = !!c && c.phase === "active" && !callRoomShown();
     bar.hidden = !show; html.classList.toggle("bf-has-call", show);
     if (!show) return;
-    const sp = c.people.find(p => p.username === c.speaking);
-    bar.className = "bf-callbar bf-cb-on";
-    bar.innerHTML = '<button type="button" class="bf-cb-l" data-act="callexpand" aria-label="Open the call room"><i class="bf-cb-live" aria-hidden="true"></i><span class="bf-cb-tx"><b class="bf-cb-title">' + esc(c.title) + '</b><span><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + '</span> &middot; <span class="bf-speaking" aria-live="off">' + (sp ? "@" + esc(sp.username) + " speaking" : c.people.length < 2 ? "Ringing\u2026" : "Voice connected") + "</span></span></span></button>" +
-      '<div class="bf-cb-r">' + ibtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute" : "Mute", "", c.muted ? "on" : "") + ibtn("callexpand", I.expand, "Open Call Room") + ibtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
+    const me = meName(), other = c.kind === "group" ? null : c.people.find(p => p.username !== me) || (c.ringing || [])[0] || (c.callerUser && c.callerUser.username !== me ? c.callerUser : null);
+    const name = other ? other.name || "@" + other.username : c.title || "Call";
+    bar.setAttribute("aria-label", "Return to the call with " + name);
+    bar.setAttribute("data-state", c.speaking && c.speaking !== me ? "speaking" : "");
+    bar.innerHTML = '<span class="bc-bar-ava bf-pill-ava">' + (other ? av(other.name, false, other.username) : srvIcon({ id: c.id, name: c.title || "Group" })) + "</span>" +
+      '<span class="bc-bar-txt"><span class="bc-bar-top"><b>' + esc(name) + '</b><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + '</span></span><span class="bc-bar-st bf-speaking" aria-live="off">' + esc(pillStatus(c)) + "</span></span>" +
+      '<button type="button" class="bc-bar-btn" data-act="callmute" aria-pressed="' + !!c.muted + '" aria-label="' + (c.muted ? "Unmute" : "Mute") + '">' + pillMic(c.muted) + "</button>" +
+      '<button type="button" class="bc-bar-btn bc-bar-end" data-act="callend" aria-label="Hang up">' + PILL_HANG + "</button>";
   }
   function startTimers() {
     clearInterval(tick); clearInterval(speakT);

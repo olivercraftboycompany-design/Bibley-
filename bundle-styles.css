@@ -3958,6 +3958,16 @@ html :is(.bf-root, .bf-sheet-wrap) .bf-btn:active, html :is(.bf-root, .bf-sheet-
 .bf-sh-btns { display: flex; gap: 8px; padding: 0 2px; }
 .bf-sh-msg { min-height: 20px; padding: 8px 4px; font-size: 13px; color: var(--ink-dim); }
 
+/* ---- 10.11.3 In-call pill outside the call room: the Bibley AI call pill (.bc-bar, bibley-call.css) ---- */
+.bc-bar.bf-pillbar { z-index: 2147482000; }
+.bf-pillbar .bc-bar-ava .bf-av, .bf-pillbar .bc-bar-ava .bf-srv { width: 34px; height: 34px; margin: 0; border-radius: 50%; border: 1px solid #c9a86766; font: 600 14px/1 'Fraunces', Georgia, serif; }
+.bf-pillbar .bc-bar-top b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bf-pillbar .bc-bar-top { min-width: 0; }
+.bf-pillbar:focus-visible, .bf-pillbar .bc-bar-btn:focus-visible { outline: 2px solid #c9a867; outline-offset: 2px; }
+html.bf-open:not(.bd-wide) .bc-bar.bf-pillbar { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
+html.bd-wide .bc-bar.bf-pillbar { left: auto; right: 16px; width: min(400px, calc(100vw - 32px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.bf-pillbar .bc-bar-st.bf-speaking { color: #b9b2a3; font-size: 12.5px; }
+
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }
 html.btm-pal.btm-ocean { --bg: #0c2a40; --bg-header: #092132; --bg-panel: #0b2538; --ink: #f5fbfe; --ink-dim: #f5fbfecc; --ink-faint: #f5fbfea3; --gold: #5fc3ec; --gold-soft: #a3dcf4; --border: #5fc3ec45; --panel-border: #365062; --ui-hair: #5fc3ec2e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #5fc3ec24; --st8-red: #ff8a80; --btm-bg1: #0c2a40; --btm-bg2: #0c2a40; }
