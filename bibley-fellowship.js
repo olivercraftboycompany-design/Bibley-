@@ -76,7 +76,11 @@
     hang: svf('<path d="M2.6 14.2c5.2-5.1 13.6-5.1 18.8 0 .5.5.5 1.2.1 1.7l-1.8 2a1.2 1.2 0 0 1-1.5.2l-2.6-1.4a1.2 1.2 0 0 1-.6-1.2l.3-2a11 11 0 0 0-6.6 0l.3 2a1.2 1.2 0 0 1-.6 1.2l-2.6 1.4a1.2 1.2 0 0 1-1.5-.2l-1.8-2c-.4-.5-.4-1.2.1-1.7z"/>', 26),
     phoneF: svf('<path d="M6.6 3.5c.5-.3 1.2-.2 1.6.3l2.1 2.7c.4.5.4 1.2 0 1.7L9 9.7a.9.9 0 0 0-.1 1 12.6 12.6 0 0 0 4.4 4.4.9.9 0 0 0 1-.1l1.5-1.3c.5-.4 1.2-.4 1.7 0l2.7 2.1c.5.4.6 1.1.3 1.6l-1.2 2c-.6 1-1.8 1.5-3 1.2C9.7 19.3 4.7 14.3 3.4 8.6c-.3-1.2.2-2.4 1.2-3z"/>', 26),
     sendC: svf('<path d="M3.4 3.9a.8.8 0 0 1 1-.9l16.4 8.2a.9.9 0 0 1 0 1.6L4.4 21a.8.8 0 0 1-1-.9l1.5-6.6 8.3-1.5-8.3-1.5z"/>', 22),
-    searchC: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 22)
+    searchC: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 22),
+    // 10.11.7 floating call bar
+    moreC: svf('<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>', 24),
+    noteC: sv('<path d="M6 3.5h10.5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6z"/><path d="M6 3.5v17M9.5 8h5.5M9.5 11.5h5.5M9.5 15h3.5"/>', 24),
+    noteS: sv('<path d="M6 3.5h10.5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6z"/><path d="M6 3.5v17M9.5 8h5.5M9.5 11.5h5.5M9.5 15h3.5"/>', 20)
   };
   const SHARE_IC = bubble(20, false, "ui-ic");
 
@@ -1149,35 +1153,65 @@
     if (c.outOpen) rows += '<div class="bf-callrow" aria-label="Audio output"><span class="bf-label">Play Call Audio On</span><div class="bf-callrow-list">' + (RTC.outputs && RTC.outputs.length ? RTC.outputs.map(d => btn("callsink", esc(d.label || "Speaker"), "bf-btn-sm" + (d.deviceId === RTC.sink || (!RTC.sink && d.deviceId === "default") ? " bf-btn-gold" : ""), ' data-sink="' + esc(d.deviceId) + '"')).join("") : '<span class="bf-muted bf-small">No other speakers were found.</span>') + "</div></div>";
     if (c.syncOpen) rows += '<form class="bf-callrow bf-syncbar" data-form="syncpass"><span class="bf-label">Sync Scripture Passage</span><div class="bf-callrow-list"><input class="bf-input" name="ref" value="' + esc(currentRef()) + '" aria-label="Passage reference" placeholder="John 3:16"><button type="button" class="bf-btn bf-btn-sm" data-act="synccur">Current Passage</button><button type="submit" class="bf-btn bf-btn-sm bf-btn-gold">Send to All</button></div></form>';
     if (c.synced) rows += '<div class="bf-callrow bf-synced"><span class="bf-label">' + (c.synced.from && c.synced.from !== me ? "Passage from @" + esc(c.synced.from) : "Passage shared with everyone") + '</span><button type="button" class="bf-link bf-serif" data-act="goverse" data-b="' + (+c.synced.b) + '" data-c="' + (+c.synced.c || 1) + '">' + esc(c.synced.ref) + "</button></div>";
-    rows += micRow();
+    if (MIC.state === "denied") rows += '<div class="bf-callrow bf-micdenied"><span class="bf-muted bf-small">' + esc(micStatus()) + "</span>" + btn("micstart", "Try the Microphone Again", "bf-btn-sm") + "</div>";
     rows += flashRow("call");
+    const side = "";
     return '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(c.title) + '</h2><div class="bf-dh-s"><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + "</span> &middot; " + c.people.length + (c.people.length === 1 ? " participant" : " participants") + "</div></div><div class=\"bf-dh-r\">" + lbtn("callmin", I.minimize, "Minimize to Top Bar") + "</div></div>" +
-      '<div class="bf-dbody bf-room' + (stage ? " bf-room-share" : "") + '">' + stage + '<div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" +
-      '<div class="bf-ctrl bf-cbar" role="toolbar" aria-label="Call controls"><div class="bf-cbar-g bf-cbar-main">' +
-      cbtn("callmute", c.muted ? I.micOffC : I.micC, c.muted ? "Unmute" : "Mute", ' aria-pressed="' + !!c.muted + '"', c.muted ? "off" : "") +
-      cbtn("calldeaf", c.deafened ? I.deafOff : I.deaf, c.deafened ? "Undeafen" : "Deafen", ' aria-pressed="' + !!c.deafened + '"', c.deafened ? "off" : "") +
-      (canCam() ? cbtn("callcam", VID.cam ? I.camC : I.camOffC, VID.cam ? "Turn Off Camera" : "Turn On Camera", ' aria-pressed="' + !!VID.cam + '"', VID.cam ? "on" : "") : "") +
-      (canScreen() ? cbtn("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "") +
-      '</div><div class="bf-cbar-g bf-cbar-tools">' +
-      cbtn("callout", I.speakerC, "Speaker: " + (c.outLabel || "Speaker"), ' aria-expanded="' + !!c.outOpen + '"', c.outOpen ? "on" : "") +
-      cbtn("calladdopen", I.addUserC, "Add Friend to Call", ' aria-expanded="' + !!c.addOpen + '"', c.addOpen ? "on" : "") +
-      cbtn("syncopen", I.bookC, "Sync Scripture Passage", ' aria-expanded="' + !!c.syncOpen + '"', c.syncOpen ? "on" : "") +
-      cbtn("callclean", I.clean, c.clean ? "Clean my voice: on" : "Clean my voice: off", ' data-clean="1" aria-pressed="' + !!c.clean + '"', c.clean ? "on" : "") +
-      '</div><div class="bf-cbar-g bf-cbar-end">' + cbtn("callend", I.hang, "End Call", "", "bf-cb-end") + "</div></div>";
+      '<div class="bf-callwrap' + (side ? " bf-callwrap-nb" : "") + '"><div class="bf-callstage"><div class="bf-dbody bf-room' + (stage ? " bf-room-share" : "") + '">' + stage + '<div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" + callDock(c) + "</div>" + side + "</div>";
   }
-  function micRow() {
+  // 10.11.7 Discord-style floating call bar: one rounded bar with a grab handle, camera / mic / deafen / share / notebook / more and a red hang-up;
+  // the rest (speaker, add friend, sync scripture, clean voice) sits in the "more" sheet that opens above it
+  function callDock(c) {
+    const w = wide(), nb = !!c.nbSide && w;
+    const b = [
+      canCam() ? cbtn("callcam", VID.cam ? I.camC : I.camOffC, VID.cam ? "Turn Off Camera" : "Turn On Camera", ' aria-pressed="' + !!VID.cam + '"', VID.cam ? "on" : "") : "",
+      cbtn("callmute", c.muted ? I.micOffC : I.micC, c.muted ? "Unmute" : "Mute", ' aria-pressed="' + !!c.muted + '"', c.muted ? "off" : ""),
+      cbtn("calldeaf", c.deafened ? I.deafOff : I.deaf, c.deafened ? "Undeafen" : "Deafen", ' aria-pressed="' + !!c.deafened + '"', c.deafened ? "off" : ""),
+      canScreen() && w ? cbtn("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "",
+      /*NB-BTN*/
+      w ? cbtn("calladdopen", I.addUserC, "Add Friend to Call", ' aria-expanded="' + !!c.addOpen + '"', c.addOpen ? "on" : "") : "",
+      cbtn("callmore", I.moreC, "More Call Controls", ' aria-expanded="' + !!c.moreOpen + '" aria-haspopup="true"', c.moreOpen ? "on" : ""),
+      cbtn("callend", I.hang, "End Call", "", "bf-cb-end")
+    ].join("");
+    return '<div class="bf-cdock">' + (c.moreOpen ? callMore(c) : "") + '<div class="bf-ctrl bf-cbar" role="toolbar" aria-label="Call controls"><span class="bf-cbar-grab" aria-hidden="true"><i></i></span><div class="bf-cbar-row">' + b + "</div></div></div>";
+  }
+  function callMore(c) {
+    const row = (act, ic, label, extra, right, cls) => '<button type="button" class="bf-cm-row' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span>" + (right || "") + "</button>";
+    const swi = on => '<span class="dv-sw bs-sw bf-sw" aria-hidden="true"><input type="checkbox" tabindex="-1"' + (on ? " checked" : "") + "><span></span></span>";
+    return '<div class="bf-cmore" role="menu" aria-label="More call controls">' +
+      row("callout", I.speakerC, "Speaker", ' role="menuitem" aria-expanded="' + !!c.outOpen + '"', '<small>' + esc(c.outLabel || "Speaker") + "</small>") +
+      (wide() ? "" : row("calladdopen", I.addUserC, "Add Friend to Call", ' role="menuitem" aria-expanded="' + !!c.addOpen + '"')) +
+      row("syncopen", I.bookC, "Sync Scripture Passage", ' role="menuitem" aria-expanded="' + !!c.syncOpen + '"') +
+      row("callclean", I.clean, "Clean my voice", ' role="menuitemcheckbox" data-clean="1" aria-checked="' + !!c.clean + '"', swi(c.clean)) +
+      (!wide() && canScreen() ? row("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' role="menuitem"') : "") +
+      /*NB-ROW*/
+      "</div>";
+  }
+  // the grab handle: swipe the bar up for the "more" sheet, down to close it; Escape closes it
+  (() => {
+    let y0 = null;
+    document.addEventListener("pointerdown", e => { y0 = e.target.closest && e.target.closest(".bf-cbar") && S.call ? e.clientY : null; }, { passive: true });
+    document.addEventListener("pointerup", e => { if (y0 == null || !S.call) return; const dy = e.clientY - y0; y0 = null; if (Math.abs(dy) < 28) return; const want = dy < 0; if (!!S.call.moreOpen !== want) { S.call.moreOpen = want; renderCallSoft(); } }, { passive: true });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && S.call && S.call.moreOpen) { e.preventDefault(); e.stopPropagation(); S.call.moreOpen = false; renderCallSoft(); const b = main && main.querySelector("[data-act='callmore']"); if (b) try { b.focus({ preventScroll: true }); } catch (x) {} } }, true);
+  })();
+  function micStatus() {
     const m = MIC, c = S.call;
-    let st;
-    if (m.state === "on") st = m.vc && m.vc.cleaned && !m.vc.failed ? (c.clean ? "voiceclean " + window.BibleyVoiceClean.version + " is cleaning the voice your friends hear (" + Math.round(m.vc.latency / m.vc.sampleRate * 1000) + " ms delay)." : "Clean my voice is off. Your friends hear your raw microphone.") : "Your friends hear your raw microphone. " + (m.why ? "The cleaner could not start (" + m.why + ")." : "");
-    else if (m.state === "asking") st = "Waiting for microphone permission...";
-    else if (m.state === "denied") st = "Microphone is not available: " + m.why + ". Your friends cannot hear you.";
-    else st = "Starting your microphone...";
-    return '<div class="bf-callrow bf-microw"><span class="bf-label">Your Microphone</span>' +
-      '<div class="bf-meter"><span>Input</span><i><b data-meter="in"></b></i></div><div class="bf-meter"><span>' + (c.clean ? "Cleaned" : "Sent") + '</span><i><b data-meter="out" class="bf-meter-gold"></b></i></div>' +
-      '<div class="bf-callrow-list"><span class="bf-muted bf-small bf-micst">' + esc(st) + "</span>" + (m.state === "denied" ? btn("micstart", "Try the Microphone Again", "bf-btn-sm") : "") + "</div></div>";
+    if (!c) return "Not in a call. Your microphone meter shows here while you're in a Fellowship call.";
+    if (m.state === "on") return m.vc && m.vc.cleaned && !m.vc.failed ? (c.clean ? "voiceclean " + window.BibleyVoiceClean.version + " is cleaning the voice your friends hear (" + Math.round(m.vc.latency / m.vc.sampleRate * 1000) + " ms delay)." : "Clean my voice is off. Your friends hear your raw microphone.") : "Your friends hear your raw microphone. " + (m.why ? "The cleaner could not start (" + m.why + ")." : "");
+    if (m.state === "asking") return "Waiting for microphone permission...";
+    if (m.state === "denied") return "Microphone is not available: " + m.why + ". Your friends cannot hear you.";
+    return "Starting your microphone...";
   }
+  // 10.11.7 the microphone meters live in the Settings sheet (Calls), live while a call runs
+  function micPanel() {
+    const c = S.call, live = !!(c && c.phase === "active");
+    return '<div class="bf-sh-mic" aria-label="Your microphone">' + (live ? '<div class="bf-meter"><span>Input</span><i><b data-meter="in"></b></i></div><div class="bf-meter"><span>' + (c.clean ? "Cleaned" : "Sent") + '</span><i><b data-meter="out" class="bf-meter-gold"></b></i></div>' : "") +
+      '<div class="bf-muted bf-small bf-micst">' + esc(live ? micStatus() : "Not in a call. The Input and Cleaned meters show here while you're in a Fellowship call.") + "</div>" + (live && MIC.state === "denied" ? btn("micstart", "Try the Microphone Again", "bf-btn-sm") : "") + "</div>";
+  }
+  let shMicH = "";
+  function paintSheetMic() { const el = SH.el && SH.page === "main" && SH.el.querySelector(".bf-sh-mic"); if (!el) return; const nx = micPanel(); if (shMicH !== nx) { shMicH = nx; el.outerHTML = nx; meterPaint(); } }
   const isMuted = p => S.call && p.username === meName() ? S.call.muted : !!p.muted;
-  function renderCallSoft() { if (S.view && S.view.type === "call" && S.open) renderMain(); renderBar(); }
+  function renderCallSoft() { if (S.view && S.view.type === "call" && S.open) renderMain(); renderBar(); paintSheetMic(); }
   function paintTiles() {
     if (!S.call) return;
     const c = S.call;
@@ -1238,7 +1272,7 @@
   function shMain() {
     const m = dget("me") || {}, p = m.profile || (S.session && S.session.profile) || {}, u = m.user || (S.session && S.session.user) || {};
     let h = '<div class="vp-gh">Profile</div>' + shRow("edit:name", "Display name", p.name || u.name || "") + shRow("", "Username", "@" + (p.username || u.username || ""), null, true) + shRow("edit:status", "Status", p.status || u.status || "Add a status");
-    h += '<div class="vp-gh">Calls</div>' + shRow("pick:mic", "Microphone", devName("mic")) + (canSink() ? shRow("pick:spk", "Speaker", devName("spk")) : shRow("", "Speaker", "Chosen by this device", null, true)) + shRow("pick:cam", "Camera", devName("cam"));
+    h += '<div class="vp-gh">Calls</div>' + micPanel() + shRow("pick:mic", "Microphone", devName("mic")) + (canSink() ? shRow("pick:spk", "Speaker", devName("spk")) : shRow("", "Speaker", "Chosen by this device", null, true)) + shRow("pick:cam", "Camera", devName("cam"));
     h += SH_TOG.map(([k, t]) => shTog(k, t, togOn(k))).join("");
     h += '<div class="vp-gh">More</div>' + shRow("go:privacy", "Privacy & Safety", "") + shRow("go:app", "Bibley Account & Sync", "");
     return h;
@@ -1263,6 +1297,7 @@
     SH.el.querySelector(".vp-title").textContent = sub || "Settings";
     SH.el.querySelector(".bf-sh-back").hidden = !sub;
     const list = SH.el.querySelector(".vp-list");
+    shMicH = "";
     list.innerHTML = pg === "main" ? shMain() : pg.indexOf("pick:") === 0 ? shPick(pg.slice(5)) : shEdit(pg.slice(5));
     const inp = list.querySelector(".vp-in"); if (inp) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
   }
@@ -1755,7 +1790,7 @@
     const c = S.call; if (!c) return;
     const can = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices;
     if (!can) { toast("This device picks the speaker itself. Use its volume or audio button to switch."); return; }
-    c.outOpen = !c.outOpen;
+    c.outOpen = !c.outOpen; c.moreOpen = false;
     if (c.outOpen) { try { RTC.outputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audiooutput"); } catch (e) { RTC.outputs = []; } }
     if (!(S.open && S.view && S.view.type === "call")) { await expandCall(); return; }
     renderCallSoft();
@@ -1769,6 +1804,7 @@
 
   async function onClick(e) {
     if (S.menu && !e.target.closest(".bf-menu, .bf-srvname")) { S.menu = null; paintSide(); }
+    if (S.call && S.call.moreOpen && !e.target.closest(".bf-cmore, [data-act='callmore']")) { S.call.moreOpen = false; if (!e.target.closest("[data-act]")) { renderCallSoft(); return; } }
     const sel = e.target.closest("input[data-sel]"); if (sel) { try { sel.select(); } catch (x) {} }
     const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
     try { await act(b); }
@@ -1854,16 +1890,17 @@
       case "micstart": MIC.p = null; MIC.state = "off"; await micStart(); RTC.peers.forEach(p => { const tr = sendTrack(); if (p.sender && tr) p.sender.replaceTrack(tr).catch(() => {}); }); break;
       case "callmute": if (S.call.deafened) setDeaf(false, false); else setMuted(!S.call.muted); break;
       case "calldeaf": setDeaf(!S.call.deafened); break;
-      case "callclean": setClean(!S.call.clean); break;
+      case "callclean": setClean(!S.call.clean); if (S.call.moreOpen) setTimeout(() => { const r = main && main.querySelector('.bf-cmore [data-act="callclean"]'); if (r) try { r.focus({ preventScroll: true }); } catch (e) {} }, 0); break;
       case "callout": await pickOutput(); break;
       case "callcam": if (VID.cam) camOff(); else await camOn(); break;
       case "callscreen": if (VID.screen) screenOff(); else await screenOn(); break;
       case "callsink": await setSink(b.dataset.sink); break;
       case "callexpand": expandCall(); break;
       case "callmin": minimizeCall(); break;
-      case "calladdopen": { S.call.addOpen = !S.call.addOpen; if (S.call.addOpen) { const fr = await load("friends", FETCH.friends); S.call.addable = fr.friends.filter(f => !S.call.people.some(p => p.username === f.username) && !(S.call.ringing || []).some(p => p.username === f.username)); } renderMain(); break; }
+      case "calladdopen": { S.call.addOpen = !S.call.addOpen; S.call.moreOpen = false; if (S.call.addOpen) { const fr = await load("friends", FETCH.friends); S.call.addable = fr.friends.filter(f => !S.call.people.some(p => p.username === f.username) && !(S.call.ringing || []).some(p => p.username === f.username)); } renderMain(); break; }
       case "calladd": { const c = await API.addToCall(S.call.id, u); Object.assign(S.call, { people: c.people, ringing: c.ringing, kind: c.kind, title: c.title }); S.call.addable = (S.call.addable || []).filter(f => f.username !== u); flash("call", "Ringing @" + u + "."); renderMain(); renderBar(); break; }
-      case "syncopen": S.call.syncOpen = !S.call.syncOpen; renderMain(); break;
+      case "syncopen": S.call.syncOpen = !S.call.syncOpen; S.call.moreOpen = false; renderMain(); break;
+      case "callmore": S.call.moreOpen = !S.call.moreOpen; renderMain(); if (S.call.moreOpen) setTimeout(() => { const r = main && main.querySelector(".bf-cmore .bf-cm-row"); if (r) try { r.focus({ preventScroll: true }); } catch (e) {} }, 20); break;
       case "synccur": { const inp = main.querySelector('.bf-syncbar input[name="ref"]'); if (inp) inp.value = currentRef(); break; }
       case "sharesend": await sendShare(); break;
       case "shareopen": openShared(); break;
@@ -2008,5 +2045,5 @@
   }
   takeInvite();
 
-  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, inCall: () => !!(S.call && S.call.phase === "active"), hangUp: () => endCall(), _state: S, _rtc: RTC, _vid: VID, _mic: MIC, _poll: pollNow, _store: DS };
+  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, inCall: () => !!(S.call && S.call.phase === "active"), hangUp: () => endCall(), _state: S, _rtc: RTC, _vid: VID, _mic: MIC, _poll: pollNow, _store: DS, _sheet: () => sheetOpen() };
 })();
