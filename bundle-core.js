@@ -132,6 +132,18 @@ try {
   async function fsOpenDirect(username) { return fsPost("/chats/direct", { username }); }
   async function fsNoteForChat(chatId) { return fsPost("/notes/for-chat", { chatId }); }
   const fsCallId = id => "/calls/" + enc(id);
+  const fsCode = c => { const m = String(c || "").trim().match(/(?:[?&#]invite=|\/invite\/)?([a-z0-9]{6,16})\/?$/i); return m ? m[1].toLowerCase() : String(c || "").trim(); };
+  // 10.11: one round trip for everything Fellowship shows first. A Worker without /bootstrap yet (404) gets the same data from the old
+  // endpoints, all at once instead of one after another.
+  async function fsBootstrap() {
+    try { return await fsGet("/bootstrap"); }
+    catch (e) {
+      if (e.status !== 404 && e.status !== 405) throw e;
+      const [me, chats, friends, coms, notes] = await Promise.all([fsGet("/me"), fsGet("/chats"), fsGet("/friends"), fsGet("/communities"), fsGet("/notes")]);
+      return { ok: true, legacy: true, user: me.user, profile: me.profile, chats: chats.chats, friends: { friends: friends.friends, requests: friends.requests, blocked: friends.blocked || [] },
+        communities: coms.communities.filter(k => k.joined), notes: notes.notes };
+    }
+  }
 
   const fellowship = {
     iceServers: FS_ICE,
@@ -162,7 +174,16 @@ try {
     addGroupMember: (chatId, username) => fsPost("/chats/" + enc(chatId) + "/members", { username }),
     leaveGroup: chatId => fsPost("/chats/" + enc(chatId) + "/leave"),
 
+    bootstrap: fsBootstrap,
     getCommunities: q => fsGet("/communities", { q }).then(j => j.communities),
+    getPublicCommunities: q => fsGet("/communities/public", { q }).then(j => j.communities).catch(e => { if (e.status === 404 || e.status === 405) return fsGet("/communities", { q }).then(j => j.communities.filter(k => !k.joined)); throw e; }),
+    updateCommunity: (id, patch) => fsCall("PATCH", "/communities/" + enc(id), patch || {}),
+    createInvite: (id, o) => fsPost("/communities/" + enc(id) + "/invites", o || {}),
+    getInvites: id => fsGet("/communities/" + enc(id) + "/invites").then(j => j.invites),
+    getInvite: code => fsGet("/invites/" + enc(fsCode(code))),
+    joinByInvite: code => fsPost("/invites/" + enc(fsCode(code)) + "/join"),
+    revokeInvite: code => fsCall("DELETE", "/invites/" + enc(fsCode(code))),
+    inviteCode: fsCode,
     getCommunity: id => fsGet("/communities/" + enc(id)),
     createCommunity: body => fsPost("/communities", body),
     deleteCommunity: id => fsCall("DELETE", "/communities/" + enc(id)),
