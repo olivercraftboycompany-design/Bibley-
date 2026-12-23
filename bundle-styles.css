@@ -3668,9 +3668,9 @@ html .bf-hbtn.bf-on, html.theme-light .bf-hbtn.bf-on, html.theme-sepia .bf-hbtn.
 .bf-cleantoggle { flex: 0 0 auto; gap: 10px; height: 42px; padding: 0 8px 0 15px; border: 1px solid var(--bf-hair); border-radius: 999px; background: var(--bf-surf); }
 .bf-cleantoggle .bf-check-t > span { font: 13.5px var(--bf-head); color: var(--gold-soft); white-space: nowrap; }
 html.theme-light .bf-cleantoggle .bf-check-t > span, html.theme-sepia .bf-cleantoggle .bf-check-t > span { color: var(--gold); }
-.bf-cleantoggle .bf-sw { width: 40px; height: 24px; }
-.bf-cleantoggle .bf-sw span::after { top: 2px; left: 2px; width: 18px; height: 18px; }
-.bf-cleantoggle .bf-sw input:checked + span::after { transform: translateX(16px); }
+.bf-cleantoggle .bf-sw, .bf-sr-tog .bf-sw { width: 40px; height: 24px; }
+.bf-cleantoggle .bf-sw span::after, .bf-sr-tog .bf-sw span::after { top: 2px; left: 2px; width: 18px; height: 18px; }
+.bf-cleantoggle .bf-sw input:checked + span::after, .bf-sr-tog .bf-sw input:checked + span::after { transform: translateX(16px); }
 html:not(.bd-wide) .bf-cleantoggle { flex: 1 1 40%; height: 40px; min-width: 0; justify-content: space-between; padding: 0 6px 0 12px; }
 html:not(.bd-wide) .bf-cleantoggle .bf-check-t > span { font-size: 12.5px; }
 html.bf-open body #app > header, html.bf-open body #offlineBar { display: none !important; }
@@ -4019,6 +4019,13 @@ html:not(.bd-wide) .bf-cbar-end { margin-left: 4px; }
 /* Send and Search as round icon buttons */
 html :is(.bf-root, .bf-sheet-wrap) .bf-composer .bf-cb-send, html :is(.bf-root, .bf-sheet-wrap) .bf-searchrow .bf-cb-search { width: 44px; height: 44px; }
 .bf-cb-send .bf-ic { transform: translateX(1px); }
+
+/* settings sheet on/off rows: label + the Clean my voice switch; the whole row toggles it */
+.bf-sr-tog { justify-content: space-between; }
+.bf-sr-tog .vp-c { color: var(--ink); }
+.bf-sr-tog .bf-sw { margin-left: auto; }
+.bf-sr-tog .bf-sw input { pointer-events: none; }
+.bf-sr-tog:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }

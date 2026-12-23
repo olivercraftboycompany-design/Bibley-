@@ -1232,11 +1232,14 @@
   }
   const shRow = (sp, label, val, on, ro) => '<div class="vp-row bf-sr' + (on ? " cur" : "") + (ro ? " bf-sr-ro" : "") + '"' + (ro ? ' aria-disabled="true"' : ' role="button" tabindex="0" data-sp="' + esc(sp) + '"') + (on != null && !ro && sp.indexOf("tog:") === 0 ? ' aria-pressed="' + !!on + '"' : "") +
     '><span class="vp-c">' + esc(label) + '</span><span class="vp-n">' + esc(val) + '</span><span class="vp-ck">' + (on ? SH_CK : "") + "</span></div>";
+  // 10.11.6 on/off rows: the row is the switch (role="switch", aria-checked); the track and knob are the call room's "Clean my voice" switch (.dv-sw.bs-sw.bf-sw)
+  const shTog = (k, label, on) => '<div class="vp-row bf-sr bf-sr-tog" role="switch" aria-checked="' + !!on + '" tabindex="0" data-sp="tog:' + esc(k) + '"><span class="vp-c">' + esc(label) + "</span>" +
+    '<span class="dv-sw bs-sw bf-sw" aria-hidden="true"><input type="checkbox" tabindex="-1"' + (on ? " checked" : "") + "><span></span></span></div>";
   function shMain() {
     const m = dget("me") || {}, p = m.profile || (S.session && S.session.profile) || {}, u = m.user || (S.session && S.session.user) || {};
     let h = '<div class="vp-gh">Profile</div>' + shRow("edit:name", "Display name", p.name || u.name || "") + shRow("", "Username", "@" + (p.username || u.username || ""), null, true) + shRow("edit:status", "Status", p.status || u.status || "Add a status");
     h += '<div class="vp-gh">Calls</div>' + shRow("pick:mic", "Microphone", devName("mic")) + (canSink() ? shRow("pick:spk", "Speaker", devName("spk")) : shRow("", "Speaker", "Chosen by this device", null, true)) + shRow("pick:cam", "Camera", devName("cam"));
-    h += SH_TOG.map(([k, t]) => shRow("tog:" + k, t, togOn(k) ? "On" : "Off", togOn(k))).join("");
+    h += SH_TOG.map(([k, t]) => shTog(k, t, togOn(k))).join("");
     h += '<div class="vp-gh">More</div>' + shRow("go:privacy", "Privacy & Safety", "") + shRow("go:app", "Bibley Account & Sync", "");
     return h;
   }
@@ -1318,7 +1321,9 @@
       const on = !togOn(k);
       if (k === "clean") { if (window.BibleyVoiceClean) { window.BibleyVoiceClean.setEnabled(on); if (S.call) setClean(on, true); } else { setPref("noise", on); micRestart(); } }
       else { setPref(k, on); if (k === "echo" || k === "agc") micRestart(); if (k === "ring" && on) { ringStart(); setTimeout(ringStop, 1600); } if (k === "popup") renderRing(); }
-      return shPaint();
+      shPaint();
+      const r = SH.el && SH.el.querySelector('.bf-sr-tog[data-sp="tog:' + k + '"]'); if (r) try { r.focus({ preventScroll: true }); } catch (e) {}
+      return;
     }
     if (a === "go") { sheetClose(); if (!S.open) await open(); setSec("settings", true); showView({ type: "settings", page: k }); }
   }
