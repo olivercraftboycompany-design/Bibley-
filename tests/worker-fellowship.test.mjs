@@ -125,6 +125,43 @@ ok(Array.isArray(j.notes), "bootstrap: notes");
     const o2 = freshDB(old); let e2 = ""; try { o2.exec(fs.readFileSync(path.join(cf, "schema.sql"), "utf8")); } catch (e) { e2 = e.message; } ok(!e2, "schema.sql re-runs cleanly on a 10.10 database too (" + e2 + ")");
   }
 }
+// 10.11.7 sharing a note posts a message with the note; /share adds people or a whole chat; /live reads and writes with presence
+{
+  await call(A, "POST", "/api/fs/friends/requests", { username: "dave" }); await call(D, "POST", "/api/fs/friends/requests", { username: "alice" });
+  await call(A, "POST", "/api/fs/friends/requests", { username: "carol" }); await call(C, "POST", "/api/fs/friends/requests", { username: "alice" });
+  let [s1, n1] = await call(A, "POST", "/api/fs/notes", { title: "Psalm 1 page", body: "Blessed is the man", members: ["dave"] });
+  ok(s1 === 200 && n1.id, "share a note with a friend");
+  const dm = db.prepare("SELECT c.id FROM fs_chats c JOIN fs_chat_members a ON a.chat_id=c.id JOIN fs_chat_members b ON b.chat_id=c.id JOIN users ua ON ua.id=a.user_id JOIN users ub ON ub.id=b.user_id WHERE c.kind='direct' AND ua.username='alice' AND ub.username='dave'").get();
+  let [s2, ch] = await call(D, "GET", "/api/fs/chats/" + dm.id);
+  const msg = ch.messages[ch.messages.length - 1];
+  ok(s2 === 200 && msg.att && msg.att.kind === "note" && msg.att.id === n1.id && msg.att.title === "Psalm 1 page" && /Alice shared a note: Psalm 1 page/.test(msg.text) && msg.sender.username === "alice", "the friend gets a message: shared a note, with the note attached");
+  [s2, ch] = await call(D, "GET", "/api/fs/chats"); ok(ch.chats.find((c) => c.id === dm.id).unread >= 1, "it shows as unread for them");
+  let [s3, g] = await call(A, "POST", "/api/fs/chats/group", { name: "Study", members: ["dave", "carol"] });
+  [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { chatId: g.id });
+  ok(s3 === 200 && j.added === 1 && j.collaborators.length === 3, "share with a group chat adds its members (carol)");
+  [s3, ch] = await call(C, "GET", "/api/fs/chats/" + g.id); ok(ch.messages.some((m) => m.att && m.att.id === n1.id), "the group chat gets one note message");
+  [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { usernames: ["dave"] }); ok(s3 === 200 && j.added === 0, "sharing again with someone already on it adds nobody");
+  [s3, j] = await call(B, "POST", "/api/fs/notes/" + n1.id + "/share", { usernames: ["alice"] }); ok(s3 === 404, "someone not on the note can't share it");
+  [s3, j] = await call(A, "POST", "/api/fs/notes", { title: "To group", chatId: g.id }); ok(s3 === 200 && j.collaborators.length === 3, "a note made for a chat (no members listed) includes the whole chat");
+  // live
+  let [s4, l1] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/live", { v: n1.version, caret: [3, 3] }); ok(s4 === 200 && l1.version === n1.version && !l1.note && Array.isArray(l1.peers), "live read with the current version returns no body");
+  [s4, l1] = await call(D, "POST", "/api/fs/notes/" + n1.id + "/live", { v: 0, caret: [5, 5], typing: true }); ok(l1.note && l1.note.body === "Blessed is the man" && l1.peers.some((p) => p.username === "alice" && p.caret[0] === 3), "live read with an old version returns the note and who is here");
+  [s4, l1] = await call(D, "POST", "/api/fs/notes/" + n1.id + "/live", { v: n1.version, base: n1.version, body: "Blessed is the man that walketh", title: "Psalm 1 page" }); ok(l1.saved && l1.version === n1.version + 1, "live write on the current version saves");
+  [s4, l1] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/live", { v: n1.version, base: n1.version, body: "stale text", title: "Psalm 1 page" }); ok(!l1.saved && l1.conflict && l1.note.body === "Blessed is the man that walketh", "a stale live write is refused with the newer text");
+  [s4, l1] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/live", { v: l1.version }); ok(l1.peers.some((p) => p.username === "dave" && p.typing), "the other person shows as typing");
+  [s4, l1] = await call(D, "POST", "/api/fs/notes/" + n1.id + "/live", { v: l1.version, leave: true });
+  [s4, l1] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/live", { v: l1.version }); ok(!l1.peers.some((p) => p.username === "dave"), "leaving removes them from the page");
+  // migration on the 10.11.6 schema
+  let prev = null; try { prev = execSync("git show eae7673:cloudflare/schema.sql", { cwd: cf, stdio: ["ignore", "pipe", "ignore"] }).toString(); } catch (e) {}
+  if (prev) {
+    const o = freshDB(prev); o.prepare("INSERT INTO fs_messages (id,chat_id,sender_id,body,created_at) VALUES ('m1','c1','u','hi',1)").run();
+    o.exec(fs.readFileSync(path.join(cf, "migrate-notebook-share.sql"), "utf8"));
+    ok(o.prepare("PRAGMA table_info(fs_messages)").all().some((c) => c.name === "att_json") && o.prepare("SELECT body FROM fs_messages WHERE id='m1'").get().body === "hi", "migrate-notebook-share.sql adds att_json and keeps messages");
+    ok(o.prepare("SELECT name FROM sqlite_master WHERE name='fs_note_presence'").get(), "migrate-notebook-share.sql creates fs_note_presence");
+    let again = ""; try { o.exec(fs.readFileSync(path.join(cf, "migrate-notebook-share.sql"), "utf8")); } catch (e) { again = e.message; } ok(/duplicate column/.test(again), "a second run only says the column exists");
+    let e3 = ""; try { o.exec(fs.readFileSync(path.join(cf, "schema.sql"), "utf8")); } catch (e) { e3 = e.message; } ok(!e3, "schema.sql re-runs cleanly on the migrated database (" + e3 + ")");
+  }
+}
 try { fs.unlinkSync(tmp); } catch (e) {}
 console.log((fail ? "FAILED " : "ok ") + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

@@ -202,6 +202,8 @@ try {
     addNoteCollaborator: (id, username) => fsPost("/notes/" + enc(id) + "/members", { username }),
     removeNoteCollaborator: (id, username) => fsCall("DELETE", "/notes/" + enc(id) + "/members/" + enc(username)),
     deleteNote: id => fsCall("DELETE", "/notes/" + enc(id)),
+    liveNote: (id, body) => fsPost("/notes/" + enc(id) + "/live", body || {}),
+    shareNote: (id, body) => fsPost("/notes/" + enc(id) + "/share", body || {}),
 
     shareTargets: () => fsGet("/share-targets"),
     shareVerse: async (target, verse, text) => {

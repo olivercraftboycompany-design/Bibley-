@@ -860,7 +860,7 @@ async function fsProfile(env, me) {
 const fsMeOut = (me, p) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0 },
   profile: { name: me.display_name, username: me.username, status: p.status || "", showOnline: p.show_online !== 0, allowCommunityDM: p.allow_community_dm !== 0,
     callsFriendsOnly: p.calls_friends_only !== 0, hasPassword: me.pw_v !== -1 } });
-const fsMsgOut = (P) => (m) => ({ id: m.id, n: m.n, at: m.created_at, text: m.body, verse: fsJ(m.verse_json), sender: P(m.sender_id) });
+const fsMsgOut = (P) => (m) => { const o = { id: m.id, n: m.n, at: m.created_at, text: m.body, verse: fsJ(m.verse_json), sender: P(m.sender_id) }; const a = m.att_json ? fsJ(m.att_json) : null; if (a) o.att = a; return o; };
 
 async function fsFriendsList(env, me) {
   const rows = (await env.DB.prepare("SELECT * FROM friendships WHERE requester_id=?1 OR addressee_id=?1").bind(me.id).all()).results;
@@ -979,6 +979,33 @@ async function fsPost(env, me, where, text, verse) {
   const m = await env.DB.prepare("SELECT * FROM fs_messages WHERE id=?").bind(id).first();
   if (where.chat) await env.DB.prepare("UPDATE fs_chat_members SET last_read_n=max(last_read_n, ?) WHERE chat_id=? AND user_id=?").bind(m.n, where.chat, me.id).run();
   return fsMsgOut(() => ({ username: me.username, name: me.display_name, status: "", online: true }))(m);
+}
+
+// 10.11.7 sharing a note posts a message ("📖 Oliver shared a note: Title") with an Open in Notebook card (att_json {kind:"note"}):
+// in the chat it was shared with, or in the direct chat with each person it was shared with (made if missing; they are friends or chat members)
+async function fsDirectId(env, a, b) {
+  const key = [a, b].sort().join(":"), t = now();
+  let c = await env.DB.prepare("SELECT id FROM fs_chats WHERE dm_key=?").bind(key).first();
+  if (!c) {
+    await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO fs_chats (id,kind,dm_key,created_at,last_msg_at) VALUES (?,'direct',?,?,?)").bind(uuid(), key, t, t),
+      env.DB.prepare("INSERT OR IGNORE INTO fs_chat_members (chat_id,user_id,joined_at) SELECT id, ?, ? FROM fs_chats WHERE dm_key=?").bind(a, t, key),
+      env.DB.prepare("INSERT OR IGNORE INTO fs_chat_members (chat_id,user_id,joined_at) SELECT id, ?, ? FROM fs_chats WHERE dm_key=?").bind(b, t, key)]);
+    c = await env.DB.prepare("SELECT id FROM fs_chats WHERE dm_key=?").bind(key).first();
+  }
+  return c.id;
+}
+async function fsNoteMessage(env, me, note, where, kind) {
+  const t = now(), title = String(note.title || "Untitled note").slice(0, FSL.TITLE);
+  const text = kind === "call" ? "\ud83d\udcdd Call notebook: " + title : "\ud83d\udcd6 " + me.display_name + " shared a note: " + title;
+  const att = JSON.stringify({ kind: "note", id: note.id, title, by: me.username, call: kind === "call" || undefined });
+  const chats = where.chat ? [where.chat] : [];
+  for (const u of where.users || []) if (u !== me.id) chats.push(await fsDirectId(env, me.id, u));
+  if (!chats.length) return 0;
+  const st = [];
+  for (const cid of [...new Set(chats)]) st.push(env.DB.prepare("INSERT INTO fs_messages (id,chat_id,channel_id,sender_id,body,verse_json,att_json,created_at) VALUES (?,?,NULL,?,?,NULL,?,?)").bind(uuid(), cid, me.id, text, att, t),
+    env.DB.prepare("UPDATE fs_chats SET last_msg_at=? WHERE id=?").bind(t, cid));
+  await env.DB.batch(st);
+  return chats.length;
 }
 
 async function fsCommunity(env, id) { const k = await env.DB.prepare("SELECT * FROM fs_communities WHERE id=?").bind(String(id)).first(); if (!k) fail(404, "Community not found"); return k; }
@@ -1103,7 +1130,8 @@ async function fsPoll(env, ctx, me, url) {
   const t = now(), q = (k) => url.searchParams.get(k), s = q("s"), after = /^\d+$/.test(q("m") || "") ? +q("m") : null;
   if (Math.random() < 0.02) ctx.waitUntil(env.DB.batch([env.DB.prepare("DELETE FROM fs_signals WHERE created_at < ?").bind(t - 600e3),
     env.DB.prepare("DELETE FROM fs_call_members WHERE call_id IN (SELECT id FROM fs_calls WHERE state='ended' AND ended_at < ?)").bind(t - 864e5),
-    env.DB.prepare("DELETE FROM fs_calls WHERE state='ended' AND ended_at < ?").bind(t - 864e5)]).catch(() => {}));
+    env.DB.prepare("DELETE FROM fs_calls WHERE state='ended' AND ended_at < ?").bind(t - 864e5),
+    env.DB.prepare("DELETE FROM fs_note_presence WHERE at < ?").bind(t - 3600e3)]).catch(() => {}));
   const out = { ok: true, now: t };
   // 10.11: the independent reads run side by side (one D1 round trip of latency instead of five or six in a row)
   const pP = fsProfile(env, me).then((p) => { if (!p.fresh && t - (p.last_seen || 0) > 30e3) ctx.waitUntil(env.DB.prepare("UPDATE fs_profiles SET last_seen=? WHERE user_id=?").bind(t, me.id).run()); });
@@ -1394,8 +1422,10 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     else allowed = new Set(await fsFriendIds(env, me.id));
     const ids = [];
     for (const n of (Array.isArray(b.members) ? b.members : []).map(String).slice(0, FSL.NOTEMEM)) { const u = await fsUser(env, n); if (u.id !== me.id && !allowed.has(u.id)) fail(403, "@" + u.username + " is not your friend yet"); ids.push(u.id); }
+    if (chatId && !ids.length) for (const u of allowed) if (u !== me.id) ids.push(u);
     if (!ids.length) fail(400, "Choose at least one friend to share with");
-    const id = await fsCreateNote(env, me, title, text, ids, chatId);
+    const id = await fsCreateNote(env, me, title, text, ids.slice(0, FSL.NOTEMEM - 1), chatId);
+    if (b.announce !== false) await fsNoteMessage(env, me, { id, title: title || "Untitled note" }, chatId ? { chat: chatId } : { users: ids });
     return Object.assign({ ok: true }, await fsNoteOut(env, me, await fsNoteFor(env, me, id)));
   }
   if (p === "/api/fs/notes/for-chat" && M === "POST") {
@@ -1408,10 +1438,57 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     let title = c.name ? c.name + " notes" : "Shared notes";
     if (c.kind === "direct") { const P = await fsPeople(env, mem); const o = mem.find((x) => x !== me.id); title = "Notes with " + P(o).name; }
     if (c.note_id) await env.DB.prepare("UPDATE fs_chats SET note_id=NULL WHERE id=?").bind(c.id).run();
-    return { ok: true, id: await fsCreateNote(env, me, title.slice(0, FSL.TITLE), "", mem, c.id) };
+    const nid = await fsCreateNote(env, me, title.slice(0, FSL.TITLE), "", mem, c.id);
+    await fsNoteMessage(env, me, { id: nid, title: title.slice(0, FSL.TITLE) }, { chat: c.id });
+    return { ok: true, id: nid };
   }
-  if ((m = p.match(/^\/api\/fs\/notes\/([^/]+)(?:\/(members|append)(?:\/([^/]+))?)?$/))) {
+  if ((m = p.match(/^\/api\/fs\/notes\/([^/]+)(?:\/(members|append|live|share)(?:\/([^/]+))?)?$/))) {
     const n = await fsNoteFor(env, me, decodeURIComponent(m[1]));
+    // 10.11.7 live co-editing: one request both reads and (optionally) writes. Writes are compare-and-set on the version the
+    // client's text was based on; a stale write is refused (conflict) with the current note, the client merges (3-way) and
+    // sends again, so newer text is never overwritten. Presence (who is here, caret, typing) rides on the same request.
+    if (m[2] === "live" && M === "POST") {
+      await fsSlow(env, me, "nlive", 1500, 600e3);
+      const b = await B(), t = now(), known = Number(b.v) || 0, out = { ok: true, saved: false, conflict: false };
+      let cur = n;
+      if (b.body != null || b.title != null) {
+        const title = b.title == null ? n.title : (fsLine(b.title, FSL.TITLE, "Note title") || "Untitled note"), text = b.body == null ? n.body : fsTxt(b.body, FSL.NOTE, "Note");
+        const base = Number(b.base);
+        if (title === n.title && text === n.body && base === n.version) out.saved = true;
+        else {
+          const r = await env.DB.prepare("UPDATE fs_notes SET title=?, body=?, version=version+1, updated_at=?, updated_by=? WHERE id=? AND version=?").bind(title, text, Math.max(t, n.updated_at + 1), me.id, n.id, base).run();
+          out.saved = !!r.meta.changes; out.conflict = !r.meta.changes;
+          cur = await fsNoteFor(env, me, n.id);
+        }
+      }
+      const caret = Array.isArray(b.caret) ? b.caret.slice(0, 2).map((x) => Math.max(0, Math.min(FSL.NOTE, Number(x) || 0))) : [0, 0];
+      const pres = env.DB.prepare("INSERT INTO fs_note_presence (note_id,user_id,at,caret,sel_end,typing_at) VALUES (?,?,?,?,?,?) ON CONFLICT(note_id,user_id) DO UPDATE SET at=excluded.at, caret=excluded.caret, sel_end=excluded.sel_end, typing_at=CASE WHEN excluded.typing_at>0 THEN excluded.typing_at ELSE fs_note_presence.typing_at END")
+        .bind(n.id, me.id, t, caret[0], caret[1], b.typing ? t : 0);
+      const [, peers] = await Promise.all([b.leave ? env.DB.prepare("DELETE FROM fs_note_presence WHERE note_id=? AND user_id=?").bind(n.id, me.id).run() : pres.run(),
+        env.DB.prepare("SELECT user_id, at, caret, sel_end, typing_at FROM fs_note_presence WHERE note_id=? AND user_id!=? AND at>?").bind(n.id, me.id, t - 9000).all()]);
+      const P = await fsPeople(env, peers.results.map((x) => x.user_id).concat([cur.updated_by || cur.owner_id]));
+      out.version = cur.version;
+      out.peers = peers.results.map((x) => Object.assign({}, P(x.user_id), { caret: [x.caret, x.sel_end], typing: t - (x.typing_at || 0) < 3500, at: x.at }));
+      if (cur.version !== known || out.conflict) out.note = { id: cur.id, title: cur.title, body: cur.body, version: cur.version, updated: cur.updated_at, updatedByUser: P(cur.updated_by || cur.owner_id) };
+      return out;
+    }
+    // share an existing note with more friends and / or everyone in a chat; each newly added person (or the chat) gets the note message
+    if (m[2] === "share" && M === "POST") {
+      await fsSlow(env, me, "nadd", 60, 3600e3);
+      const b = await B(), picked = [], inChat = new Set();
+      for (const un of (Array.isArray(b.usernames) ? b.usernames : []).map(String).slice(0, FSL.NOTEMEM)) { const u = await fsUser(env, un); if (u.id !== me.id && !(await fsFriends(env, me.id, u.id))) fail(403, "@" + u.username + " is not your friend yet"); if (u.id !== me.id) picked.push(u.id); }
+      let chat = null;
+      if (b.chatId) { const c = await fsChatFor(env, me, b.chatId); chat = c.id; for (const x of (await env.DB.prepare("SELECT user_id FROM fs_chat_members WHERE chat_id=?").bind(c.id).all()).results) inChat.add(x.user_id); }
+      if (!picked.length && !chat) fail(400, "Choose a friend or a chat to share with");
+      const have = new Set((await env.DB.prepare("SELECT user_id FROM fs_note_members WHERE note_id=?").bind(n.id).all()).results.map((x) => x.user_id));
+      const fresh = [...new Set(picked.concat([...inChat]))].filter((u) => !have.has(u));
+      if (have.size + fresh.length > FSL.NOTEMEM) fail(400, "A note can have " + FSL.NOTEMEM + " collaborators");
+      if (fresh.length) await env.DB.batch(fresh.map((u) => env.DB.prepare("INSERT OR IGNORE INTO fs_note_members (note_id,user_id,added_at) VALUES (?,?,?)").bind(n.id, u, now())));
+      if (chat) await fsNoteMessage(env, me, n, { chat }); // the chat gets one message
+      const solo = picked.filter((u) => !inChat.has(u) && !have.has(u)); // friends picked outside that chat each get a direct message
+      if (solo.length) await fsNoteMessage(env, me, n, { users: solo });
+      return Object.assign({ ok: true, added: fresh.length }, await fsNoteOut(env, me, await fsNoteFor(env, me, n.id)));
+    }
     if (!m[2] && M === "GET") return Object.assign({ ok: true }, await fsNoteOut(env, me, n));
     if (!m[2] && M === "PATCH") {
       await fsSlow(env, me, "nsave", 300, 600e3);
@@ -1423,7 +1500,7 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       return Object.assign({ ok: true }, await fsNoteOut(env, me, await fsNoteFor(env, me, n.id)));
     }
     if (!m[2] && M === "DELETE") {
-      if (n.owner_id === me.id) { await env.DB.batch([env.DB.prepare("DELETE FROM fs_note_members WHERE note_id=?").bind(n.id), env.DB.prepare("UPDATE fs_chats SET note_id=NULL WHERE note_id=?").bind(n.id), env.DB.prepare("DELETE FROM fs_notes WHERE id=?").bind(n.id)]); return { ok: true, deleted: true }; }
+      if (n.owner_id === me.id) { await env.DB.batch([env.DB.prepare("DELETE FROM fs_note_members WHERE note_id=?").bind(n.id), env.DB.prepare("DELETE FROM fs_note_presence WHERE note_id=?").bind(n.id), env.DB.prepare("UPDATE fs_chats SET note_id=NULL WHERE note_id=?").bind(n.id), env.DB.prepare("DELETE FROM fs_notes WHERE id=?").bind(n.id)]); return { ok: true, deleted: true }; }
       await env.DB.prepare("DELETE FROM fs_note_members WHERE note_id=? AND user_id=?").bind(n.id, me.id).run(); return { ok: true, left: true };
     }
     if (m[2] === "append" && M === "POST") {
@@ -1442,7 +1519,8 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       if (!(await fsFriends(env, me.id, u.id))) fail(403, "You can only add your friends");
       const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM fs_note_members WHERE note_id=?").bind(n.id).first();
       if (c.n >= FSL.NOTEMEM) fail(400, "A note can have " + FSL.NOTEMEM + " collaborators");
-      await env.DB.prepare("INSERT OR IGNORE INTO fs_note_members (note_id,user_id,added_at) VALUES (?,?,?)").bind(n.id, u.id, now()).run();
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO fs_note_members (note_id,user_id,added_at) VALUES (?,?,?)").bind(n.id, u.id, now()).run();
+      if (r.meta.changes) await fsNoteMessage(env, me, n, { users: [u.id] });
       return Object.assign({ ok: true }, await fsNoteOut(env, me, n));
     }
     if (m[2] === "members" && m[3] && M === "DELETE") {
@@ -1688,6 +1766,7 @@ async function route(req, env, ctx) {
       env.DB.prepare("DELETE FROM fs_chat_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_community_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_note_members WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM fs_note_presence WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_call_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_signals WHERE to_id=? OR from_id=?").bind(id, id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(id)

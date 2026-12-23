@@ -677,3 +677,19 @@ html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved { width: min(272px, calc(100
 html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved .bc-bar-st { display: none; }
 .bc-bar.bf-pillbar.bf-pill-drag { cursor: grabbing; box-shadow: 0 16px 38px #000a; transform: scale(1.02); transition: none; }
 .bc-bar.bf-pillbar.bf-pill-snap { transition: left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }
+/* ---- 10.11.7 a shared note inside a message ---- */
+.bf-notecard { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 8px 0 2px; padding: 10px 12px; max-width: 460px; border: 1px solid var(--bf-hair); border-left: 2px solid var(--gold); border-radius: 0 14px 14px 0; background: var(--bf-press); }
+.bf-notecard-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--bf-surf2); }
+.bf-notecard-t { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bf-notecard-t b { font: 500 15px/1.25 var(--bf-head); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-notecard-t small { font-size: 12.5px; color: var(--ink-dim); }
+.bf-notecard .bf-btn { flex: none; }
+/* ---- 10.11.7 live shared-note editor: who is here, and each person's caret over the text ---- */
+.bf-note-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.bf-carets { position: absolute; pointer-events: none; overflow: hidden; border-radius: 16px; }
+.bf-rcaret { position: absolute; width: 2px; background: hsl(var(--h) 60% 50%); border-radius: 1px; transition: left .15s, top .15s; }
+.bf-rcaret b { position: absolute; left: 0; top: -16px; padding: 1px 6px; border-radius: 6px 6px 6px 0; background: hsl(var(--h) 55% 42%); color: #fff; font: 600 10.5px/14px var(--bf-serif); white-space: nowrap; }
+.bf-note-peers { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; margin-left: auto; }
+.bf-peer { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); white-space: nowrap; }
+.bf-peer i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: hsl(var(--h) 40% 42%); color: #fff; font: 600 10px/1 var(--bf-head); font-style: normal; }
+.bf-peer.typing i { box-shadow: 0 0 0 3px hsl(var(--h) 45% 55% / .4); }

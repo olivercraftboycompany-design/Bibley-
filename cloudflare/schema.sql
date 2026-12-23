@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS fs_chat_members (chat_id TEXT NOT NULL, user_id TEXT 
   joined_at INTEGER NOT NULL, last_read_n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (chat_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_chat_members_user ON fs_chat_members (user_id);
 CREATE TABLE IF NOT EXISTS fs_messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, chat_id TEXT, channel_id TEXT,
-  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL);
+  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL, att_json TEXT);
 CREATE INDEX IF NOT EXISTS fs_messages_chat ON fs_messages (chat_id, n);
 CREATE INDEX IF NOT EXISTS fs_messages_channel ON fs_messages (channel_id, n);
 CREATE TABLE IF NOT EXISTS fs_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL,
@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS fs_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, b
   version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS fs_note_members (note_id TEXT NOT NULL, user_id TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY (note_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_note_members_user ON fs_note_members (user_id);
+CREATE TABLE IF NOT EXISTS fs_note_presence (note_id TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, caret INTEGER NOT NULL DEFAULT 0, sel_end INTEGER NOT NULL DEFAULT 0,
+  typing_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (note_id, user_id));
 CREATE TABLE IF NOT EXISTS fs_calls (id TEXT PRIMARY KEY, kind TEXT NOT NULL, chat_id TEXT, host_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active',
   created_at INTEGER NOT NULL, ended_at INTEGER);
 CREATE TABLE IF NOT EXISTS fs_call_members (call_id TEXT NOT NULL, user_id TEXT NOT NULL, state TEXT NOT NULL, invited_by TEXT, muted INTEGER NOT NULL DEFAULT 0,

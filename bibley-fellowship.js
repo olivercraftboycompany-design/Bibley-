@@ -401,6 +401,7 @@
   function close() {
     if (!root) return;
     S.open = false; S.mdetail = false; S.menu = null; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
+    liveTAStop("note");
     PL.key = ""; pollSoon(); renderBar();
   }
   const toggle = () => S.open ? close() : open();
@@ -431,7 +432,7 @@
   }
   function showView(v, opts) {
     S.view = v; S.info = !!(opts && opts.info);
-    if (!v || v.type !== "note") S.note = null;
+    if (!v || v.type !== "note") { S.note = null; liveTAStop("note"); }
     if (!wide()) S.mdetail = !!v;
     place(); renderMain();
     if (!wide() && v) { const st = main.querySelector(".bf-dbody, .bf-thread"); if (st) st.scrollTop = 0; }
@@ -561,12 +562,15 @@
       (v.b != null ? '<button type="button" class="bf-link" data-act="goverse" data-b="' + (+v.b) + '" data-c="' + (+v.c || 1) + '">Open passage</button>' : "") + "</div>";
   }
   const INV_RE = /[?&#]invite=([a-z0-9]{6,16})/i;
+  // 10.11.7 a shared note in a message: its title and an Open in Notebook button
+  const noteCard = a => a && a.kind === "note" && a.id ? '<div class="bf-notecard">' + '<span class="bf-notecard-ic">' + I.noteS + '</span><span class="bf-notecard-t"><b>' + esc(a.title || "Shared note") + "</b><small>" + (a.call ? "Call notebook" : "Shared note") + " &middot; everyone here can edit</small></span>" +
+    '<button type="button" class="bf-btn bf-btn-sm bf-btn-goldline" data-act="opennb" data-id="' + esc(a.id) + '">Open in Notebook</button></div>' : "";
   function msgEntry(m) {
     const s = m.sender || {};
     const mine = s.username === meName();
     const inv = m.text && m.text.match(INV_RE);
     return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine, s.username) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
-      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) +
+      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + noteCard(m.att) +
       (inv ? '<button type="button" class="bf-invcard" data-act="joininvite" data-code="' + esc(inv[1].toLowerCase()) + '">' + I.link + "<span>Server invite</span><b>Open</b></button>" : "") + "</div></article>";
   }
   function stream(msgs, empty) {
@@ -786,7 +790,7 @@
     S.note = { id: n.id, version: n.version, dirty: 0, edits: 0 };
     const other = n.collaborators.find(c => c.username !== meId);
     const sub = n.kind === "direct" ? "1-on-1 with " + esc(other ? other.name : "") : "Group &middot; " + n.collaborators.length + " collaborators";
-    const right = (n.chatId ? lbtn("chat", I.msg, "Open Chat", ' data-id="' + esc(n.chatId) + '"') : "") + lbtn("noteinfo", I.users, "Collaborators", ' aria-pressed="' + S.info + '"', S.info ? "on" : "");
+    const right = lbtn("opennb", I.noteS, "Open in Notebook", ' data-id="' + esc(n.id) + '"') + (n.chatId ? lbtn("chat", I.msg, "Open Chat", ' data-id="' + esc(n.chatId) + '"') : "") + lbtn("noteinfo", I.users, "Collaborators", ' aria-pressed="' + S.info + '"', S.info ? "on" : "");
     let info = "";
     if (S.info) {
       const fr = await load("friends", FETCH.friends), can = fr.friends.filter(f => !n.collaborators.some(m => m.username === f.username));
@@ -795,10 +799,60 @@
         '<div class="bf-sub-sec"><span class="bf-label">Add Collaborator</span>' + (can.length ? '<ul class="bf-mini">' + can.map(f => '<li><span><b>' + esc(f.name) + '</b><small>@' + esc(f.username) + "</small></span>" + btn("noteadd", "Add", "bf-btn-sm", ' data-id="' + esc(n.id) + '" data-u="' + esc(f.username) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">Every friend is already a collaborator.</div>') + "</div>" +
         '<div class="bf-sub-sec">' + (n.isOwner ? btn("notedelete", "Delete Note", "bf-btn-crimsonline bf-btn-block", ' data-id="' + esc(n.id) + '"') : btn("notedelete", "Leave Note", "bf-btn-crimsonline bf-btn-block", ' data-id="' + esc(n.id) + '"')) + "</div></aside>";
     }
-    const editor = '<div class="bf-editor" data-id="' + esc(n.id) + '"><input class="bf-note-title" name="title" value="' + esc(n.title) + '" aria-label="Note title" maxlength="140">' +
-      '<div class="bf-note-meta"><span class="bf-note-by">Last edited by ' + esc(n.updatedByUser.name) + " &middot; " + esc(stamp(n.updated)) + '</span><span class="bf-save" aria-live="polite">Saved</span></div>' +
-      '<textarea class="bf-note-body" name="body" aria-label="Note text" maxlength="50000" placeholder="Write together. Everyone listed as a collaborator can edit.">' + esc(n.body) + "</textarea></div>";
+    const editor = noteEditorHTML(n, "note");
+    setTimeout(() => liveTA("note", n, () => main && main.querySelector('.bf-editor[data-lv="note"]')), 0);
     return head("Shared Note", sub, right) + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + editor + info + "</div>";
+  }
+  // ---- 10.11.7 live shared-note editor (Fellowship note view and the call notebook panel): bibley-collab.js LiveDoc on a textarea,
+  // presence ("Anna is typing") and each person's caret drawn over the text ----
+  const noteEditorHTML = (n, key) => '<div class="bf-editor" data-id="' + esc(n.id) + '" data-lv="' + key + '"><input class="bf-note-title" name="title" value="' + esc(n.title) + '" aria-label="Note title" maxlength="140">' +
+    '<div class="bf-note-meta"><span class="bf-note-by">Last edited by ' + esc((n.updatedByUser || {}).name || "") + " &middot; " + esc(stamp(n.updated)) + '</span><span class="bf-note-peers" aria-live="polite"></span><span class="bf-save" aria-live="polite">Connecting…</span></div>' +
+    '<div class="bf-note-wrap"><textarea class="bf-note-body" name="body" aria-label="Note text" maxlength="50000" placeholder="Write together. Everyone here can edit, live.">' + esc(n.body) + '</textarea><div class="bf-carets" aria-hidden="true"></div></div></div>';
+  const LV = new Map();
+  const liveTAOn = k => { const L = LV.get(k); return !!(L && L.doc && !L.doc.stopped); };
+  function liveTAStop(k) { const L = LV.get(k); if (L) { try { L.doc.stop(); } catch (e) {} LV.delete(k); } }
+  function liveTA(key, n, getEl) {
+    const BC = window.BibleyCollab; if (!BC) return null;
+    let L = LV.get(key);
+    if (L && L.id === n.id && !L.doc.stopped) {
+      L.el = getEl; const e = getEl();
+      if (e && L.last) { const t = e.querySelector(".bf-note-title"), b = e.querySelector(".bf-note-body"); if (b.value !== L.last.body) b.value = L.last.body; if (t.value !== L.last.title) t.value = L.last.title; }
+      wireCarets(L); L.doc.now(); return L;
+    }
+    liveTAStop(key);
+    L = { id: n.id, el: getEl, peers: [], caret: [0, 0], last: null };
+    const E = () => L.el && L.el();
+    L.doc = BC.live({ id: n.id, api: API,
+      get: () => { const e = E(); if (e && e.isConnected) L.last = { title: e.querySelector(".bf-note-title").value, body: e.querySelector(".bf-note-body").value }; return L.last || { title: n.title, body: n.body }; },
+      caret: () => { const b = E() && E().querySelector(".bf-note-body"); if (b && document.activeElement === b) L.caret = [b.selectionStart, b.selectionEnd]; return L.caret; },
+      set: (v, map) => {
+        L.caret = [map(L.caret[0]), map(L.caret[1])];
+        const e = E(); L.last = { title: v.title, body: v.body }; if (!e || !e.isConnected) return;
+        const t = e.querySelector(".bf-note-title"), b = e.querySelector(".bf-note-body");
+        if (t.value !== v.title) { const f = document.activeElement === t, a = t.selectionStart; t.value = v.title; if (f) try { t.setSelectionRange(a, a); } catch (x) {} }
+        if (b.value !== v.body) { const f = document.activeElement === b, s0 = map(b.selectionStart), s1 = map(b.selectionEnd), y = b.scrollTop; b.value = v.body; b.scrollTop = y; if (f) b.setSelectionRange(s0, s1); }
+        paintCarets(L);
+      },
+      onRemote: r => { const e = E(), by = e && e.querySelector(".bf-note-by"); if (by && r.updatedByUser) by.textContent = "Last edited by " + r.updatedByUser.name + " · " + stamp(r.updated); if (S.note && S.note.id === r.id) S.note.version = r.version; },
+      onPeers: p => { L.peers = p; paintCarets(L); },
+      onStatus: t => { const st = E() && E().querySelector(".bf-save"); if (st) st.textContent = t; },
+      onGone: () => { toast("This note is no longer shared with you."); }
+    }).start({ version: n.version, title: n.title, body: n.body });
+    LV.set(key, L); wireCarets(L);
+    return L;
+  }
+  function wireCarets(L) {
+    const e = L.el && L.el(); if (!e || e.dataset.lvw) return; e.dataset.lvw = "1";
+    const b = e.querySelector(".bf-note-body"); b.addEventListener("scroll", () => paintCarets(L), { passive: true });
+    ["keyup", "click", "select"].forEach(k => b.addEventListener(k, () => { L.caret = [b.selectionStart, b.selectionEnd]; }));
+  }
+  function paintCarets(L) {
+    const e = L.el && L.el(); if (!e || !e.isConnected) return;
+    const BC = window.BibleyCollab, b = e.querySelector(".bf-note-body"), lay = e.querySelector(".bf-carets"), pe = e.querySelector(".bf-note-peers");
+    if (pe) pe.innerHTML = L.peers.map(p => '<span class="bf-peer' + (p.typing ? " typing" : "") + '" style="--h:' + BC.hue(p.username) + '"><i>' + esc(String(p.name || "?").charAt(0).toUpperCase()) + "</i>" + esc(p.name) + (p.typing ? " is typing…" : " is here") + "</span>").join("");
+    if (!lay || !b) return;
+    lay.style.left = b.offsetLeft + "px"; lay.style.top = b.offsetTop + "px"; lay.style.width = b.offsetWidth + "px"; lay.style.height = b.offsetHeight + "px";
+    lay.innerHTML = L.peers.map(p => { const c = BC.caretXY(b, Math.min(b.value.length, (p.caret || [0])[0] || 0)); if (c.y < -4 || c.y > b.clientHeight) return ""; return '<span class="bf-rcaret" style="--h:' + BC.hue(p.username) + ";left:" + (c.x + b.clientLeft) + "px;top:" + (c.y + b.clientTop) + "px;height:" + (c.h || 20) + 'px"><b>' + esc(p.name) + "</b></span>"; }).join("");
   }
   async function viewNewNote(v) {
     const d = await load("friends", FETCH.friends), pre = v.with || [];
@@ -1668,7 +1722,8 @@
     if (comsChanged && (S.open || dget("coms"))) refresh("coms");
     if (r.messages && r.messages.length && key && key === PL.key && S.open) appendMessages(r.messages, key);
     if (r.note && S.note && r.note.id === S.note.id && r.note.version > S.note.version) {
-      if (!S.note.dirty) reloadNote();
+      if (liveTAOn("note")) { /* live editing keeps it in step */ }
+      else if (!S.note.dirty) reloadNote();
       else { const st = main.querySelector(".bf-editor .bf-save"); if (st) st.textContent = "@" + r.note.updatedByUser.username + " saved a newer version"; }
     }
   }
@@ -1821,6 +1876,7 @@
   function onInput(e) {
     const flt = e.target.closest("[data-filter]");
     if (flt) { S.dmQ = flt.value; const y = list.scrollTop; list.innerHTML = listChats(); list.scrollTop = y; markActive(); return; }
+    const lv = e.target.closest(".bf-editor[data-lv]"); if (lv && liveTAOn(lv.dataset.lv)) { const L = LV.get(lv.dataset.lv); const b = lv.querySelector(".bf-note-body"); if (b) L.caret = [b.selectionStart, b.selectionEnd]; L.doc.input(); return; }
     const ed = e.target.closest(".bf-editor"); if (!ed || !S.note) return;
     S.note.dirty = 1; S.note.edits++;
     const st = ed.querySelector(".bf-save"); if (st && !S.note.conflict) st.textContent = "Editing...";
@@ -1926,6 +1982,7 @@
         await API.leaveCommunity(id); S.menu = null; delete DS.d["com:" + id]; await refresh("coms"); S.server = null; setSec("home"); toast("You left the server."); break; }
       case "delcom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Delete this server and every post in it? This cannot be undone.", { title: "Delete server?", okLabel: "Delete", danger: true }) : window.confirm("Delete this server and every post in it?"); if (!yes) break;
         await API.deleteCommunity(id); delete DS.d["com:" + id]; await refresh("coms"); S.server = null; S.view = null; setSec("home"); toast("Server deleted."); break; }
+      case "opennb": openInNotebook(id); break;
       case "note": S.info = false; if (S.sec !== "notes") setSec("notes", true); showView({ type: "note", id }); break;
       case "newnote": flash("newnote", null); if (S.sec !== "notes") setSec("notes", true); showView({ type: "newnote" }); break;
       case "noteinfo": S.info = !S.info; renderMain(); break;
@@ -1967,6 +2024,15 @@
       case "sharesend": await sendShare(); break;
       case "shareopen": openShared(); break;
     }
+  }
+  // opens a Fellowship shared note in the Notebook (live editing there); without the Notebook it opens in Fellowship
+  async function openInNotebook(id, o) {
+    const NB = window.BibleyStudyNB;
+    liveTAStop("note");
+    if (NB && NB.openShared) { const ok = await NB.openShared(id, o || {}); if (ok !== false) { if (!(o && o.keepFellowship) && S.open) close(); return true; } }
+    if (!S.open) await open();
+    S.info = false; if (S.sec !== "notes") setSec("notes", true); showView({ type: "note", id });
+    return false;
   }
   function goBack() {
     const v = S.view;
