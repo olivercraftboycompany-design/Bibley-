@@ -100,7 +100,8 @@
   const srvIcon = (k, cls) => '<span class="bf-srv' + (cls ? " " + cls : "") + '" style="--h:' + hue(k.id || k.name) + '" aria-hidden="true">' + esc(initials(k.name)) + "</span>";
   const appUrl = () => { try { return location.origin + location.pathname; } catch (e) { return ""; } };
   const inviteUrl = code => appUrl() + "?invite=" + encodeURIComponent(code);
-  const prefs = () => { try { return Object.assign({ ring: true }, JSON.parse(localStorage.getItem(K_PREF) || "{}")); } catch (e) { return { ring: true }; } };
+  const PREF_DEF = { ring: true, popup: true, echo: true, agc: true, noise: true, muteJoin: false, mic: "", spk: "", cam: "" };
+  const prefs = () => { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem(K_PREF) || "{}")); } catch (e) { return Object.assign({}, PREF_DEF); } };
   const setPref = (k, v) => { try { const p = prefs(); p[k] = v; localStorage.setItem(K_PREF, JSON.stringify(p)); } catch (e) {} };
 
   // ---- 10.11 local store: everything Fellowship showed last time is kept per account and drawn at once, then refreshed behind it ----
@@ -281,7 +282,7 @@
     const m = dget("me") || S.session, u = (m && m.user) || {}, p = (m && m.profile) || {};
     meBar.innerHTML = '<button type="button" class="bf-me-id" data-act="settings" data-page="account" aria-label="Your profile: ' + esc(u.name || "") + '">' + avDot({ name: u.name, username: u.username, online: p.showOnline !== false }, true) +
       '<span class="bf-me-t"><b>' + esc(u.name || "") + "</b><small>" + esc(p.status || "@" + (u.username || "")) + "</small></span></button>" +
-      ibtn("settings", I.gear, "Settings", ' data-page="account"', S.sec === "settings" ? "on" : "");
+      ibtn("setsheet", I.gear, "Settings", ' aria-haspopup="dialog"', S.sec === "settings" ? "on" : "");
   }
   function sideHeader() {
     const t = (title, acts) => '<div class="bf-sh"><h2 class="bf-sh-t">' + esc(title) + '</h2><div class="bf-sh-a">' + (acts || "") + "</div></div>";
@@ -348,7 +349,7 @@
     S.open = true; S.openedAt = Date.now(); root.hidden = false; html.classList.add("bf-open");
     if (tab) S.sec = SEC_OF[tab] || S.sec;
     if (!signedIn()) S.sec = "settings";
-    place(); syncDock(); paintChrome();
+    place(); syncDock(); paintChrome(); renderBar();
     if (!S.view && wide()) showView(defaultView()); else renderMain();
     nudge();
     const p = API.hasAccount() ? boot() : Promise.resolve(null);
@@ -802,7 +803,10 @@
     MIC.p = (async () => {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("this browser cannot use the microphone");
-        const raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+        const raw = await navigator.mediaDevices.getUserMedia({ audio: micConstraints() }).catch(e => {
+          const c = micConstraints(); if (!c.deviceId || !e || (e.name !== "OverconstrainedError" && e.name !== "NotFoundError")) throw e;
+          delete c.deviceId; return navigator.mediaDevices.getUserMedia({ audio: c }); // the saved microphone is gone: use the default one
+        });
         if (!S.call) { raw.getTracks().forEach(t => t.stop()); MIC.state = "off"; MIC.p = null; return; }
         MIC.raw = raw;
         const VC = window.BibleyVoiceClean;
@@ -817,6 +821,18 @@
     })();
     return MIC.p;
   }
+  // 10.11.2 the Calls settings (echo cancellation, auto gain, noise suppression when voiceclean is not loaded, chosen microphone)
+  function micConstraints() {
+    const cp = prefs(), c = { echoCancellation: cp.echo !== false, autoGainControl: cp.agc !== false, noiseSuppression: !window.BibleyVoiceClean && cp.noise !== false, channelCount: 1 };
+    if (cp.mic) c.deviceId = { exact: cp.mic };
+    return c;
+  }
+  async function micRestart() {
+    if (!S.call || S.call.phase !== "active" || !MIC.raw) return;
+    micStop(); await micStart();
+    const tr = sendTrack(); RTC.peers.forEach(p => { if (p.sender && tr) p.sender.replaceTrack(tr).catch(() => {}); });
+  }
+  const canSink = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype && !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices);
   function micStop() {
     try { if (MIC.vc) MIC.vc.stop(); } catch (e) {}
     try { if (MIC.raw) MIC.raw.getTracks().forEach(t => t.stop()); } catch (e) {}
@@ -1023,6 +1039,119 @@
     return { b: j, c: ch, v: m[3] ? +m[3] : null, ref: c.BOOKS[j][1] + " " + ch + (m[3] ? ":" + m[3] : "") };
   }
 
+
+  // ---- 10.11.2 Settings sheet from the profile bar's gear: the Translation picker's sheet (.vp-wrap / .vp-sheet / .vp-gh / .vp-row) with Profile and Calls ----
+  const SH = { el: null, page: "main", devs: null, prev: null, busy: false };
+  const SH_CK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const SH_KIND = { mic: ["audioinput", "Microphone"], spk: ["audiooutput", "Speaker"], cam: ["videoinput", "Camera"] };
+  const SH_TOG = [["clean", "Noise suppression"], ["echo", "Echo cancellation"], ["agc", "Auto gain"], ["muteJoin", "Mute when I join"], ["ring", "Ringtone"], ["popup", "Incoming call pop-up"]];
+  const togOn = k => k === "clean" ? (window.BibleyVoiceClean ? window.BibleyVoiceClean.enabled() : prefs().noise !== false) : !!prefs()[k];
+  async function shDevs() { try { SH.devs = navigator.mediaDevices && navigator.mediaDevices.enumerateDevices ? await navigator.mediaDevices.enumerateDevices() : []; } catch (e) { SH.devs = []; } return SH.devs; }
+  function devName(k) {
+    const id = prefs()[k]; if (!id) return "System default";
+    const d = (SH.devs || []).find(x => x.kind === SH_KIND[k][0] && x.deviceId === id);
+    return d ? d.label || SH_KIND[k][1] + " " + ((SH.devs || []).filter(x => x.kind === d.kind).indexOf(d) + 1) : SH.devs ? "System default" : "Saved device";
+  }
+  const shRow = (sp, label, val, on, ro) => '<div class="vp-row bf-sr' + (on ? " cur" : "") + (ro ? " bf-sr-ro" : "") + '"' + (ro ? ' aria-disabled="true"' : ' role="button" tabindex="0" data-sp="' + esc(sp) + '"') + (on != null && !ro && sp.indexOf("tog:") === 0 ? ' aria-pressed="' + !!on + '"' : "") +
+    '><span class="vp-c">' + esc(label) + '</span><span class="vp-n">' + esc(val) + '</span><span class="vp-ck">' + (on ? SH_CK : "") + "</span></div>";
+  function shMain() {
+    const m = dget("me") || {}, p = m.profile || (S.session && S.session.profile) || {}, u = m.user || (S.session && S.session.user) || {};
+    let h = '<div class="vp-gh">Profile</div>' + shRow("edit:name", "Display name", p.name || u.name || "") + shRow("", "Username", "@" + (p.username || u.username || ""), null, true) + shRow("edit:status", "Status", p.status || u.status || "Add a status");
+    h += '<div class="vp-gh">Calls</div>' + shRow("pick:mic", "Microphone", devName("mic")) + (canSink() ? shRow("pick:spk", "Speaker", devName("spk")) : shRow("", "Speaker", "Chosen by this device", null, true)) + shRow("pick:cam", "Camera", devName("cam"));
+    h += SH_TOG.map(([k, t]) => shRow("tog:" + k, t, togOn(k) ? "On" : "Off", togOn(k))).join("");
+    h += '<div class="vp-gh">More</div>' + shRow("go:privacy", "Privacy & Safety", "") + shRow("go:app", "Bibley Account & Sync", "");
+    return h;
+  }
+  function shPick(k) {
+    const [kind, label] = SH_KIND[k], cur = prefs()[k], ds = (SH.devs || []).filter(d => d.kind === kind && d.deviceId !== "default" && d.deviceId !== "communications");
+    let h = '<div class="vp-gh">' + esc(label) + "</div>" + shRow("set:" + k + ":", "System default", "", !cur);
+    h += ds.map((d, i) => shRow("set:" + k + ":" + d.deviceId, d.label || label + " " + (i + 1), "", d.deviceId === cur)).join("");
+    if (!ds.length) h += '<div class="vp-none">No ' + esc(label.toLowerCase()) + " was found on this device.</div>";
+    if (ds.some(d => !d.label) || (!ds.length && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) h += shRow("perm:" + k, "Show device names", "Allow");
+    return h.replace(/vp-row bf-sr cur/g, "vp-row bf-sr bf-sr-pick cur");
+  }
+  function shEdit(f) {
+    const m = dget("me") || {}, p = m.profile || {}, u = m.user || (S.session && S.session.user) || {}, v = f === "name" ? p.name || u.name || "" : p.status || "";
+    return '<form class="bf-sh-form" data-shform="' + f + '"><div class="vp-gh">' + (f === "name" ? "Display name" : "Status") + '</div><label class="vp-search"><input class="vp-in" name="v" type="text" maxlength="' + (f === "name" ? 60 : 120) + '" value="' + esc(v) + '" autocomplete="off" aria-label="' + (f === "name" ? "Display name" : "Status") + '"' + (f === "status" ? ' placeholder="Reading through Isaiah"' : "") + '></label>' +
+      '<div class="bf-btnrow bf-sh-btns"><button type="submit" class="bf-btn bf-btn-gold">Save</button><button type="button" class="bf-btn" data-sp="main">Cancel</button></div><div class="bf-sh-msg" role="status"></div></form>';
+  }
+  function shPaint(page) {
+    if (!SH.el) return;
+    SH.page = page || SH.page;
+    const pg = SH.page, sub = pg.indexOf("pick:") === 0 ? SH_KIND[pg.slice(5)][1] : pg === "edit:name" ? "Display name" : pg === "edit:status" ? "Status" : "";
+    SH.el.querySelector(".vp-title").textContent = sub || "Settings";
+    SH.el.querySelector(".bf-sh-back").hidden = !sub;
+    const list = SH.el.querySelector(".vp-list");
+    list.innerHTML = pg === "main" ? shMain() : pg.indexOf("pick:") === 0 ? shPick(pg.slice(5)) : shEdit(pg.slice(5));
+    const inp = list.querySelector(".vp-in"); if (inp) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
+  }
+  function sheetOpen(btn) {
+    if (SH.el) return;
+    const w = document.createElement("div");
+    w.className = "vp-wrap bf-sheet-wrap";
+    w.innerHTML = '<div class="vp-scrim"></div><div class="vp-sheet bf-set-sheet" role="dialog" aria-modal="true" aria-labelledby="bfShTitle"><div class="vp-head">' +
+      '<button type="button" class="vp-x bf-sh-back" data-sp="main" aria-label="Back" hidden>' + I.back + '</button><h2 class="vp-title" id="bfShTitle">Settings</h2><button type="button" class="vp-x bf-sh-x" aria-label="Close">\u00d7</button></div>' +
+      '<div class="vp-list" tabindex="-1"></div></div>';
+    document.body.appendChild(w);
+    SH.el = w; SH.prev = btn || document.activeElement; SH.page = "main";
+    w.querySelector(".vp-scrim").addEventListener("click", sheetClose);
+    w.querySelector(".bf-sh-x").addEventListener("click", sheetClose);
+    w.addEventListener("click", e => { const r = e.target.closest("[data-sp]"); if (r && w.contains(r)) shAct(r.dataset.sp); });
+    w.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (SH.page !== "main") shPaint("main"); else sheetClose(); return; }
+      const r = e.target.closest && e.target.closest(".vp-row[data-sp]");
+      if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); shAct(r.dataset.sp); }
+    });
+    w.addEventListener("submit", e => { e.preventDefault(); shSave(e.target); });
+    let sy = null; const hd = w.querySelector(".vp-head");
+    hd.addEventListener("touchstart", e => { sy = e.touches[0].clientY; }, { passive: true });
+    hd.addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) sheetClose(); sy = null; }, { passive: true });
+    html.classList.add("vp-open");
+    shPaint("main");
+    requestAnimationFrame(() => { if (!SH.el) return; w.classList.add("open"); try { w.querySelector(".vp-list").focus({ preventScroll: true }); } catch (e) {} });
+    shDevs().then(() => { if (SH.el && SH.page === "main") shPaint(); });
+    if (signedIn() && !dget("me")) load("me", FETCH.me).then(() => { if (SH.el && SH.page === "main") shPaint(); }).catch(() => {});
+  }
+  function sheetClose() {
+    const w = SH.el; if (!w) return;
+    SH.el = null; html.classList.remove("vp-open"); w.classList.remove("open");
+    setTimeout(() => w.remove(), 220);
+    try { if (SH.prev && document.contains(SH.prev)) SH.prev.focus({ preventScroll: true }); } catch (e) {}
+  }
+  async function shAct(sp) {
+    if (!sp || SH.busy) return;
+    const [a, k, ...rest] = sp.split(":"), id = rest.join(":");
+    if (a === "main") return shPaint("main");
+    if (a === "edit") return shPaint(sp);
+    if (a === "pick") { shPaint(sp); await shDevs(); if (SH.el && SH.page === sp) shPaint(); return; }
+    if (a === "perm") {
+      SH.busy = true;
+      try { const st = await navigator.mediaDevices.getUserMedia(k === "cam" ? { video: true } : { audio: true }); st.getTracks().forEach(t => t.stop()); } catch (e) { toast(k === "cam" ? "Camera permission was not given." : "Microphone permission was not given."); }
+      SH.busy = false; await shDevs(); if (SH.el) shPaint(); return;
+    }
+    if (a === "set") {
+      setPref(k, id);
+      if (k === "mic") micRestart();
+      else if (k === "spk" && S.call && canSink()) { RTC.outputs = (SH.devs || []).filter(d => d.kind === "audiooutput"); setSink(id || "default"); setPref("spk", id); }
+      else if (k === "cam" && typeof camRestart === "function") camRestart();
+      return shPaint("main");
+    }
+    if (a === "tog") {
+      const on = !togOn(k);
+      if (k === "clean") { if (window.BibleyVoiceClean) { window.BibleyVoiceClean.setEnabled(on); if (S.call) setClean(on, true); } else { setPref("noise", on); micRestart(); } }
+      else { setPref(k, on); if (k === "echo" || k === "agc") micRestart(); if (k === "ring" && on) { ringStart(); setTimeout(ringStop, 1600); } if (k === "popup") renderRing(); }
+      return shPaint();
+    }
+    if (a === "go") { sheetClose(); if (!S.open) await open(); setSec("settings", true); showView({ type: "settings", page: k }); }
+  }
+  async function shSave(f) {
+    const k = f.dataset.shform, v = (f.querySelector(".vp-in").value || "").trim(), msg = f.querySelector(".bf-sh-msg");
+    if (k === "name" && !v) { msg.textContent = "Your display name can't be empty."; return; }
+    SH.busy = true; msg.textContent = "Saving...";
+    try { const body = {}; body[k] = v; const p = await API.saveProfile(body); applyProfile(p); paintMe(); if (S.view && S.view.type === "settings") renderMain(); SH.busy = false; shPaint("main"); }
+    catch (err) { SH.busy = false; if (err && err.signedOut) { sheetClose(); return signedOutNow(err); } msg.textContent = errText(err); }
+  }
+
   // ---- 10.11 calls anywhere in Bibley: a floating incoming-call card with a ringtone, and a small floating bar while a call runs ----
   const RING = { ac: null, t: 0, on: false };
   function ringStart() {
@@ -1066,6 +1195,7 @@
   }
   function renderRing() {
     const c = S.call, inc = !!c && c.phase === "incoming";
+    if (inc && !prefs().popup && !S.open) { if (ring) { ring.hidden = true; ring.innerHTML = ""; } html.classList.remove("bf-ringing"); ringStart(); if (document.hidden) ringNotify(c, true); return; } // pop-up off: ring only; answer in Fellowship
     if (!inc) { if (ring) { ring.hidden = true; ring.innerHTML = ""; } html.classList.remove("bf-ringing"); ringStop(); return; }
     if (!ring) {
       ring = document.createElement("div"); ring.className = "bf-ring"; ring.hidden = true;
@@ -1130,7 +1260,13 @@
     S.call = Object.assign({ clean: !window.BibleyVoiceClean || window.BibleyVoiceClean.enabled(), muted: false, outLabel: "Speaker", expanded: false, addOpen: false, syncOpen: false, outOpen: false, synced: null, speaking: null, since: Date.now() }, prev, call, { phase });
     if (!S.call.startedAt) S.call.startedAt = Date.now();
     if (phase === "active") ringNotify(S.call, false);
-    if (phase === "active" && !wasActive) { S.call.joinedAt = Date.now(); window.addEventListener("pagehide", onLeavePage); micStart(); }
+    if (phase === "active" && !wasActive) {
+      S.call.joinedAt = Date.now(); window.addEventListener("pagehide", onLeavePage);
+      const cp = prefs();
+      if (cp.muteJoin && !S.call.muted) { S.call.muted = true; API.setMuted(S.call.id, true).catch(() => {}); }
+      if (cp.spk && canSink()) { RTC.sink = cp.spk; navigator.mediaDevices.enumerateDevices().then(ds => { const d = ds.find(x => x.deviceId === cp.spk); if (!d) RTC.sink = ""; else if (S.call && d.label) { S.call.outLabel = d.label.slice(0, 24); renderCallSoft(); } }).catch(() => {}); }
+      micStart();
+    }
     if (phase === "active") reconcileCall(S.call);
     renderBar(); if (phase === "active" && !wasActive) startTimers();
     if (S.view && S.view.type === "call") renderMain();
@@ -1415,7 +1551,7 @@
     renderCallSoft();
   }
   async function setSink(id) {
-    RTC.sink = id; const d = (RTC.outputs || []).find(x => x.deviceId === id);
+    RTC.sink = id; setPref("spk", id === "default" ? "" : id); const d = (RTC.outputs || []).find(x => x.deviceId === id);
     S.call.outLabel = d && d.label ? d.label.slice(0, 24) : "Speaker"; S.call.outOpen = false;
     await Promise.all([...RTC.peers.values()].map(p => p.audio && p.audio.setSinkId ? p.audio.setSinkId(id).catch(() => {}) : null));
     renderCallSoft();
@@ -1448,6 +1584,7 @@
       case "server": if (S.sec === "server" && S.server === id && wide()) break; openServer(id); break;
       case "settings": if (S.sec !== "settings") setSec("settings", true); showView({ type: "settings", page: b.dataset.page || "account" }); break;
       case "tab-account": setSec("settings"); if (wide()) showView({ type: "account" }); break;
+      case "setsheet": sheetOpen(b); break;
       case "opensettings": openSettings(); break;
       case "dmsearch": S.dmSearch = !S.dmSearch; if (!S.dmSearch) S.dmQ = ""; paintSide(); { const f = sideHead.querySelector("[data-filter]"); if (f) f.focus(); } break;
       case "addfriend": setSec("friends", true); if (wide()) showView(null); else { S.view = null; S.mdetail = false; place(); } setTimeout(() => { const q = list.querySelector("#bf-addf-q"); if (q) q.focus(); }, 30); break;

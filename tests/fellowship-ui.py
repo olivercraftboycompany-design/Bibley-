@@ -65,7 +65,7 @@ with sync_playwright() as p:
         acts = pg.eval_on_selector_all(".bf-sh-a .bf-ib", "e => e.map(x => [x.dataset.act, x.textContent.trim()])")
         ok([a for a, _ in acts] == ["dmsearch", "addfriend", "newchat"] and all(t == "" for _, t in acts), tag + ": search, icon-only Add Friends, + new chat " + str(acts))
         ok(pg.locator(".bf-list [data-key^='chat:']").count() >= 4, tag + ": DM list")
-        ok(pg.locator(".bf-me .bf-me-t b").inner_text() == "Oliver" and pg.locator(".bf-me [data-act='settings']").count() == 2, tag + ": profile bar with settings")
+        ok(pg.locator(".bf-me .bf-me-t b").inner_text() == "Oliver" and pg.locator(".bf-me [data-act='settings']").count() == 1 and pg.locator(".bf-me [data-act='setsheet']").count() == 1, tag + ": profile bar with profile + settings gear")
         ok(pg.locator(".bf-rail .bf-badge").count() >= 1, tag + ": unread badge on the rail")
         # DM: send + reply by poll
         pg.locator(".bf-list .bf-chatrow:has(.bf-row-t:text-is('Ray'))").first.click(); pg.wait_for_timeout(700)
@@ -112,7 +112,13 @@ with sync_playwright() as p:
         pg.fill("#bf-addf-q", "aure"); pg.press("#bf-addf-q", "Enter"); pg.wait_for_timeout(900)
         ok(pg.locator(".bf-results", has_text="Aurelius").count() == 1, tag + ": user search")
         # privacy switch saves
-        pg.click(".bf-me .bf-ib[data-act='settings']"); pg.wait_for_timeout(500)
+        # 10.11.2 the gear opens the settings sheet (Profile + Calls), a toggle saves on the device
+        pg.click(".bf-me .bf-ib[data-act='setsheet']"); pg.wait_for_timeout(600)
+        ok(pg.locator(".bf-set-sheet .vp-gh", has_text="Calls").count() == 1 and pg.locator(".bf-set-sheet [data-sp='pick:mic']").count() == 1, tag + ": settings sheet with Profile and Calls")
+        pg.click(".bf-set-sheet [data-sp='tog:muteJoin']"); pg.wait_for_timeout(200)
+        ok(pg.evaluate("JSON.parse(localStorage.getItem('bibley_fs_prefs_v1')||'{}').muteJoin") is True, tag + ": Mute when I join saved")
+        pg.click(".bf-set-sheet [data-sp='tog:muteJoin']"); pg.click(".bf-set-sheet .bf-sh-x"); pg.wait_for_timeout(400)
+        pg.click(".bf-me .bf-me-id"); pg.wait_for_timeout(500)
         back(pg, mobile)
         pg.click(".bf-list [data-page='privacy']"); pg.wait_for_timeout(800)
         before = as_("oliver", "GET", "/api/fs/me")["profile"]["showOnline"]
