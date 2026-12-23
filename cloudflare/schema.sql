@@ -88,7 +88,7 @@ CREATE INDEX IF NOT EXISTS fs_note_members_user ON fs_note_members (user_id);
 CREATE TABLE IF NOT EXISTS fs_note_presence (note_id TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, caret INTEGER NOT NULL DEFAULT 0, sel_end INTEGER NOT NULL DEFAULT 0,
   typing_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (note_id, user_id));
 CREATE TABLE IF NOT EXISTS fs_calls (id TEXT PRIMARY KEY, kind TEXT NOT NULL, chat_id TEXT, host_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active',
-  created_at INTEGER NOT NULL, ended_at INTEGER);
+  created_at INTEGER NOT NULL, ended_at INTEGER, note_id TEXT);
 CREATE TABLE IF NOT EXISTS fs_call_members (call_id TEXT NOT NULL, user_id TEXT NOT NULL, state TEXT NOT NULL, invited_by TEXT, muted INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL, joined_at INTEGER, PRIMARY KEY (call_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_call_members_user ON fs_call_members (user_id, state);

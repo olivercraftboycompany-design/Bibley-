@@ -225,7 +225,8 @@ try {
     setMuted: (id, muted) => fsPost(fsCallId(id) + "/mute", { muted: !!muted }),
     signal: (id, to, kind, payload) => fsPost(fsCallId(id) + "/signal", { to, kind, payload }),
     syncPassage: (id, verse) => fsPost(fsCallId(id) + "/signal", { to: "*", kind: "sync", payload: { id: Math.random().toString(36).slice(2, 12), verse } }),
-    activeCall: () => fsGet("/calls/current").then(j => j.call)
+    activeCall: () => fsGet("/calls/current").then(j => j.call),
+    callNotebook: (id, title) => fsPost(fsCallId(id) + "/notebook", { title: title || "" })
   };
 
   window.BibleyAPI = {

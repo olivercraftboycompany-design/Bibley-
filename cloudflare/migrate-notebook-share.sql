@@ -7,3 +7,5 @@ CREATE TABLE IF NOT EXISTS fs_note_presence (note_id TEXT NOT NULL, user_id TEXT
   typing_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (note_id, user_id));
 -- "Oliver shared a note: ..." messages carry the note (Open in Notebook); older apps just show the text
 ALTER TABLE fs_messages ADD COLUMN att_json TEXT;
+-- the call's shared notebook page (one per call; it stays after the call)
+ALTER TABLE fs_calls ADD COLUMN note_id TEXT;

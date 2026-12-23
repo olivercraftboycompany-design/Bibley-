@@ -133,7 +133,7 @@
   const srvIcon = (k, cls) => '<span class="bf-srv' + (cls ? " " + cls : "") + '" style="--h:' + hue(k.id || k.name) + '" aria-hidden="true">' + esc(initials(k.name)) + "</span>";
   const appUrl = () => { try { return location.origin + location.pathname; } catch (e) { return ""; } };
   const inviteUrl = code => appUrl() + "?invite=" + encodeURIComponent(code);
-  const PREF_DEF = { ring: true, popup: true, echo: true, agc: true, noise: true, muteJoin: false, mic: "", spk: "", cam: "" };
+  const PREF_DEF = { ring: true, popup: true, echo: true, agc: true, noise: true, muteJoin: false, mic: "", spk: "", cam: "", nbMode: "side" };
   const prefs = () => { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem(K_PREF) || "{}")); } catch (e) { return Object.assign({}, PREF_DEF); } };
   const setPref = (k, v) => { try { const p = prefs(); p[k] = v; localStorage.setItem(K_PREF, JSON.stringify(p)); } catch (e) {} };
 
@@ -401,7 +401,7 @@
   function close() {
     if (!root) return;
     S.open = false; S.mdetail = false; S.menu = null; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
-    liveTAStop("note");
+    liveTAStop("note"); paintCallNb();
     PL.key = ""; pollSoon(); renderBar();
   }
   const toggle = () => S.open ? close() : open();
@@ -661,6 +661,7 @@
       const st = main.querySelector(".bf-stream"); if (st) st.scrollTop = snap.bottom ? st.scrollHeight : snap.top;
     } else if (v && (v.type === "chat" || v.type === "community")) scrollStream();
     if (v && v.type === "call") { meterPaint(); paintVideo(); }
+    paintCallNb();
     if (!keep) pollSoon();
   }
   function emptyMain() {
@@ -1222,7 +1223,7 @@
       cbtn("callmute", c.muted ? I.micOffC : I.micC, c.muted ? "Unmute" : "Mute", ' aria-pressed="' + !!c.muted + '"', c.muted ? "off" : ""),
       cbtn("calldeaf", c.deafened ? I.deafOff : I.deaf, c.deafened ? "Undeafen" : "Deafen", ' aria-pressed="' + !!c.deafened + '"', c.deafened ? "off" : ""),
       canScreen() && w ? cbtn("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "",
-      /*NB-BTN*/
+      cbtn("callnote", I.noteC, nb ? "Close Call Notebook" : "Call Notebook", ' aria-pressed="' + nb + '"', nb ? "on" : ""),
       w ? cbtn("calladdopen", I.addUserC, "Add Friend to Call", ' aria-expanded="' + !!c.addOpen + '"', c.addOpen ? "on" : "") : "",
       cbtn("callmore", I.moreC, "More Call Controls", ' aria-expanded="' + !!c.moreOpen + '" aria-haspopup="true"', c.moreOpen ? "on" : ""),
       cbtn("callend", I.hang, "End Call", "", "bf-cb-end")
@@ -1238,7 +1239,7 @@
       row("syncopen", I.bookC, "Sync Scripture Passage", ' role="menuitem" aria-expanded="' + !!c.syncOpen + '"') +
       row("callclean", I.clean, "Clean my voice", ' role="menuitemcheckbox" data-clean="1" aria-checked="' + !!c.clean + '"', swi(c.clean)) +
       (!wide() && canScreen() ? row("callscreen", I.screenC, VID.screen ? "Stop Sharing" : "Share Screen", ' role="menuitem"') : "") +
-      /*NB-ROW*/
+      row("callnotepill", I.noteC, "Open Call Notebook in Notebook", ' role="menuitem"') +
       "</div>";
   }
   // the grab handle: swipe the bar up for the "more" sheet, down to close it; Escape closes it
@@ -1248,6 +1249,45 @@
     document.addEventListener("pointerup", e => { if (y0 == null || !S.call) return; const dy = e.clientY - y0; y0 = null; if (Math.abs(dy) < 28) return; const want = dy < 0; if (!!S.call.moreOpen !== want) { S.call.moreOpen = want; renderCallSoft(); } }, { passive: true });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && S.call && S.call.moreOpen) { e.preventDefault(); e.stopPropagation(); S.call.moreOpen = false; renderCallSoft(); const b = main && main.querySelector("[data-act='callmore']"); if (b) try { b.focus({ preventScroll: true }); } catch (x) {} } }, true);
   })();
+  // ---- 10.11.7 the call notebook: one shared Notebook page per call. Wide screens open it as a side panel next to the call
+  // (Settings > Calls > "Call notebook opens as": Side panel / Pill at the bottom); phones, and the pill setting, open it in the
+  // Notebook and fold the call into the movable pill. ----
+  const CNB = { el: null, id: null, note: null, busy: false };
+  const nbAsPill = () => !wide() || prefs().nbMode === "pill";
+  async function callNoteGet() {
+    const c = S.call; if (!c) return null;
+    const d = new Date(), title = "Call notes · " + (c.title || "Call") + " · " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const n = await API.callNotebook(c.id, title);
+    if (S.call === c) c.noteId = n.id;
+    CNB.note = n; return n;
+  }
+  async function callNote(forcePill) {
+    const c = S.call; if (!c || CNB.busy) return;
+    if (!forcePill && !nbAsPill() && c.nbSide) { c.nbSide = false; renderCallSoft(); return; }
+    CNB.busy = true;
+    try {
+      const n = await callNoteGet(); if (!n) return;
+      if (forcePill || nbAsPill()) { c.nbSide = false; minimizeCall(); await openInNotebook(n.id); return; }
+      c.nbSide = true; c.moreOpen = false; renderCallSoft();
+      setTimeout(() => { const b = CNB.el && CNB.el.querySelector(".bf-note-body"); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }, 60);
+    } finally { CNB.busy = false; }
+  }
+  function paintCallNb() {
+    const c = S.call, want = !!(root && S.open && c && c.phase === "active" && c.nbSide && c.noteId && wide() && S.view && S.view.type === "call" && CNB.note && CNB.note.id === c.noteId);
+    html.classList.toggle("bf-callnb-on", want);
+    if (!want) { if (CNB.el) CNB.el.hidden = true; return; }
+    if (!CNB.el || !CNB.el.isConnected) {
+      CNB.el = document.createElement("aside"); CNB.el.className = "bf-callnb"; CNB.el.setAttribute("aria-label", "Call notebook");
+      root.appendChild(CNB.el); CNB.id = null;
+    }
+    if (CNB.id !== c.noteId) {
+      const n = CNB.note; CNB.id = n.id;
+      CNB.el.innerHTML = '<div class="bf-callnb-h"><span class="bf-callnb-ic">' + I.noteS + '</span><div class="bf-callnb-t"><b>Call Notebook</b><small>Everyone in the call can edit &middot; saved in the chat</small></div>' +
+        lbtn("opennb", I.expand, "Open in Notebook", ' data-id="' + esc(n.id) + '"', "bf-callnb-open") + ibtn("callnbclose", I.x, "Close Call Notebook") + "</div>" + noteEditorHTML(n, "call");
+      liveTA("call", n, () => CNB.el && CNB.el.querySelector('.bf-editor[data-lv="call"]'));
+    }
+    CNB.el.hidden = false;
+  }
   function micStatus() {
     const m = MIC, c = S.call;
     if (!c) return "Not in a call. Your microphone meter shows here while you're in a Fellowship call.";
@@ -1328,6 +1368,7 @@
     let h = '<div class="vp-gh">Profile</div>' + shRow("edit:name", "Display name", p.name || u.name || "") + shRow("", "Username", "@" + (p.username || u.username || ""), null, true) + shRow("edit:status", "Status", p.status || u.status || "Add a status");
     h += '<div class="vp-gh">Calls</div>' + micPanel() + shRow("pick:mic", "Microphone", devName("mic")) + (canSink() ? shRow("pick:spk", "Speaker", devName("spk")) : shRow("", "Speaker", "Chosen by this device", null, true)) + shRow("pick:cam", "Camera", devName("cam"));
     h += SH_TOG.map(([k, t]) => shTog(k, t, togOn(k))).join("");
+    if (wide()) h += shRow("nbmode", "Call notebook opens as", prefs().nbMode === "pill" ? "Pill at the bottom" : "Side panel");
     h += '<div class="vp-gh">More</div>' + shRow("go:privacy", "Privacy & Safety", "") + shRow("go:app", "Bibley Account & Sync", "");
     return h;
   }
@@ -1339,6 +1380,11 @@
     if (ds.some(d => !d.label) || (!ds.length && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) h += shRow("perm:" + k, "Show device names", "Allow");
     return h.replace(/vp-row bf-sr cur/g, "vp-row bf-sr bf-sr-pick cur");
   }
+  function shNbMode() {
+    const m = prefs().nbMode === "pill" ? "pill" : "side";
+    return '<div class="vp-gh">Call notebook opens as</div>' + shRow("set:nbMode:side", "Side panel", "Next to the call", m === "side").replace("vp-row bf-sr cur", "vp-row bf-sr bf-sr-pick cur") + shRow("set:nbMode:pill", "Pill at the bottom", "Opens the Notebook; the call shrinks to the pill", m === "pill").replace("vp-row bf-sr cur", "vp-row bf-sr bf-sr-pick cur") +
+      '<div class="vp-none">On phones the call notebook always opens in the Notebook with the call as a pill.</div>';
+  }
   function shEdit(f) {
     const m = dget("me") || {}, p = m.profile || {}, u = m.user || (S.session && S.session.user) || {}, v = f === "name" ? p.name || u.name || "" : p.status || "";
     return '<form class="bf-sh-form" data-shform="' + f + '"><div class="vp-gh">' + (f === "name" ? "Display name" : "Status") + '</div><label class="vp-search"><input class="vp-in" name="v" type="text" maxlength="' + (f === "name" ? 60 : 120) + '" value="' + esc(v) + '" autocomplete="off" aria-label="' + (f === "name" ? "Display name" : "Status") + '"' + (f === "status" ? ' placeholder="Reading through Isaiah"' : "") + '></label>' +
@@ -1347,13 +1393,14 @@
   function shPaint(page) {
     if (!SH.el) return;
     SH.page = page || SH.page;
-    const pg = SH.page, sub = pg.indexOf("pick:") === 0 ? SH_KIND[pg.slice(5)][1] : pg === "edit:name" ? "Display name" : pg === "edit:status" ? "Status" : "";
+    const pg = SH.page, sub = pg.indexOf("pick:") === 0 ? SH_KIND[pg.slice(5)][1] : pg === "edit:name" ? "Display name" : pg === "edit:status" ? "Status" : pg === "nbmode" ? "Call notebook" : "";
     SH.el.querySelector(".vp-title").textContent = sub || "Settings";
     SH.el.querySelector(".bf-sh-back").hidden = !sub;
     const list = SH.el.querySelector(".vp-list");
     shMicH = "";
-    list.innerHTML = pg === "main" ? shMain() : pg.indexOf("pick:") === 0 ? shPick(pg.slice(5)) : shEdit(pg.slice(5));
+    list.innerHTML = pg === "main" ? shMain() : pg === "nbmode" ? shNbMode() : pg.indexOf("pick:") === 0 ? shPick(pg.slice(5)) : shEdit(pg.slice(5));
     const inp = list.querySelector(".vp-in"); if (inp) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
+    else if (!SH.el.contains(document.activeElement)) try { list.focus({ preventScroll: true }); } catch (e) {} // keep focus in the sheet so Escape still closes it
   }
   function sheetOpen(btn) {
     if (SH.el) return;
@@ -1392,6 +1439,8 @@
     if (!sp || SH.busy) return;
     const [a, k, ...rest] = sp.split(":"), id = rest.join(":");
     if (a === "main") return shPaint("main");
+    if (a === "nbmode") return shPaint("nbmode");
+    if (a === "set" && k === "nbMode") { setPref("nbMode", id === "pill" ? "pill" : "side"); if (S.call && id === "pill" && S.call.nbSide) { S.call.nbSide = false; renderCallSoft(); } return shPaint("main"); }
     if (a === "edit") return shPaint(sp);
     if (a === "pick") { shPaint(sp); await shDevs(); if (SH.el && SH.page === sp) shPaint(); return; }
     if (a === "perm") {
@@ -1607,7 +1656,7 @@
       const had = S.call;
       if (had && had.phase === "active") { try { window.removeEventListener("pagehide", onLeavePage); } catch (e) {} }
       if (had) ringNotify(had, false);
-      rtcStop(); micStop(); S.call = null; clearInterval(tick); clearInterval(speakT); renderBar();
+      rtcStop(); micStop(); S.call = null; clearInterval(tick); clearInterval(speakT); renderBar(); liveTAStop("call"); CNB.id = null; paintCallNb();
       if (S.view && S.view.type === "call") { S.view = null; if (wide()) renderMain(); else { S.mdetail = false; place(); } }
       pollSoon(); return;
     }
@@ -1631,6 +1680,7 @@
   function onLeavePage() { if (S.call && S.call.phase === "active") { try { API.endCall(S.call.id, { keepalive: true }); } catch (e) {} } }
   async function expandCall() {
     if (!S.call) return;
+    try { const NB = window.BibleyStudyNB; if (NB && NB.isOpen && NB.isOpen()) NB.close(); } catch (e) {}
     S.call.expanded = true;
     if (!S.open) await open();
     showView({ type: "call" }); renderBar();
@@ -2019,6 +2069,9 @@
       case "calladdopen": { S.call.addOpen = !S.call.addOpen; S.call.moreOpen = false; if (S.call.addOpen) { const fr = await load("friends", FETCH.friends); S.call.addable = fr.friends.filter(f => !S.call.people.some(p => p.username === f.username) && !(S.call.ringing || []).some(p => p.username === f.username)); } renderMain(); break; }
       case "calladd": { const c = await API.addToCall(S.call.id, u); Object.assign(S.call, { people: c.people, ringing: c.ringing, kind: c.kind, title: c.title }); S.call.addable = (S.call.addable || []).filter(f => f.username !== u); flash("call", "Ringing @" + u + "."); renderMain(); renderBar(); break; }
       case "syncopen": S.call.syncOpen = !S.call.syncOpen; S.call.moreOpen = false; renderMain(); break;
+      case "callnote": await callNote(); break;
+      case "callnotepill": S.call.moreOpen = false; await callNote(true); break;
+      case "callnbclose": if (S.call) { S.call.nbSide = false; renderCallSoft(); } break;
       case "callmore": S.call.moreOpen = !S.call.moreOpen; renderMain(); if (S.call.moreOpen) setTimeout(() => { const r = main && main.querySelector(".bf-cmore .bf-cm-row"); if (r) try { r.focus({ preventScroll: true }); } catch (e) {} }, 20); break;
       case "synccur": { const inp = main.querySelector('.bf-syncbar input[name="ref"]'); if (inp) inp.value = currentRef(); break; }
       case "sharesend": await sendShare(); break;

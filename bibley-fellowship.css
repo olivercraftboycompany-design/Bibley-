@@ -693,3 +693,16 @@ html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved .bc-bar-st { display: none; 
 .bf-peer { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); white-space: nowrap; }
 .bf-peer i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: hsl(var(--h) 40% 42%); color: #fff; font: 600 10px/1 var(--bf-head); font-style: normal; }
 .bf-peer.typing i { box-shadow: 0 0 0 3px hsl(var(--h) 45% 55% / .4); }
+/* ---- 10.11.7 call notebook as a side panel next to the call (wide screens) ---- */
+.bf-callnb { flex: 0 0 min(460px, 38vw); min-width: 320px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--bf-hair); background: var(--bg-panel, var(--bg)); }
+.bf-callnb[hidden] { display: none !important; }
+html:not(.bd-wide) .bf-callnb { display: none !important; }
+.bf-callnb-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--bf-hair); }
+.bf-callnb-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--bf-surf2); }
+.bf-callnb-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.bf-callnb-t b { font: 500 16px/1.2 var(--bf-head); color: var(--ink); }
+.bf-callnb-t small { font-size: 12px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bf-callnb .bf-callnb-open > span { display: none; }
+.bf-callnb .bf-editor { padding: 14px 16px; }
+.bf-callnb .bf-note-meta { flex-wrap: wrap; }
+.bf-callnb .bf-note-body { font-size: 15.5px; }

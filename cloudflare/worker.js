@@ -1093,7 +1093,7 @@ async function fsCallOut(env, me, call) {
   if (call.chat_id) { const c = await env.DB.prepare("SELECT name, kind FROM fs_chats WHERE id=?").bind(call.chat_id).first(); if (c && c.kind === "group") title = c.name; }
   if (!title) { const others = mem.filter((m) => m.user_id !== me.id && (live(m) || m.state === "joined")).map((m) => P(m.user_id).name); title = others.length ? others.slice(0, 3).join(", ") : "Call"; }
   const inviter = mine && mine.invited_by ? mine.invited_by : call.host_id;
-  return { id: call.id, kind: call.kind, chatId: call.chat_id || null, title, host: P(call.host_id).username, state: call.state, startedAt: call.created_at,
+  return { id: call.id, kind: call.kind, chatId: call.chat_id || null, noteId: call.note_id || null, title, host: P(call.host_id).username, state: call.state, startedAt: call.created_at,
     myState: !mine ? null : live(mine) ? mine.state : mine.state === "ringing" ? "missed" : mine.state, caller: P(inviter).username, callerUser: P(inviter),
     people: joined.map((m) => Object.assign({}, P(m.user_id), { role: m.user_id === call.host_id ? "Host" : "Member", muted: !!m.muted })),
     ringing: ringing.map((m) => P(m.user_id)), participants: joined.map((m) => P(m.user_id).username) };
@@ -1572,8 +1572,26 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     const r = await fsPoll(env, ctx, me, new URL("https://x/?s=0"));
     return { ok: true, call: r.call };
   }
-  if ((m = p.match(/^\/api\/fs\/calls\/([^/]+)\/(accept|decline|leave|invite|mute|signal)$/)) && M === "POST") {
+  if ((m = p.match(/^\/api\/fs\/calls\/([^/]+)\/(accept|decline|leave|invite|mute|signal|notebook)$/)) && M === "POST") {
     const c = await fsCallFor(env, me, decodeURIComponent(m[1])), act = m[2], t = now(), b = await B();
+    // 10.11.7 the call's shared notebook page: made once per call (the first person to open it), shared with everyone in the call,
+    // announced in the call's chat ("📝 Call notebook: ..."); people who join later are added when they open it. It outlives the call.
+    if (act === "notebook") {
+      const take = async (nid) => { await env.DB.prepare("INSERT OR IGNORE INTO fs_note_members (note_id,user_id,added_at) VALUES (?,?,?)").bind(nid, me.id, t).run(); return Object.assign({ ok: true }, await fsNoteOut(env, me, await fsNoteFor(env, me, nid))); };
+      if (c.note_id && await env.DB.prepare("SELECT 1 FROM fs_notes WHERE id=?").bind(c.note_id).first()) return take(c.note_id);
+      if (c.state !== "active") fail(410, "The call has ended");
+      const mem = (await env.DB.prepare("SELECT user_id FROM fs_call_members WHERE call_id=?").bind(c.id).all()).results.map((x) => x.user_id);
+      const title = fsLine(b.title, FSL.TITLE, "Title") || "Call notes";
+      const nid = await fsCreateNote(env, me, title, "", mem.filter((u) => u !== me.id), null);
+      const won = await env.DB.prepare("UPDATE fs_calls SET note_id=? WHERE id=? AND note_id IS NULL").bind(nid, c.id).run();
+      if (!won.meta.changes) { await env.DB.batch([env.DB.prepare("DELETE FROM fs_note_members WHERE note_id=?").bind(nid), env.DB.prepare("DELETE FROM fs_notes WHERE id=?").bind(nid)]); const w = await env.DB.prepare("SELECT note_id FROM fs_calls WHERE id=?").bind(c.id).first(); return take(w.note_id); }
+      let chat = c.chat_id;
+      if (!chat && mem.length === 2) chat = await fsDirectId(env, mem[0], mem[1]);
+      if (chat) await env.DB.prepare("UPDATE fs_notes SET chat_id=? WHERE id=?").bind(chat, nid).run();
+      if (chat) await fsNoteMessage(env, me, { id: nid, title }, { chat }, "call");
+      else await fsNoteMessage(env, me, { id: nid, title }, { users: mem }, "call");
+      return take(nid);
+    }
     if (c.state !== "active" && act !== "leave" && act !== "decline") fail(410, "The call has ended");
     if (act === "accept") {
       if (c.my_state !== "ringing" || t - c.my_at >= FS_RING_MS) fail(410, "The call has ended");

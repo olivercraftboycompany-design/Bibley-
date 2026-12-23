@@ -4085,6 +4085,19 @@ html:not(.bd-wide) .bc-bar.bf-pillbar.bf-pill-moved .bc-bar-st { display: none; 
 .bf-peer { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); white-space: nowrap; }
 .bf-peer i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: hsl(var(--h) 40% 42%); color: #fff; font: 600 10px/1 var(--bf-head); font-style: normal; }
 .bf-peer.typing i { box-shadow: 0 0 0 3px hsl(var(--h) 45% 55% / .4); }
+/* ---- 10.11.7 call notebook as a side panel next to the call (wide screens) ---- */
+.bf-callnb { flex: 0 0 min(460px, 38vw); min-width: 320px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--bf-hair); background: var(--bg-panel, var(--bg)); }
+.bf-callnb[hidden] { display: none !important; }
+html:not(.bd-wide) .bf-callnb { display: none !important; }
+.bf-callnb-h { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--bf-hair); }
+.bf-callnb-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--bf-surf2); }
+.bf-callnb-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.bf-callnb-t b { font: 500 16px/1.2 var(--bf-head); color: var(--ink); }
+.bf-callnb-t small { font-size: 12px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bf-callnb .bf-callnb-open > span { display: none; }
+.bf-callnb .bf-editor { padding: 14px 16px; }
+.bf-callnb .bf-note-meta { flex-wrap: wrap; }
+.bf-callnb .bf-note-body { font-size: 15.5px; }
 
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }
