@@ -803,7 +803,7 @@ async function adminStats(env) {
     pending_requests: pending.n || 0, ai_models_today: await modelsToday(env, day) };
 }
 
-const FSL = { MSG: 2000, NOTE: 50000, TITLE: 140, STATUS: 120, NAME: 60, ABOUT: 500, TOPIC: 120, CALL: 6, GROUP: 50, NOTEMEM: 20, SIG: 16384, VERSE: 2000, CHANS: 30 };
+const FSL = { MSG: 2000, NOTE: 50000, TITLE: 140, STATUS: 120, NAME: 60, ABOUT: 500, TOPIC: 120, CALL: 6, GROUP: 50, NOTEMEM: 20, SIG: 65536, VERSE: 2000, CHANS: 30 };
 const FS_SOCIAL = "https://uofemjzghwmyaewsonbl.supabase.co/functions/v1/bibley";
 const FS_RING_MS = 45e3, FS_BEAT_MS = 45e3, FS_ONLINE_MS = 90e3;
 function fsTxt(v, max, label, req) {

@@ -20,6 +20,9 @@
     info: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 10.5V17M12 7v.01"/>'),
     mic: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
     micOff: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7M4 4l16 16"/>'),
+    cam: sv('<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/>'),
+    camOff: sv('<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3zM3 3l18 18"/>'),
+    screen: sv('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20M12 13.5V8.5M9.5 11L12 8.5l2.5 2.5"/>'),
     speaker: sv('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     expand: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     minimize: sv('<path d="M4 8h16M8 4v4M16 4v4"/><rect x="4" y="11" width="16" height="9" rx="2"/>'),
@@ -623,7 +626,7 @@
       const inp = main.querySelector(".bf-composer input"); if (inp) { inp.value = snap.text; if (snap.focus) { inp.focus(); try { inp.setSelectionRange(snap.sel[0], snap.sel[1]); } catch (e) {} } }
       const st = main.querySelector(".bf-stream"); if (st) st.scrollTop = snap.bottom ? st.scrollHeight : snap.top;
     } else if (v && (v.type === "chat" || v.type === "community")) scrollStream();
-    if (v && v.type === "call") meterPaint();
+    if (v && v.type === "call") { meterPaint(); paintVideo(); }
     if (!keep) pollSoon();
   }
   function emptyMain() {
@@ -791,6 +794,8 @@
 
   const MIC = { state: "off", raw: null, vc: null, why: "", ac: null, an: null, buf: null, p: null };
   const RTC = { peers: new Map(), early: new Map(), chain: Promise.resolve(), seen: new Set(), sink: "", outputs: null, ac: null, levels: {} };
+  // 10.11.5 camera and screen: every connection carries two video slots (camera, screen) next to the voice, filled with replaceTrack
+  const VID = { cam: null, screen: null, els: new Map(), t: 0, busy: false };
   window.addEventListener("bibley:voiceclean", e => { if (S.call && e.detail && S.call.clean !== !!e.detail.on) setClean(!!e.detail.on, true); });
   function audioCtx() { if (!RTC.ac || RTC.ac.state === "closed") { const AC = window.AudioContext || window.webkitAudioContext; RTC.ac = new AC(); } if (RTC.ac.state === "suspended") RTC.ac.resume().catch(() => {}); return RTC.ac; }
   function sendTrack() {
@@ -875,10 +880,12 @@
     p = { u, pc, sender: null, audio: null, an: null, buf: null, dc: null, q: [], out: [], ready: false, level: 0 };
     RTC.peers.set(u, p);
     const tr = sendTrack();
-    if (tr) p.sender = pc.addTrack(tr, new MediaStream([tr]));
-    else p.sender = pc.addTransceiver("audio", { direction: "sendrecv" }).sender;
+    p.ls = new MediaStream(tr ? [tr] : []); // voice and video share one stream id, so a Fellowship build without video keeps playing the voice
+    if (tr) p.sender = pc.addTrack(tr, p.ls);
+    else p.sender = pc.addTransceiver("audio", { direction: "sendrecv", streams: [p.ls] }).sender;
+    if (initiator) addVideo(p);
     pc.onicecandidate = e => { if (e.candidate) { p.out.push(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate); flushIce(p); } };
-    pc.ontrack = e => attachRemote(p, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]));
+    pc.ontrack = e => { if (e.track.kind === "video") return onRemoteVideo(p, e); attachRemote(p, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track])); };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
       if (st === "failed" && S.call) { flash("call", "Could not connect audio with @" + u + ". A strict network or firewall may be blocking the call.", "err"); renderCallSoft(); }
@@ -891,7 +898,8 @@
   }
   function wireDc(p, dc) {
     p.dc = dc;
-    dc.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (x) {} if (m && m.kind === "sync") applySync(m, p.u); if (m && m.kind === "mute" && S.call) { const x = S.call.people.find(q => q.username === p.u); if (x) { x.muted = !!m.muted; paintTiles(); } } };
+    dc.onopen = () => dcSend(p, mediaState());
+    dc.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (x) {} if (m && m.kind === "sync") applySync(m, p.u); if (m && m.kind === "media") { p.media = { cam: !!m.cam, screen: !!m.screen }; paintVideoSoon(); } if (m && m.kind === "mute" && S.call) { const x = S.call.people.find(q => q.username === p.u); if (x) { x.muted = !!m.muted; paintTiles(); } } };
   }
   function flushIce(p) {
     if (!p.ready || !p.out.length || !S.call) return;
@@ -914,9 +922,12 @@
     clearTimeout(p.iceT);
     try { p.pc.close(); } catch (e) {}
     if (p.audio) { try { p.audio.srcObject = null; p.audio.remove(); } catch (e) {} }
+    ["cam", "screen"].forEach(k => { const v = VID.els.get(u + ":" + k); if (v) { try { v.srcObject = null; v.remove(); } catch (e) {} VID.els.delete(u + ":" + k); } });
+    paintVideoSoon();
   }
   function rtcStop() {
     [...RTC.peers.keys()].forEach(closePeer); RTC.early.clear(); RTC.seen.clear(); RTC.levels = {};
+    vidStop();
     if (RTC.ac) { try { RTC.ac.close(); } catch (e) {} RTC.ac = null; }
   }
   async function offerTo(u) {
@@ -938,6 +949,7 @@
       if (p && p.pc.signalingState === "have-local-offer") { if (meName() < u) await p.pc.setLocalDescription({ type: "rollback" }); else return; }
       p = peer(u, false);
       await p.pc.setRemoteDescription(sg.payload);
+      assignVideo(p);
       await addQueued(p);
       const ans = await p.pc.createAnswer();
       await p.pc.setLocalDescription(ans);
@@ -969,13 +981,120 @@
     [...RTC.peers.keys()].forEach(u => { if (!here.has(u)) closePeer(u); });
   }
 
+
+  // ---- 10.11.5 camera and screen sharing over the same mesh and signaling ----
+  const isMobileUA = () => { try { if (navigator.userAgentData && navigator.userAgentData.mobile) return true; } catch (e) {} return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ""); };
+  const canScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !isMobileUA();
+  const canCam = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const mediaState = () => ({ kind: "media", cam: !!VID.cam, screen: !!VID.screen });
+  function dcSend(p, m) { if (p.dc && p.dc.readyState === "open") try { p.dc.send(JSON.stringify(m)); } catch (e) {} }
+  const videoSlots = p => p.pc.getTransceivers().filter(t => t.receiver && t.receiver.track && t.receiver.track.kind === "video" && t.direction !== "stopped");
+  function addVideo(p) {
+    if (p.camT) return;
+    p.camT = p.pc.addTransceiver(VID.cam || "video", { direction: "sendrecv", streams: [p.ls] });
+    p.scrT = p.pc.addTransceiver(VID.screen || "video", { direction: "sendrecv", streams: [p.ls] });
+  }
+  function assignVideo(p) { // answering side: the offer made the slots; send on them too
+    const vs = videoSlots(p); if (!vs.length) return;
+    p.camT = vs[0]; p.scrT = vs[1] || null;
+    [[p.camT, VID.cam], [p.scrT, VID.screen]].forEach(([t, tr]) => {
+      if (!t) return;
+      if (t.direction === "recvonly" || t.direction === "inactive") t.direction = "sendrecv";
+      try { if (t.sender.setStreams) t.sender.setStreams(p.ls); } catch (e) {}
+      if (t.sender.track !== tr) t.sender.replaceTrack(tr || null).catch(() => {});
+    });
+  }
+  async function renegotiate(p) {
+    if (!S.call || RTC.peers.get(p.u) !== p) return;
+    if (p.pc.signalingState !== "stable") { setTimeout(() => renegotiate(p), 600); return; }
+    try { const o = await p.pc.createOffer(); await p.pc.setLocalDescription(o); await API.signal(S.call.id, p.u, "offer", { type: o.type, sdp: o.sdp }); }
+    catch (e) { try { console.warn("[Fellowship] video renegotiation", e); } catch (x) {} }
+  }
+  function sendVideo(slot) {
+    const tr = VID[slot];
+    RTC.peers.forEach(p => {
+      const t = slot === "cam" ? p.camT : p.scrT;
+      if (t) t.sender.replaceTrack(tr || null).catch(() => {});
+      else if (tr) { addVideo(p); renegotiate(p); } // a connection made without video slots (an older Fellowship offered it) gets them now
+      dcSend(p, mediaState());
+    });
+  }
+  function onRemoteVideo(p, e) {
+    const i = videoSlots(p).indexOf(e.transceiver), slot = i === 1 ? "screen" : "cam";
+    p.vt = p.vt || {}; p.vt[slot] = e.track;
+    e.track.onmute = e.track.onunmute = paintVideoSoon;
+    paintVideoSoon();
+  }
+  const remoteOn = (p, slot) => !!(p && p.vt && p.vt[slot] && p.vt[slot].readyState !== "ended" && (p.media ? p.media[slot] : !p.vt[slot].muted));
+  function vidTrack(key) { const i = key.lastIndexOf(":"), u = key.slice(0, i), slot = key.slice(i + 1); if (u === meName()) return VID[slot]; const p = RTC.peers.get(u); return remoteOn(p, slot) ? p.vt[slot] : null; }
+  function camOf(u) { return vidTrack(u + ":cam"); }
+  function screenKey() {
+    for (const p of RTC.peers.values()) if (remoteOn(p, "screen")) return p.u + ":screen";
+    return VID.screen ? meName() + ":screen" : "";
+  }
+  function paintVideoSoon() { clearTimeout(VID.t); VID.t = setTimeout(() => { if (S.call) renderCallSoft(); }, 120); }
+  function paintVideo() {
+    const used = new Set();
+    document.querySelectorAll(".bf-vslot[data-v]").forEach(slot => {
+      const key = slot.dataset.v, tr = vidTrack(key); if (!tr) return;
+      let v = VID.els.get(key);
+      if (!v) { v = document.createElement("video"); v.autoplay = true; v.playsInline = true; v.muted = true; v.setAttribute("playsinline", ""); v.className = "bf-video"; VID.els.set(key, v); }
+      if (!v.srcObject || v.srcObject.getVideoTracks()[0] !== tr) v.srcObject = new MediaStream([tr]);
+      v.classList.toggle("bf-mirror", key === meName() + ":cam");
+      if (v.parentNode !== slot) slot.appendChild(v);
+      used.add(key);
+      const pl = v.play(); if (pl && pl.catch) pl.catch(() => {});
+    });
+    VID.els.forEach((v, k) => { if (!used.has(k) && v.parentNode) v.remove(); });
+  }
+  const mediaErr = (what, e) => flash("call", what + " is not available: " + (e && e.name === "NotAllowedError" ? "permission was not given" : e && e.name === "NotFoundError" ? "none was found on this device" : (e && e.message) || "unknown error") + ".", "err");
+  async function camOn() {
+    if (!S.call || VID.cam || VID.busy || !canCam()) return;
+    VID.busy = true;
+    try {
+      const cp = prefs(), v = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } };
+      if (cp.cam) v.deviceId = { exact: cp.cam }; else v.facingMode = "user";
+      let st;
+      try { st = await navigator.mediaDevices.getUserMedia({ video: v }); }
+      catch (e) { if (!v.deviceId || !e || (e.name !== "OverconstrainedError" && e.name !== "NotFoundError")) throw e; delete v.deviceId; v.facingMode = "user"; st = await navigator.mediaDevices.getUserMedia({ video: v }); }
+      if (!S.call) { st.getTracks().forEach(t => t.stop()); return; }
+      const t = st.getVideoTracks()[0]; VID.cam = t;
+      t.onended = () => { if (VID.cam === t) camOff(); };
+      sendVideo("cam");
+    } catch (e) { mediaErr("Camera", e); }
+    finally { VID.busy = false; renderCallSoft(); }
+  }
+  function camOff() { const t = VID.cam; VID.cam = null; if (t) { t.onended = null; try { t.stop(); } catch (e) {} } sendVideo("cam"); renderCallSoft(); }
+  async function camRestart() { if (VID.cam) { camOff(); await camOn(); } }
+  async function screenOn() {
+    if (!S.call || VID.screen || VID.busy || !canScreen()) return;
+    VID.busy = true;
+    try {
+      const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      if (!S.call) { st.getTracks().forEach(t => t.stop()); return; }
+      const t = st.getVideoTracks()[0];
+      try { t.contentHint = "detail"; } catch (e) {}
+      t.onended = () => { if (VID.screen === t) screenOff(); }; // the browser's own "Stop sharing" button
+      VID.screen = t; sendVideo("screen");
+    } catch (e) { if (!e || (e.name !== "NotAllowedError" && e.name !== "AbortError")) mediaErr("Screen sharing", e); }
+    finally { VID.busy = false; renderCallSoft(); }
+  }
+  function screenOff() { const t = VID.screen; VID.screen = null; if (t) { t.onended = null; try { t.stop(); } catch (e) {} } sendVideo("screen"); renderCallSoft(); }
+  function vidStop() {
+    [VID.cam, VID.screen].forEach(t => { if (t) { t.onended = null; try { t.stop(); } catch (e) {} } });
+    VID.cam = VID.screen = null; clearTimeout(VID.t);
+    VID.els.forEach(v => { try { v.srcObject = null; v.remove(); } catch (e) {} }); VID.els.clear();
+  }
+
   function viewCall() {
     const c = S.call;
     if (!c || c.phase !== "active") return head("Call Room", "") + '<div class="bf-dbody"><div class="bf-empty-row">There is no call right now.</div></div>';
     const me = meName();
     const st = p => { if (p.username === me) return ""; const x = RTC.peers.get(p.username), s = x ? x.pc.connectionState : "new"; return s === "connected" ? "" : s === "failed" ? " &middot; No audio" : " &middot; Connecting"; };
-    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + '" data-u="' + esc(p.username) + '">' + av(p.name, p.username === me) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-mic" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></div></div>").join("") +
+    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + (camOf(p.username) ? " bf-tile-vid" : "") + '" data-u="' + esc(p.username) + '">' + (camOf(p.username) ? '<div class="bf-vslot" data-v="' + esc(p.username) + ':cam"></div>' : av(p.name, p.username === me)) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-mic" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></div></div>").join("") +
       (c.ringing || []).map(p => '<div class="bf-tile bf-tile-ring" data-u="' + esc(p.username) + '">' + av(p.name) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + '</div><div class="bf-tile-f"><span class="bf-role">Ringing...</span></div></div>').join("");
+    const sk = screenKey(), sharer = sk && sk.slice(0, sk.lastIndexOf(":")), sp = sharer && c.people.find(p => p.username === sharer);
+    const stage = sk ? '<div class="bf-vstage"><div class="bf-vslot bf-vslot-big" data-v="' + esc(sk) + '"></div><div class="bf-vcap">' + (sharer === me ? "You are sharing your screen" : esc((sp && sp.name) || "@" + sharer) + " is sharing their screen") + "</div></div>" : "";
     let rows = "";
     if (c.addOpen) rows += '<div class="bf-callrow" aria-label="Add friend to call"><span class="bf-label">Add Friend to Call</span><div class="bf-callrow-list">' + (c.addable && c.addable.length ? c.addable.map(f => btn("calladd", esc(f.name), "bf-btn-sm", ' data-u="' + esc(f.username) + '"')).join("") : '<span class="bf-muted bf-small">Every friend is already in the call.</span>') + "</div></div>";
     if (c.outOpen) rows += '<div class="bf-callrow" aria-label="Audio output"><span class="bf-label">Play Call Audio On</span><div class="bf-callrow-list">' + (RTC.outputs && RTC.outputs.length ? RTC.outputs.map(d => btn("callsink", esc(d.label || "Speaker"), "bf-btn-sm" + (d.deviceId === RTC.sink || (!RTC.sink && d.deviceId === "default") ? " bf-btn-gold" : ""), ' data-sink="' + esc(d.deviceId) + '"')).join("") : '<span class="bf-muted bf-small">No other speakers were found.</span>') + "</div></div>";
@@ -984,8 +1103,10 @@
     rows += micRow();
     rows += flashRow("call");
     return '<div class="bf-dh">' + backBtn() + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(c.title) + '</h2><div class="bf-dh-s"><span class="bf-timer">' + mmss(Date.now() - c.startedAt) + "</span> &middot; " + c.people.length + (c.people.length === 1 ? " participant" : " participants") + "</div></div><div class=\"bf-dh-r\">" + lbtn("callmin", I.minimize, "Minimize to Top Bar") + "</div></div>" +
-      '<div class="bf-dbody bf-room"><div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" +
-      '<div class="bf-ctrl">' + lbtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute Mic" : "Mute Mic", "", c.muted ? "on" : "") + lbtn("callout", I.speaker, c.outLabel || "Speaker", "", c.outOpen ? "on" : "") +
+      '<div class="bf-dbody bf-room' + (stage ? " bf-room-share" : "") + '">' + stage + '<div class="bf-tiles">' + tiles + "</div>" + rows + "</div>" +
+      '<div class="bf-ctrl">' + lbtn("callmute", c.muted ? I.micOff : I.mic, c.muted ? "Unmute Mic" : "Mute Mic", "", c.muted ? "on" : "") +
+      (canCam() ? lbtn("callcam", VID.cam ? I.camOff : I.cam, VID.cam ? "Turn Off Camera" : "Turn On Camera", ' aria-pressed="' + !!VID.cam + '"', VID.cam ? "on" : "") : "") +
+      (canScreen() ? lbtn("callscreen", I.screen, VID.screen ? "Stop Sharing" : "Share Screen", ' aria-pressed="' + !!VID.screen + '"', VID.screen ? "on" : "") : "") + lbtn("callout", I.speaker, c.outLabel || "Speaker", "", c.outOpen ? "on" : "") +
       lbtn("calladdopen", I.addUser, "Add Friend to Call", "", c.addOpen ? "on" : "") + lbtn("syncopen", I.book, "Sync Scripture Passage", "", c.syncOpen ? "on" : "") + sw(' data-clean="1"' + (c.clean ? " checked" : ""), "Clean my voice", "", "bf-cleantoggle") + lbtn("callend", I.end, "End Call", "", "bf-end") + "</div>";
   }
   function micRow() {
@@ -1668,6 +1789,8 @@
       case "micstart": MIC.p = null; MIC.state = "off"; await micStart(); RTC.peers.forEach(p => { const tr = sendTrack(); if (p.sender && tr) p.sender.replaceTrack(tr).catch(() => {}); }); break;
       case "callmute": S.call.muted = !S.call.muted; applyMute(); RTC.peers.forEach(p => { if (p.dc && p.dc.readyState === "open") try { p.dc.send(JSON.stringify({ kind: "mute", muted: S.call.muted })); } catch (x) {} }); renderBar(); if (S.view && S.view.type === "call") renderMain(); API.setMuted(S.call.id, S.call.muted).catch(() => {}); break;
       case "callout": await pickOutput(); break;
+      case "callcam": if (VID.cam) camOff(); else await camOn(); break;
+      case "callscreen": if (VID.screen) screenOff(); else await screenOn(); break;
       case "callsink": await setSink(b.dataset.sink); break;
       case "callexpand": expandCall(); break;
       case "callmin": minimizeCall(); break;
@@ -1818,5 +1941,5 @@
   }
   takeInvite();
 
-  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, inCall: () => !!(S.call && S.call.phase === "active"), hangUp: () => endCall(), _state: S, _rtc: RTC, _mic: MIC, _poll: pollNow, _store: DS };
+  window.BibleyFellowship = { open, close, toggle, isOpen: () => S.open, shareVerse, icon: SHARE_IC, joinInvite: code => { open(); showView({ type: "joininvite", code: API.inviteCode(code) }); }, inCall: () => !!(S.call && S.call.phase === "active"), hangUp: () => endCall(), _state: S, _rtc: RTC, _vid: VID, _mic: MIC, _poll: pollNow, _store: DS };
 })();
