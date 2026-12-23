@@ -3893,6 +3893,7 @@ html:not(.bd-wide) .bf-callbar { left: 50%; right: auto; transform: translateX(-
 html .bf-chlist .bf-chan { justify-content: flex-start; }
 html.bd-wide .bf-main:is([data-view="invite"], [data-view="srvsettings"], [data-view="newchan"], [data-view="newcom"], [data-view="joininvite"]) .bf-back { display: inline-grid; }
 html.bf-open.bd-wide .bf-callbar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.bf-status-retry { justify-content: space-between; gap: 10px; }
 
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }

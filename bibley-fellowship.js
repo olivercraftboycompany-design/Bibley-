@@ -145,8 +145,8 @@
     if (DS.fly[k]) return DS.fly[k];
     if (maxAge && DS.at[k] && Date.now() - DS.at[k] < maxAge && DS.d[k] !== undefined) return Promise.resolve(DS.d[k]);
     const acct = API.accountId();
-    const p = DS.fly[k] = Promise.resolve().then(fn).then(v => { delete DS.fly[k]; if (API.accountId() === acct) { S.offline = false; dset(k, v); } return v; },
-      e => { delete DS.fly[k]; if (e && e.offline && !S.offline) { S.offline = true; schedulePaint(); } throw e; });
+    const p = DS.fly[k] = Promise.resolve().then(fn).then(v => { delete DS.fly[k]; if (API.accountId() === acct) { const was = S.offline; S.offline = false; dset(k, v); if (was) schedulePaint(); } return v; },
+      e => { delete DS.fly[k]; DS.failAt = Date.now(); if (e && e.offline && !S.offline) { S.offline = true; schedulePaint(); } throw e; });
     return p;
   }
   function bgErr(e) { if (e && e.signedOut) signedOutNow(e); }
@@ -181,8 +181,9 @@
       return j;
     }, e => {
       bootP = null;
+      DS.failAt = Date.now();
       if (e && e.signedOut) signedOutNow(e);
-      else if (e && e.offline) { S.offline = true; schedulePaint(); }
+      else if (e && e.offline) { if (!S.offline) { S.offline = true; schedulePaint(); } }
       else if (!dget("me")) { S.session = { signedIn: false, error: errText(e) }; schedulePaint(); }
       return null;
     });
@@ -325,11 +326,11 @@
     if (S.sec === "server") return listServer();
     return "";
   }
-  const skel = n => '<div class="bf-skel" aria-busy="true" aria-label="Loading">' + Array(n || 5).fill('<div class="bf-skel-r"><i></i><span><b></b><em></em></span></div>').join("") + "</div>";
-  function loadErr(k) { return '<div class="bf-status bf-status-err">' + (S.offline ? "You're offline. Fellowship needs a connection the first time." : "Couldn't load this. ") + btn("retry", "Try Again", "bf-btn-sm", ' data-k="' + k + '"') + "</div>"; }
+  const skel = n => (S.offline || (DS.failAt && Date.now() - DS.failAt < 4000)) ? loadErr() : '<div class="bf-skel" aria-busy="true" aria-label="Loading">' + Array(n || 5).fill('<div class="bf-skel-r"><i></i><span><b></b><em></em></span></div>').join("") + "</div>";
+  function loadErr() { return '<div class="bf-status bf-status-err bf-status-retry"><span>' + (S.offline ? "You're offline. Fellowship needs a connection the first time." : "Couldn't load this.") + "</span>" + btn("retry", "Try Again", "bf-btn-sm") + "</div>"; }
   function need(k) {
     if (dget(k) !== undefined) return true;
-    if (!DS.fly[k]) (k === "chats" || k === "friends" || k === "coms" || k === "notes" ? (DS.at.boot ? refresh(k) : boot()) : refresh(k));
+    if (!DS.fly[k] && !bootP && Date.now() - (DS.failAt || 0) > 4000) (k === "chats" || k === "friends" || k === "coms" || k === "notes" ? (DS.at.boot ? refresh(k) : boot()) : refresh(k));
     return false;
   }
 
@@ -1442,7 +1443,7 @@
     switch (a) {
       case "close": close(); break;
       case "back": goBack(); break;
-      case "retry": DS.at.boot = 0; boot(true).then(() => paintChrome()); paintSide(); break;
+      case "retry": DS.failAt = 0; S.offline = false; boot(true).then(() => paintChrome()); if (S.sec === "discover") refresh("pub"); paintSide(); break;
       case "sec": setSec(b.dataset.sec); break;
       case "server": if (S.sec === "server" && S.server === id && wide()) break; openServer(id); break;
       case "settings": if (S.sec !== "settings") setSec("settings", true); showView({ type: "settings", page: b.dataset.page || "account" }); break;
@@ -1639,6 +1640,7 @@
   window.addEventListener("online", () => { PL.fails = 0; S.offline = false; pollSoon(400); if (S.open) boot(true); });
   if (window.BibleySync && window.BibleySync.on) window.BibleySync.on(() => {
     const id = API.accountId(); if (id === S.acct) return;
+    if (!id) { try { localStorage.removeItem(K_CACHE); localStorage.removeItem(K_SEEN); } catch (e) {} } // signed out: nothing personal stays on the device
     if (S.claiming) { S.acct = id; return; }
     S.acct = id; S.imported = false; S.view = null; S.note = null; S.server = null; PL.s = ""; PL.stamp = null; PL.kstamp = null; prefetched = false;
     dsLoad(); S.session = null; sessionFromCache();

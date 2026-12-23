@@ -501,3 +501,4 @@ html:not(.bd-wide) .bf-callbar { left: 50%; right: auto; transform: translateX(-
 html .bf-chlist .bf-chan { justify-content: flex-start; }
 html.bd-wide .bf-main:is([data-view="invite"], [data-view="srvsettings"], [data-view="newchan"], [data-view="newcom"], [data-view="joininvite"]) .bf-back { display: inline-grid; }
 html.bf-open.bd-wide .bf-callbar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.bf-status-retry { justify-content: space-between; gap: 10px; }
