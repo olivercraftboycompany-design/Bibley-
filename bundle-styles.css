@@ -136,7 +136,7 @@ html.theme-sepia .verses-text span.hl-pink, html.theme-light .verses-text span.h
 html.theme-sepia .verses-text span.hl-purple, html.theme-light .verses-text span.hl-purple { background: #ddd6feaa; }
 html.theme-sepia .fx-chip.done, html.theme-light .fx-chip.done, html.theme-sepia .fx-done .fx-btn.is-read, html.theme-light .fx-done .fx-btn.is-read { color: #2f6b3c; background: #7fbf8e33; }
 html.theme-sepia .fx-sheet, html.theme-light .fx-sheet { box-shadow: 0 -12px 40px rgba(60,40,10,.25); }
-html.theme-sepia .install-pill, html.theme-light .install-pill { color: #e8e1d0; }
+html.theme-sepia .install-pill, html.theme-light .install-pill { color: var(--ink); }
 
 body .verses-text span.fx-sel { box-shadow: inset 0 -1px 0 var(--gold); border-radius: 3px; text-decoration: underline dotted var(--gold); text-underline-offset: 4px; }
 body .verses-text span.fx-sel:not([class*="hl-"]) { background-color: #c9a86726; }
@@ -3208,13 +3208,13 @@ html.theme-sepia .vp-trigger, html.theme-light .vp-trigger { color: var(--gold);
 .vp-scrim { position: absolute; inset: 0; background: rgba(4, 7, 15, .5); opacity: 0; transition: opacity .2s; }
 .vp-wrap.open .vp-scrim { opacity: 1; }
 .vp-sheet { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px; height: min(88vh, calc(100% - 36px)); display: flex; flex-direction: column;
-  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-header) 100%); color: var(--ink); border: 1px solid var(--panel-border); border-bottom: 0;
+  background: var(--bg-panel); color: var(--ink); color-scheme: dark; border: 1px solid var(--panel-border); border-bottom: 0;
   border-radius: 20px 20px 0 0; box-shadow: 0 -18px 50px rgba(0, 0, 0, .45); transform: translateY(105%); transition: transform .26s cubic-bezier(.3, .9, .3, 1); }
 .vp-wrap.open .vp-sheet { transform: translateY(0); }
 html.theme-sepia .vp-sheet, html.theme-light .vp-sheet { box-shadow: 0 -12px 40px rgba(60, 40, 10, .25); }
 html.theme-sepia .vp-scrim, html.theme-light .vp-scrim { background: rgba(40, 30, 10, .35); }
 @media (min-width: 960px) {
-  .vp-sheet { top: 50%; bottom: auto; left: 50%; right: auto; width: 560px; height: min(720px, 82vh); border-bottom: 1px solid var(--panel-border); border-radius: 18px;
+  .vp-sheet { margin: 0; top: 50%; bottom: auto; left: 50%; right: auto; width: 560px; height: min(720px, 82vh); border-bottom: 1px solid var(--panel-border); border-radius: 18px;
     transform: translate(-50%, -46%) scale(.98); opacity: 0; transition: transform .2s, opacity .2s; }
   .vp-wrap.open .vp-sheet { transform: translate(-50%, -50%); opacity: 1; }
 }
@@ -3235,7 +3235,7 @@ html.theme-sepia .vp-title, html.theme-light .vp-title { color: var(--gold); }
 .vp-in::placeholder { color: var(--ink-faint); }
 .vp-in::-webkit-search-cancel-button { filter: grayscale(1); opacity: .6; }
 
-.vp-list { flex: 1; scroll-padding-top: 34px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); outline: none; }
+.vp-list { flex: 1; scroll-padding-top: 34px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); outline: none; color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--border) var(--bg-panel); } html.theme-light .vp-sheet, html.theme-light .vp-list, html.theme-sepia .vp-sheet, html.theme-sepia .vp-list { color-scheme: light; } .vp-list::-webkit-scrollbar { width: 8px; } .vp-list::-webkit-scrollbar-track { background: var(--bg-panel); } .vp-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; } .vp-list::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 .vp-gh { position: sticky; top: 0; z-index: 1; padding: 10px 10px 5px; font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
   color: var(--gold); background: var(--bg-panel); }
 .vp-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; cursor: pointer; color: var(--ink); }
