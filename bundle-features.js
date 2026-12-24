@@ -12534,7 +12534,7 @@ try {
 
   new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains("fx-selbar")) addSelbar(n); })); }).observe(document.body, { childList: true });
   const sb0 = document.querySelector(".fx-selbar"); if (sb0) addSelbar(sb0);
-  addHeaderBtn(); setTimeout(addHeaderBtn, 800);
+  // removed top header Fellowship pill button
   setTimeout(() => warmOn(document.querySelector('.fx-dock [data-a="fellow"]')), 900);
   document.addEventListener("click", e => {
     const d = e.target.closest && e.target.closest(".fx-dock button");
