@@ -12068,12 +12068,79 @@ try {
     if (c && c.phase === "incoming") return 2000;
     if (c && c.phase === "active") { const settling = Date.now() - (c.joinedAt || 0) < 25000 || [...RTC.peers.values()].some(p => p.pc.connectionState !== "connected") || (c.ringing && c.ringing.length); return settling ? 1200 : 3000; }
     if (document.hidden) return 60000;
-    if (S.open && S.view && (S.view.type === "chat" || S.view.type === "community" || S.view.type === "note")) return 2500;
+    // 10.12: an open chat / channel gets new messages pushed over its WebSocket, so the poll only carries calls, badges and the
+    // chat list then (8 s like the rest of Fellowship); without a live socket it falls back to the old 2.5 s message polling
+    if (S.open && S.view && S.view.type === "note") return 2500;
+    if (S.open && S.view && (S.view.type === "chat" || S.view.type === "community")) return WS && WS.live && WS.room === PL.key ? 8000 : 2500;
     if (S.open) return 8000;
     return 10000; // 10.11: was 25 s; a call now rings on any screen, so it has to be noticed within a ring (45 s)
   }
   function wanted() { if (!API.hasAccount()) return false; if (S.open || S.call) return true; try { return !!(JSON.parse(localStorage.getItem(K_ON) || "{}") || {}).on; } catch (e) { return false; } }
-  function pollSoon(ms) { clearTimeout(PL.t); PL.t = 0; if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
+  function pollSoon(ms) { wsSync(); clearTimeout(PL.t); PL.t = 0; if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
+
+  // 10.12 real-time Fellowship. The open chat / channel keeps a WebSocket to its room on the Worker (a Durable Object); the Worker
+  // saves every message to D1 first and then pushes it to the room, so what arrives here is already stored. Reconnects back off
+  // (1 s, 2 s, 4 s ... 30 s); every (re)connect catches up over REST (the poll's messages after PL.m), so nothing is missed while
+  // it was down. While it is down the old 2.5 s message polling carries on. It closes when the chat is left, Fellowship is closed,
+  // or the page has been hidden for 30 s, and opens again on return.
+  var WS = { sock: null, room: "", want: "", tries: 0, t: 0, live: false, rx: 0, ka: 0, hideT: 0, closeT: 0 };
+  function wsRoomFor(key) { return /^(chat|channel):[A-Za-z0-9-]{1,64}$/.test(key || "") ? key : ""; }
+  function wsSync() {
+    if (!WS || !API || !API.liveSocket) return;
+    const room = S.open && !WS.hidden && API.hasAccount() ? wsRoomFor(PL.key) : "";
+    if (!room) { // a re-render clears PL.key for a moment; only let go of the socket if it stays cleared
+      WS.want = "";
+      if ((WS.sock || WS.t) && !WS.closeT) WS.closeT = setTimeout(() => { WS.closeT = 0; if (!WS.want) wsClose(); }, 1500);
+      return;
+    }
+    clearTimeout(WS.closeT); WS.closeT = 0;
+    if (room === WS.want && (WS.sock || WS.t)) return;
+    WS.want = room;
+    if (WS.room !== room) { wsClose(); WS.want = room; WS.tries = 0; }
+    if (!WS.sock && !WS.t) wsOpen();
+  }
+  function wsClose() {
+    clearTimeout(WS.t); WS.t = 0; clearInterval(WS.ka); WS.ka = 0;
+    const s = WS.sock; WS.sock = null; WS.live = false; WS.room = ""; WS.want = "";
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(1000, "left"); } catch (e) {} }
+  }
+  function wsOpen() {
+    const room = WS.want; if (!room) return;
+    let s = null; try { s = API.liveSocket(room); } catch (e) { s = null; }
+    WS.room = room;
+    if (!s) { wsRetry(); return; }
+    WS.sock = s; WS.rx = Date.now();
+    s.onmessage = ev => {
+      WS.rx = Date.now();
+      if (ev.data === "pong") return;
+      let j; try { j = JSON.parse(ev.data); } catch (e) { return; }
+      if (j.t === "hello") {
+        const again = WS.tries > 0 || WS.was; WS.live = true; WS.tries = 0; WS.was = true;
+        pollSoon(again ? 0 : 300); // catch up on anything posted while the socket was opening or down
+      } else if (j.t === "msg" && j.message && j.room === WS.room) {
+        if (S.open && PL.key === j.room) appendMessages([j.message], j.room);
+        else cacheMessages(j.room, [j.message]);
+        const sn = j.message.sender && j.message.sender.username;
+        if (sn && sn !== meName() && j.room.startsWith("chat:")) refresh("chats");
+      }
+    };
+    s.onclose = () => { if (WS.sock !== s) return; WS.sock = null; WS.live = false; clearInterval(WS.ka); WS.ka = 0; wsRetry(); };
+    s.onerror = () => {};
+    clearInterval(WS.ka);
+    WS.ka = setInterval(() => { // keepalive: answered by the room without waking it; a silent socket is dropped and redialled
+      if (WS.sock !== s) return clearInterval(WS.ka);
+      if (Date.now() - WS.rx > 65000) { try { s.close(); } catch (e) {} if (WS.sock === s) { WS.sock = null; WS.live = false; wsRetry(); } return; }
+      if (s.readyState === 1) try { s.send("ping"); } catch (e) {}
+    }, 25000);
+  }
+  function wsRetry() {
+    clearTimeout(WS.t); WS.t = 0;
+    if (!WS.want || WS.want !== WS.room) return;
+    const d = Math.min(30000, 1000 * Math.pow(2, WS.tries)) + Math.floor(Math.random() * 400);
+    WS.tries = Math.min(WS.tries + 1, 6);
+    WS.t = setTimeout(() => { WS.t = 0; if (WS.want && !WS.sock) wsOpen(); }, d);
+    pollSoon(); // live is off now, so the message poll is back to 2.5 s
+  }
   async function pollNow() {
     clearTimeout(PL.t);
     if (PL.busy || !wanted()) return;
@@ -12130,12 +12197,14 @@ try {
   }
   function appendMessages(msgs, key) {
     const s = main && main.querySelector(".bf-stream"); if (!s) return;
-    const fresh = msgs.filter(m => +m.n > PL.m && !s.querySelector('[data-n="' + (+m.n) + '"]'));
+    const seen = new Set(), fresh = msgs.filter(m => { const n = +m.n; if (!n || seen.has(n) || s.querySelector('[data-n="' + n + '"]')) return false; seen.add(n); return true; }).sort((a, b) => a.n - b.n);
     cacheMessages(key, msgs);
     if (!fresh.length) return;
     const near = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
     const empty = s.querySelector(".bf-empty-row"); if (empty) empty.remove();
-    s.insertAdjacentHTML("beforeend", fresh.map(msgEntry).join(""));
+    const rows = s.querySelectorAll(".bf-msg[data-n]"), last = rows.length ? +rows[rows.length - 1].dataset.n : 0;
+    if (+fresh[0].n > last) s.insertAdjacentHTML("beforeend", fresh.map(msgEntry).join(""));
+    else fresh.forEach(m => { const after = [...s.querySelectorAll(".bf-msg[data-n]")].find(e => +e.dataset.n > +m.n); if (after) after.insertAdjacentHTML("beforebegin", msgEntry(m)); else s.insertAdjacentHTML("beforeend", msgEntry(m)); });
     PL.m = Math.max(PL.m, ...fresh.map(m => +m.n));
     if (near) s.scrollTop = s.scrollHeight;
     if (key.startsWith("chat:")) API.markChatRead(key.slice(5), PL.m).catch(() => {});
@@ -12550,7 +12619,11 @@ try {
   });
   if (mq) { const re = () => { if (!S.open) return; place(); paintChrome(); if (wide() && !S.view) showView(defaultView()); else renderMain(); }; if (mq.addEventListener) mq.addEventListener("change", re); else if (mq.addListener) mq.addListener(re); }
   setInterval(() => { syncDock(); warmOn(document.querySelector('.fx-dock [data-a="fellow"]')); }, 1500);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollSoon(400); });
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(WS.hideT); WS.hideT = 0;
+    if (document.hidden) { WS.hideT = setTimeout(() => { WS.hidden = true; wsSync(); }, 30000); return; }
+    WS.hidden = false; pollSoon(400);
+  });
   window.addEventListener("online", () => { PL.fails = 0; S.offline = false; pollSoon(400); if (S.open) boot(true); });
   if (window.BibleySync && window.BibleySync.on) window.BibleySync.on(() => {
     const id = API.accountId(); if (id === S.acct) return;

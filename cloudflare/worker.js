@@ -1002,9 +1002,14 @@ async function fsNoteMessage(env, me, note, where, kind) {
   for (const u of where.users || []) if (u !== me.id) chats.push(await fsDirectId(env, me.id, u));
   if (!chats.length) return 0;
   const st = [];
-  for (const cid of [...new Set(chats)]) st.push(env.DB.prepare("INSERT INTO fs_messages (id,chat_id,channel_id,sender_id,body,verse_json,att_json,created_at) VALUES (?,?,NULL,?,?,NULL,?,?)").bind(uuid(), cid, me.id, text, att, t),
-    env.DB.prepare("UPDATE fs_chats SET last_msg_at=? WHERE id=?").bind(t, cid));
+  const ids = [];
+  for (const cid of [...new Set(chats)]) { const mid = uuid(); ids.push([mid, cid]); st.push(env.DB.prepare("INSERT INTO fs_messages (id,chat_id,channel_id,sender_id,body,verse_json,att_json,created_at) VALUES (?,?,NULL,?,?,NULL,?,?)").bind(mid, cid, me.id, text, att, t),
+    env.DB.prepare("UPDATE fs_chats SET last_msg_at=? WHERE id=?").bind(t, cid)); }
   await env.DB.batch(st);
+  if (env.ROOMS) { // tell each chat's open sockets (saved first; a failure here only means they catch up on the next poll)
+    const P = () => ({ username: me.username, name: me.display_name, status: "", online: true });
+    await Promise.all(ids.map(async ([mid, cid]) => { const row = await env.DB.prepare("SELECT * FROM fs_messages WHERE id=?").bind(mid).first(); if (row) await fsBroadcast(env, "chat:" + cid, { t: "msg", room: "chat:" + cid, message: fsMsgOut(P)(row) }); })).catch(() => {});
+  }
   return chats.length;
 }
 
@@ -1279,7 +1284,9 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     if (!m[2] && M === "GET") { const a = url.searchParams.get("after"); return fsChatOut(env, me, c, /^\d+$/.test(a || "") ? +a : null); }
     if (m[2] === "messages" && M === "POST") {
       if (c.kind === "direct") { const o = await env.DB.prepare("SELECT user_id FROM fs_chat_members WHERE chat_id=? AND user_id!=?").bind(c.id, me.id).first(); if (o && (await fsBlockSet(env, me.id)).has(o.user_id)) fail(403, "You can't message this person."); }
-      const b = await B(); return { ok: true, message: await fsPost(env, me, { chat: c.id }, b.text, b.verse) };
+      const b = await B(), msg = await fsPost(env, me, { chat: c.id }, b.text, b.verse);
+      ctx.waitUntil(fsBroadcast(env, "chat:" + c.id, { t: "msg", room: "chat:" + c.id, message: msg }));
+      return { ok: true, message: msg };
     }
     if (m[2] === "read" && M === "POST") { const n = parseInt((await B()).n, 10) || 0; await env.DB.prepare("UPDATE fs_chat_members SET last_read_n=max(last_read_n, ?) WHERE chat_id=? AND user_id=?").bind(n, c.id, me.id).run(); return { ok: true }; }
     if (m[2] === "members" && M === "POST") {
@@ -1409,7 +1416,9 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       if (!m[4] && M === "DELETE") { if (k.owner_id !== me.id) fail(403, "Only the owner can delete channels"); await env.DB.batch([env.DB.prepare("DELETE FROM fs_messages WHERE channel_id=?").bind(ch.id), env.DB.prepare("DELETE FROM fs_channels WHERE id=?").bind(ch.id)]); return { ok: true }; }
       if (m[4] === "messages" && M === "POST") {
         if (!mem) fail(403, "Join this community to post");
-        const b = await B(); return { ok: true, message: await fsPost(env, me, { channel: ch.id, community: k.id }, b.text, b.verse) };
+        const b = await B(), msg = await fsPost(env, me, { channel: ch.id, community: k.id }, b.text, b.verse);
+        ctx.waitUntil(fsBroadcast(env, "channel:" + ch.id, { t: "msg", room: "channel:" + ch.id, message: msg }));
+        return { ok: true, message: msg };
       }
     }
   }
@@ -1936,9 +1945,89 @@ async function route(req, env, ctx) {
   fail(404, "Not found");
 }
 
+// 10.12 real-time Fellowship: one Durable Object per room ("chat:<id>" or "channel:<id>") holds the open WebSockets
+// (Hibernation API, so an idle room costs nothing) and fans out what the Worker tells it. D1 stays the source of truth:
+// every write is saved first, then the room is told; a client that missed something catches up over REST (/api/fs/poll).
+const FS_ROOM_RE = /^(chat|channel):[A-Za-z0-9-]{1,64}$/;
+async function fsBroadcast(env, room, ev) {
+  if (!env.ROOMS || !FS_ROOM_RE.test(room)) return;
+  try {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(room));
+    await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify(ev) });
+  } catch (e) { console.error("fs broadcast", room, e && e.message); }
+}
+async function fsRoomAllowed(env, me, room) {
+  const i = room.indexOf(":"), kind = room.slice(0, i), id = room.slice(i + 1);
+  if (kind === "chat") return !!(await env.DB.prepare("SELECT 1 FROM fs_chat_members WHERE chat_id=? AND user_id=?").bind(id, me.id).first());
+  const ch = await env.DB.prepare("SELECT k.visibility, (SELECT 1 FROM fs_community_members x WHERE x.community_id=h.community_id AND x.user_id=?) AS mine FROM fs_channels h JOIN fs_communities k ON k.id=h.community_id WHERE h.id=?").bind(me.id, id).first();
+  return !!(ch && (ch.mine || ch.visibility !== "invite"));
+}
+// GET /ws/fellowship/<chat:id | channel:id>. Browsers can't set headers on a WebSocket, so the session token rides in
+// Sec-WebSocket-Protocol ("bibley", "bt.<64 hex>"; the server answers "bibley") and is never put in the URL, which is logged.
+async function fsWebSocket(req, env, ctx, room) {
+  if ((req.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+  if (!env.ROOMS) return new Response("Real-time is off", { status: 503 });
+  room = decodeURIComponent(room || "");
+  if (!FS_ROOM_RE.test(room)) return new Response("Unknown room", { status: 404 });
+  const protos = (req.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const tok = (protos.find((x) => /^bt\.[a-f0-9]{64}$/i.test(x)) || "").slice(3);
+  let me;
+  try { me = await auth(new Request(req.url, { headers: { Authorization: tok ? "Bearer " + tok : "" } }), env, ctx); }
+  catch (e) { return new Response(e instanceof HttpError ? e.message : "Not signed in", { status: e instanceof HttpError ? e.status : 401 }); }
+  if (!(await fsRoomAllowed(env, me, room))) return new Response("Not in this conversation", { status: 403 });
+  const h = new Headers(req.headers);
+  h.set("X-Bibley-User", me.username); h.set("X-Bibley-Room", room); h.delete("Authorization");
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(room));
+  return stub.fetch(new Request("https://room/ws", { headers: h }));
+}
+
+export class FellowshipRoom {
+  constructor(state, env) {
+    this.state = state; this.env = env;
+    // keepalives are answered without waking the object (no duration billed while hibernating)
+    try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong")); } catch (e) {}
+  }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/broadcast" && req.method === "POST") {
+      const ev = await req.text(); let sent = 0;
+      for (const ws of this.state.getWebSockets()) { try { ws.send(ev); sent++; } catch (e) {} }
+      return new Response(JSON.stringify({ ok: true, sent }), { headers: { "Content-Type": "application/json" } });
+    }
+    if (url.pathname === "/ws") {
+      if (this.state.getWebSockets().length >= 500) return new Response("This room is full right now", { status: 503 });
+      const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
+      const user = String(req.headers.get("X-Bibley-User") || "");
+      this.state.acceptWebSocket(server, ["u:" + user.toLowerCase()]);
+      server.serializeAttachment({ u: user, room: req.headers.get("X-Bibley-Room") || "", at: Date.now() });
+      server.send(JSON.stringify({ t: "hello", room: req.headers.get("X-Bibley-Room") || "", at: Date.now() }));
+      const protos = (req.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((x) => x.trim());
+      const headers = protos.includes("bibley") ? { "Sec-WebSocket-Protocol": "bibley" } : {};
+      return new Response(null, { status: 101, webSocket: client, headers });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== "string" || msg.length > 2000) return;
+    if (msg === "ping") { try { ws.send("pong"); } catch (e) {} return; }
+    let j; try { j = JSON.parse(msg); } catch (e) { return; }
+    if (j && j.t === "typing") { // a light "is typing" relayed to everyone else in the room; nothing is stored
+      const a = ws.deserializeAttachment() || {}, now2 = Date.now();
+      if (a.ty && now2 - a.ty < 2000) return;
+      a.ty = now2; ws.serializeAttachment(a);
+      const ev = JSON.stringify({ t: "typing", user: a.u, at: now2 });
+      for (const o of this.state.getWebSockets()) if (o !== ws) { try { o.send(ev); } catch (e) {} }
+    }
+  }
+  async webSocketClose(ws, code, reason) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code, "bye"); } catch (e) {} }
+  async webSocketError(ws) { try { ws.close(1011, "error"); } catch (e) {} }
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+    const wsm = req.method === "GET" && new URL(req.url).pathname.match(/^\/ws\/fellowship\/([^/]+)\/?$/);
+    if (wsm) { try { return await fsWebSocket(req, env, ctx, wsm[1]); } catch (e) { console.error(e && e.stack || e); return new Response("Server error", { status: 500 }); } }
     try { return json(await route(req, env, ctx), 200, req, env); }
     catch (e) {
       if (e instanceof HttpError) return json(Object.assign({ ok: false, error: e.message }, e.extra || {}), e.status, req, env);

@@ -29,3 +29,13 @@ binding = "AI"
 
 [observability]
 enabled = true
+
+# 10.12 real-time Fellowship: one Durable Object per chat / channel holds the open WebSockets (Hibernation API).
+# SQLite-backed classes are the only Durable Objects on the Workers free plan.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "FellowshipRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FellowshipRoom"]

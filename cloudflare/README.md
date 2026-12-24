@@ -127,3 +127,18 @@ A provider that answers 429 is skipped for its retry-after (60 s to 1 h) in that
   Only `https://*.trycloudflare.com` is accepted (400 otherwise; 403 for a wrong secret or when `LIGHT_REGISTER_SECRET` is unset; 30 tries an hour per address). It's kept in D1 `kv` (`light_url`) and wins over `LIGHT_URL`, which stays as the fallback. The Worker reads it at most once per request.
 * **Auto-wake:** when Lightning fails (network error, timeout, any 5xx such as the tunnel's 502 / 530) or there's no address, the Worker gets an access token (`POST https://platform.lightning.ai/oidc/token`, form body `grant_type=client_credentials&client_secret=LIGHT_API_KEY`; cached in D1 `kv` `light_token` until 60 s before `expires_in`) and posts `{"compute_config":{"name":"cpu-4","spot":false}}` with `Authorization: Bearer <token>` to `https://platform.lightning.ai/v1/projects/LIGHT_PROJECT_ID/cloudspaces/LIGHT_STUDIO_ID/start`, at most once per 10 minutes (`rate_limits` key `light:wake`), in `ctx.waitUntil`, so the reply never waits. A 401 from start drops the cached token. Skipped when `LIGHT_PROJECT_ID`, `LIGHT_STUDIO_ID` or `LIGHT_API_KEY` is unset. Only HTTP statuses are logged, never the key or token. (`LIGHT_USER_ID` / Basic auth is gone; delete that var if you set it.)
 * `GET /api/light/status` (no sign-in): `{has_url, url_age_seconds, last_wake_at}`; never the address itself.
+
+## Real-time Fellowship (10.12, WebSockets)
+
+Open chats and server channels get new messages pushed over a WebSocket instead of 2.5 s polling.
+
+- `GET /ws/fellowship/<chat:ID | channel:ID>` upgrades to a WebSocket after the same session check and membership check as
+  `/api/fs/poll`. The browser sends the session token as a subprotocol (`["bibley", "bt.<token>"]`, answered with `bibley`),
+  never in the URL.
+- One Durable Object (`FellowshipRoom`, binding `ROOMS`) per room, using the WebSocket Hibernation API, so idle rooms cost
+  nothing. `ping` is answered with `pong` without waking it. A room takes up to 500 sockets.
+- D1 stays the source of truth: message POSTs (and note-share / call-notebook messages) are saved first, then the room is told
+  and it broadcasts `{ t: "msg", room, message }`. A client that was disconnected catches up with `/api/fs/poll` (`m=` last n).
+- The room also relays `{ t: "typing" }` from a socket to the others (not used by the app yet).
+- `wrangler.toml` declares the binding and the `v1` migration with `new_sqlite_classes` (required for Durable Objects on the
+  Workers free plan). Deploying again with wrangler keeps that migration; do not remove it.

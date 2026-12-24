@@ -202,6 +202,9 @@
     removeNoteCollaborator: (id, username) => fsCall("DELETE", "/notes/" + enc(id) + "/members/" + enc(username)),
     deleteNote: id => fsCall("DELETE", "/notes/" + enc(id)),
     liveNote: (id, body) => fsPost("/notes/" + enc(id) + "/live", body || {}),
+    // 10.12 real-time Fellowship: a WebSocket for one room ("chat:<id>" or "channel:<id>"); the session token rides in the
+    // subprotocol list (browsers can't set headers on a WebSocket, and a URL would end up in logs)
+    liveSocket: room => { const a = fsAcc(); if (!a || a.srv !== "cf" || !/^[a-f0-9]{64}$/i.test(a.token || "") || typeof WebSocket !== "function") return null; return new WebSocket(BASE.replace(/^http/, "ws") + "/ws/fellowship/" + enc(room), ["bibley", "bt." + a.token]); },
     shareNote: (id, body) => fsPost("/notes/" + enc(id) + "/share", body || {}),
 
     shareTargets: () => fsGet("/share-targets"),
