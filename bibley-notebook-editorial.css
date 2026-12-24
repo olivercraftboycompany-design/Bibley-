@@ -559,3 +559,34 @@ html body .snbx > header.snbx-hub {
   background: var(--bg) !important;
   border-color: var(--panel-border) !important;
 }
+/* 6. Bug fixes & Bibley- theme harmonization (Dark, Light, Sepia) */
+html.theme-light .snb, html.theme-light .snbx { --nb-bg: var(--bg, #fbfaf7); --nb-rail-bg: var(--bg-header, #f1ede4); --nb-panel: var(--bg-panel, #f6f3ec); --nb-text: var(--ink, #1d2230); --nb-muted: var(--ink-dim, #1d2230b0); --nb-border: var(--panel-border, #e2dccd); --nb-accent: var(--gold, #8a6420); --nb-focus: var(--gold, #8a6420); --nb-button: var(--gold, #8a6420); --nb-on-accent: #ffffff; --snb-hair: var(--panel-border, #e2dccd); --snb-surf: var(--bg-panel, #f6f3ec); --snb-surf2: var(--bg-header, #f1ede4); }
+html.theme-sepia .snb, html.theme-sepia .snbx { --nb-bg: var(--bg, #f4ecd8); --nb-rail-bg: var(--bg-header, #ebdfc3); --nb-panel: var(--bg-panel, #efe4c9); --nb-text: var(--ink, #3b2f22); --nb-muted: var(--ink-dim, #3b2f22b8); --nb-border: var(--panel-border, #d9c8a2); --nb-accent: var(--gold, #8a6420); --nb-focus: var(--gold, #8a6420); --nb-button: var(--gold, #8a6420); --nb-on-accent: #ffffff; --snb-hair: var(--panel-border, #d9c8a2); --snb-surf: var(--bg-panel, #efe4c9); --snb-surf2: var(--bg-header, #ebdfc3); }
+/* Fix 1: Invisible '+' icon on primary New note button (.fx-btn.primary.small) */
+.snbx .fx-btn.primary, .snbx .fx-btn.primary .ui-ic, .snbx .fx-btn.primary svg, .snbx .snbx-empty .fx-btn.primary .ui-ic, .snbx .snbx-empty .fx-btn.primary svg { color: var(--nb-on-accent) !important; stroke: currentColor !important; }
+.snbx .fx-btn.primary .ui-ic, .snbx .fx-btn.primary svg, .snbx .snbx-empty .fx-btn.primary .ui-ic, .snbx .snbx-empty .fx-btn.primary svg { width: 16px !important; height: 16px !important; inline-size: 16px !important; block-size: 16px !important; }
+.snbx .fx-btn.primary svg :is(path, line, polyline, circle, rect) { stroke: currentColor !important; }
+.snbx .fx-btn.primary { font-weight: 600; gap: 6px; }
+.snbx .fx-btn.primary:hover { background: color-mix(in srgb, var(--gold) 88%, var(--nb-on-accent)) !important; border-color: color-mix(in srgb, var(--gold) 88%, var(--nb-on-accent)) !important; }
+/* Fix 2: Title input padding, rounded corners & themed gold focus */
+.snbx .snb-tin, .snb .snb-tin { padding: 10px 12px !important; border: 1px solid var(--panel-border) !important; border-radius: var(--nb-r-md, 6px) !important; background: var(--bg-panel) !important; color: var(--ink) !important; box-sizing: border-box !important; font-family: 'Fraunces', 'Source Serif 4', Georgia, serif !important; }
+.snbx .snb-tin:focus, .snbx .snb-tin:focus-visible, .snb .snb-tin:focus, .snb .snb-tin:focus-visible { border-color: var(--gold) !important; outline: 1px solid var(--gold) !important; outline-offset: 0 !important; }
+/* Fix 3: 'My Study' dropdown spacing below Title input & themed focus style */
+.snbx .snbx-meta { margin-top: 10px !important; margin-bottom: 18px !important; gap: 8px 12px !important; padding-block-end: 12px !important; border-block-end: 1px solid var(--panel-border) !important; }
+.snbx .snb-nbsel, .snbx .snbx-meta .snb-nbsel { padding: 6px 10px !important; border: 1px solid var(--panel-border) !important; border-radius: var(--nb-r-sm, 4px) !important; background: var(--bg-panel) !important; color: var(--ink) !important; font-family: var(--nb-ui) !important; }
+.snbx .snb-nbsel:focus, .snbx .snb-nbsel:focus-visible, .snbx .snbx-meta .snb-nbsel:focus, .snbx .snbx-meta .snb-nbsel:focus-visible { border-color: var(--gold) !important; outline: 1px solid var(--gold) !important; outline-offset: 0 !important; }
+/* Fix 4: Distinct warm-tinted flat Parchment paper mode across Dark, Light & Sepia */
+.snbx[data-paper="parchment"] .snbx-paper { background: #1c1710 !important; border-top: 1px solid #3c3222 !important; color: #ebe0c9 !important; }
+.snbx[data-paper="parchment"] .snbx-page { --ink: #ebe0c9; --ink-dim: #c6b89e; --panel-border: #3c3222; color: #ebe0c9 !important; }
+.snbx[data-paper="parchment"] .snb-tin { background: #231d14 !important; border-color: #3c3222 !important; color: #ebe0c9 !important; }
+html.theme-light .snbx[data-paper="parchment"] .snbx-paper { background: #f5eedb !important; border-top: 1px solid #d9cbb0 !important; color: #2f2419 !important; }
+html.theme-light .snbx[data-paper="parchment"] .snbx-page { --ink: #2f2419; --ink-dim: #5e4f3c; --panel-border: #d9cbb0; color: #2f2419 !important; }
+html.theme-light .snbx[data-paper="parchment"] .snb-tin { background: #efe6cd !important; border-color: #d9cbb0 !important; color: #2f2419 !important; }
+html.theme-sepia .snbx[data-paper="parchment"] .snbx-paper { background: #ece0c2 !important; border-top: 1px solid #ccb992 !important; color: #36291b !important; }
+html.theme-sepia .snbx[data-paper="parchment"] .snbx-page { --ink: #36291b; --ink-dim: #5e4b36; --panel-border: #ccb992; color: #36291b !important; }
+html.theme-sepia .snbx[data-paper="parchment"] .snb-tin { background: #e4d6b5 !important; border-color: #ccb992 !important; color: #36291b !important; }
+/* Fix 5: Study Templates 2-column grid — Blank card spans full width (no orphan slot) */
+.snbx .snb-tpls .snb-tpl[data-t="blank"], .snb .snb-tpls .snb-tpl[data-t="blank"] { grid-column: 1 / -1 !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; }
+.snbx .snb-tpls .snb-tpl[data-t="blank"] .ic, .snb .snb-tpls .snb-tpl[data-t="blank"] .ic { margin-bottom: 0 !important; }
+.snbx .snb-tpls .snb-tpl[data-t="blank"] > span:last-child, .snb .snb-tpls .snb-tpl[data-t="blank"] > span:last-child { margin-inline-start: auto !important; }
+.snbx .snb-tpl:hover, .snb .snb-tpl:hover { border-color: var(--gold) !important; background: var(--bg-header) !important; }
