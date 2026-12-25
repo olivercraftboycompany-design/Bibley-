@@ -220,7 +220,7 @@ def workflow(b):
     page.wait_for_function("window._nbPrint?.includes('A Scripture observation')")
     button(page,'More actions').click();page.locator('.snbx-modal [data-m=post]').click();expect(page.locator('.bwr-post')).to_contain_text('Sign in to post');page.keyboard.press('Escape');expect(page.locator('.bwr-post')).to_be_hidden()
     button(page,'More actions').click();page.locator('.snbx-modal [data-m=del]').click();page.locator('.bdlg-ok').click();expect(page.locator('.snb-tin')).to_be_hidden()
-    assert not any(n['title']=='Draft through resize' for n in data(page)['notes'])
+    assert next(n for n in data(page)['notes'] if n['title']=='Draft through resize')['trash']
     library(page); button(page,'New book').click();page.get_by_role('textbox',name='Title',exact=True).fill('QA book');button(page,'Create book').click()
     page.locator('.snbx-list [data-a=bkpg]').click();page.get_by_role('textbox',name='Page title').fill('QA page');body.fill('John 1:1 in a chapter.');expect(status).to_have_text('Saved on this device')
     bk=next(n for n in data(page)['books'] if n['title']=='QA book'); assert bk['pages'][-1]['body']=='John 1:1 in a chapter.'

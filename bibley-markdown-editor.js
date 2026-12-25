@@ -11,11 +11,51 @@
   };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
-  function inl(t) {
-    return esc(t).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>")
-      .replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1<i>$2</i>")
-      .replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, '$1<i data-u="1">$2</i>');
+  var COLORS = { red: '#e66b74', orange: '#cf8b38', green: '#42aa80', blue: '#5b9de4', violet: '#ae80db' };
+  function safeLink(s) {
+    try { var u = new URL(s); return /^(https?:|mailto:)$/.test(u.protocol) ? u.href : ''; } catch (_) { return ''; }
   }
+  function inl(t, leaf, depth) {
+    depth = depth || 0; leaf = leaf || esc;
+    var rx = /\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)/g;
+    if (depth > 16) return leaf(t);
+    var out = '', m, i = 0;
+    while ((m = rx.exec(t))) {
+      var body = m.slice(1,7).find(function (x) { return x !== undefined; }) || m[9] || m[10], inner;
+      var tags = ['b','i','i','mark','s','u'], k = m.slice(1,7).findIndex(function (x) { return x !== undefined; });
+      var token = m[8], field = m[7], href = safeLink((m[11] || '').replace(MARKS, ''));
+      var allowed = field === 'color' ? Object.prototype.hasOwnProperty.call(COLORS, token) : /^(small|large|larger)$/.test(token || '');
+      if (k === -1 && !href && !(field && allowed)) continue;
+      out += leaf(t.slice(i, m.index)); i = rx.lastIndex;
+      inner = inl(body, href ? esc : leaf, depth + 1);
+      if (k >= 0) out += '<' + tags[k] + (k === 2 ? ' data-u="1"' : '') + '>' + inner + '</' + tags[k] + '>';
+      else if (href) out += '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
+      else out += '<span data-md-' + field + '="' + token + '">' + inner + '</span>';
+    }
+    return out + leaf(t.slice(i));
+  }
+  function stripInline(t) {
+    return t.replace(/\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)/g,
+      function (m, b, i, u, h, s, ul, k, v, x, label, href) { return stripInline(b || i || u || h || s || ul || x || label); });
+  }
+  function tableCells(line) {
+    var v = line.trim(); if (!/^\|.*\|$/.test(v)) return null;
+    var a = v.slice(1, -1).split(/(?<!\\)\|/).map(function (x) { return x.trim().replace(/\\\|/g, '|'); });
+    return a.length <= 12 ? a : null;
+  }
+  function tableAt(lines, i) {
+    var head = tableCells(lines[i]), div = lines[i+1] != null && tableCells(lines[i+1].replace(MARKS, ''));
+    if (!head || !div || div.length !== head.length || !div.every(function (x) { return /^:?-{3,}:?$/.test(x); })) return null;
+    var j = i+2, rows = [], r;
+    while (j < lines.length && (r = tableCells(lines[j])) && r.length === head.length) { rows.push(r); j++; }
+    return { head: head, rows: rows, end: j };
+  }
+  function tableHtml(t, f) {
+    function row(r, tag) { return '<tr>' + r.map(function (x) { return '<' + tag + '>' + f(x) + '</' + tag + '>'; }).join('') + '</tr>'; }
+    return '<table class="snb-table"><thead>' + row(t.head, 'th') + '</thead><tbody>' + t.rows.map(function (r) { return row(r,'td'); }).join('') + '</tbody></table>';
+  }
+  function ind(line) { return Math.min(8, Math.floor(line.match(/^\s*/)[0].replace(/\t/g, '  ').length / 2)); }
+  function indAttrs(line) { var d = ind(line); return d ? ' data-depth="' + d + '" style="--md-depth:' + d + '"' : ''; }
   function cell(t) { return inl(t) + (String(t).replace(MARKS, "") === "" ? "<br>" : ""); }
   function mdToHtml(md) {
     var lines = String(md == null ? "" : md).replace(/\r\n?/g, "\n").split("\n"), out = "", i = 0, m;
@@ -30,6 +70,7 @@
         out += '<pre class="mde-code"' + (lang ? ' data-lang="' + esc(lang) + '"' : "") + ">" + esc(txt) + (txt.replace(MARKS, "") === "" || /\n[\uE000\uE001]*$/.test(txt) ? "<br>" : "") + "</pre>";
         continue;
       }
+      var table = tableAt(lines, i); if (table) { out += tableHtml(table, cell); i = table.end; continue; }
       if (RX.quote.test(ln)) {
         var rows = [];
         while (i < lines.length && (m = RX.quote.exec(lines[i]))) { rows.push(m[1]); i++; }
@@ -41,18 +82,18 @@
       }
       if (RX.cl.test(ln)) {
         out += '<ul class="snb-cl mde-cl">';
-        while (i < lines.length && (m = RX.cl.exec(lines[i]))) { out += '<li data-done="' + (m[2] !== " " ? "1" : "0") + '">' + cell(m[3]) + "</li>"; i++; }
+        while (i < lines.length && (m = RX.cl.exec(lines[i]))) { out += '<li data-done="' + (m[2] !== " " ? "1" : "0") + '"' + indAttrs(lines[i]) + ">" + cell(m[3]) + "</li>"; i++; }
         out += "</ul>"; continue;
       }
       if (RX.hr.test(ln)) { out += '<hr contenteditable="false" data-md="' + esc(ln.trim()) + '">'; i++; continue; }
       if (RX.ul.test(ln) && !RX.cl.test(ln)) {
         out += "<ul>";
-        while (i < lines.length && !RX.cl.test(lines[i]) && !RX.hr.test(lines[i]) && (m = RX.ul.exec(lines[i]))) { out += (m[1] !== "-" ? '<li data-b="' + esc(m[1]) + '">' : "<li>") + cell(m[2]) + "</li>"; i++; }
+        while (i < lines.length && !RX.cl.test(lines[i]) && !RX.hr.test(lines[i]) && (m = RX.ul.exec(lines[i]))) { out += '<li' + (m[1] !== "-" ? ' data-b="' + esc(m[1]) + '"' : '') + indAttrs(lines[i]) + '>' + cell(m[2]) + "</li>"; i++; }
         out += "</ul>"; continue;
       }
       if ((m = RX.ol.exec(ln))) {
         out += "<ol" + (+m[1] !== 1 ? ' start="' + (+m[1]) + '"' : "") + (m[2] === ")" ? ' data-d=")"' : "") + ">";
-        while (i < lines.length && (m = RX.ol.exec(lines[i]))) { out += "<li>" + cell(m[3]) + "</li>"; i++; }
+        while (i < lines.length && (m = RX.ol.exec(lines[i]))) { out += '<li data-num="' + (+m[1]) + '" value="' + (+m[1]) + '" data-d="' + m[2] + '"' + indAttrs(lines[i]) + '>' + cell(m[3]) + "</li>"; i++; }
         out += "</ol>"; continue;
       }
       if ((m = RX.h.exec(ln))) { var n = m[1].length; out += "<h" + (n + 1) + ' class="snb-h' + n + '">' + cell(m[2]) + "</h" + (n + 1) + ">"; i++; continue; }
@@ -85,16 +126,24 @@
     for (var c = node.firstChild; c; c = c.nextSibling) s += isBlock(c) ? "\n" + inline(c, sub) + "\n" : inline(c, sub);
     if (it) s = wrap(node.getAttribute && node.getAttribute("data-u") ? "_" : "*", s);
     if (b) s = wrap("**", s);
+    var attr = function (k) { return node.getAttribute(k); }, core = function (a, z) { s = s.split('\n').map(function (x) { return x.trim() ? a + x + z : x; }).join('\n'); };
+    if (tag === 'MARK') s = wrap('==', s);
+    if (/^(S|STRIKE|DEL)$/.test(tag)) s = wrap('~~', s);
+    if (tag === 'U') core('<u>', '</u>');
+    if (Object.prototype.hasOwnProperty.call(COLORS, attr('data-md-color'))) core('<color:' + attr('data-md-color') + '>', '</color>');
+    if (/^(small|large|larger)$/.test(attr('data-md-size'))) core('<size:' + attr('data-md-size') + '>', '</size>');
+    var href = tag === 'A' && safeLink(attr('href')); if (href) core('[', '](' + href.replace(/\)/g, '%29') + ')');
     return s;
   }
   function lineOf(el) { var s = inline(el); return s.replace(/\n$/, ""); }
   function pushLines(s, out, pre) { s.split("\n").forEach(function (l) { out.push((pre || "") + l); }); }
-  function listMd(el, out) {
+  function listMd(el, out, depth) {
+    depth = depth || 0;
     var cl = el.tagName === "UL" && (el.classList.contains("snb-cl") || el.hasAttribute("data-cl")), ol = el.tagName === "OL";
     var n = ol ? (parseInt(el.getAttribute("start"), 10) || 1) : 0, d = ol ? (el.getAttribute("data-d") || ".") : "";
     for (var c = el.firstChild; c; c = c.nextSibling) {
       if (c.nodeType === 3 && !c.data.replace(ZW, "").trim()) continue;
-      if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")) { listMd(c, out); continue; }
+      if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")) { listMd(c, out, depth + 1); continue; }
       var nested = [], text = "";
       if (c.nodeType === 1 && c.tagName === "LI") {
         for (var k = c.firstChild; k; k = k.nextSibling) { if (k.nodeType === 1 && (k.tagName === "UL" || k.tagName === "OL")) nested.push(k); else text += isBlock(k) ? " " + lineOf(k) + " " : inline(k); }
@@ -102,12 +151,21 @@
         if (nested.length) text = text.replace(/^ +| +$/g, "");
       } else text = lineOf(c).replace(/\s*\n\s*/g, " ");
       var done = c.nodeType === 1 && (c.getAttribute("data-done") === "1" || c.classList.contains("done"));
-      out.push((cl ? "- [" + (done ? "x" : " ") + "] " : ol ? (n++) + d + " " : ((c.nodeType === 1 && c.getAttribute("data-b")) || "-") + " ") + text);
-      nested.forEach(function (x) { listMd(x, out); });
+      var dd = Math.min(8, depth + (parseInt(c.getAttribute && c.getAttribute("data-depth"), 10) || 0));
+      out.push("  ".repeat(dd) + (cl ? "- [" + (done ? "x" : " ") + "] " : ol ? (parseInt(c.getAttribute && c.getAttribute("data-num"), 10) || n++) + ((c.getAttribute && c.getAttribute("data-d")) || d) + " " : ((c.nodeType === 1 && c.getAttribute("data-b")) || "-") + " ") + text);
+      nested.forEach(function (x) { listMd(x, out, dd + 1); });
     }
   }
   function blockMd(el, out) {
     var tag = el.tagName, s, m;
+    if (tag === 'TABLE') {
+      var rows = Array.from(el.rows), n = rows[0] && rows[0].cells.length;
+      if (!n) return;
+      rows.forEach(function (r, i) {
+        out.push('| ' + Array.from(r.cells, function (c) { return lineOf(c).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim(); }).join(' | ') + ' |');
+        if (!i) out.push('| ' + Array(n).fill('---').join(' | ') + ' |');
+      }); return;
+    }
     if (tag === "HR") { out.push(el.getAttribute("data-md") || "---"); return; }
     if (/^H[1-6]$/.test(tag)) {
       var hashes = tag === "H1" || tag === "H2" ? "#" : tag === "H3" ? "##" : "###";
@@ -153,7 +211,7 @@
     for (var guard = 0; guard < 3; guard++) {
       var ls = md.lastIndexOf("\n", pos - 1) + 1, le = md.indexOf("\n", pos); if (le < 0) le = md.length;
       var line = md.slice(ls, le);
-      if (RX.hr.test(line) || RX.fence.test(line)) {
+      if (RX.hr.test(line) || RX.fence.test(line) || /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(line)) {
         var fencesBefore = (md.slice(0, ls).match(/^\s*```/gm) || []).length;
         if (RX.fence.test(line) && fencesBefore % 2 === 1) { pos = ls > 0 ? ls - 1 : 0; continue; }
         if (le < md.length) { pos = le + 1; continue; }
@@ -161,6 +219,7 @@
       }
       var p = RX.prefix.exec(line);
       if (p && pos - ls < p[1].length) pos = ls + p[1].length;
+      if (tableCells(line)) { if (pos === ls) pos = ls + 1; if (pos === le) pos = le - 1; }
       break;
     }
     while (pos > 0 && pos < md.length && /[*_]/.test(md[pos - 1]) && /[*_]/.test(md[pos])) pos++;
@@ -195,12 +254,17 @@
       return null;
     }
     function fixRange(r) {
-      if (r.startContainer !== el) return r;
-      var kids = el.childNodes, k = kids[r.startOffset] || kids[r.startOffset - 1], atEnd = !kids[r.startOffset];
-      while (k && k.nodeType === 1 && k.tagName === "HR") { k = atEnd ? k.previousSibling : (k.nextSibling || k.previousSibling); }
-      if (!k) return r;
-      var nr = document.createRange();
-      if (atEnd) { nr.selectNodeContents(k); nr.collapse(false); } else { nr.selectNodeContents(k); nr.collapse(true); }
+      var nr = r.cloneRange(), kids = el.childNodes;
+      function boundary(off, end) {
+        var k = end ? (kids[off - 1] || kids[off]) : (kids[off] || kids[off - 1]);
+        var atEnd = end ? !!kids[off - 1] : !kids[off];
+        while (k && k.nodeType === 1 && k.tagName === "HR") k = atEnd ? k.previousSibling : k.nextSibling;
+        if (!k) return null;
+        var a = document.createRange(); a.selectNodeContents(k); a.collapse(!atEnd); return a;
+      }
+      if (r.startContainer === el) { var a = boundary(r.startOffset, false); if (a) nr.setStart(a.startContainer, a.startOffset); }
+      if (r.collapsed) nr.collapse(true);
+      else if (r.endContainer === el) { var z = boundary(r.endOffset, true); if (z) nr.setEnd(z.startContainer, z.startOffset); }
       return nr;
     }
     function insertMarkers(r) {
@@ -215,8 +279,13 @@
     function markedMd(useLast) {
       var r = curRange() || (useLast && lastRange && inEl(lastRange.startContainer) ? lastRange : null);
       if (!r) return null;
-      var nodes = insertMarkers(r), md = domToMd(el);
-      nodes.forEach(function (n) { var p = n.parentNode; if (p) { p.removeChild(n); p.normalize && p.normalize(); } });
+      var nodes = insertMarkers(r), md = domToMd(el), range = document.createRange();
+      range.setStartBefore(nodes[nodes.length - 1]);
+      if (nodes.length > 1) range.setEndBefore(nodes[0]); else range.collapse(true);
+      var parents = new Set(nodes.map(function (n) { return n.parentNode; }));
+      nodes.forEach(function (n) { n.remove(); }); parents.forEach(function (p) { p.normalize(); });
+      lastRange = range;
+      if (document.activeElement === el) { var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); }
       return md;
     }
     function selectionMd() {
@@ -415,6 +484,7 @@
         lines.splice.apply(lines, [i, 1].concat(parts));
       });
     });
+    el.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('a')) e.preventDefault(); });
     el.addEventListener("drop", function (e) { e.preventDefault(); });
     function boxHit(e) {
       var li = e.target && e.target.closest ? e.target.closest("ul.snb-cl > li") : null;
@@ -447,5 +517,5 @@
     };
   }
 
-  window.BibleyMdEditor = { version: "7.5", mdToHtml: mdToHtml, domToMd: domToMd, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
+  window.BibleyMdEditor = { version: "7.5", mdToHtml: mdToHtml, domToMd: domToMd, inl: inl, stripInline: stripInline, safeLink: safeLink, tableAt: tableAt, tableHtml: tableHtml, indAttrs: indAttrs, colors: COLORS, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
 })();

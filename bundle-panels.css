@@ -1140,6 +1140,37 @@ html body .snbx .snbx-seg button.on { color:var(--nb-text); }
 .snbx-sh-msg { flex: 1 1 auto; font-size: 13px; color: var(--nb-muted, var(--ink-dim)); }
 .snbx-share-live.on { color: var(--nb-accent, var(--gold)); }
 
+/* Notebook tools use the existing notebook surfaces and controls. */
+.snbx .snbx-tools .snbx-format-group { display: flex; }
+.snbx-fmt-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 8px; }
+.snbx-fmt-list .snbx-mi { width: 100%; }
+.snbx-picks, .snbx-library-tools, .snbx-bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items:center; }
+.snbx-bulk { flex-basis: 100%; }
+.snbx-bulk[hidden] { display: none; }
+.snbx-library-tools { margin: 0 14px 8px; }
+.snbx-picks .snb-dot, .snbx-note-label .snb-dot { display: inline-block; margin-inline-end: 4px; }
+.snbx-card-main { display: flex; gap: 6px; align-items: center; }
+.snbx-card-main h3 { flex: 1; min-width: 0; }
+.snbx-note-label { font-size: .8em; color: var(--ink-dim); }
+.snbx-reorder { touch-action: none; cursor: grab; }
+.snbx-drop-target { outline: 2px solid var(--gold); outline-offset: -2px; }
+.snbx-toc-line { padding-inline-start: calc(.5em + var(--toc-level) * .7em); text-align: start; }
+.snbx .snb-form label > .fx-input { display: block; width: 100%; margin-block: 4px 8px; }
+.snb-body mark { color: #291b00; background: #ffdd7b; border-radius: 2px; }
+.snb-body [data-md-color=red] { color: #de6269; }
+.snb-body [data-md-color=orange] { color: #bd7924; }
+.snb-body [data-md-color=green] { color: #318d63; }
+.snb-body [data-md-color=blue] { color: #3c84c4; }
+.snb-body [data-md-color=violet] { color: #9562cd; }
+.snb-body [data-md-size=small] { font-size: .84em; }
+.snb-body [data-md-size=large] { font-size: 1.24em; }
+.snb-body [data-md-size=larger] { font-size: 1.5em; }
+.snb-body li[data-depth] { margin-inline-start: calc(var(--md-depth,0) * 1.05em); }
+.snb-body .snb-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin-block: .7em; }
+.snb-body .snb-table :is(th,td) { border: 1px solid var(--nb-border, var(--ui-hair)); padding: .3em .45em; overflow-wrap: anywhere; text-align: start; }
+.snb-body .snb-table th { background: var(--snb-surf2); }
+.snb-body a { color: var(--gold); text-decoration: underline; }
+
 .fx-actions.st-six { grid-template-columns: repeat(3, 1fr); }
 .fx-act .e svg { display: block; }
 .st-ib { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
