@@ -12,7 +12,8 @@ for (const f of files) {
   const s = read(f).replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'\\])\/\/[^\n]*/g, "$1");
   for (const m of s.matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) { const h = m[1].toLowerCase(); if (!hosts.has(h)) hosts.set(h, new Set()); hosts.get(h).add(f); }
 }
-const NOT_NETWORK = new Set(["www.w3.org"]);
+// XML namespace identifiers are not endpoints.
+const NOT_NETWORK = new Set(["www.w3.org", "schemas.openxmlformats.org"]);
 ok(hosts.size >= 20, "found the app's hosts (" + hosts.size + ")");
 for (const [h, fs_] of hosts) if (!NOT_NETWORK.has(h)) ok(page.includes(h), "Privacy page names " + h + " (used in " + [...fs_].join(", ") + ")");
 for (const h of ["fonts.gstatic.com", "api.groq.com", "Lightning AI", "Groq", "Google Gemini", "Supabase", "Cloudflare", "Whisper"]) ok(page.includes(h), "Privacy page names " + h);
