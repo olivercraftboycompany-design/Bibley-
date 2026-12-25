@@ -1157,6 +1157,7 @@ html body .snbx .snbx-seg button.on { color:var(--nb-text); }
 .snbx-toc-line { padding-inline-start: calc(.5em + var(--toc-level) * .7em); text-align: start; }
 .snbx .snb-form label > .fx-input { display: block; width: 100%; margin-block: 4px 8px; }
 .snb-body mark { color: #291b00; background: #ffdd7b; border-radius: 2px; }
+.snbx .snbx-page .snb-body mark :is(.snb-ref, a, [data-md-color]) { color: inherit; }
 .snb-body [data-md-color=red] { color: #de6269; }
 .snb-body [data-md-color=orange] { color: #bd7924; }
 .snb-body [data-md-color=green] { color: #318d63; }

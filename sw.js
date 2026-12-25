@@ -1,4 +1,4 @@
-const VERSION = 'bibley-v149';
+const VERSION = 'bibley-v150';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
 const TEXT_CACHE = 'bibley-chapters-v1';
