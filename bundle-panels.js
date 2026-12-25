@@ -3420,8 +3420,8 @@ try {
     root = h(`<div class="snbx snb" role="dialog" aria-modal="true" aria-label="Bible Notes" data-view="list">
       <header class="snbx-hub"><div class="snbx-hub-main">
         <button type="button" class="snb-ib snbx-back-bible" data-hub="close" aria-label="Back to Bible reader" title="Back to Bible reader">${I.back}</button>
-        <span class="snbx-hub-brand">${I.book}<b>Bibley</b></span><span class="snbx-hub-divider" aria-hidden="true"></span><h1 class="snbx-hub-title">Notebook</h1></div>
-        <div class="snbx-hub-controls"><button type="button" class="snb-ib" data-hub="notes" aria-label="Back to notes" title="Back to notes" hidden>${I.paper}</button><button type="button" class="snb-ib" data-hub="exit-focus" aria-label="Exit focus" title="Exit focus" hidden>${I.focus}</button><button type="button" class="snbx-action" data-hub="library" aria-label="Navigation" aria-controls="snbx-library" aria-expanded="false" title="Show or collapse notebook navigation">${I.list}<span>Navigation</span></button></div></header>
+        <h1 class="snbx-hub-title">Notebook</h1></div>
+        <div class="snbx-hub-controls"><button type="button" class="snb-ib" data-hub="notes" aria-label="Back to notes" title="Back to notes" hidden>${I.paper}</button><button type="button" class="snb-ib" data-hub="exit-focus" aria-label="Exit focus" title="Exit focus" hidden>${I.focus}</button><button type="button" class="snbx-action snbx-hub-nav" data-hub="library" aria-label="Navigation" aria-controls="snbx-library" aria-expanded="false" title="Show or collapse notebook navigation">${I.list}<span>Navigation</span></button></div></header>
       <div class="snbx-drawer-shade" hidden></div><aside id="snbx-library" class="snbx-side" aria-label="Notebook navigation"></aside><section class="snbx-list" aria-label="Note library"></section><section class="snbx-ed" aria-label="Editor"></section>
       <div class="snbx-bible-shade" hidden></div>
       <aside id="snbx-bible" class="snbx-bible" aria-label="Bible side view" hidden>
@@ -3620,8 +3620,7 @@ try {
         ${bks().map(b => `<div class="snbx-nbrow"><button type="button" class="snbx-nav${st.tab === "book" && st.book === b.id ? " on" : ""}" data-book="${esc(b.id)}" data-tab="book"><i class="snb-dot snbx-bk-dot" style="background:${coverOf(b.cover)[2]}"></i><span>${esc(b.title || "Untitled book")}</span><em>${b.pages.length}</em></button><button type="button" class="snb-ib sm" data-bedit="${esc(b.id)}" aria-label="Book options">${I.more}</button></div>`).join("")}
         ${vb.length ? `<div class="snbx-sec"><span>From earlier versions</span></div>${vb.map(row).join("")}` : ""}
         ${tags.length ? `<div class="snbx-sec"><span>Tags</span></div><div class="snbx-tags">${tags.map(t => `<button type="button" class="snb-chip small${st.tag === t ? " on" : ""}" data-tag="${esc(t)}">${I.tag}${esc(t)}</button>`).join("")}</div>` : ""}
-      </div>
-      <div class="snbx-sfoot"><span>${I.paper}Paper style</span><div class="snbx-seg sm" role="group" aria-label="Paper style">${PAPERS.map(([k, l]) => `<button type="button" aria-pressed="${paper() === k}" class="${paper() === k ? "on" : ""}" data-paper="${k}">${esc(l.replace("Warm ", "").replace(" Paper", ""))}</button>`).join("")}</div></div>`;
+      </div>`;
     side.querySelectorAll(".snbx-nav").forEach(b => {
       if (b.classList.contains("on")) b.setAttribute("aria-current", "true");
       if (b.dataset.book) return;
@@ -3649,9 +3648,9 @@ try {
     const hl = st.tab === "hl", bk = st.tab === "book", special = ["trash", "archive"].includes(st.nb);
     pane.innerHTML = `<div class="snbx-lh"><div class="snbx-list-title"><span class="snbx-kicker">Note library</span><h2>${esc(listTitle())}</h2></div><span class="snbx-library-count" aria-live="polite"></span>${bk ? `<button type="button" class="snb-ib" data-bedit="${esc(st.book)}" aria-label="Book options" title="Book options">${I.more}</button>` : own_ ? `<button type="button" class="snb-ib" data-edit="${esc(st.nb)}" aria-label="Notebook options" title="Notebook options">${I.more}</button>` : ""}</div>
       <div class="snb-search">${I.search}<input type="search" class="snb-q" placeholder="${bk ? "Search pages" : hl ? "Search saved Scripture" : "Search notes, tags, verses"}" aria-label="${bk ? "Search pages" : hl ? "Search highlights and bookmarks" : "Search notes, tags and references"}" value="${esc(st.q)}"><button type="button" class="snb-ib sm" data-a="clear-query" aria-label="Clear search"${st.q ? "" : " hidden"}>${I.x}</button></div>
-      ${bk ? `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new" data-a="bkpg">${I.plus}New page</button></div>`
-        : hl ? `<div class="snbx-seg" role="group" aria-label="Saved Scripture">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" aria-pressed="${st.hlTab === k}" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
-        : special ? (st.nb === "trash" ? `<div class="snbx-trash-note"><p class="snb-hint">Notes in Trash are deleted for good after ${TRASH_DAYS} days.</p><button type="button" class="fx-btn small danger" data-a="empty-trash"${own().some(n => n.trash) ? "" : " disabled"}>Empty Trash</button></div>` : "") : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"], ["manual", "Manual"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
+      ${bk ? `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis fx-btn small primary snb-new" data-a="bkpg">${I.plus}New page</button></div>`
+        : hl ? `<div class="snbx-seg fx-seg" role="group" aria-label="Saved Scripture">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" aria-pressed="${st.hlTab === k}" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
+        : special ? (st.nb === "trash" ? `<div class="snbx-trash-note"><p class="snb-hint">Notes in Trash are deleted for good after ${TRASH_DAYS} days.</p><button type="button" class="fx-btn small danger" data-a="empty-trash"${own().some(n => n.trash) ? "" : " disabled"}>Empty Trash</button></div>` : "") : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis fx-btn small primary snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"], ["manual", "Manual"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
       ${(!hl && !bk && !special) ? `<div class="snbx-library-tools"><button type="button" class="fx-btn small" data-org="select" aria-pressed="${selecting}">${selecting ? "Done selecting" : "Select notes"}</button><button type="button" class="fx-btn small" data-org="import">Import file</button><div class="snbx-bulk"${selecting ? "" : " hidden"}></div></div>` : ""}
       <div class="snbx-items"></div>`;
     const q = $(".snb-q", pane), clear = $("[data-a=clear-query]", pane); let t;
@@ -3918,7 +3917,7 @@ try {
         ${btn("settings", I.paper, "This note", "This note", 'aria-haspopup="dialog"', "snbx-settings")}
       </div>` : ""}
       <div class="snbx-actions" aria-label="Note actions" role="group">
-        ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
+        ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes fx-seg" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
         <div class="snbx-action-group">${btn("bible", I.book, "Bible", "Bible", `aria-controls="snbx-bible" aria-pressed="${bibleOn}"`, "snbx-bible-toggle")}
         ${imp || bk || n.lock ? "" : btn("share-live", I.people, n.shared ? "Shared: add people" : "Share with friends", n.shared ? "Shared" : "Share", `aria-haspopup="dialog"${n.shared ? ' aria-pressed="true"' : ""}`, "snbx-share-live" + (n.shared ? " on" : ""))}
         ${imp ? "" : `<button type="button" class="snbx-action snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}</div>
@@ -4370,10 +4369,10 @@ try {
     if (!D || !panel || !c || c.imp) return;
     panel.innerHTML = `<div class="snbx-voice-heading"><strong>Voice dictation</strong><button type="button" class="snb-ib sm" data-hide aria-label="Hide dictation">${I.x}</button></div>
       <small data-privacy>Your browser may process audio online. Bibley doesn't store the audio.</small>
-      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control" data-mic>Start mic</button><meter min="0" max="1" value="0" aria-label="Microphone input level" hidden></meter></div>
+      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control fx-btn small" data-mic>Start mic</button><meter min="0" max="1" value="0" aria-label="Microphone input level" hidden></meter></div>
       <p role="status"></p><p data-partial aria-hidden="true"></p>
       <label>Review transcript<textarea class="snbx-transcript" rows="3" placeholder="Your words appear here."></textarea></label>
-      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control snbx-control-emphasis" data-add>Add to note</button><button type="button" class="snbx-action snbx-control" data-discard>Clear &amp; close</button></div>`;
+      <div class="snbx-voice-row"><button type="button" class="snbx-action snbx-control snbx-control-emphasis fx-btn small primary" data-add>Add to note</button><button type="button" class="snbx-action snbx-control fx-btn small" data-discard>Clear &amp; close</button></div>`;
     panel.hidden = false;
     const mic = $('[data-f="mic"]'); mic.setAttribute("aria-expanded", "true");
     $("[data-hide]", panel).onclick = () => { hideDictation(); mic.focus(); };
@@ -4468,7 +4467,7 @@ try {
     const d = diff(orig, out), n = d.filter(x => x[0] === "+").length || d.filter(x => x[0] === "-").length;
     const view = v => v === "orig" ? esc(orig) : v === "fixed" ? esc(out) : d.map(([op, t]) => op === "=" ? esc(t) : op === "+" ? `<ins>${esc(t)}</ins>` : `<del>${esc(t)}</del>`).join("");
     box.innerHTML = `<div class="snbx-gsum"><b>${n} change${n === 1 ? "" : "s"} suggested</b><span>${isSel ? "Your selection" : "Whole note"} \u00b7 ${esc(by)} \u00b7 Bible quotes left as they are</span></div>
-      <div class="snbx-seg snbx-gtabs" role="tablist">${[["diff", "Changes"], ["fixed", "Corrected"], ["orig", "Original"]].map(([k, l], i) => `<button type="button" class="${i ? "" : "on"}" data-gv="${k}">${l}</button>`).join("")}</div>
+      <div class="snbx-seg snbx-gtabs fx-seg" role="tablist">${[["diff", "Changes"], ["fixed", "Corrected"], ["orig", "Original"]].map(([k, l], i) => `<button type="button" class="${i ? "" : "on"}" data-gv="${k}">${l}</button>`).join("")}</div>
       <div class="snbx-gtext">${view("diff")}</div>
       <div class="snbx-gbtns"><button type="button" class="fx-btn small" data-g="no">Discard</button><button type="button" class="fx-btn small primary" data-g="ok">${I.tick}Apply Changes</button></div>`;
     box.querySelectorAll("[data-gv]").forEach(b => b.onclick = () => { box.querySelectorAll("[data-gv]").forEach(x => x.classList.toggle("on", x === b)); $(".snbx-gtext", box).innerHTML = view(b.dataset.gv); });
@@ -4551,7 +4550,7 @@ try {
     const collection = `<p class="snbx-menu-meta">${esc(lt)} · ${listNow.length} ${listNow.length === 1 ? "note" : "notes"}</p>` + B("nbmd", I.dl, "Export notebook as Markdown") + B("nbtxt", I.dl, "Export notebook as text") + B("nbprint", I.print, "Print notebook");
     const utilities = (cur.imp ? "" : B("find", I.search, "Find and replace") + B("duplicate", I.copy, "Duplicate note")) + B("speak", I.quote, speech ? "Stop reading aloud" : "Read note aloud") + B("toc", I.list, "Table of contents");
     const arrange = cur.imp ? "" : B("label", I.tag, "Color label") + (!it.shared && it.id ? B("lock", I.book, it.lock ? "Remove passcode lock" : "Lock with a passcode") : "") + B("archive", I.book, "Archive note");
-    const appearance = `<div class="snbx-seg snbx-mpaper" role="group" aria-label="Paper appearance">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" aria-pressed="${paper() === k}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div>`;
+    const appearance = `<div class="snbx-seg snbx-mpaper fx-seg" role="group" aria-label="Paper appearance">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" aria-pressed="${paper() === k}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div>`;
     modal(panel ? "This note" : "Note actions", `<div class="snbx-menu snbx-note-menu">
       ${panel ? group("Note actions", actions) : `<button type="button" class="snbx-mi snbx-show-settings" data-m="settings">${I.paper}<span>This note</span>${I.chev}</button>`}
       ${group("Writing tools", writing)}${group("Note tools", utilities)}${group("Organization", move + arrange)}${group("Export &amp; sharing", exporting)}
@@ -5159,7 +5158,7 @@ try {
       ${onPage >= 0 ? `<div class="snbx-mt">This page \u00b7 ${onPage + 1} of ${b.pages.length}</div>${B("addp", I.plus, "Add a page after this one")}${B("addc", I.plus, "Start a new chapter after this page")}${onPage > 0 ? B("up", sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), "Move page earlier") : ""}${onPage < b.pages.length - 1 ? B("down", sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), "Move page later") : ""}${B("focus", I.focus, "Focus mode")}${W ? B("post-page", I.share, "Post this page to Writings") : ""}` : ""}
       <div class="snbx-mt">Book</div>${B("toc", I.list, "Contents")}${B("det", I.edit, "Title, author and cover")}
       <div class="snbx-mt">Export book</div>${B("md", I.dl, "Export as Markdown (.md)")}${B("print", I.print, "Print / Save as PDF")}${W ? B("post", I.share, W.postedFor && W.postedFor(b.id) ? "Update book in Writings" : "Post book to Writings") : ""}
-      ${onPage >= 0 ? `<div class="snbx-mt">Paper</div><div class="snbx-seg snbx-mpaper">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div><div class="snbx-mt"></div>${B("del", I.trash, "Delete this page")}` : ""}</div>`, el => {
+      ${onPage >= 0 ? `<div class="snbx-mt">Paper</div><div class="snbx-seg snbx-mpaper fx-seg">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div><div class="snbx-mt"></div>${B("del", I.trash, "Delete this page")}` : ""}</div>`, el => {
       el.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); el.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
       el.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { const a = x.dataset.m; closeModal(); const pid = cur && cur.book === bid ? cur.n.id : null;
         if (a === "addp") addPage(bid, { after: true });
