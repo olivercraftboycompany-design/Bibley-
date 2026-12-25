@@ -12,8 +12,11 @@ Columns:
 
 ## 1. Bundled whole-Bible files (`bibles/*.json.gz`, saved whole for offline)
 
-All 15 files come from the Free Use Bible API complete JSON (bible.helloao.org), built from eBible.org (see `bibles/CREDITS.txt`).
-11 are public domain and 4 are CC BY-SA 4.0. **They are not "all public domain"**: the CC BY-SA ones need attribution and
+The 15 English files come from the Free Use Bible API complete JSON (bible.helloao.org), built from eBible.org (see `bibles/CREDITS.txt`).
+11 are public domain and 4 are CC BY-SA 4.0. On December 24, 2026 (service worker bibley-v145) Bibley adds 15 files in other languages
+(built by `tools/bible-languages-build.py`, 14 from bible.helloao.org / eBible.org and the Almeida from CrossWire): 12 public domain,
+2 CC BY-SA 4.0 (tglulb, hinirv) and the Almeida (public-domain 1911 text, GPL electronic edition). They are re-numbered to the KJV
+verse numbering the rest of Bibley uses (Malachi 4, Joel 3, Psalm numbers and titles, Romans 16:25-27); the words are unchanged. **They are not "all public domain"**: the CC BY-SA ones need attribution and
 share-alike, which the app gives in each chapter header (`sourceLabel`) and in `THIRD-PARTY-NOTICES.md`.
 
 | Id | Translation | Licence | Source / terms | Display | Offline cache | AI |
@@ -33,6 +36,17 @@ share-alike, which the app gives in each chapter header (`sourceLabel`) and in `
 | t4t | Translation for Translators | CC BY-SA 4.0, © 2008-2017 Ellis W. Deibler, Jr. | https://ebible.org/Scriptures/details.php?id=eng-t4t | Yes, with attribution | Yes | Yes |
 | ulb | Unlocked Literal Bible | CC BY-SA 4.0, © 2017 Door43 World Missions Community | https://ebible.org/Scriptures/details.php?id=engULB | Yes, with attribution | Yes | Yes |
 | lsv | Literal Standard Version | CC BY-SA 4.0, © 2020 Covenant Press | https://ebible.org/Scriptures/details.php?id=englsv | Yes, with attribution | Yes | Yes |
+| rvr1909 | Reina-Valera 1909 (Spanish) | Public domain | https://ebible.org/Scriptures/details.php?id=spaRV1909 | Yes | Yes | Yes |
+| lsg | Louis Segond 1910 (French) | Public domain | https://ebible.org/Scriptures/details.php?id=fraLSG | Yes | Yes | Yes |
+| lut1912 | Lutherbibel 1912 (German) | Public domain | https://ebible.org/Scriptures/details.php?id=deu1912 | Yes | Yes | Yes |
+| riveduta | Riveduta 1927 (Italian) | Public domain | https://ebible.org/Scriptures/details.php?id=ita1927 | Yes | Yes | Yes |
+| diodati | Diodati, 1885 edition (Italian) | Public domain | https://ebible.org/Scriptures/details.php?id=ita1885 | Yes | Yes | Yes |
+| synodal | Russian Synodal Translation 1876 | Public domain | https://ebible.org/Scriptures/details.php?id=russyn | Yes | Yes | Yes |
+| cuvs | Chinese Union Version, Simplified script | Public domain (per eBible.org) | https://ebible.org/Scriptures/details.php?id=cmn-cu89s | Yes | Yes | Yes |
+| kor1910 | Korean Bible 1910 | Public domain (a few verses are missing in the eBible.org source and show as gaps) | https://ebible.org/Scriptures/details.php?id=kor | Yes | Yes | Yes |
+| vandyck | Smith-Van Dyck Arabic Bible 1865 (right-to-left) | Public domain | https://ebible.org/Scriptures/details.php?id=arb-vd | Yes | Yes | Yes |
+| tglulb | Tagalog Unlocked Literal Bible | CC BY-SA 4.0, © 2018 Door43 World Missions Community | https://ebible.org/Scriptures/details.php?id=tglulb | Yes, with attribution | Yes | Yes |
+| vie1934 | Vietnamese Bible 1925/1934 (Kinh Thánh) | Public domain | https://ebible.org/Scriptures/details.php?id=vie1934 | Yes | Yes | Yes |
 
 CC BY-SA 4.0 conditions (from each eBible.org page): include the copyright and source, mark changes (Bibley changes only
 whitespace), and share derived files under the same licence. The bundles are shared under CC BY-SA 4.0 (see `LICENSE` note).

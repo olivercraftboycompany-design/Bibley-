@@ -677,8 +677,8 @@
   };
   let cardStyle = "night";
   function wrap(ctx, text, maxW) {
-    const words = text.split(/\s+/), lines = []; let line = "";
-    for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+    const toks = String(text).match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]+|\s+/g) || [], lines = []; let line = "", gap = false;
+    for (const w of toks) { if (/^\s+$/.test(w)) { gap = true; continue; } const t = line ? line + (gap ? " " : "") + w : w; gap = false; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line); return lines;
   }
   async function drawCard(canvas, d) {
@@ -694,7 +694,9 @@
     let size = 72, lines, lh;
     for (; size >= 30; size -= 2) { ctx.font = `400 ${size}px 'Source Serif 4', Georgia, serif`; lines = wrap(ctx, text, maxW); lh = size * 1.42; if (lines.length * lh <= bottom - top) break; }
     ctx.fillStyle = s.ink; const blockH = lines.length * lh; let y = top + (bottom - top - blockH) / 2 + size;
+    try { ctx.direction = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(text) ? "rtl" : "ltr"; } catch (e) {}
     for (const l of lines) { ctx.fillText(l, W / 2, y); y += lh; }
+    try { ctx.direction = "ltr"; } catch (e) {}
     ctx.fillStyle = s.gold; ctx.fillRect(W / 2 - 40, H - 262, 80, 3);
     ctx.font = "600 50px Fraunces, Georgia, serif"; ctx.fillText(d.ref, W / 2, H - 190);
     ctx.font = "400 30px 'Source Serif 4', Georgia, serif"; ctx.globalAlpha = .8; ctx.fillStyle = s.ink; ctx.fillText(vname(d.version) + "  ·  Bibley", W / 2, H - 135); ctx.globalAlpha = 1;

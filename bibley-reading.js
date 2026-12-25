@@ -129,6 +129,7 @@
       } else if (state === "apart") { label = "\u2014"; title = "The two panes show different chapters. Open the same chapter in both to see the differences."; }
       else if (state === "wait") { label = "\u2026"; title = "Waiting for both chapters to load"; }
       else if (state === "missing") { label = "\u2014"; title = "This chapter couldn't be loaded in one of the translations, so there is nothing to compare."; }
+      else if (state === "lang") { label = "\u2014"; title = "The two translations are in different languages, so word differences aren't marked."; }
     }
     t.innerHTML = label;
     c.title = title; c.setAttribute("aria-label", title);
@@ -173,6 +174,7 @@
       lastDiff = null;
       paintChip(paneEl(".reader-inner .state-msg", "a") || paneEl(".reader-inner .state-msg", "b") ? "missing" : "wait"); return;
     }
+    if ((shownA.lang || "en").split("-")[0] !== (shownB.lang || "en").split("-")[0]) { lastDiff = null; paintChip("lang"); return; }
     const r = diffChapters(va, vb); lastDiff = { r, b: pa.bookIdx, c: pa.chapter, va: pa.version, vb: pb.version };
     [["a", r.a], ["b", r.b]].forEach(([k, list]) => {
       const byNum = new Map(list.map(v => [v.verse, v]));

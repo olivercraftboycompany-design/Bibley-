@@ -14,6 +14,14 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
   were joined to verse text are kept in a separate field and shown apart from the verses). These changes are Bibley's, not the licensors'.
 - Biblica® Open New Arabic Version 2012 © 1988, 1997, 2012 Biblica, Inc.®: CC BY-SA 4.0. Unmodified.
 - Hindi and Bengali Indian Revised Version © 2017-2019 Bridge Connectivity Solutions: CC BY-SA 4.0. Unmodified.
+- Other-language whole-Bible files (added 2026-12-24), from eBible.org via the Free Use Bible API (bible.helloao.org): Reina-Valera 1909,
+  Louis Segond 1910, Lutherbibel 1912, Riveduta 1927, Diodati 1885, Russian Synodal 1876, Chinese Union Version (Simplified and
+  Traditional), Korean Bible 1910, Smith-Van Dyck Arabic 1865, Clementine Vulgate 1598, Vietnamese Bible 1925/1934: public domain.
+  Tagalog Unlocked Literal Bible © 2018 Door43 World Missions Community: CC BY-SA 4.0. Words unchanged; verses re-numbered to the
+  KJV numbering and spacing normalized (Bibley's changes, not the licensors').
+- Almeida 1911 (Portuguese): the 1911 text is public domain; the electronic edition used is CrossWire's `PorAlmeida1911` module
+  (OCR and proofread, https://www.crosswire.org/sword/modules/ModInfo.jsp?modName=PorAlmeida1911), distributed under the
+  GNU General Public License. `bibles/almeida.json.gz` is a converted copy of that edition and is shared under the GPL.
 - ESV® Bible © 2001 by Crossway, a publishing ministry of Good News Publishers; all rights reserved; read live one chapter at a time
   from bolls.life, not redistributed as files, never sent to an AI (10.10.11).
 - NKJV, NLT, CSB, NASB, LSB, MEV, RSV, CEB, AMP, MSG, GNT, ERV, NLV, CEV, CJB, TLV, NRSV-CE, ISV, NABRE, RSV-CE, NJB,

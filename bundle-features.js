@@ -873,8 +873,8 @@ try {
   };
   let cardStyle = "night";
   function wrap(ctx, text, maxW) {
-    const words = text.split(/\s+/), lines = []; let line = "";
-    for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+    const toks = String(text).match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]+|\s+/g) || [], lines = []; let line = "", gap = false;
+    for (const w of toks) { if (/^\s+$/.test(w)) { gap = true; continue; } const t = line ? line + (gap ? " " : "") + w : w; gap = false; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line); return lines;
   }
   async function drawCard(canvas, d) {
@@ -890,7 +890,9 @@ try {
     let size = 72, lines, lh;
     for (; size >= 30; size -= 2) { ctx.font = `400 ${size}px 'Source Serif 4', Georgia, serif`; lines = wrap(ctx, text, maxW); lh = size * 1.42; if (lines.length * lh <= bottom - top) break; }
     ctx.fillStyle = s.ink; const blockH = lines.length * lh; let y = top + (bottom - top - blockH) / 2 + size;
+    try { ctx.direction = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(text) ? "rtl" : "ltr"; } catch (e) {}
     for (const l of lines) { ctx.fillText(l, W / 2, y); y += lh; }
+    try { ctx.direction = "ltr"; } catch (e) {}
     ctx.fillStyle = s.gold; ctx.fillRect(W / 2 - 40, H - 262, 80, 3);
     ctx.font = "600 50px Fraunces, Georgia, serif"; ctx.fillText(d.ref, W / 2, H - 190);
     ctx.font = "400 30px 'Source Serif 4', Georgia, serif"; ctx.globalAlpha = .8; ctx.fillStyle = s.ink; ctx.fillText(vname(d.version) + "  ·  Bibley", W / 2, H - 135); ctx.globalAlpha = 1;
@@ -1149,6 +1151,7 @@ try {
       } else if (state === "apart") { label = "\u2014"; title = "The two panes show different chapters. Open the same chapter in both to see the differences."; }
       else if (state === "wait") { label = "\u2026"; title = "Waiting for both chapters to load"; }
       else if (state === "missing") { label = "\u2014"; title = "This chapter couldn't be loaded in one of the translations, so there is nothing to compare."; }
+      else if (state === "lang") { label = "\u2014"; title = "The two translations are in different languages, so word differences aren't marked."; }
     }
     t.innerHTML = label;
     c.title = title; c.setAttribute("aria-label", title);
@@ -1193,6 +1196,7 @@ try {
       lastDiff = null;
       paintChip(paneEl(".reader-inner .state-msg", "a") || paneEl(".reader-inner .state-msg", "b") ? "missing" : "wait"); return;
     }
+    if ((shownA.lang || "en").split("-")[0] !== (shownB.lang || "en").split("-")[0]) { lastDiff = null; paintChip("lang"); return; }
     const r = diffChapters(va, vb); lastDiff = { r, b: pa.bookIdx, c: pa.chapter, va: pa.version, vb: pb.version };
     [["a", r.a], ["b", r.b]].forEach(([k, list]) => {
       const byNum = new Map(list.map(v => [v.verse, v]));

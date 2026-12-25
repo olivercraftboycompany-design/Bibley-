@@ -1960,7 +1960,7 @@ try {
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
-    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 15 whole-Bible files (11 public domain, like the KJV, BSB and WEB, and 4 openly licensed under CC BY-SA 4.0) save whole with Save for offline; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
+    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 30 whole-Bible files (15 English and 15 in other languages: Spanish, Portuguese, French, German, Italian, Russian, Chinese, Korean, Arabic, Latin, Tagalog, Vietnamese and Hindi; public domain or openly licensed) save whole with Save for offline; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
     ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
@@ -4970,8 +4970,8 @@ try {
   const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; if (!/^(auto|light|dark)$/.test(p.text)) p.text = "auto"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
 
   function wrapLines(ctx, text, maxW) {
-    const words = text.split(/\s+/).filter(Boolean), lines = []; let line = "";
-    for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+    const toks = String(text).match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]+|\s+/g) || [], lines = []; let line = "", gap = false;
+    for (const w of toks) { if (/^\s+$/.test(w)) { gap = true; continue; } const t = line ? line + (gap ? " " : "") + w : w; gap = false; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line); return lines;
   }
   async function fontsReady(fontKey) {
@@ -5005,10 +5005,12 @@ try {
     ctx.fillStyle = panel; ctx.fillRect(0, 0, W, H);
     if (bg.classic && o.mark) { ctx.save(); ctx.fillStyle = bg.accent; ctx.textAlign = "center"; ctx.font = "600 30px Fraunces, Georgia, serif"; const hs = String.fromCharCode(8202); ctx.fillText(("\u2726  BIBLEY  \u2726").split("").join(hs), W / 2, Math.max(150, y0 - Math.max(70, px * 1.1))); ctx.restore(); }
     ctx.fillStyle = bg.ink; ctx.font = font.css(px);
+    try { ctx.direction = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(text) ? "rtl" : "ltr"; } catch (e) {}
     const sh = o.shadow !== false;
     ctx.shadowColor = bg.light ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.45)"; ctx.shadowBlur = sh ? 18 : 0; ctx.shadowOffsetY = sh ? 2 : 0;
     let y = y0 + px;
     for (const l of lines) { ctx.fillText(l, x, y); y += lh; }
+    try { ctx.direction = "ltr"; } catch (e) {}
     const refY = y0 + blockH + Math.max(70, px * .9);
     ctx.shadowBlur = sh ? 10 : 0; ctx.fillStyle = bg.accent;
     const lineX = o.align === "left" ? padX : o.align === "right" ? W - padX - 90 : W / 2 - 45;

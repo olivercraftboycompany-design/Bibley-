@@ -51,3 +51,12 @@ Thank you to both readers for giving their recordings away freely.
 - Licence: **MIT** (full text in `vendor/voiceclean/LICENSE`).
 - Used for: cleaning the microphone (hum, steady noise, clicks) in Call Bibley, notebook dictation and Fellowship calls, when
   Settings > Audio > "Clean up my microphone (voiceclean)" is on. Files are vendored unmodified in `vendor/voiceclean/`.
+
+## Bible translations in other languages: `bibles/*.json.gz` (added 2026-12-24)
+- Reina-Valera 1909, Louis Segond 1910, Lutherbibel 1912, Riveduta 1927, Diodati 1885, Russian Synodal 1876, Chinese Union Version
+  (Simplified / Traditional), Korean Bible 1910, Smith-Van Dyck Arabic 1865, Clementine Vulgate 1598, Vietnamese Bible 1925/1934:
+  **public domain**, from eBible.org (https://ebible.org) via the Free Use Bible API (https://bible.helloao.org).
+- Tagalog Unlocked Literal Bible © 2018 Door43 World Missions Community and Hindi Indian Revised Version © 2017-2019 Bridge
+  Connectivity Solutions: **CC BY-SA 4.0**; the converted files are shared under CC BY-SA 4.0.
+- Almeida 1911 (Portuguese): public-domain text; electronic edition CrossWire `PorAlmeida1911` (**GNU GPL**); the converted file is GPL.
+- Built by `tools/bible-languages-build.py`, which re-numbers verses to the KJV numbering (details in `bibles/CREDITS.txt`).

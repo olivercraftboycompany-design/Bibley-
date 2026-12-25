@@ -59,7 +59,7 @@ nv.serviceWorker.addEventListener("controllerchange",check);
 api.state="off";check();
 }catch(e){}})();</script>
 <title>Bibley &#x2014; Bible Reader</title>
-<meta name="description" content="Read the Bible in 61 versions (15 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
+<meta name="description" content="Read the Bible in 72 versions in 20 languages (30 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
 <meta name="theme-color" content="#0f1524" />
 <meta name="color-scheme" content="dark" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -207,6 +207,11 @@ api.state="off";check();
   .chapter-heading .left .eyebrow { font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:#c9a86799; margin-bottom:8px; }
   .chapter-heading h1 { font-family:'Fraunces'; font-weight:500; font-size:32px; margin:0; }
   .chapter-heading h1 .chnum { color:var(--gold); }
+  .chapter-heading .bk-en { font-size:12px; letter-spacing:.08em; color:var(--ink-dim, #9a9a9a); margin-top:4px; }
+  .verses-text.vt-intl { font-family:var(--fx-verse-font, 'Source Serif 4'), 'Noto Serif', 'Noto Serif SC', 'Noto Serif TC', 'Noto Serif KR', 'Noto Naskh Arabic', 'Noto Serif Devanagari', 'Songti SC', 'PMingLiU', 'AppleMyungjo', 'Batang', 'Geeza Pro', 'Kohinoor Devanagari', serif; }
+  .verses-text.vt-intl:lang(zh), .verses-text.vt-intl:lang(ko) { line-break:strict; word-break:normal; overflow-wrap:anywhere; letter-spacing:.02em; }
+  .verses-text.vt-rtl { direction:rtl; text-align:right; unicode-bidi:isolate; }
+  .verses-text.vt-rtl sup { margin:0 0 0 .25em; }
   .chapter-heading .right button { background:none; border:1px solid var(--border); color:var(--gold); padding:6px 10px; border-radius:8px; font-family:'Fraunces'; font-size:12px; cursor:pointer; }
   .chapter-heading .right button.active { background:var(--gold); color:var(--bg); }
 
@@ -705,8 +710,26 @@ api.state="off";check();
     gnv:{hao:"eng_gnv", tag:"classic", lic:"public domain", ed:"Geneva Bible, 1599 edition (eBible.org enggnv)", rev:"2024-03-16", got:"2026-10-16"},
     dra:{hao:"eng_dra", tag:"classic", lic:"public domain", ed:"Douay-Rheims, 1899 American edition (eBible.org engDRA)", got:"2026-10-16"},
     webster:{hao:"eng_wbs", tag:"classic", lic:"public domain", ed:"Noah Webster Bible, 1833 (eBible.org engwebster)", rev:"2024-08-01", got:"2026-10-16"},
-    rv:{hao:"eng_rv5", tag:"classic", lic:"public domain", dv:2, ed:"Revised Version (eBible.org eng-rv)", got:"2026-10-16"}
+    rv:{hao:"eng_rv5", tag:"classic", lic:"public domain", dv:2, ed:"Revised Version (eBible.org eng-rv)", got:"2026-10-16"},
+    rvr1909:{hao:"spa_r09", lang:"es", lic:"public domain", ed:"Reina-Valera 1909 (eBible.org spaRV1909)", got:"2026-12-24"},
+    almeida:{lang:"pt", live:1, note:"Almeida 1911 text: public domain. Electronic edition: CrossWire PorAlmeida1911 (OCR, proofread), GNU GPL. Text unchanged except spacing.", lic:"public domain (1911 text)", ed:"Almeida, 1911 reprint (Revista e Corrigida); electronic edition CrossWire PorAlmeida1911, GPL", got:"2026-12-24"},
+    lsg:{hao:"fra_lsg", lang:"fr", lic:"public domain", ed:"Louis Segond 1910 (eBible.org fraLSG)", got:"2026-12-24"},
+    lut1912:{hao:"deu_l12", lang:"de", lic:"public domain", ed:"Lutherbibel 1912 (eBible.org deu1912)", got:"2026-12-24"},
+    cuvs:{hao:"cmn_cu1", lang:"zh-Hans", lic:"public domain", ed:"Chinese Union Version, Simplified script (eBible.org cmn-cu89s)", got:"2026-12-24"},
+    cuv:{hao:"cmn_cuv", lang:"zh-Hant", live:1, lic:"public domain", ed:"Chinese Union Version, Traditional script (eBible.org cmn-cu89t)", got:"2026-12-24"},
+    kor1910:{hao:"kor_old", lang:"ko", lic:"public domain", ed:"Korean Bible 1910 (eBible.org kor; a few verses missing in the source)", got:"2026-12-24"},
+    riveduta:{hao:"ita_riv", lang:"it", lic:"public domain", ed:"Riveduta 1927 (eBible.org ita1927)", got:"2026-12-24"},
+    diodati:{hao:"ita_dio", lang:"it", lic:"public domain", ed:"Diodati, 1885 edition (eBible.org ita1885)", got:"2026-12-24"},
+    synodal:{hao:"rus_syn", lang:"ru", lic:"public domain", ed:"Russian Synodal Translation 1876 (eBible.org russyn)", got:"2026-12-24"},
+    vandyck:{hao:"arb_vdv", lang:"ar", dir:"rtl", lic:"public domain", ed:"Smith-Van Dyck Arabic Bible 1865 (eBible.org arb-vd)", got:"2026-12-24"},
+    clementine:{hao:"lat_clv", lang:"la", live:1, lic:"public domain", ed:"Clementine Vulgate 1598 (eBible.org latVUC); 66 books, Greek additions to Daniel and Esther not shown", got:"2026-12-24"},
+    tglulb:{hao:"tgl_ulb", lang:"tl", lic:"CC BY-SA 4.0, Door43", ed:"Tagalog Unlocked Literal Bible, \u00a9 2018 Door43 World Missions Community (eBible.org tglulb)", got:"2026-12-24"},
+    vie1934:{hao:"vie_1934", lang:"vi", lic:"public domain", ed:"Vietnamese Bible 1925/1934 (eBible.org vie1934)", got:"2026-12-24"},
+    hinirv:{hao:"HINIRV", lang:"hi", lic:"CC BY-SA 4.0, Bridge Connectivity Solutions", ed:"Hindi Indian Revised Version, \u00a9 2017-2019 Bridge Connectivity Solutions (eBible.org hin2017)", got:"2026-12-24"}
   };
+  function versionLang(v){ const jb=JSON_BIBLES[v]; return jb && jb.lang ? jb.lang : ({arbnav:"ar", hbomas:"he", benirv:"bn", rccv:"ro", bkr:"cs", cherokee:"chr"})[v] || "en"; }
+  function versionDir(v){ const jb=JSON_BIBLES[v]; return (jb && jb.dir) || ({arbnav:"rtl", hbomas:"rtl"})[v] || "ltr"; }
+  function nativeBookName(v, bookIdx){ const d=jsonBibleMem[v]; const n=d && Array.isArray(d.n) ? String(d.n[bookIdx]||"").trim() : ""; if(!n) return ""; return n===n.toUpperCase() && n!==n.toLowerCase() ? n.charAt(0)+n.slice(1).toLowerCase().replace(/(\s)(\S)/g,(m,a,b)=> a+b.toUpperCase()) : n; }
   function editionLine(id){
     const jb=JSON_BIBLES[id]; if(!jb || !jb.ed) return "";
     const day=d=>{ const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (+m[3])+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]+" "+m[1] : String(d||""); };
@@ -783,16 +806,53 @@ api.state="off";check();
       ["spe","SPE \u2014 Samaritan Pentateuch in English (Genesis-Deuteronomy)"],
       ["lbp","LBP \u2014 Lamsa Peshitta 1933 (from Aramaic)"]
     ]],
+    ["Espa\u00f1ol \u00b7 Spanish", [
+      ["rvr1909","RVR1909 \u2014 Reina-Valera 1909 (Spanish)"]
+    ]],
+    ["Portugu\u00eas \u00b7 Portuguese", [
+      ["almeida","Almeida \u2014 Jo\u00e3o Ferreira de Almeida 1911 (Portuguese)"]
+    ]],
+    ["Fran\u00e7ais \u00b7 French", [
+      ["lsg","LSG \u2014 Louis Segond 1910 (French)"]
+    ]],
+    ["Deutsch \u00b7 German", [
+      ["lut1912","LUT1912 \u2014 Lutherbibel 1912 (German)"]
+    ]],
+    ["Italiano \u00b7 Italian", [
+      ["riveduta","Riveduta \u2014 Riveduta 1927 (Italian)"],
+      ["diodati","Diodati \u2014 Giovanni Diodati 1885 (Italian)"]
+    ]],
+    ["\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u00b7 Russian", [
+      ["synodal","\u0421\u0438\u043d\u043e\u0434\u0430\u043b\u044c\u043d\u044b\u0439 \u2014 Russian Synodal 1876 (Russian)"]
+    ]],
+    ["\u4e2d\u6587 \u00b7 Chinese", [
+      ["cuvs","\u548c\u5408\u672c \u2014 Chinese Union Version, Simplified (Chinese)"],
+      ["cuv","\u548c\u5408\u672c\u7e41 \u2014 Chinese Union Version, Traditional (Chinese)"]
+    ]],
+    ["\ud55c\uad6d\uc5b4 \u00b7 Korean", [
+      ["kor1910","\uc131\uacbd 1910 \u2014 Korean Bible 1910 (Korean)"]
+    ]],
+    ["\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u00b7 Arabic", [
+      ["vandyck","Van Dyck \u2014 Smith-Van Dyck 1865 (Arabic)"],
+      ["arbnav","Arabic NAV \u2014 New Arabic Version (Arabic)"]
+    ]],
+    ["Tagalog \u00b7 Filipino", [
+      ["tglulb","Tagalog ULB \u2014 Tagalog Unlocked Literal Bible (Tagalog)"]
+    ]],
+    ["Ti\u1ebfng Vi\u1ec7t \u00b7 Vietnamese", [
+      ["vie1934","KT1934 \u2014 Kinh Th\u00e1nh 1934 (Vietnamese)"]
+    ]],
+    ["\u0939\u093f\u0928\u094d\u0926\u0940 / \u09ac\u09be\u0982\u09b2\u09be \u00b7 Hindi & Bengali", [
+      ["hinirv","Hindi IRV \u2014 Indian Revised Version (Hindi)"],
+      ["benirv","Bengali IRV \u2014 Indian Revised Version (Bengali)"]
+    ]],
+    ["Latina \u00b7 Latin", [
+      ["clementine","Clementine \u2014 Latin Vulgate 1598 (Latin)"]
+    ]],
     ["Other languages", [
-      ["clementine","Clementine \u2014 Latin Vulgate (Latin)"],
-      ["almeida","Almeida \u2014 Portuguese (Revista e Corrigida, 1911)"],
       ["rccv","RCCV \u2014 Cornilescu (Romanian)"],
-      ["cuv","CUV \u2014 Chinese Union Version"],
       ["bkr","BKR \u2014 Bible kralick\u00e1 (Czech)"],
       ["cherokee","Cherokee \u2014 New Testament"],
-      ["arbnav","Arabic NAV \u2014 New Arabic Version"],
-      ["hinirv","Hindi IRV \u2014 Indian Revised Version"],
-      ["benirv","Bengali IRV \u2014 Indian Revised Version"],
       ["hbomas","Hebrew Masoretic \u2014 Old Testament"]
     ]]
   ];
@@ -803,7 +863,7 @@ api.state="off";check();
   function bollsHasBook(v, bookIdx){ const r=BOLLS_BOOKS[v]; return !r || (bookIdx+1>=r[0] && bookIdx+1<=r[1]); }
   function versionChapterTotal(v){ return BOLLS_BOOKS[v] ? BOOKS.reduce((a,b,i)=> a+(bollsHasBook(v,i) ? b[2] : 0), 0) : ALL_CHAPTERS; }
   const BAPI_IDS = { almeida:"arc1911" };
-  const HAO_LIC = { arbnav:"Biblica\u00ae Open New Arabic Version 2012 \u00a9 1988, 1997, 2012 Biblica, Inc.\u00ae \u00b7 CC BY-SA 4.0", hinirv:"\u00a9 2017-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", benirv:"\u00a9 2018-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", hbomas:"public domain", bsb:"public domain" };
+  const HAO_LIC = { arbnav:"Biblica\u00ae Open New Arabic Version 2012 \u00a9 1988, 1997, 2012 Biblica, Inc.\u00ae \u00b7 CC BY-SA 4.0", hinirv:"\u00a9 2017-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", benirv:"\u00a9 2018-2019 Bridge Connectivity Solutions \u00b7 CC BY-SA 4.0", hbomas:"public domain", bsb:"public domain", tglulb:"\u00a9 2018 Door43 World Missions Community \u00b7 CC BY-SA 4.0" };
   function aiMaySeeText(v){ return String(v||"").toLowerCase()!=="esv"; }
   window.BibleyLicense = { aiMaySeeText };
   function trimEsvMemory(keep){
@@ -1056,7 +1116,7 @@ api.state="off";check();
       if(err && err.message==="not-in-this-translation") throw err;
       console.info("Offline JSON for "+version+" not ready ("+(err&&err.message)+"), reading live");
       if(err && err.message!=="offline" && navigator.onLine!==false) jsonBibleStore[version] = { ok:false, error: "the download failed ("+String(err.message||err).slice(0,60)+")" };
-      if(BOLLS_CODES[version] || HAO_IDS[version] || version==="web" || version==="kjv" || version==="asv" || version==="darby" || version==="dra") return legacyChapter(version, bookIdx, chapter);
+      if(jb.live || BOLLS_CODES[version] || HAO_IDS[version] || version==="web" || version==="kjv" || version==="asv" || version==="darby" || version==="dra") return legacyChapter(version, bookIdx, chapter);
       return fetchHaoChapter(jb.hao, bookIdx, chapter);
     });
   }
@@ -1353,9 +1413,13 @@ api.state="off";check();
   }
   let searchIndexBuild = null;
 
+  const ssFoldCache = new WeakMap();
+  function ssFold(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f\u064b-\u0652\u0670]/g,"").normalize("NFC").toLowerCase(); }
   function updateSsScopeLabel(){
     const idx=getSearchIndex();
     const version=panes.a.version;
+    if(JSON_BIBLES[version] && jsonBibleMem[version]){ ssScopeLabel.textContent = `Searching the whole Bible (${versionName(version)}, offline file)`; ssWholeBibleBtn.textContent = "Whole Bible ready"; return; }
+    if(JSON_BIBLES[version]){ ssScopeLabel.textContent = "Searching chapters you've viewed"; ssWholeBibleBtn.textContent = "Search whole Bible"; return; }
     const built = idx.version===version ? Object.keys(idx.chapters||{}).length : 0;
     const total = BOOKS.reduce((sum,b)=> sum+b[2], 0);
     if(built>=total){
@@ -1373,6 +1437,13 @@ api.state="off";check();
   async function buildWholeBibleIndex(){
     if(searchIndexBuild) return;
     const version = panes.a.version;
+    if(JSON_BIBLES[version]){
+      ssWholeBibleBtn.disabled = true; ssScopeLabel.textContent = "Loading "+versionName(version)+"\u2026";
+      try { await loadJsonBible(version); } catch(err){ console.warn("Whole-Bible search: "+version+" file not loaded", err); }
+      ssWholeBibleBtn.disabled = false; updateSsScopeLabel();
+      if(scriptureSearchInput.value.trim().length>=2) runScriptureSearch(scriptureSearchInput.value.trim());
+      return;
+    }
     if(noBulkDownload(version)){ bAlert("The "+versionName(version)+" terms don't allow bulk downloading, so whole-Bible search isn't available for it. Chapters you've opened are still searchable.", { title: "Whole-Bible search unavailable" }); return; }
     let idx = getSearchIndex();
     if(idx.version !== version) idx = { version, chapters:{} };
@@ -1434,7 +1505,7 @@ api.state="off";check();
 
   function runScriptureSearch(q){
     if(q.length<2){ ssResults.classList.remove("has-items"); ssResults.innerHTML=""; return; }
-    const qLow=q.toLowerCase();
+    const qLow=ssFold(q);
     const results=[];
     const seen=new Set();
     function addResult(r){
@@ -1444,17 +1515,21 @@ api.state="off";check();
       const [version, bookKey, chapter] = key.split("/");
       const bookEntry = BOOKS.find(b=> b[0]===bookKey); if(!bookEntry) return;
       (cache[key]||[]).forEach(v=>{
-        if(v.text.toLowerCase().includes(qLow)) addResult({version, bookName:bookEntry[1], bookIdx:BOOKS.indexOf(bookEntry), chapter:Number(chapter), verse:v.verse, text:v.text});
+        if(ssFold(v.text).includes(qLow)) addResult({version, bookName:bookEntry[1], bookIdx:BOOKS.indexOf(bookEntry), chapter:Number(chapter), verse:v.verse, text:v.text});
       });
     });
     const idx=getSearchIndex();
-    const wholeBibleAvailable = idx.version===panes.a.version && idx.chapters && Object.keys(idx.chapters).length>0;
-    if(wholeBibleAvailable){
+    const jv=panes.a.version, jd=JSON_BIBLES[jv] && jsonBibleMem[jv];
+    const wholeBibleAvailable = !!jd || (idx.version===panes.a.version && idx.chapters && Object.keys(idx.chapters).length>0);
+    if(jd){
+      if(!ssFoldCache.has(jd)){ const L=[]; jd.b.forEach((bk, bi)=> (bk||[]).forEach((ch, ci)=> (ch||[]).forEach((t, vi)=>{ if(t) L.push([bi, ci+1, vi+1, ssFold(t), t]); }))); ssFoldCache.set(jd, L); }
+      for(const r of ssFoldCache.get(jd)){ if(r[3].includes(qLow)) addResult({version:jv, bookName:BOOKS[r[0]][1], bookIdx:r[0], chapter:r[1], verse:r[2], text:r[4]}); }
+    } else if(wholeBibleAvailable){
       Object.keys(idx.chapters).forEach(key=>{
         const [bookKey, chapter] = key.split("/");
         const bookEntry = BOOKS.find(b=> b[0]===bookKey); if(!bookEntry) return;
         idx.chapters[key].forEach(([verse, text])=>{
-          if(text.toLowerCase().includes(qLow)) addResult({version:idx.version, bookName:bookEntry[1], bookIdx:BOOKS.indexOf(bookEntry), chapter:Number(chapter), verse, text});
+          if(ssFold(text).includes(qLow)) addResult({version:idx.version, bookName:bookEntry[1], bookIdx:BOOKS.indexOf(bookEntry), chapter:Number(chapter), verse, text});
         });
       });
     }
@@ -1462,7 +1537,7 @@ api.state="off";check();
     ssResults.classList.add("has-items");
     if(!results.length){
       ssResults.innerHTML = wholeBibleAvailable
-        ? `<div class="ss-note">No matches found in the whole Bible (${versionName(idx.version)}).</div>`
+        ? `<div class="ss-note">No matches found in the whole Bible (${versionName(jd ? jv : idx.version)}).</div>`
         : `<div class="ss-note">No matches in chapters you've viewed yet. Tap "Search whole Bible" above to search every chapter, not just ones you've opened.</div>`;
       return;
     }
@@ -1471,7 +1546,7 @@ api.state="off";check();
     ssResults.innerHTML = `<div class="ss-note">${results.length} match${results.length===1?"":"es"}${results.length>60?" (showing first 60)":""}</div>` +
       capped.map(r=> `<div class="ss-item" data-bookidx="${r.bookIdx}" data-chapter="${r.chapter}" data-version="${r.version}">
         <div class="ss-ref">${r.bookName} ${r.chapter}:${r.verse}</div>
-        <div class="ss-text">${escapeHtml(r.text).replace(re, m=>`<mark>${m}</mark>`)}</div>
+        <div class="ss-text" lang="${versionLang(r.version)}" dir="${versionDir(r.version)==="rtl" ? "rtl" : "auto"}">${escapeHtml(r.text).replace(re, m=>`<mark>${m}</mark>`)}</div>
       </div>`).join("");
     ssResults.querySelectorAll(".ss-item").forEach(el=>{
       el.addEventListener("click", ()=>{
@@ -2150,9 +2225,12 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     const cont=document.createElement("div"); cont.className="fade-in";
     const head=document.createElement("div"); head.className="chapter-heading";
     const isBm=isBookmarked(p.bookIdx,p.chapter);
-    head.innerHTML=`<div class="left"><div class="eyebrow"${JSON_BIBLES[p.version] ? ` title="${escapeHtml(editionLine(p.version))}"` : ""}>${versionName(p.version)} \u00b7 ${sourceLabel(p.version)}</div><h1>${book[1]} <span class="chnum">${p.chapter}</span></h1></div><div class="right"><button id="chapBmBtn-${paneKey}" class="${isBm?"active":""}">${isBm?"Bookmarked":"Bookmark"}</button></div>`;
+    const vLang=versionLang(p.version), vDir=versionDir(p.version), nbk=vLang!=="en" ? nativeBookName(p.version, p.bookIdx) : "";
+    head.innerHTML=`<div class="left"><div class="eyebrow"${JSON_BIBLES[p.version] ? ` title="${escapeHtml(editionLine(p.version))}"` : ""}>${versionName(p.version)} \u00b7 ${sourceLabel(p.version)}</div><h1${nbk ? ` lang="${vLang}" title="${escapeHtml(book[1])}"` : ""}>${nbk ? escapeHtml(nbk) : book[1]} <span class="chnum">${p.chapter}</span></h1>${nbk && nbk.toLowerCase()!==book[1].toLowerCase() ? `<div class="bk-en">${book[1]}</div>` : ""}</div><div class="right"><button id="chapBmBtn-${paneKey}" class="${isBm?"active":""}">${isBm?"Bookmarked":"Bookmark"}</button></div>`;
     cont.appendChild(head);
     const vEl=document.createElement("div"); vEl.className="verses-text";
+    if(vLang!=="en"){ vEl.lang=vLang; vEl.classList.add("vt-intl"); }
+    if(vDir==="rtl"){ vEl.dir="rtl"; vEl.classList.add("vt-rtl"); }
     const highlights=getHighlights();
     const isT4T = p.version==="t4t", hasSelah = p.bookIdx===18 || p.bookIdx===34;
     verses.forEach(v=>{
@@ -2182,6 +2260,7 @@ WHAT YOU REFUSE (gently, then redirect to something biblical):
     if(window.BibleySections){ try { window.BibleySections.decorate(paneKey, vEl, {bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, bookName:book[1]}); } catch(err){ console.warn("sections failed", err); } }
     cont.appendChild(vEl);
     if(BOLLS_CODES[p.version] && !JSON_BIBLES[p.version]){ const c=document.createElement("div"); c.className="version-license-note"; c.textContent=versionFullName(p.version)+" \u2014 text \u00a9 its publisher; all rights reserved. Read online via bolls.life."; cont.appendChild(c); }
+    if(JSON_BIBLES[p.version] && JSON_BIBLES[p.version].note){ const c=document.createElement("div"); c.className="version-license-note"; c.textContent=versionFullName(p.version)+" \u2014 "+JSON_BIBLES[p.version].note; cont.appendChild(c); }
     if(HAO_LIC[p.version] && HAO_LIC[p.version]!=="public domain"){ const c=document.createElement("div"); c.className="version-license-note"; c.textContent=versionFullName(p.version)+" \u2014 "+HAO_LIC[p.version]+" (creativecommons.org/licenses/by-sa/4.0). Text unchanged except spacing."; cont.appendChild(c); }
     if(p.version==="net"){ const c=document.createElement("div"); c.className="version-license-note"; const a=document.createElement("a"); a.href="https://netbible.org"; a.target="_blank"; a.rel="noopener"; a.textContent="(NET)"; a.className="u-c-gold"; c.appendChild(a); c.appendChild(document.createTextNode(" Scripture quoted by permission. "+NET_COPYRIGHT)); cont.appendChild(c); }
     inner.appendChild(cont);
@@ -2543,7 +2622,7 @@ Ground every point in the actual chapter text provided. Be specific and concrete
     }
   }
   async function generateCompareExplanation(book, chapter, versesA, versionA, versesB, versionB){
-    const scholarPrompt=`You are an expert Bible translation assistant. You will be given the same chapter in two different English translations. Identify 3-5 of the most meaningfully different word or phrase choices between the two translations (not trivial spelling/punctuation differences), and for each one explain, in a sentence or two, what's different and why translators might have made that choice (e.g. formal vs dynamic equivalence, a Hebrew/Greek word with more than one valid rendering, an archaic vs modern word choice). Write it as short flowing prose, not a rigid list \u2014 but you may use verse numbers inline to anchor each point. 4-7 sentences total. No markdown, no preamble.`;
+    const scholarPrompt=`You are an expert Bible translation assistant. You will be given the same chapter in two different translations (they may be in different languages; if one is not English, quote its words in the original script with a short English gloss, and always answer in English). Identify 3-5 of the most meaningfully different word or phrase choices between the two translations (not trivial spelling/punctuation differences), and for each one explain, in a sentence or two, what's different and why translators might have made that choice (e.g. formal vs dynamic equivalence, a Hebrew/Greek word with more than one valid rendering, an archaic vs modern word choice). Write it as short flowing prose, not a rigid list \u2014 but you may use verse numbers inline to anchor each point. 4-7 sentences total. No markdown, no preamble.`;
     const system = scholarPrompt;
     const textB = versesB.map(v=> `${v.verse}. ${v.text}`).join("\n").slice(0,3500);
     const user=`${book[1]} ${chapter} in ${versionName(versionA)}:\n${textA}\n\n${book[1]} ${chapter} in ${versionName(versionB)}:\n${textB}`;

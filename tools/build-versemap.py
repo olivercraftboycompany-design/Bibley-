@@ -37,7 +37,8 @@ BIDX = {s.lower(): i for i, s in enumerate(STEP)}
 BIDX.update({"esg": 16, "1sam": 8, "2sam": 9})
 
 BUNDLED = ["kjv", "bsb", "web", "msb", "fbv", "t4t", "ulb", "lsv", "asv", "ylt", "darby", "gnv", "dra", "webster", "rv"]
-DECLARED = {"clementine": "Latin", "hbomas": "Hebrew"}
+# clementine is no longer declared Latin: bibles/clementine.json.gz is rebuilt in KJV numbering by tools/bible-languages-build.py
+DECLARED = {"hbomas": "Hebrew"}
 
 def load_bibles():
     out = {}

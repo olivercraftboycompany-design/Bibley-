@@ -31,3 +31,24 @@ and the eBible.org USFM of the same texts: asv bsb darby fbv kjv msb rv t4t ulb 
 Copyrighted translations (NIV, ESV, NLT, NKJV, NASB, CSB, MSG, AMP, ...) are NOT included as files.
 The copyrighted translations in the version picker (NKJV, ESV, NLT, NASB, CSB, MSG, AMP, ...) are read live from bolls.life (source), one chapter at a time (10.10.10; ESV, GNTD, AUV, WPNT, TS2009, LXXE, SPE, LBP 10.10.11).
 The four CC BY-SA 4.0 files above are shared under CC BY-SA 4.0. Full licence table: docs/TRANSLATIONS.md (10.10.4).
+
+Other languages (added 2026-12-24, sw bibley-v145), built by tools/bible-languages-build.py. Same schema plus "lang", "n" (book names in the
+translation's language), "dir" ("rtl" for Arabic) and "vm" (verses whose number was changed: KJV c.v -> the number printed in the source).
+Every file is re-numbered to KJV verse numbering (Hebrew-style Malachi 3:19-24 / Joel 4 / Numbers 30:1 etc., Greek/Latin Psalm numbers,
+Psalm titles counted as verse 1, Romans 16:25-27 printed after 14:23) by aligning each differing book with the KJV; words are unchanged,
+a KJV verse the source has no text for is "" and combined verses are marked in x.c.
+rvr1909   Reina-Valera 1909                   public domain                     helloao spa_r09   (ebible spaRV1909)
+almeida   Almeida 1911 (Revista e Corrigida)  1911 text public domain; e-text GPL   CrossWire SWORD PorAlmeida1911 (KJV versification)
+lsg       Louis Segond 1910                   public domain                     helloao fra_lsg   (ebible fraLSG)
+lut1912   Lutherbibel 1912                    public domain                     helloao deu_l12   (ebible deu1912)
+riveduta  Riveduta 1927                       public domain                     helloao ita_riv   (ebible ita1927)
+diodati   Diodati 1885                        public domain                     helloao ita_dio   (ebible ita1885)
+synodal   Russian Synodal 1876                public domain                     helloao rus_syn   (ebible russyn)
+cuvs      Chinese Union Version, Simplified   public domain                     helloao cmn_cu1   (ebible cmn-cu89s)
+cuv       Chinese Union Version, Traditional  public domain                     helloao cmn_cuv   (ebible cmn-cu89t)
+kor1910   Korean Bible 1910                   public domain                     helloao kor_old   (ebible kor; 111 verses missing in the source)
+vandyck   Smith-Van Dyck Arabic 1865          public domain                     helloao arb_vdv   (ebible arb-vd)
+clementine Clementine Vulgate 1598            public domain                     helloao lat_clv   (ebible latVUC; 66 books, Greek additions dropped)
+tglulb    Tagalog Unlocked Literal Bible      CC BY-SA 4.0, Door43              helloao tgl_ulb   (ebible tglulb)
+vie1934   Vietnamese Bible 1925/1934          public domain                     helloao vie_1934  (ebible vie1934)
+hinirv    Hindi Indian Revised Version        CC BY-SA 4.0, Bridge Connectivity Solutions   helloao HINIRV (ebible hin2017)

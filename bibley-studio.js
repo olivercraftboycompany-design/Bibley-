@@ -203,8 +203,8 @@
   const imgPrefs = () => { const p = Object.assign({}, IMG_DEF, load(K_IMG, {})); if (!BGS[p.bg]) p.bg = IMG_DEF.bg; if (!FONTS[p.font]) p.font = IMG_DEF.font; if (!SIZES[p.format]) p.format = IMG_DEF.format; if (!/^(left|center|right)$/.test(p.align)) p.align = "center"; if (!/^(auto|light|dark)$/.test(p.text)) p.text = "auto"; p.size = Math.max(70, Math.min(140, +p.size || 100)); return p; };
 
   function wrapLines(ctx, text, maxW) {
-    const words = text.split(/\s+/).filter(Boolean), lines = []; let line = "";
-    for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+    const toks = String(text).match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]+|\s+/g) || [], lines = []; let line = "", gap = false;
+    for (const w of toks) { if (/^\s+$/.test(w)) { gap = true; continue; } const t = line ? line + (gap ? " " : "") + w : w; gap = false; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line); return lines;
   }
   async function fontsReady(fontKey) {
@@ -238,10 +238,12 @@
     ctx.fillStyle = panel; ctx.fillRect(0, 0, W, H);
     if (bg.classic && o.mark) { ctx.save(); ctx.fillStyle = bg.accent; ctx.textAlign = "center"; ctx.font = "600 30px Fraunces, Georgia, serif"; const hs = String.fromCharCode(8202); ctx.fillText(("\u2726  BIBLEY  \u2726").split("").join(hs), W / 2, Math.max(150, y0 - Math.max(70, px * 1.1))); ctx.restore(); }
     ctx.fillStyle = bg.ink; ctx.font = font.css(px);
+    try { ctx.direction = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(text) ? "rtl" : "ltr"; } catch (e) {}
     const sh = o.shadow !== false;
     ctx.shadowColor = bg.light ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.45)"; ctx.shadowBlur = sh ? 18 : 0; ctx.shadowOffsetY = sh ? 2 : 0;
     let y = y0 + px;
     for (const l of lines) { ctx.fillText(l, x, y); y += lh; }
+    try { ctx.direction = "ltr"; } catch (e) {}
     const refY = y0 + blockH + Math.max(70, px * .9);
     ctx.shadowBlur = sh ? 10 : 0; ctx.fillStyle = bg.accent;
     const lineX = o.align === "left" ? padX : o.align === "right" ? W - padX - 90 : W / 2 - 45;
