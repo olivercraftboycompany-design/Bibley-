@@ -3093,7 +3093,11 @@ try {
   const KB = "bibley_nb_v1_books";
   const OLD = { NOTES: "bibley_notes_v1", NB: "bibley_notebook_v1", HL: "bible_highlights_v2", BM: "bible_bookmarks_v2", VBM: "bibley_vbm_v1" };
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
-  const wr = (k, v) => { if (!/^bibley_nb_v1_/.test(k)) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast(e?.name === "QuotaExceededError" ? "Couldn't save: storage is full" : "Couldn't save: storage is unavailable"); return false; } };
+  let linkVer = 0;
+  const wr = (k, v) => { if (!/^bibley_nb_v1_/.test(k)) return false;
+    // 2026-12-25 notes deleted forever stay as { id, purged, updated } tombstones so the cloud merge never brings them back
+    if (k === KT && Array.isArray(v)) { const ids = new Set(v.map(x => x && x.id)), was = rd(KT, []); const keep = (Array.isArray(was) ? was : []).filter(x => x && x.purged && !ids.has(x.id) && Date.now() - (x.updated || 0) < 400 * 864e5); if (keep.length) v = v.concat(keep); linkVer++; }
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast(e?.name === "QuotaExceededError" ? "Couldn't save: storage is full" : "Couldn't save: storage is unavailable"); return false; } };
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const COLORS = [["gold", "#c9a867"], ["sage", "#8fa58a"], ["sky", "#7fa3b8"], ["slate", "#8590a8"], ["clay", "#b98a6e"], ["rose", "#b88a96"], ["lavender", "#9c90b8"]];
   const colorOf = c => (COLORS.find(x => x[0] === c) || COLORS[0])[1];
@@ -3125,6 +3129,7 @@ try {
     head: sv('<path d="M6 5v14M16 5v14M6 12h10"/>'),
     list: sv('<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="17" r=".9"/>'),
     check: sv('<rect x="3.5" y="4.5" width="6" height="6" rx="1.2"/><path d="M5 7.6l1.3 1.3 2-2.4M13 7.5h8M13 16.5h8"/><rect x="3.5" y="13.5" width="6" height="6" rx="1.2"/>'),
+    lock: sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 14),
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
     t_blank: sv('<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>', 22),
     t_soap: sv('<path d="M4 6h16M4 10.5h16M4 15h10M4 19.5h7"/>', 22),
@@ -3257,7 +3262,18 @@ try {
   const snippet = body => plain(body).replace(/\s+/g, " ").trim().slice(0, 140);
 
   const books = () => { const a = rd(KN, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
-  const own = () => { const a = rd(KT, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
+  const own = () => { const a = rd(KT, []); return Array.isArray(a) ? a.filter(x => x && x.id && !x.purged) : []; };
+  const purgedIds = () => { const a = rd(KT, []); return new Set((Array.isArray(a) ? a : []).filter(x => x && x.purged).map(x => x.id)); };
+  const TRASH_DAYS = 30, DAY = 864e5, trashedAt = n => n.trashedAt || n.updated || 0;
+  const daysLeft = n => Math.max(0, Math.ceil((trashedAt(n) + TRASH_DAYS * DAY - Date.now()) / DAY));
+  function purgeNotes(ids) {
+    const set = new Set(ids), now = Date.now(), raw = rd(KT, []);
+    if (!set.size || !Array.isArray(raw)) return false;
+    ids.forEach(id => lockKeys.delete(id));
+    return wr(KT, raw.filter(x => x && x.id).map(x => set.has(x.id) && !x.purged ? { id: x.id, purged: true, updated: now } : x));
+  }
+  // notes in Trash for more than 30 days are deleted for good (on open, offline too)
+  function purgeOld() { const now = Date.now(), old = own().filter(n => n.trash && now - trashedAt(n) > TRASH_DAYS * DAY).map(n => n.id); if (old.length) purgeNotes(old); }
   const meta = () => { const m = rd(KM, {}); const o = m && typeof m === "object" && !Array.isArray(m) ? m : {}; o.converted = o.converted || {}; o.pins = o.pins || {}; return o; };
   function ensureDefault() { const b = books(); if (!b.length) { b.push({ id: "nb_main", name: "My Study", color: "gold", created: Date.now() }); wr(KN, b); } return b; }
   function oldPages() { const d = rd(OLD.NB, null); if (!d || typeof d !== "object") return { pages: [], notes: [] };
@@ -3305,7 +3321,10 @@ try {
   }
   const bookName = id => { const b = books().concat(virtBooks()).find(x => x.id === id); return b ? b.name : "No notebook"; };
   function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = Object.assign({}, i >= 0 ? all[i] : null, { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated });
-    for (const k of ["archive", "trash", "lock", "color", "rank"]) if (Object.hasOwn(n, k)) clean[k] = n[k];
+    for (const k of ["archive", "trash", "trashedAt", "lock", "color", "rank"]) if (Object.hasOwn(n, k)) clean[k] = n[k];
+    if (!clean.trash) delete clean.trashedAt; if (!clean.lock) delete clean.lock;
+    // an encrypted (v2) locked note never stores its words: the body is sealed with the passcode key on this device first
+    if (clean.lock && clean.lock.v === 2 && clean.body) { const key = lockKeys.get(clean.id); if (!key) { toast("Unlock the note again to save it"); return false; } const words = clean.body; clean.body = ""; queueSeal(clean.id, key, words); }
     if (n.from) clean.from = n.from; if (n.shared) clean.shared = n.shared; else delete clean.shared; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
 
   const today = () => new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -3382,6 +3401,8 @@ try {
 
   function open(opts) {
     ensureDefault(); opts = opts || {};
+    if (MDE()) MDE().noteLinks = resolveLink;
+    try { purgeOld(); } catch {}
     setTimeout(() => { syncShared(); }, 0);
     if (st.tab === "book" && !bookOf(st.book)) { st.tab = "notes"; st.nb = "all"; }
     if (opts.nb) { st.nb = opts.nb; st.tab = "notes"; }
@@ -3630,7 +3651,7 @@ try {
       <div class="snb-search">${I.search}<input type="search" class="snb-q" placeholder="${bk ? "Search pages" : hl ? "Search saved Scripture" : "Search notes, tags, verses"}" aria-label="${bk ? "Search pages" : hl ? "Search highlights and bookmarks" : "Search notes, tags and references"}" value="${esc(st.q)}"><button type="button" class="snb-ib sm" data-a="clear-query" aria-label="Clear search"${st.q ? "" : " hidden"}>${I.x}</button></div>
       ${bk ? `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new" data-a="bkpg">${I.plus}New page</button></div>`
         : hl ? `<div class="snbx-seg" role="group" aria-label="Saved Scripture">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" aria-pressed="${st.hlTab === k}" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
-        : special ? "" : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"], ["manual", "Manual"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
+        : special ? (st.nb === "trash" ? `<div class="snbx-trash-note"><p class="snb-hint">Notes in Trash are deleted for good after ${TRASH_DAYS} days.</p><button type="button" class="fx-btn small danger" data-a="empty-trash"${own().some(n => n.trash) ? "" : " disabled"}>Empty Trash</button></div>` : "") : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"], ["manual", "Manual"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
       ${(!hl && !bk && !special) ? `<div class="snbx-library-tools"><button type="button" class="fx-btn small" data-org="select" aria-pressed="${selecting}">${selecting ? "Done selecting" : "Select notes"}</button><button type="button" class="fx-btn small" data-org="import">Import file</button><div class="snbx-bulk"${selecting ? "" : " hidden"}></div></div>` : ""}
       <div class="snbx-items"></div>`;
     const q = $(".snb-q", pane), clear = $("[data-a=clear-query]", pane); let t;
@@ -3643,6 +3664,7 @@ try {
     pane.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
     const orgselect = $("[data-org=select]", pane); if (orgselect) orgselect.onclick = () => { selecting = !selecting; selected.clear(); orgselect.textContent = selecting ? "Done selecting" : "Select notes"; orgselect.setAttribute("aria-pressed", selecting); $(".snbx-bulk", pane).hidden = !selecting; drawItems(); };
     const orgimport = $("[data-org=import]", pane); if (orgimport) orgimport.onclick = importNoteFile;
+    const empty = $("[data-a=empty-trash]", pane); if (empty) empty.onclick = async () => { const ids = own().filter(n => n.trash).map(n => n.id); if (!ids.length) return; if (!await bConfirm(`${ids.length} ${ids.length === 1 ? "note" : "notes"} will be deleted for good. This can't be undone.`, { title: "Empty Trash?", okLabel: "Delete forever", danger: true })) return; if (purgeNotes(ids)) { drawSide(); drawList(); toast("Trash emptied"); } };
     const so = $("select", pane); if (so) so.onchange = e => { setMeta({ sort: e.target.value }); drawItems(); };
     pane.querySelectorAll("[data-hl]").forEach(b => b.onclick = () => { const k = st.hlTab = b.dataset.hl; drawList(); focusHere($(`[data-hl=${k}]`, pane)); });
     pane.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
@@ -3680,6 +3702,7 @@ try {
       <div class="snb-card-top"><span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "No notebook")}</span>${it.pinned ? `<span class="snb-pinned" title="Pinned" aria-label="Pinned">${I.pin}</span>` : ""}<span class="snb-date">${esc(fmtDate(it.updated))}</span></div>
       <div class="snbx-card-main">${selecting && it.src === "new" && !it.trash && !it.archive && !it.lock ? `<input type="checkbox" aria-label="Select ${esc(it.title || "Untitled")}"${selected.has(it.id) ? " checked" : ""}>` : ""}<h3><button type="button" class="snbx-card-open">${esc(it.title || "Untitled")}</button></h3>${canReorder(it) ? '<button type="button" class="snb-ib sm snbx-reorder" aria-label="Drag to reorder or press Enter for options" title="Drag to reorder">⠿</button>' : ""}</div>
       ${it.color ? `<span class="snbx-note-label"><i class="snb-dot" style="background:${colorOf(it.color)}"></i>${esc(it.color)}</span>` : ""}
+      ${it.trash ? `<span class="snbx-trash-left">${daysLeft(it)} ${daysLeft(it) === 1 ? "day" : "days"} left in Trash</span>` : ""}
       ${it.lock ? '<p>Passcode required</p>' : snippet(it.body) ? `<p>${esc(snippet(it.body))}</p>` : (it.verseText ? `<p class="snb-vq">${esc(it.verseText.slice(0, 140))}</p>` : "")}
       ${it.refs.length ? `<div class="snb-card-refs">${it.refs.slice(0, 3).map(r => `<button type="button" class="snb-ref chip" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(refLabel(r))}</button>`).join("")}${it.refs.length > 3 ? `<span class="snb-more">+${it.refs.length - 3}</span>` : ""}</div>` : ""}
       ${it.tags.length ? `<div class="snbx-card-tags">${it.tags.slice(0, 3).map(t => `<span class="snb-tg">#${esc(t)}</span>`).join("")}</div>` : ""}
@@ -3697,7 +3720,8 @@ try {
     if (!flushDraft()) return;
     const it = allItems().find(x => x.id === id); if (!it) { drawEmpty(); return; }
     if (it.trash || it.archive) { restorePrompt(it); return; }
-    if (it.lock && !unlocked && cur?.n.id !== id) { if (!quiet) passcodeBox(it, false, () => openNote(id, false, true)); return; }
+    if (it.lock && !unlocked && cur?.n.id !== id) { if (!quiet) passcodeBox(it, false, r => unlockOpen(it, r)); return; }
+    if (it.lock && it.lock.v === 2) { if (unlocked && unlocked.key) { lockKeys.set(id, unlocked.key); it.body = unlocked.body; } else if (cur?.n.id === id) it.body = cur.n.body; else { drawEmpty(); return; } }
     stopSpeech();
     cur = { n: Object.assign({}, it, { tags: it.tags.slice() }), imp: it.src !== "new", hist: [], hi: -1, saved: true };
     cur.n._p0 = cur.n.pinned;
@@ -3713,6 +3737,163 @@ try {
     const v = ta.value, k = ["## Observation", "## Key words", "## Main points", "## Reflect", "## Big idea", "## Praise", "## Strengths", "## Meaning"].map(x => v.indexOf(x)).filter(x => x >= 0)[0];
     const at = k >= 0 ? v.indexOf("\n", k) + 1 : v.length;
     focusEditor(); if (wysOn()) wys.setMd(v, at); else ta.setSelectionRange(at, at);
+  }
+
+  // ---- 2026-12-25 [[note links]]: [[note-id|title when linked]] (or [[Title]] typed by hand). Stored as text in the note, so they
+  // sync, merge and work offline like the rest of the note; the chip always shows the linked note's current title.
+  const NL_RX = /\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g;
+  const reEsc = t => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const normT = t => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
+  let linkIdx = null;
+  function linkIndex() {
+    if (linkIdx && linkIdx.v === linkVer) return linkIdx;
+    const byId = new Map(), byTitle = new Map();
+    for (const n of own()) { byId.set(n.id, n); const k = normT(n.title); if (k && (!byTitle.has(k) || (byTitle.get(k).trash && !n.trash))) byTitle.set(k, n); }
+    return (linkIdx = { v: linkVer, byId, byTitle, gone: purgedIds() });
+  }
+  function resolveLink(ref, label) {
+    const X = linkIndex(); ref = String(ref || "").trim();
+    let n = X.byId.get(ref);
+    if (!n && X.gone.has(ref)) return { id: ref, title: label || "Deleted note", state: "gone" };
+    if (!n && label === undefined) n = X.byTitle.get(normT(ref));
+    if (!n) return label === undefined ? { title: ref, state: "unresolved" } : { id: ref, title: label || ref, state: "missing" };
+    return { id: n.id, title: n.title || "Untitled", state: n.trash ? "trash" : n.lock ? "locked" : n.archive ? "archived" : "ok" };
+  }
+  // ids of the notes a body links to (kept beside an encrypted note so it can still show in "Linked from", by title only)
+  function linkIds(body) { const out = new Set(); for (const m of String(body || "").matchAll(NL_RX)) { const r = resolveLink(m[1], m[2]); if (r.id) out.add(r.id); } return [...out].slice(0, 200); }
+  const linksTo = (body, id, title) => { const t = normT(title); for (const m of String(body || "").matchAll(NL_RX)) { if (m[1].trim() === id || (m[2] === undefined && t && normT(m[1]) === t)) return m; } return null; };
+  function snipAt(body, i, len) {
+    const b = String(body || ""), a = Math.max(0, b.lastIndexOf("\n", i - 1) + 1), z0 = b.indexOf("\n", i + len), z = z0 < 0 ? b.length : z0;
+    let line = plain(b.slice(Math.max(a, i - 90), Math.min(z, i + len + 90))).replace(/\s+/g, " ").trim();
+    if (line.length > 150) line = line.slice(0, 147) + "…";
+    return (i - 90 > a ? "…" : "") + line;
+  }
+  // plain-text mention of a title outside links, tags and URLs: { at, len } or null
+  function mentionAt(body, title) {
+    const t = String(title || "").trim(); if (t.length < 3) return null;
+    const rx = new RegExp("\\[\\[[^\\]\\n]*\\]\\]|\\]\\([^)\\s]*\\)|<[^>\\n]*>|(^|[^\\p{L}\\p{N}])(" + reEsc(t).replace(/\s+/g, "\\s+") + ")(?![\\p{L}\\p{N}])", "giu");
+    for (const m of String(body || "").matchAll(rx)) if (m[2] !== undefined) return { at: m.index + m[1].length, len: m[2].length, text: m[2] };
+    return null;
+  }
+  function backlinks() {
+    const box = root && $(".snbx-backlinks"); if (!box || !cur || cur.imp || cur.book) return;
+    const id = cur.n.id, title = (($(".snb-tin") || {}).value || cur.n.title || "").trim();
+    const head = `<h3 class="snbx-bl-h">${I.link}Linked from</h3>`;
+    if (!id) { box.innerHTML = head + '<p class="snb-hint">Save this note to see which notes link to it.</p>'; return; }
+    const from = [], mentions = [];
+    for (const n of own()) {
+      if (n.id === id || n.trash) continue;
+      if (n.lock) { if (n.lock.v === 2 ? (n.lock.links || []).includes(id) : linksTo(n.body, id, title)) from.push({ n, locked: true }); continue; }
+      const m = linksTo(n.body, id, title);
+      if (m) { from.push({ n, snip: snipAt(n.body, m.index, m[0].length) }); continue; }
+      if (!n.shared && !cur.n.lock) { const k = mentionAt(n.body, title); if (k) mentions.push({ n, k, snip: snipAt(n.body, k.at, k.len) }); }
+    }
+    const row = x => `<button type="button" class="snbx-bl" data-open="${esc(x.n.id)}"><b>${esc(x.n.title || "Untitled")}${x.n.archive ? ' <em>(archived)</em>' : ""}</b><span>${x.locked ? I.lock + "Locked note" : esc(x.snip || "")}</span></button>`;
+    box.innerHTML = head + (from.length ? `<div class="snbx-bl-list">${from.map(row).join("")}</div>` : '<p class="snb-hint">No notes link here yet. Type [[ in another note to link to this one.</p>')
+      + (mentions.length ? `<h4 class="snbx-bl-h2">Unlinked mentions</h4><div class="snbx-bl-list">${mentions.slice(0, 12).map(x => `<div class="snbx-mention">${row(x)}<button type="button" class="fx-btn small" data-mlink="${esc(x.n.id)}" aria-label="Link the mention in ${esc(x.n.title || "Untitled")}">Link</button></div>`).join("")}</div>` : "");
+    box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openNote(b.dataset.open));
+    box.querySelectorAll("[data-mlink]").forEach(b => b.onclick = () => {
+      const all = own(), n = all.find(x => x.id === b.dataset.mlink); if (!n || n.lock || !cur?.n.id) return;
+      const k = mentionAt(n.body, title); if (!k) { backlinks(); return; }
+      n.body = n.body.slice(0, k.at) + `[[${cur.n.id}|${k.text.replace(/[\[\]|\n]/g, " ")}]]` + n.body.slice(k.at + k.len); n.updated = Date.now();
+      if (saveNote(n)) { backlinks(); relist(); toast("Linked in " + (n.title || "Untitled")); }
+    });
+  }
+  function newLinkedNote(title) {
+    const now = Date.now(), nb = (cur && cur.n.nb) || books().find(b => b.id === st.nb)?.id || ensureDefault()[0]?.id || "";
+    const n = { id: uid("sn_"), nb, title: String(title).trim().slice(0, 100), body: "", tags: [], pinned: false, tpl: "blank", created: now, updated: now };
+    return saveNote(n) ? n : null;
+  }
+  // tap on a chip (editor or preview)
+  async function followLink(ref, label) {
+    const r = resolveLink(ref, label);
+    if (r.state === "gone") { toast("That note was deleted for good"); return; }
+    if (r.state === "missing") { toast("That note isn't in your notebook"); return; }
+    if (r.state === "unresolved") {
+      if (!cur || cur.imp) return;
+      if (!await bConfirm(`There's no note called \u201c${r.title}\u201d yet.`, { title: "Create this note?", okLabel: "Create note" })) return;
+      const n = newLinkedNote(r.title); if (!n) return;
+      const ta = $(".snb-ta");
+      if (ta && cur && !cur.imp) { const rx = new RegExp("\\[\\[" + reEsc(ref) + "\\]\\]", "g"); const nv = ta.value.replace(rx, `[[${n.id}|${r.title.replace(/[\[\]|\n]/g, " ")}]]`); if (nv !== ta.value) { snap(); ta.value = nv; snap(); dirty(); refresh(true); if (wys && wys.connected()) wys.setMd(nv); } }
+      drawSide(); openNote(n.id); toast("Note created"); return;
+    }
+    if (r.state === "trash") {
+      const it = own().find(x => x.id === r.id); if (!it) return;
+      modal("Note in Trash", `<div class="snb-form"><p>\u201c${esc(r.title)}\u201d is in Trash (${daysLeft(it)} ${daysLeft(it) === 1 ? "day" : "days"} left).</p><button type="button" class="fx-btn primary" data-r="open">Restore and open</button><button type="button" class="fx-btn" data-r="restore">Restore</button></div>`, el => {
+        el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
+          if (!restoreNote(r.id)) return; closeModal(); drawSide(); relist(); toast("Note restored");
+          if (b.dataset.r === "open") openNote(r.id); else { refresh(true); if (wys && wys.connected()) wys.setMd($(".snb-ta").value); }
+        });
+      });
+      return;
+    }
+    openNote(r.id);
+  }
+  function wireNoteChips(ed) {
+    if (ed._nl) return; ed._nl = true;
+    const hit = e => { const c = e.target.closest && e.target.closest("[data-nlink]"); return c && ed.contains(c) ? c : null; };
+    ed.addEventListener("click", e => { const c = hit(e); if (!c) return; e.preventDefault(); e.stopPropagation(); followLink(c.dataset.nlink, c.hasAttribute("data-nlabel") ? c.dataset.nlabel : undefined); });
+    ed.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; const c = hit(e); if (!c || c !== e.target) return; e.preventDefault(); followLink(c.dataset.nlink, c.hasAttribute("data-nlabel") ? c.dataset.nlabel : undefined); });
+  }
+  // typing [[ opens a list of note titles
+  let ac = null;
+  function closeAc() { if (ac) { ac.el.remove(); ac = null; } }
+  function wireLinkAc(ta, wel) {
+    const query = () => {
+      if (wel && wysOn()) {
+        const sel = getSelection(); if (!sel || !sel.rangeCount) return null; const r = sel.getRangeAt(0);
+        if (!r.collapsed || r.startContainer.nodeType !== 3 || !wel.contains(r.startContainer)) return null;
+        const m = r.startContainer.data.slice(0, r.startOffset).replace(/\u200B/g, "").match(/\[\[([^\[\]\n|]{0,60})$/);
+        return m ? { q: m[1], rect: r.getBoundingClientRect() } : null;
+      }
+      if (ta.selectionStart !== ta.selectionEnd) return null;
+      const m = ta.value.slice(0, ta.selectionStart).match(/\[\[([^\[\]\n|]{0,60})$/);
+      return m ? { q: m[1], rect: ta.getBoundingClientRect() } : null;
+    };
+    const show = () => {
+      const q = query(); if (!q || !cur || cur.imp) { closeAc(); return; }
+      const t = normT(q.q), list = own().filter(n => !n.trash && n.id !== cur.n.id && (n.title || "").trim() && (!t || normT(n.title).includes(t)))
+        .sort((a, b) => (normT(b.title).startsWith(t) - normT(a.title).startsWith(t)) || (b.updated || 0) - (a.updated || 0)).slice(0, 7)
+        .map(n => ({ id: n.id, title: n.title, lock: !!n.lock, archive: !!n.archive }));
+      if (q.q.trim() && !own().some(n => !n.trash && normT(n.title) === t)) list.push({ create: true, title: q.q.trim() });
+      if (!list.length) { closeAc(); return; }
+      if (!ac) { ac = { el: h('<div class="snbx-nlac" role="listbox" aria-label="Link to a note"></div>'), i: 0 }; root.appendChild(ac.el); }
+      ac.items = list; ac.i = Math.min(ac.i, list.length - 1);
+      ac.el.innerHTML = list.map((x, i) => `<button type="button" role="option" class="snbx-nlac-o${i === ac.i ? " on" : ""}" aria-selected="${i === ac.i}" data-i="${i}">${x.create ? `${I.plus}<span>Create note \u201c${esc(x.title)}\u201d</span>` : `${x.lock ? I.lock : I.edit}<span>${esc(x.title)}</span>${x.archive ? "<em>archived</em>" : ""}`}</button>`).join("");
+      ac.el.querySelectorAll("[data-i]").forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => pick(+b.dataset.i); });
+      const W = Math.min(320, innerWidth - 16), rc = q.rect; ac.el.style.width = W + "px";
+      ac.el.style.left = Math.max(8, Math.min(rc.left, innerWidth - W - 8)) + "px";
+      const hgt = ac.el.offsetHeight || 200, below = rc.bottom + 6;
+      ac.el.style.top = (below + hgt < innerHeight - 8 ? below : Math.max(8, rc.top - hgt - 6)) + "px";
+    };
+    const pick = i => {
+      const x = ac && ac.items[i]; if (!x || !cur) { closeAc(); return; }
+      closeAc();
+      if (wysOn()) wysToTa();
+      const v = ta.value, s0 = ta.selectionStart, a = v.lastIndexOf("[[", s0);
+      if (a < 0 || /[\]\n]/.test(v.slice(a + 2, s0))) return;
+      let id = x.id, title = x.title;
+      if (x.create) { const n = newLinkedNote(title); if (!n) return; id = n.id; drawSide(); relist(); toast("Created \u201c" + title + "\u201d"); }
+      const end = v.slice(s0, s0 + 2) === "]]" ? s0 + 2 : s0, link = `[[${id}|${String(title).replace(/[\[\]|\n]/g, " ")}]]`, sp = /^[\s.,;:!?)]/.test(v.slice(end)) ? "" : " ";
+      snap(); ta.setRangeText(link + sp, a, end, "end"); const at = a + link.length + sp.length; ta.setSelectionRange(at, at);
+      if (wysOn()) { pendingCaret = at; pendingEnd = at; } else ta.focus();
+      snap(); dirty(); refresh(true);
+    };
+    const key = e => {
+      if (!ac) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); ac.i = (ac.i + (e.key === "ArrowDown" ? 1 : ac.items.length - 1)) % ac.items.length; ac.el.querySelectorAll("[data-i]").forEach((b, i) => { b.classList.toggle("on", i === ac.i); b.setAttribute("aria-selected", i === ac.i); }); }
+      else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); pick(ac.i); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAc(); }
+    };
+    const onInput = e => {
+      // a [[...]] typed by hand becomes a chip as soon as it is closed
+      if (wel && wysOn() && e.target === wel && e.data === "]") {
+        const sel = getSelection(), r = sel && sel.rangeCount && sel.getRangeAt(0);
+        if (r && r.collapsed && r.startContainer.nodeType === 3 && /\[\[[^\[\]\n]{1,330}\]\]$/.test(r.startContainer.data.slice(0, r.startOffset))) { if (wysToTa()) { wys.setMd(ta.value, ta.selectionStart); closeAc(); return; } }
+      }
+      show();
+    };
+    for (const el of [ta, wel].filter(Boolean)) { el.addEventListener("input", onInput); el.addEventListener("keydown", key, true); el.addEventListener("blur", () => setTimeout(() => { if (ac && !ac.el.contains(document.activeElement)) closeAc(); }, 150)); }
   }
   function backToNotes() {
     if (!flushDraft()) return;
@@ -3767,6 +3948,7 @@ try {
         ${imp ? "" : '<section id="snbx-voice" class="snbx-voice" aria-label="Voice dictation" hidden></section>'}
         <div class="snbx-work${!imp && MDE() ? " has-wys" : ""}" data-mode="${md}">${imp || !MDE() ? "" : `<div class="snb-wys snb-body" aria-label="Note"></div>`}${imp ? "" : `<textarea class="snb-ta" aria-label="Note" placeholder="Write here. Verse references like John 3:16 become links. Use Insert verse to add Scripture.">${esc(n.body || "")}</textarea>`}<div class="snbx-pv snb-body" aria-label="Preview"></div></div>
         <div class="snb-live"></div>
+        ${imp || bk ? "" : '<section class="snbx-backlinks" aria-label="Linked from"></section>'}
         ${bk ? `<div class="snbx-bk-pn" aria-hidden="true">${pi + 1}</div>` : ""}
         ${imp || bk ? "" : `<label class="snb-lbl" for="snbx-tags">Tags</label><input id="snbx-tags" class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
       </div></div>
@@ -3804,7 +3986,7 @@ try {
 
     if (!imp) {
       const nbS = $(".snb-nbsel", ed), tgI = $(".snb-tags-in", ed); if (nbS) nbS.onchange = dirty; if (tgI) tgI.addEventListener("input", dirty);
-      let lt; tin.addEventListener("input", () => { dirty(); clearTimeout(lt); lt = setTimeout(linked, 250); });
+      let lt; tin.addEventListener("input", () => { dirty(); clearTimeout(lt); lt = setTimeout(() => { linked(); backlinks(); }, 250); });
       let st2; ta.addEventListener("input", () => { clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); });
       ta.addEventListener("keydown", keys);
       ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { b.addEventListener("mousedown", e => e.preventDefault()); b.onclick = () => tool(b.dataset.f, b); });
@@ -3817,7 +3999,9 @@ try {
         onUndo: () => step(-1), onRedo: () => step(1),
         onState: s => ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { const on = !!s[b.dataset.f]; b.classList.toggle("on", on); if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on); }) });
       snap();
+      if (!bk) wireLinkAc(ta, wel);
     }
+    wireNoteChips(ed); closeAc(); backlinks();
     $(".snbx-pv", ed).addEventListener("click", e => { const cb = e.target.closest(".snb-cb"); if (!cb) return; e.preventDefault(); if (imp) { toast("Choose Edit as study note to tick items"); return; } const i = +cb.dataset.line; toggleLine(i); focusHere($(`.snbx-pv [data-line="${i}"]`, ed)); });
     const shb = $('[data-a="share-live"]', ed); if (shb) { shb.addEventListener("mousedown", e => e.preventDefault()); shb.onclick = e => shareModal(e.currentTarget); }
     refresh(true);
@@ -3992,7 +4176,7 @@ try {
   function formatMenu(anchor) {
     if (wysOn()) wysToTa();
     const choices = [["h1", "Heading 1", "<b>H1</b>"], ["h2", "Heading 2", "<b>H2</b>"], ["h3", "Heading 3", "<b>H3</b>"], ["ul", "Bullet list", I.list], ["quote", "Blockquote", I.quote], ["callout", "Callout", I.callout], ["code", "Code block", I.code], ["ol", "Numbered list", I.ol], ["cl", "Checklist", I.check], ["hr", "Divider", I.hr]];
-    modal("Format note", `<div class="snbx-menu"><div class="snbx-fmt-list"><div><div class="snbx-mt">Text &amp; insert</div>${TOOL_EXTRA.map(x => actionRow(...x)).join("")}</div><div><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}</div></div></div>`, el => {
+    modal("Format note", `<div class="snbx-menu"><div class="snbx-fmt-list"><div><div class="snbx-mt">Text &amp; insert</div>${TOOL_EXTRA.filter(x => !TABLE_TOOLS.includes(x[0])).map(x => actionRow(...x)).join("")}</div><div><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}<div class="snbx-mt">Table</div>${TOOL_EXTRA.filter(x => TABLE_TOOLS.includes(x[0])).map(x => actionRow(...x)).join("")}</div></div></div>`, el => {
       el.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { closeModal(); tool(b.dataset.choice, b, true); });
     }, { anchor });
   }
@@ -4000,8 +4184,10 @@ try {
     ["mark", "Highlight text", I.marker], ["u", "Underline", "<u>U</u>"], ["strike", "Strikethrough", "<s>S</s>"],
     ["color", "Text color", "<b>A</b>"], ["size", "Text size", "<b>Aa</b>"], ["clear", "Clear formatting", "<b>Tx</b>"],
     ["indent", "Indent list item", "<b>⇥</b>"], ["outdent", "Outdent list item", "<b>⇤</b>"],
-    ["link", "Insert link", I.link], ["stamp", "Insert date and time", "<b>◷</b>"], ["table", "Insert table", "<b>▦</b>"], ["symbols", "Insert symbol", "<b>Ω</b>"]
+    ["link", "Insert link", I.link], ["stamp", "Insert date and time", "<b>◷</b>"], ["table", "Insert table", "<b>▦</b>"], ["symbols", "Insert symbol", "<b>Ω</b>"],
+    ["trow+", "Add table row", "<b>+▤</b>"], ["trow-", "Remove table row", "<b>−▤</b>"], ["tcol+", "Add table column", "<b>+▥</b>"], ["tcol-", "Remove table column", "<b>−▥</b>"]
   ];
+  const TABLE_TOOLS = ["table", "trow+", "trow-", "tcol+", "tcol-"];
   function extraTool(f, hasSelection) {
     if (wysOn() && !hasSelection) wysToTa();
     const c = cur, ta = $(".snb-ta"); if (!ta) return;
@@ -4021,7 +4207,7 @@ try {
     const pick = (title, pairs, on) => modal(title, `<div class="snbx-picks">${pairs.map(([key, label]) => `<button type="button" class="fx-btn small" data-pick="${esc(key)}">${label}</button>`).join("")}</div>`, el => {
       el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeModal(); on(b.dataset.pick); });
     });
-    if (f === "mark") return wrap("==", "==");
+    if (f === "mark") { const H = MDE().hl; return pick("Highlighter", Object.keys(H).map(k => [k, `<i class="snb-dot" style="background:${H[k]}"></i>${k[0].toUpperCase() + k.slice(1)}`]), k => k === "yellow" ? wrap("==", "==") : wrap(`<hl:${k}>`, "</hl>")); }
     if (f === "u") return wrap("<u>", "</u>");
     if (f === "strike") return wrap("~~", "~~");
     if (f === "color") return pick("Text color", Object.keys(MDE().colors).map(k => [k, `<i class="snb-dot" style="background:${MDE().colors[k]}"></i>${k[0].toUpperCase() + k.slice(1)}`]), k => wrap(`<color:${k}>`, "</color>"));
@@ -4051,6 +4237,32 @@ try {
       const form = $("form", el); form.onsubmit = evt => { evt.preventDefault(); const u = form.elements.url, href = MDE().safeLink(u.value); if (!href) { u.setCustomValidity("Use an https, http or mailto link."); return u.reportValidity(); } const label = form.elements.label.value.replace(/[\[\]]/g, ""); closeModal(); put(`[${label}](${href.replace(/\)/g, "%29")})`); };
       form.elements.url.oninput = () => form.elements.url.setCustomValidity("");
     });
+    if (/^t(row|col)[+-]$/.test(f)) {
+      // add / remove a row or column of the table the cursor is in (header row and the last column stay)
+      const T = MDE(), lines = v.split("\n"); let li = 0, at = 0;
+      while (li < lines.length - 1 && s > at + lines[li].length) { at += lines[li].length + 1; li++; }
+      if (!T.tableCells(lines[li] || "")) { toast("Put the cursor in a table first"); return; }
+      let a = li; while (a > 0 && T.tableCells(lines[a - 1])) a--;
+      let t = T.tableAt(lines, a); while (!t && a < li) t = T.tableAt(lines, ++a);
+      if (!t || li >= t.end) { toast("Put the cursor in a table first"); return; }
+      const n = t.head.length, cells = lines[li].slice(0, s - at).replace(/\[\[[^\[\]\n]*\]\]/g, "").replace(/\\\|/g, "").split("|").length - 2;
+      const col = Math.max(0, Math.min(n - 1, cells)), row = Math.max(0, li - a - 1);
+      const rows = [t.head.slice(), ...t.rows.map(r => r.slice())];
+      if (f === "trow+") rows.splice(row + 1, 0, Array(n).fill(""));
+      else if (f === "trow-") { if (row === 0) { toast("The header row stays. Choose a body row."); return; } rows.splice(row, 1); }
+      else if (f === "tcol+") rows.forEach((r, i) => r.splice(col + 1, 0, i ? "" : "Column " + (n + 1)));
+      else { if (n < 2) { toast("A table needs at least one column"); return; } rows.forEach(r => r.splice(col, 1)); }
+      const w = rows[0].length, line = r => "| " + r.join(" | ") + " |";
+      const out = [line(rows[0]), line(Array(w).fill("---")), ...rows.slice(1).map(line)];
+      let start = 0; for (let k = 0; k < a; k++) start += lines[k].length + 1;
+      let stop = start; for (let k = a; k < t.end; k++) stop += lines[k].length + (k < lines.length - 1 ? 1 : 0);
+      const tail = t.end < lines.length ? "\n" : "", text = out.join("\n") + tail;
+      const focusRow = f === "trow+" ? row + 1 : Math.min(row, rows.length - 1), lineAt = focusRow === 0 ? 0 : focusRow + 1;
+      let caret = 0; for (let k = 0; k < lineAt; k++) caret += out[k].length + 1;
+      put(text, start, stop, caret + 2, caret + 2);
+      toast({ "trow+": "Row added", "trow-": "Row removed", "tcol+": "Column added", "tcol-": "Column removed" }[f]);
+      return;
+    }
     if (f === "table") return modal("Insert table", `<form class="snb-form"><label>Columns<input class="fx-input" name="cols" type="number" value="3" required min="1" max="8"></label><label>Body rows<input class="fx-input" name="rows" type="number" value="2" required min="0" max="30"></label><button class="fx-btn primary">Insert table</button></form>`, el => {
       const form = $("form", el); form.onsubmit = evt => {
         evt.preventDefault(); const n = +form.elements.cols.value, r = +form.elements.rows.value;
@@ -4309,7 +4521,7 @@ try {
 
   const mdOf = it => { const lines = ["# " + (it.title || "Untitled"), "", "_" + bookName(it.nb) + " \u00b7 " + fmtDate(it.updated || Date.now()) + "_", ""];
     if (it.verseText && it.ref0) lines.push(`> "${it.verseText}" \u2014 ${refLabel(it.ref0)}`, "");
-    lines.push(String(it.body || "").trim()); if (it.tags && it.tags.length) lines.push("", it.tags.map(t => "#" + t).join(" ")); return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n"; };
+    lines.push(String(it.body || "").trim().replace(NL_RX, (m, r, l) => "[[" + resolveLink(r, l).title.replace(/[\[\]|]/g, " ") + "]]")); if (it.tags && it.tags.length) lines.push("", it.tags.map(t => "#" + t).join(" ")); return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n"; };
   const fileName = (t, ext) => (String(t || "note").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "note") + "." + ext;
   function download(name, text, type) {
     try { const u = URL.createObjectURL(new Blob([text], { type: (type || "text/plain") + ";charset=utf-8" })); const a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast("Saved " + name); }
@@ -4335,7 +4547,7 @@ try {
     const actions = B("pin", I.pin, cur.n.pinned ? "Unpin note" : "Pin note") + B("focus", I.focus, "Focus mode") + (cur.imp ? "" : B("mic", I.mic, "Voice dictation") + B("tpl", I.plus, "New note from a template"));
     const writing = cur.imp ? "" : B("grammar", I.spark, "Check spelling and grammar") + (prefs?.helper ? B("fb", w.icons.feedback, "Get feedback") : "") + (prefs?.proverb ? B("pv", w.icons.proverb, "Proverb maker") : "") + (it.lock ? "" : B("post", I.share, post));
     const move = cur.imp ? "" : `<label class="snbx-move-label" for="snbx-move">Move to notebook</label><select id="snbx-move" class="fx-input"><option value="">No notebook</option>${nbs.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>`;
-    const exporting = B("md", I.dl, "Export as Markdown (.md)") + B("txt", I.dl, "Export as text (.txt)") + B("copy", I.copy, "Copy formatted text") + B("print", I.print, "Print / Save as PDF") + B("share", I.share, "Share") + B("word", I.dl, "Export to Word (.docx)") + B("card", I.copy, "Copy as verse card image");
+    const exporting = B("md", I.dl, "Export as Markdown (.md)") + B("txt", I.dl, "Export as text (.txt)") + B("copy", I.copy, "Copy formatted text") + B("print", I.print, "Print / Save as PDF") + B("share", I.share, "Share") + B("word", I.dl, "Export to Word (.docx)") + B("card", I.share, "Share as verse card image");
     const collection = `<p class="snbx-menu-meta">${esc(lt)} · ${listNow.length} ${listNow.length === 1 ? "note" : "notes"}</p>` + B("nbmd", I.dl, "Export notebook as Markdown") + B("nbtxt", I.dl, "Export notebook as text") + B("nbprint", I.print, "Print notebook");
     const utilities = (cur.imp ? "" : B("find", I.search, "Find and replace") + B("duplicate", I.copy, "Duplicate note")) + B("speak", I.quote, speech ? "Stop reading aloud" : "Read note aloud") + B("toc", I.list, "Table of contents");
     const arrange = cur.imp ? "" : B("label", I.tag, "Color label") + (!it.shared && it.id ? B("lock", I.book, it.lock ? "Remove passcode lock" : "Lock with a passcode") : "") + B("archive", I.book, "Archive note");
@@ -4374,9 +4586,9 @@ try {
         if (a === "speak") readNote(it);
         if (a === "duplicate") duplicateNote(it);
         if (a === "label") labelNote(it);
-        if (a === "lock") passcodeBox(it, !it.lock, lock => changeNote(it, { lock: it.lock ? null : lock }, it.lock ? "Passcode removed" : "Note locked", !it.lock));
+        if (a === "lock") lockAction(it);
         if (a === "archive") changeNote(it, { archive: true }, "Note archived", true);
-        if (a === "del" && await bConfirm("You can restore it from Trash.", { title: "Move this note to Trash?", okLabel: "Move to Trash", danger: true })) changeNote(it, { trash: true }, "Note moved to Trash", true);
+        if (a === "del" && await bConfirm("You can restore it from Trash.", { title: "Move this note to Trash?", okLabel: "Move to Trash", danger: true })) changeNote(it, { trash: true, trashedAt: Date.now() }, "Note moved to Trash", true);
       }); }, { anchor, panel });
   }
 
@@ -4390,24 +4602,35 @@ try {
     const n = own().find(n => n.id === it.id); if (!n) return;
     Object.assign(n, fields, { updated: Date.now() });
     if (!saveNote(n)) return;
-    Object.assign(cur.n, n);
+    const words = cur.n.body; Object.assign(cur.n, n); if (n.lock && n.lock.v === 2) cur.n.body = words;
     if (leave) { cur.gone = true; backToNotes(); }
     else drawEditor();
     drawSide(); drawItems(); toast(msg);
   }
   function restorePrompt(it) {
-    modal(it.trash ? "Restore from Trash" : "Restore from Archive", `<div class="snb-form"><p>${esc(it.title || "Untitled")}</p><button type="button" class="fx-btn primary">Restore note</button></div>`, el => {
-      $("button", el).onclick = () => {
-        const n = own().find(n => n.id === it.id); if (!n) return;
-        if (!saveNote(Object.assign(n, { archive: false, trash: false, updated: Date.now() }))) return;
+    modal(it.trash ? "Restore from Trash" : "Restore from Archive", `<div class="snb-form"><p>${esc(it.title || "Untitled")}</p>${it.trash ? `<p class="snb-hint">${daysLeft(it)} ${daysLeft(it) === 1 ? "day" : "days"} left before it is deleted for good.</p>` : ""}<button type="button" class="fx-btn primary" data-r="restore">Restore note</button>${it.trash ? '<button type="button" class="fx-btn danger" data-r="forever">Delete forever</button>' : ""}</div>`, el => {
+      $("[data-r=restore]", el).onclick = () => {
+        if (!restoreNote(it.id)) return;
         closeModal(); drawSide(); drawList(); toast("Note restored to All Notes");
+      };
+      const fe = $("[data-r=forever]", el); if (fe) fe.onclick = async () => {
+        closeModal(false);
+        if (!await bConfirm("This can't be undone.", { title: "Delete this note forever?", okLabel: "Delete forever", danger: true })) return;
+        if (purgeNotes([it.id])) { drawSide(); drawList(); toast("Note deleted forever"); }
       };
     });
   }
+  function restoreNote(id) { const n = own().find(n => n.id === id); if (!n) return false; Object.assign(n, { archive: false, trash: false, updated: Date.now() }); delete n.trashedAt; return saveNote(n); }
   function duplicateNote(it) {
     if (!flushDraft() || !it.id) { toast("Write something first"); return; }
     const now = Date.now(), n = { id: uid("sn_"), nb: it.nb, title: ((it.title || "Untitled").slice(0, 93)) + " (copy)", body: it.body,
       tags: it.tags.slice(), color: it.color, pinned: false, tpl: it.tpl, created: now, updated: now };
+    if (it.lock && it.lock.v === 2) {
+      const key = lockKeys.get(it.id); if (!key) { toast("Unlock the note first"); return; }
+      const words = cur && cur.n.id === it.id ? cur.n.body : it.body;
+      sealBody(key, words, it.lock.salt, n.id).then(lock => { n.body = ""; n.lock = lock; if (saveNote(n)) { lockKeys.set(n.id, key); drawSide(); openNote(n.id, false, { key, body: words }); toast("Note duplicated"); } }).catch(() => toast("Couldn't copy the locked note"));
+      return;
+    }
     if (it.lock) n.lock = it.lock;
     if (saveNote(n)) { drawSide(); openNote(n.id, false, !!n.lock); toast("Note duplicated"); }
   }
@@ -4422,22 +4645,80 @@ try {
     const bytes = await c.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 220000, hash: "SHA-256" }, key, 256);
     return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
   }
+  // 2026-12-25 passcode lock v2: the note is encrypted on this device (PBKDF2-SHA-256 310,000 rounds -> AES-GCM 256, the note id as
+  // associated data). Only { salt, iv, ct } is stored and synced; the body field stays empty. lock.links keeps the ids of the notes it
+  // links to (ids only, no words) so "Linked from" can list a locked note by its title. A forgotten passcode can't be recovered.
+  const LOCK_ITER = 310000, lockKeys = new Map(), sealing = new Map();
+  const b64 = u8 => { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
+  const unb64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+  async function lockKey(pin, salt) {
+    const c = crypto.subtle, base = await c.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]);
+    return c.deriveKey({ name: "PBKDF2", salt: unb64(salt), iterations: LOCK_ITER, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function sealBody(key, body, salt, id) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(String(id)) }, key, new TextEncoder().encode(JSON.stringify({ body: String(body || "") })));
+    return { v: 2, kdf: "PBKDF2-SHA256", iter: LOCK_ITER, salt, iv: b64(iv), ct: b64(new Uint8Array(ct)), links: linkIds(body) };
+  }
+  async function openBody(key, lock, id) {
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(lock.iv), additionalData: new TextEncoder().encode(String(id)) }, key, unb64(lock.ct));
+    return String(JSON.parse(new TextDecoder().decode(pt)).body || "");
+  }
+  function queueSeal(id, key, words) {
+    const seq = (sealing.get(id) || 0) + 1; sealing.set(id, seq);
+    const lk = own().find(x => x.id === id)?.lock; if (!lk || lk.v !== 2) return;
+    sealBody(key, words, lk.salt, id).then(lock => {
+      if (sealing.get(id) !== seq) return;
+      const all = own(), n = all.find(x => x.id === id); if (!n || !n.lock || n.lock.v !== 2) return;
+      n.lock = lock; n.body = ""; n.updated = Math.max(Date.now(), (n.updated || 0) + 1);
+      if (wr(KT, all) && cur && cur.n.id === id) { cur.n.lock = lock; cur.n.updated = n.updated; }
+    }).catch(() => toast("Couldn't encrypt the note"));
+  }
+  function unlockOpen(it, r) {
+    if (r.upgrade) { // a note locked before encryption: seal it now, then open
+      sealBody(r.key, r.body, r.salt, it.id).then(lock => { const n = own().find(x => x.id === it.id); if (!n) return; n.lock = lock; n.body = ""; n.updated = Date.now(); if (saveNote(n)) { drawItems(); openNote(it.id, false, { key: r.key, body: r.body }); } }).catch(() => toast("Couldn't encrypt the note"));
+      return;
+    }
+    openNote(it.id, false, r);
+  }
+  function lockAction(it) {
+    if (!it.lock) {
+      passcodeBox(it, true, async r => {
+        if (!flushDraft() || !cur || cur.n.id !== it.id) return;
+        try { const words = cur.n.body || ""; const lock = await sealBody(r.key, words, r.salt, it.id); lockKeys.delete(it.id); changeNote(it, { lock, body: "" }, "Note locked and encrypted", true); }
+        catch { toast("Couldn't encrypt the note"); }
+      });
+      return;
+    }
+    passcodeBox(it, false, r => {
+      if (!flushDraft() || !cur || cur.n.id !== it.id) return;
+      const words = cur.n.body || r.body || ""; lockKeys.delete(it.id); sealing.delete(it.id);
+      changeNote(it, { lock: null, body: words }, "Passcode removed");
+    });
+  }
   function passcodeBox(it, setting, go) {
     if (!window.crypto?.subtle) { toast("Passcode lock needs a secure app connection"); return; }
-    modal(setting ? "Lock with a passcode" : "Enter note passcode", `<form class="snb-form"><p class="snb-hint">${setting ? "This hides the body inside Notebook. It does not encrypt the note. The title stays visible and the original text can still be read in backups or device storage. There is no passcode reset." : esc(it.title || "Untitled")}</p><label>Passcode<input class="fx-input" name="pin" type="password" required minlength="4" maxlength="80" autocomplete="${setting ? "new-password" : "current-password"}"></label>${setting ? '<label>Confirm passcode<input class="fx-input" name="again" type="password" required minlength="4" maxlength="80" autocomplete="new-password"></label>' : ""}<p class="snb-hint" role="status"></p><button class="fx-btn primary">${setting ? "Lock note" : "Continue"}</button></form>`, el => {
+    modal(setting ? "Lock with a passcode" : "Enter note passcode", `<form class="snb-form"><p class="snb-hint">${setting ? "Bibley encrypts this note on your device with your passcode. Only the encrypted text is saved and synced; the title stays visible. <b>If you forget the passcode, the note can't be recovered</b>, not even by Bibley. Locked notes can't be shared live." : esc(it.title || "Untitled")}</p><label>Passcode<input class="fx-input" name="pin" type="password" required minlength="4" maxlength="80" autocomplete="${setting ? "new-password" : "current-password"}"></label>${setting ? '<label>Confirm passcode<input class="fx-input" name="again" type="password" required minlength="4" maxlength="80" autocomplete="new-password"></label>' : ""}<p class="snb-hint" role="status"></p><button class="fx-btn primary">${setting ? "Lock note" : "Continue"}</button></form>`, el => {
       const form = $("form", el), btn = $("button", form), label = $("[role=status]", form);
       form.onsubmit = async e => {
         e.preventDefault(); const pin = form.elements.pin.value;
         if (setting && pin !== form.elements.again.value) { label.textContent = "The passcodes don't match."; return; }
-        btn.disabled = true;
+        btn.disabled = true; label.textContent = setting ? "Encrypting…" : "Checking…";
+        const newSalt = () => b64(crypto.getRandomValues(new Uint8Array(16)));
         try {
-          const salt = setting ? Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("") : it.lock.salt;
-          const hash = await passVerifier(pin, salt);
+          if (setting) { const salt = newSalt(), key = await lockKey(pin, salt); if (!form.isConnected) return; closeModal(); go({ key, salt }); return; }
+          if (it.lock.v === 2) {
+            const key = await lockKey(pin, it.lock.salt); let body;
+            try { body = await openBody(key, it.lock, it.id); } catch { if (form.isConnected) { label.textContent = "Incorrect passcode."; form.elements.pin.select(); } return; }
+            if (!form.isConnected) return; closeModal(); go({ key, body }); return;
+          }
+          const hash = await passVerifier(pin, it.lock.salt);
           if (!form.isConnected) return;
-          if (!setting && hash !== it.lock.hash) { label.textContent = "Incorrect passcode."; form.elements.pin.select(); return; }
-          closeModal(); go({ salt, hash });
+          if (hash !== it.lock.hash) { label.textContent = "Incorrect passcode."; form.elements.pin.select(); return; }
+          const salt = newSalt(), key = await lockKey(pin, salt);
+          closeModal(); go({ key, salt, body: it.body || "", upgrade: true });
         } catch { if (form.isConnected) label.textContent = "Passcode check failed on this device."; }
-        finally { btn.disabled = false; }
+        finally { if (form.isConnected) btn.disabled = false; }
       };
     });
   }
@@ -4458,7 +4739,7 @@ try {
         selected.clear(); selecting = false; closeModal(); drawSide(); drawList(); toast(`${count} ${count === 1 ? "note" : "notes"} updated`);
       }
     };
-    if (action === "trash") { if (await bConfirm("You can restore them from Trash.", { title: `Move ${n} ${n === 1 ? "note" : "notes"} to Trash?`, okLabel: "Move to Trash", danger: true })) update(x => { x.trash = true; }); return; }
+    if (action === "trash") { if (await bConfirm("You can restore them from Trash.", { title: `Move ${n} ${n === 1 ? "note" : "notes"} to Trash?`, okLabel: "Move to Trash", danger: true })) update(x => { x.trash = true; x.trashedAt = Date.now(); }); return; }
     modal(action === "move" ? "Move selected notes" : "Tag selected notes", `<form class="snb-form">${action === "move" ? `<label>Notebook<select class="fx-input" name="val"><option value="">No notebook</option>${books().map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label>` : '<label>Add tags (comma-separated)<input class="fx-input" name="val" required maxlength="160"></label>'}<button class="fx-btn primary">${action === "move" ? "Move notes" : "Add tags"}</button></form>`, el => {
       const form = $("form", el); form.onsubmit = e => {
         e.preventDefault(); const value = form.elements.val.value;
@@ -4532,7 +4813,7 @@ try {
       const form = $("form", el), msg = $("[role=status]", form);
       const hits = () => {
         const query = form.elements.find.value; if (!query) return [];
-        const hidden = [...ta.value.matchAll(/<\/?(?:u|color|size)(?::[a-z]+)?>|\]\([^\s)]+\)/g)].map(m => [m.index, m.index + m[0].length]);
+        const hidden = [...ta.value.matchAll(/<\/?(?:u|color|size|hl)(?::[a-z]+)?>|\]\([^\s)]+\)|\[\[[^\[\]\n|]+\|?/g)].map(m => [m.index, m.index + m[0].length]);
         const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), form.elements.exact.checked ? "gu" : "giu");
         return [...ta.value.matchAll(re)].filter(m => !hidden.some(([s,e]) => m.index < e && m.index + m[0].length > s));
       };
@@ -4630,9 +4911,15 @@ try {
     y += 18; ctx.fillStyle = "#f2e9d7"; ctx.font = "42px Georgia"; lines.forEach(x => { ctx.fillText(x,92,y); y += 58; });
     if (refs[0]) { ctx.font = "32px system-ui"; ctx.fillStyle = "#c9a867"; ctx.fillText(refLabel(refs[0]), 92, canvas.height - 80); }
     const blob = new Promise((res,rej) => canvas.toBlob(b => b ? res(b) : rej(Error("No image")), "image/png"));
-    const fallback = () => blob.then(b => saveFileBlob(fileName(title,"png"), b)).catch(() => toast("Couldn't create card image"));
-    try { if (navigator.clipboard?.write && window.ClipboardItem) { navigator.clipboard.write([new ClipboardItem({"image/png":blob})]).then(() => toast("Verse card image copied"), fallback); return; } } catch {}
-    fallback();
+    // 2026-12-25: the share sheet (Web Share API with the PNG) when the device has one, otherwise the PNG downloads
+    blob.then(async b => {
+      const name = fileName(title, "png");
+      let file = null; try { file = new File([b], name, { type: "image/png" }); } catch {}
+      if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title }); toast("Verse card shared"); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      saveFileBlob(name, b);
+    }).catch(() => toast("Couldn't create card image"));
   }
   function storeZip(files) {
     const enc = new TextEncoder(), chunks = [], central = []; let length = 0, pos = 0;
@@ -4651,7 +4938,7 @@ try {
     const run = (txt,props = "") => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xml(txt)}</w:t></w:r>`;
     const inlines = (el,props = "") => Array.from(el.childNodes).map(n => {
       if (n.nodeType === 3) return run(n.data,props); if (n.nodeType !== 1) return "";
-      const styles = {B:"<w:b/>", I:"<w:i/>", S:"<w:strike/>", U:'<w:u w:val="single"/>', MARK:'<w:highlight w:val="yellow"/>', A:'<w:u w:val="single"/>'};
+      const styles = {B:"<w:b/>", I:"<w:i/>", S:"<w:strike/>", U:'<w:u w:val="single"/>', MARK:`<w:highlight w:val="${{green:"green",blue:"cyan",pink:"magenta",orange:"darkYellow"}[n.dataset.mdHl] || "yellow"}"/>`, A:'<w:u w:val="single"/>'};
       const c = MDE().colors[n.dataset.mdColor], z = {small:19,large:28,larger:34}[n.dataset.mdSize];
       if (n.tagName === "BR") return "<w:r><w:br/></w:r>";
       return inlines(n,props+(styles[n.tagName]||"")+(c ? `<w:color w:val="${c.slice(1)}"/>` : "")+(z ? `<w:sz w:val="${z}"/>` : ""));

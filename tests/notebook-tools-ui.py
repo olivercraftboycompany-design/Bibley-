@@ -31,7 +31,9 @@ def check(browser,width,height):
     def alt_seed(t):
         page.evaluate('t=>{const el=document.querySelector(".snb-ta");el.value=t;el.dispatchEvent(new InputEvent("input",{bubbles:true}));}',t)
     for label, value in [('Highlight text','==Mercy=='),('Underline','<u>Mercy</u>'),('Strikethrough','~~Mercy~~')]:
-        seed('Mercy'); select_inline(); fmt(label); expect(md).to_have_value(value); expect(body).to_contain_text('Mercy'); expect(body).not_to_contain_text(value)
+        seed('Mercy'); select_inline(); fmt(label)
+        if label == 'Highlight text': button(page,'Yellow').click()
+        expect(md).to_have_value(value); expect(body).to_contain_text('Mercy'); expect(body).not_to_contain_text(value)
     seed('Mercy'); select_inline(); fmt('Text color'); button(page,'Violet').click(); expect(md).to_have_value('<color:violet>Mercy</color>')
     select_inline(); fmt('Clear formatting'); expect(md).to_have_value('Mercy')
     seed('Mercy'); select_inline(); fmt('Text size'); button(page,'Large').click(); expect(md).to_have_value('<size:large>Mercy</size>')
@@ -51,7 +53,8 @@ def check(browser,width,height):
     button(page,'Close dialog').click(); tool('toc'); button(page,'For our study').click(); expect(page.locator('.snbx-pv h4')).to_be_focused()
     tool('find'); page.locator('[name=find]').fill('highlighted'); page.locator('[name=replace]').fill('marked'); button(page,'Replace all').click(); expect(page.locator('.snbx-pv mark')).to_have_text('marked')
     tool('speak'); page.wait_for_function('window.spoken?.includes("marked")')
-    tool('card'); page.wait_for_function('window.pngLength>10000')
+    with page.expect_download() as card: tool('card')
+    assert card.value.suggested_filename.endswith('.png')
     with page.expect_download() as dl: tool('word')
     with zipfile.ZipFile(dl.value.path()) as z:
         assert z.testzip() is None

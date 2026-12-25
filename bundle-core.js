@@ -260,7 +260,8 @@ try {
 // edits of the same words keep both (the remote words first, then ours), so nothing anyone typed is lost.
 (function (root) {
   "use strict";
-  const TOK = /\s+|[A-Za-z0-9\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff'\u2019]+|[\ud800-\udbff][\udc00-\udfff]|[\s\S]/g;
+  // 2026-12-25: a [[note link]], a markdown link target and the inline format tags are single tokens, so a merge never splits them
+  const TOK = /\[\[[^\[\]\n]{1,330}\]\]|\]\([^\s)]{1,2048}\)|<\/?(?:u|color|size|hl)(?::[a-z]+)?>|==|~~|\s+|[A-Za-z0-9\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff'\u2019]+|[\ud800-\udbff][\udc00-\udfff]|[\s\S]/g;
   const toks = s => String(s || "").match(TOK) || [];
   // diff of two token lists as hunks against a: { s, e, ins:[tokens] } (a[s..e) replaced by ins)
   function hunks(a, b) {

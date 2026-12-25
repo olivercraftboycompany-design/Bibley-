@@ -37,6 +37,29 @@ for (let r = 0; r < 300; r++) {
 }
 ok(fz === 300, "fuzz: disjoint line edits merge exactly (" + fz + "/300)");
 
+// 2026-12-25 [[note links]] and the new format tags are single merge tokens: edits next to them never split them
+{
+  const b0 = "See [[sn_a|Romans study]] and <hl:green>grace</hl> today.";
+  const m1 = merge3(b0, b0.replace("See", "Please see"), b0.replace("today", "tonight"));
+  ok(m1 === "Please see [[sn_a|Romans study]] and <hl:green>grace</hl> tonight.", "edits around a link and a highlight: " + m1);
+  const m2 = merge3(b0, b0.replace("[[sn_a|Romans study]]", "[[sn_a|Romans study]] chapter 5"), b0.replace("and <hl:green>", "and also <hl:green>"));
+  ok(m2.includes("[[sn_a|Romans study]] chapter 5") && m2.includes("also <hl:green>grace</hl>"), "insert right after a link: " + m2);
+  const m3 = merge3(b0, b0.replace("[[sn_a|Romans study]]", "[[sn_b|Prayer list]]"), b0.replace("[[sn_a|Romans study]]", "[[sn_c|Psalms]]"));
+  ok((m3.match(/\[\[/g) || []).length === (m3.match(/\[\[[^\[\]\n]+\]\]/g) || []).length && m3.includes("[[sn_c|Psalms]]") && m3.includes("[[sn_b|Prayer list]]"), "both sides relink the same spot: both whole links kept: " + m3);
+  let good = 0; const words = ["grace", "faith", "[[sn_x|Hope]]", "<u>love</u>", "==peace==", "~~old~~", "<color:blue>joy</color>", "[link](https://example.org/a)", "<size:large>Big</size>", "<hl:pink>pink</hl>"];
+  for (let r = 0; r < 300; r++) {
+    const toksB = Array.from({ length: 16 }, () => words[Math.floor(Math.random() * words.length)]);
+    const B = toksB.join(" "), A1 = toksB.slice(), B1 = toksB.slice();
+    A1.splice(Math.floor(Math.random() * 16), 0, "ours" + r); B1.splice(Math.floor(Math.random() * 16), 0, "theirs" + r, words[r % words.length]);
+    const m = merge3(B, A1.join(" "), B1.join(" "));
+    const whole = (m.match(/\[\[/g) || []).length === (m.match(/\[\[[^\[\]\n]+\]\]/g) || []).length
+      && (m.match(/<u>/g) || []).length === (m.match(/<\/u>/g) || []).length && (m.match(/<hl:pink>/g) || []).length === (m.match(/<\/hl>/g) || []).length
+      && (m.match(/\]\(https:\/\/example\.org\/a\)/g) || []).length === (m.match(/\[link\]/g) || []).length;
+    if (whole && m.includes("ours" + r) && m.includes("theirs" + r)) good++;
+  }
+  ok(good === 300, "fuzz: links, link targets and format tags stay whole under concurrent inserts (" + good + "/300)");
+}
+
 // LiveDoc against the real Worker on SQLite
 const { DatabaseSync } = await import("node:sqlite");
 const cf = path.join(here, "..", "cloudflare"), tmp = path.join(os.tmpdir(), "bibley-collab-w-" + process.pid + ".mjs");

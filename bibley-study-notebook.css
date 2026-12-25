@@ -899,3 +899,37 @@ html body .snbx .snbx-seg button.on { color:var(--nb-text); }
 .snb-body .snb-table :is(th,td) { border: 1px solid var(--nb-border, var(--ui-hair)); padding: .3em .45em; overflow-wrap: anywhere; text-align: start; }
 .snb-body .snb-table th { background: var(--snb-surf2); }
 .snb-body a { color: var(--gold); text-decoration: underline; }
+/* 2026-12-25 highlighter colours, [[note links]], Linked from, Trash timer */
+.snb-body mark[data-md-hl=green] { background: #9fe0b8; color: #0f2a1b; }
+.snb-body mark[data-md-hl=blue] { background: #a9cffd; color: #0c1f38; }
+.snb-body mark[data-md-hl=pink] { background: #f8b8d4; color: #3a0e22; }
+.snb-body mark[data-md-hl=orange] { background: #f9c38c; color: #3a1f04; }
+.mde-nlink { display: inline-flex; align-items: center; max-width: 100%; padding: 0 7px; margin: 0 1px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold, #c9a867) 55%, transparent); background: color-mix(in srgb, var(--gold, #c9a867) 14%, transparent); color: var(--gold, #c9a867); font-weight: 600; font-size: .92em; line-height: 1.5; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: baseline; user-select: all; }
+.mde-nlink::before { content: "↗"; font-size: .8em; margin-right: 4px; opacity: .8; }
+.mde-nlink:hover, .mde-nlink:focus-visible { background: color-mix(in srgb, var(--gold, #c9a867) 26%, transparent); outline: none; }
+.mde-nlink.is-locked::before { content: "🔒"; }
+.mde-nlink.is-trash, .mde-nlink.is-gone, .mde-nlink.is-missing { opacity: .5; text-decoration: line-through; filter: grayscale(.6); }
+.mde-nlink.is-trash::after { content: " · in Trash"; font-weight: 500; text-decoration: none; }
+.mde-nlink.is-unresolved { border-style: dashed; background: transparent; color: var(--ink-dim, #a9b0c2); }
+.mde-nlink.is-unresolved::before { content: "+"; }
+.snbx-backlinks { margin: 18px 0 6px; padding: 12px 0 0; border-top: 1px solid var(--snb-hair); }
+.snbx-bl-h { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 700 13px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .04em; }
+.snbx-bl-h2 { margin: 14px 0 6px; font: 650 12.5px/1.3 system-ui, -apple-system, sans-serif; color: var(--ink-dim); }
+.snbx-bl-list { display: grid; gap: 6px; }
+.snbx-bl { display: grid; gap: 2px; width: 100%; min-width: 0; text-align: left; padding: 8px 10px; border: 1px solid var(--snb-hair); border-radius: 10px; background: var(--snb-surf); color: var(--ink); font: inherit; cursor: pointer; }
+.snbx-bl b { font-size: 14px; overflow-wrap: anywhere; }
+.snbx-bl b em { font-weight: 400; color: var(--ink-dim); }
+.snbx-bl span { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.snbx-bl:hover { background: var(--snb-surf2); }
+.snbx-mention { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.snbx-mention .snbx-bl { flex: 1; }
+.snbx-nlac { position: fixed; z-index: 60; display: grid; gap: 2px; padding: 6px; max-height: min(320px, 50vh); overflow: auto; border: 1px solid var(--snb-hair, #c9a86733); border-radius: 12px; background: var(--bg-elev, #182039); box-shadow: 0 14px 40px #0008; }
+.snbx-nlac-o { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink, #eee); text-align: left; font: 500 14px/1.3 system-ui, -apple-system, sans-serif; cursor: pointer; }
+.snbx-nlac-o span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snbx-nlac-o em { font-size: 11px; color: var(--ink-dim); }
+.snbx-nlac-o.on, .snbx-nlac-o:hover { background: color-mix(in srgb, var(--gold, #c9a867) 18%, transparent); }
+.snbx-trash-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; }
+.snbx-trash-note p { margin: 0; }
+.snbx-trash-left { display: inline-block; margin: 2px 0; font-size: 12px; color: #e9897f; }
+/* phones: the toolbar keeps its extra tools in the Format menu and scrolls sideways if it ever runs out of room */
+@media (max-width: 839px) { .snbx .snbx-tools { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } }

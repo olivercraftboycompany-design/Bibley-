@@ -12,35 +12,52 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   var COLORS = { red: '#e66b74', orange: '#cf8b38', green: '#42aa80', blue: '#5b9de4', violet: '#ae80db' };
+  // 2026-12-25 highlighter colours: ==text== is yellow, <hl:green>text</hl> the others
+  var HL = { yellow: '#f3d35b', green: '#86d7a6', blue: '#93c5fd', pink: '#f6a8cb', orange: '#f8b878' };
+  var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  // [[note-id|title when linked]] or [[Title]]: a link to another note. The page sets BibleyMdEditor.noteLinks(ref, label)
+  // to { id, title, state } (state: ok | trash | locked | missing | gone | unresolved) so the chip shows the current title.
+  function noteChip(ref, label) {
+    var api = window.BibleyMdEditor, r = null;
+    try { r = api && typeof api.noteLinks === 'function' ? api.noteLinks(ref, label) : null; } catch (_) { r = null; }
+    r = r || { title: label || ref, state: 'plain' };
+    var st = /^[a-z]+$/.test(r.state || '') ? r.state : 'plain';
+    var tip = st === 'trash' ? 'In Trash: tap to restore' : st === 'unresolved' ? 'No note with this title yet: tap to create it' : st === 'gone' ? 'This note was deleted' : st === 'missing' ? 'This note isn\u2019t in your notebook' : st === 'locked' ? 'Locked note' : 'Open note';
+    return '<span class="mde-nlink is-' + st + '" contenteditable="false" role="link" tabindex="0" data-nlink="' + esc(ref) + '"' + (label === undefined ? '' : ' data-nlabel="' + esc(label) + '"') + ' title="' + esc(tip) + '">' + esc(r.title || label || ref) + '</span>';
+  }
   function safeLink(s) {
     try { var u = new URL(s); return /^(https?:|mailto:)$/.test(u.protocol) ? u.href : ''; } catch (_) { return ''; }
   }
   function inl(t, leaf, depth) {
     depth = depth || 0; leaf = leaf || esc;
-    var rx = /\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)/g;
+    var rx = /\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g;
     if (depth > 16) return leaf(t);
     var out = '', m, i = 0;
     while ((m = rx.exec(t))) {
+      if (m[12] !== undefined) { out += leaf(t.slice(i, m.index)); i = rx.lastIndex; out += noteChip(m[12].replace(MARKS, ''), m[13] === undefined ? undefined : m[13].replace(MARKS, '')); continue; }
       var body = m.slice(1,7).find(function (x) { return x !== undefined; }) || m[9] || m[10], inner;
       var tags = ['b','i','i','mark','s','u'], k = m.slice(1,7).findIndex(function (x) { return x !== undefined; });
       var token = m[8], field = m[7], href = safeLink((m[11] || '').replace(MARKS, ''));
-      var allowed = field === 'color' ? Object.prototype.hasOwnProperty.call(COLORS, token) : /^(small|large|larger)$/.test(token || '');
+      var allowed = field === 'color' ? own(COLORS, token) : field === 'hl' ? own(HL, token) : /^(small|large|larger)$/.test(token || '');
       if (k === -1 && !href && !(field && allowed)) continue;
       out += leaf(t.slice(i, m.index)); i = rx.lastIndex;
       inner = inl(body, href ? esc : leaf, depth + 1);
       if (k >= 0) out += '<' + tags[k] + (k === 2 ? ' data-u="1"' : '') + '>' + inner + '</' + tags[k] + '>';
       else if (href) out += '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
+      else if (field === 'hl') out += '<mark data-md-hl="' + token + '">' + inner + '</mark>';
       else out += '<span data-md-' + field + '="' + token + '">' + inner + '</span>';
     }
     return out + leaf(t.slice(i));
   }
   function stripInline(t) {
-    return t.replace(/\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)/g,
-      function (m, b, i, u, h, s, ul, k, v, x, label, href) { return stripInline(b || i || u || h || s || ul || x || label); });
+    return t.replace(/\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g,
+      function (m, b, i, u, h, s, ul, k, v, x, label, href, nref, nlabel) {
+        if (nref !== undefined) { var api = window.BibleyMdEditor, r = null; try { r = api && typeof api.noteLinks === 'function' ? api.noteLinks(nref, nlabel) : null; } catch (_) {} return (r && r.title) || nlabel || nref; }
+        return stripInline(b || i || u || h || s || ul || x || label); });
   }
   function tableCells(line) {
     var v = line.trim(); if (!/^\|.*\|$/.test(v)) return null;
-    var a = v.slice(1, -1).split(/(?<!\\)\|/).map(function (x) { return x.trim().replace(/\\\|/g, '|'); });
+    var a = v.slice(1, -1).split(/(?<!\\)\|(?![^\[\]\n]*\]\])/).map(function (x) { return x.trim().replace(/\\\|/g, '|'); });
     return a.length <= 12 ? a : null;
   }
   function tableAt(lines, i) {
@@ -120,6 +137,7 @@
     if (node.nodeType === 3) return node.data.replace(/\u200B/g, "").replace(/\u00A0/g, " ").replace(/\n/g, " ");
     if (node.nodeType !== 1) return "";
     var tag = node.tagName;
+    if (node.hasAttribute && node.hasAttribute("data-nlink")) { var nl = node.getAttribute("data-nlabel"); return "[[" + node.getAttribute("data-nlink") + (nl === null ? "" : "|" + nl) + "]]"; }
     if (tag === "BR") return "\n";
     if (/^(IMG|SCRIPT|STYLE|TEMPLATE|INPUT|BUTTON|SELECT|TEXTAREA|SVG|svg)$/.test(tag)) return "";
     var b = !st.b && isBold(node), it = !st.i && isItal(node), sub = { b: st.b || b, i: st.i || it }, s = "";
@@ -127,7 +145,7 @@
     if (it) s = wrap(node.getAttribute && node.getAttribute("data-u") ? "_" : "*", s);
     if (b) s = wrap("**", s);
     var attr = function (k) { return node.getAttribute(k); }, core = function (a, z) { s = s.split('\n').map(function (x) { return x.trim() ? a + x + z : x; }).join('\n'); };
-    if (tag === 'MARK') s = wrap('==', s);
+    if (tag === 'MARK') { var hl = attr('data-md-hl'); if (own(HL, hl) && hl !== 'yellow') core('<hl:' + hl + '>', '</hl>'); else s = wrap('==', s); }
     if (/^(S|STRIKE|DEL)$/.test(tag)) s = wrap('~~', s);
     if (tag === 'U') core('<u>', '</u>');
     if (Object.prototype.hasOwnProperty.call(COLORS, attr('data-md-color'))) core('<color:' + attr('data-md-color') + '>', '</color>');
@@ -162,7 +180,7 @@
       var rows = Array.from(el.rows), n = rows[0] && rows[0].cells.length;
       if (!n) return;
       rows.forEach(function (r, i) {
-        out.push('| ' + Array.from(r.cells, function (c) { return lineOf(c).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim(); }).join(' | ') + ' |');
+        out.push('| ' + Array.from(r.cells, function (c) { return lineOf(c).replace(/\s*\n\s*/g, ' ').replace(/\[\[[^\[\]\n]*\]\]|\|/g, function (x) { return x === '|' ? '\\|' : x; }).trim(); }).join(' | ') + ' |');
         if (!i) out.push('| ' + Array(n).fill('---').join(' | ') + ' |');
       }); return;
     }
@@ -485,6 +503,7 @@
       });
     });
     el.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('a')) e.preventDefault(); });
+    el.addEventListener("mousedown", function (e) { if (e.target.closest && e.target.closest('[data-nlink]')) e.preventDefault(); });
     el.addEventListener("drop", function (e) { e.preventDefault(); });
     function boxHit(e) {
       var li = e.target && e.target.closest ? e.target.closest("ul.snb-cl > li") : null;
@@ -517,5 +536,5 @@
     };
   }
 
-  window.BibleyMdEditor = { version: "7.5", mdToHtml: mdToHtml, domToMd: domToMd, inl: inl, stripInline: stripInline, safeLink: safeLink, tableAt: tableAt, tableHtml: tableHtml, indAttrs: indAttrs, colors: COLORS, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
+  window.BibleyMdEditor = { version: "7.6", hl: HL, tableCells: tableCells, noteLinks: (window.BibleyMdEditor && window.BibleyMdEditor.noteLinks) || null, mdToHtml: mdToHtml, domToMd: domToMd, inl: inl, stripInline: stripInline, safeLink: safeLink, tableAt: tableAt, tableHtml: tableHtml, indAttrs: indAttrs, colors: COLORS, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
 })();
