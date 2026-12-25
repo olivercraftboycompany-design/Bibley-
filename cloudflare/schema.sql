@@ -98,3 +98,10 @@ CREATE INDEX IF NOT EXISTS fs_signals_to ON fs_signals (to_id, n);
 CREATE INDEX IF NOT EXISTS fs_signals_at ON fs_signals (created_at);
 CREATE TABLE IF NOT EXISTS fs_reading (user_id TEXT PRIMARY KEY, share INTEGER NOT NULL DEFAULT 1, version TEXT, book INTEGER, chapter INTEGER,
   verse INTEGER, at INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ai_user_model_day (user_id TEXT NOT NULL, day TEXT NOT NULL, product TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0, neurons REAL NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day, product, provider, model));
+CREATE INDEX IF NOT EXISTS ai_user_model_day_day ON ai_user_model_day (day);
+CREATE TABLE IF NOT EXISTS ai_user_limits (user_id TEXT PRIMARY KEY, daily_requests INTEGER, daily_neurons REAL, blocked INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, admin TEXT NOT NULL, action TEXT NOT NULL, target_user_id TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS daily_active_user ON daily_active (user_id, day);

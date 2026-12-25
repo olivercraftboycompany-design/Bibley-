@@ -162,6 +162,7 @@ async function newSession(env, userId, label) {
   return token;
 }
 const seenToday = new Set();
+const SEEN_BUMP_MS = 120e3, ONLINE_MS = 300e3; // session last_seen_at is refreshed at most every 2 min; "online now" = seen in the last 5 min
 async function auth(req, env, ctx, optional) {
   const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+([a-f0-9]{64})$/i);
   if (!m) { if (optional) return null; fail(401, "Not signed in"); }
@@ -171,7 +172,7 @@ async function auth(req, env, ctx, optional) {
   const t = now();
   if (row.expires_at < t) { ctx.waitUntil(env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(th).run()); fail(401, "Session expired, please sign in again"); }
   const day = today(t), k = day + ":" + row.id;
-  if (t - row.last_seen_at > 3600e3) ctx.waitUntil(env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE token_hash=?").bind(t, th).run());
+  if (t - row.last_seen_at > SEEN_BUMP_MS) ctx.waitUntil(env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE token_hash=?").bind(t, th).run());
   if (!seenToday.has(k)) { seenToday.add(k); if (seenToday.size > 5000) seenToday.clear(); ctx.waitUntil(env.DB.prepare("INSERT OR IGNORE INTO daily_active (day,user_id) VALUES (?,?)").bind(day, row.id).run()); }
   row.token_hash = th;
   return row;
@@ -388,17 +389,27 @@ function aiText(r) {
   const c = r.choices && r.choices[0]; if (c) return (c.message && c.message.content) || c.text || "";
   return "";
 }
+async function userLimits(env, id) { try { return await env.DB.prepare("SELECT daily_requests, daily_neurons, blocked FROM ai_user_limits WHERE user_id=?").bind(id).first(); } catch (e) { return null; } }
 async function quota(env, me) {
-  const day = today(), lim = parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50, budget = parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500;
-  const u = await env.DB.prepare("SELECT count FROM ai_usage WHERE user_id=? AND day=?").bind(me.id, day).first();
-  const b = await env.DB.prepare("SELECT neurons, exhausted FROM ai_budget WHERE day=?").bind(day).first();
-  const req = await env.DB.prepare("SELECT status, reason, created_at, decided_at FROM ai_unlimited WHERE user_id=?").bind(me.id).first();
-  const used = u ? u.count : 0, unlimited = !!(req && req.status === "approved");
+  const day = today(), defLim = parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50, budget = parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500;
+  const [u, b, req, ul] = await Promise.all([
+    env.DB.prepare("SELECT count, neurons FROM ai_usage WHERE user_id=? AND day=?").bind(me.id, day).first(),
+    env.DB.prepare("SELECT neurons, exhausted FROM ai_budget WHERE day=?").bind(day).first(),
+    env.DB.prepare("SELECT status, reason, created_at, decided_at FROM ai_unlimited WHERE user_id=?").bind(me.id).first(),
+    userLimits(env, me.id)]);
+  const used = u ? u.count || 0 : 0, nUsed = u ? Number(u.neurons) || 0 : 0, unlimited = !!(req && req.status === "approved");
+  const lim = ul && ul.daily_requests != null ? Number(ul.daily_requests) : defLim, nLim = ul && ul.daily_neurons != null ? Number(ul.daily_neurons) : null;
   const budgetLeft = !(b && (b.exhausted || b.neurons >= budget));
   const reset = Date.parse(day + "T00:00:00Z") + 864e5;
   return { ok: true, day, used, limit: lim, unlimited, remaining: unlimited ? null : Math.max(0, lim - used), budget_left: budgetLeft, reset_at: reset,
+    blocked: !!(ul && ul.blocked), neurons_used: Math.round(nUsed * 10) / 10, neuron_limit: unlimited ? null : nLim, custom_limit: !!(ul && (ul.daily_requests != null || ul.daily_neurons != null)),
     models: Object.keys(BC).map((id) => ({ id, name: BC[id].name })),
     request: req ? { status: req.status, reason: req.reason, created_at: req.created_at, decided_at: req.decided_at } : null };
+}
+// Per user, per day, per model: which AI each person used and what it cost (10.13; history before this has totals only, in ai_usage).
+async function trackModel(env, uid, day, product, provider, model, n) {
+  try { await env.DB.prepare("INSERT INTO ai_user_model_day (user_id,day,product,provider,model,requests,neurons) VALUES (?,?,?,?,?,1,?) ON CONFLICT(user_id,day,product,provider,model) DO UPDATE SET requests=requests+1, neurons=neurons+excluded.neurons")
+    .bind(uid, day, String(product || "legacy").slice(0, 40), String(provider || "?").slice(0, 40), String(model || "?").slice(0, 120), Number(n) || 0).run(); } catch (e) { console.warn("trackModel", e && e.message); }
 }
 const OVF_COOL = new Map();
 function geminiChat(env, msgs, max, signal) {
@@ -514,7 +525,7 @@ async function runTries(env, tries, msgs, max, lr) {
         if (res.status === 429) { const ra = Number(res.headers.get("retry-after")) || 60; OVF_COOL.set(name, Date.now() + Math.min(Math.max(ra, 60), 3600) * 1000); }
         if (!res.ok) { console.warn("Bibley overflow " + name + " HTTP " + res.status); if (name === "light" && res.status >= 500) lightDown(env, lr); continue; }
         const d = await res.json(), text = stripThink(name === "gemini" ? geminiText(d) : aiText(d));
-        if (text) return { text, via: name };
+        if (text) return { text, via: name, model: name === "gemini" ? String(env.GEMINI_MODEL || "gemini-3.5-flash-lite") : model };
       } finally { clearTimeout(t); }
     } catch (e) { console.warn("Bibley overflow " + name + " failed", e && e.message); if (name === "light") lightDown(env, lr); }
   }
@@ -529,6 +540,7 @@ async function overflowReply(env, me, q, msgs, max, bc, code, lr) {
   const o = await overflowChat(env, msgs, max, bc, lr);
   if (!o) return null;
   await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, q.day).run();
+  await trackModel(env, me.id, q.day, bc || "legacy", o.via, o.model, 0);
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(q.day, "overflow-" + o.via).run(); } catch (e) {}
   return [200, Object.assign({ ok: true }, shaped(o.text), { suggest: followUps(o.text), used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", via: o.via })];
 }
@@ -738,8 +750,10 @@ async function offTopicReply(env, me, b, kind) {
 async function aiChat(env, me, b, ip, lr) {
   { const sr = safetyCheck(b); if (sr) return await safetyReply(env, me, b, sr); }
   { const ot = offTopicCheck(b); if (ot) return await offTopicReply(env, me, b, ot); }
-  const q = await quota(env, me), day = q.day;
-  if (!q.unlimited && q.used >= q.limit) return [429, { ok: false, code: "cap", fallback: "local", error: "You've used today's " + q.limit + " Cloud AI replies.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
+  const q = await quota(env, me), day = q.day, retry = now() + 600e3;
+  if (q.blocked) return [403, { ok: false, code: "blocked", fallback: "local", error: "Cloud AI is turned off for your account, so Bibley on this device will answer.", used: q.used, limit: q.limit, reset_at: q.reset_at, retry_at: retry }];
+  if (!q.unlimited && q.used >= q.limit) return [429, { ok: false, code: "cap", fallback: "local", error: "You've used today's " + q.limit + " Cloud AI replies.", used: q.used, limit: q.limit, reset_at: q.reset_at, retry_at: retry }];
+  if (!q.unlimited && q.neuron_limit != null && q.neurons_used >= q.neuron_limit) return [429, { ok: false, code: "user_neurons", fallback: "local", error: "You've used today's Cloud AI allowance.", used: q.used, limit: q.limit, reset_at: q.reset_at, retry_at: retry }];
   if (ip && !q.unlimited && await limited(env, "aiip:" + day + ":" + ip, parseInt(env.AI_IP_DAILY_LIMIT || "300", 10) || 300, 864e5))
     return [429, { ok: false, code: "ip_cap", fallback: "local", error: "A lot of Bibley Cloud questions came from your network today, so Bibley on this device will answer for now.", used: q.used, limit: q.limit, reset_at: q.reset_at }];
   if (b.model === "bcl") {
@@ -747,6 +761,7 @@ async function aiChat(env, me, b, ip, lr) {
     const o = await xeonLight(env, xm, BC.bcl.max, lr);
     if (o) {
       await env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,0) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1").bind(me.id, day).run();
+      await trackModel(env, me.id, day, "bcl", o.via, o.model, 0);
       try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,0) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1").bind(day, "bcl").run(); } catch (e) {}
       return [200, Object.assign({ ok: true }, shaped(o.text), { suggest: [], used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: BC.bcl.name, model_id: "bcl", via: o.via })];
     }
@@ -778,6 +793,7 @@ async function aiChat(env, me, b, ip, lr) {
     env.DB.prepare("INSERT INTO ai_usage (user_id,day,count,neurons) VALUES (?,?,1,?) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1, neurons=neurons+excluded.neurons").bind(me.id, day, n),
     env.DB.prepare("INSERT INTO ai_budget (day,neurons,calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons, calls=calls+1").bind(day, n)
   ]);
+  await trackModel(env, me.id, day, bc || "legacy", "workers-ai", MODEL, n);
   try { await env.DB.prepare("INSERT INTO ai_model_day (day,model,replies,neurons) VALUES (?,?,1,?) ON CONFLICT(day,model) DO UPDATE SET replies=replies+1, neurons=neurons+excluded.neurons").bind(day, bc || "legacy", n).run(); } catch (e) {}
   return [200, { ok: true, text, answer: sh.answer, format: sh.format, suggest, used: q.used + 1, limit: q.limit, unlimited: q.unlimited, remaining: q.unlimited ? null : Math.max(0, q.limit - q.used - 1), reset_at: q.reset_at, model: bc ? BC[bc].name : "Bibley Cloud", model_id: bc || "legacy", ...(bc === "bcl" ? { via: "workers-ai" } : {}) }];
 }
@@ -785,6 +801,81 @@ async function aiChat(env, me, b, ip, lr) {
 async function modelsToday(env, day) {
   try { const rows = (await env.DB.prepare("SELECT model, replies, neurons FROM ai_model_day WHERE day=?").bind(day).all()).results;
     return rows.map((r) => ({ id: r.model, name: BC[r.model] ? BC[r.model].name : "Cloud AI (10.1 app)", replies: r.replies, neurons: Math.round(r.neurons * 10) / 10 })); } catch (e) { return []; }
+}
+const ADMIN_DAYS = (t) => ({ d0: today(t), d7: today(t - 6 * 864e5), d30: today(t - 29 * 864e5) });
+async function adminUsers(env) {
+  const t = now(), { d0, d7, d30 } = ADMIN_DAYS(t);
+  const all = async (sql, ...a) => { try { return (await env.DB.prepare(sql).bind(...a).all()).results || []; } catch (e) { console.warn("adminUsers", e && e.message); return []; } };
+  const [users, usage, models, limits, unl, budget, caps, audit] = await Promise.all([
+    all("SELECT u.id, u.username, u.display_name, u.created_at, (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id=u.id) AS sess_seen, p.last_seen AS fs_seen, " +
+      "(SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day>=?1) AS days7, (SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day>=?2) AS days30, " +
+      "(SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day=?3) AS today, (SELECT MAX(d.day) FROM daily_active d WHERE d.user_id=u.id) AS last_day " +
+      "FROM users u LEFT JOIN fs_profiles p ON p.user_id=u.id LIMIT 2000", d7, d30, d0),
+    all("SELECT user_id, SUM(CASE WHEN day=?1 THEN count ELSE 0 END) AS r0, SUM(CASE WHEN day=?1 THEN neurons ELSE 0 END) AS n0, SUM(CASE WHEN day>=?2 THEN count ELSE 0 END) AS r7, " +
+      "SUM(CASE WHEN day>=?2 THEN neurons ELSE 0 END) AS n7, SUM(count) AS r30, SUM(neurons) AS n30 FROM ai_usage WHERE day>=?3 GROUP BY user_id", d0, d7, d30),
+    all("SELECT user_id, product, provider, model, SUM(CASE WHEN day=?1 THEN requests ELSE 0 END) AS r0, SUM(CASE WHEN day=?1 THEN neurons ELSE 0 END) AS n0, " +
+      "SUM(CASE WHEN day>=?2 THEN requests ELSE 0 END) AS r7, SUM(CASE WHEN day>=?2 THEN neurons ELSE 0 END) AS n7, SUM(requests) AS r30, SUM(neurons) AS n30, MAX(day) AS last_day " +
+      "FROM ai_user_model_day WHERE day>=?3 GROUP BY user_id, product, provider, model", d0, d7, d30),
+    all("SELECT user_id, daily_requests, daily_neurons, blocked, note, updated_at, updated_by FROM ai_user_limits"),
+    all("SELECT user_id, status FROM ai_unlimited"),
+    all("SELECT neurons, calls, exhausted FROM ai_budget WHERE day=?", d0),
+    all("SELECT k, count FROM rate_limits WHERE k IN (?,?,?)", "ovf:groq:" + d0, "ovf:gemini:" + d0, "ovf:light:" + d0),
+    all("SELECT a.at, a.admin, a.action, a.detail, u.username FROM admin_audit a LEFT JOIN users u ON u.id=a.target_user_id ORDER BY a.id DESC LIMIT 20")
+  ]);
+  const r1 = (x) => Math.round((Number(x) || 0) * 10) / 10, by = (rows) => new Map(rows.map((r) => [r.user_id, r]));
+  const U = by(usage), L = by(limits), N = by(unl), M = new Map();
+  for (const m of models) { if (!M.has(m.user_id)) M.set(m.user_id, []); M.get(m.user_id).push({ product: m.product, product_name: BC[m.product] ? BC[m.product].name : m.product === "legacy" ? "Cloud AI (older app)" : m.product,
+    provider: m.provider, model: m.model, today: { requests: m.r0 || 0, neurons: r1(m.n0) }, d7: { requests: m.r7 || 0, neurons: r1(m.n7) }, d30: { requests: m.r30 || 0, neurons: r1(m.n30) }, last_day: m.last_day }); }
+  const defLim = parseInt(env.AI_DAILY_LIMIT || "50", 10) || 50, nBudget = parseFloat(env.AI_DAILY_NEURONS || "9500") || 9500;
+  const out = users.map((u) => {
+    const seen = Math.max(Number(u.sess_seen) || 0, Number(u.fs_seen) || 0) || null, us = U.get(u.id) || {}, l = L.get(u.id), un = N.get(u.id);
+    const mods = (M.get(u.id) || []).sort((a, b) => b.d30.requests - a.d30.requests);
+    const tracked30 = mods.reduce((n, m) => n + m.d30.requests, 0);
+    return { id: u.id, username: u.username, display_name: u.display_name, joined_at: u.created_at, last_seen_at: seen, last_active_day: u.last_day || null,
+      online: !!(seen && t - seen < ONLINE_MS), active_today: !!u.today, days_active_7: u.days7 || 0, days_active_30: u.days30 || 0,
+      ai: { today: { requests: us.r0 || 0, neurons: r1(us.n0) }, d7: { requests: us.r7 || 0, neurons: r1(us.n7) }, d30: { requests: us.r30 || 0, neurons: r1(us.n30) },
+        models: mods, untracked_30: Math.max(0, (us.r30 || 0) - tracked30) },
+      limits: { daily_requests: l && l.daily_requests != null ? l.daily_requests : null, daily_neurons: l && l.daily_neurons != null ? l.daily_neurons : null, blocked: !!(l && l.blocked),
+        unlimited: !!(un && un.status === "approved"), unlimited_status: un ? un.status : null, note: (l && l.note) || "", updated_at: l ? l.updated_at : null, updated_by: l ? l.updated_by : null,
+        effective_requests: l && l.daily_requests != null ? l.daily_requests : defLim } };
+  }).sort((a, b) => (b.online - a.online) || ((b.last_seen_at || 0) - (a.last_seen_at || 0)) || String(b.last_active_day || "").localeCompare(String(a.last_active_day || "")));
+  const cnt = async (sql, ...a) => { try { return ((await env.DB.prepare(sql).bind(...a).first()) || {}).n || 0; } catch (e) { return 0; } };
+  const [dau, wau, mau] = await Promise.all([cnt("SELECT COUNT(*) AS n FROM daily_active WHERE day=?", d0), cnt("SELECT COUNT(DISTINCT user_id) AS n FROM daily_active WHERE day>=?", d7), cnt("SELECT COUNT(DISTINCT user_id) AS n FROM daily_active WHERE day>=?", d30)]);
+  const b = budget[0] || {}, capOf = (k, v, d) => ({ used: ((caps.find((c) => c.k === "ovf:" + k + ":" + d0) || {}).count) || 0, max: parseInt(env[v] || String(d), 10) || d });
+  return { ok: true, at: t, day: d0, online_window_minutes: ONLINE_MS / 60e3,
+    summary: { online_now: out.filter((u) => u.online).length, dau, wau, mau, total_users: out.length },
+    ai: { default_daily_requests: defLim, neuron_budget: nBudget, neurons_today: r1(b.neurons), calls_today: b.calls || 0, exhausted: !!b.exhausted,
+      provider_caps_today: { groq: capOf("groq", "GROQ_DAILY_MAX", 80), gemini: capOf("gemini", "GEMINI_DAILY_MAX", 200), light: capOf("light", "LIGHT_DAILY_MAX", 300) },
+      tracking_since: "2026-12-25", note: "Per-model numbers start 2026-12-25; older days have per-person totals only." },
+    users: out, audit };
+}
+function limitNum(v, label, max, int) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max || (int && !Number.isInteger(n))) fail(400, label + " must be " + (int ? "a whole number" : "a number") + " from 0 to " + max + ", or blank for the default");
+  return int ? n : Math.round(n * 10) / 10;
+}
+async function adminSetLimits(env, me, uid, b) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(uid)) fail(400, "Bad user id");
+  const u = await env.DB.prepare("SELECT id, username FROM users WHERE id=?").bind(uid).first();
+  if (!u) fail(404, "No such user");
+  if (!b || typeof b !== "object") fail(400, "Send the limits as JSON");
+  for (const k of ["unlimited", "blocked"]) if (b[k] != null && typeof b[k] !== "boolean") fail(400, k + " must be true or false");
+  const dr = limitNum(b.daily_requests, "Daily requests", 100000, true), dn = limitNum(b.daily_neurons, "Daily neurons", 10000000, false);
+  const blocked = !!b.blocked, note = b.note == null ? "" : clip(b.note, 200), t = now();
+  const cur = await env.DB.prepare("SELECT status FROM ai_unlimited WHERE user_id=?").bind(uid).first(), wasUnl = !!(cur && cur.status === "approved");
+  const stmts = [];
+  if (dr == null && dn == null && !blocked && !note) stmts.push(env.DB.prepare("DELETE FROM ai_user_limits WHERE user_id=?").bind(uid));
+  else stmts.push(env.DB.prepare("INSERT INTO ai_user_limits (user_id,daily_requests,daily_neurons,blocked,note,updated_at,updated_by) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET daily_requests=excluded.daily_requests, daily_neurons=excluded.daily_neurons, blocked=excluded.blocked, note=excluded.note, updated_at=excluded.updated_at, updated_by=excluded.updated_by")
+    .bind(uid, dr, dn, blocked ? 1 : 0, note, t, me.username));
+  if (typeof b.unlimited === "boolean" && b.unlimited !== wasUnl) {
+    if (b.unlimited) stmts.push(env.DB.prepare("INSERT INTO ai_unlimited (user_id,reason,status,created_at,decided_at,decided_by) VALUES (?,?,'approved',?,?,?) ON CONFLICT(user_id) DO UPDATE SET status='approved', decided_at=excluded.decided_at, decided_by=excluded.decided_by").bind(uid, "Set by an admin", t, t, me.username));
+    else stmts.push(env.DB.prepare("UPDATE ai_unlimited SET status='revoked', decided_at=?, decided_by=? WHERE user_id=?").bind(t, me.username, uid));
+  }
+  const detail = JSON.stringify({ daily_requests: dr, daily_neurons: dn, blocked, unlimited: typeof b.unlimited === "boolean" ? b.unlimited : wasUnl, note });
+  stmts.push(env.DB.prepare("INSERT INTO admin_audit (at,admin,action,target_user_id,detail) VALUES (?,?,?,?,?)").bind(t, me.username, "ai_limits", uid, detail));
+  await env.DB.batch(stmts);
+  return { ok: true, user_id: uid, username: u.username, limits: JSON.parse(detail) };
 }
 async function adminStats(env) {
   const day = today(), since = now() - 14 * 864e5, dsince = today(since);
@@ -1812,6 +1903,8 @@ async function route(req, env, ctx) {
       env.DB.prepare("DELETE FROM user_sync_state WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM ai_usage WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM ai_user_model_day WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM ai_user_limits WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM ai_unlimited WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM daily_active WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM migrations WHERE user_id=?").bind(id),
@@ -1957,6 +2050,9 @@ async function route(req, env, ctx) {
   if (p.startsWith("/api/admin/")) {
     if (!isAdmin(env, me)) fail(403, "Admins only");
     if (p === "/api/admin/stats" && M === "GET") return adminStats(env);
+    if (p === "/api/admin/users" && M === "GET") return adminUsers(env);
+    m = p.match(/^\/api\/admin\/users\/([^/]+)\/limits$/);
+    if (m && (M === "POST" || M === "PUT")) return adminSetLimits(env, me, decodeURIComponent(m[1]), await body(req));
     if (p === "/api/admin/requests" && M === "GET") {
       const st = url.searchParams.get("status") || "pending";
       const rows = (await env.DB.prepare("SELECT r.user_id, r.reason, r.status, r.created_at, r.decided_at, r.decided_by, u.username, u.display_name FROM ai_unlimited r JOIN users u ON u.id=r.user_id " + (st === "all" ? "" : "WHERE r.status=? ") + "ORDER BY r.created_at DESC LIMIT 100").bind(...(st === "all" ? [] : [st])).all()).results;

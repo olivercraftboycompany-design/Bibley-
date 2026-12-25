@@ -16,7 +16,9 @@ const D1 = { prepare(sql) { let a = []; const o = { bind(...v) { a = norm(v); re
   async all() { return { results: db.prepare(sql).all(...a) }; }, async run() { return { meta: { changes: db.prepare(sql).run(...a).changes } }; },
   _run() { return { meta: { changes: db.prepare(sql).run(...a).changes }, results: [] }; } }; return o; },
   async batch(l) { db.exec("BEGIN"); try { const r = l.map((s) => s._run()); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } } };
-const env = { IP_HASH_SALT: "local", DB: D1 };
+const env = { IP_HASH_SALT: "local", DB: D1, ADMIN_USERS: process.env.ADMIN_USERS || "" };
+// FAKE_AI=1: a stand-in for Workers AI so Cloud AI replies (and their usage) can be made with no Cloudflare account
+if (process.env.FAKE_AI) env.AI = { run: async () => ({ response: "Psalm 23 shows the Lord as a shepherd who provides and protects.", usage: { neurons: 6.4 } }) };
 const ctx = { waitUntil(p) { Promise.resolve(p).catch(() => {}); } };
 let ip = 1;
 async function call(tok, method, p, body) {

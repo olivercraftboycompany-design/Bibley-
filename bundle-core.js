@@ -51,6 +51,8 @@ try {
   const adminStats = c => api(c, "GET", "/api/admin/stats");
   const adminRequests = c => api(c, "GET", "/api/admin/requests");
   const adminDecide = (c, username, body) => api(c, "POST", "/api/admin/requests/" + enc(username), body);
+  const adminUsers = c => api(c, "GET", "/api/admin/users");
+  const adminSetLimits = (c, userId, body) => api(c, "POST", "/api/admin/users/" + enc(userId) + "/limits", body);
 
   const migrateAccount = (c, body) => api(c, "POST", "/api/migrate/account", body);
   const migrateWritings = (c, body) => api(c, "POST", "/api/migrate/writings", body);
@@ -239,7 +241,7 @@ try {
     register, login, logout, me, changePassword, deleteAccount, scopedToken,
     syncPull, syncPush, backup,
     getWritings, getWriting, createWriting, saveWriting, deleteWriting, addWritingComment, deleteWritingComment, addWritingEditor, removeWritingEditor, lookupUser,
-    aiQuota, aiChat, aiAskUnlimited, adminStats, adminRequests, adminDecide,
+    aiQuota, aiChat, aiAskUnlimited, adminStats, adminRequests, adminDecide, adminUsers, adminSetLimits,
     migrateAccount, migrateWritings, migrateDone, migrateAdopt,
     socialMe, setSocialSettings, getFriends, sendFriendRequest, acceptFriendRequest, declineFriendRequest, cancelFriendRequest, removeFriend,
     getFeed, postEvent, deleteEvent, getEncouragements, encourage, markEncouragementsRead, deleteEncouragement,

@@ -8159,7 +8159,7 @@ try {
       q = Object.assign({}, q || {}, { used: r.used, limit: r.limit, remaining: r.remaining, unlimited: r.unlimited, reset_at: r.reset_at }); qAt = Date.now();
       return r;
     } catch (e) {
-      if (e.fallback === "local") { try { localStorage.setItem(K_PAUSE, JSON.stringify({ until: (e.data && e.data.reset_at) || Date.now() + 3600e3, code: e.code })); } catch {} pillSoon(); }
+      if (e.fallback === "local") { try { localStorage.setItem(K_PAUSE, JSON.stringify({ until: (e.data && (e.data.retry_at || e.data.reset_at)) || Date.now() + 3600e3, code: e.code })); } catch {} pillSoon(); }
       throw e;
     }
   }
@@ -8167,6 +8167,8 @@ try {
   function capNote(e) {
     const t = resetText(e && e.data && e.data.reset_at || (pause() || {}).until);
     if (e && e.code === "ip_cap") return "A lot of Bibley Cloud questions came from your network today, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
+    if (e && e.code === "blocked") return "Bibley Cloud is turned off for your account, so Bibley 3.0 on this device answered.";
+    if (e && e.code === "user_neurons") return "You've used today's Bibley Cloud allowance, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
     if (e && e.code === "budget") return "Bibley Cloud has used today's free budget, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
     return "You've used today's " + ((e && e.data && e.data.limit) || 100) + " Bibley Cloud replies, so Bibley 3.0 on this device answered. Bibley Cloud is back at " + t + ".";
   }
@@ -8230,17 +8232,86 @@ try {
     const max = Math.max(1, ...list.map(x => x[1]));
     return '<div class="bcl-chart">' + list.map(([d, n]) => '<span class="bcl-col" title="' + d + ": " + n + '"><i style="height:' + Math.max(n ? 6 : 2, Math.round(n / max * 100)) + '%"></i><em>' + (n || "") + "</em></span>").join("") + '</div><div class="bcl-axis"><span>' + list[0][0].slice(5) + "</span><span>today</span></div>";
   }
+  const ago = t => { if (!t) return "never"; const s = Math.max(0, (Date.now() - t) / 1000); if (s < 60) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; const d = Math.round(s / 86400); return d < 31 ? d + (d === 1 ? " day ago" : " days ago") : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+  const dshort = t => { try { return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); } catch { return ""; } };
+  const nf = n => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString();
+  const PROV = { "workers-ai": "Workers AI", groq: "Groq", gemini: "Gemini", light: "Lightning (Xeon box)" };
+  function limBadge(l, def) {
+    if (l.blocked) return '<span class="bad-b blk">AI blocked</span>';
+    if (l.unlimited) return '<span class="bad-b unl">Unlimited</span>';
+    if (l.daily_requests != null || l.daily_neurons != null) return '<span class="bad-b cus">' + esc([l.daily_requests != null ? l.daily_requests + "/day" : "", l.daily_neurons != null ? nf(l.daily_neurons) + " neurons" : ""].filter(Boolean).join(" \u00b7 ")) + "</span>";
+    return '<span class="bad-b">Default ' + esc(def) + "/day</span>";
+  }
+  function userCard(u, A) {
+    const l = u.limits, ai = u.ai, def = A.ai.default_daily_requests, bud = A.ai.neuron_budget;
+    const seen = u.online ? '<span class="bad-on">Online</span>' : "<span>" + esc(u.last_seen_at ? ago(u.last_seen_at) : u.last_active_day ? "active " + dshort(u.last_active_day + "T12:00:00Z") : "never") + "</span>";
+    const mods = ai.models.length ? '<table class="bad-tbl"><thead><tr><th>Model</th><th>Today</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + ai.models.map(m =>
+      "<tr><td><b>" + esc(m.product_name) + "</b><small>" + esc(PROV[m.provider] || m.provider) + " \u00b7 " + esc(m.model) + "</small></td>" +
+      ["today", "d7", "d30"].map(k => "<td>" + m[k].requests + (m[k].neurons ? "<small>" + nf(m[k].neurons) + " n</small>" : "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>"
+      : '<p class="bmv-fine"><span>No AI use broken down by model yet.</span></p>';
+    const gap = ai.untracked_30 ? '<p class="bmv-fine"><span>' + ai.untracked_30 + " earlier request" + (ai.untracked_30 === 1 ? "" : "s") + " in the last 30 days happened before Bibley kept track of models.</span></p>" : "";
+    return '<div class="bmv-card bad-u' + (u.online ? " on" : "") + '" data-id="' + esc(u.id) + '" data-q="' + esc((u.username + " " + (u.display_name || "")).toLowerCase()) + '">' +
+      '<button type="button" class="bad-uh" aria-expanded="false"><i class="bad-dot" aria-hidden="true"></i><span class="bad-un"><b>' + esc(u.display_name || u.username) + "</b><small>@" + esc(u.username) + "</small></span>" + '<span class="bad-seen">' + seen + "</span></button>" +
+      '<div class="bad-meta"><span class="' + (u.active_today ? "yes" : "") + '">' + (u.active_today ? "Active today" : "Not today") + "</span><span>" + u.days_active_7 + "/7 days</span><span>" + u.days_active_30 + "/30 days</span><span>Joined " + esc(dshort(u.joined_at)) + "</span></div>" +
+      '<div class="bad-meta ai"><span>AI today: <b>' + ai.today.requests + "</b> req \u00b7 " + nf(ai.today.neurons) + " neurons" + (ai.today.neurons ? " (" + Math.round(ai.today.neurons / bud * 1000) / 10 + "% of budget)" : "") + "</span>" + limBadge(l, def) + "</div>" +
+      '<div class="bad-x" hidden><div class="bmv-gl">AI used</div><div class="bad-tot"><span>Today <b>' + ai.today.requests + "</b> \u00b7 " + nf(ai.today.neurons) + " n</span><span>7 days <b>" + ai.d7.requests + "</b> \u00b7 " + nf(ai.d7.neurons) + " n</span><span>30 days <b>" + ai.d30.requests + "</b> \u00b7 " + nf(ai.d30.neurons) + " n</span></div>" + mods + gap +
+      '<div class="bmv-gl">AI limits for @' + esc(u.username) + '</div><form class="bad-lim" novalidate>' +
+      '<label class="bmv-l">Requests per day<input class="fx-input" name="daily_requests" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="Default (' + esc(def) + ')" value="' + (l.daily_requests != null ? esc(l.daily_requests) : "") + '"></label>' +
+      '<label class="bmv-l">Neurons per day<input class="fx-input" name="daily_neurons" type="number" inputmode="decimal" min="0" max="10000000" step="0.1" placeholder="No limit (pool is ' + esc(bud) + ')" value="' + (l.daily_neurons != null ? esc(l.daily_neurons) : "") + '"></label>' +
+      '<label class="bad-chk"><input type="checkbox" name="unlimited"' + (l.unlimited ? " checked" : "") + '><span><b>Unlimited</b><small>Skips the per-day limits above; still shares the daily pool.</small></span></label>' +
+      '<label class="bad-chk"><input type="checkbox" name="blocked"' + (l.blocked ? " checked" : "") + '><span><b>Block Cloud AI</b><small>No cloud AI from any model; Bibley on their device still answers.</small></span></label>' +
+      '<p class="bmv-ferr" role="alert" hidden></p><div class="bmv-row"><button type="button" class="fx-btn" data-reset>Reset to default</button><button type="submit" class="fx-btn primary">Save limits</button></div>' +
+      (l.updated_by ? '<p class="bmv-fine"><span>Last changed by @' + esc(l.updated_by) + " " + esc(ago(l.updated_at)) + "</span></p>" : "") + "</form></div></div>";
+  }
+  function peopleHtml(A) {
+    const S = A.summary, tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
+    let h = '<div class="bmv-gl">People</div><div class="bcl-tiles bad-sum">' + tile(S.online_now, "Online now", "last " + A.online_window_minutes + " min") + tile(S.dau, "Active today", "DAU") + tile(S.wau, "This week", "WAU \u00b7 7 days") + tile(S.mau, "This month", "MAU \u00b7 30 days") + tile(S.total_users, "Total users") + "</div>";
+    const aiUsers = A.users.filter(u => u.ai.d30.requests).sort((a, b) => b.ai.today.neurons - a.ai.today.neurons || b.ai.today.requests - a.ai.today.requests || b.ai.d30.requests - a.ai.d30.requests);
+    const pct = Math.min(100, Math.round(A.ai.neurons_today / A.ai.neuron_budget * 100)), cap = A.ai.provider_caps_today;
+    h += '<div class="bmv-gl">AI by person</div><div class="bmv-card bad-ai"><div class="bcl-qh"><b>' + nf(A.ai.neurons_today) + " of " + nf(A.ai.neuron_budget) + " neurons today</b><span>" + (A.ai.exhausted ? "Used up" : pct + "%") + '</span></div><div class="bcl-bar' + (pct > 85 ? " hot" : "") + '"><i style="width:' + pct + '%"></i></div>' +
+      '<p class="bmv-fine"><span>Overflow today: Groq ' + cap.groq.used + "/" + cap.groq.max + " \u00b7 Gemini " + cap.gemini.used + "/" + cap.gemini.max + " \u00b7 Xeon box " + cap.light.used + "/" + cap.light.max + ". Neurons are Workers AI only; Groq, Gemini and the Xeon box cost none.</span></p>" +
+      (aiUsers.length ? '<table class="bad-tbl"><thead><tr><th>Person</th><th>Today</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + aiUsers.map(u => '<tr data-open="' + esc(u.id) + '"><td><b>' + esc(u.display_name || u.username) + "</b><small>" + esc(u.ai.models.map(m => m.product_name + (m.provider !== "workers-ai" ? " (" + (PROV[m.provider] || m.provider) + ")" : "")).filter((x, i, a) => a.indexOf(x) === i).join(", ") || "models not tracked yet") + "</small></td>" +
+        ["today", "d7", "d30"].map(k => "<td>" + u.ai[k].requests + "<small>" + nf(u.ai[k].neurons) + " n</small></td>").join("") + "</tr>").join("") + "</tbody></table>" : '<p class="bmv-fine"><span>No one has used Cloud AI in the last 30 days.</span></p>') +
+      '<p class="bmv-fine"><span>' + esc(A.ai.note) + " Tap a person to set their limits.</span></p></div>";
+    h += '<div class="bmv-gl">Everyone \u00b7 by last seen</div>' + (A.users.length > 6 ? '<input class="fx-input bad-find" type="search" placeholder="Find a person" aria-label="Find a person">' : "") + '<div class="bad-list">' + A.users.map(u => userCard(u, A)).join("") + "</div>";
+    return h;
+  }
+  function wirePeople(root, A, reload) {
+    const open = (card, on) => { const x = card.querySelector(".bad-x"), b = card.querySelector(".bad-uh"); x.hidden = !on; b.setAttribute("aria-expanded", on ? "true" : "false"); card.classList.toggle("open", on); };
+    root.querySelectorAll(".bad-u").forEach(card => {
+      card.querySelector(".bad-uh").onclick = () => open(card, card.querySelector(".bad-x").hidden);
+      const f = card.querySelector(".bad-lim"), err = f.querySelector(".bmv-ferr"), u = A.users.find(x => x.id === card.dataset.id);
+      const save = async body => {
+        err.hidden = true; f.querySelectorAll("button").forEach(b => b.disabled = true);
+        try { await api(c => API.adminSetLimits(c, u.id, body)); toast("Saved \u2713 limits for @" + u.username); reload(u.id); }
+        catch (e) { err.textContent = e.offline ? "You're offline." : String(e.message || e); err.hidden = false; f.querySelectorAll("button").forEach(b => b.disabled = false); }
+      };
+      const num = (v, int, max, label) => { v = String(v).trim(); if (!v) return null; const n = Number(v); if (!isFinite(n) || n < 0 || n > max || (int && !Number.isInteger(n))) throw new Error(label + " must be " + (int ? "a whole number" : "a number") + " from 0 to " + max.toLocaleString() + ", or blank for the default."); return n; };
+      f.onsubmit = e => {
+        e.preventDefault();
+        let body; try { body = { daily_requests: num(f.daily_requests.value, true, 100000, "Requests per day"), daily_neurons: num(f.daily_neurons.value, false, 10000000, "Neurons per day"), unlimited: f.unlimited.checked, blocked: f.blocked.checked }; }
+        catch (x) { err.textContent = x.message; err.hidden = false; return; }
+        save(body);
+      };
+      f.querySelector("[data-reset]").onclick = () => save({ daily_requests: null, daily_neurons: null, unlimited: false, blocked: false });
+    });
+    root.querySelectorAll("[data-open]").forEach(tr => tr.onclick = () => { const card = root.querySelector('.bad-u[data-id="' + tr.dataset.open + '"]'); if (card) { open(card, true); card.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+    const find = root.querySelector(".bad-find");
+    if (find) find.oninput = () => { const q = find.value.trim().toLowerCase(); root.querySelectorAll(".bad-u").forEach(c => c.hidden = !!q && !c.dataset.q.includes(q)); };
+  }
   async function openAdmin() {
     if (!(await isAdmin(true))) { await bAlert("The admin dashboard is only for Bibley's admins.", { title: "Admins only" }); return; }
     const sh = sheet("Admin dashboard", "bcl-adm");
     sh.right.innerHTML = '<button type="button" class="bmv-hb" aria-label="Refresh">' + I.refresh + "</button>";
-    const load = async () => {
-      sh.body.innerHTML = '<p class="bmv-fine"><span>Loading\u2026</span></p>';
+    const load = async keepOpen => {
+      const scroller = sh.el.querySelector(".bmv-scroll"), top = keepOpen ? scroller.scrollTop : 0;
+      if (!keepOpen) sh.body.innerHTML = '<p class="bmv-fine"><span>Loading\u2026</span></p>';
       try {
-        const [s, rq] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c))]);
+        const [s, rq, A] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c)), API.adminUsers ? api(c => API.adminUsers(c)).catch(() => null) : null]);
         const ai = s.ai_today, pct = Math.min(100, Math.round(ai.neurons / ai.budget * 100));
         const tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
-        let h = '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
+        let h = A ? peopleHtml(A) + '<div class="bmv-gl">Overview</div>' : "";
+        h += '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
           tile(s.writings, "Writings", s.comments + (s.comments === 1 ? " comment" : " comments")) + tile(ai.replies, "AI replies today", ai.people + " people") + "</div>";
         if (s.ai_models_today && s.ai_models_today.length) h += '<div class="bmv-gl">Replies by model today</div><div class="bmv-card bcl-models">' + s.ai_models_today.map(m => '<div class="bcl-qh"><b>' + esc(m.name) + "</b><span>" + m.replies + (m.replies === 1 ? " reply" : " replies") + " \u00b7 " + m.neurons + " neurons</span></div>").join("") + "</div>";
         h += '<div class="bmv-gl">Bibley Cloud budget today</div><div class="bmv-card bcl-q"><div class="bcl-qh"><b>' + ai.neurons + " of " + ai.budget + " neurons</b><span>" + (ai.exhausted ? "Used up" : pct + "%") + '</span></div><div class="bcl-bar' + (pct > 85 ? " hot" : "") + '"><i style="width:' + pct + '%"></i></div><p class="bmv-fine"><span>' + ai.limit_per_person + " replies per person per day \u00b7 resets 00:00 UTC (" + esc(resetText(Date.parse(s.day + "T00:00:00Z") + 864e5)) + " here)</span></p></div>";
@@ -8250,6 +8321,10 @@ try {
         h += rq.items.length ? '<div class="bcl-reqs">' + rq.items.map(r => '<div class="bmv-card bcl-req" data-u="' + esc(r.user_id) + '"><div class="bcl-rh"><b>' + esc(r.display_name || r.username) + "</b><small>@" + esc(r.username) + " \u00b7 " + esc(new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })) + "</small></div><p>\u201c" + esc(r.reason) + '\u201d</p><div class="bmv-row"><button type="button" class="fx-btn" data-d="deny">' + I.no + 'Deny</button><button type="button" class="fx-btn primary" data-d="approve">' + I.ok + "Approve</button></div></div>").join("") + "</div>"
           : '<div class="bmv-card"><p class="bmv-fine"><span>No requests waiting.</span></p></div>';
         sh.body.innerHTML = h;
+        if (A) {
+          wirePeople(sh.body, A, id => load(id));
+          if (typeof keepOpen === "string") { const card = sh.body.querySelector('.bad-u[data-id="' + keepOpen + '"]'); if (card) card.querySelector(".bad-uh").click(); scroller.scrollTop = top; }
+        }
         sh.body.querySelectorAll(".bcl-req [data-d]").forEach(b => b.onclick = async () => {
           const card = b.closest(".bcl-req"), d = b.dataset.d, name = card.querySelector("small").textContent.split(" ")[0];
           if (d === "deny" && !(await bConfirm("Deny unlimited Bibley Cloud for " + name + "? They keep their " + (s.ai_today.limit_per_person || 100) + " replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;
@@ -8259,7 +8334,7 @@ try {
         });
       } catch (e) { sh.body.innerHTML = '<div class="bmv-card bmv-err"><b>Couldn\'t load the dashboard</b><p>' + esc(e.offline ? "You're offline." : e.message) + "</p></div>"; }
     };
-    sh.right.querySelector("button").onclick = load;
+    sh.right.querySelector("button").onclick = () => load();
     load();
   }
 
