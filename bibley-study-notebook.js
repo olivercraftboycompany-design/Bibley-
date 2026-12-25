@@ -116,14 +116,16 @@
   }
 
   function inline(t) {
-    const refs = findRefs(t); let html = "", at = 0;
-    const fmt = x => esc(x).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1<i>$2</i>").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1<i>$2</i>");
-    refs.forEach(r => { html += fmt(t.slice(at, r.i)); html += `<button type="button" class="snb-ref" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(r.raw)}</button>`; at = r.i + r.len; });
-    return html + fmt(t.slice(at));
+    const leaf = x => {
+      let html = "", at = 0;
+      for (const r of findRefs(x)) { html += esc(x.slice(at, r.i)) + `<button type="button" class="snb-ref" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(r.raw)}</button>`; at = r.i + r.len; }
+      return html + esc(x.slice(at));
+    };
+    return MDE()?.inl(t, leaf) ?? leaf(t);
   }
   const CALL = { NOTE: "Note", TIP: "Insight", PRAYER: "Prayer", KEY: "Key truth", WARNING: "Caution", QUESTION: "Question" };
   function render(body) {
-    const lines = String(body || "").split("\n"); let out = "", list = null, bq = null;
+    const lines = String(body || "").split("\n"); let out = "", list = null, bq = null, skip = 0;
     const TAG = { cl: '<ul class="snb-cl">', ul: "<ul>", ol: "<ol>" }, END = { cl: "</ul>", ul: "</ul>", ol: "</ol>" };
     let code = null; const codeOut = () => { out += `<pre class="snb-code"><code>${esc(code.join("\n"))}</code></pre>`; code = null; };
     const open = k => { if (list !== k) { close(); out += TAG[k]; list = k; } };
@@ -146,16 +148,18 @@
       bq = null;
     };
     lines.forEach((ln, i) => {
-      let m;
+      let m; if (i < skip) return;
       if (code) { if (/^\s*```\s*$/.test(ln)) codeOut(); else code.push(ln); return; }
       if (/^\s*```/.test(ln)) { flush(); close(); code = []; return; }
       if ((m = ln.match(/^\s*>\s?(.*)$/))) { close(); (bq || (bq = [])).push(m[1]); return; }
       flush();
+      const table = MDE()?.tableAt(lines, i); if (table) { close(); out += MDE().tableHtml(table, inline); skip = table.end; return; }
+      const ind = MDE()?.indAttrs(ln) || "";
       if ((m = ln.match(/^\s*[-*]\s\[( |x|X)\]\s?(.*)$/))) { open("cl");
-        out += `<li class="${m[1] !== " " ? "done" : ""}"><button type="button" class="snb-cb" data-line="${i}" aria-label="${esc(m[2] || "Checklist item")}" aria-pressed="${m[1] !== " "}">${m[1] !== " " ? sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14) : ""}</button><span>${inline(m[2])}</span></li>`; return; }
+        out += `<li class="${m[1] !== " " ? "done" : ""}"${ind}><button type="button" class="snb-cb" data-line="${i}" aria-label="${esc(m[2] || "Checklist item")}" aria-pressed="${m[1] !== " "}">${m[1] !== " " ? sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14) : ""}</button><span>${inline(m[2])}</span></li>`; return; }
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(ln)) { close(); out += "<hr>"; return; }
-      if ((m = ln.match(/^\s*(?:[-*\u2022])\s+(.*)$/))) { open("ul"); out += `<li>${inline(m[1])}</li>`; return; }
-      if ((m = ln.match(/^\s*(\d+)[.)]\s+(.*)$/))) { open("ol"); out += `<li>${inline(m[2])}</li>`; return; }
+      if ((m = ln.match(/^\s*(?:[-*\u2022])\s+(.*)$/))) { open("ul"); out += `<li${ind}>${inline(m[1])}</li>`; return; }
+      if ((m = ln.match(/^\s*(\d+)[.)]\s+(.*)$/))) { open("ol"); out += `<li${ind} value="${+m[1]}">${inline(m[2])}</li>`; return; }
       close();
       if ((m = ln.match(/^(#{1,3})\s+(.*)$/))) { const n = m[1].length; out += `<h${n + 1} class="snb-h${n}">${inline(m[2])}</h${n + 1}>`; return; }
       if (!ln.trim()) { out += '<div class="snb-gap"></div>'; return; }
@@ -164,7 +168,7 @@
     flush(); close(); if (code) codeOut();
     return out;
   }
-  const plain = body => String(body || "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2").replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, (x, k) => (CALL[k.toUpperCase()] || k) + ": ").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "\u2014\u2014\u2014").replace(/^\s*[-*]\s\[( )\]\s?/gm, "\u2610 ").replace(/^\s*[-*]\s\[[xX]\]\s?/gm, "\u2611 ").replace(/^\s*[-*]\s+/gm, "\u2022 ");
+  const plain = body => (MDE()?.stripInline(String(body || "")) ?? String(body || "")).replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2").replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, (x, k) => (CALL[k.toUpperCase()] || k) + ": ").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "\u2014\u2014\u2014").replace(/^\s*[-*]\s\[( )\]\s?/gm, "\u2610 ").replace(/^\s*[-*]\s\[[xX]\]\s?/gm, "\u2611 ").replace(/^\s*[-*]\s+/gm, "\u2022 ");
   const snippet = body => plain(body).replace(/\s+/g, " ").trim().slice(0, 140);
 
   const books = () => { const a = rd(KN, []); return Array.isArray(a) ? a.filter(x => x && x.id) : []; };
@@ -198,6 +202,7 @@
     const mine = own().map(n => Object.assign({ src: "new" }, n, { tags: Array.isArray(n.tags) ? n.tags : [] }));
     const entries = mine.concat(imported()), now = new Set();
     for (const it of entries) {
+      if (it.lock) { it.refs = []; continue; }
       const old = refCache.get(it.id), key = it.ref0 ? refKey(it.ref0) : "";
       if (old && old.title === it.title && old.body === it.body && old.key === key) it.refs = old.refs;
       else { it.refs = uniqRefs((it.ref0 ? [it.ref0] : []).concat(findRefs(it.title + "\n" + it.body))); refCache.set(it.id, { title: it.title, body: it.body, key, refs: it.refs }); }
@@ -215,6 +220,7 @@
   }
   const bookName = id => { const b = books().concat(virtBooks()).find(x => x.id === id); return b ? b.name : "No notebook"; };
   function saveNote(n) { const all = own(); const i = all.findIndex(x => x.id === n.id); const clean = Object.assign({}, i >= 0 ? all[i] : null, { id: n.id, nb: n.nb, title: n.title, body: n.body, tags: n.tags || [], pinned: !!n.pinned, tpl: n.tpl || "blank", created: n.created, updated: n.updated });
+    for (const k of ["archive", "trash", "lock", "color", "rank"]) if (Object.hasOwn(n, k)) clean[k] = n[k];
     if (n.from) clean.from = n.from; if (n.shared) clean.shared = n.shared; else delete clean.shared; if (i >= 0) all[i] = clean; else all.unshift(clean); return wr(KT, all); }
 
   const today = () => new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -250,17 +256,20 @@
     if (d.toDateString() === now.toDateString()) return "Today " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return d.toLocaleDateString(undefined, sameY ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" }); }
 
+  let selecting = false, selected = new Set(), dragging = null;
   const st = { tab: "notes", nb: "all", tag: null, q: "", hl: "all", hlTab: "hl" };
   const sortMode = () => meta().sort || "recent";
   function filtered() {
     let items = allItems(); const q = st.q.trim().toLowerCase();
-    if (st.nb === "pinned") items = items.filter(i => i.pinned); else if (st.nb !== "all") items = items.filter(i => i.nb === st.nb);
+    if (st.nb === "trash") items = items.filter(i => i.trash); else if (st.nb === "archive") items = items.filter(i => i.archive && !i.trash);
+    else items = items.filter(i => !i.trash && !i.archive);
+    if (st.nb === "pinned") items = items.filter(i => i.pinned); else if (!["all", "trash", "archive"].includes(st.nb)) items = items.filter(i => i.nb === st.nb);
     if (st.tag) items = items.filter(i => i.tags.includes(st.tag));
     if (q) { const qr = findRefs(st.q.replace(/^./, c => c.toUpperCase()));
-      items = items.filter(i => (i.title + "\n" + i.body + "\n" + (i.verseText || "") + "\n" + i.tags.join(" ") + "\n" + i.refs.map(refLabel).join(" ")).toLowerCase().includes(q) || (qr.length && i.refs.some(r => r.b === qr[0].b && (r.c === qr[0].c)))); }
+      items = items.filter(i => (i.title + "\n" + (i.lock ? "" : i.body + "\n" + (i.verseText || "")) + "\n" + i.tags.join(" ") + "\n" + i.refs.map(refLabel).join(" ")).toLowerCase().includes(q) || (qr.length && i.refs.some(r => r.b === qr[0].b && (r.c === qr[0].c)))); }
     const s = sortMode();
     const bk = i => i.refs.length ? i.refs[0].b * 1e6 + i.refs[0].c * 1e3 + (i.refs[0].v || 0) : 9e9;
-    items.sort((a, b) => (b.pinned - a.pinned) || (s === "title" ? (a.title || "").localeCompare(b.title || "") : s === "book" ? bk(a) - bk(b) || (b.updated - a.updated) : (b.updated || 0) - (a.updated || 0)));
+    items.sort((a, b) => (s === "manual" ? (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || b.updated - a.updated : (b.pinned - a.pinned)) || (s === "title" ? (a.title || "").localeCompare(b.title || "") : s === "book" ? bk(a) - bk(b) || (b.updated - a.updated) : (b.updated || 0) - (a.updated || 0)));
     return items;
   }
 
@@ -296,7 +305,7 @@
     build();
     drawSide(); drawList();
     if (cur) { drawEditor(); setView("ed"); return; }
-    const first = st.tab === "notes" && filtered()[0];
+    const first = st.tab === "notes" && st.nb !== "trash" && st.nb !== "archive" && filtered().find(n => !n.lock);
     if (wide() && first) openNote(first.id, true); else { drawEmpty(); setView(opts.side ? "side" : "list"); }
   }
   function build() {
@@ -474,7 +483,7 @@
   };
   function close() {
     if (!flushDraft()) return;
-    liveStop();
+    liveStop(); stopSpeech(); selecting = false; selected.clear();
     detachDictation(); closePop();
     ++sideRequest; sideRef = null; bibleFocus = null; bibleRange = null;
     if (window.visualViewport && vvOff) { window.visualViewport.removeEventListener("resize", vvOff); window.visualViewport.removeEventListener("scroll", vvOff); }
@@ -489,7 +498,7 @@
   const reopenPane = (pane, fn) => { pane.innerHTML = ""; fn(pane); };
 
   function drawSide() {
-    const side = $(".snbx-side"), nbs = books(), vb = virtBooks(), items = allItems();
+    const side = $(".snbx-side"), nbs = books(), vb = virtBooks(), all = allItems(), items = all.filter(x => !x.archive && !x.trash);
     const counts = new Map(); for (const i of items) counts.set(i.nb, (counts.get(i.nb) || 0) + 1);
     const count = id => counts.get(id) || 0;
     const tags = [...new Set(items.flatMap(i => i.tags))].sort();
@@ -498,7 +507,7 @@
     const row = b => `<div class="snbx-nbrow"><button type="button" class="snbx-nav${on("notes", b.id)}" data-nb="${esc(b.id)}" data-tab="notes"><i class="snb-dot" style="background:${colorOf(b.color)}"></i><span>${esc(b.name)}</span><em>${count(b.id)}</em></button>${b.imported ? "" : `<button type="button" class="snb-ib sm" data-edit="${esc(b.id)}" aria-label="Notebook options">${I.more}</button>`}</div>`;
     side.innerHTML = `<div class="snbx-sh"><h2 class="snbx-brand">Your study</h2><button type="button" class="snb-ib" data-a="back-library" aria-label="Close navigation">${I.x}</button></div>
       <div class="snbx-scroll">
-        ${nav("all", I.book, "All Notes", items.length)}${nav("pinned", I.pin, "Pinned", items.filter(i => i.pinned).length)}${nav("hl", I.marker, "Highlights & Bookmarks", hlCount(), "hl")}
+        ${nav("all", I.book, "All Notes", items.length)}${nav("pinned", I.pin, "Pinned", items.filter(i => i.pinned).length)}${nav("hl", I.marker, "Highlights & Bookmarks", hlCount(), "hl")}${nav("archive", I.book, "Archive", all.filter(i => i.archive && !i.trash).length)}${nav("trash", I.trash, "Trash", all.filter(i => i.trash).length)}
         <div class="snbx-sec"><span>Notebooks</span><button type="button" class="snb-ib sm" data-a="newnb" aria-label="New notebook" title="New notebook">${I.plus}</button></div>
         ${nbs.map(row).join("")}
         <div class="snbx-sec"><span>Books</span><button type="button" class="snb-ib sm" data-a="newbk" aria-label="New book" title="New book">${I.plus}</button></div>
@@ -510,7 +519,7 @@
     side.querySelectorAll(".snbx-nav").forEach(b => {
       if (b.classList.contains("on")) b.setAttribute("aria-current", "true");
       if (b.dataset.book) return;
-      b.onclick = () => { if (!flushDraft()) return; st.tab = b.dataset.tab; if (st.tab === "notes") { st.nb = b.dataset.nb; } st.tag = null; st.q = ""; drawSide(); drawList(); setView("list"); focusHere($(".snb-q")); };
+      b.onclick = () => { if (!flushDraft()) return; selecting = false; selected.clear(); st.tab = b.dataset.tab; if (st.tab === "notes") { st.nb = b.dataset.nb; } st.tag = null; st.q = ""; drawSide(); drawList(); setView("list"); focusHere($(".snb-q")); };
     });
     side.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
     side.querySelectorAll("[data-tag]").forEach(b => { b.setAttribute("aria-pressed", st.tag === b.dataset.tag); b.onclick = () => { if (!flushDraft()) return; st.tag = st.tag === b.dataset.tag ? null : b.dataset.tag; st.tab = "notes"; st.nb = "all"; st.q = ""; drawSide(); drawList(); setView("list"); focusHere($(".snb-q")); }; });
@@ -528,15 +537,16 @@
   }
   function setPaper(p) { if (!PAPERS.some(x => x[0] === p)) return; setMeta({ paper: p }); if (root) { root.dataset.paper = p; root.querySelectorAll("[data-paper]").forEach(b => { const on = b.dataset.paper === p; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); } }
 
-  function listTitle() { if (st.tab === "book") { const b = bookOf(st.book); return b ? b.title || "Untitled book" : "Book"; } if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; return bookName(st.nb); }
+  function listTitle() { if (st.tab === "book") { const b = bookOf(st.book); return b ? b.title || "Untitled book" : "Book"; } if (st.tab === "hl") return "Highlights & Bookmarks"; if (st.nb === "all") return st.tag ? "#" + st.tag : "All Notes"; if (st.nb === "pinned") return "Pinned"; if (st.nb === "trash") return "Trash"; if (st.nb === "archive") return "Archive"; return bookName(st.nb); }
   function drawList() {
     const pane = $(".snbx-list"), own_ = books().some(b => b.id === st.nb) && st.tab === "notes";
-    const hl = st.tab === "hl", bk = st.tab === "book";
+    const hl = st.tab === "hl", bk = st.tab === "book", special = ["trash", "archive"].includes(st.nb);
     pane.innerHTML = `<div class="snbx-lh"><div class="snbx-list-title"><span class="snbx-kicker">Note library</span><h2>${esc(listTitle())}</h2></div><span class="snbx-library-count" aria-live="polite"></span>${bk ? `<button type="button" class="snb-ib" data-bedit="${esc(st.book)}" aria-label="Book options" title="Book options">${I.more}</button>` : own_ ? `<button type="button" class="snb-ib" data-edit="${esc(st.nb)}" aria-label="Notebook options" title="Notebook options">${I.more}</button>` : ""}</div>
       <div class="snb-search">${I.search}<input type="search" class="snb-q" placeholder="${bk ? "Search pages" : hl ? "Search saved Scripture" : "Search notes, tags, verses"}" aria-label="${bk ? "Search pages" : hl ? "Search highlights and bookmarks" : "Search notes, tags and references"}" value="${esc(st.q)}"><button type="button" class="snb-ib sm" data-a="clear-query" aria-label="Clear search"${st.q ? "" : " hidden"}>${I.x}</button></div>
       ${bk ? `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new" data-a="bkpg">${I.plus}New page</button></div>`
         : hl ? `<div class="snbx-seg" role="group" aria-label="Saved Scripture">${[["hl", "Highlights"], ["saved", "Bookmarks"]].map(([k, l]) => `<button type="button" aria-pressed="${st.hlTab === k}" class="${st.hlTab === k ? "on" : ""}" data-hl="${k}">${l}</button>`).join("")}</div>`
-        : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
+        : special ? "" : `<div class="snb-bar"><button type="button" class="snbx-action snbx-control snbx-control-emphasis snb-new">${I.plus}New note</button><label class="snb-sort"><span>Sort</span><select aria-label="Sort notes">${[["recent", "Recent"], ["title", "Title"], ["book", "Book order"], ["manual", "Manual"]].map(([k, l]) => `<option value="${k}" ${sortMode() === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>${st.tag ? `<button type="button" class="snbx-action" data-a="clear-tag">Clear tag</button>` : ""}`}
+      ${(!hl && !bk && !special) ? `<div class="snbx-library-tools"><button type="button" class="fx-btn small" data-org="select" aria-pressed="${selecting}">${selecting ? "Done selecting" : "Select notes"}</button><button type="button" class="fx-btn small" data-org="import">Import file</button><div class="snbx-bulk"${selecting ? "" : " hidden"}></div></div>` : ""}
       <div class="snbx-items"></div>`;
     const q = $(".snb-q", pane), clear = $("[data-a=clear-query]", pane); let t;
     clear.onclick = () => { clearTimeout(t); q.value = st.q = ""; clear.hidden = true; drawItems(); focusHere(q); };
@@ -546,6 +556,8 @@
     const tp = $("[data-a=templates]", pane); if (tp) tp.onclick = () => pickTemplate(null);
     const ct = $("[data-a=clear-tag]", pane); if (ct) ct.onclick = () => { st.tag = null; drawSide(); drawList(); focusHere($(".snb-q")); };
     pane.querySelectorAll("[data-bedit]").forEach(b => b.onclick = () => bookForm(b.dataset.bedit));
+    const orgselect = $("[data-org=select]", pane); if (orgselect) orgselect.onclick = () => { selecting = !selecting; selected.clear(); orgselect.textContent = selecting ? "Done selecting" : "Select notes"; orgselect.setAttribute("aria-pressed", selecting); $(".snbx-bulk", pane).hidden = !selecting; drawItems(); };
+    const orgimport = $("[data-org=import]", pane); if (orgimport) orgimport.onclick = importNoteFile;
     const so = $("select", pane); if (so) so.onchange = e => { setMeta({ sort: e.target.value }); drawItems(); };
     pane.querySelectorAll("[data-hl]").forEach(b => b.onclick = () => { const k = st.hlTab = b.dataset.hl; drawList(); focusHere($(`[data-hl=${k}]`, pane)); });
     pane.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editBook(b.dataset.edit));
@@ -556,26 +568,34 @@
     const box = $(".snbx-items"); if (!box) return; box.innerHTML = "";
     if (st.tab === "hl") { (st.hlTab === "saved" ? savedPane : hlPane)(box); return; }
     if (st.tab === "book") { bookPane(box); return; }
-    const list = filtered(), count = $(".snbx-library-count");
+    const list = filtered(), ids = new Set(list.map(it => it.id));
+    for (const id of selected) if (!ids.has(id)) selected.delete(id);
+    paintBulk();
+    const count = $(".snbx-library-count");
     if (count) count.textContent = `${list.length} ${list.length === 1 ? "note" : "notes"}`;
     const VF = window.BibleyVerseFind, aq = st.q.replace(/\s+/g, " ").trim();
     const byNotebook = new Map(books().concat(virtBooks()).map(b => [b.id, b]));
-    const ai = VF && aq.length >= 3 ? `<button type="button" class="bvf-entry" data-a="aifind">${VF.icon || ""}<span>Ask AI: find verses about \u201c${esc(aq)}\u201d</span></button>` : "";
-    box.innerHTML = (list.length ? list.map(it => card(it, byNotebook.get(it.nb))).join("") : `<div class="snb-empty"><b>${st.q || st.tag ? "No matching notes" : st.nb === "pinned" ? "No pinned notes yet" : "Start your first note"}</b><p>${st.q || st.tag ? "Try a different search or clear your filters." : st.nb === "pinned" ? "Pin a note from its More menu to find it here." : "Start blank, or use a template for your study."}</p>${st.q || st.tag ? '<button type="button" class="snbx-action" data-a="reset-search">Clear filters</button>' : ""}</div>`) + ai;
+    const ai = !selecting && !["trash", "archive"].includes(st.nb) && VF && aq.length >= 3 ? `<button type="button" class="bvf-entry" data-a="aifind">${VF.icon || ""}<span>Ask AI: find verses about \u201c${esc(aq)}\u201d</span></button>` : "";
+    box.innerHTML = (list.length ? list.map(it => card(it, byNotebook.get(it.nb))).join("") : `<div class="snb-empty"><b>${st.q || st.tag ? "No matching notes" : st.nb === "pinned" ? "No pinned notes yet" : st.nb === "trash" ? "Trash is empty" : st.nb === "archive" ? "No archived notes" : "Start your first note"}</b><p>${st.q || st.tag ? "Try a different search or clear your filters." : st.nb === "pinned" ? "Pin a note from its More menu to find it here." : "Start blank, or use a template for your study."}</p>${st.q || st.tag ? '<button type="button" class="snbx-action" data-a="reset-search">Clear filters</button>' : ""}</div>`) + ai;
     const rst = $("[data-a=reset-search]", box); if (rst) rst.onclick = () => { st.q = ""; st.tag = null; drawSide(); drawList(); focusHere($(".snb-q")); };
     const aib = box.querySelector('[data-a="aifind"]'); if (aib) aib.onclick = () => VF.open(aq, { from: "notebook" });
     box.querySelectorAll(".snb-card").forEach(c => {
       const opener = $(".snbx-card-open", c), sel = cur?.n.id === c.dataset.id;
       c.classList.toggle("on", sel); if (sel) opener.setAttribute("aria-current", "true");
-      opener.onclick = () => openNote(c.dataset.id);
-      c.onclick = e => { if (!e.target.closest("button")) openNote(c.dataset.id); };
+      const it = list.find(x => x.id === c.dataset.id), check = $("input[type=checkbox]", c);
+      const open = () => it.trash || it.archive ? restorePrompt(it) : openNote(it.id);
+      opener.onclick = () => check ? check.click() : open();
+      c.onclick = e => { if (!e.target.closest("button,input,a,label")) opener.click(); };
+      if (check) check.onchange = () => { if (check.checked) selected.add(it.id); else selected.delete(it.id); paintBulk(); };
+      const handle = $(".snbx-reorder", c); if (handle) wireReorder(handle, c, it, list);
     });
   }
   function card(it, nb) {
     return `<article class="snb-card" data-id="${esc(it.id)}">
       <div class="snb-card-top"><span class="snb-nbl"><i class="snb-dot" style="background:${colorOf(nb && nb.color)}"></i>${esc(nb ? nb.name : "No notebook")}</span>${it.pinned ? `<span class="snb-pinned" title="Pinned" aria-label="Pinned">${I.pin}</span>` : ""}<span class="snb-date">${esc(fmtDate(it.updated))}</span></div>
-      <h3><button type="button" class="snbx-card-open">${esc(it.title || "Untitled")}</button></h3>
-      ${snippet(it.body) ? `<p>${esc(snippet(it.body))}</p>` : (it.verseText ? `<p class="snb-vq">${esc(it.verseText.slice(0, 140))}</p>` : "")}
+      <div class="snbx-card-main">${selecting && it.src === "new" && !it.trash && !it.archive && !it.lock ? `<input type="checkbox" aria-label="Select ${esc(it.title || "Untitled")}"${selected.has(it.id) ? " checked" : ""}>` : ""}<h3><button type="button" class="snbx-card-open">${esc(it.title || "Untitled")}</button></h3>${canReorder(it) ? '<button type="button" class="snb-ib sm snbx-reorder" aria-label="Drag to reorder or press Enter for options" title="Drag to reorder">⠿</button>' : ""}</div>
+      ${it.color ? `<span class="snbx-note-label"><i class="snb-dot" style="background:${colorOf(it.color)}"></i>${esc(it.color)}</span>` : ""}
+      ${it.lock ? '<p>Passcode required</p>' : snippet(it.body) ? `<p>${esc(snippet(it.body))}</p>` : (it.verseText ? `<p class="snb-vq">${esc(it.verseText.slice(0, 140))}</p>` : "")}
       ${it.refs.length ? `<div class="snb-card-refs">${it.refs.slice(0, 3).map(r => `<button type="button" class="snb-ref chip" data-ref="${r.b},${r.c},${r.v || 0},${r.ve || 0}">${esc(refLabel(r))}</button>`).join("")}${it.refs.length > 3 ? `<span class="snb-more">+${it.refs.length - 3}</span>` : ""}</div>` : ""}
       ${it.tags.length ? `<div class="snbx-card-tags">${it.tags.slice(0, 3).map(t => `<span class="snb-tg">#${esc(t)}</span>`).join("")}</div>` : ""}
     </article>`;
@@ -588,15 +608,19 @@
     ed.innerHTML = `<div class="snbx-empty">${I.edit}<b>Open a note to keep writing</b><span>Choose a note from the list, or start a new one.</span><button type="button" class="fx-btn primary small">${I.plus}New note</button></div>`;
     ed.querySelector("button").onclick = () => pickTemplate(null);
   }
-  function openNote(id, quiet) {
+  function openNote(id, quiet, unlocked = false) {
     if (!flushDraft()) return;
     const it = allItems().find(x => x.id === id); if (!it) { drawEmpty(); return; }
+    if (it.trash || it.archive) { restorePrompt(it); return; }
+    if (it.lock && !unlocked && cur?.n.id !== id) { if (!quiet) passcodeBox(it, false, () => openNote(id, false, true)); return; }
+    stopSpeech();
     cur = { n: Object.assign({}, it, { tags: it.tags.slice() }), imp: it.src !== "new", hist: [], hi: -1, saved: true };
     cur.n._p0 = cur.n.pinned;
     drawEditor(); drawItems(); if (!quiet || !wide()) { setView("ed"); focusHere($(".snbx-paper")); }
   }
   function openNew(n) {
     if (!flushDraft()) return;
+    stopSpeech();
     cur = { n: Object.assign({ tags: [] }, n), imp: false, hist: [], hi: -1, saved: true, fresh: true, displayMode: "write" }; cur.n._p0 = cur.n.pinned;
     drawEditor(); drawItems(); setView("ed");
     const ta = $(".snb-ta"), tin = $(".snb-tin");
@@ -607,7 +631,7 @@
   }
   function backToNotes() {
     if (!flushDraft()) return;
-    liveStop();
+    liveStop(); stopSpeech();
     const id = cur?.n.id; cur = null; relist(); drawEmpty(); setView("list");
     const card = [...root.querySelectorAll(".snb-card")].find(x => x.dataset.id === id);
     focusHere(card?.querySelector(".snbx-card-open") || $(".snb-q"));
@@ -630,16 +654,16 @@
       <div class="snbx-actions" aria-label="Note actions" role="group">
         ${imp ? "" : `<div class="snbx-action-group snbx-editor-modes" role="group" aria-label="Editor view">${MODES.map(([k,l]) => `<button type="button" data-mode="${k}" class="${k === md ? "on" : ""}" aria-pressed="${k === md}">${l}</button>`).join("")}</div>`}
         <div class="snbx-action-group">${btn("bible", I.book, "Bible", "Bible", `aria-controls="snbx-bible" aria-pressed="${bibleOn}"`, "snbx-bible-toggle")}
-        ${imp || bk ? "" : btn("share-live", I.people, n.shared ? "Shared: add people" : "Share with friends", n.shared ? "Shared" : "Share", `aria-haspopup="dialog"${n.shared ? ' aria-pressed="true"' : ""}`, "snbx-share-live" + (n.shared ? " on" : ""))}
+        ${imp || bk || n.lock ? "" : btn("share-live", I.people, n.shared ? "Shared: add people" : "Share with friends", n.shared ? "Shared" : "Share", `aria-haspopup="dialog"${n.shared ? ' aria-pressed="true"' : ""}`, "snbx-share-live" + (n.shared ? " on" : ""))}
         ${imp ? "" : `<button type="button" class="snbx-action snbx-voice-toggle" data-f="mic" aria-label="Dictate" title="Dictate" aria-controls="snbx-voice" aria-expanded="false">${I.mic}</button>`}</div>
         <div class="snbx-action-group snbx-secondary-actions">
-        ${imp ? "" : btn("grammar", I.spark, "Check spelling and grammar", "Grammar", "", "snbx-extra-action") + btn("post", I.share, "Post to Writings", "Post", "", "snbx-extra-action")}
+        ${imp ? "" : btn("grammar", I.spark, "Check spelling and grammar", "Grammar", "", "snbx-extra-action") + (n.lock ? "" : btn("post", I.share, "Post to Writings", "Post", "", "snbx-extra-action"))}
         ${bk ? "" : btn("pin", I.pin, n.pinned ? "Unpin note" : "Pin note", "", `aria-pressed="${!!n.pinned}"`, "snbx-extra-action")}
         ${btn("focus", I.focus, "Focus mode", "", "", "snbx-extra-action")}
         ${btn("more", I.more, "More actions", "", 'aria-haspopup="dialog"')}</div>
       </div>
       ${imp ? "" : `<div class="snbx-tools" role="group" aria-label="Formatting">
-        <div class="snbx-tool-group">${tb("h1", "H1", "Heading 1", true, "snbx-extra-format")}${tb("h2", "H2", "Heading 2", true, "snbx-extra-format")}${tb("b", I.bold, "Bold", true)}${tb("i", I.ital, "Italic", true)}</div>
+        <div class="snbx-tool-group">${tb("h1", "H1", "Heading 1", true, "snbx-extra-format")}${tb("h2", "H2", "Heading 2", true, "snbx-extra-format")}${tb("h3", "H3", "Heading 3", true, "snbx-extra-format")}${tb("b", I.bold, "Bold", true)}${tb("i", I.ital, "Italic", true)}</div>
         <div class="snbx-tool-group snbx-extra-format">${tb("quote", I.quote, "Blockquote", true)}${tb("callout", I.callout, "Callout")}${tb("code", I.code, "Code block", true)}</div>
         <div class="snbx-tool-group snbx-extra-format">${tb("ul", I.list, "Bullet list", true)}${tb("ol", I.ol, "Numbered list", true)}${tb("cl", I.check, "Checklist", true)}${tb("hr", I.hr, "Divider")}</div>
         <div class="snbx-tool-group snbx-format-group">${btn("format", I.edit, "Format", "Format", 'aria-haspopup="dialog"', "snbx-format-button")}</div>
@@ -662,7 +686,7 @@
         ${imp || bk ? "" : `<label class="snb-lbl" for="snbx-tags">Tags</label><input id="snbx-tags" class="fx-input snb-tags-in" placeholder="faith, prayer, youth group" value="${esc((n.tags || []).join(", "))}">`}
       </div></div>
       <div class="snbx-foot"><span class="snbx-wc"></span><span class="snbx-saved" role="status">${imp ? "Read only" : !n.id ? "Not saved yet" : "Saved on this device"}</span><button type="button" class="fx-btn small" data-a="retry-save" hidden>Retry save</button><button type="button" class="fx-btn small" data-a="copy-draft" hidden>Copy draft</button></div>`;
-    const ta = $(".snb-ta", ed), tin = $(".snb-tin", ed); wys = null; pendingCaret = null;
+    const ta = $(".snb-ta", ed), tin = $(".snb-tin", ed); wys = null; pendingCaret = pendingEnd = null;
     $('[data-a="retry-save"]', ed).onclick = finishSave;
     $('[data-a="copy-draft"]', ed).onclick = () => copy([tin?.value, ta?.value].filter(Boolean).join("\n\n"));
     if (c.saveError) savedLabel("Could not save");
@@ -680,7 +704,7 @@
       for (const el of [verse, $('[data-a="bible"]', ed), format]) preserveCaret(el);
       verse.onclick = insertVerse; format.onclick = e => formatMenu(e.currentTarget);
       $('[data-a="grammar"]', ed).onclick = grammar;
-      $('[data-a="post"]', ed).onclick = bk ? postPage : postNote;
+      const postButton = $('[data-a="post"]', ed); if (postButton) postButton.onclick = bk ? postPage : postNote;
       const feedback = $('[data-a="feedback"]', ed), proverb = $('[data-a="proverb"]', ed);
       if (feedback) feedback.onclick = noteFeedback;
       if (proverb) proverb.onclick = noteProverb;
@@ -716,16 +740,17 @@
     liveAttach();
   }
   let rt;
-  let wys = null, pendingCaret = null;
+  let wys = null, pendingCaret = null, pendingEnd = null;
   const MDE = () => window.BibleyMdEditor;
   const wysOn = () => !!(wys && wys.connected() && root && $(".snbx-work") && $(".snbx-work").dataset.mode !== "preview");
   function wysToTa() { const ta = root && $(".snb-ta"); if (!ta || !wysOn()) return false; const r = wys.selectionMd(); if (!r) return false; if (r.md !== ta.value) ta.value = r.md; ta.setSelectionRange(r.s, r.e); return true; }
   function syncWys() {
     if (!wys || !wys.connected()) return; const ta = $(".snb-ta"); if (!ta) return;
     const nv = ta.value, ov = wys.getMd(); let caret = pendingCaret; pendingCaret = null;
-    if (nv === ov) { if (caret != null) wys.setMd(nv, caret); return; }
+    const end = pendingEnd; pendingEnd = null;
+    if (nv === ov) { if (caret != null) wys.setMd(nv, caret, end); return; }
     if (caret == null && wys.hasFocus()) { let p = 0; const n = Math.min(nv.length, ov.length); while (p < n && nv[p] === ov[p]) p++; let q = 0; while (q < n - p && nv[nv.length - 1 - q] === ov[ov.length - 1 - q]) q++; caret = nv.length - q; }
-    wys.setMd(nv, caret);
+    wys.setMd(nv, caret, end);
   }
   function focusEditor() { const ta = root && $(".snb-ta"); if (wysOn()) wys.focus(); else if (ta) ta.focus(); }
   function grow() { const ta = root && $(".snb-ta"); if (!ta || !ta.offsetParent) return; const y = $(".snbx-paper").scrollTop; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight + 4, Math.round(innerHeight * 0.46)) + "px"; $(".snbx-paper").scrollTop = y; }
@@ -810,25 +835,26 @@
     let t = text; if (block) { const b4 = v.slice(0, s).replace(/[ \t]+$/, ""); t = (!b4 ? "" : b4.endsWith("\n\n") ? "" : b4.endsWith("\n") ? "\n" : "\n\n") + t + (v.slice(e).startsWith("\n") ? "\n" : "\n\n"); }
     ta.setRangeText(t, s, e, "end"); ta.focus(); if (wysOn()) pendingCaret = ta.selectionEnd; snap(); dirty(); refresh();
   }
-  function tool(f, btn) {
+  function tool(f, btn, hasSelection = false) {
     const ta = $(".snb-ta"); if (!ta) return;
+    if (TOOL_EXTRA.some(x => x[0] === f) && f !== "h3") return extraTool(f, hasSelection);
     if (f === "undo") return step(-1); if (f === "redo") return step(1);
     if (f === "verse") return insertVerse();
     if (f === "fb") return noteFeedback();
     if (f === "pv") return noteProverb();
     const W = wysOn();
     if (W && (f === "b" || f === "i")) { wys.exec(f); return; }
-    if (W) wysToTa();
+    if (W && !hasSelection) wysToTa();
     ta.focus(); snap();
     const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
-    const keep = W && ["h1", "h2", "quote", "callout", "ul", "ol", "cl"].includes(f), kLine = v.slice(0, s).split("\n").length - 1, kEnd = (v.indexOf("\n", s) < 0 ? v.length : v.indexOf("\n", s)) - s;
+    const keep = W && ["h1", "h2", "h3", "quote", "callout", "ul", "ol", "cl"].includes(f), kLine = v.slice(0, s).split("\n").length - 1, kEnd = (v.indexOf("\n", s) < 0 ? v.length : v.indexOf("\n", s)) - s;
     const wrapSel = (a, b) => { const mid = v.slice(s, e) || "text"; ta.setRangeText(a + mid + b, s, e, "select"); ta.setSelectionRange(s + a.length, s + a.length + mid.length); };
     const prefix = (p, num) => { const ls = v.lastIndexOf("\n", s - 1) + 1; let le = v.indexOf("\n", e); if (le < 0) le = v.length;
       const rows = v.slice(ls, le).split("\n"), has = rows.every(l => num ? /^\s*\d+[.)]\s/.test(l) : l.startsWith(p));
       const block = rows.map((l, i) => { const bare = l.replace(/^(#{1,3}\s|[-*]\s\[[ xX]\]\s|[-*\u2022]\s|\d+[.)]\s|>\s?(\[!\w+\]\s*)?)/, ""); return has ? bare : (num ? (i + 1) + ". " : (p === "> [!NOTE] " && i ? "> " : p)) + bare; }).join("\n");
       ta.setRangeText(block, ls, le, "end"); };
     if (f === "b") wrapSel("**", "**"); else if (f === "i") wrapSel("*", "*");
-    else if (f === "h1") prefix("# "); else if (f === "h2") prefix("## ");
+    else if (f === "h1") prefix("# "); else if (f === "h2") prefix("## "); else if (f === "h3") prefix("### ");
     else if (f === "quote") prefix("> "); else if (f === "callout") prefix("> [!NOTE] ");
     else if (f === "ul") prefix("- "); else if (f === "ol") prefix("", true); else if (f === "cl") prefix("- [ ] ");
     else if (f === "hr") { insertAt("---", true); return; }
@@ -877,12 +903,77 @@
     const pin = $('[data-a="pin"]'); if (pin) { pin.setAttribute("aria-pressed", want); pin.title = want ? "Unpin note" : "Pin note"; pin.setAttribute("aria-label", pin.title); }
     toast(want ? "Note pinned" : "Note unpinned"); refreshSide(); relist();
   }
-  const actionRow = (a, label, icon) => `<button type="button" class="snbx-mi" data-choice="${a}">${icon || ""}<span>${label}</span></button>`;
+  const actionRow = (a, label, icon) => `<button type="button" class="snbx-mi" data-choice="${a}" aria-label="${esc(label)}">${icon || ""}<span>${label}</span></button>`;
   function formatMenu(anchor) {
-    const choices = [["h1", "Heading 1", "<b>H1</b>"], ["h2", "Heading 2", "<b>H2</b>"], ["ul", "Bullet list", I.list], ["quote", "Blockquote", I.quote], ["callout", "Callout", I.callout], ["code", "Code block", I.code], ["ol", "Numbered list", I.ol], ["cl", "Checklist", I.check], ["hr", "Divider", I.hr]];
-    modal("Format note", `<div class="snbx-menu"><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}</div>`, el => {
-      el.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { closeModal(); tool(b.dataset.choice, b); });
+    if (wysOn()) wysToTa();
+    const choices = [["h1", "Heading 1", "<b>H1</b>"], ["h2", "Heading 2", "<b>H2</b>"], ["h3", "Heading 3", "<b>H3</b>"], ["ul", "Bullet list", I.list], ["quote", "Blockquote", I.quote], ["callout", "Callout", I.callout], ["code", "Code block", I.code], ["ol", "Numbered list", I.ol], ["cl", "Checklist", I.check], ["hr", "Divider", I.hr]];
+    modal("Format note", `<div class="snbx-menu"><div class="snbx-fmt-list"><div><div class="snbx-mt">Text &amp; insert</div>${TOOL_EXTRA.map(x => actionRow(...x)).join("")}</div><div><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}</div></div></div>`, el => {
+      el.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { closeModal(); tool(b.dataset.choice, b, true); });
     }, { anchor });
+  }
+  const TOOL_EXTRA = [
+    ["mark", "Highlight text", I.marker], ["u", "Underline", "<u>U</u>"], ["strike", "Strikethrough", "<s>S</s>"],
+    ["color", "Text color", "<b>A</b>"], ["size", "Text size", "<b>Aa</b>"], ["clear", "Clear formatting", "<b>Tx</b>"],
+    ["indent", "Indent list item", "<b>⇥</b>"], ["outdent", "Outdent list item", "<b>⇤</b>"],
+    ["link", "Insert link", I.link], ["stamp", "Insert date and time", "<b>◷</b>"], ["table", "Insert table", "<b>▦</b>"], ["symbols", "Insert symbol", "<b>Ω</b>"]
+  ];
+  function extraTool(f, hasSelection) {
+    if (wysOn() && !hasSelection) wysToTa();
+    const c = cur, ta = $(".snb-ta"); if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, text = v.slice(s, e);
+    const put = (t, start = s, end = e, a = t.length, b = a) => {
+      if (cur !== c || !ta.isConnected || ta.value !== v) { toast("Note changed. Try again."); return; }
+      snap(); ta.setRangeText(t, start, end, "end"); ta.setSelectionRange(start + a, start + b);
+      if (wysOn()) { pendingCaret = start + a; pendingEnd = start + b; } else focusEditor();
+      snap(); dirty(); refresh(true);
+    };
+    const wrap = (a, b) => {
+      if (text && v.slice(s - a.length, s) === a && v.slice(e, e + b.length) === b) return put(text, s - a.length, e + b.length, 0, text.length);
+      const mid = text || "text";
+      const t = mid.split("\n").map(line => line.trim() ? line.replace(/^(\s*(?:(?:[-*] \[[ xX]\]|[-*•]|\d+[.)]|#{1,3}|>) +)?)(.*?)(\s*)$/, "$1" + a + "$2" + b + "$3") : line).join("\n");
+      put(t, s, e, t.startsWith(a) ? a.length : 0, t.endsWith(b) ? t.length - b.length : t.length);
+    };
+    const pick = (title, pairs, on) => modal(title, `<div class="snbx-picks">${pairs.map(([key, label]) => `<button type="button" class="fx-btn small" data-pick="${esc(key)}">${label}</button>`).join("")}</div>`, el => {
+      el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeModal(); on(b.dataset.pick); });
+    });
+    if (f === "mark") return wrap("==", "==");
+    if (f === "u") return wrap("<u>", "</u>");
+    if (f === "strike") return wrap("~~", "~~");
+    if (f === "color") return pick("Text color", Object.keys(MDE().colors).map(k => [k, `<i class="snb-dot" style="background:${MDE().colors[k]}"></i>${k[0].toUpperCase() + k.slice(1)}`]), k => wrap(`<color:${k}>`, "</color>"));
+    const clearInline = sizeOnly => {
+      const start = v.lastIndexOf("\n", s - 1) + 1; let end = v.indexOf("\n", e); if (end < 0) end = v.length;
+      const lines = v.slice(start, end);
+      const t = sizeOnly ? lines.replace(/<size:[a-z]+>(.*?)<\/size>/g, "$1") : MDE().stripInline(lines).replace(/^\s*(?:#{1,3}|[-*•] \[[ xX]\]|[-*•]|\d+[.)]|>)[ \t]+/gm, "");
+      if (t !== lines) put(t, start, end); else toast("No formatting on the selected lines");
+    };
+    if (f === "size") return pick("Text size", [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["larger", "Extra large"]], k => k === "normal" ? clearInline(true) : wrap(`<size:${k}>`, "</size>"));
+    if (f === "clear") return clearInline(false);
+    if (f === "stamp") return put(new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+    if (f === "indent" || f === "outdent") {
+      const a = v.lastIndexOf("\n", s - 1) + 1; let b = v.indexOf("\n", Math.max(s, e - 1)); if (b < 0) b = v.length;
+      let hit = false; const t = v.slice(a, b).split("\n").map(l => {
+        if (!/^\s*(?:[-*•]|\d+[.)])\s+/.test(l)) return l;
+        hit = true; return f === "indent" ? "  " + l : l.replace(/^(?: {1,2}|\t)/, "");
+      }).join("\n");
+      if (hit) put(t, a, b, 0, t.length); else toast("Choose a bullet, numbered or checklist item first");
+      return;
+    }
+    if (f === "symbols") {
+      const chars = "✝ ✟ † ✡ → ← ↑ ↓ ↔ ⇒ • § α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω א ב ג ד ה ו ז ח ט י כ ל מ נ ס ע פ צ ק ר ש ת".split(" ");
+      return pick("Insert symbol", chars.map(x => [x, x]), x => put(x));
+    }
+    if (f === "link") return modal("Insert link", `<form class="snb-form"><label>Link text<input name="label" class="fx-input" required maxlength="160" value="${esc(MDE().stripInline(text).replace(/\n/g, " "))}"></label><label>Web or email URL<input name="url" type="url" class="fx-input" required placeholder="https://…"></label><button class="fx-btn primary">Insert link</button></form>`, el => {
+      const form = $("form", el); form.onsubmit = evt => { evt.preventDefault(); const u = form.elements.url, href = MDE().safeLink(u.value); if (!href) { u.setCustomValidity("Use an https, http or mailto link."); return u.reportValidity(); } const label = form.elements.label.value.replace(/[\[\]]/g, ""); closeModal(); put(`[${label}](${href.replace(/\)/g, "%29")})`); };
+      form.elements.url.oninput = () => form.elements.url.setCustomValidity("");
+    });
+    if (f === "table") return modal("Insert table", `<form class="snb-form"><label>Columns<input class="fx-input" name="cols" type="number" value="3" required min="1" max="8"></label><label>Body rows<input class="fx-input" name="rows" type="number" value="2" required min="0" max="30"></label><button class="fx-btn primary">Insert table</button></form>`, el => {
+      const form = $("form", el); form.onsubmit = evt => {
+        evt.preventDefault(); const n = +form.elements.cols.value, r = +form.elements.rows.value;
+        const row = cells => "| " + cells.join(" | ") + " |", before = s && v[s - 1] !== "\n" ? "\n\n" : "";
+        const t = before + [row(Array.from({length:n}, (_,i) => "Column " + (i + 1))), row(Array(n).fill("---")), ...Array(r).fill(row(Array(n).fill("")))].join("\n") + "\n\n";
+        closeModal(); put(t, s, e, before.length + 2, before.length + 10);
+      };
+    });
   }
   const groupVerses = vs => { const g = []; vs.forEach(v => { const l = g[g.length - 1]; if (l && l[0].b === v.b && l[0].c === v.c && l[l.length - 1].v === v.v - 1) l.push(v); else g.push([v]); }); return g; };
   const quoteOf = (vs, tr) => { const ref = vs.length > 1 ? vs[0].ref + "\u2013" + vs[vs.length - 1].v : vs[0].ref; return `> "${vs.map(v => v.text).join(" ")}" \u2014 ${ref} (${(tr || "kjv").toUpperCase()})`; };
@@ -1149,7 +1240,7 @@
   }
   const noteHtml = it => `<div class="snbx-pm">${esc(bookName(it.nb))} \u00b7 ${esc(fmtDate(it.updated || Date.now()))}</div>${it.verseText ? `<blockquote class="snb-bq">${esc(it.verseText)}</blockquote>` : ""}<div class="snb-body">${render(it.body)}</div>`;
   function moreMenu(panel = false, anchor = null) {
-    const it = curItem(); if (!it) return; const listNow = filtered(), lt = listTitle();
+    const it = curItem(); if (!it) return; const listNow = filtered().filter(n => !n.lock && !n.trash), lt = listTitle();
     const nbMd = () => ["# " + lt, ""].concat(listNow.map(x => mdOf(x).replace(/^# /, "## "))).join("\n---\n\n");
     const B = (a, ic, l) => `<button type="button" class="snbx-mi" data-m="${a}">${ic}<span>${l}</span></button>`;
     const nbs = books();
@@ -1157,15 +1248,17 @@
     const post = window.BibleyWritings && it.id && window.BibleyWritings.postedFor(it.id) ? "Update post in Writings" : "Post to Writings";
     const group = (title, html, extra = "") => html ? `<section class="snbx-menu-group ${extra}"><h3 class="snbx-mt">${title}</h3>${html}</section>` : "";
     const actions = B("pin", I.pin, cur.n.pinned ? "Unpin note" : "Pin note") + B("focus", I.focus, "Focus mode") + (cur.imp ? "" : B("mic", I.mic, "Voice dictation") + B("tpl", I.plus, "New note from a template"));
-    const writing = cur.imp ? "" : B("grammar", I.spark, "Check spelling and grammar") + (prefs?.helper ? B("fb", w.icons.feedback, "Get feedback") : "") + (prefs?.proverb ? B("pv", w.icons.proverb, "Proverb maker") : "") + B("post", I.share, post);
+    const writing = cur.imp ? "" : B("grammar", I.spark, "Check spelling and grammar") + (prefs?.helper ? B("fb", w.icons.feedback, "Get feedback") : "") + (prefs?.proverb ? B("pv", w.icons.proverb, "Proverb maker") : "") + (it.lock ? "" : B("post", I.share, post));
     const move = cur.imp ? "" : `<label class="snbx-move-label" for="snbx-move">Move to notebook</label><select id="snbx-move" class="fx-input"><option value="">No notebook</option>${nbs.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>`;
-    const exporting = B("md", I.dl, "Export as Markdown (.md)") + B("txt", I.dl, "Export as text (.txt)") + B("copy", I.copy, "Copy formatted text") + B("print", I.print, "Print / Save as PDF") + B("share", I.share, "Share");
+    const exporting = B("md", I.dl, "Export as Markdown (.md)") + B("txt", I.dl, "Export as text (.txt)") + B("copy", I.copy, "Copy formatted text") + B("print", I.print, "Print / Save as PDF") + B("share", I.share, "Share") + B("word", I.dl, "Export to Word (.docx)") + B("card", I.copy, "Copy as verse card image");
     const collection = `<p class="snbx-menu-meta">${esc(lt)} · ${listNow.length} ${listNow.length === 1 ? "note" : "notes"}</p>` + B("nbmd", I.dl, "Export notebook as Markdown") + B("nbtxt", I.dl, "Export notebook as text") + B("nbprint", I.print, "Print notebook");
+    const utilities = (cur.imp ? "" : B("find", I.search, "Find and replace") + B("duplicate", I.copy, "Duplicate note")) + B("speak", I.quote, speech ? "Stop reading aloud" : "Read note aloud") + B("toc", I.list, "Table of contents");
+    const arrange = cur.imp ? "" : B("label", I.tag, "Color label") + (!it.shared && it.id ? B("lock", I.book, it.lock ? "Remove passcode lock" : "Lock with a passcode") : "") + B("archive", I.book, "Archive note");
     const appearance = `<div class="snbx-seg snbx-mpaper" role="group" aria-label="Paper appearance">${PAPERS.map(([k, l]) => `<button type="button" class="${paper() === k ? "on" : ""}" aria-pressed="${paper() === k}" data-paper="${k}">${l.replace("Warm ", "").replace(" Paper", "")}</button>`).join("")}</div>`;
     modal(panel ? "This note" : "Note actions", `<div class="snbx-menu snbx-note-menu">
       ${panel ? group("Note actions", actions) : `<button type="button" class="snbx-mi snbx-show-settings" data-m="settings">${I.paper}<span>This note</span>${I.chev}</button>`}
-      ${group("Writing tools", writing)}${group("Organization", move)}${group("Export &amp; sharing", exporting)}
-      ${group("Notebook export", collection)}${group("Appearance", appearance)}${cur.imp ? "" : group("Destructive actions", B("del", I.trash, "Delete note"), "danger")}
+      ${group("Writing tools", writing)}${group("Note tools", utilities)}${group("Organization", move + arrange)}${group("Export &amp; sharing", exporting)}
+      ${group("Notebook export", collection)}${group("Appearance", appearance)}${cur.imp ? "" : group("Destructive actions", B("del", I.trash, "Move to Trash"), "danger")}
       </div>`, b => {
       b.querySelectorAll("[data-paper]").forEach(x => x.onclick = () => { setPaper(x.dataset.paper); b.querySelectorAll("[data-paper]").forEach(y => y.classList.toggle("on", y === x)); });
       const select = $("#snbx-move", b), current = $(".snb-nbsel");
@@ -1189,13 +1282,317 @@
         if (a === "nbmd") listNow.length ? download(fileName(lt, "md"), nbMd(), "text/markdown") : toast("No notes to export");
         if (a === "nbtxt") listNow.length ? download(fileName(lt, "txt"), [lt.toUpperCase(), ""].concat(listNow.map(noteText).join("\n\n\u2014\u2014\u2014\n\n")).join("\n"), "text/plain") : toast("No notes to export");
         if (a === "nbprint") listNow.length ? printHtml(lt, listNow.map(x => `<h2>${esc(x.title || "Untitled")}</h2>` + noteHtml(x)).join("<hr>")) : toast("No notes to print");
-        if (a === "del") { if (!(await bConfirm("This can't be undone.", { title: "Delete this note?", okLabel: "Delete", danger: true }))) return; if (it.id && !wr(KT, own().filter(y => y.id !== it.id))) return; cur.gone = true; cur = null; toast("Note deleted"); drawSide(); drawItems(); drawEmpty(); setView("list"); }
+        if (a === "word") wordNote(it);
+        if (a === "card") imageNote(it);
+        if (a === "find") findReplace();
+        if (a === "toc") noteContents(it);
+        if (a === "speak") readNote(it);
+        if (a === "duplicate") duplicateNote(it);
+        if (a === "label") labelNote(it);
+        if (a === "lock") passcodeBox(it, !it.lock, lock => changeNote(it, { lock: it.lock ? null : lock }, it.lock ? "Passcode removed" : "Note locked", !it.lock));
+        if (a === "archive") changeNote(it, { archive: true }, "Note archived", true);
+        if (a === "del" && await bConfirm("You can restore it from Trash.", { title: "Move this note to Trash?", okLabel: "Move to Trash", danger: true })) changeNote(it, { trash: true }, "Note moved to Trash", true);
       }); }, { anchor, panel });
+  }
+
+  function changeNote(it, fields, msg, leave) {
+    if (!root || !cur || cur.n.id !== it.id || !flushDraft()) return;
+    if (!it.id) {
+      if (leave) { cur.gone = true; backToNotes(); toast("Empty draft discarded"); }
+      else toast("Write something first");
+      return;
+    }
+    const n = own().find(n => n.id === it.id); if (!n) return;
+    Object.assign(n, fields, { updated: Date.now() });
+    if (!saveNote(n)) return;
+    Object.assign(cur.n, n);
+    if (leave) { cur.gone = true; backToNotes(); }
+    else drawEditor();
+    drawSide(); drawItems(); toast(msg);
+  }
+  function restorePrompt(it) {
+    modal(it.trash ? "Restore from Trash" : "Restore from Archive", `<div class="snb-form"><p>${esc(it.title || "Untitled")}</p><button type="button" class="fx-btn primary">Restore note</button></div>`, el => {
+      $("button", el).onclick = () => {
+        const n = own().find(n => n.id === it.id); if (!n) return;
+        if (!saveNote(Object.assign(n, { archive: false, trash: false, updated: Date.now() }))) return;
+        closeModal(); drawSide(); drawList(); toast("Note restored to All Notes");
+      };
+    });
+  }
+  function duplicateNote(it) {
+    if (!flushDraft() || !it.id) { toast("Write something first"); return; }
+    const now = Date.now(), n = { id: uid("sn_"), nb: it.nb, title: ((it.title || "Untitled").slice(0, 93)) + " (copy)", body: it.body,
+      tags: it.tags.slice(), color: it.color, pinned: false, tpl: it.tpl, created: now, updated: now };
+    if (it.lock) n.lock = it.lock;
+    if (saveNote(n)) { drawSide(); openNote(n.id, false, !!n.lock); toast("Note duplicated"); }
+  }
+  function labelNote(it) {
+    modal("Color label", `<div class="snbx-picks"><button type="button" class="fx-btn small" data-color="">No label</button>${COLORS.map(([k,v]) => `<button type="button" class="fx-btn small" data-color="${k}"><i class="snb-dot" style="background:${v}"></i>${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>`, el => {
+      el.querySelectorAll("[data-color]").forEach(b => b.onclick = () => { closeModal(); changeNote(it, { color: b.dataset.color }, b.dataset.color ? "Color label set" : "Color label removed"); });
+    });
+  }
+  async function passVerifier(pin, salt) {
+    const c = window.crypto.subtle, enc = new TextEncoder();
+    const key = await c.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+    const bytes = await c.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 220000, hash: "SHA-256" }, key, 256);
+    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
+  }
+  function passcodeBox(it, setting, go) {
+    if (!window.crypto?.subtle) { toast("Passcode lock needs a secure app connection"); return; }
+    modal(setting ? "Lock with a passcode" : "Enter note passcode", `<form class="snb-form"><p class="snb-hint">${setting ? "This hides the body inside Notebook. It does not encrypt the note. The title stays visible and the original text can still be read in backups or device storage. There is no passcode reset." : esc(it.title || "Untitled")}</p><label>Passcode<input class="fx-input" name="pin" type="password" required minlength="4" maxlength="80" autocomplete="${setting ? "new-password" : "current-password"}"></label>${setting ? '<label>Confirm passcode<input class="fx-input" name="again" type="password" required minlength="4" maxlength="80" autocomplete="new-password"></label>' : ""}<p class="snb-hint" role="status"></p><button class="fx-btn primary">${setting ? "Lock note" : "Continue"}</button></form>`, el => {
+      const form = $("form", el), btn = $("button", form), label = $("[role=status]", form);
+      form.onsubmit = async e => {
+        e.preventDefault(); const pin = form.elements.pin.value;
+        if (setting && pin !== form.elements.again.value) { label.textContent = "The passcodes don't match."; return; }
+        btn.disabled = true;
+        try {
+          const salt = setting ? Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("") : it.lock.salt;
+          const hash = await passVerifier(pin, salt);
+          if (!form.isConnected) return;
+          if (!setting && hash !== it.lock.hash) { label.textContent = "Incorrect passcode."; form.elements.pin.select(); return; }
+          closeModal(); go({ salt, hash });
+        } catch { if (form.isConnected) label.textContent = "Passcode check failed on this device."; }
+        finally { btn.disabled = false; }
+      };
+    });
+  }
+  function paintBulk() {
+    const el = $(".snbx-bulk"); if (!el || !selecting) return;
+    el.innerHTML = `<span role="status">${selected.size} selected</span>${[["move","Move"],["tag","Tag"],["trash","Trash"]].map(([a,l]) => `<button class="fx-btn small" type="button" data-bulk="${a}"${selected.size ? "" : " disabled"}>${l}</button>`).join("")}`;
+    el.querySelectorAll("[data-bulk]").forEach(b => b.onclick = () => bulkNotes(b.dataset.bulk));
+  }
+  async function bulkNotes(action) {
+    const ids = new Set(selected), n = ids.size; if (!n || !flushDraft()) return;
+    const update = patch => {
+      const all = own(); let count = 0;
+      for (const x of all) if (ids.has(x.id) && !x.trash && !x.archive && !x.lock) { patch(x); x.updated = Date.now(); count++; }
+      if (count && wr(KT, all)) {
+        const live = all.find(x => x.id === cur?.n.id && ids.has(x.id));
+        if (live?.trash) { cur.gone = true; backToNotes(); }
+        else if (live) { Object.assign(cur.n, live); drawEditor(); }
+        selected.clear(); selecting = false; closeModal(); drawSide(); drawList(); toast(`${count} ${count === 1 ? "note" : "notes"} updated`);
+      }
+    };
+    if (action === "trash") { if (await bConfirm("You can restore them from Trash.", { title: `Move ${n} ${n === 1 ? "note" : "notes"} to Trash?`, okLabel: "Move to Trash", danger: true })) update(x => { x.trash = true; }); return; }
+    modal(action === "move" ? "Move selected notes" : "Tag selected notes", `<form class="snb-form">${action === "move" ? `<label>Notebook<select class="fx-input" name="val"><option value="">No notebook</option>${books().map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label>` : '<label>Add tags (comma-separated)<input class="fx-input" name="val" required maxlength="160"></label>'}<button class="fx-btn primary">${action === "move" ? "Move notes" : "Add tags"}</button></form>`, el => {
+      const form = $("form", el); form.onsubmit = e => {
+        e.preventDefault(); const value = form.elements.val.value;
+        update(x => { if (action === "move") x.nb = value; else x.tags = [...new Set((x.tags || []).concat(value.split(",").map(t => t.trim().replace(/^#/, "").toLowerCase()).filter(Boolean)))].slice(0, 12); });
+      };
+    });
+  }
+  function importNoteFile() {
+    const wrap = root; if (!flushDraft()) return;
+    const nb = books().find(b => b.id === st.nb)?.id || ensureDefault()[0]?.id || "";
+    modal("Import a note", `<form class="snb-form"><label>Markdown or text file<input class="fx-input" type="file" name="file" required accept=".md,.txt,text/markdown,text/plain"></label><p class="snb-hint" role="status">Choose a UTF-8 .md or .txt file (up to 1 MB).</p><button class="fx-btn primary">Import note</button></form>`, el => {
+      const form = $("form", el), msg = $("[role=status]", form);
+      form.onsubmit = async e => {
+        e.preventDefault(); const file = form.elements.file.files[0];
+        if (!file || !/\.(md|txt)$/i.test(file.name) || file.size > 1048576) { msg.textContent = "Choose a .md or .txt file under 1 MB."; return; }
+        const btn = $("button", form); btn.disabled = true;
+        try {
+          const t = (await file.text()).replace(/\r\n?/g,"\n"), now = Date.now();
+          if (root !== wrap || !form.isConnected) return;
+          const n = { id: uid("sn_"), nb, title: file.name.replace(/\.(md|txt)$/i, "").slice(0,100), body: t, tags: [], tpl: "blank", created: now, updated: now };
+          if (saveNote(n)) { closeModal(); st.tab = "notes"; st.nb = "all"; st.q = ""; st.tag = null; drawSide(); drawList(); openNote(n.id); toast("Note imported"); }
+        } catch { if (form.isConnected) msg.textContent = "Could not read this file."; }
+        finally { btn.disabled = false; }
+      };
+    });
+  }
+  const canReorder = it => !selecting && sortMode() === "manual" && !st.q && !st.tag && st.nb !== "pinned" && it.src === "new" && !it.trash && !it.archive;
+  function wireReorder(handle, card, it, list) {
+    const notes = list.filter(canReorder), at = notes.indexOf(it);
+    const move = i => {
+      if (i < 0 || i >= notes.length || at === i || !flushDraft()) return;
+      const local = own(), order = local.filter(n => !n.trash && !n.archive).sort((a,b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || b.updated - a.updated);
+      const from = order.findIndex(n => n.id === it.id), to = order.findIndex(n => n.id === notes[i].id);
+      if (from < 0 || to < 0) return;
+      order.splice(to, 0, order.splice(from, 1)[0]);
+      const now = Date.now(); order.forEach((x,j) => { if (x.rank !== j) { x.rank = j; x.updated = now; } });
+      if (wr(KT, local)) {
+        if (cur?.n.id) { const n = local.find(n => n.id === cur.n.id); if (n) Object.assign(cur.n, { rank: n.rank, updated: n.updated }); }
+        drawItems(); const target = [...root.querySelectorAll(".snb-card")].find(c => c.dataset.id === it.id); focusHere(target?.querySelector(".snbx-reorder")); toast("Note reordered");
+      }
+    };
+    handle.onclick = () => {
+      if (dragging) return;
+      modal("Reorder note", `<div class="snbx-picks"><button type="button" class="fx-btn small" data-step="-1"${at > 0 ? "" : " disabled"}>Move up</button><button type="button" class="fx-btn small" data-step="1"${at < notes.length - 1 ? "" : " disabled"}>Move down</button></div>`, el => {
+        el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { closeModal(); move(at + Number(b.dataset.step)); });
+      });
+    };
+    handle.onpointerdown = e => { if (e.button !== 0) return; dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, target: null, moved: false }; handle.setPointerCapture(e.pointerId); };
+    handle.onpointermove = e => {
+      if (e.pointerId !== dragging?.id || !handle.hasPointerCapture(e.pointerId)) return;
+      if (Math.hypot(e.clientX - dragging.x, e.clientY - dragging.y) > 7) dragging.moved = true;
+      if (!dragging.moved) return;
+      dragging.target?.classList.remove("snbx-drop-target");
+      const hit = document.elementFromPoint(e.clientX,e.clientY)?.closest(".snb-card");
+      dragging.target = hit && hit !== card && hit.querySelector(".snbx-reorder") ? hit : null;
+      dragging.target?.classList.add("snbx-drop-target");
+    };
+    const end = e => {
+      if (e.pointerId !== dragging?.id) return;
+      const d = dragging;
+      d.target?.classList.remove("snbx-drop-target");
+      if (d.moved && e.type === "pointerup") { if (d.target) move(notes.findIndex(n => n.id === d.target.dataset.id)); setTimeout(() => { if (dragging === d) dragging = null; }, 80); }
+      else dragging = null;
+    };
+    handle.onpointerup = end; handle.onpointercancel = end; handle.onlostpointercapture = e => { if (dragging?.id === e.pointerId && !dragging.moved) end(e); };
+  }
+
+  function findReplace() {
+    const c = cur, ta = $(".snb-ta"); if (!ta) return;
+    modal("Find and replace", `<form class="snb-form"><label>Find in note<input class="fx-input" name="find" type="text" required></label><label>Replace with<input class="fx-input" name="replace" type="text"></label><label><input name="exact" type="checkbox"> Match case</label><p class="snb-hint" role="status"></p><div class="snbx-picks"><button type="button" class="fx-btn small" data-fnext>Find next</button><button type="submit" class="fx-btn primary small">Replace all</button></div></form>`, el => {
+      const form = $("form", el), msg = $("[role=status]", form);
+      const hits = () => {
+        const query = form.elements.find.value; if (!query) return [];
+        const hidden = [...ta.value.matchAll(/<\/?(?:u|color|size)(?::[a-z]+)?>|\]\([^\s)]+\)/g)].map(m => [m.index, m.index + m[0].length]);
+        const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), form.elements.exact.checked ? "gu" : "giu");
+        return [...ta.value.matchAll(re)].filter(m => !hidden.some(([s,e]) => m.index < e && m.index + m[0].length > s));
+      };
+      const count = () => { const n = hits().length; msg.textContent = form.elements.find.value ? `${n} ${n === 1 ? "match" : "matches"}` : ""; };
+      form.oninput = count;
+      $("[data-fnext]", form).onclick = () => {
+        const found = hits(); if (!found.length) { count(); return; }
+        const m = found.find(m => m.index >= (c.findEnd || 0)) || found[0];
+        c.findEnd = m.index + m[0].length; closeModal(false);
+        if ($( ".snbx-work").dataset.mode === "preview") setEditorMode("write");
+        if (wysOn()) wys.setMd(ta.value, m.index, c.findEnd); else { ta.focus(); ta.setSelectionRange(m.index, c.findEnd); }
+      };
+      form.onsubmit = e => {
+        e.preventDefault(); const found = hits(); if (cur !== c || !found.length) { count(); return; }
+        const val = form.elements.replace.value; let at = 0, out = "";
+        for (const m of found) { out += ta.value.slice(at,m.index) + val; at = m.index + m[0].length; }
+        closeModal(false); snap(); ta.value = out + ta.value.slice(at); ta.setSelectionRange(0,0); c.findEnd = 0;
+        snap(); dirty(); refresh(true); focusEditor(); toast(`${found.length} ${found.length === 1 ? "match" : "matches"} replaced`);
+      };
+    });
+  }
+  function noteContents(it) {
+    const heads = []; let fenced = false;
+    String(it.body || "").split("\n").forEach(l => { if (/^\s*```/.test(l)) { fenced = !fenced; return; } if (fenced) return; const m = /^(#{1,3})\s+(.+)/.exec(l); if (m) heads.push([m[1].length, MDE().stripInline(m[2])]); });
+    modal("Table of contents", `<div>${heads.length ? heads.map(([level, title], i) => `<button type="button" class="snbx-mi snbx-toc-line" style="--toc-level:${level}" data-toc-id="${i}">${esc(title)}</button>`).join("") : '<p class="snb-hint">Add a Heading 1, 2 or 3 to see it here.</p>'}</div>`, el => {
+      el.querySelectorAll("[data-toc-id]").forEach(b => b.onclick = () => {
+        const i = Number(b.dataset.tocId); closeModal(false);
+        if (!cur.imp) setEditorMode("preview"); else preview();
+        const target = $(".snbx-pv").querySelectorAll("h2,h3,h4")[i];
+        if (target) { target.tabIndex = -1; focusHere(target); target.scrollIntoView({block:"start"}); }
+      });
+    });
+  }
+  let speech = null;
+  function stopSpeech() {
+    if (!speech) return;
+    const run = speech; speech = null;
+    if (run.voice) run.voice.stop(); else if (run.device) window.speechSynthesis?.cancel();
+  }
+  async function readNote(it) {
+    if (speech) { stopSpeech(); toast("Stopped reading"); return; }
+    const text = [it.title, plain(it.body)].filter(Boolean).join(". ").trim(); if (!text) { toast("This note is empty"); return; }
+    const run = speech = {}, v = window.BibleyVoice;
+    const finish = () => { if (speech === run) speech = null; };
+    const device = () => {
+      if (speech !== run) return;
+      const ss = window.speechSynthesis;
+      if (!ss || !window.SpeechSynthesisUtterance) { finish(); toast("No read-aloud voice is available here"); return; }
+      run.device = true; ss.cancel();
+      const parts = []; let rest = text;
+      while (rest.length > 230) { const cut = Math.max(rest.lastIndexOf(" ", 230), 80); parts.push(rest.slice(0,cut)); rest = rest.slice(cut).trimStart(); }
+      if (rest) parts.push(rest);
+      const next = i => {
+        if (speech !== run) return; if (i === parts.length) { finish(); return; }
+        const u = new SpeechSynthesisUtterance(parts[i]);
+        let voices = ss.getVoices(), local = voices.find(x => x.localService && /^en/i.test(x.lang)) || voices.find(x => x.localService);
+        if (local) u.voice = local; else if (voices.length) { finish(); toast("No on-device voice is available here"); return; }
+        u.onend = () => next(i + 1); u.onerror = () => { if (speech === run) { finish(); toast("Couldn't read the note aloud"); } }; ss.speak(u);
+      };
+      next(0);
+    };
+    if (v?.useNatural() && (v.state().state === "ready" || v.state().cached === true)) { run.voice = v; v.read([{text}], { onEnd: finish, onFail: () => { run.voice = null; device(); } }); }
+    else device();
+    if (speech === run) toast("Reading note aloud");
+  }
+  function saveFileBlob(name, blob) {
+    const u = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    toast("Saved " + name);
+  }
+  function imageNote(it) {
+    const title = it.title || "Study note", text = plain(it.body).trim(), refs = findRefs(it.body);
+    if (!text) { toast("This note is empty"); return; }
+    const canvas = document.createElement("canvas"); canvas.width = 1080;
+    const ctx = canvas.getContext("2d"); if (!ctx) { toast("Image export is unavailable here"); return; }
+    const wrap = (value,font) => {
+      ctx.font = font; const out = [];
+      for (const p of value.split("\n")) {
+        let l = "";
+        for (const w of p.trim().split(/\s+/)) {
+          if (l && ctx.measureText(l + " " + w).width > 894) { out.push(l); l = ""; }
+          let word = w; while (ctx.measureText(word).width > 894) { let j = 1; while (j < word.length && ctx.measureText(word.slice(0,j+1)).width < 894) j++; out.push(word.slice(0,j)); word = word.slice(j); }
+          l += (l ? " " : "") + word;
+        }
+        out.push(l);
+      }
+      return out;
+    };
+    const heading = wrap(title, "bold 62px Georgia"), lines = wrap(text.slice(0,2500), "42px Georgia");
+    if (lines.length > 24 || text.length > 2500) lines.splice(23, lines.length, "… (excerpt)");
+    canvas.height = Math.max(760, 310 + heading.length * 75 + lines.length * 58);
+    ctx.fillStyle = "#1d2437"; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.strokeStyle = "#c9a867"; ctx.lineWidth = 2; ctx.strokeRect(38,38,1004,canvas.height-76);
+    ctx.fillStyle = "#c9a867"; ctx.font = "26px system-ui"; ctx.fillText("BIBLEY STUDY NOTE", 92, 116);
+    let y = 208; ctx.font = "bold 62px Georgia"; heading.forEach(x => { ctx.fillText(x,92,y); y += 75; });
+    y += 18; ctx.fillStyle = "#f2e9d7"; ctx.font = "42px Georgia"; lines.forEach(x => { ctx.fillText(x,92,y); y += 58; });
+    if (refs[0]) { ctx.font = "32px system-ui"; ctx.fillStyle = "#c9a867"; ctx.fillText(refLabel(refs[0]), 92, canvas.height - 80); }
+    const blob = new Promise((res,rej) => canvas.toBlob(b => b ? res(b) : rej(Error("No image")), "image/png"));
+    const fallback = () => blob.then(b => saveFileBlob(fileName(title,"png"), b)).catch(() => toast("Couldn't create card image"));
+    try { if (navigator.clipboard?.write && window.ClipboardItem) { navigator.clipboard.write([new ClipboardItem({"image/png":blob})]).then(() => toast("Verse card image copied"), fallback); return; } } catch {}
+    fallback();
+  }
+  function storeZip(files) {
+    const enc = new TextEncoder(), chunks = [], central = []; let length = 0, pos = 0;
+    const header = (size, write) => { const b = new Uint8Array(size), d = new DataView(b.buffer); write((o,n) => d.setUint16(o,n,true), (o,n) => d.setUint32(o,n,true)); return b; };
+    const crc32 = arr => { let crc = 0xffffffff; for (const b of arr) { crc ^= b; for (let j=0;j<8;j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); } return (crc ^ -1) >>> 0; };
+    for (const [name, xml] of Object.entries(files)) {
+      const n = enc.encode(name), d = enc.encode(xml), crc = crc32(d);
+      const h = header(30,(u,l) => { l(0,0x04034b50); u(4,20); l(14,crc); l(18,d.length); l(22,d.length); u(26,n.length); });
+      const c = header(46,(u,l) => { l(0,0x02014b50); u(4,20); u(6,20); l(16,crc); l(20,d.length); l(24,d.length); u(28,n.length); l(42,pos); });
+      chunks.push(h,n,d); central.push(c,n); pos += h.length + n.length + d.length; length += c.length + n.length;
+    }
+    return new Blob([...chunks,...central,header(22,(u,l) => { l(0,0x06054b50); u(8,central.length/2); u(10,central.length/2); l(12,length); l(16,pos); })], {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  }
+  function wordNote(it) {
+    const xml = t => esc(String(t || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,""));
+    const run = (txt,props = "") => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xml(txt)}</w:t></w:r>`;
+    const inlines = (el,props = "") => Array.from(el.childNodes).map(n => {
+      if (n.nodeType === 3) return run(n.data,props); if (n.nodeType !== 1) return "";
+      const styles = {B:"<w:b/>", I:"<w:i/>", S:"<w:strike/>", U:'<w:u w:val="single"/>', MARK:'<w:highlight w:val="yellow"/>', A:'<w:u w:val="single"/>'};
+      const c = MDE().colors[n.dataset.mdColor], z = {small:19,large:28,larger:34}[n.dataset.mdSize];
+      if (n.tagName === "BR") return "<w:r><w:br/></w:r>";
+      return inlines(n,props+(styles[n.tagName]||"")+(c ? `<w:color w:val="${c.slice(1)}"/>` : "")+(z ? `<w:sz w:val="${z}"/>` : ""));
+    }).join("");
+    const par = (x,opts = "") => `<w:p>${opts ? `<w:pPr>${opts}</w:pPr>` : ""}${x}</w:p>`;
+    const node = el => {
+      if (el.tagName === "TABLE") return `<w:tbl><w:tblPr><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(x => `<w:${x} w:val="single" w:sz="4"/>`).join("")}</w:tblBorders></w:tblPr><w:tblGrid>${Array.from(el.rows[0]?.cells || [], () => '<w:gridCol w:w="2400"/>').join("")}</w:tblGrid>${Array.from(el.rows).map(r => `<w:tr>${Array.from(r.cells).map(c => `<w:tc>${par(inlines(c,c.tagName === "TH" ? '<w:b/>' : ''))}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl>`;
+      if (/^(UL|OL)$/.test(el.tagName)) return Array.from(el.children).map((li,i) => par(run(el.tagName === "OL" ? `${li.value || i+1}. ` : el.classList.contains("snb-cl") ? (li.dataset.done === "1" ? "☑ " : "☐ ") : "• ") + inlines(li), `<w:ind w:left="${240 + 240*(Number(li.dataset.depth)||0)}"/>`)).join("");
+      if (el.tagName === "PRE") return el.textContent.split("\n").map(x => par(run(x,'<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>'))).join("");
+      if (el.tagName === "BLOCKQUOTE") return Array.from(el.children).map(x => par(inlines(x,'<w:i/>'),'<w:ind w:left="360"/>')).join("");
+      const z = {H2:32,H3:28,H4:24}[el.tagName];
+      if (el.tagName === "HR") return par(run("────────"));
+      return par(inlines(el,z ? `<w:b/><w:sz w:val="${z}"/>` : ""), z ? `<w:outlineLvl w:val="${Number(el.tagName[1])-2}"/>` : "");
+    };
+    const dom = document.createElement("div"); dom.innerHTML = MDE().mdToHtml(it.body);
+    const body = par(run(it.title || "Untitled", '<w:b/><w:sz w:val="42"/>')) + Array.from(dom.children).map(node).join("");
+    const ns = "http://schemas.openxmlformats.org/", xmlhead = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const blob = storeZip({"[Content_Types].xml": `${xmlhead}<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+      "_rels/.rels": `${xmlhead}<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+      "word/document.xml": `${xmlhead}<w:document xmlns:w="${ns}wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>` });
+    saveFileBlob(fileName(it.title,"docx"),blob);
   }
 
   function editBook(id) {
     const nbs = books(), b = id ? nbs.find(x => x.id === id) : null; if (id && !b) return;
-    const items = b ? allItems().filter(i => i.nb === b.id) : [];
+    const items = b ? allItems().filter(i => i.nb === b.id && !i.trash && !i.lock) : [];
     let color = b ? b.color : COLORS[nbs.length % COLORS.length][0];
     modal(b ? "Notebook" : "New notebook", `<div class="snb-form">
         <label class="snb-lbl" for="snbx-nb-name">Name</label><input id="snbx-nb-name" class="fx-input snb-bn" maxlength="40" placeholder="e.g. Romans study, Youth group" value="${esc(b ? b.name : "")}">
@@ -1568,7 +1965,7 @@
     if (cur.n.id) { const all = own(), i = all.findIndex(x => x.id === cur.n.id); if (i >= 0) { all[i].shared = cur.n.shared; wr(KT, all); } }
   }
   function liveAttach() {
-    if (!cur || cur.imp || cur.book || !cur.n.shared || !cur.n.shared.id || cur.n.shared.gone) { if (LIVE.cur !== cur) liveStop(); return; }
+    if (!cur || cur.imp || cur.book || cur.n.lock || !cur.n.shared || !cur.n.shared.id || cur.n.shared.gone) { if (LIVE.cur !== cur) liveStop(); return; }
     paintLive();
     if (LIVE.doc && LIVE.cur === cur) { LIVE.doc.now(); return; }
     liveStop();
@@ -1610,7 +2007,7 @@
       : `<span class="snbx-peer-none">Only you right now</span>`;
   }
   async function shareModal(anchor) {
-    if (!cur || cur.imp) return;
+    if (!cur || cur.imp || cur.n.lock) return;
     if (!fsOn()) { toast("Sign in to Fellowship to share notes with friends"); return; }
     const F = FS(), n = cur.n;
     let t, note = null;
