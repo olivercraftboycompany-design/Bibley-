@@ -961,6 +961,10 @@ html.bn-on body #drawer.bn-q #bookmarkList { display: none; }
 .bn-res .bn-rbook.on:not(.bn-top) { box-shadow: none; background: transparent; }
 .bn-res .bn-top { background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); box-shadow: inset 1px 0 0 var(--gold); }
 html.theme-light .bn-rt b, html.theme-sepia .bn-rt b { color: var(--gold); }
+/* 2026-12-25 "Currently on": the verse opened from someone's line pulses gold for a few seconds (nothing is saved) */
+@keyframes brpPulse { 0% { background-color: #c9a86700; box-shadow: 0 0 0 0 #c9a86700; } 15% { background-color: #c9a86766; box-shadow: 0 0 0 4px #c9a86733; } 70% { background-color: #c9a86740; box-shadow: 0 0 0 2px #c9a86722; } 100% { background-color: #c9a86700; box-shadow: 0 0 0 0 #c9a86700; } }
+body .verses-text span.brp-pulse { animation: brpPulse 4s ease-out 1; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { body .verses-text span.brp-pulse { animation: none; background-color: #c9a86740; } }
 
 .bc-open { display:inline-flex; align-items:center; gap:6px; margin-left:auto; margin-right:8px; height:34px; padding:0 14px; border-radius:17px; border:1px solid var(--ui-hair, #c9a86726); background:var(--ui-surface-2, #ffffff0d); color:var(--gold, #c9a867); font:600 13px/1 'Source Serif 4', Georgia, serif; cursor:pointer; flex-shrink:0; }
 .bc-open:active { background:var(--ui-press, #c9a8671f); }
@@ -4098,6 +4102,18 @@ html:not(.bd-wide) .bf-callnb { display: none !important; }
 .bf-callnb .bf-editor { padding: 14px 16px; }
 .bf-callnb .bf-note-meta { flex-wrap: wrap; }
 .bf-callnb .bf-note-body { font-size: 15.5px; }
+/* 2026-12-25 "Currently on": the verse under a friend's / member's name; tapping it opens the Bible there */
+.bf-reading { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; margin: 3px 0 0; padding: 2px 8px 2px 6px; border: 1px solid var(--bf-hair); border-radius: 999px;
+  background: none; color: var(--gold); font: 12.5px/1.35 var(--bf-serif); cursor: pointer; text-align: left; align-self: flex-start; min-height: 24px; }
+.bf-reading:hover, .bf-reading:focus-visible { border-color: var(--gold); background: #c9a8671a; outline: none; }
+.bf-reading-ic { flex: none; align-self: center; }
+.bf-reading-ref { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 3em; flex: 0 1 auto; }
+.bf-reading small { flex: none; color: var(--ink-dim); font: 11px var(--bf-head); letter-spacing: .02em; }
+.bf-friend-rd { padding: 0 0 6px 64px; margin-top: -4px; display: flex; min-width: 0; }
+.bf-memlist .bf-mem { justify-content: flex-start; gap: 10px; align-items: flex-start; }
+.bf-mem-l { min-width: 0; display: flex; flex-direction: column; flex: 1 1 auto; }
+.bf-mem-l b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-mem-l > small { color: var(--ink-dim); }
 
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }

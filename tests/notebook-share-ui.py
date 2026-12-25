@@ -55,7 +55,7 @@ with sync_playwright() as p:
         po.evaluate("([t])=>window.BibleyStudyNB.openWritingDraft({title:t, body:'## Notes\\nThere is therefore now no condemnation.'}, [])", [T]); po.wait_for_timeout(700)
         ok(po.locator(".snbx [data-a='share-live']").count() == 1, tag + ": the page has a Share button")
         po.click(".snbx [data-a='share-live']"); po.wait_for_selector(".snbx-share input[name=u][value=ray]")
-        ok(po.locator(".snbx-share input[name=g]").count() >= 1, tag + ": the share dialog lists friends and group chats")
+        ok(po.locator(".snbx-share input[name=u]").count() >= 1 and po.locator(".snbx-share input[name=g]").count() == 0, tag + ": the share dialog lists friends and no group chats (retired)")
         po.check(".snbx-share input[name=u][value=ray]")
         if SHOTS and not mobile: po.wait_for_timeout(200); po.screenshot(path=SHOTS + "/collab-notebook-share.png")
         po.click(".snbx-share button[type=submit]"); po.wait_for_timeout(1500)

@@ -136,7 +136,7 @@ html.theme-sepia .verses-text span.hl-pink, html.theme-light .verses-text span.h
 html.theme-sepia .verses-text span.hl-purple, html.theme-light .verses-text span.hl-purple { background: #ddd6feaa; }
 html.theme-sepia .fx-chip.done, html.theme-light .fx-chip.done, html.theme-sepia .fx-done .fx-btn.is-read, html.theme-light .fx-done .fx-btn.is-read { color: #2f6b3c; background: #7fbf8e33; }
 html.theme-sepia .fx-sheet, html.theme-light .fx-sheet { box-shadow: 0 -12px 40px rgba(60,40,10,.25); }
-html.theme-sepia .install-pill, html.theme-light .install-pill { color: #e8e1d0; }
+html.theme-sepia .install-pill, html.theme-light .install-pill { color: var(--ink); }
 
 body .verses-text span.fx-sel { box-shadow: inset 0 -1px 0 var(--gold); border-radius: 3px; text-decoration: underline dotted var(--gold); text-underline-offset: 4px; }
 body .verses-text span.fx-sel:not([class*="hl-"]) { background-color: #c9a86726; }

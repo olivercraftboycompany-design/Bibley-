@@ -849,7 +849,7 @@ async function fsBlockSet(env, id) {
   return new Set((await env.DB.prepare("SELECT CASE WHEN requester_id=?1 THEN addressee_id ELSE requester_id END AS id FROM friendships WHERE status='blocked' AND (requester_id=?1 OR addressee_id=?1)").bind(id).all()).results.map((x) => x.id));
 }
 async function fsProfile(env, me) {
-  let p = await env.DB.prepare("SELECT * FROM fs_profiles WHERE user_id=?").bind(me.id).first();
+  let p = await env.DB.prepare("SELECT p.*, (SELECT share FROM fs_reading r WHERE r.user_id=p.user_id) AS share_reading FROM fs_profiles p WHERE p.user_id=?").bind(me.id).first();
   if (!p) {
     const t = now();
     await env.DB.prepare("INSERT OR IGNORE INTO fs_profiles (user_id,created_at,updated_at,last_seen) VALUES (?,?,?,?)").bind(me.id, t, t, t).run();
@@ -859,14 +859,60 @@ async function fsProfile(env, me) {
 }
 const fsMeOut = (me, p) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0 },
   profile: { name: me.display_name, username: me.username, status: p.status || "", showOnline: p.show_online !== 0, allowCommunityDM: p.allow_community_dm !== 0,
-    callsFriendsOnly: p.calls_friends_only !== 0, hasPassword: me.pw_v !== -1 } });
+    callsFriendsOnly: p.calls_friends_only !== 0, shareReading: p.share_reading !== 0, hasPassword: me.pw_v !== -1 } });
+// 2026-12-25 "Currently on": each person's reading position (version, book, chapter, verse) shown under their name to their friends
+// and to people who share a community with them, never across a block either way, and only while their "Share what I'm reading"
+// switch is on (fs_reading.share, default on; turning it off clears the stored position). Hidden once it is 7 days old.
+const FS_USFM = ["GEN","EXO","LEV","NUM","DEU","JOS","JDG","RUT","1SA","2SA","1KI","2KI","1CH","2CH","EZR","NEH","EST","JOB","PSA","PRO","ECC","SNG","ISA","JER","LAM","EZK","DAN",
+  "HOS","JOL","AMO","OBA","JON","MIC","NAM","HAB","ZEP","HAG","ZEC","MAL","MAT","MRK","LUK","JHN","ACT","ROM","1CO","2CO","GAL","EPH","PHP","COL","1TH","2TH","1TI","2TI","TIT","PHM",
+  "HEB","JAS","1PE","2PE","1JN","2JN","3JN","JUD","REV"];
+const FS_CHAPS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+const FS_READ_AGE = 7 * 864e5;
+function fsReadingIn(b) {
+  b = b || {};
+  const version = String(b.version == null ? "" : b.version).trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]{0,23}$/.test(version)) fail(400, "Unknown Bible version");
+  const bi = FS_USFM.indexOf(String(b.book == null ? "" : b.book).trim().toUpperCase());
+  if (bi < 0) fail(400, "Unknown book");
+  const int = (x) => typeof x === "number" ? x : /^\d{1,3}$/.test(String(x == null ? "" : x)) ? +x : NaN;
+  const c = int(b.chapter), v = b.verse == null || b.verse === "" ? 1 : int(b.verse);
+  if (!Number.isInteger(c) || c < 1 || c > FS_CHAPS[bi]) fail(400, "That chapter is not in " + FS_USFM[bi]);
+  if (!Number.isInteger(v) || v < 1 || v > 176) fail(400, "That verse number is out of range");
+  return { version, b: bi, c, v };
+}
+const fsReadOut = (r) => ({ version: r.version, book: FS_USFM[r.book], b: r.book, chapter: r.chapter, verse: r.verse, at: r.at });
+async function fsReadingSave(env, me, body) {
+  await fsSlow(env, me, "read", 12, 60e3);
+  const x = fsReadingIn(body), t = now();
+  const cur = await env.DB.prepare("SELECT share FROM fs_reading WHERE user_id=?").bind(me.id).first();
+  if (cur && cur.share === 0) return { ok: true, shared: false };
+  await env.DB.prepare("INSERT INTO fs_reading (user_id,share,version,book,chapter,verse,at) VALUES (?,1,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET version=excluded.version, book=excluded.book, chapter=excluded.chapter, verse=excluded.verse, at=excluded.at WHERE fs_reading.share != 0")
+    .bind(me.id, x.version, x.b, x.c, x.v, t).run();
+  return { ok: true, shared: true, reading: fsReadOut({ version: x.version, book: x.b, chapter: x.c, verse: x.v, at: t }) };
+}
+const fsReadingClear = (env, me, share) => env.DB.prepare("INSERT INTO fs_reading (user_id,share,version,book,chapter,verse,at) VALUES (?,?,NULL,NULL,NULL,NULL,0) ON CONFLICT(user_id) DO UPDATE SET share=excluded.share, version=NULL, book=NULL, chapter=NULL, verse=NULL, at=0")
+  .bind(me.id, share ? 1 : 0).run();
+// the positions of `ids` that `me` may see: friends, or people who share a community with me; no block either way; shared; fresh
+async function fsReadings(env, me, ids) {
+  const out = new Map(), want = [...new Set(ids.filter(Boolean))];
+  if (!want.length) return out;
+  const t = now(), rows = (await fsIn(env, "SELECT * FROM fs_reading WHERE share=1 AND at > ? AND book IS NOT NULL AND user_id IN (#)", want, [t - FS_READ_AGE]));
+  if (!rows.length) return out;
+  const others = rows.map((r) => r.user_id).filter((id) => id !== me.id);
+  const [friends, blocked, shared] = await Promise.all([fsFriendIds(env, me.id), fsBlockSet(env, me.id),
+    fsIn(env, "SELECT DISTINCT b.user_id FROM fs_community_members a JOIN fs_community_members b ON b.community_id=a.community_id WHERE a.user_id=? AND b.user_id IN (#)", others, [me.id])]);
+  const ok = new Set(friends.concat(shared.map((x) => x.user_id)));
+  for (const r of rows) if (r.user_id === me.id || (ok.has(r.user_id) && !blocked.has(r.user_id))) out.set(r.user_id, fsReadOut(r));
+  return out;
+}
 const fsMsgOut = (P) => (m) => { const o = { id: m.id, n: m.n, at: m.created_at, text: m.body, verse: fsJ(m.verse_json), sender: P(m.sender_id) }; const a = m.att_json ? fsJ(m.att_json) : null; if (a) o.att = a; return o; };
 
 async function fsFriendsList(env, me) {
   const rows = (await env.DB.prepare("SELECT * FROM friendships WHERE requester_id=?1 OR addressee_id=?1").bind(me.id).all()).results;
   const other = (r) => r.requester_id === me.id ? r.addressee_id : r.requester_id;
-  const P = await fsPeople(env, rows.map(other));
-  return { ok: true, friends: rows.filter((r) => r.status === "accepted").map((r) => P(other(r))).sort((a, b) => a.name.localeCompare(b.name)),
+  const P = await fsPeople(env, rows.map(other)), acc = rows.filter((r) => r.status === "accepted");
+  const R = await fsReadings(env, me, acc.map(other));
+  return { ok: true, friends: acc.map((r) => { const u = P(other(r)), rd = R.get(other(r)); return rd ? Object.assign({}, u, { reading: rd }) : u; }).sort((a, b) => a.name.localeCompare(b.name)),
     requests: rows.filter((r) => r.status === "pending").map((r) => ({ id: r.id, dir: r.requester_id === me.id ? "out" : "in", at: r.created_at, user: P(other(r)) })),
     blocked: rows.filter((r) => r.status === "blocked" && r.requester_id === me.id).map((r) => P(other(r))) };
 }
@@ -912,7 +958,7 @@ async function fsImport(env, me, req, force) {
 }
 
 async function fsChatFor(env, me, id) {
-  const c = await env.DB.prepare("SELECT c.*, m.last_read_n, m.role AS my_role FROM fs_chats c JOIN fs_chat_members m ON m.chat_id=c.id AND m.user_id=? WHERE c.id=?").bind(me.id, String(id)).first();
+  const c = await env.DB.prepare("SELECT c.*, m.last_read_n, m.role AS my_role FROM fs_chats c JOIN fs_chat_members m ON m.chat_id=c.id AND m.user_id=? WHERE c.id=? AND c.kind != 'group'").bind(me.id, String(id)).first();
   if (!c) fail(404, "Conversation not found");
   return c;
 }
@@ -920,7 +966,7 @@ async function fsChats(env, me) {
   const rows = (await env.DB.prepare("SELECT c.id, c.kind, c.name, c.topic, c.owner_id, c.note_id, c.last_msg_at, m.last_read_n, " +
     "(SELECT COUNT(*) FROM fs_messages x WHERE x.chat_id=c.id AND x.n>m.last_read_n AND x.sender_id!=?1) AS unread, " +
     "(SELECT MAX(n) FROM fs_messages x WHERE x.chat_id=c.id) AS last_n, (SELECT COUNT(*) FROM fs_chat_members y WHERE y.chat_id=c.id) AS mc " +
-    "FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id WHERE m.user_id=?1 ORDER BY c.last_msg_at DESC LIMIT 200").bind(me.id).all()).results;
+    "FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id WHERE m.user_id=?1 AND c.kind != 'group' ORDER BY c.last_msg_at DESC LIMIT 200").bind(me.id).all()).results;
   const direct = rows.filter((r) => r.kind === "direct").map((r) => r.id);
   const [oth, last, blocked] = await Promise.all([fsIn(env, "SELECT chat_id, user_id FROM fs_chat_members WHERE user_id != ? AND chat_id IN (#)", direct, [me.id]),
     fsIn(env, "SELECT n, sender_id, body, verse_json, created_at FROM fs_messages WHERE n IN (#)", rows.map((r) => r.last_n)), fsBlockSet(env, me.id)]);
@@ -1157,13 +1203,13 @@ async function fsPoll(env, ctx, me, url) {
     }
   })();
   const cntP = env.DB.prepare("SELECT (SELECT COUNT(*) FROM friendships WHERE addressee_id=?1 AND status='pending') AS rq, " +
-    "(SELECT MAX(c.last_msg_at) FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id WHERE m.user_id=?1) AS stamp, " +
+    "(SELECT MAX(c.last_msg_at) FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id WHERE m.user_id=?1 AND c.kind != 'group') AS stamp, " +
     "(SELECT MAX(k.last_post_at) FROM fs_community_members m JOIN fs_communities k ON k.id=m.community_id WHERE m.user_id=?1) AS kstamp, " +
-    "(SELECT COUNT(*) FROM fs_chat_members m JOIN fs_messages x ON x.chat_id=m.chat_id AND x.n>m.last_read_n AND x.sender_id!=?1 WHERE m.user_id=?1) AS unread").bind(me.id).first()
+    "(SELECT COUNT(*) FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' JOIN fs_messages x ON x.chat_id=m.chat_id AND x.n>m.last_read_n AND x.sender_id!=?1 WHERE m.user_id=?1) AS unread").bind(me.id).first()
     .then((cnt) => { out.requests = cnt.rq || 0; out.stamp = cnt.stamp || 0; out.kstamp = cnt.kstamp || 0; out.unread = cnt.unread || 0; });
   const msgP = (async () => {
     if (q("chat") && after != null) {
-      const ok = await env.DB.prepare("SELECT 1 FROM fs_chat_members WHERE chat_id=? AND user_id=?").bind(q("chat"), me.id).first();
+      const ok = await env.DB.prepare("SELECT 1 FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' WHERE m.chat_id=? AND m.user_id=?").bind(q("chat"), me.id).first();
       if (ok) { const rows = (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? AND n>? ORDER BY n LIMIT 100").bind(q("chat"), after).all()).results; const P = await fsPeople(env, rows.map((r) => r.sender_id)); out.messages = rows.map(fsMsgOut(P)); }
     } else if (q("channel") && after != null) {
       const ch = await env.DB.prepare("SELECT h.community_id, k.visibility, (SELECT 1 FROM fs_community_members x WHERE x.community_id=h.community_id AND x.user_id=?) AS mine FROM fs_channels h JOIN fs_communities k ON k.id=h.community_id WHERE h.id=?").bind(me.id, q("channel")).first();
@@ -1210,9 +1256,12 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     await env.DB.batch([env.DB.prepare("UPDATE users SET display_name=?, updated_at=? WHERE id=?").bind(name, t, me.id),
       env.DB.prepare("UPDATE fs_profiles SET status=?, show_online=?, allow_community_dm=?, calls_friends_only=?, updated_at=? WHERE user_id=?")
         .bind(b.status == null ? prof.status : fsLine(b.status, FSL.STATUS, "Study status"), flag(b.showOnline, prof.show_online), flag(b.allowCommunityDM, prof.allow_community_dm), flag(b.callsFriendsOnly, prof.calls_friends_only), t, me.id)]);
+    if (b.shareReading != null) await fsReadingClear(env, me, !!b.shareReading);
     me.display_name = name;
     return fsMeOut(me, await fsProfile(env, me));
   }
+  if (p === "/api/fs/reading" && (M === "POST" || M === "PUT")) return fsReadingSave(env, me, await B());
+  if (p === "/api/fs/reading" && M === "DELETE") { await fsSlow(env, me, "read", 12, 60e3); const cur = await env.DB.prepare("SELECT share FROM fs_reading WHERE user_id=?").bind(me.id).first(); await fsReadingClear(env, me, !cur || cur.share !== 0); return { ok: true }; }
   if (p === "/api/fs/friends/import" && M === "POST") return fsImport(env, me, req, !!(await B()).force);
   if (p === "/api/fs/friends" && M === "GET") return fsFriendsList(env, me);
   if (p === "/api/fs/users/search" && M === "GET") {
@@ -1266,20 +1315,9 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
 
   if (p === "/api/fs/chats" && M === "GET") return { ok: true, chats: await fsChats(env, me) };
   if (p === "/api/fs/chats/direct" && M === "POST") { await fsSlow(env, me, "dm", 60, 3600e3); return { ok: true, id: await fsDirect(env, me, (await B()).username) }; }
-  if (p === "/api/fs/chats/group" && M === "POST") {
-    await fsSlow(env, me, "grp", 20, 3600e3);
-    const b = await B(), name = fsLine(b.name, FSL.NAME, "Group name", true), topic = fsLine(b.topic, FSL.TOPIC, "Topic");
-    const names = (Array.isArray(b.members) ? b.members : []).map(String).slice(0, FSL.GROUP);
-    if (!names.length) fail(400, "Choose at least one friend");
-    const friends = new Set(await fsFriendIds(env, me.id)), ids = [];
-    for (const n of names) { const u = await fsUser(env, n); if (!friends.has(u.id)) fail(403, "@" + u.username + " is not your friend yet"); ids.push(u.id); }
-    const id = uuid(), t = now();
-    await env.DB.batch([env.DB.prepare("INSERT INTO fs_chats (id,kind,name,topic,owner_id,created_at,last_msg_at) VALUES (?,'group',?,?,?,?,?)").bind(id, name, topic, me.id, t, t),
-      env.DB.prepare("INSERT INTO fs_chat_members (chat_id,user_id,role,joined_at) VALUES (?,?,'owner',?)").bind(id, me.id, t)]
-      .concat([...new Set(ids)].filter((x) => x !== me.id).map((u) => env.DB.prepare("INSERT OR IGNORE INTO fs_chat_members (chat_id,user_id,joined_at) VALUES (?,?,?)").bind(id, u, t))));
-    return { ok: true, id };
-  }
-  if ((m = p.match(/^\/api\/fs\/chats\/([^/]+)(?:\/(messages|read|members|leave))?$/))) {
+  // 2026-12-25 group chats are retired: Fellowship keeps 1:1 messages and communities (servers). Old group chats stay in D1, unreachable.
+  if (p === "/api/fs/chats/group" && M === "POST") fail(410, "Group chats are no longer part of Fellowship. Make a server for your group, or message people one-on-one.", { code: "groups_retired" });
+  if ((m = p.match(/^\/api\/fs\/chats\/([^/]+)(?:\/(messages|read))?$/))) {
     const c = await fsChatFor(env, me, decodeURIComponent(m[1]));
     if (!m[2] && M === "GET") { const a = url.searchParams.get("after"); return fsChatOut(env, me, c, /^\d+$/.test(a || "") ? +a : null); }
     if (m[2] === "messages" && M === "POST") {
@@ -1289,25 +1327,6 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       return { ok: true, message: msg };
     }
     if (m[2] === "read" && M === "POST") { const n = parseInt((await B()).n, 10) || 0; await env.DB.prepare("UPDATE fs_chat_members SET last_read_n=max(last_read_n, ?) WHERE chat_id=? AND user_id=?").bind(n, c.id, me.id).run(); return { ok: true }; }
-    if (m[2] === "members" && M === "POST") {
-      if (c.kind !== "group") fail(400, "Only group chats can add people");
-      await fsSlow(env, me, "gadd", 60, 3600e3);
-      const u = await fsUser(env, (await B()).username);
-      if (!(await fsFriends(env, me.id, u.id))) fail(403, "You can only add your friends");
-      const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM fs_chat_members WHERE chat_id=?").bind(c.id).first();
-      if (n.n >= FSL.GROUP) fail(400, "This group is full (" + FSL.GROUP + " people)");
-      await env.DB.prepare("INSERT OR IGNORE INTO fs_chat_members (chat_id,user_id,joined_at) VALUES (?,?,?)").bind(c.id, u.id, now()).run();
-      if (c.note_id) await env.DB.prepare("INSERT OR IGNORE INTO fs_note_members (note_id,user_id,added_at) VALUES (?,?,?)").bind(c.note_id, u.id, now()).run();
-      return { ok: true };
-    }
-    if (m[2] === "leave" && M === "POST") {
-      if (c.kind !== "group") fail(400, "You can't leave a direct chat");
-      await env.DB.prepare("DELETE FROM fs_chat_members WHERE chat_id=? AND user_id=?").bind(c.id, me.id).run();
-      const next = await env.DB.prepare("SELECT user_id FROM fs_chat_members WHERE chat_id=? ORDER BY joined_at LIMIT 1").bind(c.id).first();
-      if (!next) await env.DB.batch([env.DB.prepare("DELETE FROM fs_messages WHERE chat_id=?").bind(c.id), env.DB.prepare("DELETE FROM fs_chats WHERE id=?").bind(c.id)]);
-      else if (c.owner_id === me.id) await env.DB.batch([env.DB.prepare("UPDATE fs_chats SET owner_id=? WHERE id=?").bind(next.user_id, c.id), env.DB.prepare("UPDATE fs_chat_members SET role='owner' WHERE chat_id=? AND user_id=?").bind(c.id, next.user_id)]);
-      return { ok: true };
-    }
   }
 
   if (p === "/api/fs/communities" && M === "GET") {
@@ -1349,7 +1368,7 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       env.DB.prepare("INSERT INTO fs_channels (id,community_id,name,topic,position,created_at) VALUES (?,?,'general','Introductions and conversation',0,?)").bind(uuid(), id, t)]);
     return { ok: true, id };
   }
-  if ((m = p.match(/^\/api\/fs\/communities\/([^/]+)(?:\/(join|leave|channels|invites)(?:\/([^/]+)(?:\/(messages))?)?)?$/))) {
+  if ((m = p.match(/^\/api\/fs\/communities\/([^/]+)(?:\/(join|leave|channels|invites|members)(?:\/([^/]+)(?:\/(messages))?)?)?$/))) {
     const k = await fsCommunity(env, decodeURIComponent(m[1])), mem = await fsMember(env, k.id, me.id);
     const priv = k.visibility === "invite" && !mem;
     if (priv && !(m[2] === "join" && M === "POST")) fail(403, "This server is invite-only. Ask a member for an invite link.", { code: "invite_only" });
@@ -1380,6 +1399,14 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     if (!m[2] && M === "GET") {
       const ch = (await env.DB.prepare("SELECT id, name, topic FROM fs_channels WHERE community_id=? ORDER BY position, created_at").bind(k.id).all()).results;
       return Object.assign({ ok: true }, fsComOut(k, mem, ch.length), { isOwner: k.owner_id === me.id, channels: ch });
+    }
+    if (m[2] === "members" && !m[3] && M === "GET") { // member list; each member's "Currently on" verse for people allowed to see it
+      await fsSlow(env, me, "mem", 120, 60e3);
+      const rows = (await env.DB.prepare("SELECT user_id, role FROM fs_community_members WHERE community_id=? ORDER BY joined_at LIMIT 500").bind(k.id).all()).results;
+      const [P, R] = await Promise.all([fsPeople(env, rows.map((r) => r.user_id)), fsReadings(env, me, rows.map((r) => r.user_id))]);
+      const members = rows.map((r) => { const o = Object.assign({}, P(r.user_id), { role: r.user_id === k.owner_id ? "Owner" : "Member", me: r.user_id === me.id }), rd = R.get(r.user_id); if (rd) o.reading = rd; return o; })
+        .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+      return { ok: true, id: k.id, total: k.member_count, members };
     }
     if (!m[2] && M === "DELETE") { if (k.owner_id !== me.id) fail(403, "Only the owner can delete this community"); await fsDropCommunity(env, k.id); return { ok: true }; }
     if (m[2] === "join" && M === "POST") {
@@ -1541,10 +1568,10 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     }
   }
   if (p === "/api/fs/share-targets" && M === "GET") {
-    const fr = await fsFriendsList(env, me), chats = await fsChats(env, me);
+    const fr = await fsFriendsList(env, me);
     const chans = (await env.DB.prepare("SELECT h.id, h.name, c.id AS kid, c.name AS kname FROM fs_community_members m JOIN fs_communities c ON c.id=m.community_id JOIN fs_channels h ON h.community_id=c.id WHERE m.user_id=? ORDER BY c.name, h.position LIMIT 200").bind(me.id).all()).results;
     const notes = (await env.DB.prepare("SELECT n.id, n.title, (SELECT COUNT(*) FROM fs_note_members x WHERE x.note_id=n.id) AS mc FROM fs_note_members m JOIN fs_notes n ON n.id=m.note_id WHERE m.user_id=? ORDER BY n.updated_at DESC LIMIT 100").bind(me.id).all()).results;
-    return { ok: true, friends: fr.friends, groups: chats.filter((c) => c.kind === "group").map((c) => ({ id: c.id, name: c.title, memberCount: c.memberCount })),
+    return { ok: true, friends: fr.friends, groups: [],
       channels: chans.map((h) => ({ id: h.kid + ":" + h.id, community: h.kname, name: h.name })), notes: notes.map((n) => ({ id: n.id, title: n.title, kind: n.mc > 2 ? "group" : "direct" })) };
   }
 
@@ -1564,7 +1591,7 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       if (r && r.status === "blocked") fail(403, "You can't call this person.");
       if (!r || r.status !== "accepted") {
         const pr = await env.DB.prepare("SELECT calls_friends_only FROM fs_profiles WHERE user_id=?").bind(u.id).first();
-        const shared = await env.DB.prepare("SELECT 1 FROM fs_chat_members a JOIN fs_chat_members b ON a.chat_id=b.chat_id WHERE a.user_id=? AND b.user_id=? LIMIT 1").bind(me.id, u.id).first();
+        const shared = await env.DB.prepare("SELECT 1 FROM fs_chat_members a JOIN fs_chats c ON c.id=a.chat_id AND c.kind='direct' JOIN fs_chat_members b ON a.chat_id=b.chat_id WHERE a.user_id=? AND b.user_id=? LIMIT 1").bind(me.id, u.id).first();
         if (!shared || !pr || pr.calls_friends_only !== 0) fail(403, "@" + u.username + " takes calls from friends only");
       }
       targets = [u.id];
@@ -1790,6 +1817,7 @@ async function route(req, env, ctx) {
       env.DB.prepare("DELETE FROM migrations WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM friendships WHERE requester_id=? OR addressee_id=?").bind(id, id),
       env.DB.prepare("DELETE FROM fs_profiles WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM fs_reading WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_chat_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_community_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_note_members WHERE user_id=?").bind(id),
@@ -1958,7 +1986,7 @@ async function fsBroadcast(env, room, ev) {
 }
 async function fsRoomAllowed(env, me, room) {
   const i = room.indexOf(":"), kind = room.slice(0, i), id = room.slice(i + 1);
-  if (kind === "chat") return !!(await env.DB.prepare("SELECT 1 FROM fs_chat_members WHERE chat_id=? AND user_id=?").bind(id, me.id).first());
+  if (kind === "chat") return !!(await env.DB.prepare("SELECT 1 FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' WHERE m.chat_id=? AND m.user_id=?").bind(id, me.id).first());
   const ch = await env.DB.prepare("SELECT k.visibility, (SELECT 1 FROM fs_community_members x WHERE x.community_id=h.community_id AND x.user_id=?) AS mine FROM fs_channels h JOIN fs_communities k ON k.id=h.community_id WHERE h.id=?").bind(me.id, id).first();
   return !!(ch && (ch.mine || ch.visibility !== "invite"));
 }

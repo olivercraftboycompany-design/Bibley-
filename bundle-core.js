@@ -170,9 +170,7 @@ try {
     markChatRead: (id, n) => n ? fsPost("/chats/" + enc(id) + "/read", { n }) : Promise.resolve(true),
     sendMessage: (chatId, body) => fsPost("/chats/" + enc(chatId) + "/messages", { text: body && body.text || "", verse: body && body.verse || null }).then(j => j.message),
     openDirectChat: fsOpenDirect,
-    createGroupChat: body => fsPost("/chats/group", body),
-    addGroupMember: (chatId, username) => fsPost("/chats/" + enc(chatId) + "/members", { username }),
-    leaveGroup: chatId => fsPost("/chats/" + enc(chatId) + "/leave"),
+    // group chats were retired 2026-12-25 (the Worker answers 410 groups_retired); groups live in servers now
 
     bootstrap: fsBootstrap,
     getCommunities: q => fsGet("/communities", { q }).then(j => j.communities),
@@ -185,6 +183,10 @@ try {
     revokeInvite: code => fsCall("DELETE", "/invites/" + enc(fsCode(code))),
     inviteCode: fsCode,
     getCommunity: id => fsGet("/communities/" + enc(id)),
+    getCommunityMembers: id => fsGet("/communities/" + enc(id) + "/members"),
+    // "Currently on": { version, book (USFM code), chapter, verse }; the Worker ignores it while Share what I'm reading is off
+    setReading: (pos, keepalive) => fsCall("POST", "/reading", pos, keepalive ? { keepalive: true } : undefined),
+    clearReading: () => fsCall("DELETE", "/reading"),
     createCommunity: body => fsPost("/communities", body),
     deleteCommunity: id => fsCall("DELETE", "/communities/" + enc(id)),
     addChannel: (id, body) => fsPost("/communities/" + enc(id) + "/channels", body),

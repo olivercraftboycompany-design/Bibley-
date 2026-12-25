@@ -65,7 +65,7 @@ with sync_playwright() as p:
         ok(pg.inner_text(".bf-sh-t") == "Messages", tag + ": Messages header")
         acts = pg.eval_on_selector_all(".bf-sh-a .bf-ib", "e => e.map(x => [x.dataset.act, x.textContent.trim()])")
         ok([a for a, _ in acts] == ["dmsearch", "addfriend", "newchat"] and all(t == "" for _, t in acts), tag + ": search, icon-only Add Friends, + new chat " + str(acts))
-        ok(pg.locator(".bf-list [data-key^='chat:']").count() >= 4, tag + ": DM list")
+        ok(pg.locator(".bf-list [data-key^='chat:']").count() >= 3 and pg.locator(".bf-list .bf-chatrow", has_text="Lounge").count() == 0, tag + ": DM list (group chats retired: the old Lounge group is hidden)")
         ok(pg.locator(".bf-me .bf-me-t b").inner_text() == "Oliver" and pg.locator(".bf-me [data-act='settings']").count() == 1 and pg.locator(".bf-me [data-act='setsheet']").count() == 1, tag + ": profile bar with profile + settings gear")
         ok(pg.locator(".bf-rail .bf-badge").count() >= 1, tag + ": unread badge on the rail")
         # DM: send + reply by poll

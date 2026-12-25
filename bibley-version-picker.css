@@ -20,7 +20,7 @@ html.theme-sepia .vp-trigger, html.theme-light .vp-trigger { color: var(--gold);
 html.theme-sepia .vp-sheet, html.theme-light .vp-sheet { box-shadow: 0 -12px 40px rgba(60, 40, 10, .25); }
 html.theme-sepia .vp-scrim, html.theme-light .vp-scrim { background: rgba(40, 30, 10, .35); }
 @media (min-width: 960px) {
-  .vp-sheet { top: 50%; bottom: auto; left: 50%; right: auto; margin: 0; width: 560px; height: min(720px, 82vh); border-bottom: 1px solid var(--panel-border); border-radius: 18px;
+  .vp-sheet { margin: 0; top: 50%; bottom: auto; left: 50%; right: auto; width: 560px; height: min(720px, 82vh); border-bottom: 1px solid var(--panel-border); border-radius: 18px;
     transform: translate(-50%, -46%) scale(.98); opacity: 0; transition: transform .2s, opacity .2s; }
   .vp-wrap.open .vp-sheet { transform: translate(-50%, -50%); opacity: 1; }
 }
@@ -41,7 +41,7 @@ html.theme-sepia .vp-title, html.theme-light .vp-title { color: var(--gold); }
 .vp-in::placeholder { color: var(--ink-faint); }
 .vp-in::-webkit-search-cancel-button { filter: grayscale(1); opacity: .6; }
 
-.vp-list { flex: 1; scroll-padding-top: 34px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); outline: none; color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--border) var(--bg-panel); } html.theme-light .vp-sheet, html.theme-light .vp-list, html.theme-sepia .vp-sheet, html.theme-sepia .vp-list { color-scheme: light; } .vp-list::-webkit-scrollbar { width: 8px; } .vp-list::-webkit-scrollbar-track { background: var(--bg-panel); border-radius: 8px; } .vp-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; } .vp-list::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+.vp-list { flex: 1; scroll-padding-top: 34px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); outline: none; color-scheme: dark; scrollbar-width: thin; scrollbar-color: var(--border) var(--bg-panel); } html.theme-light .vp-sheet, html.theme-light .vp-list, html.theme-sepia .vp-sheet, html.theme-sepia .vp-list { color-scheme: light; } .vp-list::-webkit-scrollbar { width: 8px; } .vp-list::-webkit-scrollbar-track { background: var(--bg-panel); } .vp-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; } .vp-list::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 .vp-gh { position: sticky; top: 0; z-index: 1; padding: 10px 10px 5px; font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
   color: var(--gold); background: var(--bg-panel); }
 .vp-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; cursor: pointer; color: var(--ink); }

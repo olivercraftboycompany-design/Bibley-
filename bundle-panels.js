@@ -4634,7 +4634,7 @@ try {
     open({ nb }); openNote(n.id); return n.id;
   }
 
-  // ---- 10.11.7 shared notebook pages: Share with Fellowship friends or a group chat, then everyone on the page edits it live ----
+  // ---- 10.11.7 shared notebook pages: Share with Fellowship friends (group chats were retired 2026-12-25), then everyone on the page edits it live ----
   const FS = () => window.BibleyAPI && window.BibleyAPI.fellowship;
   const COL = () => window.BibleyCollab;
   const LIVE = { doc: null, cur: null, applying: false, peers: [], caret: [0, 0], sync: 0 };
@@ -4705,12 +4705,11 @@ try {
     modal(n.shared ? "Shared page" : "Share this page", `<form class="snbx-share">
       <p class="snb-hint">${n.shared ? "Everyone listed can open this page in their Notebook and edit it with you, live." : "Friends you pick get a message with an Open in Notebook button, and can edit this page with you live."}</p>
       <div class="snb-h">Friends</div><div class="snbx-sh-list">${t.friends.length ? t.friends.map(u => row("u", u.username, u.name, "@" + u.username + (have.has(u.username) ? " · already editing" : ""), have.has(u.username), have.has(u.username))).join("") : `<div class="snb-empty sm">No friends yet. Add friends in Fellowship.</div>`}</div>
-      ${t.groups.length ? `<div class="snb-h">Group chats</div><div class="snbx-sh-list">${t.groups.map(g => row("g", g.id, g.name, g.memberCount + " members", false, false)).join("")}</div>` : ""}
       <div class="snbx-sh-foot"><span class="snbx-sh-msg" role="status"></span><button type="submit" class="fx-btn primary">${n.shared ? "Add" : "Share"}</button></div></form>`, el => {
       el.querySelector("form").onsubmit = async e => {
         e.preventDefault();
         const f = e.target, us = [...f.querySelectorAll('input[name=u]:checked:not(:disabled)')].map(x => x.value), gs = [...f.querySelectorAll('input[name=g]:checked')].map(x => x.value), msg = f.querySelector(".snbx-sh-msg");
-        if (!us.length && !gs.length) { msg.textContent = "Pick a friend or a group chat."; return; }
+        if (!us.length && !gs.length) { msg.textContent = "Pick a friend."; return; }
         f.querySelector("button[type=submit]").disabled = true; msg.textContent = "Sharing…";
         try { await shareNow(us, gs); closeModal(); toast(gs.length ? "Shared to the chat" : "Shared with " + us.length + (us.length === 1 ? " friend" : " friends")); }
         catch (err) { msg.textContent = err && err.message || "Couldn't share"; f.querySelector("button[type=submit]").disabled = false; }

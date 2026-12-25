@@ -126,3 +126,7 @@ html.bn-on body #drawer.bn-q #bookmarkList { display: none; }
 .bn-res .bn-rbook.on:not(.bn-top) { box-shadow: none; background: transparent; }
 .bn-res .bn-top { background: color-mix(in srgb, var(--gold, #c9a867) 10%, transparent); box-shadow: inset 1px 0 0 var(--gold); }
 html.theme-light .bn-rt b, html.theme-sepia .bn-rt b { color: var(--gold); }
+/* 2026-12-25 "Currently on": the verse opened from someone's line pulses gold for a few seconds (nothing is saved) */
+@keyframes brpPulse { 0% { background-color: #c9a86700; box-shadow: 0 0 0 0 #c9a86700; } 15% { background-color: #c9a86766; box-shadow: 0 0 0 4px #c9a86733; } 70% { background-color: #c9a86740; box-shadow: 0 0 0 2px #c9a86722; } 100% { background-color: #c9a86700; box-shadow: 0 0 0 0 #c9a86700; } }
+body .verses-text span.brp-pulse { animation: brpPulse 4s ease-out 1; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { body .verses-text span.brp-pulse { animation: none; background-color: #c9a86740; } }

@@ -37,8 +37,10 @@ for (const [u, lines] of [["ray", ["Did you read Romans 8 today?", "Verse 28 sto
   await call(me, "POST", "/api/fs/chats/" + c.id + "/messages", { text: "Amen!" });
   if (u === "ray") await call(T[u].token, "POST", "/api/fs/chats/" + c.id + "/messages", { text: "Call later?" });
 }
-const g = await call(me, "POST", "/api/fs/chats/group", { name: "Lounge", topic: "Psalms", members: ["ray", "boris", "anna"] });
-await call(T.boris.token, "POST", "/api/fs/chats/" + g.id + "/messages", { text: "Psalm 23 tonight" });
+// group chats are retired (2026-12-25): an old one is seeded straight into the database to check it stays hidden
+{ const t0 = Date.now(); db.prepare("INSERT INTO fs_chats (id,kind,name,topic,owner_id,created_at,last_msg_at) VALUES ('legacy-lounge','group','Lounge','Psalms',?,?,?)").run(T.oliver.user.id, t0, t0 + 1000);
+  for (const u of ["oliver", "ray", "boris", "anna"]) db.prepare("INSERT INTO fs_chat_members (chat_id,user_id,joined_at) VALUES ('legacy-lounge',?,?)").run(T[u].user.id, t0);
+  db.prepare("INSERT INTO fs_messages (id,chat_id,sender_id,body,created_at) VALUES ('legacy-lounge-1','legacy-lounge',?,'Psalm 23 tonight',?)").run(T.boris.user.id, t0 + 1000); }
 const k1 = await call(me, "POST", "/api/fs/communities", { name: "Through the Bible", about: "One year reading plan" });
 const k2 = await call(me, "POST", "/api/fs/communities", { name: "Family Prayer", about: "Just us", visibility: "invite" });
 const k3 = await call(T.ray.token, "POST", "/api/fs/communities", { name: "Youth Group", about: "Wednesday nights" });

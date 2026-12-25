@@ -706,3 +706,15 @@ html:not(.bd-wide) .bf-callnb { display: none !important; }
 .bf-callnb .bf-editor { padding: 14px 16px; }
 .bf-callnb .bf-note-meta { flex-wrap: wrap; }
 .bf-callnb .bf-note-body { font-size: 15.5px; }
+/* 2026-12-25 "Currently on": the verse under a friend's / member's name; tapping it opens the Bible there */
+.bf-reading { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; margin: 3px 0 0; padding: 2px 8px 2px 6px; border: 1px solid var(--bf-hair); border-radius: 999px;
+  background: none; color: var(--gold); font: 12.5px/1.35 var(--bf-serif); cursor: pointer; text-align: left; align-self: flex-start; min-height: 24px; }
+.bf-reading:hover, .bf-reading:focus-visible { border-color: var(--gold); background: #c9a8671a; outline: none; }
+.bf-reading-ic { flex: none; align-self: center; }
+.bf-reading-ref { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 3em; flex: 0 1 auto; }
+.bf-reading small { flex: none; color: var(--ink-dim); font: 11px var(--bf-head); letter-spacing: .02em; }
+.bf-friend-rd { padding: 0 0 6px 64px; margin-top: -4px; display: flex; min-width: 0; }
+.bf-memlist .bf-mem { justify-content: flex-start; gap: 10px; align-items: flex-start; }
+.bf-mem-l { min-width: 0; display: flex; flex-direction: column; flex: 1 1 auto; }
+.bf-mem-l b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-mem-l > small { color: var(--ink-dim); }

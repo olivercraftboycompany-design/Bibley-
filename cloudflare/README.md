@@ -15,6 +15,7 @@ limits, unlimited requests and the admin dashboard. Friends and share links stay
 | `migrate-10.2.sql` | the 10.2 D1 change (Bibley Cloud replies per model per day), run once: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.sql` (also in `schema.sql`; safe to re-run) |
 | `migrate-10.10.7.sql` | the 10.10.7 D1 change (`kv` table for Lightning's tunnel address and wake time): `npx wrangler d1 execute bibley --remote --file=migrate-10.10.7.sql` (also in `schema.sql`; safe to re-run; the Worker also creates it on the first register) |
 | `migrate-10.2.1.sql` | the 10.2.1 D1 change (`users.pw_v`), run once **before** deploying 10.2.1: `npx wrangler d1 execute bibley --remote --file=migrate-10.2.1.sql` (a second run only says the column exists) |
+| `migrate-reading.sql` | 2026-12-25 "Currently on": `fs_reading` (each person's reading position + their Share what I'm reading switch). `npx wrangler d1 execute bibley --remote --file=migrate-reading.sql` before deploying (also in `schema.sql`; safe to re-run) |
 | `migrate-fellowship-servers.sql` | the 10.11 D1 change (Fellowship servers: `fs_communities.visibility` public / invite, `fs_invites` invite codes), run once **before** deploying the 10.11 Worker: `npx wrangler d1 execute bibley --remote --file=migrate-fellowship-servers.sql` (a second run only says the column exists; existing servers stay public). Run it before re-running `schema.sql` on the live database. |
 | `auth_test.py` | 10.2.1 sign-in test against the live Worker (or `wrangler dev` with `--local`): keys, the one-time legacy upgrade, older apps' passwords, change password, delete, Move my account, and with `--limits` the attempt limits. Plants throwaway legacy rows with wrangler and deletes everything it made. |
 | `loadtest.py` | steady sign-in load (default 8 a second for 4 minutes over 100 throwaway accounts planted in D1, deleted afterwards); raise `LOGIN_IP_MAX` for the run. |
@@ -142,3 +143,17 @@ Open chats and server channels get new messages pushed over a WebSocket instead 
 - The room also relays `{ t: "typing" }` from a socket to the others (not used by the app yet).
 - `wrangler.toml` declares the binding and the `v1` migration with `new_sqlite_classes` (required for Durable Objects on the
   Workers free plan). Deploying again with wrangler keeps that migration; do not remove it.
+
+## "Currently on" and group chats (2026-12-25)
+
+- `POST /api/fs/reading {version, book, chapter, verse}` (signed in; `book` is a USFM code such as `ROM`, checked against the 66-book
+  list with each book's chapter count, verse 1-176, version id `[a-z0-9_-]`; 12 a minute). Saved with a timestamp unless the person's
+  "Share what I'm reading" switch is off, when it is ignored (`{shared:false}`). `DELETE /api/fs/reading` clears it.
+- `PATCH /api/fs/me {shareReading}`: off clears the stored position; `profile.shareReading` (default on) comes back on `/me` and `/bootstrap`.
+- The position (`reading: {version, book, b, chapter, verse, at}`) is added to `GET /api/fs/friends` (and `/bootstrap`) friends and to the new
+  `GET /api/fs/communities/:id/members` (same invite-only wall as the server itself), only for people who are friends with the viewer or
+  share a community with them, never across a block (either direction), and only while fresher than 7 days. Not pushed over the
+  WebSocket rooms (they are per chat / channel); the app re-reads an open Friends list or member list every 30 s.
+- Group chats are retired: `POST /api/fs/chats/group` answers `410 {code:"groups_retired"}`; existing group chats stay in D1 but are left out
+  of `/chats`, `/bootstrap`, poll unread / stamp, `/share-targets` (`groups: []`), cannot be opened, posted to, called from, shared into or
+  joined over a socket; `/chats/:id/members` and `/chats/:id/leave` are gone. Calls can still grow to several people with Invite.

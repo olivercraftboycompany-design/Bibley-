@@ -136,13 +136,32 @@ ok(Array.isArray(j.notes), "bootstrap: notes");
   const msg = ch.messages[ch.messages.length - 1];
   ok(s2 === 200 && msg.att && msg.att.kind === "note" && msg.att.id === n1.id && msg.att.title === "Psalm 1 page" && /Alice shared a note: Psalm 1 page/.test(msg.text) && msg.sender.username === "alice", "the friend gets a message: shared a note, with the note attached");
   [s2, ch] = await call(D, "GET", "/api/fs/chats"); ok(ch.chats.find((c) => c.id === dm.id).unread >= 1, "it shows as unread for them");
+  // 2026-12-25 group chats retired: creating one is refused; an old one stays in D1 but is unreachable
   let [s3, g] = await call(A, "POST", "/api/fs/chats/group", { name: "Study", members: ["dave", "carol"] });
-  [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { chatId: g.id });
-  ok(s3 === 200 && j.added === 1 && j.collaborators.length === 3, "share with a group chat adds its members (carol)");
-  [s3, ch] = await call(C, "GET", "/api/fs/chats/" + g.id); ok(ch.messages.some((m) => m.att && m.att.id === n1.id), "the group chat gets one note message");
+  ok(s3 === 410 && g.code === "groups_retired" && /no longer/.test(g.error), "creating a group chat is refused (410 groups_retired)");
+  const gid = "legacy-group-1", gt = Date.now();
+  const uid = (u) => db.prepare("SELECT id FROM users WHERE username=?").get(u).id;
+  db.prepare("INSERT INTO fs_chats (id,kind,name,topic,owner_id,created_at,last_msg_at) VALUES (?,'group','Old Study','',?,?,?)").run(gid, uid("alice"), gt, gt + 5000);
+  for (const u of ["alice", "dave", "carol"]) db.prepare("INSERT INTO fs_chat_members (chat_id,user_id,joined_at) VALUES (?,?,?)").run(gid, uid(u), gt);
+  db.prepare("INSERT INTO fs_messages (id,chat_id,sender_id,body,created_at) VALUES ('lg-m1',?,?,'old group hello',?)").run(gid, uid("dave"), gt);
+  [s3, ch] = await call(C, "GET", "/api/fs/chats"); ok(s3 === 200 && !ch.chats.some((c) => c.id === gid) && ch.chats.every((c) => c.kind === "direct"), "an old group chat is not listed");
+  [s3, ch] = await call(C, "GET", "/api/fs/chats/" + gid); ok(s3 === 404, "an old group chat can't be opened");
+  [s3, ch] = await call(C, "POST", "/api/fs/chats/" + gid + "/messages", { text: "hi" }); ok(s3 === 404, "nor posted to");
+  [s3, ch] = await call(C, "POST", "/api/fs/chats/" + gid + "/members", { username: "bob" }); ok(s3 === 404, "nor added to");
+  [s3, ch] = await call(C, "GET", "/api/fs/poll?s=&chat=" + gid + "&m=0"); ok(s3 === 200 && !ch.messages && ch.unread === 0, "poll gives no group messages and no group unread");
+  [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { chatId: gid }); ok(s3 === 404, "a note can't be shared into an old group chat");
+  [s3, j] = await call(A, "POST", "/api/fs/calls", { type: "group", id: gid }); ok(s3 === 404, "no call from an old group chat");
+  [s3, j] = await call(A, "GET", "/api/fs/share-targets"); ok(s3 === 200 && Array.isArray(j.groups) && j.groups.length === 0 && j.friends.length >= 2, "share targets list friends, no group chats");
+  ok(db.prepare("SELECT COUNT(*) AS n FROM fs_messages WHERE chat_id=?").get(gid).n === 1 && db.prepare("SELECT 1 FROM fs_chats WHERE id=?").get(gid), "old group chat data is kept in D1");
+  [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { usernames: ["carol"] });
+  ok(s3 === 200 && j.added === 1 && j.collaborators.length === 3, "sharing a note with another friend (DM) still works");
+  const dmc = db.prepare("SELECT c.id FROM fs_chats c JOIN fs_chat_members a ON a.chat_id=c.id JOIN fs_chat_members b ON b.chat_id=c.id WHERE c.kind='direct' AND a.user_id=? AND b.user_id=?").get(uid("alice"), uid("carol"));
+  [s3, ch] = await call(C, "GET", "/api/fs/chats/" + dmc.id); ok(s3 === 200 && ch.messages.some((m) => m.att && m.att.id === n1.id), "the friend's DM gets the note message");
   [s3, j] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/share", { usernames: ["dave"] }); ok(s3 === 200 && j.added === 0, "sharing again with someone already on it adds nobody");
   [s3, j] = await call(B, "POST", "/api/fs/notes/" + n1.id + "/share", { usernames: ["alice"] }); ok(s3 === 404, "someone not on the note can't share it");
-  [s3, j] = await call(A, "POST", "/api/fs/notes", { title: "To group", chatId: g.id }); ok(s3 === 200 && j.collaborators.length === 3, "a note made for a chat (no members listed) includes the whole chat");
+  [s3, j] = await call(A, "POST", "/api/fs/notes", { title: "To DM", chatId: dm.id }); ok(s3 === 200 && j.collaborators.length === 2, "a note made for a direct chat includes both people");
+  [s3, j] = await call(A, "POST", "/api/fs/calls", { type: "group", id: dm.id }); ok(s3 === 200 && j.kind === "direct" && j.ringing.some((u) => u.username === "dave"), "calling from a direct chat still rings the friend");
+  await call(A, "POST", "/api/fs/calls/" + j.id + "/leave");
   // live
   let [s4, l1] = await call(A, "POST", "/api/fs/notes/" + n1.id + "/live", { v: n1.version, caret: [3, 3] }); ok(s4 === 200 && l1.version === n1.version && !l1.note && Array.isArray(l1.peers), "live read with the current version returns no body");
   [s4, l1] = await call(D, "POST", "/api/fs/notes/" + n1.id + "/live", { v: 0, caret: [5, 5], typing: true }); ok(l1.note && l1.note.body === "Blessed is the man" && l1.peers.some((p) => p.username === "alice" && p.caret[0] === 3), "live read with an old version returns the note and who is here");
@@ -160,6 +179,55 @@ ok(Array.isArray(j.notes), "bootstrap: notes");
     ok(o.prepare("SELECT name FROM sqlite_master WHERE name='fs_note_presence'").get(), "migrate-notebook-share.sql creates fs_note_presence");
     let again = ""; try { o.exec(fs.readFileSync(path.join(cf, "migrate-notebook-share.sql"), "utf8")); } catch (e) { again = e.message; } ok(/duplicate column/.test(again), "a second run only says the column exists");
     let e3 = ""; try { o.exec(fs.readFileSync(path.join(cf, "schema.sql"), "utf8")); } catch (e) { e3 = e.message; } ok(!e3, "schema.sql re-runs cleanly on the migrated database (" + e3 + ")");
+  }
+}
+// 2026-12-25 "Currently on": reading position, privacy switch, who may see it
+{
+  const E = await acct("erin"), F = await acct("frank"), G = await acct("gina"), H = await acct("hank");
+  // erin + frank friends; erin + gina share a server; hank shares the server but erin blocked him; frank and gina are strangers
+  await call(E, "POST", "/api/fs/friends/requests", { username: "frank" }); await call(F, "POST", "/api/fs/friends/requests", { username: "erin" });
+  let [st2, k] = await call(E, "POST", "/api/fs/communities", { name: "Romans Readers", visibility: "invite" }); const K = k.id;
+  [st2, k] = await call(E, "POST", "/api/fs/communities/" + K + "/invites", {});
+  await call(G, "POST", "/api/fs/invites/" + k.code + "/join"); await call(H, "POST", "/api/fs/invites/" + k.code + "/join");
+  await call(E, "POST", "/api/fs/friends/hank/block");
+  [st2, j] = await call(null, "POST", "/api/fs/reading", { version: "kjv", book: "ROM", chapter: 8, verse: 28 }); ok(st2 === 401, "reading: signed out -> 401");
+  for (const [bad, why] of [[{ version: "kjv", book: "XYZ", chapter: 1, verse: 1 }, "unknown book"], [{ version: "kjv", book: "ROM", chapter: 17, verse: 1 }, "chapter past the book"],
+    [{ version: "kjv", book: "ROM", chapter: 0, verse: 1 }, "chapter 0"], [{ version: "kjv", book: "ROM", chapter: 8, verse: 999 }, "verse out of range"], [{ version: "kjv", book: "ROM", chapter: 8.5, verse: 1 }, "fractional chapter"],
+    [{ version: "<script>", book: "ROM", chapter: 8, verse: 1 }, "bad version id"], [{ version: "kjv", book: "ROM", chapter: "8; DROP", verse: 1 }, "non-numeric chapter"]]) {
+    [st2, j] = await call(E, "POST", "/api/fs/reading", bad); ok(st2 === 400, "reading: rejects " + why + " (" + st2 + ")");
+  }
+  [st2, j] = await call(E, "POST", "/api/fs/reading", { version: "KJV", book: "rom", chapter: 8, verse: 28 });
+  ok(st2 === 200 && j.shared && j.reading.book === "ROM" && j.reading.b === 44 && j.reading.chapter === 8 && j.reading.verse === 28 && j.reading.version === "kjv" && j.reading.at > 0, "reading: saved (version / book normalised)");
+  [st2, j] = await call(F, "GET", "/api/fs/friends"); let fe = j.friends.find((u) => u.username === "erin");
+  ok(fe && fe.reading && fe.reading.book === "ROM" && fe.reading.chapter === 8 && fe.reading.verse === 28, "reading: a friend sees it on the friends list");
+  [st2, j] = await call(F, "GET", "/api/fs/bootstrap"); ok(j.friends.friends.find((u) => u.username === "erin").reading.verse === 28, "reading: bootstrap friends carry it too");
+  [st2, j] = await call(G, "GET", "/api/fs/communities/" + K + "/members");
+  ok(st2 === 200 && j.members.length === 3 && j.members.find((u) => u.username === "erin").reading.verse === 28 && j.members.find((u) => u.username === "erin").role === "Owner", "reading: a fellow community member sees it on the member list");
+  [st2, j] = await call(H, "GET", "/api/fs/communities/" + K + "/members"); ok(st2 === 200 && !j.members.find((u) => u.username === "erin").reading, "reading: a blocked member does not see it");
+  [st2, j] = await call(H, "POST", "/api/fs/reading", { version: "web", book: "GEN", chapter: 1, verse: 1 });
+  [st2, j] = await call(E, "GET", "/api/fs/communities/" + K + "/members"); ok(!j.members.find((u) => u.username === "hank").reading, "reading: nor does the blocker see the blocked person's");
+  [st2, j] = await call(F, "GET", "/api/fs/communities/" + K + "/members"); ok(st2 === 403, "reading: a non-member can't read an invite-only member list");
+  [st2, j] = await call(G, "POST", "/api/fs/reading", { version: "kjv", book: "PSA", chapter: 23, verse: 1 });
+  [st2, j] = await call(F, "GET", "/api/fs/users/search?q=gina"); ok(st2 === 200 && !("reading" in (j.users[0] || {})), "reading: strangers never get it (search)");
+  [st2, j] = await call(E, "GET", "/api/fs/communities/" + K + "/members"); ok(j.members.find((u) => u.username === "gina").reading.book === "PSA" && j.members.find((u) => u.me && u.username === "erin").reading.verse === 28, "reading: members see each other, and their own");
+  db.prepare("UPDATE fs_reading SET at=? WHERE user_id=(SELECT id FROM users WHERE username='gina')").run(Date.now() - 8 * 864e5);
+  [st2, j] = await call(E, "GET", "/api/fs/communities/" + K + "/members"); ok(!j.members.find((u) => u.username === "gina").reading, "reading: hidden after 7 days");
+  [st2, j] = await call(E, "GET", "/api/fs/me"); ok(j.profile.shareReading === true, "reading: Share what I'm reading is on by default");
+  [st2, j] = await call(E, "PATCH", "/api/fs/me", { shareReading: false }); ok(st2 === 200 && j.profile.shareReading === false, "reading: switch off");
+  ok(db.prepare("SELECT version, book, at FROM fs_reading WHERE user_id=(SELECT id FROM users WHERE username='erin')").get().book === null, "reading: switching off clears the stored position");
+  [st2, j] = await call(F, "GET", "/api/fs/friends"); ok(!j.friends.find((u) => u.username === "erin").reading, "reading: friends no longer see it");
+  [st2, j] = await call(E, "POST", "/api/fs/reading", { version: "kjv", book: "JHN", chapter: 3, verse: 16 }); ok(st2 === 200 && j.shared === false, "reading: while off, a report is ignored");
+  ok(db.prepare("SELECT book FROM fs_reading WHERE user_id=(SELECT id FROM users WHERE username='erin')").get().book === null, "reading: nothing stored while off");
+  [st2, j] = await call(E, "PATCH", "/api/fs/me", { shareReading: true }); ok(j.profile.shareReading === true, "reading: switch back on");
+  [st2, j] = await call(E, "POST", "/api/fs/reading", { version: "kjv", book: "JHN", chapter: 3, verse: 16 }); ok(j.shared && j.reading.book === "JHN", "reading: saved again once on");
+  [st2, j] = await call(E, "DELETE", "/api/fs/reading"); [st2, j] = await call(F, "GET", "/api/fs/friends"); ok(!j.friends.find((u) => u.username === "erin").reading, "reading: DELETE clears it");
+  let limited = false; for (let i = 0; i < 16; i++) { [st2, j] = await call(F, "POST", "/api/fs/reading", { version: "kjv", book: "ROM", chapter: 1, verse: 1 + i }); if (st2 === 429) { limited = true; break; } }
+  ok(limited, "reading: rate-limited (12 a minute)");
+  let prev = null; try { prev = execSync("git show e41356c:cloudflare/schema.sql", { cwd: cf, stdio: ["ignore", "pipe", "ignore"] }).toString(); } catch (e) {}
+  if (prev) {
+    const o = freshDB(prev), mig = fs.readFileSync(path.join(cf, "migrate-reading.sql"), "utf8");
+    let e4 = ""; try { o.exec(mig); o.exec(mig); o.exec(fs.readFileSync(path.join(cf, "schema.sql"), "utf8")); } catch (e) { e4 = e.message; }
+    ok(!e4 && o.prepare("SELECT name FROM sqlite_master WHERE name='fs_reading'").get(), "migrate-reading.sql creates fs_reading, re-runs, schema.sql re-runs (" + e4 + ")");
   }
 }
 try { fs.unlinkSync(tmp); } catch (e) {}

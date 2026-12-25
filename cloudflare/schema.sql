@@ -96,3 +96,5 @@ CREATE TABLE IF NOT EXISTS fs_signals (n INTEGER PRIMARY KEY AUTOINCREMENT, call
   kind TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS fs_signals_to ON fs_signals (to_id, n);
 CREATE INDEX IF NOT EXISTS fs_signals_at ON fs_signals (created_at);
+CREATE TABLE IF NOT EXISTS fs_reading (user_id TEXT PRIMARY KEY, share INTEGER NOT NULL DEFAULT 1, version TEXT, book INTEGER, chapter INTEGER,
+  verse INTEGER, at INTEGER NOT NULL DEFAULT 0);

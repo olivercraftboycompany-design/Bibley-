@@ -124,6 +124,15 @@
   const initials = s => { const w = String(s || "?").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase(); };
   const av = (name, me, key) => '<span class="bfr-av bf-av' + (me ? " me" : "") + '" style="--h:' + hue(key || name) + '" aria-hidden="true">' + esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
   const avDot = (u, me) => '<span class="bf-avw">' + av(u.name, me, u.username) + (u.online ? '<i class="bf-avdot" aria-label="Online"></i>' : '<i class="bf-avdot off" aria-hidden="true"></i>') + "</span>";
+  // 2026-12-25 "Currently on": the verse a friend / fellow member last read, under their name; tapping it opens the Bible there
+  function readLine(u) {
+    const r = u && u.reading; if (!r || !(r.b >= 0) || !r.chapter) return "";
+    let bn = ""; try { bn = C().BOOKS[r.b][1]; } catch (e) {} if (!bn) return "";
+    const ref = bn + " " + r.chapter + (r.verse ? ":" + r.verse : ""), when = r.at ? ago(r.at) : "";
+    return '<button type="button" class="bf-reading" data-act="goread" data-ver="' + esc(r.version || "") + '" data-b="' + (+r.b) + '" data-c="' + (+r.chapter) + '" data-v="' + (+r.verse || 1) + '" title="Open ' + esc(ref) + ' in the Bible" aria-label="' + esc((u.name || "") + " is on " + ref + (when ? ", " + when + (when === "now" ? "" : " ago") : "") + ". Open in the Bible") + '">' +
+      '<svg class="bf-reading-ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg><span class="bf-reading-ref">' + esc(ref) + "</span>" + (when ? '<small aria-hidden="true">' + esc(when === "now" ? "now" : when + " ago") + "</small>" : "") + "</button>";
+  }
+  const memOn = () => S.mem == null ? wide() : S.mem;
   const sw = (attrs, title, sub, cls) => '<label class="bf-check bf-sw-row' + (cls ? " " + cls : "") + '"><span class="bf-check-t"><span>' + esc(title) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><span class="dv-sw bs-sw bf-sw"><input type="checkbox"' + attrs + "><span></span></span></label>";
   const dot = u => u && u.online ? '<i class="bf-dot" aria-label="Online"></i>' : '<i class="bf-dot bf-dot-off" aria-hidden="true"></i>';
   const backBtn = () => '<button type="button" class="bf-back" data-act="back" aria-label="Back">' + I.back + "<span>Back</span></button>";
@@ -167,6 +176,7 @@
   const dget = k => DS.d[k];
   function dset(k, v, quiet) {
     DS.at[k] = Date.now();
+    if (k === "me" && v && v.profile && typeof v.profile.shareReading === "boolean") { try { localStorage.setItem("bibley_share_reading_v1", v.profile.shareReading ? "1" : "0"); } catch (e) {} }
     const old = DS.d[k];
     if (old !== undefined && JSON.stringify(old) === JSON.stringify(v)) return false;
     DS.d[k] = v;
@@ -461,13 +471,13 @@
     const me = meName(), mine = c.last && c.last.from && c.last.from.username === me;
     const avh = c.kind === "direct" ? avDot({ name: c.title, username: c.username, online: c.online }) : '<span class="bf-avw bf-avg">' + av(c.title, false, c.id) + "</span>";
     return '<li><button type="button" class="bf-row bf-chatrow' + (c.unread ? " bf-unread-row" : "") + '" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' + avh +
-      '<span class="bf-row-l"><span class="bf-row-t">' + esc(c.title) + (c.kind === "group" ? '<span class="bf-pill">' + c.memberCount + "</span>" : "") + "</span>" +
-      '<span class="bf-row-p">' + (c.last ? esc((mine ? "You: " : c.kind === "group" ? (c.last.from.name || "") + ": " : "") + c.last.text) : c.kind === "group" ? esc(c.topic || "Group chat") : "@" + esc(c.username)) + "</span></span>" +
+      '<span class="bf-row-l"><span class="bf-row-t">' + esc(c.title) + "</span>" +
+      '<span class="bf-row-p">' + (c.last ? esc((mine ? "You: " : "") + c.last.text) : "@" + esc(c.username)) + "</span></span>" +
       '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (c.unread ? '<b class="bf-badge bf-badge-in" aria-label="' + c.unread + ' unread">' + c.unread + "</b>" : "") + "</span></button></li>";
   }
   function listChats() {
     if (!need("chats")) return skel(6);
-    let chats = dget("chats");
+    let chats = dget("chats").filter(c => c.kind !== "group"); // group chats are retired (2026-12-25); an old cache may still hold some
     const q = S.dmQ.trim().toLowerCase();
     if (q) chats = chats.filter(c => (c.title + " " + (c.username || "") + " " + (c.topic || "")).toLowerCase().includes(q));
     const fr = dget("friends"), online = fr ? fr.friends.filter(f => f.online) : [];
@@ -521,6 +531,7 @@
       return '<li class="bf-friend"><div class="bf-friend-r">' + avDot(u) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">' + (u.status ? esc(u.status) : "@" + esc(u.username)) + "</span></span>" +
         '<span class="bf-friend-a">' + ibtn("fmsg", I.msg, "Message " + u.name, ' data-u="' + esc(u.username) + '"') + ibtn("fcall", I.call, "Call " + u.name, ' data-u="' + esc(u.username) + '"') +
         ibtn("fmenu", I.more, "More for " + u.name, ' data-u="' + esc(u.username) + '" aria-expanded="' + menuOpen + '"', menuOpen ? "on" : "") + "</span></div>" +
+        (u.reading ? '<div class="bf-friend-rd">' + readLine(u) + "</div>" : "") +
         (menuOpen ? '<div class="bf-inline">' + btn("fnote", "Shared Note", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fremove", "Remove Friend", "bf-btn-sm", ' data-u="' + esc(u.username) + '"') + btn("fblock", "Block", "bf-btn-sm bf-btn-crimsonline", ' data-u="' + esc(u.username) + '"') + "</div>" : "") + "</li>";
     };
     if (F === "pending" || (F === "all" && incoming.length)) {
@@ -610,7 +621,8 @@
     if (page === "privacy") return head(title, "") + '<form class="bf-dbody bf-form" data-form="privacy"><section class="bf-fsec"><h3 class="bf-fh">Presence</h3>' +
       check("showOnline", "Show Online Status", "Friends see a green dot on your picture while you use Bibley.", p.showOnline) + "</section>" +
       '<section class="bf-fsec"><h3 class="bf-fh">Who Can Reach You</h3>' + check("allowCommunityDM", "Direct Messages from Server Members", "People in servers you joined can start a chat with you.", p.allowCommunityDM) +
-      check("callsFriendsOnly", "Voice Calls from Friends Only", "People who are not your friends cannot ring you.", p.callsFriendsOnly) + "</section>" + flashRow("privacy") + "<p class=\"bf-muted bf-small\">Changes save as you switch them.</p></form>";
+      check("callsFriendsOnly", "Voice Calls from Friends Only", "People who are not your friends cannot ring you.", p.callsFriendsOnly) + "</section>" +
+      '<section class="bf-fsec"><h3 class="bf-fh">Reading</h3>' + check("shareReading", "Share what I'm reading", "Friends and people in your servers see the verse you're on under your name, and can tap it to open it. Off clears it.", p.shareReading !== false) + "</section>" + flashRow("privacy") + "<p class=\"bf-muted bf-small\">Changes save as you switch them.</p></form>";
     return head(title, "") + '<form class="bf-dbody bf-form" data-form="profile"><section class="bf-fsec bf-profile-card"><div class="bf-banner" style="--h:' + hue(p.username) + '"></div><div class="bf-profile-id">' + avDot({ name: p.name, username: p.username, online: p.showOnline }, true) +
       '<span><b class="bf-serif">' + esc(p.name) + "</b><small>@" + esc(p.username) + "</small></span></div></section>" +
       '<section class="bf-fsec"><h3 class="bf-fh">Profile</h3>' + field("Display Name", "name", "text", p.name, "name", "bf-input-serif") +
@@ -637,7 +649,6 @@
       if (!v) out = emptyMain();
       else if (v.type === "chat") out = await viewChat(v);
       else if (v.type === "newdm" || v.type === "newchat") out = await viewNewChat();
-      else if (v.type === "newgroup") out = await viewNewChat(true);
       else if (v.type === "community") out = await viewCommunity(v);
       else if (v.type === "newcom") out = viewNewCommunity();
       else if (v.type === "addserver") out = viewAddServer();
@@ -672,18 +683,8 @@
 
   async function viewChat(v) {
     const c = await load("chat:" + v.id, () => API.getChat(v.id));
-    const sub = c.kind === "group" ? c.memberCount + " Members" + (c.topic ? " &middot; " + esc(c.topic) : "") : "@" + esc(c.username);
-    const right = ibtn("callchat", I.call, "Start Voice Call", ' data-id="' + esc(c.id) + '"', "bf-ib-ring") + ibtn("chatnote", I.note, "Shared Note", ' data-id="' + esc(c.id) + '"', "bf-ib-ring") +
-      (c.kind === "group" ? ibtn("groupinfo", I.users, "Group Info", ' aria-pressed="' + S.info + '"', "bf-ib-ring" + (S.info ? " on" : "")) : "");
-    let info = "";
-    if (c.kind === "group" && S.info) {
-      const fr = await load("friends", FETCH.friends), can = fr.friends.filter(f => !c.members.some(m => m.username === f.username));
-      info = '<aside class="bf-sub" aria-label="Group Info"><div class="bf-sub-h"><h3 class="bf-fh">Group Info</h3>' + btn("groupinfo", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
-        (c.topic ? '<div class="bf-sub-sec"><span class="bf-label">Topic</span><div class="bf-serif">' + esc(c.topic) + "</div></div>" : "") +
-        '<div class="bf-sub-sec"><span class="bf-label">Members (' + c.members.length + ')</span><ul class="bf-mini">' + c.members.map(m => '<li><span><b>' + esc(m.name) + '</b><small>@' + esc(m.username) + '</small></span><em>' + esc(m.role) + "</em></li>").join("") + "</ul></div>" +
-        '<div class="bf-sub-sec"><span class="bf-label">Add Friend</span>' + (can.length ? '<ul class="bf-mini">' + can.map(f => '<li><span><b>' + esc(f.name) + '</b><small>@' + esc(f.username) + "</small></span>" + btn("groupadd", "Add", "bf-btn-sm", ' data-id="' + esc(c.id) + '" data-u="' + esc(f.username) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">Every friend is already here.</div>') + "</div>" +
-        flashRow("group") + '<div class="bf-sub-sec">' + btn("leavegroup", "Leave Group", "bf-btn-crimsonline bf-btn-block", ' data-id="' + esc(c.id) + '"') + "</div></aside>";
-    }
+    const sub = "@" + esc(c.username);
+    const right = ibtn("callchat", I.call, "Start Voice Call", ' data-id="' + esc(c.id) + '"', "bf-ib-ring") + ibtn("chatnote", I.note, "Shared Note", ' data-id="' + esc(c.id) + '"', "bf-ib-ring");
     setStream("chat:" + c.id, c.messages);
     const last = PL.m;
     const row = (dget("chats") || []).find(x => x.id === c.id);
@@ -691,19 +692,16 @@
       if (row) { const ch = dget("chats").map(x => x.id === c.id ? Object.assign({}, x, { unread: 0 }) : x); dset("chats", ch); }
       API.markChatRead(c.id, last).catch(() => {});
     }
-    const lead = c.kind === "direct" ? avDot({ name: c.title, username: c.username, online: c.online }) : '<span class="bf-avw bf-avg">' + av(c.title, false, c.id) + "</span>";
-    const thread = '<div class="bf-thread">' + flashRow("chat") + stream(c.messages, c.kind === "direct" ? "This is the beginning of your conversation with " + c.title + "." : "Welcome to " + c.title + ". Say hello.") + composer("chatsend", "Message " + (c.kind === "direct" ? "@" + c.username : c.title)) + "</div>";
-    return head(c.title, sub, right, lead) + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + thread + info + "</div>";
+    const lead = avDot({ name: c.title, username: c.username, online: c.online });
+    const thread = '<div class="bf-thread">' + flashRow("chat") + stream(c.messages, "This is the beginning of your conversation with " + c.title + ".") + composer("chatsend", "Message @" + c.username) + "</div>";
+    return head(c.title, sub, right, lead) + '<div class="bf-split">' + thread + "</div>";
   }
-  async function viewNewChat(groupFirst) {
+  async function viewNewChat() {
     const d = await load("friends", FETCH.friends);
     const rows = d.friends.length ? '<ul class="bf-rows bf-rows-boxed">' + d.friends.map(u => '<li><button type="button" class="bf-row" data-act="fmsg" data-u="' + esc(u.username) + '">' + avDot(u) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span>" + I.chev + "</button></li>").join("") + "</ul>"
       : '<div class="bf-empty-row">No friends yet. Use Add Friends first.</div>';
-    const group = '<form class="bf-form bf-form-inline" data-form="creategroup"><h3 class="bf-fh">New Group Chat</h3>' +
-      field("Group Name", "name", "text", "", "off", "bf-input-serif", "Wednesday Men's Study") + field("Group Topic / Book (optional)", "topic", "text", "", "off", "", "Romans") +
-      '<div class="bf-field"><span class="bf-label">Friends</span><div class="bf-checklist">' + (d.friends.length ? d.friends.map(u => sw(' name="m" value="' + esc(u.username) + '"', u.name, "@" + u.username, "bf-check-row")).join("") : '<div class="bf-empty-row">No friends yet. Add friends first.</div>') + "</div></div>" +
-      flashRow("newgroup") + '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Create Group</button></div></form>';
-    return head("New Message", "Message one friend, or start a group") + '<div class="bf-dbody bf-pad">' + (groupFirst ? group + '<h3 class="bf-sec">Direct Message</h3>' + rows : '<h3 class="bf-sec">Direct Message</h3>' + rows + group) + "</div>";
+    return head("New Message", "Message one friend. For a group, make a server.") + '<div class="bf-dbody bf-pad"><h3 class="bf-sec">Direct Message</h3>' + rows +
+      '<div class="bf-btnrow bf-mt">' + btn("addserver", "Make a Server for a Group", "bf-btn-quiet") + "</div></div>";
   }
   function viewAddServer() {
     return head("Add a Server", "Your servers are where you read and pray together") + '<div class="bf-dbody bf-pad bf-addsrv">' +
@@ -779,10 +777,20 @@
     const ch = await load("ch:" + ch0.id, () => API.getChannel(k.id, ch0.id));
     setStream("channel:" + ch.id, ch.messages);
     markSeen(k.id, k.last ? k.last.at : 0);
-    const right = (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
+    const mOn = memOn();
+    const right = ibtn("members", I.users, "Members", ' aria-pressed="' + mOn + '"', "bf-ib-ring" + (mOn ? " on" : "")) + (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
     const pane = '<div class="bf-thread">' + flashRow("channel") + flashRow("community") + stream(ch.messages, "Welcome to #" + ch.name + ". This is the start of the channel.") +
       (k.joined ? composer("chansend", "Message #" + ch.name) : '<div class="bf-composer bf-joinrow"><span class="bf-muted">Join ' + esc(k.name) + " to post.</span>" + btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"') + "</div>") + "</div>";
-    return head(ch.name, esc(ch.topic || k.name), right, '<span class="bf-dh-hash">' + I.hash + "</span>") + pane;
+    let info = "";
+    if (mOn) {
+      let ms = null;
+      try { ms = await load("mem:" + k.id, () => API.getCommunityMembers(k.id)); } catch (e) { if (e && e.signedOut) throw e; }
+      const meU = meName();
+      info = '<aside class="bf-sub bf-members" aria-label="Members"><div class="bf-sub-h"><h3 class="bf-fh">Members' + (ms ? " &mdash; " + ms.members.length : "") + "</h3>" + btn("members", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
+        (!ms ? '<div class="bf-muted bf-small">Couldn\'t load the members.</div>' : '<ul class="bf-mini bf-memlist">' + ms.members.map(m => '<li class="bf-mem" data-u="' + esc(m.username) + '">' + avDot(m) +
+          '<span class="bf-mem-l"><b>' + esc(m.name) + (m.username === meU ? ' <small class="bf-muted">(you)</small>' : "") + '</b><small>@' + esc(m.username) + (m.role === "Owner" ? " &middot; Owner" : "") + "</small>" + readLine(m) + "</span></li>").join("") + "</ul>") + "</aside>";
+    }
+    return head(ch.name, esc(ch.topic || k.name), right, '<span class="bf-dh-hash">' + I.hash + "</span>") + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + pane + info + "</div>";
   }
 
   async function viewNote(v) {
@@ -1325,7 +1333,6 @@
     return head("Share to Fellowship", esc(vs.ref)) + '<form class="bf-dbody bf-form" data-form="share">' + verseBlock(Object.assign({}, vs, { b: null })) +
       '<label class="bf-field"><span class="bf-label">Add a message (optional)</span><input class="bf-input" name="text" maxlength="500" autocomplete="off" placeholder="Thought this would encourage you."></label>' +
       grp("Friend", t.friends.map(u => opt("friend", u.username, u.name, "@" + u.username)), "No friends yet.") +
-      grp("Group Chat", t.groups.map(g => opt("group", g.id, g.name, g.memberCount + " members")), "No group chats yet.") +
       grp("Community Channel", t.channels.map(c => opt("channel", c.id, "# " + c.name, c.community)), "Join a community to share there.") +
       grp("Shared Note", t.notes.map(n => opt("note", n.id, n.title, n.kind === "direct" ? "1-on-1 note" : "Group note")), "No shared notes yet.") +
       "</form>" + '<div class="bf-ctrl bf-ctrl-share">' + flashRow("share") + (done ? btn("shareopen", "Open " + esc(done.label), "") : "") + btn("back", "Cancel") + '<button type="button" class="bf-btn bf-btn-gold" data-act="sharesend">Send</button></div>';
@@ -1926,9 +1933,6 @@
           if (S.view === v && m) { appendMessages([m], "channel:" + chId); scrollStream(); }
           fetchKey("ch:" + chId, () => API.getChannel(v.id, chId)).catch(() => {}); refresh("coms");
         } catch (err) { if (inp && !inp.value) inp.value = text; flash("channel", errText(err), "err"); renderMain({ keep: true }); }
-      } else if (k === "creategroup") {
-        try { const r = await API.createGroupChat({ name: val("name"), topic: val("topic"), members: fd.getAll("m") }); flash("newgroup", null); refresh("chats"); setSec("home", true); showView({ type: "chat", id: r.id }); }
-        catch (err) { flash("newgroup", errText(err), "err"); renderMain(); }
       } else if (k === "createcom") {
         try {
           const r = await API.createCommunity({ name: val("name"), about: val("about"), visibility: val("visibility") || "invite" });
@@ -2072,8 +2076,7 @@
       case "dmsearch": S.dmSearch = !S.dmSearch; if (!S.dmSearch) S.dmQ = ""; paintSide(); { const f = sideHead.querySelector("[data-filter]"); if (f) f.focus(); } break;
       case "addfriend": setSec("friends", true); if (wide()) showView(null); else { S.view = null; S.mdetail = false; place(); } setTimeout(() => { const q = list.querySelector("#bf-addf-q"); if (q) q.focus(); }, 30); break;
       case "ffilter": S.friendsFilter = b.dataset.f; paintSide(); break;
-      case "newchat": case "newdm": flash("newgroup", null); showView({ type: "newchat" }); break;
-      case "newgroup": flash("newgroup", null); showView({ type: "newgroup" }); break;
+      case "newchat": case "newdm": showView({ type: "newchat" }); break;
       case "addserver": showView({ type: "addserver" }); break;
       case "joinserver": flash("joincode", null); showView({ type: "addserver" }); setTimeout(() => { const i = main.querySelector('input[name="code"]'); if (i) i.focus(); }, 30); break;
       case "newcom": flash("newcom", null); showView({ type: "newcom" }); break;
@@ -2089,10 +2092,9 @@
       case "acceptinvite": { const r = await API.joinByInvite(b.dataset.code); flash("community", r.already ? "You're already in this server." : "Welcome! You joined the server."); await refresh("coms"); openServer(r.id); break; }
       case "notifyperm": try { await Notification.requestPermission(); } catch (e) {} renderMain(); break;
       case "chat": S.info = false; if (S.sec !== "home") setSec("home", true); showView({ type: "chat", id }); break;
-      case "groupinfo": S.info = !S.info; renderMain(); break;
-      case "groupadd": await API.addGroupMember(id, u); flash("group", "Added to the group."); await fetchKey("chat:" + id, () => API.getChat(id)); renderMain(); refresh("chats"); break;
-      case "leavegroup": await API.leaveGroup(id); flash("group", null); S.view = null; await refresh("chats"); setSec("home"); break;
-      case "callchat": { const c = dget("chat:" + id) || await API.getChat(id); startCall(c.kind === "group" ? { type: "group", id } : { type: "friend", id: c.username }); break; }
+      case "callchat": { const c = dget("chat:" + id) || await API.getChat(id); startCall({ type: "friend", id: c.username }); break; }
+      case "members": S.mem = !memOn(); renderMain(); break;
+      case "goread": goRead(b.dataset.ver, +b.dataset.b, +b.dataset.c, +b.dataset.v); break;
       case "chatnote": { const r = await API.noteForChat(id); refresh("notes"); setSec("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
       case "community": { const mine = (dget("coms") || []).some(k => k.id === id); if (mine) openServer(id); else { S.sec = "server"; S.server = id; paintChrome(); fetchKey("com:" + id, () => API.getCommunity(id)).catch(bgErr); showView({ type: "community", id }); } break; }
       case "channel": S.lastCh[id] = b.dataset.ch; showView({ type: "community", id, channel: b.dataset.ch }); paintSide(); break;
@@ -2159,12 +2161,22 @@
   function goBack() {
     const v = S.view;
     if (v && (v.type === "chat" || v.type === "note") && S.info && !wide()) { S.info = false; renderMain(); return; }
+    if (v && v.type === "community" && memOn() && !wide()) { S.mem = false; renderMain(); return; }
     if (v && v.type === "call") { minimizeCall(); return; }
     if (v && v.type === "share") S.share = null;
     if (v && (v.type === "newcom") ) { showView({ type: "addserver" }); return; }
     if (v && (v.type === "invite" || v.type === "srvsettings" || v.type === "newchan") && wide()) { showView({ type: "community", id: v.id }); return; }
     S.info = false;
     if (wide()) showView(defaultView()); else { S.view = null; S.note = null; S.mdetail = false; place(); markActive(); PL.key = ""; paintChrome(); }
+  }
+  // "Currently on": close Fellowship so the Bible is the main screen, open that chapter (in the reader's own version when it has
+  // the book), scroll to the verse and pulse it (a passing highlight, nothing saved)
+  function goRead(ver, b, c, v) {
+    const RP = window.BibleyReadPos, core = C(); if (!core || !(b >= 0)) return;
+    close();
+    try { core.closeDrawer(); core.closeAi(); } catch (e) {}
+    if (RP && RP.openAt) RP.openAt({ version: ver, bookIdx: b, chapter: c || 1, verse: v || 1 });
+    else core.goTo(b, c || 1);
   }
   function goVerse(b, c) {
     const core = C(); if (!core || !core.goTo || !(b >= 0)) return;
@@ -2173,7 +2185,7 @@
   }
   async function sendShare() {
     const sel = S.share && S.share.sel;
-    if (!sel) { flash("share", "Choose a friend, group, channel or note.", "err"); renderShareFooter(); return; }
+    if (!sel) { flash("share", "Choose a friend, channel or note.", "err"); renderShareFooter(); return; }
     const i = sel.indexOf("|"), type = sel.slice(0, i), tid = sel.slice(i + 1);
     const inp = main.querySelector('form[data-form="share"] input[name="text"]'), text = inp ? inp.value.trim() : "";
     try {
@@ -2274,6 +2286,12 @@
   });
   if (mq) { const re = () => { if (!S.open) return; place(); paintChrome(); if (wide() && !S.view) showView(defaultView()); else renderMain(); }; if (mq.addEventListener) mq.addEventListener("change", re); else if (mq.addListener) mq.addListener(re); }
   setInterval(() => { syncDock(); warmOn(document.querySelector('.fx-dock [data-a="fellow"]')); }, 1500);
+  // "Currently on" stays fresh while it is on screen: the friends list and an open member list re-read every 30 s
+  setInterval(() => {
+    if (!S.open || document.hidden || !signedIn()) return;
+    if (S.sec === "friends") refresh("friends", 25000);
+    const v = S.view; if (v && v.type === "community" && memOn()) fetchKey("mem:" + v.id, () => API.getCommunityMembers(v.id), 25000).catch(bgErr);
+  }, 30000);
   document.addEventListener("visibilitychange", () => {
     clearTimeout(WS.hideT); WS.hideT = 0;
     if (document.hidden) { WS.hideT = setTimeout(() => { WS.hidden = true; wsSync(); }, 30000); return; }
