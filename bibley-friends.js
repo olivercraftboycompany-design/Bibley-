@@ -49,7 +49,7 @@
     const d = new Date(+t); return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
   }
   const nameOf = u => u ? (u.display_name || u.username || "Someone") : "Someone";
-  const avatar = (u, cls) => '<span class="bfr-av' + (cls ? " " + cls : "") + '" aria-hidden="true">' + esc((nameOf(u).trim()[0] || "?").toUpperCase()) + "</span>";
+  const avatar = (u, cls) => { const pic = window.BibleyAvatars && u ? window.BibleyAvatars.img(u.avatar, u.username) : ""; return '<span class="bfr-av' + (cls ? " " + cls : "") + (pic ? " has-pic" : "") + '" aria-hidden="true">' + (pic || esc((nameOf(u).trim()[0] || "?").toUpperCase())) + "</span>"; };
   const who = u => '<b class="bfr-name">' + esc(nameOf(u)) + "</b>";
   const todayStr = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const dayDate = (start, day) => { const [y, m, d] = start.split("-").map(Number); return new Date(y, m - 1, d + day - 1); };

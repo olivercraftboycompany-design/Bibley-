@@ -15,6 +15,7 @@
   const bubble = (s, plus, cls) => '<svg class="' + (cls || "bf-ic") + ' bf-bubble" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="currentColor" stroke="none"><path d="' + BUBBLE_D + (plus ? " " + BUBBLE_PLUS : "") + '"/></svg>';
   const svf = (d, s) => '<svg class="bf-ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" aria-hidden="true" fill="currentColor" stroke="none">' + d + "</svg>";
   const I = {
+    check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     rings: bubble(20),
     msg: bubble(20),
     msgL: bubble(24),
@@ -122,7 +123,9 @@
   const lbtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-lb' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span></button>";
   const hue = s => { let h = 7; for (const ch of String(s || "")) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
   const initials = s => { const w = String(s || "?").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[1].charAt(0) : "")).toUpperCase(); };
-  const av = (name, me, key) => '<span class="bfr-av bf-av' + (me ? " me" : "") + '" style="--h:' + hue(key || name) + '" aria-hidden="true">' + esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
+  // 2026-12-26 a chosen premade picture (BibleyAvatars, learned from every answer by username) replaces the initial
+  const avPic = key => window.BibleyAvatars && key ? window.BibleyAvatars.img(null, key) : "";
+  const av = (name, me, key) => { const pic = avPic(key); return '<span class="bfr-av bf-av' + (me ? " me" : "") + (pic ? " has-pic" : "") + '" style="--h:' + hue(key || name) + '" aria-hidden="true">' + (pic || esc(String(name || "?").trim().charAt(0).toUpperCase() || "?")) + "</span>"; };
   const avDot = (u, me) => '<span class="bf-avw">' + av(u.name, me, u.username) + (u.online ? '<i class="bf-avdot" aria-label="Online"></i>' : '<i class="bf-avdot off" aria-hidden="true"></i>') + "</span>";
   // 2026-12-25 "Currently on": the verse a friend / fellow member last read, under their name; tapping it opens the Bible there
   function readLine(u) {
@@ -593,6 +596,35 @@
     const id = "bf-f-" + name + "-" + Math.random().toString(36).slice(2, 6);
     return '<label class="bf-field" for="' + id + '"><span class="bf-label">' + esc(label) + '</span><input id="' + id + '" class="bf-input' + (cls ? " " + cls : "") + '" type="' + type + '" name="' + name + '" value="' + esc(val) + '" autocomplete="' + ac + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + (type !== "password" ? ' maxlength="120"' : "") + "></label>";
   }
+  // 2026-12-26 "Choose a picture": one tap on a premade picture saves it (stored as "preset:<id>"); Initials / Remove go back to the letter
+  function avatarPicker(p) {
+    const A = window.BibleyAvatars; if (!A) return "";
+    const cur = A.norm(p.avatar != null ? p.avatar : A.get(p.username) || ""), ck = '<i class="bf-avpick-ck" aria-hidden="true">' + I.check + "</i>";
+    const tile = (val, label, inner, extra) => '<button type="button" class="bf-avpick-t' + (extra || "") + (cur === val ? " on" : "") + '" role="radio" aria-checked="' + (cur === val) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" data-act="avpick" data-av="' + esc(val) + '">' + inner + ck + "</button>";
+    return '<section class="bf-fsec bf-avpick"><div class="bf-avpick-h"><h3 class="bf-fh">Choose a picture</h3>' +
+      '<button type="button" class="bf-btn bf-btn-sm bf-btn-quiet bf-avpick-rm" data-act="avpick" data-av=""' + (cur ? "" : " hidden") + ">Remove picture</button></div>" +
+      '<p class="bf-muted bf-small">Tap one to use it. Friends see it in Fellowship, chats, servers and calls.</p>' +
+      '<div class="bf-avpick-g" role="radiogroup" aria-label="Profile picture">' +
+      tile("", "Initials", '<span class="bf-avpick-ini" style="--h:' + hue(p.username) + '">' + esc(String(p.name || p.username || "?").trim().charAt(0).toUpperCase() || "?") + "</span>", " bf-avpick-none") +
+      A.PRESETS.map(x => tile(x.value, x.name, '<img src="' + esc(x.src) + '" alt="" draggable="false" decoding="async">')).join("") +
+      '</div><div class="bf-avpick-st" role="status" aria-live="polite"></div></section>';
+  }
+  async function pickAvatar(b) {
+    const A = window.BibleyAvatars, val = A ? A.norm(b.dataset.av || "") : "", me = meName(); if (!A || !me) return;
+    const sec = b.closest(".bf-avpick") || main, st = sec.querySelector(".bf-avpick-st"), before = A.get(me) || "";
+    const mark = v => { sec.querySelectorAll(".bf-avpick-t").forEach(t => { const on = (t.dataset.av || "") === v; t.classList.toggle("on", on); t.setAttribute("aria-checked", String(on)); }); const rm = sec.querySelector(".bf-avpick-rm"); if (rm) rm.hidden = !v; };
+    const paintMe = () => { const card = main.querySelector(".bf-profile-id .bf-av"); if (card) card.outerHTML = av((S.session && S.session.user && S.session.user.name) || me, true, me); paintSide(); };
+    mark(val); A.set(me, val); paintMe(); if (st) { st.className = "bf-avpick-st"; st.textContent = "Saving…"; }
+    try {
+      const p = await API.saveProfile({ avatar: val });
+      applyProfile(p); A.set(me, p.avatar || ""); mark(p.avatar || ""); paintMe();
+      if (st && st.isConnected) { st.className = "bf-avpick-st ok"; st.textContent = p.avatar ? "Picture saved." : "Back to your initials."; }
+    } catch (err) {
+      A.set(me, before); mark(before); paintMe();
+      if (err && err.signedOut) return signedOutNow(err);
+      if (st) { st.className = "bf-avpick-st err"; st.textContent = errText(err); }
+    }
+  }
   function check(name, label, hint, on) { return sw(' name="' + name + '"' + (on ? " checked" : ""), label, hint); }
   const radio = (name, val, title, sub, on, ic) => '<label class="bf-check bf-check-row bf-radio">' + (ic ? '<span class="bf-avw bf-avnote">' + ic + "</span>" : "") + '<span class="bf-check-t"><span>' + esc(title) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><input type="radio" name="' + name + '" value="' + esc(val) + '"' + (on ? " checked" : "") + "></label>";
 
@@ -625,6 +657,7 @@
       '<section class="bf-fsec"><h3 class="bf-fh">Reading</h3>' + check("shareReading", "Share what I'm reading", "Friends and people in your servers see the verse you're on under your name, and can tap it to open it. Off clears it.", p.shareReading !== false) + "</section>" + flashRow("privacy") + "<p class=\"bf-muted bf-small\">Changes save as you switch them.</p></form>";
     return head(title, "") + '<form class="bf-dbody bf-form" data-form="profile"><section class="bf-fsec bf-profile-card"><div class="bf-banner" style="--h:' + hue(p.username) + '"></div><div class="bf-profile-id">' + avDot({ name: p.name, username: p.username, online: p.showOnline }, true) +
       '<span><b class="bf-serif">' + esc(p.name) + "</b><small>@" + esc(p.username) + "</small></span></div></section>" +
+      avatarPicker(p) +
       '<section class="bf-fsec"><h3 class="bf-fh">Profile</h3>' + field("Display Name", "name", "text", p.name, "name", "bf-input-serif") +
       '<div class="bf-field"><span class="bf-label">@username</span><div class="bf-serif">@' + esc(p.username) + '</div><small class="bf-muted bf-small">Friends find you by this name.</small></div>' +
       field("Study Status", "status", "text", p.status, "off", "", "Reading through Isaiah") + "</section>" +
@@ -889,6 +922,8 @@
   const RTC = { peers: new Map(), early: new Map(), chain: Promise.resolve(), seen: new Set(), sink: "", outputs: null, ac: null, levels: {} };
   // 10.11.5 camera and screen: every connection carries two video slots (camera, screen) next to the voice, filled with replaceTrack
   const VID = { cam: null, screen: null, els: new Map(), t: 0, busy: false };
+  // a friend changed their picture: redraw the lists (the open conversation redraws on its next update)
+  window.addEventListener("bibley-avatars", () => { if (S.open && !(main && main.querySelector(".bf-avpick"))) schedulePaint(); });
   window.addEventListener("bibley:voiceclean", e => { if (S.call && e.detail && S.call.clean !== !!e.detail.on) setClean(!!e.detail.on, true); });
   function audioCtx() { if (!RTC.ac || RTC.ac.state === "closed") { const AC = window.AudioContext || window.webkitAudioContext; RTC.ac = new AC(); } if (RTC.ac.state === "suspended") RTC.ac.resume().catch(() => {}); return RTC.ac; }
   function sendTrack() {
@@ -1207,8 +1242,8 @@
     if (!c || c.phase !== "active") return head("Call Room", "") + '<div class="bf-dbody"><div class="bf-empty-row">There is no call right now.</div></div>';
     const me = meName();
     const st = p => { if (p.username === me) return ""; const x = RTC.peers.get(p.username), s = x ? x.pc.connectionState : "new"; return s === "connected" ? "" : s === "failed" ? " &middot; No audio" : " &middot; Connecting"; };
-    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + (camOf(p.username) ? " bf-tile-vid" : "") + '" data-u="' + esc(p.username) + '">' + (camOf(p.username) ? '<div class="bf-vslot" data-v="' + esc(p.username) + ':cam"></div>' : av(p.name, p.username === me)) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-ics">' + (isDeaf(p) ? '<span class="bf-tile-deaf" role="img" aria-label="Deafened" title="Deafened">' + I.deafS + "</span>" : "") + '<span class="bf-tile-mic" role="img" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '" title="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></span></div></div>").join("") +
-      (c.ringing || []).map(p => '<div class="bf-tile bf-tile-ring" data-u="' + esc(p.username) + '">' + av(p.name) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + '</div><div class="bf-tile-f"><span class="bf-role">Ringing...</span></div></div>').join("");
+    const tiles = c.people.map(p => '<div class="bf-tile' + (c.speaking === p.username ? " speaking" : "") + (camOf(p.username) ? " bf-tile-vid" : "") + '" data-u="' + esc(p.username) + '">' + (camOf(p.username) ? '<div class="bf-vslot" data-v="' + esc(p.username) + ':cam"></div>' : av(p.name, p.username === me, p.username)) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + (p.username === me ? " &middot; You" : "") + '<span class="bf-tile-st">' + st(p) + '</span></div><div class="bf-tile-f"><span class="bf-role">' + esc(p.role) + '</span><span class="bf-tile-ics">' + (isDeaf(p) ? '<span class="bf-tile-deaf" role="img" aria-label="Deafened" title="Deafened">' + I.deafS + "</span>" : "") + '<span class="bf-tile-mic" role="img" aria-label="' + (isMuted(p) ? "Muted" : "Mic on") + '" title="' + (isMuted(p) ? "Muted" : "Mic on") + '">' + (isMuted(p) ? I.micOff : I.mic) + "</span></span></div></div>").join("") +
+      (c.ringing || []).map(p => '<div class="bf-tile bf-tile-ring" data-u="' + esc(p.username) + '">' + av(p.name, false, p.username) + '<div class="bf-tile-n">' + esc(p.name) + '</div><div class="bf-handle">@' + esc(p.username) + '</div><div class="bf-tile-f"><span class="bf-role">Ringing...</span></div></div>').join("");
     const sk = screenKey(), sharer = sk && sk.slice(0, sk.lastIndexOf(":")), sp = sharer && c.people.find(p => p.username === sharer);
     const stage = sk ? '<div class="bf-vstage"><div class="bf-vslot bf-vslot-big" data-v="' + esc(sk) + '"></div><div class="bf-vcap">' + (sharer === me ? "You are sharing your screen" : esc((sp && sp.name) || "@" + sharer) + " is sharing their screen") + "</div></div>" : "";
     let rows = "";
@@ -1776,6 +1811,7 @@
       WS.rx = Date.now();
       if (ev.data === "pong") return;
       let j; try { j = JSON.parse(ev.data); } catch (e) { return; }
+      if (window.BibleyAvatars && j.message) window.BibleyAvatars.learn(j.message);
       if (j.t === "hello") {
         const again = WS.tries > 0 || WS.was; WS.live = true; WS.tries = 0; WS.was = true;
         pollSoon(again ? 0 : 300); // catch up on anything posted while the socket was opening or down
@@ -1964,7 +2000,7 @@
   }
   function applyProfile(p) {
     if (!p) return;
-    const m = dget("me") || {}, user = Object.assign({}, m.user || (S.session && S.session.user) || {}, { name: p.name, status: p.status });
+    const m = dget("me") || {}, user = Object.assign({}, m.user || (S.session && S.session.user) || {}, { name: p.name, status: p.status }, p.avatar !== undefined ? { avatar: p.avatar } : {});
     dset("me", { user, profile: p });
     if (S.session) { S.session.profile = p; S.session.user = user; }
   }
@@ -2065,6 +2101,7 @@
     const a = b.dataset.act, id = b.dataset.id, u = b.dataset.u;
     switch (a) {
       case "close": close(); break;
+      case "avpick": await pickAvatar(b); break;
       case "back": goBack(); break;
       case "retry": DS.failAt = 0; S.offline = false; boot(true).then(() => paintChrome()); if (S.sec === "discover") refresh("pub"); paintSide(); break;
       case "sec": setSec(b.dataset.sec); break;

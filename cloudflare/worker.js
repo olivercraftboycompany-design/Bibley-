@@ -183,8 +183,8 @@ async function people(env, ids) {
   [...new Set(ids.filter(Boolean))].forEach((id) => (id.startsWith("tab:") ? tab : real).push(id));
   for (let i = 0; i < real.length; i += 90) {
     const part = real.slice(i, i + 90);
-    const r = await env.DB.prepare("SELECT id, username, display_name FROM users WHERE id IN (" + part.map(() => "?").join(",") + ")").bind(...part).all();
-    r.results.forEach((u) => out.set(u.id, { username: u.username, display_name: u.display_name }));
+    const r = await env.DB.prepare("SELECT u.id, u.username, u.display_name, p.avatar FROM users u LEFT JOIN fs_profiles p ON p.user_id=u.id WHERE u.id IN (" + part.map(() => "?").join(",") + ")").bind(...part).all();
+    r.results.forEach((u) => out.set(u.id, { username: u.username, display_name: u.display_name, avatar: fsAvatarOut(u.avatar) }));
   }
   for (let i = 0; i < tab.length; i += 90) {
     const part = tab.slice(i, i + 90).map((x) => x.slice(4));
@@ -807,7 +807,7 @@ async function adminUsers(env) {
   const t = now(), { d0, d7, d30 } = ADMIN_DAYS(t);
   const all = async (sql, ...a) => { try { return (await env.DB.prepare(sql).bind(...a).all()).results || []; } catch (e) { console.warn("adminUsers", e && e.message); return []; } };
   const [users, usage, models, limits, unl, budget, caps, audit] = await Promise.all([
-    all("SELECT u.id, u.username, u.display_name, u.created_at, (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id=u.id) AS sess_seen, p.last_seen AS fs_seen, " +
+    all("SELECT u.id, u.username, u.display_name, u.created_at, (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id=u.id) AS sess_seen, p.last_seen AS fs_seen, p.avatar AS avatar, " +
       "(SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day>=?1) AS days7, (SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day>=?2) AS days30, " +
       "(SELECT COUNT(*) FROM daily_active d WHERE d.user_id=u.id AND d.day=?3) AS today, (SELECT MAX(d.day) FROM daily_active d WHERE d.user_id=u.id) AS last_day " +
       "FROM users u LEFT JOIN fs_profiles p ON p.user_id=u.id LIMIT 2000", d7, d30, d0),
@@ -831,7 +831,7 @@ async function adminUsers(env) {
     const seen = Math.max(Number(u.sess_seen) || 0, Number(u.fs_seen) || 0) || null, us = U.get(u.id) || {}, l = L.get(u.id), un = N.get(u.id);
     const mods = (M.get(u.id) || []).sort((a, b) => b.d30.requests - a.d30.requests);
     const tracked30 = mods.reduce((n, m) => n + m.d30.requests, 0);
-    return { id: u.id, username: u.username, display_name: u.display_name, joined_at: u.created_at, last_seen_at: seen, last_active_day: u.last_day || null,
+    return { id: u.id, username: u.username, display_name: u.display_name, avatar: fsAvatarOut(u.avatar), joined_at: u.created_at, last_seen_at: seen, last_active_day: u.last_day || null,
       online: !!(seen && t - seen < ONLINE_MS), active_today: !!u.today, days_active_7: u.days7 || 0, days_active_30: u.days30 || 0,
       ai: { today: { requests: us.r0 || 0, neurons: r1(us.n0) }, d7: { requests: us.r7 || 0, neurons: r1(us.n7) }, d30: { requests: us.r30 || 0, neurons: r1(us.n30) },
         models: mods, untracked_30: Math.max(0, (us.r30 || 0) - tracked30) },
@@ -919,11 +919,25 @@ async function fsIn(env, sql, ids, pre) {
   for (let i = 0; i < list.length; i += 80) { const part = list.slice(i, i + 80); out.push(...(await env.DB.prepare(sql.replace("(#)", "(" + fsQ(part.length) + ")")).bind(...(pre || []), ...part).all()).results); }
   return out;
 }
+// 2026-12-26 premade profile pictures: fs_profiles.avatar holds "preset:<id>" (one of these, drawn by the app from avatars/<id>.svg) or ""
+// for the initials. Never image data or a URL: anything else is refused with 400 and never stored. Every person the Worker returns
+// carries `avatar` ("" when none) so the app can draw the picture anywhere a person is shown.
+const AVATAR_PRESETS = new Set(["dove", "lamb", "lion", "fish", "cross", "crown-of-thorns", "olive-branch", "ark", "burning-bush", "scroll", "lamp", "shepherds-staff",
+  "wheat", "grapevine", "star", "anchor", "tablets", "harp", "loaves-and-fish", "mustard-tree", "empty-tomb", "alpha-omega", "praying-hands", "sunrise"]);
+const AVATAR_RE = /^preset:([a-z][a-z-]{1,30})$/;
+const fsAvatarOut = (v) => { const m = AVATAR_RE.exec(String(v || "")); return m && AVATAR_PRESETS.has(m[1]) ? "preset:" + m[1] : ""; };
+function fsAvatarIn(v) {
+  if (v == null || v === "" || v === false || v === "none") return "";
+  if (typeof v !== "string" || v.length > 40) fail(400, "Choose one of Bibley's pictures");
+  const m = AVATAR_RE.exec(v.trim());
+  if (!m || !AVATAR_PRESETS.has(m[1])) fail(400, "Unknown picture. Choose one of Bibley's pictures");
+  return "preset:" + m[1];
+}
 async function fsPeople(env, ids) {
   const t = now(), out = new Map();
-  (await fsIn(env, "SELECT u.id, u.username, u.display_name, p.status, p.show_online, p.last_seen FROM users u LEFT JOIN fs_profiles p ON p.user_id=u.id WHERE u.id IN (#)", ids))
-    .forEach((u) => out.set(u.id, { username: u.username, name: u.display_name, status: u.status || "", online: fsOnline(u, t) }));
-  return (id) => out.get(id) || { username: "someone", name: "Someone", status: "", online: false };
+  (await fsIn(env, "SELECT u.id, u.username, u.display_name, p.status, p.show_online, p.last_seen, p.avatar FROM users u LEFT JOIN fs_profiles p ON p.user_id=u.id WHERE u.id IN (#)", ids))
+    .forEach((u) => out.set(u.id, { username: u.username, name: u.display_name, status: u.status || "", online: fsOnline(u, t), avatar: fsAvatarOut(u.avatar) }));
+  return (id) => out.get(id) || { username: "someone", name: "Someone", status: "", online: false, avatar: "" };
 }
 async function fsUser(env, name) {
   const lower = String(name || "").replace(/^@/, "").trim().toLowerCase();
@@ -944,12 +958,12 @@ async function fsProfile(env, me) {
   if (!p) {
     const t = now();
     await env.DB.prepare("INSERT OR IGNORE INTO fs_profiles (user_id,created_at,updated_at,last_seen) VALUES (?,?,?,?)").bind(me.id, t, t, t).run();
-    p = { user_id: me.id, status: "", show_online: 1, allow_community_dm: 1, calls_friends_only: 1, last_seen: t, imported_at: 0, fresh: true };
+    p = { user_id: me.id, status: "", show_online: 1, allow_community_dm: 1, calls_friends_only: 1, avatar: "", last_seen: t, imported_at: 0, fresh: true };
   }
   return p;
 }
-const fsMeOut = (me, p) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0 },
-  profile: { name: me.display_name, username: me.username, status: p.status || "", showOnline: p.show_online !== 0, allowCommunityDM: p.allow_community_dm !== 0,
+const fsMeOut = (me, p) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0, avatar: fsAvatarOut(p.avatar) },
+  profile: { name: me.display_name, username: me.username, avatar: fsAvatarOut(p.avatar), status: p.status || "", showOnline: p.show_online !== 0, allowCommunityDM: p.allow_community_dm !== 0,
     callsFriendsOnly: p.calls_friends_only !== 0, shareReading: p.share_reading !== 0, hasPassword: me.pw_v !== -1 } });
 // 2026-12-25 "Currently on": each person's reading position (version, book, chapter, verse) shown under their name to their friends
 // and to people who share a community with them, never across a block either way, and only while their "Share what I'm reading"
@@ -1067,7 +1081,7 @@ async function fsChats(env, me) {
   return rows.filter((r) => r.kind !== "direct" || (others.has(r.id) && !blocked.has(others.get(r.id)))).map((r) => {
     const m = lastBy.get(r.last_n), o = { id: r.id, kind: r.kind, unread: Math.min(99, r.unread || 0), noteId: r.note_id || null,
       last: m ? { from: P(m.sender_id), text: m.body || (fsJ(m.verse_json) || {}).ref || "", at: m.created_at } : null };
-    if (r.kind === "direct") { const u = P(others.get(r.id)); o.title = u.name; o.username = u.username; o.online = u.online; }
+    if (r.kind === "direct") { const u = P(others.get(r.id)); o.title = u.name; o.username = u.username; o.online = u.online; o.avatar = u.avatar; }
     else { o.title = r.name; o.topic = r.topic; o.memberCount = r.mc; o.owner = r.owner_id === me.id; }
     return o;
   });
@@ -1079,7 +1093,7 @@ async function fsChatOut(env, me, c, after) {
     : (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? ORDER BY n DESC LIMIT 80").bind(c.id).all()).results.reverse();
   const P = await fsPeople(env, mem.map((m) => m.user_id).concat(msgs.map((m) => m.sender_id)));
   const o = { ok: true, id: c.id, kind: c.kind, noteId: c.note_id || null, messages: msgs.map(fsMsgOut(P)) };
-  if (c.kind === "direct") { const x = mem.find((m) => m.user_id !== me.id); const u = P(x && x.user_id); o.title = u.name; o.username = u.username; o.online = u.online; }
+  if (c.kind === "direct") { const x = mem.find((m) => m.user_id !== me.id); const u = P(x && x.user_id); o.title = u.name; o.username = u.username; o.online = u.online; o.avatar = u.avatar; }
   else { o.title = c.name; o.topic = c.topic; o.memberCount = mem.length; o.isOwner = c.owner_id === me.id; o.members = mem.map((m) => Object.assign({}, P(m.user_id), { role: m.user_id === c.owner_id ? "Host" : "Member" })); }
   return o;
 }
@@ -1340,13 +1354,18 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
   if (p === "/api/fs/me" && M === "GET") return fsMeOut(me, await fsProfile(env, me));
   if (p === "/api/fs/bootstrap" && M === "GET") return fsBootstrap(env, me);
   if (p === "/api/fs/me" && M === "PATCH") {
-    await fsSlow(env, me, "prof", 30, 600e3);
-    const b = await B(), prof = await fsProfile(env, me), t = now();
+    const b = await B();
+    // a picture tap saves at once, so trying a few in a row is normal: picture-only changes have their own, roomier limit
+    const onlyAvatar = b && typeof b === "object" && Object.keys(b).length === 1 && "avatar" in b;
+    await fsSlow(env, me, onlyAvatar ? "avatar" : "prof", onlyAvatar ? 90 : 30, 600e3);
+    const prof = await fsProfile(env, me), t = now();
     const name = b.name == null ? me.display_name : fsLine(b.name, FSL.NAME, "Display name", true);
     const flag = (v, d) => v == null ? d : (v ? 1 : 0);
+    const avatar = b.avatar === undefined ? null : fsAvatarIn(b.avatar);
     await env.DB.batch([env.DB.prepare("UPDATE users SET display_name=?, updated_at=? WHERE id=?").bind(name, t, me.id),
-      env.DB.prepare("UPDATE fs_profiles SET status=?, show_online=?, allow_community_dm=?, calls_friends_only=?, updated_at=? WHERE user_id=?")
-        .bind(b.status == null ? prof.status : fsLine(b.status, FSL.STATUS, "Study status"), flag(b.showOnline, prof.show_online), flag(b.allowCommunityDM, prof.allow_community_dm), flag(b.callsFriendsOnly, prof.calls_friends_only), t, me.id)]);
+      env.DB.prepare("UPDATE fs_profiles SET status=?, show_online=?, allow_community_dm=?, calls_friends_only=?, avatar=?, updated_at=? WHERE user_id=?")
+        .bind(b.status == null ? prof.status : fsLine(b.status, FSL.STATUS, "Study status"), flag(b.showOnline, prof.show_online), flag(b.allowCommunityDM, prof.allow_community_dm), flag(b.callsFriendsOnly, prof.calls_friends_only),
+          avatar == null ? fsAvatarOut(prof.avatar) : avatar, t, me.id)]);
     if (b.shareReading != null) await fsReadingClear(env, me, !!b.shareReading);
     me.display_name = name;
     return fsMeOut(me, await fsProfile(env, me));

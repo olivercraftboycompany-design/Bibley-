@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, at INTEGER);
 
 CREATE TABLE IF NOT EXISTS fs_profiles (user_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT '', show_online INTEGER NOT NULL DEFAULT 1,
   allow_community_dm INTEGER NOT NULL DEFAULT 1, calls_friends_only INTEGER NOT NULL DEFAULT 1, last_seen INTEGER NOT NULL DEFAULT 0,
-  imported_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+  imported_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, avatar TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_u ON friendships (min(requester_id, addressee_id), max(requester_id, addressee_id));
 CREATE INDEX IF NOT EXISTS friendships_addr ON friendships (addressee_id, status);
 CREATE INDEX IF NOT EXISTS friendships_req ON friendships (requester_id, status);

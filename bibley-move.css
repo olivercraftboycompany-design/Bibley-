@@ -122,3 +122,7 @@ html.theme-light .bmv-err b, html[data-theme="light"] .bmv-err b, body.light .bm
 .bad-chk span { display: flex; flex-direction: column; }
 .bad-chk small { font-size: 12.5px; color: var(--ink-faint); }
 .bad-lim .bmv-ferr[hidden] { display: none; }
+/* 2026-12-26 admin dashboard: picture or initial beside each person */
+.bad-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font: 600 13px/1 'Fraunces', Georgia, serif; }
+.bad-av.has-pic { background: none; }
+.bad-av .bav-img { width: 100%; height: 100%; display: block; }

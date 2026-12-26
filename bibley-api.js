@@ -109,7 +109,7 @@
     try { r = await send(BASE, { token: a ? a.token : null, keepalive: o.keepalive ? true : undefined, signal: o.signal }, method, "/api/fs" + path, body); }
     catch (e) { throw fsErr("You're offline. Fellowship needs a connection.", 0, { offline: true }); }
     let j = null; try { j = await r.json(); } catch (e) {}
-    if (r.ok && j && j.ok !== false) return j;
+    if (r.ok && j && j.ok !== false) { if (window.BibleyAvatars) window.BibleyAvatars.learn(j); return j; }
     throw fsErr((j && j.error) || "Server error " + r.status, r.status, { data: j, signedOut: r.status === 401 });
   }
   const fsQs = o => Object.keys(o).filter(k => o[k] != null && o[k] !== "").map(k => enc(k) + "=" + enc(o[k])).join("&");

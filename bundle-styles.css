@@ -2576,6 +2576,9 @@ button.bfr-card { cursor: pointer; } button.bfr-card:active { background: var(--
 .bfr-plan .ui-ic { color: #5fa86a; width: 17px; height: 17px; }
 .bfr-wbtn span { white-space: nowrap; }
 @media (max-width: 380px) { .bwr-h .bfr-wbtn span { display: none; } .bwr-h .bfr-wbtn { padding: 0 10px; } }
+/* 2026-12-26 premade profile pictures in the reading-groups panel */
+.bfr-av.has-pic { background: none; overflow: hidden; }
+.bfr-av .bav-img { width: 100%; height: 100%; display: block; border-radius: 50%; }
 
 .bsh-modal { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
 .bsh-modal[hidden], .bsh-pv-root [hidden] { display: none !important; }
@@ -3132,6 +3135,10 @@ html.theme-light .bmv-err b, html[data-theme="light"] .bmv-err b, body.light .bm
 .bad-chk span { display: flex; flex-direction: column; }
 .bad-chk small { font-size: 12.5px; color: var(--ink-faint); }
 .bad-lim .bmv-ferr[hidden] { display: none; }
+/* 2026-12-26 admin dashboard: picture or initial beside each person */
+.bad-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font: 600 13px/1 'Fraunces', Georgia, serif; }
+.bad-av.has-pic { background: none; }
+.bad-av .bav-img { width: 100%; height: 100%; display: block; }
 
 html.bwl-on, html.bwl-on body { overflow: hidden; }
 .bwl { --bwl-b1: #1d2a4d; --bwl-b2: #121a31; --bwl-b3: #0a0f1d; --bwl-g1: #2b3d70; --bwl-g2: #c9a86770; --bwl-g3: #e8d9a833; --bwl-ink: #f6eedb; --bwl-sub: #cdbf9c;
@@ -4156,6 +4163,33 @@ html:not(.bd-wide) .bf-callnb { display: none !important; }
 .bf-mem-l { min-width: 0; display: flex; flex-direction: column; flex: 1 1 auto; }
 .bf-mem-l b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bf-mem-l > small { color: var(--ink-dim); }
+/* 2026-12-26 premade profile pictures: a chosen picture fills the round avatar wherever a person is drawn */
+.bf-av.has-pic, .bf-av.me.has-pic[style*="--h"], .bf-av.has-pic[style*="--h"] { background: none; padding: 0; overflow: hidden; }
+.bf-av .bav-img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; -webkit-user-drag: none; user-select: none; }
+.bf-avg .bf-av .bav-img { border-radius: inherit; }
+/* Choose a picture (My Account) */
+.bf-avpick-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
+.bf-avpick-h .bf-fh { margin: 0; }
+.bf-avpick-h .bf-btn[hidden] { display: none; }
+.bf-avpick > .bf-muted { margin: 4px 0 12px; }
+.bf-avpick-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 10px; }
+.bf-avpick-t { position: relative; aspect-ratio: 1; width: 100%; min-width: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ui-hair, #c9a8672e); transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.bf-avpick-t img, .bf-avpick-ini { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.bf-avpick-ini { display: grid; place-items: center; background: color-mix(in srgb, hsl(var(--h) 40% 50%) 45%, var(--bg-panel)); color: var(--ink); font: 600 20px/1 'Fraunces', Georgia, serif; }
+.bf-avpick-t:hover { transform: scale(1.04); }
+.bf-avpick-t:active { transform: scale(.96); }
+.bf-avpick-t:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.bf-avpick-t.on { box-shadow: 0 0 0 2.5px var(--gold), 0 0 0 5px color-mix(in srgb, var(--gold) 25%, transparent); }
+.bf-avpick-ck { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: none; place-items: center;
+  background: var(--gold); color: var(--bg); box-shadow: 0 0 0 2px var(--bg-panel, var(--bg)); }
+.bf-avpick-ck .bf-ic, .bf-avpick-ck svg { width: 14px; height: 14px; stroke-width: 2.8; color: var(--bg); stroke: var(--bg); }
+.bf-avpick-t.on .bf-avpick-ck { display: grid; }
+.bf-avpick-st { min-height: 18px; margin-top: 10px; font-size: 13px; color: var(--ink-faint); }
+.bf-avpick-st.ok { color: var(--gold); }
+.bf-avpick-st.err { color: var(--st8-red, #e0685c); }
+@media (max-width: 380px) { .bf-avpick-g { grid-template-columns: repeat(5, 1fr); gap: 9px; } }
+@media (prefers-reduced-motion: reduce) { .bf-avpick-t { transition: none; } .bf-avpick-t:hover, .bf-avpick-t:active { transform: none; } }
 
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }

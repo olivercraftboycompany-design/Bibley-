@@ -122,6 +122,8 @@
     if (l.daily_requests != null || l.daily_neurons != null) return '<span class="bad-b cus">' + esc([l.daily_requests != null ? l.daily_requests + "/day" : "", l.daily_neurons != null ? nf(l.daily_neurons) + " neurons" : ""].filter(Boolean).join(" \u00b7 ")) + "</span>";
     return '<span class="bad-b">Default ' + esc(def) + "/day</span>";
   }
+  // 2026-12-26 the person's premade picture (or their initial) beside their name
+  function adminAv(u) { const pic = window.BibleyAvatars ? window.BibleyAvatars.img(u.avatar, u.username) : ""; return '<span class="bad-av' + (pic ? " has-pic" : "") + '" aria-hidden="true">' + (pic || esc(String(u.display_name || u.username || "?").trim().charAt(0).toUpperCase() || "?")) + "</span>"; }
   function userCard(u, A) {
     const l = u.limits, ai = u.ai, def = A.ai.default_daily_requests, bud = A.ai.neuron_budget;
     const seen = u.online ? '<span class="bad-on">Online</span>' : "<span>" + esc(u.last_seen_at ? ago(u.last_seen_at) : u.last_active_day ? "active " + dshort(u.last_active_day + "T12:00:00Z") : "never") + "</span>";
@@ -131,7 +133,7 @@
       : '<p class="bmv-fine"><span>No AI use broken down by model yet.</span></p>';
     const gap = ai.untracked_30 ? '<p class="bmv-fine"><span>' + ai.untracked_30 + " earlier request" + (ai.untracked_30 === 1 ? "" : "s") + " in the last 30 days happened before Bibley kept track of models.</span></p>" : "";
     return '<div class="bmv-card bad-u' + (u.online ? " on" : "") + '" data-id="' + esc(u.id) + '" data-q="' + esc((u.username + " " + (u.display_name || "")).toLowerCase()) + '">' +
-      '<button type="button" class="bad-uh" aria-expanded="false"><i class="bad-dot" aria-hidden="true"></i><span class="bad-un"><b>' + esc(u.display_name || u.username) + "</b><small>@" + esc(u.username) + "</small></span>" + '<span class="bad-seen">' + seen + "</span></button>" +
+      '<button type="button" class="bad-uh" aria-expanded="false"><i class="bad-dot" aria-hidden="true"></i>' + adminAv(u) + '<span class="bad-un"><b>' + esc(u.display_name || u.username) + "</b><small>@" + esc(u.username) + "</small></span>" + '<span class="bad-seen">' + seen + "</span></button>" +
       '<div class="bad-meta"><span class="' + (u.active_today ? "yes" : "") + '">' + (u.active_today ? "Active today" : "Not today") + "</span><span>" + u.days_active_7 + "/7 days</span><span>" + u.days_active_30 + "/30 days</span><span>Joined " + esc(dshort(u.joined_at)) + "</span></div>" +
       '<div class="bad-meta ai"><span>AI today: <b>' + ai.today.requests + "</b> req \u00b7 " + nf(ai.today.neurons) + " neurons" + (ai.today.neurons ? " (" + Math.round(ai.today.neurons / bud * 1000) / 10 + "% of budget)" : "") + "</span>" + limBadge(l, def) + "</div>" +
       '<div class="bad-x" hidden><div class="bmv-gl">AI used</div><div class="bad-tot"><span>Today <b>' + ai.today.requests + "</b> \u00b7 " + nf(ai.today.neurons) + " n</span><span>7 days <b>" + ai.d7.requests + "</b> \u00b7 " + nf(ai.d7.neurons) + " n</span><span>30 days <b>" + ai.d30.requests + "</b> \u00b7 " + nf(ai.d30.neurons) + " n</span></div>" + mods + gap +

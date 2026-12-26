@@ -1,4 +1,4 @@
-const VERSION = 'bibley-v152';
+const VERSION = 'bibley-v153';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
 const TEXT_CACHE = 'bibley-chapters-v1';
@@ -13,7 +13,9 @@ const SHELL = [
   './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
   './sections.json', './bibley-prophecies.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/favicon-32.png'
+  './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  // 2026-12-26 premade profile pictures (tools/avatars-build.py)
+  './avatars/dove.svg', './avatars/lamb.svg', './avatars/lion.svg', './avatars/fish.svg', './avatars/cross.svg', './avatars/crown-of-thorns.svg', './avatars/olive-branch.svg', './avatars/ark.svg', './avatars/burning-bush.svg', './avatars/scroll.svg', './avatars/lamp.svg', './avatars/shepherds-staff.svg', './avatars/wheat.svg', './avatars/grapevine.svg', './avatars/star.svg', './avatars/anchor.svg', './avatars/tablets.svg', './avatars/harp.svg', './avatars/loaves-and-fish.svg', './avatars/mustard-tree.svg', './avatars/empty-tomb.svg', './avatars/alpha-omega.svg', './avatars/praying-hands.svg', './avatars/sunrise.svg'
 ];
 const TEXT_HOSTS = ['bible-api.com', 'bolls.life', 'bible.helloao.org'];
 const NO_KEEP_HOSTS = ['labs.bible.org', 'api.esv.org'];
