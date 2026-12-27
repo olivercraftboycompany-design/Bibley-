@@ -61,13 +61,13 @@ async def main():
                 await pg.wait_for_selector(".vp-wrap.open .vp-sheet", timeout=5000); await pg.wait_for_timeout(350)
                 o = await pg.evaluate("""() => { const d = document.querySelector('.vp-sheet'), r = d.getBoundingClientRect(), cur = document.querySelector('.vp-row.cur');
                   return { role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'), lb: document.querySelector('.vp-list').getAttribute('role'), opt: document.querySelectorAll('.vp-row[role=option]').length,
-                    cur: cur && cur.dataset.id, ck: !!(cur && cur.querySelector('.vp-ck svg')), sel: cur && cur.getAttribute('aria-selected'), groups: [...document.querySelectorAll('.vp-gh')].map(g => g.textContent),
+                    cur: cur && cur.dataset.id, ck: !!(cur && cur.querySelector('.vp-ck svg')), sel: cur && cur.getAttribute('aria-selected'), groups: [...document.querySelectorAll('.vp-gh')].map(g => (g.querySelector('.vp-gh-n') || g).textContent),
                     top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth, vh: innerHeight, sticky: getComputedStyle(document.querySelector('.vp-gh')).position,
                     oneLine: [...document.querySelectorAll('.vp-row')].slice(0, 30).every(x => x.getBoundingClientRect().height < 60), focusIn: d.contains(document.activeElement),
                     longText: [...d.querySelectorAll('p')].length, liveTagged: [...document.querySelectorAll('.vp-row')].filter(x => x.querySelector('.vp-tag') && !BibleyCore.jsonBibles[x.dataset.id]).map(x => x.dataset.id), opts: document.getElementById('versionSelect').options.length }; }""")
                 check(tag + ": dialog + listbox roles, every translation listed", o["role"] == "dialog" and o["modal"] == "true" and o["lb"] == "listbox" and o["opt"] == o["opts"] and o["opt"] >= 60, o)
                 check(tag + ": current translation checked", o["cur"] == "kjv" and o["ck"] and o["sel"] == "true", o)
-                check(tag + ": short sticky group headers", o["groups"][0] == "Original languages" and all(len(g) <= 22 for g in o["groups"]) and o["sticky"] == "sticky" and "Ancient versions" in o["groups"], o["groups"])
+                check(tag + ": short sticky group headers", o["groups"][0] == "Original languages" and all(len(g) <= 26 for g in o["groups"]) and o["sticky"] == "sticky" and "Ancient versions" in o["groups"], o["groups"])
                 check(tag + ": rows on one line, no helper paragraphs", o["oneLine"] and o["longText"] == 0, "")
                 check(tag + ": focus inside the dialog", o["focusIn"], "")
                 check(tag + ": 'offline' tag only on saved whole Bibles", o["liveTagged"] == [], o["liveTagged"])

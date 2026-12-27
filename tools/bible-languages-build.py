@@ -4,6 +4,10 @@
 Run from the repo root once the sources are downloaded (all public domain or openly licensed):
     python3 tools/bible-languages-build.py --hao /tmp/hc --sword /tmp/sw/alm.zip [ids...]
 
+2026-12-27: the download-on-demand Bibles listed in tools/bible-languages.json (one per language, built the same way) are written
+to a separate folder that is served by the bibley-bibles Worker from Workers KV (https://bibley-bibles.bibley.workers.dev), not into the app:
+    python3 tools/bible-languages-build.py --hao /tmp/hc2 --catalog --out ../bibley-bibles-site --jobs 2 --report /tmp/lang-report.json
+
 Sources
   * Free Use Bible API complete JSON  https://bible.helloao.org/api/<hao-id>/complete.json (built from eBible.org USFM)
   * CrossWire SWORD module PorAlmeida1911 (KJV versification, GPL electronic edition of the public-domain 1911 text)
@@ -46,6 +50,28 @@ SOURCES = {
     "vie1934": ("hao", "vie_1934", "vi", "ltr"),
     "hinirv": ("hao", "HINIRV", "hi", "ltr"),
 }
+CATALOG = os.path.join(HERE, "bible-languages.json")
+RTL_CHARS = re.compile(r"[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]")
+LTR_CHARS = re.compile(r"[A-Za-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1200-\u137f\u3040-\u9fff\uac00-\ud7af]")
+
+
+def catalog_sources():
+    out = {}
+    try:
+        for o in json.load(open(CATALOG, encoding="utf-8")):
+            out[o["id"]] = ("hao", o["hao"], o["lang"], o["dir"])
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def text_dir(b):
+    """Direction from the letters themselves (the source metadata is sometimes wrong)."""
+    sample = " ".join(t for bk in (b[0], b[42]) for ch in bk[:3] for t in ch)
+    r, l = len(RTL_CHARS.findall(sample)), len(LTR_CHARS.findall(sample))
+    return "rtl" if r > l else "ltr"
+
+
 CODES = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split()
 SWORD_BOOKS = ["gen", "exod", "lev", "num", "deut", "josh", "judg", "ruth", "1sam", "2sam", "1kgs", "2kgs", "1chr", "2chr", "ezra",
                "neh", "esth", "job", "ps", "prov", "eccl", "song", "isa", "jer", "lam", "ezek", "dan", "hos", "joel", "amos", "obad",
@@ -59,6 +85,15 @@ PT_NAMES = ["Gênesis", "Êxodo", "Levítico", "Números", "Deuteronômio", "Jos
             "Marcos", "Lucas", "João", "Atos", "Romanos", "1 Coríntios", "2 Coríntios", "Gálatas", "Efésios", "Filipenses",
             "Colossenses", "1 Tessalonicenses", "2 Tessalonicenses", "1 Timóteo", "2 Timóteo", "Tito", "Filemom", "Hebreus",
             "Tiago", "1 Pedro", "2 Pedro", "1 João", "2 João", "3 João", "Judas", "Apocalipse"]
+# The Modern Hebrew source names most books in transliterated English (John = "ג'ון"); use the usual Hebrew names instead.
+HE_NAMES = ["בראשית", "שמות", "ויקרא", "במדבר", "דברים", "יהושע", "שופטים", "רות", "שמואל א", "שמואל ב", "מלכים א", "מלכים ב",
+            "דברי הימים א", "דברי הימים ב", "עזרא", "נחמיה", "אסתר", "איוב", "תהלים", "משלי", "קהלת", "שיר השירים", "ישעיהו", "ירמיהו",
+            "איכה", "יחזקאל", "דניאל", "הושע", "יואל", "עמוס", "עובדיה", "יונה", "מיכה", "נחום", "חבקוק", "צפניה", "חגי", "זכריה",
+            "מלאכי", "מתי", "מרקוס", "לוקס", "יוחנן", "מעשי השליחים", "אל הרומים", "הראשונה אל הקורינתים", "השנייה אל הקורינתים",
+            "אל הגלטים", "אל האפסים", "אל הפיליפים", "אל הקולוסים", "הראשונה אל התסלוניקים", "השנייה אל התסלוניקים",
+            "הראשונה אל טימותיאוס", "השנייה אל טימותיאוס", "אל טיטוס", "אל פילימון", "אל העברים", "יעקב", "הראשונה של פטרוס",
+            "השנייה של פטרוס", "הראשונה של יוחנן", "השנייה של יוחנן", "השלישית של יוחנן", "יהודה", "ההתגלות"]
+NAME_OVERRIDES = {"heb_mod": HE_NAMES}
 CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 
 
@@ -362,48 +397,146 @@ def fix_romans_doxology(raw):
     if len(rom) >= 16 and counts(rom)[13] == 26 and counts(rom)[15] == 24:
         for k in (24, 25, 26):
             rom[15][k + 1] = rom[13].pop(k)
+    elif len(rom) >= 16 and counts(rom)[13] == 23 and counts(rom)[15] == 26 and 27 not in rom[15]:
+        # 16:24 left out and the doxology numbered 24-26: put it back on 25-27 (16:24 stays empty, like the texts that omit it)
+        for k in (26, 25, 24):
+            if k in rom[15]:
+                rom[15][k + 1] = rom[15].pop(k)
+
+
+PLACEHOLDER = re.compile(r"[\W\d_]*")
+
+
+def drop_placeholders(raw):
+    """Some sources print a verse that is only a mark ("-", "_", "[36-37]", "(22:9)") where its words are in a bridged verse."""
+    n = 0
+    for bk in raw:
+        for ch in bk:
+            for v in [v for v, t in ch.items() if PLACEHOLDER.fullmatch(t or "")]:
+                del ch[v]
+                n += 1
+    return n
+
+
+# KJV verses that many translations leave out on purpose (later manuscripts): an empty slot here is an omission, not a bridge.
+OMITTED = {(39, 17, 21), (39, 18, 11), (39, 23, 14), (40, 7, 16), (40, 9, 44), (40, 9, 46), (40, 11, 26), (40, 15, 28), (41, 17, 36),
+           (41, 23, 17), (42, 5, 4), (43, 8, 37), (43, 15, 34), (43, 24, 7), (43, 28, 29), (44, 16, 24)}
+
+
+def mark_bridges(b, kjv, combined):
+    """The API keeps only the first number of a verse bridge (USFM "\\v 6-7" arrives as verse 6 and there is no verse 7), so in a
+    book whose verse counts match the KJV the slot after a bridged verse is empty. Mark such a verse combined ("6-7"), as the
+    aligned books are, so the reader shows the range instead of a gap. The verses many translations leave out on purpose
+    (OMITTED, e.g. Matthew 17:21) stay empty, and so does a slot with no verse before it in the chapter. Returns how many."""
+    inside = set()
+    for k, v in combined.items():
+        bi, c, _ = map(int, k.split("."))
+        inside.update((bi, c, x) for x in range(v[0], v[1] + 1))
+    n = 0
+    for bi, bk in enumerate(b):
+        for ci, ch in enumerate(bk):
+            vi = 1
+            while vi < len(ch):
+                if ch[vi] or not ch[vi - 1] or (bi, ci + 1, vi + 1) in OMITTED or (bi, ci + 1, vi + 1) in inside:
+                    vi += 1
+                    continue
+                p, e = vi - 1, vi
+                while e + 1 < len(ch) and not ch[e + 1] and (bi, ci + 1, e + 2) not in OMITTED and (bi, ci + 1, e + 2) not in inside:
+                    e += 1
+                if (bi, ci + 1, p + 1) not in inside:
+                    combined["%d.%d.%d" % (bi, ci + 1, p + 1)] = [p + 1, e + 1]
+                    n += 1
+                vi = e + 1
+    return n
+
+
+def build_one(args):
+    vid, kind, sid, lang, tdir, hao_dir, sword, out_dir = args
+    kd = json.load(gzip.open(os.path.join(ROOT, "bibles", "kjv.json.gz")))
+    kjv, kjv_titles = kd["b"], (kd.get("x") or {}).get("t", {})
+    if kind == "hao":
+        raw, titles0, names, meta = read_hao(os.path.join(hao_dir, sid + ".json"))
+        src = "bible.helloao.org/api/" + sid
+    else:
+        raw, titles0, names, meta = read_sword(sword, sid)
+        src = "crosswire.org SWORD " + sid
+    src_verses = sum(1 for bk in raw[:66] for ch in bk for t in ch.values() if t)
+    if vid in NAME_OVERRIDES:
+        names = list(NAME_OVERRIDES[vid])
+    placeholders = drop_placeholders(raw)
+    fix_romans_doxology(raw)
+    dropped = drop_additions(vid, raw)
+    b, titles, combined, moved, aligned = remap(raw, kjv, kjv_titles, titles0)
+    bridged = mark_bridges(b, kjv, combined)
+    found_dir = text_dir(b)
+    doc = {"v": vid, "src": src, "b": b, "lang": lang, "n": names}
+    x = {}
+    if titles:
+        x["t"] = titles
+    if combined:
+        x["c"] = combined
+    if x:
+        doc["x"] = x
+    if moved:
+        doc["vm"] = moved
+    if found_dir == "rtl":
+        doc["dir"] = "rtl"
+    data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    outp = os.path.join(out_dir, vid + ".json.gz")
+    with open(outp, "wb") as fh:
+        fh.write(gzip.compress(data, 9, mtime=0))
+    total = sum(1 for bk in b for ch in bk for t in ch)
+    empty_slots = [(bi, ci + 1, vi + 1) for bi, bk in enumerate(b) for ci, ch in enumerate(bk) for vi, t in enumerate(ch) if not t]
+    # an empty slot that is part of a combined verse ("1-2") is not missing text
+    covered = set()
+    for k, (v0, v1) in (combined or {}).items():
+        bi, c, _ = map(int, k.split("."))
+        for v in range(v0 + 1, v1 + 1):
+            covered.add((bi, c, v))
+    missing = [e for e in empty_slots if e not in covered]
+    empty_books = [CODES[bi] for bi, bk in enumerate(b) if not any(t for ch in bk for t in ch)]
+    rep = {"bytes": os.path.getsize(outp), "kjv_slots": total, "source_verses": src_verses, "empty_kjv_slots": len(empty_slots),
+           "missing": len(missing), "missing_pct": round(100.0 * len(missing) / total, 3), "combined": len(combined or {}),
+           "bridges": bridged, "placeholders": placeholders, "moved": sum(len(v) for v in moved.values()), "aligned_books": aligned, "dropped": dropped, "dir": found_dir,
+           "meta_dir": tdir, "empty_books": empty_books, "names": sum(1 for n in names if n),
+           "missing_sample": ["%s %d:%d" % (CODES[bi], c, v) for bi, c, v in missing[:12]]}
+    print(vid, json.dumps(rep, ensure_ascii=False), flush=True)
+    return vid, rep
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hao", default="/tmp/hc")
     ap.add_argument("--sword", default="/tmp/sw/alm.zip")
+    ap.add_argument("--catalog", action="store_true", help="build the download-on-demand Bibles in tools/bible-languages.json")
+    ap.add_argument("--out", default=os.path.join(ROOT, "bibles"))
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--report", default="")
+    ap.add_argument("--skip-done", action="store_true", help="skip ids whose output file already exists (with --report merging)")
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args()
-    kd = json.load(gzip.open(os.path.join(ROOT, "bibles", "kjv.json.gz")))
-    kjv, kjv_titles = kd["b"], (kd.get("x") or {}).get("t", {})
+    srcs = dict(catalog_sources()) if a.catalog else dict(SOURCES)
+    ids = a.ids or list(srcs)
+    os.makedirs(a.out, exist_ok=True)
     report = {}
-    for vid in (a.ids or list(SOURCES)):
-        kind, sid, lang, tdir = SOURCES[vid]
-        if kind == "hao":
-            raw, titles0, names, meta = read_hao(os.path.join(a.hao, sid + ".json"))
-            src = "bible.helloao.org/api/" + sid
-        else:
-            raw, titles0, names, meta = read_sword(a.sword, sid)
-            src = "crosswire.org SWORD " + sid
-        fix_romans_doxology(raw)
-        dropped = drop_additions(vid, raw)
-        b, titles, combined, moved, aligned = remap(raw, kjv, kjv_titles, titles0)
-        doc = {"v": vid, "src": src, "b": b, "lang": lang, "n": names}
-        x = {}
-        if titles:
-            x["t"] = titles
-        if combined:
-            x["c"] = combined
-        if x:
-            doc["x"] = x
-        if moved:
-            doc["vm"] = moved
-        if tdir == "rtl":
-            doc["dir"] = "rtl"
-        data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        outp = os.path.join(ROOT, "bibles", vid + ".json.gz")
-        with open(outp, "wb") as fh:
-            fh.write(gzip.compress(data, 9, mtime=0))
-        empty = sum(1 for bk in b for ch in bk for t in ch if not t)
-        report[vid] = {"bytes": os.path.getsize(outp), "moved": sum(len(v) for v in moved.values()), "empty_kjv_slots": empty,
-                       "aligned_books": aligned, "dropped": dropped}
-        print(vid, json.dumps(report[vid], ensure_ascii=False))
+    if a.report and os.path.exists(a.report):
+        report = json.load(open(a.report))
+    if a.skip_done:
+        ids = [i for i in ids if not (os.path.exists(os.path.join(a.out, i + ".json.gz")) and i in report)]
+    jobs = [(vid,) + tuple(srcs[vid]) + (a.hao, a.sword, a.out) for vid in ids]
+    if a.jobs > 1 and len(jobs) > 1:
+        import multiprocessing as mp
+        with mp.Pool(a.jobs) as pool:
+            for vid, rep in pool.imap_unordered(build_one, jobs):
+                report[vid] = rep
+                if a.report:
+                    json.dump(report, open(a.report, "w"), ensure_ascii=False, indent=1)
+    else:
+        for j in jobs:
+            vid, rep = build_one(j)
+            report[vid] = rep
+            if a.report:
+                json.dump(report, open(a.report, "w"), ensure_ascii=False, indent=1)
     return report
 
 

@@ -60,3 +60,11 @@ Thank you to both readers for giving their recordings away freely.
   Connectivity Solutions: **CC BY-SA 4.0**; the converted files are shared under CC BY-SA 4.0.
 - Almeida 1911 (Portuguese): public-domain text; electronic edition CrossWire `PorAlmeida1911` (**GNU GPL**); the converted file is GPL.
 - Built by `tools/bible-languages-build.py`, which re-numbers verses to the KJV numbering (details in `bibles/CREDITS.txt`).
+<!-- lang-bibles:start -->
+## Bibles in other languages that download when picked (added 2026-12-27)
+- 79 Bibles, one per language (51 CC BY-SA 4.0, 25 public domain, 1 CC BY-NC-SA 4.0, 1 CC BY 4.0, 1 CC BY-NC 4.0), from the Free Use Bible API (https://bible.helloao.org): eBible.org, app.library.bible, Wordproject
+  and the open-bibles project. Every licence and copyright line: `docs/TRANSLATIONS.md` section 1b and
+  https://bibley-bibles.bibley.workers.dev/CREDITS.txt. Not stored in this repository; served by the `bibley-bibles` Worker (`cloudflare/bibles/`).
+- Built by `tools/bible-languages-build.py --catalog` (KJV verse numbering, verse bridges marked) and `tools/bible-languages-publish.py`.
+
+<!-- lang-bibles:end -->

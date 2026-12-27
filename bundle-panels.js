@@ -1499,7 +1499,10 @@ try {
     const box = (id, title) => '<div class="bs-row bs-static ob-row" data-ob="' + esc(id) + '"><span class="bs-ic">' + IC.book + '</span><span class="bs-t">' + esc(title) + '<small class="ob-st" aria-live="polite">Checking\u2026</small></span><span class="ob-btns"></span></div>';
     el.innerHTML = '<p class="u-m-4px-6px-10px bs-note">Checked on this phone just now. \u201cSaved\u201d means the whole Bible is stored here and opens without internet.</p>' +
       (ids.indexOf(cur) < 0 ? group("You\u2019re reading", box(cur, O.versionName(cur)), "obcur") : "") +
-      group("Whole Bibles you can save", ids.map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
+      group("Whole Bibles you can save", ids.filter(id => !(O.isRemote && O.isRemote(id))).map(id => box(id, O.versionName(id) + (id === cur ? " \u00b7 reading now" : ""))).join(""), "objson") +
+      (O.isRemote && ids.some(id => O.isRemote(id)) ? group("Other languages \u00b7 download when you pick them",
+        '<label class="bs-row bs-static ob-find"><input type="search" class="ob-q" placeholder="Find a language" aria-label="Find a language" autocomplete="off" spellcheck="false"></label>' +
+        ids.filter(id => O.isRemote(id)).map(id => { const L = (C.langBibles || []).find(o => o.id === id) || {}; return box(id, (L.english ? L.english + (L.native && L.native !== L.english ? " \u00b7 " + L.native : "") + " \u2014 " : "") + O.versionName(id) + (id === cur ? " \u00b7 reading now" : "")); }).join(""), "oblang") : "") +
       '<p class="u-m-8px-6px bs-note">Other translations (NKJV, NLT and more) are copyrighted: Bibley can only keep the chapters you open, and the oldest are dropped after about 1,500 chapters. The NET reads online only and is never kept on this phone. The King James Version is also what Bibley 3.0 reads offline.</p>';
     const paint = (rowEl, st) => {
       if (!rowEl || !el.isConnected) return;
@@ -1508,7 +1511,7 @@ try {
       stEl.textContent = line(st) + (st.note && st.state !== "saved" ? " \u00b7 " + st.note : "");
       let edEl = rowEl.querySelector(".ob-ed");
       if (st.edition) { if (!edEl) { edEl = document.createElement("small"); edEl.className = "ob-st ob-ed"; stEl.insertAdjacentElement("afterend", edEl); } edEl.textContent = st.edition; } else if (edEl) edEl.remove();
-      bt.innerHTML = st.canSave ? (st.state === "saved" ? '<button type="button" class="fx-btn small" data-obrm="' + esc(id) + '">Remove</button>' : '<button type="button" class="fx-btn small primary" data-obsave="' + esc(id) + '">Save for offline</button>') : "";
+      bt.innerHTML = st.canSave ? (st.state === "saved" ? '<button type="button" class="fx-btn small" data-obrm="' + esc(id) + '">Remove</button>' : '<button type="button" class="fx-btn small primary" data-obsave="' + esc(id) + '">' + (O.isRemote && O.isRemote(id) ? "Download" + (O.size && O.size(id) ? " \u00b7 " + (O.size(id) / 1048576).toFixed(1) + " MB" : "") : "Save for offline") + '</button>') : "";
       const sb = bt.querySelector("[data-obsave]"), rb = bt.querySelector("[data-obrm]");
       if (sb) sb.onclick = async () => {
         OB_BUSY[id] = 1; paint(rowEl, st);
@@ -1520,6 +1523,8 @@ try {
         paint(rowEl, await O.remove(id)); toast(O.versionName(id) + " removed from this phone");
       };
     };
+    const q = el.querySelector(".ob-q");
+    if (q) q.addEventListener("input", () => { const v = q.value.trim().toLowerCase(); el.querySelectorAll('[data-anchor="oblang"] .ob-row, .ob-row').forEach(r => { if (!(O.isRemote && O.isRemote(r.dataset.ob))) return; r.hidden = !!v && r.textContent.toLowerCase().indexOf(v) < 0; }); });
     el.querySelectorAll(".ob-row").forEach(r => O.status(r.dataset.ob).then(st => paint(r, st), e => { const sm = r.querySelector(".ob-st"); if (sm) sm.textContent = "Couldn't check: " + String(e && e.message || e).slice(0, 80); }));
   } };
 
@@ -1960,7 +1965,7 @@ try {
     ["acct", "Backup files", "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.", "backup export import restore file json new phone", "data"],
     ["look", "Themes, fonts & text", "The Potter\u2019s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards, with a live preview.", "theme dark light sepia font size accent appearance potter potters wheel customize", "appearance"],
     ["look", "Modes", "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.", "modes night focus simple study prayer accessibility sunset schedule", "modes"],
-    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 30 whole-Bible files (15 English and 15 in other languages: Spanish, Portuguese, French, German, Italian, Russian, Chinese, Korean, Arabic, Latin, Tagalog, Vietnamese and Hindi; public domain or openly licensed) save whole with Save for offline; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
+    ["look", "Offline Bibles", "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 30 whole-Bible files (15 English and 15 in other languages: Spanish, Portuguese, French, German, Italian, Russian, Chinese, Korean, Arabic, Latin, Tagalog, Vietnamese and Hindi; public domain or openly licensed) save whole with Save for offline; 79 more Bibles, one in each of 79 more languages (Swahili, Japanese, Hebrew, Persian, Dutch, Polish and more), download the first time you pick them, show a progress bar, stay on the phone for offline reading and can be removed here or with the bin icon in the translation picker; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.", "offline download bible translations no internet save for offline", "offline"],
     ["look", "Widgets", "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.", "widgets home screen android", NAT ? "widgets" : ""],
     ["read", "How Recap counts", "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.", "recap counts recorded how honest time in bibley", "study"],
     ["read", "How progress is counted", "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.", "reading progress counted percent verses chapters", "study"],
@@ -2081,7 +2086,7 @@ try {
     el.innerHTML = '<div class="bs-card bs-prose">' +
       "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, chats, and data from older versions) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
-        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
+        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Bibles in other languages download once, when you pick one, from <b>bibley-bibles.bibley.workers.dev</b> (Bibley's own Cloudflare Worker; no account or cookie is sent) and then stay on this device. Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
       sec("Asking the AI",
         "<p><b>Bibley on this device (3.0 / 4.0):</b> your questions stay on this phone. Its files download once from <b>huggingface.co</b>, <b>cdn.jsdelivr.net</b> and GitHub, which only see your IP.</p>" +
         "<p><b>Bibley API</b> (the usual pick when you're signed out): your question, the chapter you're reading, the last few messages of this chat, a short summary of older messages and, if memory is on, what Bibley remembers about you go to Bibley's server <b>bibley-ai-proxy.vercel.app</b> (Vercel), which asks <b>Groq</b> or <b>Google Gemini</b> to write the answer.</p>" +

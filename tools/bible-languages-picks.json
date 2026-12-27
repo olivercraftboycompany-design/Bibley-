@@ -1,0 +1,686 @@
+{
+ "note": "Languages with a complete Bible on bible.helloao.org (2026-12-27) and how each was handled; built by the selection step for tools/bible-languages.json",
+ "have": [
+  "arb",
+  "ben",
+  "ces",
+  "cmn",
+  "deu",
+  "eng",
+  "fra",
+  "hin",
+  "ita",
+  "kor",
+  "lat",
+  "por",
+  "ron",
+  "rus",
+  "spa",
+  "tgl",
+  "vie"
+ ],
+ "skipped": [
+  {
+   "lang": "amh",
+   "name": "አማርኛ",
+   "en": "Amharic",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "amh_amh"
+   ]
+  },
+  {
+   "lang": "azb",
+   "name": "South Azerbaijani",
+   "en": "South Azerbaijani",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "azb_bsa"
+   ]
+  },
+  {
+   "lang": "bak",
+   "name": "Bashkir",
+   "en": "Bashkir",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bak_ibtc"
+   ]
+  },
+  {
+   "lang": "bba",
+   "name": "Baatonum",
+   "en": "Baatonum",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bba_sim"
+   ]
+  },
+  {
+   "lang": "bel",
+   "name": "беларуская",
+   "en": "Belarusian",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bel_jfc"
+   ]
+  },
+  {
+   "lang": "bod",
+   "name": "བོད་སྐད་",
+   "en": "Tibetan",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bod_ntb"
+   ]
+  },
+  {
+   "lang": "bqc",
+   "name": "Boko (Benin)",
+   "en": "Boko (Benin)",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bqc_sim"
+   ]
+  },
+  {
+   "lang": "bxr",
+   "name": "Buriat",
+   "en": "Buriat",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "bxr_ibtc"
+   ]
+  },
+  {
+   "lang": "cab",
+   "name": "Garifuna",
+   "en": "Garifuna",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "cab_sblg"
+   ]
+  },
+  {
+   "lang": "cac",
+   "name": "Chuj",
+   "en": "Chuj",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "cac_wbt"
+   ]
+  },
+  {
+   "lang": "chk",
+   "name": "Chuukese",
+   "en": "Chuukese",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "chk_bsm"
+   ]
+  },
+  {
+   "lang": "cuk",
+   "name": "San Blas Kuna",
+   "en": "San Blas Kuna",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "cuk_nvs"
+   ]
+  },
+  {
+   "lang": "dan",
+   "name": "dansk",
+   "en": "Danish",
+   "why": [
+    "unclear"
+   ],
+   "ids": [
+    "dan_det"
+   ]
+  },
+  {
+   "lang": "dop",
+   "name": "Lukpa",
+   "en": "Lukpa",
+   "why": [
+    "incomplete(23692 verses)"
+   ],
+   "ids": [
+    "dop_sim"
+   ]
+  },
+  {
+   "lang": "gub",
+   "name": "Guajajára",
+   "en": "Guajajára",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "gub_wbt"
+   ]
+  },
+  {
+   "lang": "gun",
+   "name": "Mbyá Guaraní",
+   "en": "Mbyá Guaraní",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "gun_wbt"
+   ]
+  },
+  {
+   "lang": "hch",
+   "name": "Huichol",
+   "en": "Huichol",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "hch_wb2"
+   ]
+  },
+  {
+   "lang": "hmo",
+   "name": "Hiri Motu",
+   "en": "Hiri Motu",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "hmo_png"
+   ]
+  },
+  {
+   "lang": "hrv",
+   "name": "hrvatski",
+   "en": "Croatian",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "hrv_hrsdc"
+   ]
+  },
+  {
+   "lang": "hui",
+   "name": "Huli",
+   "en": "Huli",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "hui_png"
+   ]
+  },
+  {
+   "lang": "kaa",
+   "name": "Kara-Kalpak",
+   "en": "Kara-Kalpak",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "kaa_ibtc",
+    "kaa_ibtl"
+   ]
+  },
+  {
+   "lang": "kij",
+   "name": "Kilivila",
+   "en": "Kilivila",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "kij_png"
+   ]
+  },
+  {
+   "lang": "kpg",
+   "name": "Kapingamarangi",
+   "en": "Kapingamarangi",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "kpg_kpt"
+   ]
+  },
+  {
+   "lang": "ksd",
+   "name": "Kuanua",
+   "en": "Kuanua",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "ksd_png"
+   ]
+  },
+  {
+   "lang": "lit",
+   "name": "lietuvių",
+   "en": "Lithuanian",
+   "why": [
+    "incomplete(7006 verses)"
+   ],
+   "ids": [
+    "lit_tpv"
+   ]
+  },
+  {
+   "lang": "mam",
+   "name": "Mam",
+   "en": "Mam",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "mam_ost"
+   ]
+  },
+  {
+   "lang": "meu",
+   "name": "Motu",
+   "en": "Motu",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "meu_png"
+   ]
+  },
+  {
+   "lang": "mhr",
+   "name": "Mari",
+   "en": "Mari",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "mhr_mmu"
+   ]
+  },
+  {
+   "lang": "mps",
+   "name": "Dadibi",
+   "en": "Dadibi",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "mps_tbl"
+   ]
+  },
+  {
+   "lang": "mri",
+   "name": "Māori",
+   "en": "Māori",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "mri_2012"
+   ]
+  },
+  {
+   "lang": "nch",
+   "name": "Central Huasteca Nahuatl",
+   "en": "Central Huasteca Nahuatl",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "nch_tbl"
+   ]
+  },
+  {
+   "lang": "nhe",
+   "name": "Eastern Huasteca Nahuatl",
+   "en": "Eastern Huasteca Nahuatl",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "nhe_tbl"
+   ]
+  },
+  {
+   "lang": "nhw",
+   "name": "Western Huasteca Nahuatl",
+   "en": "Western Huasteca Nahuatl",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "nhw_tbl"
+   ]
+  },
+  {
+   "lang": "oss",
+   "name": "ирон",
+   "en": "Ossetic",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "oss_ibtc"
+   ]
+  },
+  {
+   "lang": "poh",
+   "name": "Poqomchi'",
+   "en": "Poqomchi'",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "poh_pok"
+   ]
+  },
+  {
+   "lang": "pon",
+   "name": "Pohnpeian",
+   "en": "Pohnpeian",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "pon_ssp",
+    "pon_sspon"
+   ]
+  },
+  {
+   "lang": "qub",
+   "name": "Huallaga Huánuco Quechua",
+   "en": "Huallaga Huánuco Quechua",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "qub_wbt"
+   ]
+  },
+  {
+   "lang": "rif",
+   "name": "Riffian",
+   "en": "Riffian",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "rif_ati",
+    "rif_lti",
+    "rif_tti"
+   ]
+  },
+  {
+   "lang": "rmc",
+   "name": "Carpathian Romani",
+   "en": "Carpathian Romani",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "rmc_the"
+   ]
+  },
+  {
+   "lang": "rop",
+   "name": "Kriol",
+   "en": "Kriol",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "rop_wbt"
+   ]
+  },
+  {
+   "lang": "rug",
+   "name": "Roviana",
+   "en": "Roviana",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "rug_wbt"
+   ]
+  },
+  {
+   "lang": "som",
+   "name": "Soomaali",
+   "en": "Somali",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "som_sim"
+   ]
+  },
+  {
+   "lang": "sus",
+   "name": "Susu",
+   "en": "Susu",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "sus_apb",
+    "sus_pbt"
+   ]
+  },
+  {
+   "lang": "suz",
+   "name": "Sunwar",
+   "en": "Sunwar",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "suz_wbt"
+   ]
+  },
+  {
+   "lang": "tbz",
+   "name": "Ditammari",
+   "en": "Ditammari",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tbz_sim"
+   ]
+  },
+  {
+   "lang": "tod",
+   "name": "Toma",
+   "en": "Toma",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tod_pbt"
+   ]
+  },
+  {
+   "lang": "tpi",
+   "name": "Tok Pisin",
+   "en": "Tok Pisin",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tpi_png",
+    "tpi_pngon"
+   ]
+  },
+  {
+   "lang": "tuk",
+   "name": "türkmen dili",
+   "en": "Turkmen",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tuk_ibtc",
+    "tuk_ibtl"
+   ]
+  },
+  {
+   "lang": "tur",
+   "name": "Türkçe",
+   "en": "Turkish",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tur_ytc"
+   ]
+  },
+  {
+   "lang": "tyv",
+   "name": "Tuvinian",
+   "en": "Tuvinian",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "tyv_ibtc"
+   ]
+  },
+  {
+   "lang": "uzn",
+   "name": "o‘zbek",
+   "en": "Uzbek",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "uzn_ibtc",
+    "uzn_ibtl"
+   ]
+  },
+  {
+   "lang": "yap",
+   "name": "Yapese",
+   "en": "Yapese",
+   "why": [
+    "nd"
+   ],
+   "ids": [
+    "yap_bsm"
+   ]
+  }
+ ],
+ "picked": [
+  "ach_abr",
+  "asm_irv",
+  "beo_pio",
+  "bfz_tlf",
+  "bgc_tlf",
+  "bhd_tlf",
+  "bis_obb",
+  "ceb_ulb",
+  "cek_akb",
+  "ckb_bib",
+  "cth_bcf",
+  "czt_zb",
+  "drs_wft",
+  "dwr_ent",
+  "epo_bfb",
+  "ewe_bib",
+  "fin_wp",
+  "gax_twf",
+  "gaz_bib",
+  "gmv_etw",
+  "gof_etw",
+  "guj_irv",
+  "hat_pds",
+  "hau_bib",
+  "haw_868",
+  "heb_mod",
+  "hil_bib",
+  "hlt_mcs",
+  "hne_twf",
+  "hun_wp",
+  "ibb_bib",
+  "ibo_wp",
+  "ilo_ulb",
+  "ind_ayt",
+  "jpn_kou",
+  "kan_irv",
+  "kbq_wbt",
+  "kfx_osj",
+  "kik_bib",
+  "kos_pub",
+  "lao_bib",
+  "lin_bib",
+  "lug_bib",
+  "luo_bib",
+  "mal_fbf",
+  "mar_irv",
+  "mdy_twf",
+  "mkw_wbt",
+  "msy_pbt",
+  "mya_jvb",
+  "nde_bib",
+  "nld_",
+  "nme_nz",
+  "nob_wp",
+  "npi_ulb",
+  "nya_bib",
+  "nyn_bsu",
+  "ory_irv",
+  "pan_irv",
+  "pes_pbs",
+  "pol_wp",
+  "run_bib",
+  "shr_buk",
+  "sin_wp",
+  "sna_bib",
+  "srp_dkc",
+  "swe_wp",
+  "swh_bib",
+  "tam_irv",
+  "tdx_sle",
+  "tel_wp",
+  "tha_com",
+  "ton_png",
+  "twi_aka",
+  "uig_ara",
+  "ukr_pan",
+  "urd_oucv",
+  "wol_mbs",
+  "yal_pbt",
+  "yor_wp"
+ ]
+}

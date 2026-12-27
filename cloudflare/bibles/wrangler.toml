@@ -1,0 +1,12 @@
+# Bibley Bibles: download-on-demand Bibles in other languages, served from Workers KV (separate from bibley-api).
+name = "bibley-bibles"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "BIBLES"
+id = "28f30694e17949f5acc437baf332bc1a"
+
+[observability]
+enabled = false

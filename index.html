@@ -59,7 +59,7 @@ nv.serviceWorker.addEventListener("controllerchange",check);
 api.state="off";check();
 }catch(e){}})();</script>
 <title>Bibley &#x2014; Bible Reader</title>
-<meta name="description" content="Read the Bible in 72 versions in 20 languages (30 offline as JSON), compare translations, and study with an AI helper. Chapters you've read work offline." />
+<meta name="description" content="Read the Bible in 151 versions in 99 languages (30 offline as JSON, 79 more download when you pick them), compare translations, and study with an AI helper. Chapters you've read work offline." />
 <meta name="theme-color" content="#0f1524" />
 <meta name="color-scheme" content="dark" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -547,6 +547,7 @@ api.state="off";check();
 </div>
 
 <script src="bundle-core.js"></script>
+<script src="bible-languages.js"></script>
 <script>
 (() => {
   const DB_NAME = "bible_reader_db";
@@ -727,6 +728,12 @@ api.state="off";check();
     vie1934:{hao:"vie_1934", lang:"vi", lic:"public domain", ed:"Vietnamese Bible 1925/1934 (eBible.org vie1934)", got:"2026-12-24"},
     hinirv:{hao:"HINIRV", lang:"hi", lic:"CC BY-SA 4.0, Bridge Connectivity Solutions", ed:"Hindi Indian Revised Version, \u00a9 2017-2019 Bridge Connectivity Solutions (eBible.org hin2017)", got:"2026-12-24"}
   };
+  // 2026-12-27: one Bible per language that downloads when picked (bible-languages.js, files on Cloudflare Pages, not in the app)
+  const REMOTE_BIBLE_BASE = "https://bibley-bibles.bibley.workers.dev/";
+  const LANG_BIBLES = Array.isArray(window.BIBLEY_LANG_BIBLES) ? window.BIBLEY_LANG_BIBLES : [];
+  LANG_BIBLES.forEach(o=>{ if(!o || !o.id || JSON_BIBLES[o.id]) return; JSON_BIBLES[o.id] = Object.assign({ hao:o.hao, lang:o.lang, lic:o.lic+(o.cr ? ", "+String(o.cr).replace(/^copyright\s*\u00a9?\s*[\d\s,\u2013-]*/i,"").replace(/\s*\(.*$/,"") : ""), ed:o.title+" ("+o.en+(o.cr ? ", "+o.cr : "")+"; Free Use Bible API "+o.hao+"; verse numbers set to the KJV's)", got:o.got, remote:1, bytes:o.bytes||0, sha:String(o.sha256||"").slice(0,12), native:o.native, english:o.english }, o.dir==="rtl" ? { dir:"rtl" } : {}); });
+  function isRemoteBible(v){ return !!(JSON_BIBLES[v] && JSON_BIBLES[v].remote); }
+  function bibleFileUrl(v){ return isRemoteBible(v) ? REMOTE_BIBLE_BASE+v+".json.gz"+(JSON_BIBLES[v].sha ? "?v="+JSON_BIBLES[v].sha : "") : JSON_BIBLE_BASE+v+".json.gz"; }
   function versionLang(v){ const jb=JSON_BIBLES[v]; return jb && jb.lang ? jb.lang : ({arbnav:"ar", hbomas:"he", benirv:"bn", rccv:"ro", bkr:"cs", cherokee:"chr"})[v] || "en"; }
   function versionDir(v){ const jb=JSON_BIBLES[v]; return (jb && jb.dir) || ({arbnav:"rtl", hbomas:"rtl"})[v] || "ltr"; }
   function nativeBookName(v, bookIdx){ const d=jsonBibleMem[v]; const n=d && Array.isArray(d.n) ? String(d.n[bookIdx]||"").trim() : ""; if(!n) return ""; return n===n.toUpperCase() && n!==n.toLowerCase() ? n.charAt(0)+n.slice(1).toLowerCase().replace(/(\s)(\S)/g,(m,a,b)=> a+b.toUpperCase()) : n; }
@@ -856,6 +863,17 @@ api.state="off";check();
       ["hbomas","Hebrew Masoretic \u2014 Old Testament"]
     ]]
   ];
+  (function addLanguageGroups(){
+    const oi = VERSION_GROUPS.findIndex(g=> g[0]==="Other languages");
+    const isLang = g=> /\u00b7/.test(g[0]) && !/^Offline JSON/.test(g[0]);
+    const first = VERSION_GROUPS.findIndex(isLang);
+    const extra = LANG_BIBLES.filter(o=> o && o.id).map(o=> [(o.native && o.native.toLowerCase()!==String(o.english).toLowerCase() ? o.native+" \u00b7 "+o.english : o.english+" \u00b7 "+o.english), [[o.id, o.code+" \u2014 "+o.title+" ("+o.english+")"]]]);
+    if(first<0 || oi<0){ VERSION_GROUPS.push(...extra); return; }
+    const langs = VERSION_GROUPS.slice(first, oi).concat(extra);
+    const en = g=> String(g[0].split(" \u00b7 ").pop()||"").toLowerCase();
+    langs.sort((a,b)=> en(a).localeCompare(en(b)));
+    VERSION_GROUPS.splice(first, oi-first, ...langs);
+  })();
   const VERSIONS = VERSION_GROUPS.flatMap(g=> g[1]);
   const BOLLS_CODES = { nkjv:"NKJV", esv:"ESV", nlt:"NLT", csb:"CSB17", nasb:"NASB", lsb:"LSB", mev:"MEV", rsv:"RSV", ceb:"CEB", amp:"AMP", msg:"MSG", gnt:"GNT", erv:"ERV", nlv:"NLV", gnv:"GNV", lsv:"LSV", cjb:"CJB", tlv:"TLV", ylt:"YLT", nrsv:"NRSVCE", isv:"ISV", cev:"CEVD", nabre:"NABRE", rsvce:"RSV2CE", njb:"NJB1985",
     gntd:"GNTD", auv:"AUV", wpnt:"WPNT", ts2009:"TS2009", lxxe:"LXXE", spe:"SPE", lbp:"LBP" };
@@ -1022,6 +1040,29 @@ api.state="off";check();
     if(t) try { t(versionName(id)+" couldn't be saved for offline: "+error+". It reads online for now.", 6000); } catch(e){}
     console.warn("[Offline Bibles] "+id+" not saved: "+error);
   }
+  // Downloads a whole-Bible file, telling the page how far it has got ("bibley-bible-progress": id, loaded, total, done, error).
+  const bibleDl = {};
+  function bibleProgress(d){ try { window.dispatchEvent(new CustomEvent("bibley-bible-progress", { detail: d })); } catch(e){} }
+  async function fetchBibleFile(id, ms, quiet){
+    const jb = JSON_BIBLES[id] || {}, url = bibleFileUrl(id), big = !!jb.remote;
+    if(quiet || !big) return fetchWithTimeout(url, {}, big ? Math.max(ms, 120000) : ms);
+    const total0 = jb.bytes || 0;
+    bibleDl[id] = { loaded:0, total:total0 }; bibleProgress({ id, loaded:0, total:total0 });
+    try {
+      const res = await fetchWithTimeout(url, {}, Math.max(ms, 120000));
+      if(!res.ok || !res.body || typeof res.body.getReader!=="function"){ delete bibleDl[id]; bibleProgress({ id, done:true, error: res.ok ? "" : "error "+res.status }); return res; }
+      const total = parseInt(res.headers.get("content-length")||"0",10) || total0;
+      const rd = res.body.getReader(), parts = []; let loaded = 0, last = 0;
+      for(;;){
+        const { done, value } = await rd.read(); if(done) break;
+        parts.push(value); loaded += value.length;
+        const now = Date.now(); if(now-last > 120){ last = now; bibleDl[id] = { loaded, total }; bibleProgress({ id, loaded, total }); }
+      }
+      const buf = new Uint8Array(loaded); let o = 0; parts.forEach(p=>{ buf.set(p, o); o += p.length; });
+      delete bibleDl[id]; bibleProgress({ id, loaded, total: Math.max(total, loaded), done:true });
+      return new Response(buf, { status: res.status, headers: { "content-type": "application/octet-stream" } });
+    } catch(e){ delete bibleDl[id]; bibleProgress({ id, done:true, error: String(e && e.message || e).slice(0,80) }); throw e; }
+  }
   async function gunzipToText(buf){
     const u8 = new Uint8Array(buf);
     if(!(u8[0]===0x1f && u8[1]===0x8b)) return new TextDecoder().decode(u8);
@@ -1037,7 +1078,7 @@ api.state="off";check();
       if(d && Array.isArray(d.b) && d.b.length===66) jsonBibleStore[id] = { ok:true };
       if(!d || !Array.isArray(d.b) || d.b.length!==66){
         if(!navigator.onLine) throw new Error("offline");
-        const res = await fetchWithTimeout(JSON_BIBLE_BASE+id+".json.gz", {}, 45000);
+        const res = await fetchBibleFile(id, 45000);
         if(!res.ok) throw new Error("json-bible-"+res.status);
         d = JSON.parse(await gunzipToText(await res.arrayBuffer()));
         if(!d || !Array.isArray(d.b) || d.b.length!==66) throw new Error("json-bible-bad");
@@ -1058,7 +1099,7 @@ api.state="off";check();
     jsonBibleRefreshing[id] = 1;
     (async ()=>{
       try {
-        const res = await fetchWithTimeout(JSON_BIBLE_BASE+id+".json.gz", {}, 90000); if(!res.ok) return;
+        const res = await fetchBibleFile(id, 90000, true); if(!res.ok) return;
         const nd = JSON.parse(await gunzipToText(await res.arrayBuffer()));
         if(!nd || !Array.isArray(nd.b) || nd.b.length!==66 || (nd.dv||1) < want) return;
         jsonBibleMem[id] = nd;
@@ -1152,7 +1193,7 @@ api.state="off";check();
     let d = jsonBibleMem[v];
     if(!d){
       if(navigator.onLine===false) throw new Error("You're offline. Connect to the internet to download "+versionName(v)+".");
-      const res = await fetchWithTimeout(JSON_BIBLE_BASE+v+".json.gz", {}, 90000);
+      const res = await fetchBibleFile(v, 90000);
       if(!res.ok) throw new Error("The download failed (error "+res.status+")");
       d = JSON.parse(await gunzipToText(await res.arrayBuffer()));
       if(!d || !Array.isArray(d.b) || d.b.length!==66) throw new Error("The downloaded file was damaged");
@@ -1165,7 +1206,12 @@ api.state="off";check();
     jsonBibleStore[v] = { ok:true };
     return offlineStatus(v);
   }
-  async function removeBibleOffline(v){ await bibleDbDel(v); delete jsonBibleStore[v]; delete offlineFailToasted[v]; return offlineStatus(v); }
+  async function removeBibleOffline(v){
+    await bibleDbDel(v); delete jsonBibleStore[v]; delete offlineFailToasted[v];
+    if(isRemoteBible(v) && !(panes.a.version===v || (compareMode && panes.b.version===v))){ delete jsonBibleMem[v]; Object.keys(cache).forEach(k=>{ if(k.indexOf(v+"/")===0) delete cache[k]; }); }
+    try { window.dispatchEvent(new CustomEvent("bibley-bible-removed", { detail: { id: v } })); } catch(e){}
+    return offlineStatus(v);
+  }
   function parseRef(ref){
     const x = String(ref).trim().match(/^(.+?)\s+(\d+):(\d+)\s*[-\u2013]\s*(\d+):(\d+)$/);
     if(x){
@@ -3330,7 +3376,8 @@ ${ANSWER_FORMAT_RULE}`;
     getChapter: async (version, bookIdx, chapter)=>{ const key=version+"/"+BOOKS[bookIdx][0]+"/"+chapter; if(cache[key]) return cache[key]; const v = await externalChapter(version, bookIdx, chapter); cache[key]=v; if(version==="esv") trimEsvMemory(key); return v; },
     selectedVerse: ()=> selectedVerse, switchTab: (t)=> switchTab(t), openAi: (t)=> openAi(t), currentTab: ()=> currentTab,
     jsonBibles: JSON_BIBLES, notBundledNote: NOT_BUNDLED_NOTE, aiMaySeeText: (v)=> aiMaySeeText(v), isJsonBibleSaved: (id)=> isJsonBibleSaved(id), sourceLabel: (v)=> sourceLabel(v),
-    offline: { status: (v)=> offlineStatus(v), save: (v)=> saveBibleOffline(v), remove: (v)=> removeBibleOffline(v), jsonIds: ()=> Object.keys(JSON_BIBLES), versionName: (v)=> versionName(v), current: ()=> panes.a.version, chapters: ALL_CHAPTERS }
+    langBibles: LANG_BIBLES, isRemoteBible: (v)=> isRemoteBible(v), downloading: (v)=> bibleDl[v] || null,
+    offline: { status: (v)=> offlineStatus(v), save: (v)=> saveBibleOffline(v), remove: (v)=> removeBibleOffline(v), jsonIds: ()=> Object.keys(JSON_BIBLES), isRemote: (v)=> isRemoteBible(v), size: (v)=> (JSON_BIBLES[v] && JSON_BIBLES[v].bytes) || 0, versionName: (v)=> versionName(v), current: ()=> panes.a.version, chapters: ALL_CHAPTERS }
   };
 
   renderBookmarkList(); renderBookList(""); renderChapterGrid(); loadPane("a"); updateBookmarkUI();

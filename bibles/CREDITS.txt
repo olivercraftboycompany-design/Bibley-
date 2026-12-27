@@ -52,3 +52,8 @@ clementine Clementine Vulgate 1598            public domain                     
 tglulb    Tagalog Unlocked Literal Bible      CC BY-SA 4.0, Door43              helloao tgl_ulb   (ebible tglulb)
 vie1934   Vietnamese Bible 1925/1934          public domain                     helloao vie_1934  (ebible vie1934)
 hinirv    Hindi Indian Revised Version        CC BY-SA 4.0, Bridge Connectivity Solutions   helloao HINIRV (ebible hin2017)
+
+Download-on-demand Bibles in other languages (added 2026-12-27, sw bibley-v154): 79 files, one per language, NOT in this folder.
+Served by the bibley-bibles Worker from Workers KV at https://bibley-bibles.bibley.workers.dev/<id>.json.gz (same schema as above; built by
+tools/bible-languages-build.py --catalog, list in bible-languages.js and tools/bible-languages.json, licences in docs/TRANSLATIONS.md 1b
+and https://bibley-bibles.bibley.workers.dev/CREDITS.txt). Verse bridges that the API flattens ("6-7" sent as 6) are marked in x.c.
