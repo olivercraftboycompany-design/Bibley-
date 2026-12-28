@@ -31,6 +31,7 @@ for (const [u, n] of [["oliver", "Oliver"], ["ray", "Ray"], ["boris", "Boris"], 
   const j = await call(null, "POST", "/api/fs/account", { username: u, display_name: n }); T[u] = { token: j.token, user: { id: j.user.id, username: u, display_name: n } };
 }
 const me = T.oliver.token;
+env.FELLOWSHIP_APP_REPORT_OWNER_ID=T.oliver.user.id;
 for (const u of ["ray", "boris", "anna", "kristiyan", "aurelius"]) { await call(me, "POST", "/api/fs/friends/requests", { username: u }); if (u !== "aurelius") await call(T[u].token, "POST", "/api/fs/friends/requests", { username: "oliver" }); }
 await call(me, "PATCH", "/api/fs/me", { status: "You can be sure of a life after death" });
 for (const [u, lines] of [["ray", ["Did you read Romans 8 today?", "Verse 28 stood out to me"]], ["anna", ["Love you, see you Sunday"]], ["kristiyan", ["See you later friend."]]]) {

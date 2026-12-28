@@ -1,0 +1,24 @@
+-- Apply once before deploying the Fellowship tools worker. Existing channels remain ordinary and visible as before.
+ALTER TABLE fs_channels ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE fs_channels ADD COLUMN announcement INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE fs_channels ADD COLUMN slow_seconds INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE fs_communities ADD COLUMN icon TEXT;
+ALTER TABLE fs_messages ADD COLUMN reply_id TEXT;
+ALTER TABLE fs_messages ADD COLUMN forward_text TEXT;
+ALTER TABLE fs_messages ADD COLUMN edited_at INTEGER;
+ALTER TABLE fs_messages ADD COLUMN deleted_at INTEGER;
+ALTER TABLE fs_messages ADD COLUMN poll_json TEXT;
+ALTER TABLE fs_messages ADD COLUMN activity_at INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS fs_roles (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, color TEXT NOT NULL, powers TEXT NOT NULL, UNIQUE(community_id,name COLLATE NOCASE));
+CREATE TABLE IF NOT EXISTS fs_member_roles (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY(community_id,user_id,role_id));
+CREATE TABLE IF NOT EXISTS fs_channel_roles (channel_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY(channel_id,role_id));
+CREATE TABLE IF NOT EXISTS fs_channel_members (channel_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(channel_id,user_id));
+CREATE TABLE IF NOT EXISTS fs_bans (community_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(community_id,user_id));
+CREATE TABLE IF NOT EXISTS fs_slow_mode (channel_id TEXT NOT NULL,user_id TEXT NOT NULL,last_post INTEGER NOT NULL,PRIMARY KEY(channel_id,user_id));
+CREATE TABLE IF NOT EXISTS fs_reactions (message_id TEXT NOT NULL,user_id TEXT NOT NULL,reaction TEXT NOT NULL,PRIMARY KEY(message_id,user_id,reaction));
+CREATE TABLE IF NOT EXISTS fs_votes (message_id TEXT NOT NULL,user_id TEXT NOT NULL,choice INTEGER NOT NULL,PRIMARY KEY(message_id,user_id));
+CREATE TABLE IF NOT EXISTS fs_reports (id TEXT PRIMARY KEY, community_id TEXT, channel_id TEXT, message_id TEXT, reporter_id TEXT NOT NULL, path TEXT NOT NULL, reason TEXT NOT NULL, excerpt TEXT, created_at INTEGER NOT NULL, resolved_at INTEGER);
+CREATE INDEX IF NOT EXISTS fs_reports_inbox ON fs_reports(community_id,path,created_at);
+CREATE TABLE IF NOT EXISTS fs_pings (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, label TEXT NOT NULL, role_id TEXT NOT NULL, UNIQUE(community_id,label COLLATE NOCASE));
+CREATE TABLE IF NOT EXISTS fs_mentions (message_id TEXT NOT NULL,user_id TEXT NOT NULL,channel_id TEXT NOT NULL,community_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,message_id));
+CREATE INDEX IF NOT EXISTS fs_mentions_channel ON fs_mentions(user_id,channel_id,created_at);
