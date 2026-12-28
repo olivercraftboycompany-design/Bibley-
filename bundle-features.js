@@ -20,7 +20,7 @@ try {
       navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
         const inApp = !!(window.AndroidApp || window.__isAndroidApp || /; wv\)|OliverApp\//.test(navigator.userAgent || ''));
         navigator.serviceWorker.ready.then(r => { if (r.active) { r.active.postMessage({ type: 'coi', off: inApp }); r.active.postMessage({ type: 'warm' }); } }).catch(() => {});
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && reg && reg.update) reg.update().catch(() => {}); });
       }).catch(err => console.warn('Service worker not registered', err));
     };
     if (document.readyState === 'complete') register(); else { window.addEventListener('load', register); setTimeout(register, 2000); }
@@ -13694,12 +13694,16 @@ try {
     var fail = function (err) { if (!run.alive || ended) return; run.alive = false; clearTimeout(dog); unbind(); e.failed = true; if (cur && cur.run === run) cur = null; try { a.pause(); } catch (x) {} if (o.onFail) o.onFail(err || new Error("recording failed"), started ? lastFrac : (o.frac || 0)); };
     var lastFrac = o.frac || 0;
     var onErr = function () { fail(new Error("recording could not load")); };
-    var onPlaying = function () { if (!run.alive) return; clearTimeout(dog); if (!started) { started = true; if (o.onStart) o.onStart(); prefetchNext(); } };
+    var onPlaying = function () { if (!run.alive) return; clearTimeout(dog); if (!started) { started = true; if (cur && cur.run === run) cur.started = true; bindPause(); if (o.onStart) o.onStart(); prefetchNext(); } };
     var onTime = function () { if (!run.alive) return; setRate(a); if (a.duration > 0 && isFinite(a.duration)) { lastFrac = a.currentTime / a.duration; if (o.onTime) o.onTime(lastFrac); } };
     var onEnded = function () { if (!run.alive) return; ended = true; run.alive = false; unbind(); clearTimeout(dog); if (cur && cur.run === run) cur = null; try { a.currentTime = 0; } catch (x) {} if (o.onEnd) o.onEnd(); };
     var onWait = function () { if (!run.alive) return; clearTimeout(dog); dog = setTimeout(function () { if (run.alive && a.readyState < 3 && !online()) fail(new Error("offline")); }, 4000); };
-    var unbind = function () { a.removeEventListener("error", onErr); a.removeEventListener("playing", onPlaying); a.removeEventListener("timeupdate", onTime); a.removeEventListener("ended", onEnded); a.removeEventListener("waiting", onWait); };
+    // 2026-12-28 (v159) paused by the system (audio focus lost to a call or another app, headphones out, Android stopping the tab):
+    // tell the player so it shows Paused and Play goes on from here, instead of looking like it is still playing
+    var onPause = function () { if (!run.alive || ended || a.ended) return; var t = a.currentTime; run.alive = false; clearTimeout(dog); unbind(); if (cur && cur.run === run) cur = null; if (o.onPause) o.onPause(t); };
+    var unbind = function () { a.removeEventListener("error", onErr); a.removeEventListener("playing", onPlaying); a.removeEventListener("timeupdate", onTime); a.removeEventListener("ended", onEnded); a.removeEventListener("waiting", onWait); a.removeEventListener("pause", onPause); };
     a.addEventListener("error", onErr); a.addEventListener("playing", onPlaying); a.addEventListener("timeupdate", onTime); a.addEventListener("ended", onEnded); a.addEventListener("waiting", onWait);
+    var bindPause = function () { if (run.alive) a.addEventListener("pause", onPause); };
     run.unbind = unbind;
     var seekTo = function () { try { if (o.at != null) a.currentTime = o.at; else if (o.frac > 0 && a.duration > 0 && isFinite(a.duration)) a.currentTime = Math.max(0, o.frac * a.duration - 1.5); else if (!o.frac && a.currentTime > 0) a.currentTime = 0; } catch (x) {} };
     if (a.readyState >= 1) seekTo(); else a.addEventListener("loadedmetadata", function once() { a.removeEventListener("loadedmetadata", once); if (run.alive) seekTo(); });
@@ -13718,10 +13722,13 @@ try {
   function pause() { if (!cur) return null; var a = cur.e.a, t = a.currentTime; cur.run.alive = false; if (cur.run.unbind) cur.run.unbind(); try { a.pause(); } catch (x) {} cur = null; return t; }
   function stop() { if (!cur) return; var a = cur.e.a; cur.run.alive = false; if (cur.run.unbind) cur.run.unbind(); try { a.pause(); a.currentTime = 0; } catch (x) {} cur = null; }
   function playing() { return !!cur; }
+  function info() { if (!cur) return null; var a = cur.e.a; return { dur: isFinite(a.duration) ? a.duration : 0, pos: a.currentTime || 0, paused: a.paused, started: !!cur.started }; }
+  function applyRate() { if (cur) setRate(cur.e.a); return !!cur; }
+  function stalled() { return !!(cur && cur.e.a.paused && !cur.e.a.ended); }
   function keepOnly(v, b, c) { var n = next(b, c), keep = [key(v, b, c)]; if (n) keep.push(key(v, n[0], n[1])); Object.keys(pool).forEach(function (k) { if (keep.indexOf(k) < 0 && !(cur && cur.e.k === k)) kill(k); }); }
   window.addEventListener("online", function () { Object.keys(pool).forEach(function (k) { if (pool[k].failed && !(cur && cur.e.k === k)) kill(k); }); });
 
-  window.BibleyNarration = { url: url, enabled: enabled, setEnabled: setEnabled, available: available, prepare: prepare, play: play, pause: pause, stop: stop, playing: playing, keepOnly: keepOnly,
+  window.BibleyNarration = { url: url, enabled: enabled, setEnabled: setEnabled, available: available, prepare: prepare, play: play, pause: pause, stop: stop, playing: playing, keepOnly: keepOnly, info: info, applyRate: applyRate, stalled: stalled,
     reader: function (v) { return READERS[v] || ""; }, _test: { ABBR: ABBR, CHAPTERS: CHAPTERS, next: next } };
   try { var C = window.BibleyCore; if (C && C.tts && C.tts.prepare) C.tts.prepare("a"); } catch (e) {}
 })();
@@ -13783,7 +13790,7 @@ try {
     return new Promise(function (res, rej) {
       readyWaiters.push([res, rej]);
       if (st.state !== "downloading" && st.state !== "loading") setSt({ state: cached === true ? "loading" : "downloading", pct: 0, error: "" });
-      getWorker().postMessage({ type: "load" });
+      try { getWorker().postMessage({ type: "load" }); } catch (e) { setSt({ state: "error", error: (e && e.message) || "Bibley Voice failed to start" }); readyWaiters.splice(0).forEach(function (w) { w[1](new Error(st.error)); }); }
     });
   }
   function speed() { var r = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95; return Math.max(0.7, Math.min(1.5, r / 0.95)); }
@@ -13814,15 +13821,20 @@ try {
     var a = t.slice(0, best).trim(), b = t.slice(best).trim(); return a && b ? [a, b] : null;
   }
 
-  var ac = null, src = null, reading = null;
-  function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state === "suspended") ac.resume().catch(function () {}); return ac; }
+  var ac = null, src = null, reading = null, held = false;
+  // 2026-12-28 (v159) the AudioContext is made / resumed inside the tap (Android autoplay); a pause holds the context so play
+  // goes on from the same spot; a context the system suspended (screen lock, a call) is resumed when we come back
+  function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state !== "running" && ac.state !== "closed" && !held) { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } return ac; }
+  function pauseAudio() { if (!reading || !ac || ac.state !== "running") return false; held = true; var q = ac.suspend(); if (q && q.catch) q.catch(function () {}); return true; }
+  function resumeAudio() { if (!reading || !held || !ac) return false; held = false; var q = ac.resume(); if (q && q.catch) q.catch(function () {}); return true; }
+  function kick() { if (!ac) return "none"; if (!held && ac.state !== "running" && ac.state !== "closed") { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } return ac.state; }
   function play(a, r) {
     return new Promise(function (res) {
       if (!r.alive) return res();
       var c = audioCtx(), b = c.createBuffer(1, a.audio.length, a.sr); b.getChannelData(0).set(a.audio);
       var s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); src = s;
       s.onended = function () { if (src === s) src = null; res(); };
-      s.start();
+      try { s.start(); } catch (e) { if (src === s) src = null; res(); }
     });
   }
   function stop() {
@@ -13830,6 +13842,7 @@ try {
     gen++; if (worker) worker.postMessage({ type: "cancel", gen: gen - 1 });
     Object.keys(jobs).forEach(function (k) { if (jobs[k].keep) return; jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
     if (src) { try { src.stop(); } catch (e) {} src = null; }
+    if (held) { held = false; if (ac) { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } }
   }
   function read(items, o) {
     stop(); o = o || {}; audioCtx();
@@ -13943,7 +13956,7 @@ try {
     if (window.requestIdleCallback) setTimeout(function () { requestIdleCallback(go, { timeout: 8000 }); }, 2500); else setTimeout(go, 4000);
   });
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, warm: warm, prewarm: prewarm, dropPrewarm: dropPrewarm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
+    isCached: isCached, download: ensure, warm: warm, prewarm: prewarm, dropPrewarm: dropPrewarm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, unlock: function () { if (supported) { try { audioCtx(); } catch (e) {} } }, pauseAudio: pauseAudio, resumeAudio: resumeAudio, kick: kick, held: function () { return held; }, ctxState: function () { return ac ? ac.state : "none"; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
     bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice, headSplit: headSplit } };
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
@@ -15613,6 +15626,7 @@ try {
     const tot = lens.reduce((a, b) => a + b, 0);
     return { dur: Math.max(1, tot / sp), pos: pos / sp, at: s => { let acc = 0; for (let i = 0; i < lens.length; i++) { acc += lens[i]; if (acc / sp > s) return i; } return Math.max(0, lens.length - 1); } };
   }
+  const voiceLabel = () => { try { const BV = window.BibleyVoice; if (BV && BV.isReading && BV.isReading()) { const id = BV.prefs().voice, v = (BV.VOICES || []).filter(x => x[0] === id)[0]; return "Bibley Voice \u00b7 " + (v ? v[1] : "Heart"); } } catch (e) {} return "Read aloud"; };
   const vname = v => { try { return C.versionName(v); } catch (e) { return String(v || "").toUpperCase(); } };
   function ttsHandlers() {
     const t = T(); if (!t) return;
@@ -15624,7 +15638,7 @@ try {
       nexttrack: () => t.chapter(1),
       seekbackward: () => t.seek(((tts && tts.idx) || 0) - 1),
       seekforward: () => t.seek(((tts && tts.idx) || 0) + 1),
-      seekto: e => { if (tts && e && e.seekTime != null) t.seek(timeline(tts).at(e.seekTime)); }
+      seekto: e => { if (!tts || !e || e.seekTime == null) return; if (tts.rec && tts.rpos && tts.rpos.dur > 0) { const lens = tts.verses || [], tot = lens.reduce((a, b) => a + b + 10, 0) || 1, f = e.seekTime / tts.rpos.dur; let acc = 0, i = 0; for (; i < lens.length; i++) { acc += lens[i] + 10; if (acc / tot > f) break; } t.seek(Math.min(i, lens.length - 1)); } else t.seek(timeline(tts).at(e.seekTime)); }
     });
   }
   document.addEventListener("bibley:tts", e => {
@@ -15632,9 +15646,12 @@ try {
     if (d.state === "stopped") { keepAlive(false); if (owner === "tts") setTimeout(() => { if (owner === "tts" && !(T() && (T().state().playing || T().state().paused))) clear(); }, 1600); return; }
     if (window.BibleyHymns && window.BibleyHymns.isPlaying()) window.BibleyHymns.stop(true);
     if (owner !== "tts") { owner = "tts"; ttsHandlers(); }
-    meta({ title: d.book + " " + d.chapter, artist: "Read aloud \u00b7 " + vname(d.version), album: "Bibley" });
-    const tl = timeline(d); position(tl.dur, tl.pos);
-    if (d.state === "playing") { playState("playing"); keepAlive(true); }
+    // 2026-12-28 (v159) a recording is a real <audio>, so it drives the lock screen itself (no silent keep-alive beside it) and
+    // reports its real length and position; Bibley Voice / the device voice keep the silent loop so Android shows the controls
+    const who = d.rec ? "Read by " + (d.reader || "a narrator") : voiceLabel();
+    meta({ title: d.book + " " + d.chapter, artist: who + " \u00b7 " + vname(d.version), album: "Bibley Audio Bible" });
+    if (d.rec && d.rpos && d.rpos.dur > 0) position(d.rpos.dur, d.rpos.pos); else { const tl = timeline(d); position(tl.dur, tl.pos); }
+    if (d.state === "playing") { playState("playing"); keepAlive(!d.rec); }
     else { playState("paused"); keepAlive(false); }
   });
 
@@ -15737,7 +15754,7 @@ try {
   }
 
   // ---- playback: Kokoro (one voice) or, if it can't load, the best device voice (one voice) ----
-  var current = null, run = null, ui = { status: "", speaker: "", engine: "" };
+  var current = null, run = null, ui = { status: "", speaker: "", engine: "" }, toldErr = false;
   function kokoroOk() { var BV = window.BibleyVoice; return !!(BV && BV.supported() && BV.useNatural && BV.useNatural() && BV.state().state !== "error"); }
   function engineNow() { return kokoroOk() ? "kokoro" : "device"; }
   function setUi(p) { Object.assign(ui, p); paintBar(); }
@@ -15755,23 +15772,28 @@ try {
   function play(lines, cb, r, ok) {
     if (!lines.length) { if (cb.onEnd) cb.onEnd(); return; }
     var BV = window.BibleyVoice, mark = function (line) { if (!ok()) return; setUi({ speaker: line.sp || "Narrator" }); if (cb.onVerse) cb.onVerse(line.verse); };
-    if (engineNow() !== "kokoro") return playDevice(lines, cb, ok, mark);
+    if (engineNow() !== "kokoro") {
+      // Bibley Voice is wanted but already failed on this device: say so once, then the device voice reads
+      try { if (!toldErr && BV && BV.supported() && BV.prefs().mode === "natural" && BV.state().state === "error") { toldErr = true; toast("Bibley Voice couldn't start on this device, so your device's voice is reading", { type: "error" }); } } catch (e) {}
+      return playDevice(lines, cb, ok, mark);
+    }
     setUi({ engine: "kokoro" });
     var voice = voiceId();
     var fallback = function (i) { if (!ok()) return; BV.stop(); BV.hidePill(); setUi({ status: "" }); playDevice(lines.slice(i || 0), cb, ok, mark); };
     if (BV.state().state !== "ready") {
-      setUi({ status: BV.state().cached ? "Getting Bibley Voice ready\u2026" : "Downloading Bibley Voice\u2026" });
+      setUi({ status: BV.state().cached ? "Getting the voice ready\u2026" : "Downloading voice\u2026" });
       BV.showPill(BV.state().cached ? "Getting Bibley Voice ready\u2026" : "Downloading Bibley Voice 0% \u00b7 one time, then it works offline", function () { fallback(0); });
     }
     BV.read(lines.map(function (l) { return { text: l.text, verse: l.verse, voice: voice }; }), {
       onItem: function (it, i) { BV.hidePill(); if (ui.status) setUi({ status: "" }); mark(lines[i]); },
       onEnd: function () { if (ok() && cb.onEnd) cb.onEnd(); },
-      onFail: function (e, i) { if (!ok()) return; console.warn("Bibley Voice:", e && e.message); fallback(i); }
+      onFail: function (e, i) { if (!ok()) return; console.warn("Bibley Voice:", e && e.message); if (window.speechSynthesis) toast("Bibley Voice couldn't play here, so your device's voice is reading", { type: "error" }); fallback(i); }
     });
   }
   function deviceVoice() { var BV = window.BibleyVoice; if (BV && BV.bestDeviceVoice) return BV.bestDeviceVoice(); try { return (speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang || ""); })[0] || null; } catch (e) { return null; } }
   function playDevice(lines, cb, ok, mark) {
     if (!window.speechSynthesis) { if (cb.onFail) cb.onFail(new Error("no speech")); return; }
+    try { speechSynthesis.cancel(); } catch (e) {}
     setUi({ engine: "device" });
     var rate = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95, tok = {}, v = deviceVoice();
     if (run) run.dev = tok;
@@ -15835,19 +15857,19 @@ try {
       if (a === "play") { if (tts.state === "playing") T.pause(); else if (tts.state === "paused") { if (!T.resume()) T.speak("a", tts.idx); } else T.speak("a", 0); }
       if (a === "prev") T.seek(Math.max(0, tts.idx - 1));
       if (a === "next") T.seek(tts.idx + 1);
-      if (a === "speed") { var cur = speedNow(), i = SPEEDS.indexOf(cur), nx = SPEEDS[(i + 1) % SPEEDS.length]; setSpeed(nx[0]); if (tts.state === "playing") T.seek(tts.idx); paintBar(); }
+      if (a === "speed") { var cur = speedNow(), i = SPEEDS.indexOf(cur), nx = SPEEDS[(i + 1) % SPEEDS.length]; setSpeed(nx[0]); if (!(T.rate && T.rate()) && tts.state === "playing") T.seek(tts.idx); paintBar(); }
       if (a === "voices") openVoices();
       if (a === "close") { T.stop(); hideBar(); }
     });
     return bar;
   }
   function hideBar() { if (bar) bar.hidden = true; document.documentElement.classList.remove("bd-on"); }
-  function engLabel() { return (ui.engine || engineNow()) === "kokoro" ? "Bibley Voice \u00b7 " + voiceName() : "Device voice"; }
+  function engLabel() { if (tts.rec) return "Recorded \u00b7 " + (tts.reader || "human narration"); return (ui.engine || engineNow()) === "kokoro" ? "Bibley Voice \u00b7 " + voiceName() : "Device voice"; }
   function paintBar() {
     if (!bar || bar.hidden) return;
     var playing = tts.state === "playing", pb = bar.querySelector(".bd-play");
     pb.innerHTML = playing ? IC.pause : IC.play; pb.setAttribute("aria-label", playing ? "Pause" : "Play");
-    var name = ui.status || ui.speaker || "Narrator";
+    var name = tts.rec ? (tts.state === "playing" && !tts.started ? "Starting the recording\u2026" : "Narrator") : (ui.status || ui.speaker || "Narrator");
     bar.querySelector(".bd-name").textContent = name;
     bar.querySelector(".bd-dot").style.background = ui.status ? "var(--gold)" : colorOf(name);
     bar.querySelector(".bd-dot").classList.toggle("bd-wait", !!ui.status);
@@ -15855,12 +15877,17 @@ try {
     bar.querySelector(".bd-eng").textContent = engLabel();
     bar.querySelector(".bd-speed").textContent = speedNow()[1];
     bar.querySelector(".bd-prog i").style.width = (tts.n ? Math.round(100 * (tts.idx + 1) / tts.n) : 0) + "%";
+    barTop();
   }
+  // the Bibley Voice download pill floats just above the player bar instead of over its buttons
+  function barTop() { try { if (!bar || bar.hidden) return; var r = bar.getBoundingClientRect(); if (r.height) document.documentElement.style.setProperty("--bd-top", Math.max(0, Math.round(window.innerHeight - r.top)) + "px"); } catch (e) {} }
+  window.addEventListener("resize", barTop);
   // download progress in the bar while the model loads the first time
-  try { var BV0 = window.BibleyVoice; if (BV0 && BV0.on) BV0.on(function (s) { if (!run) return; if (s.state === "downloading") setUi({ status: "Downloading Bibley Voice " + (s.pct || 0) + "%" }); else if (s.state === "loading") setUi({ status: "Getting Bibley Voice ready\u2026" }); else if (ui.status && (s.state === "ready" || s.state === "error")) setUi({ status: "" }); }); } catch (e) {}
+  try { var BV0 = window.BibleyVoice; if (BV0 && BV0.on) BV0.on(function (s) { if (!run) return; if (s.state === "downloading") setUi({ status: "Downloading voice " + (s.pct || 0) + "%" }); else if (s.state === "loading") setUi({ status: "Getting the voice ready\u2026" }); else if (ui.status && (s.state === "ready" || s.state === "error")) setUi({ status: "" }); }); } catch (e) {}
   document.addEventListener("bibley:tts", function (e) {
     var d = e.detail || {}; if (d.pane && d.pane !== "a") return;
     tts.state = d.state; tts.idx = d.idx || 0; tts.n = (d.verses || []).length; tts.book = d.book; tts.chapter = d.chapter;
+    tts.rec = !!d.rec; tts.reader = d.reader || ""; tts.started = d.state !== "playing" || !!(d.rpos && d.rpos.started);
     try { var vs = C.paneVerses("a"); tts.verse = vs && vs[tts.idx] ? vs[tts.idx].verse : tts.idx + 1; } catch (x) {}
     if (d.state === "playing" || d.state === "paused") { var b = ensureBar(); if (b) { b.hidden = false; document.documentElement.classList.add("bd-on"); } }
     if (d.state === "stopped" && !autoNext) { setUi({ speaker: "", status: "" }); }

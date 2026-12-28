@@ -54,12 +54,16 @@
     var fail = function (err) { if (!run.alive || ended) return; run.alive = false; clearTimeout(dog); unbind(); e.failed = true; if (cur && cur.run === run) cur = null; try { a.pause(); } catch (x) {} if (o.onFail) o.onFail(err || new Error("recording failed"), started ? lastFrac : (o.frac || 0)); };
     var lastFrac = o.frac || 0;
     var onErr = function () { fail(new Error("recording could not load")); };
-    var onPlaying = function () { if (!run.alive) return; clearTimeout(dog); if (!started) { started = true; if (o.onStart) o.onStart(); prefetchNext(); } };
+    var onPlaying = function () { if (!run.alive) return; clearTimeout(dog); if (!started) { started = true; if (cur && cur.run === run) cur.started = true; bindPause(); if (o.onStart) o.onStart(); prefetchNext(); } };
     var onTime = function () { if (!run.alive) return; setRate(a); if (a.duration > 0 && isFinite(a.duration)) { lastFrac = a.currentTime / a.duration; if (o.onTime) o.onTime(lastFrac); } };
     var onEnded = function () { if (!run.alive) return; ended = true; run.alive = false; unbind(); clearTimeout(dog); if (cur && cur.run === run) cur = null; try { a.currentTime = 0; } catch (x) {} if (o.onEnd) o.onEnd(); };
     var onWait = function () { if (!run.alive) return; clearTimeout(dog); dog = setTimeout(function () { if (run.alive && a.readyState < 3 && !online()) fail(new Error("offline")); }, 4000); };
-    var unbind = function () { a.removeEventListener("error", onErr); a.removeEventListener("playing", onPlaying); a.removeEventListener("timeupdate", onTime); a.removeEventListener("ended", onEnded); a.removeEventListener("waiting", onWait); };
+    // 2026-12-28 (v159) paused by the system (audio focus lost to a call or another app, headphones out, Android stopping the tab):
+    // tell the player so it shows Paused and Play goes on from here, instead of looking like it is still playing
+    var onPause = function () { if (!run.alive || ended || a.ended) return; var t = a.currentTime; run.alive = false; clearTimeout(dog); unbind(); if (cur && cur.run === run) cur = null; if (o.onPause) o.onPause(t); };
+    var unbind = function () { a.removeEventListener("error", onErr); a.removeEventListener("playing", onPlaying); a.removeEventListener("timeupdate", onTime); a.removeEventListener("ended", onEnded); a.removeEventListener("waiting", onWait); a.removeEventListener("pause", onPause); };
     a.addEventListener("error", onErr); a.addEventListener("playing", onPlaying); a.addEventListener("timeupdate", onTime); a.addEventListener("ended", onEnded); a.addEventListener("waiting", onWait);
+    var bindPause = function () { if (run.alive) a.addEventListener("pause", onPause); };
     run.unbind = unbind;
     var seekTo = function () { try { if (o.at != null) a.currentTime = o.at; else if (o.frac > 0 && a.duration > 0 && isFinite(a.duration)) a.currentTime = Math.max(0, o.frac * a.duration - 1.5); else if (!o.frac && a.currentTime > 0) a.currentTime = 0; } catch (x) {} };
     if (a.readyState >= 1) seekTo(); else a.addEventListener("loadedmetadata", function once() { a.removeEventListener("loadedmetadata", once); if (run.alive) seekTo(); });
@@ -78,10 +82,13 @@
   function pause() { if (!cur) return null; var a = cur.e.a, t = a.currentTime; cur.run.alive = false; if (cur.run.unbind) cur.run.unbind(); try { a.pause(); } catch (x) {} cur = null; return t; }
   function stop() { if (!cur) return; var a = cur.e.a; cur.run.alive = false; if (cur.run.unbind) cur.run.unbind(); try { a.pause(); a.currentTime = 0; } catch (x) {} cur = null; }
   function playing() { return !!cur; }
+  function info() { if (!cur) return null; var a = cur.e.a; return { dur: isFinite(a.duration) ? a.duration : 0, pos: a.currentTime || 0, paused: a.paused, started: !!cur.started }; }
+  function applyRate() { if (cur) setRate(cur.e.a); return !!cur; }
+  function stalled() { return !!(cur && cur.e.a.paused && !cur.e.a.ended); }
   function keepOnly(v, b, c) { var n = next(b, c), keep = [key(v, b, c)]; if (n) keep.push(key(v, n[0], n[1])); Object.keys(pool).forEach(function (k) { if (keep.indexOf(k) < 0 && !(cur && cur.e.k === k)) kill(k); }); }
   window.addEventListener("online", function () { Object.keys(pool).forEach(function (k) { if (pool[k].failed && !(cur && cur.e.k === k)) kill(k); }); });
 
-  window.BibleyNarration = { url: url, enabled: enabled, setEnabled: setEnabled, available: available, prepare: prepare, play: play, pause: pause, stop: stop, playing: playing, keepOnly: keepOnly,
+  window.BibleyNarration = { url: url, enabled: enabled, setEnabled: setEnabled, available: available, prepare: prepare, play: play, pause: pause, stop: stop, playing: playing, keepOnly: keepOnly, info: info, applyRate: applyRate, stalled: stalled,
     reader: function (v) { return READERS[v] || ""; }, _test: { ABBR: ABBR, CHAPTERS: CHAPTERS, next: next } };
   try { var C = window.BibleyCore; if (C && C.tts && C.tts.prepare) C.tts.prepare("a"); } catch (e) {}
 })();

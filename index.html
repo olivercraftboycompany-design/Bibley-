@@ -1291,7 +1291,11 @@ api.state="off";check();
 
   const ttsState = { paneKey:null, utterances:[], idx:0, playing:false, cur:0, total:0, paused:null };
   function ttsSupported(){ return "speechSynthesis" in window; }
-  function ttsEmit(state){ try { const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||"a", p=panes[k], key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; document.dispatchEvent(new CustomEvent("bibley:tts", { detail:{ state, pane:k, bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, book:BOOKS[p.bookIdx][1], idx:ttsState.cur, verses:(cache[key]||[]).map(v=>v.text.length) } })); } catch(e) {} }
+  function ttsEmit(state){ try { const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||"a", p=panes[k], key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; document.dispatchEvent(new CustomEvent("bibley:tts", { detail:{ state, pane:k, bookIdx:p.bookIdx, chapter:p.chapter, version:p.version, book:BOOKS[p.bookIdx][1], idx:ttsState.cur, verses:(cache[key]||[]).map(v=>v.text.length), rec:ttsRecRun(), reader:ttsRecRun()&&window.BibleyNarration?window.BibleyNarration.reader(p.version):"", rpos:ttsRecInfo() } })); } catch(e) {} }
+  // 2026-12-28 (v159) which engine is reading: the recorded human narration (BSB / WEB), Bibley Voice, or the device voice
+  function ttsRecRun(){ const r=ttsState.run||(ttsState.paused&&ttsState.paused.recRun); return !!(r&&r.rec); }
+  function ttsRecInfo(){ const BN=window.BibleyNarration; if(ttsState.paused&&ttsState.paused.recAt!=null) return { pos:ttsState.paused.recAt, dur:ttsState.paused.recDur||0 }; const i=BN&&BN.info&&ttsState.run&&ttsState.run.rec?BN.info():null; return i?{ pos:i.pos, dur:i.dur, started:i.started }:null; }
+  function ttsToast(msg){ try { if(window.BibleyToast) window.BibleyToast.show(msg, { type:"error" }); } catch(e) {} }
   function ttsStop(keepPause){
     ttsState.devRun=null;
     if(ttsSupported()) window.speechSynthesis.cancel();
@@ -1306,9 +1310,36 @@ api.state="off";check();
     document.querySelectorAll(".verses-text span.tts-current").forEach(s=> s.classList.remove("tts-current"));
     if(was && !keepPause) ttsEmit("stopped");
   }
-  function ttsPause(){ if(!ttsState.playing) return; const k=ttsState.paneKey, at=ttsState.cur, recAt=(ttsState.run&&ttsState.run.rec&&window.BibleyNarration)?window.BibleyNarration.pause():null; ttsStop(true); ttsState.paused={ paneKey:k, idx:at, recAt }; ttsState.cur=at; ttsEmit("paused"); }
-  function ttsResume(){ const pz=ttsState.paused; if(!pz) return false; ttsState.paused=null; ttsSpeakPane(pz.paneKey, pz.idx, pz.recAt); return true; }
-  function ttsSeek(i){ const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey); if(!k) return; const p=panes[k], n=(cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[]).length; i=Math.max(0, Math.min(n-1, i|0)); if(ttsState.paused){ ttsState.paused.idx=i; ttsState.paused.recAt=null; ttsState.cur=i; ttsEmit("paused"); return; } ttsSpeakPane(k, i); }
+  // 2026-12-28 (v159) pause keeps the spot: a recording keeps its exact time, Bibley Voice holds its audio (the AudioContext is
+  // suspended, so Play goes on mid-sentence); the device voice starts again at the verse it was on
+  function ttsPause(){
+    if(!ttsState.playing) return;
+    const k=ttsState.paneKey, at=ttsState.cur, BV=window.BibleyVoice, BN=window.BibleyNarration, run=ttsState.run;
+    if(run && !run.rec && BV && BV.isReading() && BV.pauseAudio && BV.pauseAudio()){ ttsState.playing=false; ttsState.paused={ paneKey:k, idx:at, soft:true, run }; ttsEmit("paused"); return; }
+    const isRec=!!(run&&run.rec&&BN), inf=isRec&&BN.info?BN.info():null, recAt=isRec?BN.pause():null;
+    ttsStop(true); ttsState.paused={ paneKey:k, idx:at, recAt, recDur:inf?inf.dur:0, recRun:isRec?{ rec:true }:null }; ttsState.cur=at; ttsEmit("paused");
+  }
+  function ttsResume(){
+    const pz=ttsState.paused; if(!pz) return false;
+    const BV=window.BibleyVoice;
+    if(pz.soft && BV && BV.resumeAudio && BV.resumeAudio()){ ttsState.paused=null; ttsState.playing=true; ttsState.paneKey=pz.paneKey; ttsState.run=pz.run; ttsEmit("playing"); return true; }
+    ttsState.paused=null; ttsSpeakPane(pz.paneKey, pz.idx, pz.recAt); return true;
+  }
+  function ttsSeek(i){ const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey); if(!k) return; const p=panes[k], n=(cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[]).length; i=Math.max(0, Math.min(n-1, i|0)); if(ttsState.paused){ const pz=ttsState.paused; if(pz.soft){ ttsStop(true); pz.soft=false; pz.run=null; } pz.idx=i; pz.recAt=null; ttsState.cur=i; ttsEmit("paused"); return; } ttsSpeakPane(k, i); }
+  // speed: a recording changes speed in place; the voices start the verse again at the new speed
+  function ttsRate(){ const BN=window.BibleyNarration; if(ttsState.run && ttsState.run.rec && BN && BN.applyRate) return BN.applyRate(); if(ttsState.paused && (ttsState.paused.recAt!=null || ttsState.paused.soft===false)) return true; return false; }
+  // coming back to the app (screen unlocked, switched back): nothing is left looking like it plays while silent
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState!=="visible" || !ttsState.playing) return;
+    const BV=window.BibleyVoice, BN=window.BibleyNarration;
+    setTimeout(()=>{
+      if(!ttsState.playing) return;
+      const run=ttsState.run;
+      if(run && run.rec){ if(BN && BN.stalled && BN.stalled()) ttsPause(); return; }
+      if(BV && BV.isReading()){ const st=BV.kick(); if(st!=="running" && st!=="none") setTimeout(()=>{ if(ttsState.playing && BV.isReading() && BV.ctxState()!=="running") ttsPause(); }, 500); return; }
+      if(ttsSupported() && !speechSynthesis.speaking && !speechSynthesis.pending && ttsState.paneKey) ttsSpeakPane(ttsState.paneKey, ttsState.cur);
+    }, 400);
+  });
   function ttsChapter(dir){
     const k=ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||"a";
     const before=panes[k].bookIdx+":"+panes[k].chapter; (dir<0?goPrev:goNext)(k);
@@ -1329,12 +1360,14 @@ api.state="off";check();
   function ttsMark(paneKey, verse){
     document.querySelectorAll(`.pane[data-pane="${paneKey}"] .verses-text span.tts-current`).forEach(s=> s.classList.remove("tts-current"));
     const span=document.querySelector(`.pane[data-pane="${paneKey}"] .verses-text span[data-verse="${verse}"]`);
-    try { const p=panes[paneKey], vs=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[], i=vs.findIndex(v=>String(v.verse)===String(verse)); if(i>=0 && i!==ttsState.cur){ ttsState.cur=i; ttsEmit("playing"); } } catch(e) {}
+    try { const p=panes[paneKey], vs=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[], i=vs.findIndex(v=>String(v.verse)===String(verse)); if(i>=0 && i!==ttsState.cur){ ttsState.cur=i; ttsEmit(ttsState.playing?"playing":"paused"); } } catch(e) {}
     if(span) span.scrollIntoView({block:"center", behavior:"smooth"});
     if(span) span.classList.add("tts-current");
   }
-  // 2026-12-28 one voice for everything: the on-device Bibley Voice (or the device voice) reads every chapter, so the streamed human recordings are not used
-  function ttsRecOk(p){ return false; }
+  function ttsMarkOnly(paneKey, i){ try { const p=panes[paneKey], vs=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]||[]; if(!vs[i]) return; document.querySelectorAll(`.pane[data-pane="${paneKey}"] .verses-text span.tts-current`).forEach(s=> s.classList.remove("tts-current")); const span=document.querySelector(`.pane[data-pane="${paneKey}"] .verses-text span[data-verse="${vs[i].verse}"]`); if(span){ span.classList.add("tts-current"); span.scrollIntoView({block:"center", behavior:"smooth"}); } } catch(e) {} }
+  // 2026-12-28 (v159) recorded human narration is back: BSB (Barry Hays) and WEB (David Williams) stream their chapter mp3 while
+  // online and the setting is on; every other version, and those two offline, is read by the one Bibley Voice (or the device voice)
+  function ttsRecOk(p){ const BN=window.BibleyNarration; return !!(BN && p && BN.available(p.version, p.bookIdx, p.chapter)); }
   function ttsPrepare(k){
     const BN=window.BibleyNarration, BV=window.BibleyVoice, p=panes[k];
     if(k==="a" && BV && BV.dropPrewarm) BV.dropPrewarm();
@@ -1355,15 +1388,17 @@ api.state="off";check();
     const BN=window.BibleyNarration, p=panes[paneKey];
     ttsState.paneKey=paneKey; ttsState.idx=0; ttsState.playing=true; ttsState.cur=from; ttsState.total=all.length;
     const tb=document.querySelector(`.tts-btn[data-pane="${paneKey}"]`); if(tb) tb.classList.add("active");
-    ttsEmit("playing");
     const lens=all.map(v=> String(v.text||"").length+10), tot=lens.reduce((a,b)=>a+b,0)||1, starts=[]; lens.reduce((a,b,i)=>{ starts[i]=a/tot; return a+b; },0);
     const verseAt=f=>{ let i=0; while(i+1<starts.length && starts[i+1]<=f) i++; return i; };
     const run=ttsState.run={ rec:true };
+    ttsEmit("playing");
     BN.play(p.version, p.bookIdx, p.chapter, {
       at: recAt!=null ? recAt : null, frac: from>0 ? starts[from] : 0,
-      onTime:f=>{ if(ttsState.run!==run) return; const i=verseAt(f); if(i!==ttsState.cur){ ttsState.cur=i; ttsEmit("playing"); } },
+      onStart:()=>{ if(ttsState.run===run) ttsEmit("playing"); },
+      onTime:f=>{ if(ttsState.run!==run) return; const i=Math.max(from, verseAt(f)); if(i!==ttsState.cur){ ttsState.cur=i; ttsMarkOnly(paneKey, i); ttsEmit("playing"); } },
       onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
-      onFail:(e,f)=>{ if(ttsState.run!==run) return; console.warn("Recorded narration:", e && e.message); ttsState.run=null; ttsSpeakPane(paneKey, f>0 ? verseAt(f) : from); }
+      onPause:t=>{ if(ttsState.run!==run || !ttsState.playing) return; ttsStop(true); ttsState.paused={ paneKey, idx:ttsState.cur, recAt:t, recRun:{ rec:true } }; ttsEmit("paused"); },
+      onFail:(e,f)=>{ if(ttsState.run!==run) return; console.warn("Recorded narration:", e && e.message); ttsState.run=null; ttsToast("The recorded reading couldn't play, so Bibley Voice is reading instead"); ttsSpeakPane(paneKey, f>0 ? verseAt(f) : from); }
     });
   }
   function ttsSpeakPane(paneKey, from, recAt){
@@ -1371,6 +1406,8 @@ api.state="off";check();
     if(!ttsSupported() && !(BV && BV.supported()) && !ttsRecOk(panes[paneKey])){ bAlert("Read-aloud isn't supported in this browser.", { title: "Read-aloud unavailable" }); return; }
     if(from==null && ttsState.playing && ttsState.paneKey===paneKey){ ttsStop(); return; }
     ttsStop(true); ttsState.paused=null;
+    // made inside the tap so Android lets it play later (a recording that fails over to Bibley Voice, the next chapter)
+    try { if(BV && BV.unlock && BV.useNatural()) BV.unlock(); } catch(e) {}
     if(ttsRecOk(panes[paneKey])){ const p0=panes[paneKey], all0=cache[p0.version+"/"+BOOKS[p0.bookIdx][0]+"/"+p0.chapter]||[]; if(all0.length){ ttsRecorded(paneKey, all0, Math.max(0, Math.min(all0.length-1, from|0)), recAt); return; } }
     if(BV && BV.needsAsk && BV.needsAsk()){ BV.askNatural().then(()=> ttsSpeakPane(paneKey, from)); return; }
     const p=panes[paneKey]; const book=BOOKS[p.bookIdx]; const key=p.version+"/"+book[0]+"/"+p.chapter;
@@ -1387,7 +1424,7 @@ api.state="off";check();
         alive:()=> ttsState.run===run,
         onVerse:(v)=>{ if(ttsState.run===run) ttsMark(paneKey, v); },
         onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
-        onFail:(e)=>{ if(ttsState.run!==run) return; console.warn("Dramatized reading:", e && e.message); if(ttsSupported()) ttsDevice(paneKey, verses, 0); else ttsStop(); }
+        onFail:(e)=>{ if(ttsState.run!==run) return; console.warn("Audio Bible:", e && e.message); if(ttsSupported()){ ttsToast("Bibley Voice couldn't play here, so your device's voice is reading"); ttsDevice(paneKey, verses, 0); } else { ttsToast("Read-aloud isn't available on this device"); ttsStop(); } }
       });
       return;
     }
@@ -1397,7 +1434,7 @@ api.state="off";check();
       BV.read(verses.map(v=>({text:v.text, verse:v.verse})), {
         onItem:(it)=>{ if(ttsState.run===run) ttsMark(paneKey, it.verse); },
         onEnd:()=>{ if(ttsState.run===run) ttsDone(paneKey); },
-        onFail:(e,i)=>{ if(ttsState.run!==run) return; BV.hidePill(); console.warn("Bibley Voice:", e && e.message); if(ttsSupported()) ttsDevice(paneKey, verses, i||0); else ttsStop(); }
+        onFail:(e,i)=>{ if(ttsState.run!==run) return; BV.hidePill(); console.warn("Bibley Voice:", e && e.message); if(ttsSupported()){ ttsToast("Bibley Voice couldn't play here, so your device's voice is reading"); ttsDevice(paneKey, verses, i||0); } else { ttsToast("Read-aloud isn't available on this device"); ttsStop(); } }
       });
       return;
     }
@@ -3362,7 +3399,7 @@ ${ANSWER_FORMAT_RULE}`;
     isCompare: ()=> compareMode,
     paneVerses: (k)=>{ const p=panes[k||"a"]; if(!p || !BOOKS[p.bookIdx]) return null; return cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter] || null; },
     goPrev: (k)=> goPrev(k||"a"), goNext: (k)=> goNext(k||"a"),
-    tts: { prepare:(k)=>{ try { ttsPrepare(k||"a"); ttsPrewarm(k||"a"); } catch(e) {} }, speak:(k,from)=> ttsSpeakPane(k||"a", from||0), stop:()=> ttsStop(), pause:()=> ttsPause(), resume:()=> ttsResume(), seek:(i)=> ttsSeek(i), chapter:(d)=> ttsChapter(d), state:()=> ({ playing:ttsState.playing, paused:!!ttsState.paused, pane:ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||null, idx:ttsState.cur }) },
+    tts: { prepare:(k)=>{ try { ttsPrepare(k||"a"); ttsPrewarm(k||"a"); } catch(e) {} }, speak:(k,from)=> ttsSpeakPane(k||"a", from||0), stop:()=> ttsStop(), pause:()=> ttsPause(), resume:()=> ttsResume(), seek:(i)=> ttsSeek(i), chapter:(d)=> ttsChapter(d), state:()=> ({ playing:ttsState.playing, paused:!!ttsState.paused, pane:ttsState.paneKey||(ttsState.paused&&ttsState.paused.paneKey)||null, idx:ttsState.cur, rec:ttsRecRun() }), rate:()=> ttsRate() },
     goTo: (bookIdx, chapter)=>{ if(!BOOKS[bookIdx]) return; const p=panes.a; p.bookIdx=bookIdx; p.chapter=Math.max(1, Math.min(chapter, BOOKS[bookIdx][2])); renderBookList(bookSearch.value); renderChapterGrid(); updateBookmarkUI(); closeDrawer(); loadPane("a"); followB(); },
     rerender: ()=>{ ["a","b"].forEach(k=>{ if(k==="b" && !compareMode) return; const p=panes[k]; const key=p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter; if(cache[key]){ const sc=paneEl(".reader-main", k).scrollTop; renderVerses(k, cache[key]); paneEl(".reader-main", k).scrollTop=sc; } }); if(currentTab==="marks") renderMarks(); },
     refreshLists: ()=>{ renderBookmarkList(); renderChapterGrid(); updateBookmarkUI(); if(currentTab==="marks") renderMarks(); },

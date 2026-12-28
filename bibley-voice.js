@@ -54,7 +54,7 @@
     return new Promise(function (res, rej) {
       readyWaiters.push([res, rej]);
       if (st.state !== "downloading" && st.state !== "loading") setSt({ state: cached === true ? "loading" : "downloading", pct: 0, error: "" });
-      getWorker().postMessage({ type: "load" });
+      try { getWorker().postMessage({ type: "load" }); } catch (e) { setSt({ state: "error", error: (e && e.message) || "Bibley Voice failed to start" }); readyWaiters.splice(0).forEach(function (w) { w[1](new Error(st.error)); }); }
     });
   }
   function speed() { var r = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95; return Math.max(0.7, Math.min(1.5, r / 0.95)); }
@@ -85,15 +85,20 @@
     var a = t.slice(0, best).trim(), b = t.slice(best).trim(); return a && b ? [a, b] : null;
   }
 
-  var ac = null, src = null, reading = null;
-  function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state === "suspended") ac.resume().catch(function () {}); return ac; }
+  var ac = null, src = null, reading = null, held = false;
+  // 2026-12-28 (v159) the AudioContext is made / resumed inside the tap (Android autoplay); a pause holds the context so play
+  // goes on from the same spot; a context the system suspended (screen lock, a call) is resumed when we come back
+  function audioCtx() { if (!ac) { var A = window.AudioContext || window.webkitAudioContext; ac = new A(); } if (ac.state !== "running" && ac.state !== "closed" && !held) { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } return ac; }
+  function pauseAudio() { if (!reading || !ac || ac.state !== "running") return false; held = true; var q = ac.suspend(); if (q && q.catch) q.catch(function () {}); return true; }
+  function resumeAudio() { if (!reading || !held || !ac) return false; held = false; var q = ac.resume(); if (q && q.catch) q.catch(function () {}); return true; }
+  function kick() { if (!ac) return "none"; if (!held && ac.state !== "running" && ac.state !== "closed") { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } return ac.state; }
   function play(a, r) {
     return new Promise(function (res) {
       if (!r.alive) return res();
       var c = audioCtx(), b = c.createBuffer(1, a.audio.length, a.sr); b.getChannelData(0).set(a.audio);
       var s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); src = s;
       s.onended = function () { if (src === s) src = null; res(); };
-      s.start();
+      try { s.start(); } catch (e) { if (src === s) src = null; res(); }
     });
   }
   function stop() {
@@ -101,6 +106,7 @@
     gen++; if (worker) worker.postMessage({ type: "cancel", gen: gen - 1 });
     Object.keys(jobs).forEach(function (k) { if (jobs[k].keep) return; jobs[k][1](Object.assign(new Error("stopped"), { stopped: true })); delete jobs[k]; });
     if (src) { try { src.stop(); } catch (e) {} src = null; }
+    if (held) { held = false; if (ac) { var q = ac.resume(); if (q && q.catch) q.catch(function () {}); } }
   }
   function read(items, o) {
     stop(); o = o || {}; audioCtx();
@@ -214,6 +220,6 @@
     if (window.requestIdleCallback) setTimeout(function () { requestIdleCallback(go, { timeout: 8000 }); }, 2500); else setTimeout(go, 4000);
   });
   window.BibleyVoice = { VOICES: VOICES, prefs: prefs, setPrefs: setPrefs, supported: function () { return supported; }, state: function () { return Object.assign({ cached: cached }, st); }, on: on,
-    isCached: isCached, download: ensure, warm: warm, prewarm: prewarm, dropPrewarm: dropPrewarm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
+    isCached: isCached, download: ensure, warm: warm, prewarm: prewarm, dropPrewarm: dropPrewarm, read: read, make: makeReady, KOKORO: KOKORO, stop: stop, preview: preview, isReading: function () { return !!reading; }, unlock: function () { if (supported) { try { audioCtx(); } catch (e) {} } }, pauseAudio: pauseAudio, resumeAudio: resumeAudio, kick: kick, held: function () { return held; }, ctxState: function () { return ac ? ac.state : "none"; }, useNatural: useNatural, needsAsk: needsAsk, askNatural: askNatural,
     bestDeviceVoice: bestDeviceVoice, showPill: showPill, hidePill: hidePill, _test: { chunks: chunks, clean: clean, scoreVoice: scoreVoice, headSplit: headSplit } };
 })();

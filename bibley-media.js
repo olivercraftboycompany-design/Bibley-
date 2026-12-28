@@ -55,6 +55,7 @@
     const tot = lens.reduce((a, b) => a + b, 0);
     return { dur: Math.max(1, tot / sp), pos: pos / sp, at: s => { let acc = 0; for (let i = 0; i < lens.length; i++) { acc += lens[i]; if (acc / sp > s) return i; } return Math.max(0, lens.length - 1); } };
   }
+  const voiceLabel = () => { try { const BV = window.BibleyVoice; if (BV && BV.isReading && BV.isReading()) { const id = BV.prefs().voice, v = (BV.VOICES || []).filter(x => x[0] === id)[0]; return "Bibley Voice \u00b7 " + (v ? v[1] : "Heart"); } } catch (e) {} return "Read aloud"; };
   const vname = v => { try { return C.versionName(v); } catch (e) { return String(v || "").toUpperCase(); } };
   function ttsHandlers() {
     const t = T(); if (!t) return;
@@ -66,7 +67,7 @@
       nexttrack: () => t.chapter(1),
       seekbackward: () => t.seek(((tts && tts.idx) || 0) - 1),
       seekforward: () => t.seek(((tts && tts.idx) || 0) + 1),
-      seekto: e => { if (tts && e && e.seekTime != null) t.seek(timeline(tts).at(e.seekTime)); }
+      seekto: e => { if (!tts || !e || e.seekTime == null) return; if (tts.rec && tts.rpos && tts.rpos.dur > 0) { const lens = tts.verses || [], tot = lens.reduce((a, b) => a + b + 10, 0) || 1, f = e.seekTime / tts.rpos.dur; let acc = 0, i = 0; for (; i < lens.length; i++) { acc += lens[i] + 10; if (acc / tot > f) break; } t.seek(Math.min(i, lens.length - 1)); } else t.seek(timeline(tts).at(e.seekTime)); }
     });
   }
   document.addEventListener("bibley:tts", e => {
@@ -74,9 +75,12 @@
     if (d.state === "stopped") { keepAlive(false); if (owner === "tts") setTimeout(() => { if (owner === "tts" && !(T() && (T().state().playing || T().state().paused))) clear(); }, 1600); return; }
     if (window.BibleyHymns && window.BibleyHymns.isPlaying()) window.BibleyHymns.stop(true);
     if (owner !== "tts") { owner = "tts"; ttsHandlers(); }
-    meta({ title: d.book + " " + d.chapter, artist: "Read aloud \u00b7 " + vname(d.version), album: "Bibley" });
-    const tl = timeline(d); position(tl.dur, tl.pos);
-    if (d.state === "playing") { playState("playing"); keepAlive(true); }
+    // 2026-12-28 (v159) a recording is a real <audio>, so it drives the lock screen itself (no silent keep-alive beside it) and
+    // reports its real length and position; Bibley Voice / the device voice keep the silent loop so Android shows the controls
+    const who = d.rec ? "Read by " + (d.reader || "a narrator") : voiceLabel();
+    meta({ title: d.book + " " + d.chapter, artist: who + " \u00b7 " + vname(d.version), album: "Bibley Audio Bible" });
+    if (d.rec && d.rpos && d.rpos.dur > 0) position(d.rpos.dur, d.rpos.pos); else { const tl = timeline(d); position(tl.dur, tl.pos); }
+    if (d.state === "playing") { playState("playing"); keepAlive(!d.rec); }
     else { playState("paused"); keepAlive(false); }
   });
 

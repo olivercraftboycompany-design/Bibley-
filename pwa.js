@@ -19,7 +19,7 @@
       navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
         const inApp = !!(window.AndroidApp || window.__isAndroidApp || /; wv\)|OliverApp\//.test(navigator.userAgent || ''));
         navigator.serviceWorker.ready.then(r => { if (r.active) { r.active.postMessage({ type: 'coi', off: inApp }); r.active.postMessage({ type: 'warm' }); } }).catch(() => {});
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && reg && reg.update) reg.update().catch(() => {}); });
       }).catch(err => console.warn('Service worker not registered', err));
     };
     if (document.readyState === 'complete') register(); else { window.addEventListener('load', register); setTimeout(register, 2000); }

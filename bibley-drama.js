@@ -75,7 +75,7 @@
   }
 
   // ---- playback: Kokoro (one voice) or, if it can't load, the best device voice (one voice) ----
-  var current = null, run = null, ui = { status: "", speaker: "", engine: "" };
+  var current = null, run = null, ui = { status: "", speaker: "", engine: "" }, toldErr = false;
   function kokoroOk() { var BV = window.BibleyVoice; return !!(BV && BV.supported() && BV.useNatural && BV.useNatural() && BV.state().state !== "error"); }
   function engineNow() { return kokoroOk() ? "kokoro" : "device"; }
   function setUi(p) { Object.assign(ui, p); paintBar(); }
@@ -93,23 +93,28 @@
   function play(lines, cb, r, ok) {
     if (!lines.length) { if (cb.onEnd) cb.onEnd(); return; }
     var BV = window.BibleyVoice, mark = function (line) { if (!ok()) return; setUi({ speaker: line.sp || "Narrator" }); if (cb.onVerse) cb.onVerse(line.verse); };
-    if (engineNow() !== "kokoro") return playDevice(lines, cb, ok, mark);
+    if (engineNow() !== "kokoro") {
+      // Bibley Voice is wanted but already failed on this device: say so once, then the device voice reads
+      try { if (!toldErr && BV && BV.supported() && BV.prefs().mode === "natural" && BV.state().state === "error") { toldErr = true; toast("Bibley Voice couldn't start on this device, so your device's voice is reading", { type: "error" }); } } catch (e) {}
+      return playDevice(lines, cb, ok, mark);
+    }
     setUi({ engine: "kokoro" });
     var voice = voiceId();
     var fallback = function (i) { if (!ok()) return; BV.stop(); BV.hidePill(); setUi({ status: "" }); playDevice(lines.slice(i || 0), cb, ok, mark); };
     if (BV.state().state !== "ready") {
-      setUi({ status: BV.state().cached ? "Getting Bibley Voice ready\u2026" : "Downloading Bibley Voice\u2026" });
+      setUi({ status: BV.state().cached ? "Getting the voice ready\u2026" : "Downloading voice\u2026" });
       BV.showPill(BV.state().cached ? "Getting Bibley Voice ready\u2026" : "Downloading Bibley Voice 0% \u00b7 one time, then it works offline", function () { fallback(0); });
     }
     BV.read(lines.map(function (l) { return { text: l.text, verse: l.verse, voice: voice }; }), {
       onItem: function (it, i) { BV.hidePill(); if (ui.status) setUi({ status: "" }); mark(lines[i]); },
       onEnd: function () { if (ok() && cb.onEnd) cb.onEnd(); },
-      onFail: function (e, i) { if (!ok()) return; console.warn("Bibley Voice:", e && e.message); fallback(i); }
+      onFail: function (e, i) { if (!ok()) return; console.warn("Bibley Voice:", e && e.message); if (window.speechSynthesis) toast("Bibley Voice couldn't play here, so your device's voice is reading", { type: "error" }); fallback(i); }
     });
   }
   function deviceVoice() { var BV = window.BibleyVoice; if (BV && BV.bestDeviceVoice) return BV.bestDeviceVoice(); try { return (speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang || ""); })[0] || null; } catch (e) { return null; } }
   function playDevice(lines, cb, ok, mark) {
     if (!window.speechSynthesis) { if (cb.onFail) cb.onFail(new Error("no speech")); return; }
+    try { speechSynthesis.cancel(); } catch (e) {}
     setUi({ engine: "device" });
     var rate = (window.BibleySettings && window.BibleySettings.ttsRate && window.BibleySettings.ttsRate()) || 0.95, tok = {}, v = deviceVoice();
     if (run) run.dev = tok;
@@ -173,19 +178,19 @@
       if (a === "play") { if (tts.state === "playing") T.pause(); else if (tts.state === "paused") { if (!T.resume()) T.speak("a", tts.idx); } else T.speak("a", 0); }
       if (a === "prev") T.seek(Math.max(0, tts.idx - 1));
       if (a === "next") T.seek(tts.idx + 1);
-      if (a === "speed") { var cur = speedNow(), i = SPEEDS.indexOf(cur), nx = SPEEDS[(i + 1) % SPEEDS.length]; setSpeed(nx[0]); if (tts.state === "playing") T.seek(tts.idx); paintBar(); }
+      if (a === "speed") { var cur = speedNow(), i = SPEEDS.indexOf(cur), nx = SPEEDS[(i + 1) % SPEEDS.length]; setSpeed(nx[0]); if (!(T.rate && T.rate()) && tts.state === "playing") T.seek(tts.idx); paintBar(); }
       if (a === "voices") openVoices();
       if (a === "close") { T.stop(); hideBar(); }
     });
     return bar;
   }
   function hideBar() { if (bar) bar.hidden = true; document.documentElement.classList.remove("bd-on"); }
-  function engLabel() { return (ui.engine || engineNow()) === "kokoro" ? "Bibley Voice \u00b7 " + voiceName() : "Device voice"; }
+  function engLabel() { if (tts.rec) return "Recorded \u00b7 " + (tts.reader || "human narration"); return (ui.engine || engineNow()) === "kokoro" ? "Bibley Voice \u00b7 " + voiceName() : "Device voice"; }
   function paintBar() {
     if (!bar || bar.hidden) return;
     var playing = tts.state === "playing", pb = bar.querySelector(".bd-play");
     pb.innerHTML = playing ? IC.pause : IC.play; pb.setAttribute("aria-label", playing ? "Pause" : "Play");
-    var name = ui.status || ui.speaker || "Narrator";
+    var name = tts.rec ? (tts.state === "playing" && !tts.started ? "Starting the recording\u2026" : "Narrator") : (ui.status || ui.speaker || "Narrator");
     bar.querySelector(".bd-name").textContent = name;
     bar.querySelector(".bd-dot").style.background = ui.status ? "var(--gold)" : colorOf(name);
     bar.querySelector(".bd-dot").classList.toggle("bd-wait", !!ui.status);
@@ -193,12 +198,17 @@
     bar.querySelector(".bd-eng").textContent = engLabel();
     bar.querySelector(".bd-speed").textContent = speedNow()[1];
     bar.querySelector(".bd-prog i").style.width = (tts.n ? Math.round(100 * (tts.idx + 1) / tts.n) : 0) + "%";
+    barTop();
   }
+  // the Bibley Voice download pill floats just above the player bar instead of over its buttons
+  function barTop() { try { if (!bar || bar.hidden) return; var r = bar.getBoundingClientRect(); if (r.height) document.documentElement.style.setProperty("--bd-top", Math.max(0, Math.round(window.innerHeight - r.top)) + "px"); } catch (e) {} }
+  window.addEventListener("resize", barTop);
   // download progress in the bar while the model loads the first time
-  try { var BV0 = window.BibleyVoice; if (BV0 && BV0.on) BV0.on(function (s) { if (!run) return; if (s.state === "downloading") setUi({ status: "Downloading Bibley Voice " + (s.pct || 0) + "%" }); else if (s.state === "loading") setUi({ status: "Getting Bibley Voice ready\u2026" }); else if (ui.status && (s.state === "ready" || s.state === "error")) setUi({ status: "" }); }); } catch (e) {}
+  try { var BV0 = window.BibleyVoice; if (BV0 && BV0.on) BV0.on(function (s) { if (!run) return; if (s.state === "downloading") setUi({ status: "Downloading voice " + (s.pct || 0) + "%" }); else if (s.state === "loading") setUi({ status: "Getting the voice ready\u2026" }); else if (ui.status && (s.state === "ready" || s.state === "error")) setUi({ status: "" }); }); } catch (e) {}
   document.addEventListener("bibley:tts", function (e) {
     var d = e.detail || {}; if (d.pane && d.pane !== "a") return;
     tts.state = d.state; tts.idx = d.idx || 0; tts.n = (d.verses || []).length; tts.book = d.book; tts.chapter = d.chapter;
+    tts.rec = !!d.rec; tts.reader = d.reader || ""; tts.started = d.state !== "playing" || !!(d.rpos && d.rpos.started);
     try { var vs = C.paneVerses("a"); tts.verse = vs && vs[tts.idx] ? vs[tts.idx].verse : tts.idx + 1; } catch (x) {}
     if (d.state === "playing" || d.state === "paused") { var b = ensureBar(); if (b) { b.hidden = false; document.documentElement.classList.add("bd-on"); } }
     if (d.state === "stopped" && !autoNext) { setUi({ speaker: "", status: "" }); }

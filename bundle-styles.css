@@ -2744,7 +2744,7 @@ html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: 
 .bd-dot.bd-wait { animation: bd-pulse 1.1s ease-in-out infinite; }
 @keyframes bd-pulse { 50% { transform: scale(.6); } }
 .bd-ref { color: var(--ink-dim); white-space: nowrap; flex: none; }
-.bd-eng { color: var(--gold); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; flex: none; }
+.bd-eng { color: var(--gold); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bd-row2 { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 4px; }
 .bd-b { width: 42px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--gold); cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; font: 600 13px 'Source Serif 4', Georgia, serif; }
 .bd-b:active { background: var(--bd-btn); }
@@ -2776,6 +2776,9 @@ html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: 
 @media (min-width: 900px) { .bd-bar { padding: 6px 18px 8px; } .bd-row2 { justify-content: center; gap: 14px; } }
 @media (max-width: 560px) { .bd-listen { width: 38px; padding: 0; justify-content: center; } .bd-listen span { display: none; } }
 .bd-cast.on { border-color: var(--gold); }
+/* 2026-12-28 (v159) the Bibley Voice download pill sits just above the player bar, never over its buttons */
+html.bd-on .bv-pill { bottom: calc(var(--bd-top, 150px) + 10px); }
+html.bd-on .bv-pill .bv-t { display: none; } /* the bar already shows the download % */
 
 .bt-root { position: fixed; inset: 0; z-index: 59; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; transform: translateX(100%); transition: transform .24s ease; }
 .bt-root.open { transform: none; }
