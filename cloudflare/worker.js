@@ -962,9 +962,9 @@ async function fsProfile(env, me) {
   }
   return p;
 }
-const fsMeOut = (me, p) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0, avatar: fsAvatarOut(p.avatar) },
+const fsMeOut = (me, p, env) => ({ ok: true, user: { id: me.id, username: me.username, name: me.display_name, status: p.status || "", online: p.show_online !== 0, avatar: fsAvatarOut(p.avatar) },
   profile: { name: me.display_name, username: me.username, avatar: fsAvatarOut(p.avatar), status: p.status || "", showOnline: p.show_online !== 0, allowCommunityDM: p.allow_community_dm !== 0,
-    callsFriendsOnly: p.calls_friends_only !== 0, shareReading: p.share_reading !== 0, hasPassword: me.pw_v !== -1 } });
+    callsFriendsOnly: p.calls_friends_only !== 0, shareReading: p.share_reading !== 0, hasPassword: me.pw_v !== -1, canReviewAppReports: !!(env && env.FELLOWSHIP_APP_REPORT_OWNER_ID === me.id) } });
 // 2026-12-25 "Currently on": each person's reading position (version, book, chapter, verse) shown under their name to their friends
 // and to people who share a community with them, never across a block either way, and only while their "Share what I'm reading"
 // switch is on (fs_reading.share, default on; turning it off clears the stored position). Hidden once it is 7 days old.
@@ -1010,7 +1010,14 @@ async function fsReadings(env, me, ids) {
   for (const r of rows) if (r.user_id === me.id || (ok.has(r.user_id) && !blocked.has(r.user_id))) out.set(r.user_id, fsReadOut(r));
   return out;
 }
-const fsMsgOut = (P) => (m) => { const o = { id: m.id, n: m.n, at: m.created_at, text: m.body, verse: fsJ(m.verse_json), sender: P(m.sender_id) }; const a = m.att_json ? fsJ(m.att_json) : null; if (a) o.att = a; return o; };
+const fsMsgOut = (P) => (m) => {
+  if (m.deleted_at) return { id:m.id,n:m.n,at:m.created_at,deleted:true };
+  const o = { id:m.id,n:m.n,at:m.created_at,text:m.body,verse:fsJ(m.verse_json),sender:P(m.sender_id) };
+  if (m.att_json) o.att = fsJ(m.att_json);
+  if (m.edited_at) o.edited = m.edited_at;
+  if (m.forward_text) o.forwarded = m.forward_text;
+  return o;
+};
 
 async function fsFriendsList(env, me) {
   const rows = (await env.DB.prepare("SELECT * FROM friendships WHERE requester_id=?1 OR addressee_id=?1").bind(me.id).all()).results;
@@ -1092,7 +1099,7 @@ async function fsChatOut(env, me, c, after) {
     ? (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? AND n>? ORDER BY n LIMIT 100").bind(c.id, after).all()).results
     : (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? ORDER BY n DESC LIMIT 80").bind(c.id).all()).results.reverse();
   const P = await fsPeople(env, mem.map((m) => m.user_id).concat(msgs.map((m) => m.sender_id)));
-  const o = { ok: true, id: c.id, kind: c.kind, noteId: c.note_id || null, messages: msgs.map(fsMsgOut(P)) };
+  const o = { ok: true, id: c.id, kind: c.kind, noteId: c.note_id || null, messages: await fsMessagesOut(env,me,msgs) };
   if (c.kind === "direct") { const x = mem.find((m) => m.user_id !== me.id); const u = P(x && x.user_id); o.title = u.name; o.username = u.username; o.online = u.online; o.avatar = u.avatar; }
   else { o.title = c.name; o.topic = c.topic; o.memberCount = mem.length; o.isOwner = c.owner_id === me.id; o.members = mem.map((m) => Object.assign({}, P(m.user_id), { role: m.user_id === c.owner_id ? "Host" : "Member" })); }
   return o;
@@ -1118,18 +1125,107 @@ async function fsDirect(env, me, username) {
   }
   return c.id;
 }
-async function fsPost(env, me, where, text, verse) {
+async function fsMessagesOut(env, me, rows, rights) {
+  const ids = rows.filter(m=>!m.deleted_at).map(m=>m.id), replies = await fsIn(env,"SELECT id,chat_id,channel_id,sender_id,body,deleted_at FROM fs_messages WHERE id IN (#)",rows.map(r=>r.reply_id).filter(Boolean));
+  const [P, reactions, votes, own] = await Promise.all([
+    fsPeople(env, rows.concat(replies).map(r=>r.sender_id)),
+    fsIn(env,"SELECT message_id,reaction,COUNT(*) AS n,MAX(user_id=?) AS mine FROM fs_reactions WHERE message_id IN (#) GROUP BY message_id,reaction",ids,[me.id]),
+    fsIn(env,"SELECT message_id,choice,COUNT(*) AS n,MAX(user_id=?) AS mine FROM fs_votes WHERE message_id IN (#) GROUP BY message_id,choice",ids,[me.id]),
+    rights ? fsIn(env,"SELECT a.user_id,r.color FROM fs_member_roles a JOIN fs_roles r ON r.id=a.role_id AND r.community_id=a.community_id WHERE a.community_id=? AND a.user_id IN (#) ORDER BY r.name COLLATE NOCASE",rows.map(r=>r.sender_id),[rights.kid]) : []
+  ]);
+  const reply = new Map(replies.map(r=>[r.id,r]));
+  return rows.map(m=>{
+    const o = fsMsgOut(P)(m), r = reply.get(m.reply_id), same = r && m.chat_id === r.chat_id && m.channel_id === r.channel_id;
+    if (m.deleted_at) return o;
+    o.canEdit = m.sender_id === me.id && !m.att_json;
+    o.canDelete = m.sender_id === me.id || !!(rights && rights.rights.includes("deleteMessages"));
+    if (same) o.reply = { id:r.id, text:r.deleted_at ? "Message deleted" : (r.body || "Message").slice(0,160), from:r.deleted_at ? "" : P(r.sender_id).name };
+    o.reactions = reactions.filter(x=>x.message_id===m.id).map(x=>({text:x.reaction,count:x.n,mine:!!x.mine}));
+    const opts = fsJ(m.poll_json);
+    if (opts) o.poll = opts.map((text,i)=>{const x = votes.find(v=>v.message_id===m.id && v.choice===i); return {text,count:x?x.n:0,mine:!!(x&&x.mine)};});
+    const role = own.find(x=>x.user_id===m.sender_id); if (role) o.color = role.color;
+    return o;
+  });
+}
+async function fsMessageAccess(env, me, id) {
+  const row = await env.DB.prepare("SELECT * FROM fs_messages WHERE id=?").bind(id).first();
+  if (!row) fail(404,"Message not found");
+  if (row.chat_id) { await fsChatFor(env,me,row.chat_id); return {row,room:"chat:"+row.chat_id}; }
+  const ch = await env.DB.prepare("SELECT * FROM fs_channels WHERE id=?").bind(row.channel_id).first();
+  if (!ch) fail(404,"Message not found");
+  const rights = { ...(await fsRights(env,ch.community_id,me.id)), kid:ch.community_id };
+  if (!(await fsCanReadChannel(env,ch,me.id,rights))) fail(404,"Message not found");
+  return {row,ch,rights,room:"channel:"+ch.id};
+}
+async function fsMessageTools(env, ctx, me, id, kind, M, B) {
+  const {row,ch,rights,room} = await fsMessageAccess(env,me,id);
+  if (row.deleted_at) fail(404,"Message not found");
+  if (ch && !rights.member) fail(403,"Join this server first");
+  await fsSlow(env,me,"msg-actions",75,60e3);
+  const mine = row.sender_id === me.id;
+  if (!kind && M === "PATCH") {
+    if (!mine || row.att_json) fail(403,"You can't edit this message");
+    const t = fsTxt((await B()).text,FSL.MSG,"Message",true);
+    await env.DB.prepare("UPDATE fs_messages SET body=?,edited_at=? WHERE id=? AND deleted_at IS NULL").bind(t,now(),id).run();
+  } else if (!kind && M === "DELETE") {
+    if (!mine && !(rights && rights.rights.includes("deleteMessages"))) fail(403,"You can't delete this message");
+    await env.DB.batch([env.DB.prepare("UPDATE fs_messages SET body='',verse_json=NULL,att_json=NULL,forward_text=NULL,reply_id=NULL,poll_json=NULL,deleted_at=? WHERE id=?").bind(now(),id),env.DB.prepare("DELETE FROM fs_votes WHERE message_id=?").bind(id),env.DB.prepare("DELETE FROM fs_reactions WHERE message_id=?").bind(id),env.DB.prepare("DELETE FROM fs_mentions WHERE message_id=?").bind(id)]);
+  } else if (kind === "reaction" && M === "POST") {
+    const x = await B(), t = fsLine(x.text,20,"Reaction",true);
+    if (x.add === false) await env.DB.prepare("DELETE FROM fs_reactions WHERE message_id=? AND user_id=? AND reaction=?").bind(id,me.id,t).run();
+    else await env.DB.prepare("INSERT OR IGNORE INTO fs_reactions(message_id,user_id,reaction) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM fs_reactions WHERE message_id=? AND user_id=?)<12 AND ((SELECT COUNT(DISTINCT reaction) FROM fs_reactions WHERE message_id=?)<24 OR EXISTS (SELECT 1 FROM fs_reactions WHERE message_id=? AND reaction=?))").bind(id,me.id,t,id,me.id,id,id,t).run();
+  } else if (kind === "vote" && M === "POST") {
+    const opts = fsJ(row.poll_json), i = Number((await B()).choice);
+    if (!opts || !Number.isInteger(i) || i<0 || i>=opts.length) fail(400,"Choose a poll option");
+    await env.DB.prepare("INSERT INTO fs_votes(message_id,user_id,choice) VALUES(?,?,?) ON CONFLICT(message_id,user_id) DO UPDATE SET choice=excluded.choice").bind(id,me.id,i).run();
+  } else if (kind === "report" && M === "POST" && ch) {
+    const b = await B(), path = b.serious ? "serious" : "normal";
+    await fsSlow(env,me,"report",10,3600e3);
+    await env.DB.prepare("INSERT INTO fs_reports(id,community_id,channel_id,message_id,reporter_id,path,reason,excerpt,created_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(uuid(),ch.community_id,ch.id,row.id,me.id,path,fsTxt(b.reason,1000,"Reason",true),(row.body || "").slice(0,400),now()).run();
+    return {ok:true};
+  } else fail(404,"Not found");
+  await env.DB.prepare("UPDATE fs_messages SET activity_at=? WHERE id=?").bind(now(),id).run();
+  const current = await env.DB.prepare("SELECT * FROM fs_messages WHERE id=?").bind(id).first();
+  ctx.waitUntil(fsBroadcast(env, room, {t:"changed",room}));
+  return {ok:true,message:(await fsMessagesOut(env,me,[current],rights))[0]};
+}
+
+async function fsPost(env, me, where, text, verse, options = {}) {
   await fsSlow(env, me, "msg", 40, 60e3);
   const body = fsTxt(text, FSL.MSG, "Message"), v = fsVerse(verse);
-  if (!body && !v) fail(400, "Write a message first");
+  let replyId = null, forwarded = null, poll = null;
+  if (options.replyId) {
+    const r = await env.DB.prepare("SELECT id FROM fs_messages WHERE id=? AND chat_id IS ? AND channel_id IS ? AND deleted_at IS NULL").bind(String(options.replyId),where.chat || null,where.channel || null).first();
+    if (!r) fail(400,"That message is not here anymore"); replyId = r.id;
+  }
+  if (options.forwardId) {
+    const a = await fsMessageAccess(env,me,String(options.forwardId)), r = a.row;
+    if (r.deleted_at || (!r.body && !r.forward_text)) fail(400,"That message can't be forwarded");
+    if (a.ch && a.ch.id !== where.channel) {
+      const k = await fsCommunity(env,a.ch.community_id);
+      if (a.ch.private || k.visibility === "invite") fail(403,"Messages from private spaces can only be forwarded in the same channel");
+    }
+    forwarded = (r.body || r.forward_text).slice(0,FSL.MSG);
+  }
+  if (Array.isArray(options.poll)) {
+    if (!body || options.poll.length<2 || options.poll.length>6) fail(400,"Add a question and 2 to 6 poll options");
+    poll = options.poll.map(o=>fsLine(o,80,"Poll option",true));
+    if (new Set(poll.map(x=>x.toLowerCase())).size !== poll.length) fail(400,"Poll options must be different");
+  }
+  if (!body && !v && !forwarded) fail(400, "Write a message first");
+  if (where.channel && where.channelData) await fsPostChannel(env,me,where.channelData,where.rights);
   const id = uuid(), t = now();
-  const stmts = [env.DB.prepare("INSERT INTO fs_messages (id,chat_id,channel_id,sender_id,body,verse_json,created_at) VALUES (?,?,?,?,?,?,?)").bind(id, where.chat || null, where.channel || null, me.id, body, v ? JSON.stringify(v) : null, t)];
+  const stmts = [env.DB.prepare("INSERT INTO fs_messages (id,chat_id,channel_id,sender_id,body,verse_json,created_at,reply_id,forward_text,poll_json) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id, where.chat || null, where.channel || null, me.id, body, v ? JSON.stringify(v) : null, t, replyId, forwarded, poll ? JSON.stringify(poll) : null)];
   if (where.chat) stmts.push(env.DB.prepare("UPDATE fs_chats SET last_msg_at=? WHERE id=?").bind(t, where.chat));
-  if (where.channel) stmts.push(env.DB.prepare("UPDATE fs_channels SET last_post_at=? WHERE id=?").bind(t, where.channel), env.DB.prepare("UPDATE fs_communities SET last_post_at=? WHERE id=?").bind(t, where.community));
+  if (where.channel) {
+    stmts.push(env.DB.prepare("UPDATE fs_channels SET last_post_at=? WHERE id=?").bind(t,where.channel));
+    if (!where.channelData || !where.channelData.private) stmts.push(env.DB.prepare("UPDATE fs_communities SET last_post_at=? WHERE id=?").bind(t,where.community));
+  }
   await env.DB.batch(stmts);
   const m = await env.DB.prepare("SELECT * FROM fs_messages WHERE id=?").bind(id).first();
+  if (where.channel) await fsMentionPost(env,me,where,body,id);
   if (where.chat) await env.DB.prepare("UPDATE fs_chat_members SET last_read_n=max(last_read_n, ?) WHERE chat_id=? AND user_id=?").bind(m.n, where.chat, me.id).run();
-  return fsMsgOut(() => ({ username: me.username, name: me.display_name, status: "", online: true }))(m);
+  return (await fsMessagesOut(env,me,[m],where.rights))[0];
 }
 
 // 10.11.7 sharing a note posts a message ("📖 Oliver shared a note: Title") with an Open in Notebook card (att_json {kind:"note"}):
@@ -1166,7 +1262,7 @@ async function fsNoteMessage(env, me, note, where, kind) {
 
 async function fsCommunity(env, id) { const k = await env.DB.prepare("SELECT * FROM fs_communities WHERE id=?").bind(String(id)).first(); if (!k) fail(404, "Community not found"); return k; }
 const fsMember = (env, kid, uid) => env.DB.prepare("SELECT role FROM fs_community_members WHERE community_id=? AND user_id=?").bind(kid, uid).first();
-const fsComOut = (k, joined, n) => ({ id: k.id, name: k.name, about: k.about, members: k.member_count, joined: !!joined, channelCount: n || 0, last: k.last_post_at ? { at: k.last_post_at } : null,
+const fsComOut = (k, joined, n) => ({ id: k.id, name: k.name, icon:k.icon || null, about: k.about, members: k.member_count, joined: !!joined, channelCount: n || 0, last: k.last_post_at ? { at: k.last_post_at } : null,
   visibility: k.visibility === "invite" ? "invite" : "public" });
 const fsVis = (v, dflt) => v === "invite" || v === "private" ? "invite" : v === "public" ? "public" : dflt;
 const FS_INV_ABC = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -1181,6 +1277,7 @@ async function fsInvite(env, code) {
 }
 const fsInvOut = (i) => ({ code: i.code, uses: i.uses || 0, maxUses: i.max_uses || 0, expires: i.expires_at || 0, created: i.created_at });
 async function fsJoinCommunity(env, me, k) {
+  if (await fsBan(env, k.id, me.id)) fail(403, "You are banned from this server");
   const r = await env.DB.prepare("INSERT OR IGNORE INTO fs_community_members (community_id,user_id,joined_at) VALUES (?,?,?)").bind(k.id, me.id, now()).run();
   if (r.meta.changes) await env.DB.prepare("UPDATE fs_communities SET member_count=member_count+1 WHERE id=?").bind(k.id).run();
   return !!r.meta.changes;
@@ -1196,15 +1293,197 @@ async function fsNotesList(env, me) {
 }
 async function fsBootstrap(env, me) {
   const [p, chats, friends, coms, notes] = await Promise.all([fsProfile(env, me), fsChats(env, me), fsFriendsList(env, me),
-    env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id) AS nch FROM fs_community_members m JOIN fs_communities c ON c.id=m.community_id WHERE m.user_id=? ORDER BY m.joined_at LIMIT 100").bind(me.id).all(),
+    env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id AND h.private=0) AS nch FROM fs_community_members m JOIN fs_communities c ON c.id=m.community_id WHERE m.user_id=? ORDER BY m.joined_at LIMIT 100").bind(me.id).all(),
     fsNotesList(env, me)]);
-  const out = fsMeOut(me, p);
+  const out = fsMeOut(me, p,env);
   return Object.assign(out, { chats, friends: { friends: friends.friends, requests: friends.requests, blocked: friends.blocked }, communities: coms.results.map((k) => fsComOut(k, true, k.nch)), notes });
 }
+const FS_POWERS = ["deleteMessages", "kick", "ban", "manageChannels", "postAnnouncements", "pingRoles", "pingEveryone", "reviewReports"];
+const fsBan = (env, kid, uid) => env.DB.prepare("SELECT 1 FROM fs_bans WHERE community_id=? AND user_id=?").bind(kid, uid).first();
+const fsRoleOut = (r) => ({ id: r.id, name: r.name, color: r.color, powers: fsJ(r.powers) || [] });
+async function fsRights(env, kid, uid) {
+  const k = await env.DB.prepare("SELECT owner_id, visibility FROM fs_communities WHERE id=?").bind(kid).first();
+  if (!k) return { blocked: true, member: false, owner: false, rights: [], roles: [] };
+  const [mem, ban] = await Promise.all([fsMember(env, kid, uid), fsBan(env, kid, uid)]);
+  const owner = k.owner_id === uid;
+  const roles = mem && !ban ? (await env.DB.prepare("SELECT r.* FROM fs_member_roles a JOIN fs_roles r ON r.id=a.role_id AND r.community_id=a.community_id WHERE a.community_id=? AND a.user_id=? ORDER BY r.name COLLATE NOCASE").bind(kid, uid).all()).results.map(fsRoleOut) : [];
+  return { owner, member: !!mem && !ban, blocked: !!ban || (k.visibility === "invite" && !mem), roles, rights: owner ? FS_POWERS : [...new Set(roles.flatMap(r => r.powers))] };
+}
+async function fsAllowedChannels(env, kid, uid, rights) {
+  if (rights.blocked) return [];
+  return (await env.DB.prepare("SELECT c.* FROM fs_channels c WHERE c.community_id=?1 AND (c.private=0 OR ?2=1 OR (?3=1 AND (EXISTS (SELECT 1 FROM fs_channel_members m WHERE m.channel_id=c.id AND m.user_id=?4) OR EXISTS (SELECT 1 FROM fs_channel_roles a JOIN fs_member_roles r ON r.role_id=a.role_id AND r.community_id=c.community_id WHERE a.channel_id=c.id AND r.user_id=?4)))) ORDER BY c.position,c.created_at LIMIT 100").bind(kid, +rights.owner, +rights.member, uid).all()).results;
+}
+async function fsCanReadChannel(env, ch, uid, rights) {
+  if (!ch || rights.blocked) return false;
+  if (!ch.private || rights.owner) return true;
+  if (!rights.member) return false;
+  return !!(await env.DB.prepare("SELECT 1 WHERE EXISTS (SELECT 1 FROM fs_channel_members m WHERE m.channel_id=?1 AND m.user_id=?2) OR EXISTS (SELECT 1 FROM fs_channel_roles a JOIN fs_member_roles r ON r.role_id=a.role_id AND r.community_id=?3 WHERE a.channel_id=?1 AND r.user_id=?2)").bind(ch.id, uid, ch.community_id).first());
+}
+const fsChanOut = (r) => ({ id: r.id, name: r.name, topic: r.topic, private: !!r.private, announcement: !!r.announcement, slowSeconds: r.slow_seconds || 0 });
+async function fsPostChannel(env, me, ch, rights) {
+  if (!rights.member) fail(403, "Join this server to post");
+  if (ch.announcement && !rights.rights.includes("postAnnouncements")) fail(403, "This channel is for announcements");
+  if (ch.slow_seconds) {
+    const t = now();
+    const r = await env.DB.prepare("INSERT INTO fs_slow_mode(channel_id,user_id,last_post) VALUES(?,?,?) ON CONFLICT(channel_id,user_id) DO UPDATE SET last_post=excluded.last_post WHERE fs_slow_mode.last_post<=?").bind(ch.id, me.id, t, t-ch.slow_seconds*1000).run();
+    if (!r.meta.changes) fail(429, "Slow mode is on. Wait before sending another message.", {code: "slow_mode"});
+  }
+}
+function fsChanPatch(b, old = {}) {
+  const speed = b.slowSeconds == null ? old.slow_seconds || 0 : Number(b.slowSeconds);
+  if (!Number.isInteger(speed) || speed < 0 || speed > 21600) fail(400, "Slow mode must be between 0 and 21600 seconds");
+  return [b.name == null && old.name ? old.name : fsChanName(b.name), b.topic == null && old.topic ? old.topic : fsLine(b.topic, FSL.TOPIC, "Channel topic"), b.private == null ? +!!old.private : +!!b.private, b.announcement == null ? +!!old.announcement : +!!b.announcement, speed];
+}
+async function fsChannelAcl(env, k, ch, b) {
+  const a = [];
+  if (Array.isArray(b.roleIds)) {
+    a.push(env.DB.prepare("DELETE FROM fs_channel_roles WHERE channel_id=?").bind(ch));
+    for (const id of [...new Set(b.roleIds.map(String))].slice(0, 20)) a.push(env.DB.prepare("INSERT INTO fs_channel_roles(channel_id,role_id) SELECT ?,id FROM fs_roles WHERE community_id=? AND id=?").bind(ch,k,id));
+  }
+  if (Array.isArray(b.usernames)) {
+    a.push(env.DB.prepare("DELETE FROM fs_channel_members WHERE channel_id=?").bind(ch));
+    for (const un of [...new Set(b.usernames.map(s => String(s).trim().toLowerCase()))].slice(0, 40)) a.push(env.DB.prepare("INSERT INTO fs_channel_members(channel_id,user_id) SELECT ?,m.user_id FROM fs_community_members m JOIN users u ON u.id=m.user_id WHERE m.community_id=? AND u.username_lower=?").bind(ch,k,un));
+  }
+  return a;
+}
+function fsServerIcon(v) {
+  if (v === "" || v === null) return null;
+  if (typeof v !== "string" || v.length > 24000 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(v)) fail(400,"Choose a server icon no larger than 18 KB after resizing");
+  let d; try { d=atob(v.slice(22)); } catch(e) { fail(400,"Choose a valid image"); }
+  if (d.length < 42 || d.slice(12,16) !== "IHDR" || d.charCodeAt(16) || d.charCodeAt(17) || d.charCodeAt(20) || d.charCodeAt(21)) fail(400,"Choose a valid server icon");
+  const w = d.charCodeAt(18)*256+d.charCodeAt(19), h = d.charCodeAt(22)*256+d.charCodeAt(23);
+  if (w<1 || h<1 || w>160 || h>160) fail(400,"Server icons can be at most 160 by 160 pixels");
+  return v;
+}
+async function fsReportInbox(env, me, path, M, id, filter, authorize) {
+  if (M === "GET" && !id) {
+    const rows = (await env.DB.prepare("SELECT r.*,c.name AS channel_name FROM fs_reports r LEFT JOIN fs_channels c ON c.id=r.channel_id WHERE "+path+" ORDER BY r.created_at DESC LIMIT 100").bind(...filter).all()).results;
+    const out = [];
+    for (const r of rows) if (await authorize(r)) out.push(r);
+    const P = await fsPeople(env,out.map(r=>r.reporter_id));
+    return {ok:true,reports:out.map(r=>({id:r.id,path:r.path,from:P(r.reporter_id),reason:r.reason,excerpt:r.excerpt,channel:r.channel_name,at:r.created_at,resolved:r.resolved_at}))};
+  }
+  if (M === "PATCH" && id) {
+    const r = await env.DB.prepare("SELECT r.* FROM fs_reports r WHERE "+path+" AND id=?").bind(...filter,id).first();
+    if (!r || !(await authorize(r))) fail(404,"Report not found");
+    await env.DB.prepare("UPDATE fs_reports SET resolved_at=? WHERE id=?").bind(now(),id).run(); return {ok:true};
+  }
+  fail(404,"Not found");
+}
+async function fsMentionPost(env, me, where, body, id) {
+  if (!where.channel || !where.rights || !body.includes("@")) return;
+  const {channel, community, rights} = where, mentions = new Set(), users = [...body.matchAll(/(?:^|\s)@([a-zA-Z0-9_-]{2,32})(?=$|[\s.,!?;:)])/g)].map(m=>m[1].toLowerCase()).slice(0,20);
+  const tags = [...body.matchAll(/(?:^|\s)@ping:([a-zA-Z0-9_-]{1,24})(?=$|[\s.,!?;:)])/g)].map(m=>m[1].toLowerCase()).slice(0,20);
+  const everyone = users.includes("everyone") && rights.rights.includes("pingEveryone");
+  if (users.length) for (const u of await fsIn(env,"SELECT m.user_id FROM fs_community_members m JOIN users u ON u.id=m.user_id WHERE m.community_id=? AND u.username_lower IN (#)",users.filter(x=>x!=="everyone"),[community])) mentions.add(u.user_id);
+  if (tags.length && rights.rights.includes("pingRoles")) for (const u of await fsIn(env,"SELECT a.user_id FROM fs_member_roles a JOIN fs_pings p ON p.role_id=a.role_id AND p.community_id=a.community_id WHERE a.community_id=? AND lower(p.label) IN (#)",tags,[community])) mentions.add(u.user_id);
+  if (everyone) for (const u of (await env.DB.prepare("SELECT user_id FROM fs_community_members WHERE community_id=? LIMIT 1000").bind(community).all()).results) mentions.add(u.user_id);
+  const blocked = await fsBlockSet(env,me.id), targets = [...mentions].filter(x=>x!==me.id&&!blocked.has(x));
+  const t = now();
+  for (let i=0;i<targets.length;i+=75) {
+    const a = targets.slice(i,i+75);
+    await env.DB.prepare("INSERT OR IGNORE INTO fs_mentions(message_id,user_id,channel_id,community_id,created_at) SELECT ?1,m.user_id,c.id,c.community_id,?2 FROM fs_community_members m JOIN fs_channels c ON c.community_id=m.community_id JOIN fs_communities k ON k.id=m.community_id WHERE c.id=?3 AND m.user_id IN ("+a.map(()=>"?").join(",")+") AND (c.private=0 OR k.owner_id=m.user_id OR EXISTS (SELECT 1 FROM fs_channel_members x WHERE x.channel_id=c.id AND x.user_id=m.user_id) OR EXISTS (SELECT 1 FROM fs_channel_roles x JOIN fs_member_roles z ON z.role_id=x.role_id AND z.community_id=c.community_id WHERE x.channel_id=c.id AND z.user_id=m.user_id))").bind(id,t,channel,...a).run();
+  }
+}
+
+async function fsServerTools(env, me, k, rights, M, kind, target, B, url) {
+  const owner = rights.owner, powers = rights.rights, uid = me.id, kid = k.id;
+  if (rights.blocked || !rights.member) fail(403,"Join this server first");
+  if (kind === "reports") {
+    if (!powers.includes("reviewReports")) fail(403,"You don't have permission to review reports");
+    return fsReportInbox(env,me,owner ? "r.community_id=? AND r.path IN ('normal','serious')" : "r.community_id=? AND r.path='normal'",M,target,[kid],async r=>{
+      if (owner) return true;
+      const ch = await env.DB.prepare("SELECT * FROM fs_channels WHERE id=?").bind(r.channel_id).first();
+      return fsCanReadChannel(env,ch,uid,rights);
+    });
+  }
+  if (kind === "pings") {
+    if (M === "GET" && !target) return {ok:true,pings:(await env.DB.prepare("SELECT p.id,p.label,p.role_id AS roleId,r.name AS role FROM fs_pings p JOIN fs_roles r ON r.id=p.role_id WHERE p.community_id=? ORDER BY p.label").bind(kid).all()).results};
+    if (!owner) fail(403,"Only the owner can set up custom pings");
+    if (M === "DELETE" && target) { await env.DB.prepare("DELETE FROM fs_pings WHERE community_id=? AND id=?").bind(kid,target).run(); return {ok:true}; }
+    if (M === "POST" && !target) {
+      const b = await B(), label = fsLine(b.label,24,"Ping label",true).toLowerCase();
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(label)) fail(400,"Use letters, numbers, underscores or dashes for a ping label");
+      if (!(await env.DB.prepare("SELECT 1 FROM fs_roles WHERE community_id=? AND id=?").bind(kid,String(b.roleId||"")).first())) fail(400,"Choose a role for this ping");
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO fs_pings(id,community_id,label,role_id) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM fs_pings WHERE community_id=?)<20").bind(uuid(),kid,label,String(b.roleId),kid).run();
+      if (!r.meta.changes) fail(409,"This ping already exists, or the server has 20 pings"); return {ok:true};
+    }
+  }
+  if (kind === "mentions" && M === "GET" && !target) {
+    const channels = await fsAllowedChannels(env,kid,uid,rights), rows = await fsIn(env,"SELECT channel_id AS channelId,COUNT(*) AS count FROM fs_mentions WHERE user_id=? AND community_id=? AND channel_id IN (#) GROUP BY channel_id",channels.map(c=>c.id),[uid,kid]);
+    return {ok:true,mentions:rows};
+  }
+  if (kind === "mentions" && M === "DELETE" && target) {
+    await env.DB.prepare("DELETE FROM fs_mentions WHERE user_id=? AND community_id=? AND channel_id=?").bind(uid,kid,target).run(); return {ok:true};
+  }
+  if (kind === "search" && M === "GET") {
+    const q = String(url.searchParams.get("q") || "").trim().slice(0,100);
+    if (!q) return { ok: true, results: [] };
+    await fsSlow(env,me,"search",45,60e3);
+    const chans = await fsAllowedChannels(env,kid,uid,rights);
+    if (!chans.length) return { ok:true,results:[] };
+    const ids = chans.map(x => x.id), like = "%" + q.replace(/[\\%_]/g, x => "\\"+x) + "%";
+    const rows = (await env.DB.prepare("SELECT m.*,c.name AS channel_name FROM fs_messages m JOIN fs_channels c ON c.id=m.channel_id WHERE m.channel_id IN ("+ids.map(()=>"?").join(",")+") AND m.deleted_at IS NULL AND (m.body LIKE ? ESCAPE '\\' OR m.forward_text LIKE ? ESCAPE '\\') ORDER BY m.n DESC LIMIT 50").bind(...ids,like,like).all()).results;
+    const P = await fsPeople(env,rows.map(r=>r.sender_id));
+    return {ok:true,results:rows.map(r=>({channelId:r.channel_id,channel:r.channel_name,message:fsMsgOut(P)(r)}))};
+  }
+  if (kind === "roles") {
+    if (M === "GET" && !target) return {ok:true,roles:(await env.DB.prepare("SELECT * FROM fs_roles WHERE community_id=? ORDER BY name COLLATE NOCASE").bind(kid).all()).results.map(fsRoleOut)};
+    if (!owner) fail(403,"Only the owner can change roles");
+    if (M === "DELETE" && target) {
+      await env.DB.batch([env.DB.prepare("DELETE FROM fs_channel_roles WHERE role_id IN (SELECT id FROM fs_roles WHERE community_id=? AND id=?)").bind(kid,target),env.DB.prepare("DELETE FROM fs_member_roles WHERE community_id=? AND role_id=?").bind(kid,target),env.DB.prepare("DELETE FROM fs_roles WHERE community_id=? AND id=?").bind(kid,target)]); return {ok:true};
+    }
+    if ((M === "POST" && !target) || (M === "PATCH" && target)) {
+      const b = await B(), name = fsLine(b.name,32,"Role name",true), color = String(b.color || "").toLowerCase();
+      if (!/^#[a-f0-9]{6}$/.test(color)) fail(400,"Choose a role color");
+      if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(name) || /^(everyone|here)$/i.test(name)) fail(400,"Use letters, numbers, spaces, underscores or dashes for a role name");
+      const ps = JSON.stringify([...new Set((Array.isArray(b.powers)?b.powers:[]).filter(x=>FS_POWERS.includes(x)))]);
+      const prev = await env.DB.prepare("SELECT id FROM fs_roles WHERE community_id=? AND name=? COLLATE NOCASE").bind(kid,name).first();
+      if (prev && prev.id !== target) fail(409,"That role already exists");
+      const id = target || uuid();
+      if (target) {
+        const r = await env.DB.prepare("UPDATE fs_roles SET name=?,color=?,powers=? WHERE community_id=? AND id=?").bind(name,color,ps,kid,id).run(); if (!r.meta.changes) fail(404,"Role not found");
+      } else {
+        const r = await env.DB.prepare("INSERT INTO fs_roles(id,community_id,name,color,powers) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM fs_roles WHERE community_id=?)<20").bind(id,kid,name,color,ps,kid).run(); if (!r.meta.changes) fail(400,"A server can have up to 20 roles");
+      }
+      return {ok:true,id};
+    }
+  }
+  if (kind === "member" && target && M === "POST") {
+    const b = await B(), user = await fsUser(env,target), action = b.action;
+    if (user.id === k.owner_id || user.id === uid) fail(403,"You can't manage yourself or the server owner here");
+    if (action === "roles") {
+      if (!owner) fail(403,"Only the owner can assign roles");
+      if (!(await fsMember(env,kid,user.id))) fail(404,"Member not found");
+      const ids = Array.isArray(b.roleIds) ? [...new Set(b.roleIds.map(String))].slice(0,20) : [];
+      await env.DB.batch([env.DB.prepare("DELETE FROM fs_member_roles WHERE community_id=? AND user_id=?").bind(kid,user.id),...ids.map(id=>env.DB.prepare("INSERT INTO fs_member_roles(community_id,user_id,role_id) SELECT community_id,?,id FROM fs_roles WHERE community_id=? AND id=?").bind(user.id,kid,id))]);
+      return {ok:true};
+    }
+    if (action === "unban") {
+      if (!powers.includes("ban")) fail(403,"You don't have permission to unban members");
+      await env.DB.prepare("DELETE FROM fs_bans WHERE community_id=? AND user_id=?").bind(kid,user.id).run(); return {ok:true};
+    }
+    if (action !== "kick" && action !== "ban") fail(400,"Choose a member action");
+    if (!powers.includes(action)) fail(403,"You don't have permission for this action");
+    if (!(await fsMember(env,kid,user.id))) fail(404,"Member not found");
+    const other = await fsRights(env,kid,user.id);
+    if (!owner && other.rights.some(x => x === "kick" || x === "ban")) fail(403,"Only the owner can remove another moderator");
+    const stmts = action === "ban" ? [env.DB.prepare("INSERT OR IGNORE INTO fs_bans(community_id,user_id,created_at) VALUES(?,?,?)").bind(kid,user.id,now())] : [];
+    await env.DB.batch([...stmts,env.DB.prepare("DELETE FROM fs_community_members WHERE community_id=? AND user_id=?").bind(kid,user.id),env.DB.prepare("DELETE FROM fs_member_roles WHERE community_id=? AND user_id=?").bind(kid,user.id),env.DB.prepare("DELETE FROM fs_channel_members WHERE user_id=? AND channel_id IN (SELECT id FROM fs_channels WHERE community_id=?)").bind(user.id,kid),env.DB.prepare("UPDATE fs_communities SET member_count=(SELECT COUNT(*) FROM fs_community_members WHERE community_id=?) WHERE id=?").bind(kid,kid)]);
+    return {ok:true};
+  }
+  if (kind === "bans" && M === "GET" && !target) {
+    if (!powers.includes("ban")) fail(403,"You don't have permission to view bans");
+    const rows = (await env.DB.prepare("SELECT b.user_id,b.created_at FROM fs_bans b WHERE b.community_id=? ORDER BY b.created_at DESC LIMIT 100").bind(kid).all()).results, P = await fsPeople(env,rows.map(r=>r.user_id));
+    return {ok:true,bans:rows.map(r=>({user:P(r.user_id),at:r.created_at}))};
+  }
+  fail(404,"Not found");
+}
+
 async function fsChannel(env, kid, cid) { const ch = await env.DB.prepare("SELECT * FROM fs_channels WHERE id=? AND community_id=?").bind(String(cid), kid).first(); if (!ch) fail(404, "Channel not found"); return ch; }
 function fsChanName(s) { const n = String(s || "").toLowerCase().trim().replace(/^#/, "").replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40); if (!n) fail(400, "Channel names use letters, numbers and dashes"); return n; }
 async function fsLeaveCommunity(env, me, k) {
-  const r = await env.DB.prepare("DELETE FROM fs_community_members WHERE community_id=? AND user_id=?").bind(k.id, me.id).run();
+  const [r] = await env.DB.batch([env.DB.prepare("DELETE FROM fs_community_members WHERE community_id=? AND user_id=?").bind(k.id,me.id),env.DB.prepare("DELETE FROM fs_member_roles WHERE community_id=? AND user_id=?").bind(k.id,me.id),env.DB.prepare("DELETE FROM fs_channel_members WHERE user_id=? AND channel_id IN (SELECT id FROM fs_channels WHERE community_id=?)").bind(me.id,k.id)]);
   if (!r.meta.changes) return;
   await env.DB.prepare("UPDATE fs_communities SET member_count=max(0, member_count-1) WHERE id=?").bind(k.id).run();
   if (k.owner_id !== me.id) return;
@@ -1213,6 +1492,9 @@ async function fsLeaveCommunity(env, me, k) {
   else await fsDropCommunity(env, k.id);
 }
 const fsDropCommunity = (env, kid) => env.DB.batch([
+  ...["fs_channel_members","fs_channel_roles","fs_slow_mode"].map(t=>env.DB.prepare("DELETE FROM "+t+" WHERE channel_id IN (SELECT id FROM fs_channels WHERE community_id=?)").bind(kid)),
+  ...["fs_reactions","fs_votes"].map(t=>env.DB.prepare("DELETE FROM "+t+" WHERE message_id IN (SELECT m.id FROM fs_messages m JOIN fs_channels c ON m.channel_id=c.id WHERE c.community_id=?)").bind(kid)),
+  ...["fs_member_roles","fs_roles","fs_bans","fs_pings","fs_mentions","fs_reports"].map(t=>env.DB.prepare("DELETE FROM "+t+" WHERE community_id=?").bind(kid)),
   env.DB.prepare("DELETE FROM fs_messages WHERE channel_id IN (SELECT id FROM fs_channels WHERE community_id=?)").bind(kid),
   env.DB.prepare("DELETE FROM fs_channels WHERE community_id=?").bind(kid), env.DB.prepare("DELETE FROM fs_community_members WHERE community_id=?").bind(kid),
   env.DB.prepare("DELETE FROM fs_invites WHERE community_id=?").bind(kid),
@@ -1313,15 +1595,24 @@ async function fsPoll(env, ctx, me, url) {
     "(SELECT COUNT(*) FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' JOIN fs_messages x ON x.chat_id=m.chat_id AND x.n>m.last_read_n AND x.sender_id!=?1 WHERE m.user_id=?1) AS unread").bind(me.id).first()
     .then((cnt) => { out.requests = cnt.rq || 0; out.stamp = cnt.stamp || 0; out.kstamp = cnt.kstamp || 0; out.unread = cnt.unread || 0; });
   const msgP = (async () => {
+    const since = /^\d+$/.test(q("u") || "") ? Math.max(1,Math.min(+q("u"),t)) : 0;
+    const changes = async (room,id,rights) => {
+      if (!since) return;
+      const col=room==="chat"?"chat_id":"channel_id";
+      const rows=(await env.DB.prepare("SELECT * FROM fs_messages WHERE "+col+"=? AND n<=? AND activity_at>=? ORDER BY activity_at LIMIT 81").bind(id,after,since).all()).results;
+      if(rows.length>80) out.updateOverflow=true;
+      else if(rows.length) out.changes=await fsMessagesOut(env,me,rows,rights);
+    };
     if (q("chat") && after != null) {
       const ok = await env.DB.prepare("SELECT 1 FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' WHERE m.chat_id=? AND m.user_id=?").bind(q("chat"), me.id).first();
-      if (ok) { const rows = (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? AND n>? ORDER BY n LIMIT 100").bind(q("chat"), after).all()).results; const P = await fsPeople(env, rows.map((r) => r.sender_id)); out.messages = rows.map(fsMsgOut(P)); }
+      if (ok) { const rows = (await env.DB.prepare("SELECT * FROM fs_messages WHERE chat_id=? AND n>? ORDER BY n LIMIT 100").bind(q("chat"), after).all()).results; out.messages = await fsMessagesOut(env,me,rows); await changes("chat",q("chat")); }
     } else if (q("channel") && after != null) {
-      const ch = await env.DB.prepare("SELECT h.community_id, k.visibility, (SELECT 1 FROM fs_community_members x WHERE x.community_id=h.community_id AND x.user_id=?) AS mine FROM fs_channels h JOIN fs_communities k ON k.id=h.community_id WHERE h.id=?").bind(me.id, q("channel")).first();
-      if (ch && (ch.mine || ch.visibility !== "invite")) {
+      const ch = await env.DB.prepare("SELECT * FROM fs_channels WHERE id=?").bind(q("channel")).first();
+      const access=ch ? {...(await fsRights(env,ch.community_id,me.id)),kid:ch.community_id} : null;
+      if (ch && await fsCanReadChannel(env,ch,me.id,access)) {
         const rows = (await env.DB.prepare("SELECT * FROM fs_messages WHERE channel_id=? AND n>? ORDER BY n LIMIT 100").bind(q("channel"), after).all()).results;
-        const P = await fsPeople(env, rows.map((r) => r.sender_id)); out.messages = rows.map(fsMsgOut(P));
-      }
+        out.messages = await fsMessagesOut(env,me,rows,access); await changes("channel",ch.id,access);
+      } else out.roomDenied=true;
     }
   })();
   const noteP = (async () => {
@@ -1329,7 +1620,13 @@ async function fsPoll(env, ctx, me, url) {
     const n = await env.DB.prepare("SELECT n.version, n.updated_at, n.updated_by, n.title FROM fs_notes n JOIN fs_note_members m ON m.note_id=n.id AND m.user_id=? WHERE n.id=?").bind(me.id, q("note")).first();
     if (n) { const P = await fsPeople(env, [n.updated_by]); out.note = { id: q("note"), version: n.version, updated: n.updated_at, updatedByUser: P(n.updated_by) }; }
   })();
-  await Promise.all([pP, sigP, callP, cntP, msgP, noteP]);
+  const pingP=(async()=>{
+    const kid=q("com"); if(!kid) return;
+    const access=await fsRights(env,kid,me.id); if(!access.member) return;
+    const channels=await fsAllowedChannels(env,kid,me.id,access);
+    out.com=kid; out.mentions=await fsIn(env,"SELECT channel_id AS channelId,COUNT(*) AS count FROM fs_mentions WHERE user_id=? AND community_id=? AND channel_id IN (#) GROUP BY channel_id",channels.map(c=>c.id),[me.id,kid]);
+  })();
+  await Promise.all([pP, sigP, callP, cntP, msgP, noteP,pingP]);
   return out;
 }
 
@@ -1351,7 +1648,7 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
   let m;
   const B = () => body(req);
   if (p === "/api/fs/poll" && M === "GET") return fsPoll(env, ctx, me, url);
-  if (p === "/api/fs/me" && M === "GET") return fsMeOut(me, await fsProfile(env, me));
+  if (p === "/api/fs/me" && M === "GET") return fsMeOut(me, await fsProfile(env, me),env);
   if (p === "/api/fs/bootstrap" && M === "GET") return fsBootstrap(env, me);
   if (p === "/api/fs/me" && M === "PATCH") {
     const b = await B();
@@ -1368,7 +1665,7 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
           avatar == null ? fsAvatarOut(prof.avatar) : avatar, t, me.id)]);
     if (b.shareReading != null) await fsReadingClear(env, me, !!b.shareReading);
     me.display_name = name;
-    return fsMeOut(me, await fsProfile(env, me));
+    return fsMeOut(me, await fsProfile(env, me),env);
   }
   if (p === "/api/fs/reading" && (M === "POST" || M === "PUT")) return fsReadingSave(env, me, await B());
   if (p === "/api/fs/reading" && M === "DELETE") { await fsSlow(env, me, "read", 12, 60e3); const cur = await env.DB.prepare("SELECT share FROM fs_reading WHERE user_id=?").bind(me.id).first(); await fsReadingClear(env, me, !cur || cur.share !== 0); return { ok: true }; }
@@ -1423,6 +1720,17 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     if (m[2] === "unblock" && M === "POST") { if (r && r.status === "blocked" && r.requester_id === me.id) await env.DB.prepare("DELETE FROM friendships WHERE id=?").bind(r.id).run(); return { ok: true }; }
   }
 
+  if ((m=p.match(/^\/api\/fs\/app-reports(?:\/([^/]+))?$/))) {
+    const owner = String(env.FELLOWSHIP_APP_REPORT_OWNER_ID || "");
+    if (!owner) fail(503,"App reporting is not configured yet");
+    if (M === "POST" && !m[1]) {
+      await fsSlow(env,me,"report",10,3600e3);
+      await env.DB.prepare("INSERT INTO fs_reports(id,reporter_id,path,reason,created_at) VALUES(?,?,'app',?,?)").bind(uuid(),me.id,fsTxt((await B()).reason,1000,"Reason",true),now()).run(); return {ok:true};
+    }
+    if (me.id !== owner) fail(403,"Only the app owner can review these reports");
+    return fsReportInbox(env,me,"r.path='app'",M,m[1] && decodeURIComponent(m[1]),[],()=>true);
+  }
+  if ((m=p.match(/^\/api\/fs\/messages\/([^/]+)(?:\/(reaction|vote|report))?$/))) return fsMessageTools(env,ctx,me,decodeURIComponent(m[1]),m[2],M,B);
   if (p === "/api/fs/chats" && M === "GET") return { ok: true, chats: await fsChats(env, me) };
   if (p === "/api/fs/chats/direct" && M === "POST") { await fsSlow(env, me, "dm", 60, 3600e3); return { ok: true, id: await fsDirect(env, me, (await B()).username) }; }
   // 2026-12-25 group chats are retired: Fellowship keeps 1:1 messages and communities (servers). Old group chats stay in D1, unreachable.
@@ -1432,8 +1740,8 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     if (!m[2] && M === "GET") { const a = url.searchParams.get("after"); return fsChatOut(env, me, c, /^\d+$/.test(a || "") ? +a : null); }
     if (m[2] === "messages" && M === "POST") {
       if (c.kind === "direct") { const o = await env.DB.prepare("SELECT user_id FROM fs_chat_members WHERE chat_id=? AND user_id!=?").bind(c.id, me.id).first(); if (o && (await fsBlockSet(env, me.id)).has(o.user_id)) fail(403, "You can't message this person."); }
-      const b = await B(), msg = await fsPost(env, me, { chat: c.id }, b.text, b.verse);
-      ctx.waitUntil(fsBroadcast(env, "chat:" + c.id, { t: "msg", room: "chat:" + c.id, message: msg }));
+      const b = await B(), msg = await fsPost(env, me, { chat: c.id }, b.text, b.verse, b);
+      ctx.waitUntil(fsBroadcast(env, "chat:" + c.id, { t: "msg", room: "chat:" + c.id, message: fsLiveMessage(msg) }));
       return { ok: true, message: msg };
     }
     if (m[2] === "read" && M === "POST") { const n = parseInt((await B()).n, 10) || 0; await env.DB.prepare("UPDATE fs_chat_members SET last_read_n=max(last_read_n, ?) WHERE chat_id=? AND user_id=?").bind(n, c.id, me.id).run(); return { ok: true }; }
@@ -1441,14 +1749,14 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
 
   if (p === "/api/fs/communities" && M === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 60);
-    const mine = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id) AS nch FROM fs_community_members m JOIN fs_communities c ON c.id=m.community_id WHERE m.user_id=? ORDER BY c.last_post_at DESC LIMIT 100").bind(me.id).all()).results;
-    const other = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id) AS nch FROM fs_communities c WHERE c.id NOT IN (SELECT community_id FROM fs_community_members WHERE user_id=?)" +
+    const mine = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id AND h.private=0) AS nch FROM fs_community_members m JOIN fs_communities c ON c.id=m.community_id WHERE m.user_id=? ORDER BY c.last_post_at DESC LIMIT 100").bind(me.id).all()).results;
+    const other = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id AND h.private=0) AS nch FROM fs_communities c WHERE c.id NOT IN (SELECT community_id FROM fs_community_members WHERE user_id=?)" +
       " AND COALESCE(c.visibility,'public')='public'" + (q ? " AND lower(c.name) LIKE ? ESCAPE '\\'" : "") + " ORDER BY c.member_count DESC, c.last_post_at DESC LIMIT 40").bind(...[me.id].concat(q ? ["%" + q.replace(/[\\%_]/g, (x) => "\\" + x) + "%"] : [])).all()).results;
     return { ok: true, communities: mine.map((k) => fsComOut(k, true, k.nch)).concat(other.map((k) => fsComOut(k, false, k.nch))) };
   }
   if (p === "/api/fs/communities/public" && M === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 60);
-    const rows = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id) AS nch, (SELECT 1 FROM fs_community_members x WHERE x.community_id=c.id AND x.user_id=?) AS mine FROM fs_communities c WHERE COALESCE(c.visibility,'public')='public'" +
+    const rows = (await env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM fs_channels h WHERE h.community_id=c.id AND h.private=0) AS nch, (SELECT 1 FROM fs_community_members x WHERE x.community_id=c.id AND x.user_id=?) AS mine FROM fs_communities c WHERE COALESCE(c.visibility,'public')='public'" +
       (q ? " AND (lower(c.name) LIKE ? ESCAPE '\\' OR lower(c.about) LIKE ? ESCAPE '\\')" : "") + " ORDER BY c.member_count DESC, c.last_post_at DESC LIMIT 60").bind(...[me.id].concat(q ? Array(2).fill("%" + q.replace(/[\\%_]/g, (x) => "\\" + x) + "%") : [])).all()).results;
     return { ok: true, communities: rows.map((k) => fsComOut(k, !!k.mine, k.nch)) };
   }
@@ -1478,16 +1786,22 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       env.DB.prepare("INSERT INTO fs_channels (id,community_id,name,topic,position,created_at) VALUES (?,?,'general','Introductions and conversation',0,?)").bind(uuid(), id, t)]);
     return { ok: true, id };
   }
+  if ((m = p.match(/^\/api\/fs\/communities\/([^/]+)\/(search|roles|member|bans|reports|pings|mentions)(?:\/([^/]+))?$/))) {
+    const k = await fsCommunity(env, decodeURIComponent(m[1]));
+    return fsServerTools(env, me, k, await fsRights(env,k.id,me.id), M, m[2], m[3] && decodeURIComponent(m[3]), B, url);
+  }
   if ((m = p.match(/^\/api\/fs\/communities\/([^/]+)(?:\/(join|leave|channels|invites|members)(?:\/([^/]+)(?:\/(messages))?)?)?$/))) {
     const k = await fsCommunity(env, decodeURIComponent(m[1])), mem = await fsMember(env, k.id, me.id);
+    if (await fsBan(env,k.id,me.id)) fail(403,"You are banned from this server");
     const priv = k.visibility === "invite" && !mem;
     if (priv && !(m[2] === "join" && M === "POST")) fail(403, "This server is invite-only. Ask a member for an invite link.", { code: "invite_only" });
     if (!m[2] && M === "PATCH") {
       if (k.owner_id !== me.id) fail(403, "Only the owner can change this server");
       const b = await B(), name = b.name != null ? fsLine(b.name, FSL.NAME, "Community name", true) : k.name, about = b.about != null ? fsTxt(b.about, FSL.ABOUT, "Description") : k.about, vis = fsVis(b.visibility, k.visibility === "invite" ? "invite" : "public");
       if (name.length < 3) fail(400, "Give the community a name of at least 3 characters");
-      await env.DB.prepare("UPDATE fs_communities SET name=?, about=?, visibility=? WHERE id=?").bind(name, about, vis, k.id).run();
-      return Object.assign({ ok: true }, fsComOut(Object.assign({}, k, { name, about, visibility: vis }), mem, 0));
+      const icon = b.icon === undefined ? k.icon : fsServerIcon(b.icon);
+      await env.DB.prepare("UPDATE fs_communities SET name=?, about=?, visibility=?,icon=? WHERE id=?").bind(name, about, vis, icon, k.id).run();
+      return Object.assign({ ok: true }, fsComOut(Object.assign({}, k, { name, about, visibility: vis, icon }), mem, 0));
     }
     if (m[2] === "invites" && !m[3] && M === "POST") {
       if (!mem) fail(403, "Join this server to invite people");
@@ -1507,14 +1821,15 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
       return { ok: true, invites: rows.map((r) => Object.assign(fsInvOut(r), { by: P(r.created_by) })) };
     }
     if (!m[2] && M === "GET") {
-      const ch = (await env.DB.prepare("SELECT id, name, topic FROM fs_channels WHERE community_id=? ORDER BY position, created_at").bind(k.id).all()).results;
-      return Object.assign({ ok: true }, fsComOut(k, mem, ch.length), { isOwner: k.owner_id === me.id, channels: ch });
+      const access = await fsRights(env,k.id,me.id), ch = await fsAllowedChannels(env,k.id,me.id,access);
+      return Object.assign({ ok: true }, fsComOut(k, mem, ch.length), { isOwner: access.owner, powers: access.rights, channels: ch.map(fsChanOut) });
     }
     if (m[2] === "members" && !m[3] && M === "GET") { // member list; each member's "Currently on" verse for people allowed to see it
       await fsSlow(env, me, "mem", 120, 60e3);
       const rows = (await env.DB.prepare("SELECT user_id, role FROM fs_community_members WHERE community_id=? ORDER BY joined_at LIMIT 500").bind(k.id).all()).results;
       const [P, R] = await Promise.all([fsPeople(env, rows.map((r) => r.user_id)), fsReadings(env, me, rows.map((r) => r.user_id))]);
-      const members = rows.map((r) => { const o = Object.assign({}, P(r.user_id), { role: r.user_id === k.owner_id ? "Owner" : "Member", me: r.user_id === me.id }), rd = R.get(r.user_id); if (rd) o.reading = rd; return o; })
+      const assigned = (await env.DB.prepare("SELECT a.user_id,r.* FROM fs_member_roles a JOIN fs_roles r ON r.id=a.role_id AND r.community_id=a.community_id WHERE a.community_id=? ORDER BY r.name COLLATE NOCASE").bind(k.id).all()).results;
+      const members = rows.map((r) => { const o = Object.assign({}, P(r.user_id), { roles: assigned.filter(a=>a.user_id===r.user_id).map(fsRoleOut), role: r.user_id === k.owner_id ? "Owner" : "Member", me: r.user_id === me.id }), rd = R.get(r.user_id); if (rd) o.reading = rd; return o; })
         .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
       return { ok: true, id: k.id, total: k.member_count, members };
     }
@@ -1532,29 +1847,39 @@ async function fsRoute(req, env, ctx, me, url, p, M) {
     }
     if (m[2] === "leave" && M === "POST") { await fsLeaveCommunity(env, me, k); return { ok: true }; }
     if (m[2] === "channels" && !m[3] && M === "POST") {
-      if (k.owner_id !== me.id) fail(403, "Only the owner can add channels");
-      const b = await B(), name = fsChanName(b.name), topic = fsLine(b.topic, FSL.TOPIC, "Channel topic");
+      const access = await fsRights(env,k.id,me.id); if (!access.rights.includes("manageChannels")) fail(403,"You do not have permission to add channels");
+      const b = await B(), cfg = fsChanPatch(b), name = cfg[0];
+      if (!access.owner && (cfg[2] || b.roleIds || b.usernames)) fail(403,"Only the owner can set up private channel access");
       const n = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(position) AS mp FROM fs_channels WHERE community_id=?").bind(k.id).first();
       if (n.n >= FSL.CHANS) fail(400, "A community can have " + FSL.CHANS + " channels");
       if (await env.DB.prepare("SELECT 1 FROM fs_channels WHERE community_id=? AND name=?").bind(k.id, name).first()) fail(409, "There is already a #" + name);
       const id = uuid();
-      await env.DB.prepare("INSERT INTO fs_channels (id,community_id,name,topic,position,created_at) VALUES (?,?,?,?,?,?)").bind(id, k.id, name, topic, (n.mp || 0) + 1, now()).run();
+      await env.DB.batch([env.DB.prepare("INSERT INTO fs_channels (id,community_id,name,topic,private,announcement,slow_seconds,position,created_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,k.id,...cfg,(n.mp||0)+1,now()),...await fsChannelAcl(env,k.id,id,b)]);
       return { ok: true, id };
     }
     if (m[2] === "channels" && m[3]) {
-      const ch = await fsChannel(env, k.id, decodeURIComponent(m[3]));
+      const ch = await fsChannel(env, k.id, decodeURIComponent(m[3])), access = await fsRights(env,k.id,me.id);
+      if (!(await fsCanReadChannel(env,ch,me.id,access))) fail(404,"Channel not found");
+      if (!m[4] && M === "PATCH") {
+        if (!access.rights.includes("manageChannels")) fail(403,"You do not have permission to edit channels");
+        const b = await B(), cfg = fsChanPatch(b,ch);
+        if (!access.owner && (ch.private || cfg[2] || b.roleIds || b.usernames)) fail(403,"Only the owner can change private channel access");
+        if (await env.DB.prepare("SELECT 1 FROM fs_channels WHERE community_id=? AND name=? AND id!=?").bind(k.id,cfg[0],ch.id).first()) fail(409,"There is already a #"+cfg[0]);
+        await env.DB.batch([env.DB.prepare("UPDATE fs_channels SET name=?,topic=?,private=?,announcement=?,slow_seconds=? WHERE id=?").bind(...cfg,ch.id),...await fsChannelAcl(env,k.id,ch.id,b)]);
+        return {ok:true};
+      }
       if (!m[4] && M === "GET") {
-        const a = url.searchParams.get("after");
-        const rows = /^\d+$/.test(a || "") ? (await env.DB.prepare("SELECT * FROM fs_messages WHERE channel_id=? AND n>? ORDER BY n LIMIT 100").bind(ch.id, +a).all()).results
+        const a = url.searchParams.get("after"), ar = url.searchParams.get("around");
+        const target = ar ? await env.DB.prepare("SELECT n FROM fs_messages WHERE channel_id=? AND id=?").bind(ch.id,ar).first() : null;
+        const rows = target ? (await env.DB.prepare("SELECT * FROM fs_messages WHERE channel_id=? AND n>=? ORDER BY n LIMIT 80").bind(ch.id,target.n).all()).results : /^\d+$/.test(a || "") ? (await env.DB.prepare("SELECT * FROM fs_messages WHERE channel_id=? AND n>? ORDER BY n LIMIT 100").bind(ch.id, +a).all()).results
           : (await env.DB.prepare("SELECT * FROM fs_messages WHERE channel_id=? ORDER BY n DESC LIMIT 80").bind(ch.id).all()).results.reverse();
-        const P = await fsPeople(env, rows.map((r) => r.sender_id));
-        return { ok: true, id: ch.id, name: ch.name, topic: ch.topic, community: k.name, messages: rows.map(fsMsgOut(P)) };
+        const acl = access.owner && ch.private ? { roleIds:(await env.DB.prepare("SELECT role_id FROM fs_channel_roles WHERE channel_id=?").bind(ch.id).all()).results.map(r=>r.role_id), usernames:(await env.DB.prepare("SELECT u.username FROM fs_channel_members m JOIN users u ON u.id=m.user_id WHERE m.channel_id=?").bind(ch.id).all()).results.map(r=>r.username) } : {};
+        return { ok: true, ...fsChanOut(ch), ...acl, restricted:!!ch.private || k.visibility==="invite", canPost:access.member && (!ch.announcement || access.rights.includes("postAnnouncements")), community: k.name, messages: await fsMessagesOut(env,me,rows,{...access,kid:k.id}) };
       }
       if (!m[4] && M === "DELETE") { if (k.owner_id !== me.id) fail(403, "Only the owner can delete channels"); await env.DB.batch([env.DB.prepare("DELETE FROM fs_messages WHERE channel_id=?").bind(ch.id), env.DB.prepare("DELETE FROM fs_channels WHERE id=?").bind(ch.id)]); return { ok: true }; }
       if (m[4] === "messages" && M === "POST") {
-        if (!mem) fail(403, "Join this community to post");
-        const b = await B(), msg = await fsPost(env, me, { channel: ch.id, community: k.id }, b.text, b.verse);
-        ctx.waitUntil(fsBroadcast(env, "channel:" + ch.id, { t: "msg", room: "channel:" + ch.id, message: msg }));
+        const b = await B(), msg = await fsPost(env, me, { channel:ch.id,community:k.id,channelData:ch,rights:{...access,kid:k.id} }, b.text, b.verse,b);
+        ctx.waitUntil(fsBroadcast(env, "channel:" + ch.id, { t: "msg", room: "channel:" + ch.id, message: fsLiveMessage(msg) }));
         return { ok: true, message: msg };
       }
     }
@@ -1932,6 +2257,8 @@ async function route(req, env, ctx) {
       env.DB.prepare("DELETE FROM fs_reading WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_chat_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_community_members WHERE user_id=?").bind(id),
+      ...["fs_member_roles","fs_channel_members","fs_bans","fs_slow_mode","fs_reactions","fs_votes","fs_mentions"].map(table=>env.DB.prepare("DELETE FROM "+table+" WHERE user_id=?").bind(id)),
+      env.DB.prepare("DELETE FROM fs_reports WHERE reporter_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_note_members WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_note_presence WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM fs_call_members WHERE user_id=?").bind(id),
@@ -2092,6 +2419,7 @@ async function route(req, env, ctx) {
 // (Hibernation API, so an idle room costs nothing) and fans out what the Worker tells it. D1 stays the source of truth:
 // every write is saved first, then the room is told; a client that missed something catches up over REST (/api/fs/poll).
 const FS_ROOM_RE = /^(chat|channel):[A-Za-z0-9-]{1,64}$/;
+const fsLiveMessage = m => ({id:m.id,n:m.n,at:m.at,text:m.text,verse:m.verse,sender:m.sender,forwarded:m.forwarded});
 async function fsBroadcast(env, room, ev) {
   if (!env.ROOMS || !FS_ROOM_RE.test(room)) return;
   try {
@@ -2102,8 +2430,8 @@ async function fsBroadcast(env, room, ev) {
 async function fsRoomAllowed(env, me, room) {
   const i = room.indexOf(":"), kind = room.slice(0, i), id = room.slice(i + 1);
   if (kind === "chat") return !!(await env.DB.prepare("SELECT 1 FROM fs_chat_members m JOIN fs_chats c ON c.id=m.chat_id AND c.kind != 'group' WHERE m.chat_id=? AND m.user_id=?").bind(id, me.id).first());
-  const ch = await env.DB.prepare("SELECT k.visibility, (SELECT 1 FROM fs_community_members x WHERE x.community_id=h.community_id AND x.user_id=?) AS mine FROM fs_channels h JOIN fs_communities k ON k.id=h.community_id WHERE h.id=?").bind(me.id, id).first();
-  return !!(ch && (ch.mine || ch.visibility !== "invite"));
+  const ch = await env.DB.prepare("SELECT * FROM fs_channels WHERE id=?").bind(id).first();
+  return !!(ch && await fsCanReadChannel(env,ch,me.id,await fsRights(env,ch.community_id,me.id)));
 }
 // GET /ws/fellowship/<chat:id | channel:id>. Browsers can't set headers on a WebSocket, so the session token rides in
 // Sec-WebSocket-Protocol ("bibley", "bt.<64 hex>"; the server answers "bibley") and is never put in the URL, which is logged.
@@ -2119,7 +2447,7 @@ async function fsWebSocket(req, env, ctx, room) {
   catch (e) { return new Response(e instanceof HttpError ? e.message : "Not signed in", { status: e instanceof HttpError ? e.status : 401 }); }
   if (!(await fsRoomAllowed(env, me, room))) return new Response("Not in this conversation", { status: 403 });
   const h = new Headers(req.headers);
-  h.set("X-Bibley-User", me.username); h.set("X-Bibley-Room", room); h.delete("Authorization");
+  h.set("X-Bibley-User", me.username); h.set("X-Bibley-UID", me.id); h.set("X-Bibley-Room", room); h.delete("Authorization");
   const stub = env.ROOMS.get(env.ROOMS.idFromName(room));
   return stub.fetch(new Request("https://room/ws", { headers: h }));
 }
@@ -2130,11 +2458,26 @@ export class FellowshipRoom {
     // keepalives are answered without waking the object (no duration billed while hibernating)
     try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong")); } catch (e) {}
   }
+  async authorized(sockets) {
+    const out=new Set(), rooms=new Map();
+    for(const ws of sockets) {
+      const a=ws.deserializeAttachment()||{}, room=a.room || "";
+      if(room.startsWith("chat:")) { out.add(ws); continue; }
+      if(room.startsWith("channel:")&&a.id) { if(!rooms.has(room)) rooms.set(room,new Map()); rooms.get(room).set(ws,a.id); }
+    }
+    for(const [room,m] of rooms) {
+      const sql="SELECT u.id FROM users u JOIN fs_channels c ON c.id=? JOIN fs_communities k ON k.id=c.community_id WHERE u.id IN (#) AND NOT EXISTS (SELECT 1 FROM fs_bans b WHERE b.community_id=k.id AND b.user_id=u.id) AND (k.owner_id=u.id OR ((k.visibility!='invite' OR EXISTS (SELECT 1 FROM fs_community_members m WHERE m.community_id=k.id AND m.user_id=u.id)) AND (c.private=0 OR (EXISTS (SELECT 1 FROM fs_community_members m WHERE m.community_id=k.id AND m.user_id=u.id) AND (EXISTS (SELECT 1 FROM fs_channel_members x WHERE x.channel_id=c.id AND x.user_id=u.id) OR EXISTS (SELECT 1 FROM fs_channel_roles x JOIN fs_member_roles z ON z.role_id=x.role_id AND z.community_id=k.id WHERE x.channel_id=c.id AND z.user_id=u.id))))))";
+      const ids=new Set((await fsIn(this.env,sql,[...m.values()],[room.slice(8)])).map(r=>r.id));
+      for(const [ws,id] of m) if(ids.has(id)) out.add(ws);
+    }
+    for(const ws of sockets) if(!out.has(ws)) { try { ws.close(1008,"Channel access ended"); } catch (e) {} }
+    return out;
+  }
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/broadcast" && req.method === "POST") {
       const ev = await req.text(); let sent = 0;
-      for (const ws of this.state.getWebSockets()) { try { ws.send(ev); sent++; } catch (e) {} }
+      for(const ws of await this.authorized(this.state.getWebSockets())) { try { ws.send(ev); sent++; } catch(e) {} }
       return new Response(JSON.stringify({ ok: true, sent }), { headers: { "Content-Type": "application/json" } });
     }
     if (url.pathname === "/ws") {
@@ -2142,7 +2485,7 @@ export class FellowshipRoom {
       const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
       const user = String(req.headers.get("X-Bibley-User") || "");
       this.state.acceptWebSocket(server, ["u:" + user.toLowerCase()]);
-      server.serializeAttachment({ u: user, room: req.headers.get("X-Bibley-Room") || "", at: Date.now() });
+      server.serializeAttachment({ u: user, id: req.headers.get("X-Bibley-UID") || "", room: req.headers.get("X-Bibley-Room") || "", at: Date.now() });
       server.send(JSON.stringify({ t: "hello", room: req.headers.get("X-Bibley-Room") || "", at: Date.now() }));
       const protos = (req.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((x) => x.trim());
       const headers = protos.includes("bibley") ? { "Sec-WebSocket-Protocol": "bibley" } : {};
@@ -2156,10 +2499,11 @@ export class FellowshipRoom {
     let j; try { j = JSON.parse(msg); } catch (e) { return; }
     if (j && j.t === "typing") { // a light "is typing" relayed to everyone else in the room; nothing is stored
       const a = ws.deserializeAttachment() || {}, now2 = Date.now();
-      if (a.ty && now2 - a.ty < 2000) return;
+      if (a.ty && now2-a.ty<2000) return;
+      const allowed=await this.authorized(this.state.getWebSockets()); if(!allowed.has(ws)) return;
       a.ty = now2; ws.serializeAttachment(a);
       const ev = JSON.stringify({ t: "typing", user: a.u, at: now2 });
-      for (const o of this.state.getWebSockets()) if (o !== ws) { try { o.send(ev); } catch (e) {} }
+      for(const o of allowed) if(o!==ws){try{o.send(ev);}catch(e){}}
     }
   }
   async webSocketClose(ws, code, reason) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code, "bye"); } catch (e) {} }
