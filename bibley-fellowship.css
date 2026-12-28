@@ -1,6 +1,6 @@
 html { --bf-head: 'Fraunces', Georgia, serif; --bf-serif: 'Source Serif 4', Georgia, serif; --bf-sans: var(--bf-serif);
   --bf-hair: var(--ui-hair, var(--panel-border)); --bf-surf: var(--ui-surface, #ffffff08); --bf-surf2: var(--ui-surface-2, #ffffff0d); --bf-press: var(--ui-press, #c9a8671f);
-  --bf-r: var(--ui-r, 14px); --bf-r-sm: var(--ui-r-sm, 10px); --bf-side-w: 320px; --bf-rail-w: 72px;
+  --bf-r: var(--ui-r, 14px); --bf-r-sm: var(--ui-r-sm, 10px); --bf-side-w: 320px; --bf-rail-w: 72px; --bf-sec-gap: 14px;
   --bf-rail-bg: color-mix(in srgb, var(--bg) 78%, #000); --bf-badge: #e5484d; --bf-badge-ink: #fff; --bf-ok: #3ba55d; --bf-online: #5fa86a;
   --bf-danger: #e78a8a; --bf-danger-line: #e78a8a55; --bf-end: #c4463e; --bf-end-ink: #fff; }
 html.theme-light, html.theme-sepia { --bf-rail-bg: color-mix(in srgb, var(--bg) 90%, #000); --bf-danger: #a63d3d; --bf-danger-line: #a63d3d66; --bf-end: #b3261e; --bf-end-ink: #fff; }
@@ -155,7 +155,7 @@ html:not(.bd-wide) .bf-sub { flex: 1 1 auto; width: 100%; border-left: 0; }
 .bf-mini small { font-size: 12px; color: var(--ink-dim); }
 .bf-mini em { flex: none; font-style: normal; font: 10.5px var(--bf-head); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
 
-.bf-form { display: flex; flex-direction: column; gap: 14px; padding: 16px 14px 28px; max-width: 620px; }
+.bf-form { display: flex; flex-direction: column; gap: var(--bf-sec-gap); padding: 16px 14px 28px; max-width: 620px; }
 .bf-dbody.bf-form { max-width: none; }
 .bf-dbody.bf-form > * { width: 100%; max-width: 620px; margin-left: auto; margin-right: auto; }
 .bf-acc-main .bf-form { margin: 0 auto; }
@@ -889,7 +889,21 @@ html.theme-light .bf-reply-q b, html.theme-sepia .bf-reply-q b { color: var(--go
 .bf-swatch input:checked + i { box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--bf-rc); }
 .bf-swatch input:focus-visible + i { outline: 2px solid var(--gold); outline-offset: 5px; }
 .bf-sw-off { opacity: .55; }
-.bf-srvset .bf-label.bf-mt { display: block; margin-top: 14px; }
+.bf-srvset .bf-fsub { display: block; margin: 4px 0 0; }
+/* 2026-12-28 Server Settings spacing: the Overview + Who Can Join form is a flex column with the same gap as the cards around it
+   (it was a plain block, so its two cards touched); Save Changes is a full-width gold primary at the foot of that group, with a
+   hairline under the group before Roles; card paragraphs lose their browser margins; the page ends with room to scroll the
+   last card clear of a bottom toast */
+.bf-srvform { display: flex; flex-direction: column; gap: var(--bf-sec-gap); }
+.bf-srvset > .bf-srvform:not(:last-child) { padding-bottom: calc(var(--bf-sec-gap) + 4px); border-bottom: 1px solid var(--bf-hair); }
+.bf-srvset { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.bf-srvset .bf-fsec > p { margin: 0; }
+.bf-saverow { display: flex; flex-direction: column; gap: 10px; }
+html :is(.bf-root, .bf-sheet-wrap) .bf-saverow .bf-btn-save { width: 100%; min-height: 48px; justify-content: center; background: var(--gold); border-color: var(--gold); color: var(--bg); font-weight: 600; }
+html :is(.bf-root, .bf-sheet-wrap) .bf-saverow .bf-btn-save:disabled { opacity: .45; }
+@media (hover: hover) and (pointer: fine) {
+  html :is(.bf-root, .bf-sheet-wrap) .bf-saverow .bf-btn-save:not(:disabled):hover { background: var(--gold); border-color: var(--gold); color: var(--bg); filter: brightness(1.08); }
+}
 
 /* the Bibley Discord */
 a.bf-row.bf-discord { text-decoration: none; color: inherit; }

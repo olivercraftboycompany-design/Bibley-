@@ -21,6 +21,7 @@
   const refOf = (b, c, v) => BOOKS[b][1] + " " + c + (v ? ":" + v : "");
   const vname = id => { try { return C.versionName(id); } catch { return String(id).toUpperCase(); } };
   function toast(msg, ms) {
+    if (window.BibleyToast) { window.BibleyToast.show(msg, ms); return; } // 2026-12-28 the shared toast (bibley-toast.js)
     if (typeof window.bibleyToast === "function") { window.bibleyToast(msg, ms); return; }
     let t = document.querySelector(".fx-toast"); if (!t) { t = document.createElement("div"); t.className = "fx-toast"; document.body.appendChild(t); }
     t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms || 2600);

@@ -131,7 +131,7 @@ with sync_playwright() as p:
             drawn(pb, 44, 8); pb.wait_for_timeout(800)
             ok(pb.evaluate("window.BibleyCore.panes.a.version") == "kjv" and pb.evaluate("document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"28\"]').classList.contains('brp-pulse')"),
                "fallback: when B's version lacks the book it opens in A's version, verse 28 pulsing")
-            ok(pb.locator(".brp-toast", has_text="opened in").count() == 1, "fallback: a short note says which version it opened in")
+            ok(pb.locator(".bt-toast", has_text="opened in").count() == 1, "fallback: a short note says which version it opened in")
             pb.evaluate("()=>{ window.BibleyCore.getChapter=window.BibleyCore.__g; }")
             # group chats retired
             open_fs(pb)

@@ -5,6 +5,7 @@
   let deferredPrompt = null;
 
   function toast(msg, ms) {
+    if (window.BibleyToast) return window.BibleyToast.show(msg, ms); // 2026-12-28 the shared toast (bibley-toast.js)
     const t = $('pwaToast'); if (!t) return;
     t.textContent = msg; t.classList.add('show');
     clearTimeout(toast._t); toast._t = setTimeout(() => { t.classList.remove('show'); t.textContent = ''; }, ms || 3200);

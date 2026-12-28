@@ -95,7 +95,8 @@
   let root = null, rail = null, side = null, sideHead = null, list = null, meBar = null, main = null, bar = null, ring = null;
   let tick = 0, speakT = 0, saveT = 0, genM = 0;
 
-  function toast(msg) {
+  function toast(msg, o) {
+    try { if (window.BibleyToast) return window.BibleyToast.show(msg, o); } catch (e) {} // 2026-12-28 the shared toast (bibley-toast.js)
     try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(msg); } catch (e) {}
     try { if (typeof window.bibleyToast === "function") return window.bibleyToast(msg); } catch (e) {}
   }
@@ -114,7 +115,9 @@
   }
   const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(x).padStart(2, "0"); };
   const errText = e => (e && e.message) || "Something went wrong.";
-  const flash = (k, msg, kind) => { S.flash[k] = msg ? { msg, kind: kind || "ok" } : null; };
+  // 2026-12-28 a confirmation ("Changes saved.", "You and @x are now friends.") is a toast now, not a box in the page; errors stay next to their form
+  const TOAST_FLASH = { friends: 1, profile: 1, srvset: 1, privacy: 1, invite: 1, community: 1, share: 1 };
+  const flash = (k, msg, kind) => { if (msg && (kind || "ok") === "ok" && TOAST_FLASH[k]) { S.flash[k] = null; toast(msg, { type: "success" }); return; } S.flash[k] = msg ? { msg, kind: kind || "ok" } : null; };
   const flashRow = k => { const f = S.flash[k]; return f ? '<div class="bf-status bf-status-' + f.kind + '" role="status">' + esc(f.msg) + "</div>" : ""; };
   const btn = (act, label, cls, extra) => '<button type="button" class="bf-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
   const ibtn = (act, ic, label, extra, cls) => '<button type="button" class="bf-ib' + (cls ? " " + cls : "") + '" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (extra || "") + ">" + ic + "</button>";
@@ -805,11 +808,11 @@
     await Promise.all([boss ? soft(API.getInvites(k.id)).then(x => { invs = x || []; }) : 0, canRoles ? soft(fetchKey("roles:" + k.id, () => API.getRoles(k.id), 3000)).then(x => { R = x; }) : 0, canBan ? soft(API.getBans(k.id)).then(x => { bans = x || []; }) : 0]);
     let h = head("Server Settings", esc(k.name) + " &middot; " + esc(me.label || (me.role === "owner" ? "Owner" : "")));
     h += '<div class="bf-dbody bf-form bf-srvset">';
-    if (boss) h += '<form data-form="srvsettings" data-id="' + esc(k.id) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
+    if (boss) h += '<form class="bf-srvform" data-form="srvsettings" data-id="' + esc(k.id) + '" data-o="' + esc(JSON.stringify([k.name || "", k.about || "", k.visibility === "invite" ? "invite" : "public"])) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
       field("Server Name", "name", "text", k.name, "off", "bf-input-serif") + '<label class="bf-field"><span class="bf-label">About</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" value="' + esc(k.about || "") + '"></label></section>' +
       '<section class="bf-fsec"><h3 class="bf-fh">Who Can Join</h3><div class="bf-checklist bf-checklist-flat">' + radio("visibility", "invite", "Invite only", "Hidden from Discover. People need an invite link.", k.visibility === "invite", I.lock) +
       radio("visibility", "public", "Public", "Listed in Discover for everyone on Bibley.", k.visibility !== "invite", I.globe) + "</div></section>" +
-      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("srvset") + "</section></form>";
+      '<div class="bf-saverow"><button type="submit" class="bf-btn bf-btn-gold bf-btn-save" disabled>Save Changes</button>' + flashRow("srvset") + "</div></form>";
     else h += flashRow("srvset");
     if (canRoles && R) h += rolesSectionHTML(k, R);
     if (canBan) h += bansSectionHTML(k, bans);
@@ -2400,7 +2403,7 @@
     return '<section class="bf-fsec"><h3 class="bf-fh">Roles</h3><p class="bf-muted bf-small">Higher roles manage the people below them. Nobody can act on someone with an equal or higher role.</p>' +
       '<ul class="bf-mini bf-roles">' + bi + cu + '<li class="bf-rolerow"><i class="bf-rdot"></i><span><b>Members</b><small>Everyone \u00b7 ' + esc(desc(mp)) + "</small></span></li></ul>" +
       '<div class="bf-btnrow">' + btn("rolenew", "Create Role", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(k.id) + '"') + "</div>" +
-      '<h4 class="bf-label bf-mt">What every member can do</h4>' +
+      '<h4 class="bf-label bf-fsub">What every member can do</h4>' +
       sw(' data-mperm="everyone" data-id="' + esc(k.id) + '"' + (mp.indexOf("everyone") >= 0 ? " checked" : ""), "Mention everyone", "Members can use @everyone and @here.") +
       sw(' data-mperm="invites" data-id="' + esc(k.id) + '"' + (mp.indexOf("invites") >= 0 ? " checked" : ""), "Create invites", "Members can make invite links.") + "</section>";
   }
@@ -2594,7 +2597,17 @@
       } else if (st && st.isConnected) st.textContent = "Not saved: " + errText(err);
     }
   }
+  // Server Settings: Save Changes stays dimmed until the name, about or who-can-join differs from what was loaded
+  function srvDirty(t) {
+    const f = t && t.closest && t.closest("form[data-form=srvsettings]"); if (!f) return false;
+    const b = f.querySelector(".bf-btn-save"); if (!b) return true;
+    let o = []; try { o = JSON.parse(f.dataset.o || "[]"); } catch (e) {}
+    const v = n => { const x = f.querySelector('[name="' + n + '"]' + (n === "visibility" ? ":checked" : "")); return x ? x.value : ""; };
+    b.disabled = v("name").trim() === String(o[0] || "").trim() && v("about").trim() === String(o[1] || "").trim() && v("visibility") === o[2];
+    return true;
+  }
   function onInput(e) {
+    if (srvDirty(e.target)) return;
     const ci = e.target.closest(".bf-composer input[name=text]");
     if (ci) { clearTimeout(AC.t); AC.t = setTimeout(() => acUpdate(ci), 50); return; }
     const flt = e.target.closest("[data-filter]");
@@ -2608,6 +2621,7 @@
     saveT = setTimeout(() => saveNoteNow(ed), 700);
   }
   async function onChange(e) {
+    if (srvDirty(e.target)) return;
     const mp = e.target.closest("input[data-mperm]");
     if (mp) {
       const box = main.querySelectorAll("input[data-mperm]"), perms = [...box].filter(x => x.checked).map(x => x.dataset.mperm);

@@ -1333,7 +1333,8 @@ api.state="off";check();
     if(span) span.scrollIntoView({block:"center", behavior:"smooth"});
     if(span) span.classList.add("tts-current");
   }
-  function ttsRecOk(p){ const BN=window.BibleyNarration, BD=window.BibleyDrama; return !!(BN && !(BD && BD.enabled()) && BN.available(p.version, p.bookIdx, p.chapter)); }
+  // 2026-12-28 one voice for everything: the on-device Bibley Voice (or the device voice) reads every chapter, so the streamed human recordings are not used
+  function ttsRecOk(p){ return false; }
   function ttsPrepare(k){
     const BN=window.BibleyNarration, BV=window.BibleyVoice, p=panes[k];
     if(k==="a" && BV && BV.dropPrewarm) BV.dropPrewarm();
@@ -1345,9 +1346,9 @@ api.state="off";check();
     const want=panes.a.version+"/"+panes.a.bookIdx+"/"+panes.a.chapter;
     const go=()=>{ const p=panes.a, BV=window.BibleyVoice; if(p.version+"/"+p.bookIdx+"/"+p.chapter!==want || ttsState.playing) return;
       if(ttsRecOk(p) || !aiMaySeeText(p.version) || !BV || !BV.prewarm || (BV.needsAsk && BV.needsAsk()) || !BV.useNatural()) return;
-      const BD=window.BibleyDrama; if(BD && BD.enabled()) return;
+      const BD=window.BibleyDrama;
       const vs=cache[p.version+"/"+BOOKS[p.bookIdx][0]+"/"+p.chapter]; if(!vs || !vs.length) return;
-      BV.prewarm(want, vs[0].text).catch(()=>{}); };
+      BV.prewarm(want, BD && BD.firstText ? BD.firstText(vs, p.bookIdx) : vs[0].text).catch(()=>{}); };
     if(window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 }); else setTimeout(go, 300);
   }
   function ttsRecorded(paneKey, all, from, recAt){

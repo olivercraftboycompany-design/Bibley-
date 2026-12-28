@@ -1,0 +1,35 @@
+/* 2026-12-28 Bibley Toast (bibley-toast.js): the one in-app notification. A compact pill that slides up from the bottom edge,
+   above any bottom bar (--bt-floor, measured when it shows) and the safe area. Accent-tinted icon, hairline edge with a hint of the accent. */
+html { --bt-bg: var(--bg-header, var(--bg)); --bt-ink: var(--ink); --bt-line: var(--ui-hair, var(--border)); --bt-accent: var(--gold);
+  --bt-err: #e8968f; --bt-shadow: 0 10px 28px -12px color-mix(in srgb, var(--bg-header, #000) 85%, transparent);
+  --bt-ease: cubic-bezier(.2, .9, .3, 1.15); --bt-ease-out: cubic-bezier(.4, 0, .9, .6); }
+html.theme-light, html.theme-sepia { --bt-bg: var(--bg-panel, var(--bg)); --bt-err: #a8433b;
+  --bt-shadow: 0 10px 26px -14px color-mix(in srgb, var(--ink) 45%, transparent); }
+.bt-toast { position: fixed; z-index: 2147482500; left: 50%; bottom: calc(max(var(--bt-floor, 0px), 0px) + 16px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: min(420px, calc(100vw - 32px)); min-height: 44px;
+  padding: 9px 16px 9px 12px; border: 1px solid color-mix(in srgb, var(--bt-accent) 26%, var(--bt-line)); border-radius: 22px;
+  background: var(--bt-bg); color: var(--bt-ink); box-shadow: var(--bt-shadow);
+  font: 14px/1.35 'Source Serif 4', Georgia, serif; text-align: left; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none;
+  opacity: 0; transform: translate(-50%, calc(100% + 24px)); pointer-events: none;
+  transition: transform .22s var(--bt-ease-out), opacity .2s ease; }
+.bt-toast[hidden] { display: none; }
+.bt-toast.bt-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; transition: transform .3s var(--bt-ease), opacity .22s ease-out; }
+.bt-toast.bt-drag { transition: none; transform: translate(-50%, var(--bt-dy, 0px)); opacity: .85; }
+.bt-toast.bt-bump { animation: btBump .28s var(--bt-ease); }
+@keyframes btBump { 0% { transform: translate(-50%, 6px) scale(.98); } 100% { transform: translate(-50%, 0) scale(1); } }
+.bt-ic { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--bt-accent); }
+.bt-ic svg { display: block; }
+.bt-error { border-color: color-mix(in srgb, var(--bt-err) 40%, var(--bt-line)); }
+.bt-error .bt-ic { color: var(--bt-err); }
+.bt-info .bt-ic { color: color-mix(in srgb, var(--bt-accent) 80%, var(--bt-ink)); }
+.bt-msg { min-width: 0; overflow-wrap: anywhere; }
+.bt-act { flex: none; margin: -4px -6px -4px 4px; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--bt-accent) 45%, transparent); border-radius: 999px;
+  background: none; color: var(--bt-accent); font: 600 13px/1 'Fraunces', Georgia, serif; letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
+.bt-act[hidden] { display: none; }
+.bt-act:focus-visible { outline: 2px solid var(--bt-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .bt-toast, .bt-toast.bt-on { transform: translate(-50%, 0); transition: opacity .2s linear; }
+  .bt-toast.bt-bump { animation: none; }
+}
+/* the old toast surfaces stay in the DOM for anything that still writes to them, but never show */
+.pwa-toast, .fx-toast, .brp-toast { display: none !important; }

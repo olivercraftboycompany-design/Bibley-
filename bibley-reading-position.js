@@ -51,6 +51,7 @@
 
   var sel = document.getElementById("versionSelect"), switching = false, snap = null, opening = false;
   function toast(msg, act, fn) {
+    if (window.BibleyToast) { window.BibleyToast.show(msg, act ? { action: act, onAction: fn, ms: 6500, type: "info" } : { type: "info", ms: 4000 }); return; } // 2026-12-28 the shared toast
     var old = document.querySelector(".brp-toast"); if (old) old.remove();
     var t = document.createElement("div"); t.className = "brp-toast"; t.setAttribute("role", "status");
     var s = document.createElement("span"); s.textContent = msg; t.appendChild(s);

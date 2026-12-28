@@ -47,3 +47,4 @@ html body .verses-text span.tts-current { background: var(--bd-hl); box-shadow: 
 @media (prefers-reduced-motion: reduce) { .bd-dot.bd-wait { animation: none; } .bd-prog i { transition: none; } }
 @media (min-width: 900px) { .bd-bar { padding: 6px 18px 8px; } .bd-row2 { justify-content: center; gap: 14px; } }
 @media (max-width: 560px) { .bd-listen { width: 38px; padding: 0; justify-content: center; } .bd-listen span { display: none; } }
+.bd-cast.on { border-color: var(--gold); }

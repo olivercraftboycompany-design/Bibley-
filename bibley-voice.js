@@ -3,7 +3,7 @@
   var K = "bibley_voice_v1";
   var MODEL_URL = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx";
   var VOICES = [
-    ["af_heart", "Grace", "Warm · American"], ["am_michael", "Michael", "Calm · American"], ["bf_emma", "Emma", "Gentle · British"],
+    ["af_heart", "Heart", "Warm · American"], ["am_michael", "Michael", "Calm · American"], ["bf_emma", "Emma", "Gentle · British"],
     ["bm_george", "George", "Deep · British"], ["af_bella", "Bella", "Bright · American"], ["am_fenrir", "Caleb", "Strong · American"]
   ];
   var KOKORO = [["af_heart","f","US","A"],["af_bella","f","US","A-"],["af_nicole","f","US","B-"],["af_aoede","f","US","C+"],["af_kore","f","US","C+"],["af_sarah","f","US","C+"],
