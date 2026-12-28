@@ -37,7 +37,7 @@ function corsHeaders(req, env) {
   const extra = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
   const ok = !o || ORIGINS.includes(o) || extra.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ||
     (o === "null" && /OliverApp\//.test(req.headers.get("User-Agent") || ""));
-  const h = { "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  const h = { "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Max-Age": "86400", "Vary": "Origin" };
   if (o && ok) h["Access-Control-Allow-Origin"] = o;
   return h;

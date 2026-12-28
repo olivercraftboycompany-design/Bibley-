@@ -275,6 +275,10 @@ ok(!db.prepare("SELECT 1 FROM fs_member_roles WHERE community_id=? AND user_id=?
 [st, j] = await call(A, "DELETE", "/api/fs/communities/" + K);
 ok(st === 200 && !db.prepare("SELECT 1 FROM fs_roles WHERE community_id=?").get(K) && !db.prepare("SELECT 1 FROM fs_bans WHERE community_id=?").get(K), "deleting a server removes its roles and bans");
 
+// ---------- CORS: the app's PUT (reactions, giving a role) passes the browser's preflight ----------
+{ const r = await W.fetch(new Request("https://x/api/fs/communities/a/members/b/roles/c", { method: "OPTIONS", headers: { Origin: "https://olivercraftboycompany-design.github.io", "Access-Control-Request-Method": "PUT" } }), env, ctx);
+  const m = r.headers.get("Access-Control-Allow-Methods") || ""; ok(r.status === 204 && /\bPUT\b/.test(m) && /\bDELETE\b/.test(m) && /\bPATCH\b/.test(m), "CORS preflight allows PUT, PATCH and DELETE (" + m + ")"); }
+
 // ---------- migrations on the 2026-12-27 live schema ----------
 for (const withPr49 of [true, false]) {
   const mdb = new DatabaseSync(":memory:");
