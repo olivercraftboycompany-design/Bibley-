@@ -52,6 +52,8 @@
   const adminDecide = (c, username, body) => api(c, "POST", "/api/admin/requests/" + enc(username), body);
   const adminUsers = c => api(c, "GET", "/api/admin/users");
   const adminSetLimits = (c, userId, body) => api(c, "POST", "/api/admin/users/" + enc(userId) + "/limits", body);
+  const adminReports = (c, status) => api(c, "GET", "/api/admin/reports" + (status ? "?status=" + enc(status) : ""));
+  const adminReportAct = (c, id, body) => api(c, "POST", "/api/admin/reports/" + enc(id), body);
 
   const migrateAccount = (c, body) => api(c, "POST", "/api/migrate/account", body);
   const migrateWritings = (c, body) => api(c, "POST", "/api/migrate/writings", body);
@@ -130,6 +132,8 @@
     else try { localStorage.setItem(FS_ACC, JSON.stringify(Object.assign({ auto: true, since: Date.now() }, next))); } catch (e) {}
     return fsSession();
   }
+  const fsMsgBody = b => { const o = { text: b && b.text || "", verse: b && b.verse || null }; if (b && b.replyTo) { o.replyTo = b.replyTo; o.replyPing = b.replyPing !== false; } return o; };
+  const fsMsgPath = (w, id) => (w && w.chat ? "/chats/" + enc(w.chat) : "/communities/" + enc(w.community) + "/channels/" + enc(w.channel)) + "/message/" + enc(id);
   async function fsOpenDirect(username) { return fsPost("/chats/direct", { username }); }
   async function fsNoteForChat(chatId) { return fsPost("/notes/for-chat", { chatId }); }
   const fsCallId = id => "/calls/" + enc(id);
@@ -169,7 +173,7 @@
     getChats: () => fsGet("/chats").then(j => j.chats),
     getChat: (id, after) => fsGet("/chats/" + enc(id), { after }),
     markChatRead: (id, n) => n ? fsPost("/chats/" + enc(id) + "/read", { n }) : Promise.resolve(true),
-    sendMessage: (chatId, body) => fsPost("/chats/" + enc(chatId) + "/messages", { text: body && body.text || "", verse: body && body.verse || null }).then(j => j.message),
+    sendMessage: (chatId, body) => fsPost("/chats/" + enc(chatId) + "/messages", fsMsgBody(body)).then(j => j.message),
     openDirectChat: fsOpenDirect,
     // group chats were retired 2026-12-25 (the Worker answers 410 groups_retired); groups live in servers now
 
@@ -192,7 +196,26 @@
     deleteCommunity: id => fsCall("DELETE", "/communities/" + enc(id)),
     addChannel: (id, body) => fsPost("/communities/" + enc(id) + "/channels", body),
     getChannel: (communityId, channelId, after) => fsGet("/communities/" + enc(communityId) + "/channels/" + enc(channelId), { after }),
-    postToChannel: (communityId, channelId, body) => fsPost("/communities/" + enc(communityId) + "/channels/" + enc(channelId) + "/messages", { text: body && body.text || "", verse: body && body.verse || null }).then(j => j.message),
+    postToChannel: (communityId, channelId, body) => fsPost("/communities/" + enc(communityId) + "/channels/" + enc(channelId) + "/messages", fsMsgBody(body)).then(j => j.message),
+    // 2026-12-28 Fellowship v2. where = { chat: id } or { community: id, channel: id }; DELETE routes carry no body
+    editMessage: (where, id, text) => fsCall("PATCH", fsMsgPath(where, id), { text: String(text == null ? "" : text) }).then(j => j.message),
+    deleteMessage: (where, id) => fsCall("DELETE", fsMsgPath(where, id)),
+    react: (where, id, emoji, on) => on === false ? fsCall("DELETE", fsMsgPath(where, id) + "/reactions/" + enc(emoji)) : fsCall("PUT", fsMsgPath(where, id) + "/reactions/" + enc(emoji)),
+    reactions: (where, id) => fsGet(fsMsgPath(where, id) + "/reactions"),
+    markChannelRead: (communityId, channelId, n) => n ? fsPost("/communities/" + enc(communityId) + "/channels/" + enc(channelId) + "/read", { n }) : Promise.resolve(true),
+    mentions: () => fsGet("/mentions"),
+    report: body => fsPost("/reports", body || {}),
+    getRoles: id => fsGet("/communities/" + enc(id) + "/roles"),
+    createRole: (id, body) => fsPost("/communities/" + enc(id) + "/roles", body || {}).then(j => j.role),
+    updateRole: (id, roleId, body) => fsCall("PATCH", "/communities/" + enc(id) + "/roles/" + enc(roleId), body || {}).then(j => j.role),
+    deleteRole: (id, roleId) => fsCall("DELETE", "/communities/" + enc(id) + "/roles/" + enc(roleId)),
+    setMemberPerms: (id, perms) => fsCall("PATCH", "/communities/" + enc(id) + "/roles/member", { perms: perms || [] }),
+    setMemberRole: (id, username, role) => fsCall("PATCH", "/communities/" + enc(id) + "/members/" + enc(username), { role }),
+    giveRole: (id, username, roleId, on) => fsCall(on === false ? "DELETE" : "PUT", "/communities/" + enc(id) + "/members/" + enc(username) + "/roles/" + enc(roleId)),
+    kickMember: (id, username) => fsPost("/communities/" + enc(id) + "/members/" + enc(username) + "/kick"),
+    banMember: (id, username, reason) => fsPost("/communities/" + enc(id) + "/members/" + enc(username) + "/ban", { reason: reason || "" }),
+    getBans: id => fsGet("/communities/" + enc(id) + "/bans").then(j => j.bans),
+    unban: (id, username) => fsCall("DELETE", "/communities/" + enc(id) + "/bans/" + enc(username)),
     joinCommunity: id => fsPost("/communities/" + enc(id) + "/join"),
     leaveCommunity: id => fsPost("/communities/" + enc(id) + "/leave"),
 
@@ -240,7 +263,7 @@
     register, login, logout, me, changePassword, deleteAccount, scopedToken,
     syncPull, syncPush, backup,
     getWritings, getWriting, createWriting, saveWriting, deleteWriting, addWritingComment, deleteWritingComment, addWritingEditor, removeWritingEditor, lookupUser,
-    aiQuota, aiChat, aiAskUnlimited, adminStats, adminRequests, adminDecide, adminUsers, adminSetLimits,
+    aiQuota, aiChat, aiAskUnlimited, adminStats, adminRequests, adminDecide, adminUsers, adminSetLimits, adminReports, adminReportAct,
     migrateAccount, migrateWritings, migrateDone, migrateAdopt,
     socialMe, setSocialSettings, getFriends, sendFriendRequest, acceptFriendRequest, declineFriendRequest, cancelFriendRequest, removeFriend,
     getFeed, postEvent, deleteEvent, getEncouragements, encourage, markEncouragementsRead, deleteEncouragement,

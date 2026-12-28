@@ -65,12 +65,13 @@ CREATE TABLE IF NOT EXISTS fs_chat_members (chat_id TEXT NOT NULL, user_id TEXT 
   joined_at INTEGER NOT NULL, last_read_n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (chat_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_chat_members_user ON fs_chat_members (user_id);
 CREATE TABLE IF NOT EXISTS fs_messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, chat_id TEXT, channel_id TEXT,
-  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL, att_json TEXT);
+  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL, att_json TEXT,
+  reply_id TEXT, edited_at INTEGER, deleted_at INTEGER, activity_at INTEGER NOT NULL DEFAULT 0, mentions_json TEXT, deleted_by TEXT);
 CREATE INDEX IF NOT EXISTS fs_messages_chat ON fs_messages (chat_id, n);
 CREATE INDEX IF NOT EXISTS fs_messages_channel ON fs_messages (channel_id, n);
 CREATE TABLE IF NOT EXISTS fs_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL,
   member_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0,
-  visibility TEXT NOT NULL DEFAULT 'public');
+  visibility TEXT NOT NULL DEFAULT 'public', member_perms INTEGER NOT NULL DEFAULT 64);
 CREATE INDEX IF NOT EXISTS fs_communities_pop ON fs_communities (member_count DESC, last_post_at DESC);
 CREATE TABLE IF NOT EXISTS fs_community_members (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
   joined_at INTEGER NOT NULL, PRIMARY KEY (community_id, user_id));
@@ -105,3 +106,23 @@ CREATE TABLE IF NOT EXISTS ai_user_limits (user_id TEXT PRIMARY KEY, daily_reque
   note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, admin TEXT NOT NULL, action TEXT NOT NULL, target_user_id TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS daily_active_user ON daily_active (user_id, day);
+
+-- 2026-12-28 Fellowship v2 (migrate-fellowship-v2.sql): @mentions, replies, reactions, edit / delete, kick / ban / report, roles
+CREATE TABLE IF NOT EXISTS fs_roles (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, color TEXT NOT NULL, powers TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, UNIQUE(community_id, name COLLATE NOCASE));
+CREATE TABLE IF NOT EXISTS fs_member_roles (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (community_id, user_id, role_id));
+CREATE INDEX IF NOT EXISTS fs_member_roles_role ON fs_member_roles (role_id);
+CREATE TABLE IF NOT EXISTS fs_bans (community_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', banned_by TEXT,
+  PRIMARY KEY (community_id, user_id));
+CREATE TABLE IF NOT EXISTS fs_reactions (message_id TEXT NOT NULL, user_id TEXT NOT NULL, reaction TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (message_id, user_id, reaction));
+CREATE TABLE IF NOT EXISTS fs_reports (id TEXT PRIMARY KEY, community_id TEXT, channel_id TEXT, message_id TEXT, reporter_id TEXT NOT NULL, path TEXT NOT NULL,
+  reason TEXT NOT NULL, excerpt TEXT, created_at INTEGER NOT NULL, resolved_at INTEGER, chat_id TEXT, target_user_id TEXT, note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', resolved_by TEXT);
+CREATE INDEX IF NOT EXISTS fs_reports_status ON fs_reports (status, created_at);
+CREATE TABLE IF NOT EXISTS fs_mention_hits (user_id TEXT NOT NULL, message_id TEXT NOT NULL, n INTEGER NOT NULL, room TEXT NOT NULL, community_id TEXT,
+  created_at INTEGER NOT NULL, PRIMARY KEY (user_id, message_id));
+CREATE INDEX IF NOT EXISTS fs_mention_hits_room ON fs_mention_hits (user_id, room, n);
+CREATE INDEX IF NOT EXISTS fs_mention_hits_msg ON fs_mention_hits (message_id);
+CREATE TABLE IF NOT EXISTS fs_channel_reads (user_id TEXT NOT NULL, channel_id TEXT NOT NULL, last_read_n INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, channel_id));

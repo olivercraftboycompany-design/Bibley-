@@ -337,3 +337,7 @@ html.theme-light .ai-fam.qwen, html.theme-sepia .ai-fam.qwen { color: #2f5f7a; }
 .bs-pw-appbg { margin-top: 18px; }
 .bs-pw-appbg > .fx-btn.block { margin-bottom: 10px; }
 .bs-pw-b [hidden], .bs-pw-appbg [hidden] { display: none !important; }
+/* 2026-12-28 "Join the Bibley Discord": a link that looks like the other rows */
+a.bs-row.bs-link { text-decoration: none; }
+.bs-link .bs-t { flex: 1 1 auto; }
+.bs-link .bs-ext { flex: none; color: var(--ink-faint); }

@@ -224,6 +224,7 @@
       DS.at.boot = Date.now(); S.offline = false;
       S.session = { signedIn: true, user: j.user, profile: j.profile };
       dset("me", { user: j.user, profile: j.profile }); dset("chats", j.chats); dset("friends", j.friends); dset("coms", j.communities); dset("notes", j.notes);
+      if (j.mentions) setMentions(j.mentions);
       onSignedIn();
       return j;
     }, e => {
@@ -276,6 +277,7 @@
     root.addEventListener("submit", onSubmit);
     root.addEventListener("input", onInput);
     root.addEventListener("change", onChange);
+    wireV2();
     root.addEventListener("focusout", e => { if (S.pendingPaint && list.contains(e.target)) setTimeout(() => { if (!list.contains(document.activeElement)) { S.pendingPaint = false; schedulePaint(); } }, 0); });
     root.addEventListener("keydown", e => {
       if (e.key === "Escape" && S.menu) { S.menu = null; paintSide(); return; }
@@ -292,7 +294,7 @@
     if (S.call && bar) renderBar();
   }
   function syncDock() {
-    const n = (S.badges.chats || 0) + (S.badges.friends || 0);
+    const n = (S.badges.chats || 0) + (S.badges.friends || 0) + (S.ment ? chanMentions() : 0);
     document.querySelectorAll('.fx-dock [data-a="fellow"], .bf-hbtn').forEach(b => {
       b.classList.toggle("bf-on", S.open); b.setAttribute("aria-pressed", S.open ? "true" : "false");
       let x = b.querySelector(".bf-dockn"); if (!n) { if (x) x.remove(); return; }
@@ -307,8 +309,8 @@
     paintRail(); paintSide(); paintMe();
   }
   const badge = n => n ? '<b class="bf-badge">' + (n > 99 ? "99+" : n) + "</b>" : "";
-  function railItem(act, label, inner, on, extra, cls, n) {
-    return '<div class="bf-rail-it' + (on ? " on" : "") + (cls ? " " + cls : "") + '"><i class="bf-pip" aria-hidden="true"></i><button type="button" class="bf-rail-b" data-act="' + act + '" aria-label="' + esc(label + (n ? ", " + n + " unread" : "")) + '" title="' + esc(label) + '"' + (on ? ' aria-current="page"' : "") + (extra || "") + ">" + inner + "</button>" + badge(n) + "</div>";
+  function railItem(act, label, inner, on, extra, cls, n, nWord) {
+    return '<div class="bf-rail-it' + (on ? " on" : "") + (cls ? " " + cls : "") + '"><i class="bf-pip" aria-hidden="true"></i><button type="button" class="bf-rail-b" data-act="' + act + '" aria-label="' + esc(label + (n ? ", " + n + " " + (nWord ? nWord + (n === 1 ? "" : "s") : "unread") : "")) + '" title="' + esc(label) + '"' + (on ? ' aria-current="page"' : "") + (extra || "") + ">" + inner + "</button>" + badge(n) + "</div>";
   }
   function paintRail() {
     if (!signedIn()) { rail.innerHTML = railItem("sec", "Direct Messages", I.msgL, false, ' data-sec="home"', "bf-rail-home") + '<div class="bf-rail-fill"></div>' + railItem("close", "Back to Bible", I.bookL, false, "", "bf-rail-tool"); return; }
@@ -316,10 +318,11 @@
     let h = railItem("sec", "Direct Messages", I.msgL, S.sec === "home", ' data-sec="home"', "bf-rail-home", S.badges.chats) +
       railItem("sec", "Friends", I.friendsL, S.sec === "friends", ' data-sec="friends"', "bf-rail-tool", S.badges.friends) +
       railItem("sec", "Shared Notes", I.noteL, S.sec === "notes", ' data-sec="notes"', "bf-rail-tool") + '<i class="bf-rail-sep" aria-hidden="true"></i>';
-    h += coms.map(k => railItem("server", k.name, srvIcon(k), S.sec === "server" && S.server === k.id, ' data-id="' + esc(k.id) + '"', srvUnread(k, seen) && !(S.sec === "server" && S.server === k.id) ? "unread" : "")).join("");
+    h += coms.map(k => railItem("server", k.name, srvIcon(k), S.sec === "server" && S.server === k.id, ' data-id="' + esc(k.id) + '"', srvUnread(k, seen) && !(S.sec === "server" && S.server === k.id) ? "unread" : "", (S.ment.servers || {})[k.id] || 0, "mention")).join("");
     if (S.sec === "server" && S.server && !coms.some(k => k.id === S.server)) { const k = dget("com:" + S.server); if (k) h += railItem("server", k.name + " (preview)", srvIcon(k), true, ' data-id="' + esc(k.id) + '"', "preview"); }
     h += railItem("addserver", "Add a Server", I.plusL, v.type === "addserver" || v.type === "newcom" || v.type === "joininvite", "", "bf-rail-add") +
       railItem("sec", "Discover Public Servers", I.compassL, S.sec === "discover", ' data-sec="discover"', "bf-rail-add") +
+      '<div class="bf-rail-it bf-rail-tool bf-rail-discord"><i class="bf-pip" aria-hidden="true"></i><a class="bf-rail-b" href="' + DISCORD_URL + '" target="_blank" rel="noopener noreferrer" aria-label="Join the Bibley Discord (opens in a new tab)" title="Join the Bibley Discord">' + X.discord + "</a></div>" +
       '<div class="bf-rail-fill"></div>' + railItem("close", "Back to Bible", I.bookL, false, "", "bf-rail-tool");
     const y = rail.scrollTop; rail.innerHTML = h; rail.scrollTop = y;
   }
@@ -343,14 +346,17 @@
     if (S.sec === "settings") return t("Settings", "") + off;
     if (S.sec === "server") {
       const k = dget("com:" + S.server) || (dget("coms") || []).find(x => x.id === S.server) || { name: "Server" };
-      const owner = !!k.isOwner, open = S.menu === "srv";
+      const owner = !!k.isOwner, open = S.menu === "srv", manage = srvManage(k);
       return '<div class="bf-sh bf-sh-srv"><button type="button" class="bf-srvname" data-act="srvmenu" aria-expanded="' + open + '" aria-haspopup="menu"><span>' + esc(k.name) + "</span>" + (k.visibility === "invite" ? '<span class="bf-vis" title="Invite only">' + I.lock + "</span>" : "") + (open ? I.x : I.chevDown) + "</button></div>" +
         (open ? '<div class="bf-menu" role="menu">' + (k.joined ? menuItem("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "gold") : "") +
-          (owner ? menuItem("srvsettings", I.gear, "Server Settings", ' data-id="' + esc(k.id) + '"') + menuItem("newchan", I.hash, "Create Channel", ' data-id="' + esc(k.id) + '"') : "") +
+          (manage ? menuItem("srvsettings", I.gear, "Server Settings", ' data-id="' + esc(k.id) + '"') : "") + (srvCan(k, "chans") ? menuItem("newchan", I.hash, "Create Channel", ' data-id="' + esc(k.id) + '"') : "") +
           (k.joined && !owner ? menuItem("leavecom", I.out, "Leave Server", ' data-id="' + esc(k.id) + '"', "danger") : "") + (!k.joined ? menuItem("joincom", I.plus, "Join Server", ' data-id="' + esc(k.id) + '"', "gold") : "") + "</div>" : "") + off;
     }
     return "";
   }
+  const srvMe = k => (k && k.me) || { role: k && k.isOwner ? "owner" : "member", perms: k && k.isOwner ? ["roles", "kick", "ban", "del", "chans", "everyone", "invites"] : [], rank: k && k.isOwner ? 1000 : 0 };
+  const srvCan = (k, p) => (srvMe(k).perms || []).indexOf(p) >= 0;
+  const srvManage = k => { const m = srvMe(k); return m.role === "owner" || m.role === "admin" || srvCan(k, "roles") || srvCan(k, "ban") || srvCan(k, "chans"); };
   const menuItem = (act, ic, label, extra, cls) => '<button type="button" role="menuitem" class="bf-mi' + (cls ? " bf-mi-" + cls : "") + '" data-act="' + act + '"' + (extra || "") + "><span>" + esc(label) + "</span>" + ic + "</button>";
   function paintSide() {
     if (!root) return;
@@ -476,7 +482,7 @@
     return '<li><button type="button" class="bf-row bf-chatrow' + (c.unread ? " bf-unread-row" : "") + '" data-act="chat" data-id="' + esc(c.id) + '" data-key="chat:' + esc(c.id) + '">' + avh +
       '<span class="bf-row-l"><span class="bf-row-t">' + esc(c.title) + "</span>" +
       '<span class="bf-row-p">' + (c.last ? esc((mine ? "You: " : "") + c.last.text) : "@" + esc(c.username)) + "</span></span>" +
-      '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (c.unread ? '<b class="bf-badge bf-badge-in" aria-label="' + c.unread + ' unread">' + c.unread + "</b>" : "") + "</span></button></li>";
+      '<span class="bf-row-r"><time>' + esc(c.last ? ago(c.last.at) : "") + "</time>" + (mentionsIn("chat:" + c.id) ? '<b class="bf-badge bf-badge-in bf-mbadge" aria-label="' + mentionsIn("chat:" + c.id) + (mentionsIn("chat:" + c.id) === 1 ? " mention" : " mentions") + '">@' + mentionsIn("chat:" + c.id) + "</b>" : c.unread ? '<b class="bf-badge bf-badge-in" aria-label="' + c.unread + ' unread">' + c.unread + "</b>" : "") + "</span></button></li>";
   }
   function listChats() {
     if (!need("chats")) return skel(6);
@@ -497,8 +503,8 @@
     h += '<div class="bf-srv-meta">' + (k.visibility === "invite" ? I.lock + "Invite only" : I.globe + "Public") + " &middot; " + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + "</div>";
     if (k.joined) h += '<button type="button" class="bf-invitecta" data-act="invite" data-id="' + esc(k.id) + '">' + I.addUser + "<span>Invite People</span></button>";
     else h += '<div class="bf-joincard"><span>You are previewing this server.</span>' + btn("joincom", "Join Server", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</div>";
-    h += '<div class="bf-chsec"><span>Text Channels</span>' + (k.isOwner ? ibtn("newchan", I.plus, "Create Channel", ' data-id="' + esc(k.id) + '"', "bf-ib-sm") : "") + "</div>";
-    h += '<ul class="bf-chlist">' + k.channels.map(ch => '<li><button type="button" class="bf-chan' + (ch.id === chOn ? " on" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '" data-key="channel:' + esc(ch.id) + '">' + I.hash + "<span>" + esc(ch.name) + "</span></button></li>").join("") + "</ul>";
+    h += '<div class="bf-chsec"><span>Text Channels</span>' + (srvCan(k, "chans") ? ibtn("newchan", I.plus, "Create Channel", ' data-id="' + esc(k.id) + '"', "bf-ib-sm") : "") + "</div>";
+    h += '<ul class="bf-chlist">' + k.channels.map(ch => { const mc = ch.id === chOn ? 0 : mentionsIn("channel:" + ch.id); return '<li><button type="button" class="bf-chan' + (ch.id === chOn ? " on" : "") + (mc ? " bf-chan-ping" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '" data-key="channel:' + esc(ch.id) + '"' + (mc ? ' aria-label="' + esc(ch.name + ", " + mc + (mc === 1 ? " mention" : " mentions")) + '"' : "") + ">" + I.hash + "<span>" + esc(ch.name) + "</span>" + (mc ? '<b class="bf-badge bf-badge-in bf-mbadge" aria-hidden="true">' + (mc > 99 ? "99+" : mc) + "</b>" : "") + "</button></li>"; }).join("") + "</ul>";
     return h;
   }
   function listDiscover() {
@@ -511,7 +517,7 @@
       '<span class="bf-row-l"><span class="bf-row-t">' + esc(k.name) + (k.joined ? '<span class="bf-pill bf-pill-gold">Joined</span>' : "") + "</span>" + (k.about ? '<span class="bf-row-p">' + esc(k.about) + "</span>" : "") +
       '<span class="bf-row-s">' + k.members.toLocaleString() + (k.members === 1 ? " member" : " members") + " &middot; " + k.channelCount + (k.channelCount === 1 ? " channel" : " channels") + "</span></span></button></li>").join("") + "</ul>"
       : '<div class="bf-empty-row">' + (S.pubQ ? "No public server matches." : "No public servers yet. Start the first one for your church, class or reading plan.") + "</div>";
-    return h;
+    return h + '<h3 class="bf-sec">Community</h3>' + discordRow();
   }
   function listFriends() {
     let h = '<form class="bf-addf" data-form="usersearch"><label class="bf-label" for="bf-addf-q">Add Friend</label><div class="bf-searchrow"><input id="bf-addf-q" class="bf-input" type="search" name="q" placeholder="Search by @username" aria-label="Search by username" value="' + esc(S.searchQ) + '" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="bf-cb bf-cb-search" aria-label="Search" title="Search">' + I.searchC + '</button></div></form>';
@@ -580,17 +586,19 @@
   const noteCard = a => a && a.kind === "note" && a.id ? '<div class="bf-notecard">' + '<span class="bf-notecard-ic">' + I.noteS + '</span><span class="bf-notecard-t"><b>' + esc(a.title || "Shared note") + "</b><small>" + (a.call ? "Call notebook" : "Shared note") + " &middot; everyone here can edit</small></span>" +
     '<button type="button" class="bf-btn bf-btn-sm bf-btn-goldline" data-act="opennb" data-id="' + esc(a.id) + '">Open in Notebook</button></div>' : "";
   function msgEntry(m) {
-    const s = m.sender || {};
-    const mine = s.username === meName();
-    const inv = m.text && m.text.match(INV_RE);
-    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine, s.username) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
-      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + noteCard(m.att) +
-      (inv ? '<button type="button" class="bf-invcard" data-act="joininvite" data-code="' + esc(inv[1].toLowerCase()) + '">' + I.link + "<span>Server invite</span><b>Open</b></button>" : "") + "</div></article>";
+    const s = m.sender || {}, mine = s.username === meName(), del = !!m.deleted;
+    const inv = !del && m.text && m.text.match(INV_RE), ping = !mine && !del && mentionsMe(m);
+    const body = del ? '<p class="bf-msg-t bf-tomb">' + X.trash + "<span>Message deleted</span></p>"
+      : (m.text ? '<p class="bf-msg-t">' + richText(m.text, m.mentions) + (m.edited ? ' <span class="bf-edited" title="' + esc("Edited " + stamp(m.edited)) + '">(edited)</span>' : "") + "</p>" : m.edited ? '<p class="bf-msg-t"><span class="bf-edited">(edited)</span></p>' : "") +
+        verseBlock(m.verse) + noteCard(m.att) + (inv ? '<button type="button" class="bf-invcard" data-act="joininvite" data-code="' + esc(inv[1].toLowerCase()) + '">' + I.link + "<span>Server invite</span><b>Open</b></button>" : "") + rxChips(m);
+    const tools = del || !m.id ? "" : '<div class="bf-mtools" role="toolbar" aria-label="Message actions">' + mtool("mreact", X.react, "Add Reaction", m.id) + mtool("mreply", X.reply, "Reply", m.id) + mtool("mmore", I.more, "More", m.id) + "</div>";
+    return '<article class="bf-msg' + (mine ? " bf-me" : "") + (ping ? " bf-pinged" : "") + (del ? " bf-deleted" : "") + '" data-n="' + (+m.n || 0) + '" data-id="' + esc(m.id || "") + '" data-u="' + esc(s.username || "") + '"' + (ping ? ' aria-label="' + esc(s.name + " mentioned you") + '"' : "") + ">" + av(s.name, mine, s.username) +
+      '<div class="bf-msg-c">' + replyQuote(m.replyTo) + '<div class="bf-msg-h"><span class="bf-msg-n"><b' + rcAttr(s.color) + ">" + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + "</span></span><time>" + esc(stamp(m.at)) + "</time></div>" + body + "</div>" + tools + "</article>";
   }
   function stream(msgs, empty) {
     return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
   }
-  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-send" aria-label="Send" title="Send">' + I.sendC + "</button></form>";
+  const composer = (act, ph) => cbarHTML() + '<form class="bf-composer' + (S.compose && S.compose.edit && S.compose.key === PL.key ? " bf-composer-edit" : "") + '" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="bf-ac" aria-expanded="false"><button type="submit" class="bf-cb bf-cb-send" aria-label="Send" title="Send">' + I.sendC + "</button></form>";
   function scrollStream() { const s = main && main.querySelector(".bf-stream"); if (s) s.scrollTop = s.scrollHeight; }
   function field(label, name, type, val, ac, cls, ph) {
     const id = "bf-f-" + name + "-" + Math.random().toString(36).slice(2, 6);
@@ -698,7 +706,9 @@
       else if (v.type === "account") out = '<div class="bf-dbody bf-acc-main">' + accountFormHTML() + "</div>";
     } catch (e) { if (e && e.signedOut) { signedOutNow(e); return; } out = head("Fellowship", "") + '<div class="bf-dbody"><div class="bf-status bf-status-err">' + esc(errText(e)) + "</div></div>"; }
     if (my !== genM) return;
+    if (!keep) AC.open = false;
     main.innerHTML = out;
+    if (keep && AC.open) acPaint();
     main.dataset.view = v ? v.type : "";
     if (keep && snap && snap.view === viewKey(v)) {
       const inp = main.querySelector(".bf-composer input"); if (inp) { inp.value = snap.text; if (snap.focus) { inp.focus(); try { inp.setSelectionRange(snap.sel[0], snap.sel[1]); } catch (e) {} } }
@@ -721,9 +731,9 @@
     setStream("chat:" + c.id, c.messages);
     const last = PL.m;
     const row = (dget("chats") || []).find(x => x.id === c.id);
-    if (last && (!row || row.unread)) {
-      if (row) { const ch = dget("chats").map(x => x.id === c.id ? Object.assign({}, x, { unread: 0 }) : x); dset("chats", ch); }
-      API.markChatRead(c.id, last).catch(() => {});
+    if (last && (!row || row.unread || mentionsIn("chat:" + c.id))) {
+      if (row && row.unread) { const ch = dget("chats").map(x => x.id === c.id ? Object.assign({}, x, { unread: 0 }) : x); dset("chats", ch); }
+      if (mentionsIn("chat:" + c.id)) markRoomRead("chat:" + c.id, last); else API.markChatRead(c.id, last).catch(() => {});
     }
     const lead = avDot({ name: c.title, username: c.username, online: c.online });
     const thread = '<div class="bf-thread">' + flashRow("chat") + stream(c.messages, "This is the beginning of your conversation with " + c.title + ".") + composer("chatsend", "Message @" + c.username) + "</div>";
@@ -788,17 +798,26 @@
   }
   async function viewSrvSettings(v) {
     const k = await load("com:" + v.id, () => API.getCommunity(v.id));
-    if (!k.isOwner) return head("Server Settings", esc(k.name)) + '<div class="bf-dbody bf-pad">' + flashRow("srvset") + '<div class="bf-btnrow">' + btn("leavecom", "Leave Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></div>";
-    let invs = [];
-    try { invs = await API.getInvites(k.id); } catch (e) { if (e && e.signedOut) throw e; }
-    return head("Server Settings", esc(k.name)) + '<form class="bf-dbody bf-form" data-form="srvsettings" data-id="' + esc(k.id) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
+    const me = srvMe(k), boss = me.role === "owner" || me.role === "admin", canRoles = srvCan(k, "roles"), canBan = srvCan(k, "ban"), canChans = srvCan(k, "chans");
+    if (!boss && !canRoles && !canBan && !canChans) return head("Server Settings", esc(k.name)) + '<div class="bf-dbody bf-pad">' + flashRow("srvset") + '<div class="bf-btnrow">' + btn("leavecom", "Leave Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></div>";
+    let invs = [], R = null, bans = null;
+    const soft = p => p.catch(e => { if (e && e.signedOut) throw e; return null; });
+    await Promise.all([boss ? soft(API.getInvites(k.id)).then(x => { invs = x || []; }) : 0, canRoles ? soft(fetchKey("roles:" + k.id, () => API.getRoles(k.id), 3000)).then(x => { R = x; }) : 0, canBan ? soft(API.getBans(k.id)).then(x => { bans = x || []; }) : 0]);
+    let h = head("Server Settings", esc(k.name) + " &middot; " + esc(me.label || (me.role === "owner" ? "Owner" : "")));
+    h += '<div class="bf-dbody bf-form bf-srvset">';
+    if (boss) h += '<form data-form="srvsettings" data-id="' + esc(k.id) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
       field("Server Name", "name", "text", k.name, "off", "bf-input-serif") + '<label class="bf-field"><span class="bf-label">About</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" value="' + esc(k.about || "") + '"></label></section>' +
       '<section class="bf-fsec"><h3 class="bf-fh">Who Can Join</h3><div class="bf-checklist bf-checklist-flat">' + radio("visibility", "invite", "Invite only", "Hidden from Discover. People need an invite link.", k.visibility === "invite", I.lock) +
       radio("visibility", "public", "Public", "Listed in Discover for everyone on Bibley.", k.visibility !== "invite", I.globe) + "</div></section>" +
-      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("srvset") + "</section>" +
-      '<section class="bf-fsec"><h3 class="bf-fh">Channels</h3><ul class="bf-mini">' + k.channels.map(ch => "<li><span><b># " + esc(ch.name) + "</b><small>" + esc(ch.topic || "") + "</small></span></li>").join("") + "</ul>" + btn("newchan", "Create Channel", "bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</section>" +
-      '<section class="bf-fsec"><h3 class="bf-fh">Invites</h3>' + (invs.length ? '<ul class="bf-mini">' + invs.map(i => '<li><span><b class="bf-code">' + esc(i.code) + "</b><small>by @" + esc(i.by.username) + " &middot; " + i.uses + (i.maxUses ? "/" + i.maxUses : "") + " uses" + (i.expires ? " &middot; " + (i.expires < Date.now() ? "expired" : "expires " + esc(stamp(i.expires))) : "") + "</small></span>" + btn("revokeinvite", "Revoke", "bf-btn-sm bf-btn-quiet", ' data-code="' + esc(i.code) + '" data-id="' + esc(k.id) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">No invite links yet.</div>') + "</section>" +
-      '<section class="bf-fsec bf-danger"><h3 class="bf-fh">Delete Server</h3><p class="bf-muted bf-small">Deletes every channel and post. This cannot be undone.</p><div class="bf-btnrow">' + btn("delcom", "Delete Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></section></form>";
+      '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("srvset") + "</section></form>";
+    else h += flashRow("srvset");
+    if (canRoles && R) h += rolesSectionHTML(k, R);
+    if (canBan) h += bansSectionHTML(k, bans);
+    if (canChans) h += '<section class="bf-fsec"><h3 class="bf-fh">Channels</h3><ul class="bf-mini">' + k.channels.map(ch => "<li><span><b># " + esc(ch.name) + "</b><small>" + esc(ch.topic || "") + "</small></span></li>").join("") + "</ul>" + btn("newchan", "Create Channel", "bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</section>";
+    if (boss) h += '<section class="bf-fsec"><h3 class="bf-fh">Invites</h3>' + (invs.length ? '<ul class="bf-mini">' + invs.map(i => '<li><span><b class="bf-code">' + esc(i.code) + "</b><small>by @" + esc(i.by.username) + " &middot; " + i.uses + (i.maxUses ? "/" + i.maxUses : "") + " uses" + (i.expires ? " &middot; " + (i.expires < Date.now() ? "expired" : "expires " + esc(stamp(i.expires))) : "") + "</small></span>" + btn("revokeinvite", "Revoke", "bf-btn-sm bf-btn-quiet", ' data-code="' + esc(i.code) + '" data-id="' + esc(k.id) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">No invite links yet.</div>') + "</section>";
+    if (me.role === "owner") h += '<section class="bf-fsec bf-danger"><h3 class="bf-fh">Delete Server</h3><p class="bf-muted bf-small">Deletes every channel and post. This cannot be undone.</p><div class="bf-btnrow">' + btn("delcom", "Delete Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></section>";
+    else h += '<section class="bf-fsec"><div class="bf-btnrow">' + btn("leavecom", "Leave Server", "bf-btn-crimsonline", ' data-id="' + esc(k.id) + '"') + "</div></section>";
+    return h + "</div>";
   }
 
   async function viewCommunity(v) {
@@ -810,6 +829,7 @@
     const ch = await load("ch:" + ch0.id, () => API.getChannel(k.id, ch0.id));
     setStream("channel:" + ch.id, ch.messages);
     markSeen(k.id, k.last ? k.last.at : 0);
+    if (S.open) setTimeout(() => { if (PL.key === "channel:" + ch.id) markRoomRead(PL.key, PL.m); }, 0);
     const mOn = memOn();
     const right = ibtn("members", I.users, "Members", ' aria-pressed="' + mOn + '"', "bf-ib-ring" + (mOn ? " on" : "")) + (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
     const pane = '<div class="bf-thread">' + flashRow("channel") + flashRow("community") + stream(ch.messages, "Welcome to #" + ch.name + ". This is the start of the channel.") +
@@ -820,8 +840,7 @@
       try { ms = await load("mem:" + k.id, () => API.getCommunityMembers(k.id)); } catch (e) { if (e && e.signedOut) throw e; }
       const meU = meName();
       info = '<aside class="bf-sub bf-members" aria-label="Members"><div class="bf-sub-h"><h3 class="bf-fh">Members' + (ms ? " &mdash; " + ms.members.length : "") + "</h3>" + btn("members", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
-        (!ms ? '<div class="bf-muted bf-small">Couldn\'t load the members.</div>' : '<ul class="bf-mini bf-memlist">' + ms.members.map(m => '<li class="bf-mem" data-u="' + esc(m.username) + '">' + avDot(m) +
-          '<span class="bf-mem-l"><b>' + esc(m.name) + (m.username === meU ? ' <small class="bf-muted">(you)</small>' : "") + '</b><small>@' + esc(m.username) + (m.role === "Owner" ? " &middot; Owner" : "") + "</small>" + readLine(m) + "</span></li>").join("") + "</ul>") + "</aside>";
+        membersPanelHTML(k, ms) + "</aside>";
     }
     return head(ch.name, esc(ch.topic || k.name), right, '<span class="bf-dh-hash">' + I.hash + "</span>") + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + pane + info + "</div>";
   }
@@ -1773,7 +1792,7 @@
     return 10000; // 10.11: was 25 s; a call now rings on any screen, so it has to be noticed within a ring (45 s)
   }
   function wanted() { if (!API.hasAccount()) return false; if (S.open || S.call) return true; try { return !!(JSON.parse(localStorage.getItem(K_ON) || "{}") || {}).on; } catch (e) { return false; } }
-  function pollSoon(ms) { wsSync(); clearTimeout(PL.t); PL.t = 0; if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
+  function pollSoon(ms) { wsSync(); wuSync(); clearTimeout(PL.t); PL.t = 0; if (!wanted()) return; PL.t = setTimeout(pollNow, ms == null ? pollDelay() : ms); }
 
   // 10.12 real-time Fellowship. The open chat / channel keeps a WebSocket to its room on the Worker (a Durable Object); the Worker
   // saves every message to D1 first and then pushes it to the room, so what arrives here is already stored. Reconnects back off
@@ -1820,7 +1839,7 @@
         else cacheMessages(j.room, [j.message]);
         const sn = j.message.sender && j.message.sender.username;
         if (sn && sn !== meName() && j.room.startsWith("chat:")) refresh("chats");
-      }
+      } else if ((j.t === "edit" || j.t === "delete" || j.t === "react") && j.room === WS.room) applyChange(j);
     };
     s.onclose = () => { if (WS.sock !== s) return; WS.sock = null; WS.live = false; clearInterval(WS.ka); WS.ka = 0; wsRetry(); };
     s.onerror = () => {};
@@ -1845,7 +1864,7 @@
     PL.busy = true;
     const started = Date.now(), v = S.view, q = { s: PL.s };
     const key = S.open ? PL.key : "";
-    if (key) { const i = key.indexOf(":"); q[key.slice(0, i)] = key.slice(i + 1); q.m = PL.m; }
+    if (key) { const i = key.indexOf(":"); q[key.slice(0, i)] = key.slice(i + 1); q.m = PL.m; if (PL.e) q.e = PL.e; }
     if (S.open && S.note) q.note = S.note.id;
     try {
       const r = await API.poll(q);
@@ -1881,6 +1900,9 @@
     if (reqChanged) refresh("friends");
     if (comsChanged && (S.open || dget("coms"))) refresh("coms");
     if (r.messages && r.messages.length && key && key === PL.key && S.open) appendMessages(r.messages, key);
+    if (r.changed && r.changed.length && key && key === PL.key) r.changed.forEach(m => applyChange({ t: "edit", room: key, message: m }));
+    if (r.now) PL.e = r.now - 3000;
+    if (r.mentions) setMentions(r.mentions);
     if (r.note && S.note && r.note.id === S.note.id && r.note.version > S.note.version) {
       if (liveTAOn("note")) { /* live editing keeps it in step */ }
       else if (!S.note.dirty) reloadNote();
@@ -1905,7 +1927,8 @@
     else fresh.forEach(m => { const after = [...s.querySelectorAll(".bf-msg[data-n]")].find(e => +e.dataset.n > +m.n); if (after) after.insertAdjacentHTML("beforebegin", msgEntry(m)); else s.insertAdjacentHTML("beforeend", msgEntry(m)); });
     PL.m = Math.max(PL.m, ...fresh.map(m => +m.n));
     if (near) s.scrollTop = s.scrollHeight;
-    if (key.startsWith("chat:")) API.markChatRead(key.slice(5), PL.m).catch(() => {});
+    if (key.startsWith("chat:")) { if (mentionsIn(key)) markRoomRead(key, PL.m); else API.markChatRead(key.slice(5), PL.m).catch(() => {}); }
+    else markRoomRead(key, PL.m);
   }
   function signedOutNow(e) {
     const was = signedIn();
@@ -1920,6 +1943,541 @@
     setTimeout(() => { const St = window.BibleySettings; if (St && St.open) St.open("account"); else toast("Open Settings, Account and Cloud Sync to sign in"); }, 120);
   }
 
+
+  // ---- 2026-12-28 Fellowship v2: @mentions, replies, reactions, edit / delete, kick / ban / report, roles ----
+  // Messages carry replyTo (a quoted preview, or { deleted } once the original is gone), mentions, reactions and an edited time;
+  // a deleted message comes back as a tombstone. The red mention counts come from the Worker (one hit per ping, cleared by the
+  // per-user read pointer when a channel or chat is opened), so they match on every device; a person's own live room
+  // ("user:<id>") nudges the badges the moment someone pings them, reads on another device, or removes them from a server.
+  const DISCORD_URL = "https://discord.gg/caHK2bFAA";
+  const svu = (d, s) => sv(d, s).replace('class="bf-ic"', 'class="bf-ic ui-ic"');
+  const X = {
+    reply: svu('<path d="M9.5 8L4.5 12.5l5 4.5"/><path d="M5 12.5h9a5.5 5.5 0 0 1 5.5 5.5v1"/>'),
+    react: svu('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2a4.4 4.4 0 0 0 7 0"/><path d="M9.2 9.6v.01M14.8 9.6v.01"/>'),
+    plusE: svu('<path d="M19.6 10.2A8.5 8.5 0 1 1 13.8 3.7"/><path d="M8.5 14.2a4.4 4.4 0 0 0 7 0"/><path d="M9.2 9.6v.01M14.8 9.6v.01M18.5 2.5v5M16 5h5"/>'),
+    edit: svu('<path d="M4.5 19.5l1-4L15.8 5.2a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.5 18.5z"/><path d="M13.8 7.2l3 3"/>'),
+    trash: svu('<path d="M4.5 7h15M10 4h4M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>'),
+    copy: svu('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>'),
+    flag: svu('<path d="M5.5 21V4.5M5.5 4.5h11l-2 4 2 4h-11"/>'),
+    at: svu('<circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.4a2.6 2.6 0 0 0 5.2 0V12a8.8 8.8 0 1 0-3.4 6.9"/>'),
+    kick: svu('<circle cx="9" cy="8" r="4"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15.5 11h6"/>'),
+    ban: svu('<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'),
+    up: svu('<path d="M6 15l6-6 6 6"/>', 16),
+    down: svu('<path d="M6 9l6 6 6-6"/>', 16),
+    role: svu('<path d="M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.9l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>'),
+    ext: svu('<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17 14v5.5H4.5V7H10"/>', 14),
+    discord: svu('<path d="M8.6 6.9a13.5 13.5 0 0 1 6.8 0l.7-1.3a11.8 11.8 0 0 1 3.4 1.1c1.8 2.7 2.6 5.8 2.3 9.2a12.4 12.4 0 0 1-3.8 1.9l-1-1.5"/><path d="M8.6 6.9l-.7-1.3a11.8 11.8 0 0 0-3.4 1.1C2.7 9.4 1.9 12.5 2.2 15.9a12.4 12.4 0 0 0 3.8 1.9l1-1.5"/><path d="M6.6 15.3c3.4 1.6 7.4 1.6 10.8 0"/><path d="M9 11.4v1.2M15 11.4v1.2"/>', 22)
+  };
+  const ROLE_COLORS = ["gold", "sage", "clay", "slate", "plum", "teal", "rose", "stone"];
+  const ROLE_COLOR_NAMES = { gold: "Gold", sage: "Sage", clay: "Clay", slate: "Slate", plum: "Plum", teal: "Teal", rose: "Rose", stone: "Stone" };
+  const rcAttr = c => c && ROLE_COLORS.indexOf(c) >= 0 ? ' data-rc="' + c + '"' : "";
+  const PERMS = [["roles", "Manage roles", "Make roles and give them to people below you"], ["kick", "Kick members", "Remove people; they can come back with an invite"],
+    ["ban", "Ban members", "Remove people and stop them coming back"], ["del", "Delete messages", "Remove other people's messages"],
+    ["chans", "Manage channels", "Create and delete channels"], ["everyone", "Mention everyone", "Use @everyone and @here"], ["invites", "Create invites", "Make invite links"]];
+  const permLabel = k => (PERMS.find(p => p[0] === k) || [k, k])[1];
+  const REASONS = [["spam", "Spam"], ["harassment", "Harassment or bullying"], ["hate", "Hateful content"], ["sexual", "Sexual content"], ["violence", "Violence or threats"],
+    ["selfharm", "Self-harm"], ["impersonation", "Pretending to be someone"], ["other", "Something else"]];
+  const QUICK = ["\ud83d\ude4f", "\u2764\ufe0f", "\ud83d\ude4c", "\ud83d\ude02", "\ud83d\udc4d", "\ud83d\ude2e"];
+  const EMOJI = [
+    ["Faith", "\ud83d\ude4f \u271d\ufe0f \ud83d\udd4a\ufe0f \u26ea \ud83d\udcd6 \ud83d\udd6f\ufe0f \ud83d\udc7c \u2728 \ud83c\udf05 \ud83c\udf3f \ud83c\udf5e \ud83c\udf47 \ud83d\udc11 \ud83e\udd81 \ud83d\udc51 \ud83d\udd25 \ud83d\udca7 \u2b50 \ud83c\udf08 \u2600\ufe0f"],
+    ["Smileys", "\ud83d\ude00 \ud83d\ude03 \ud83d\ude04 \ud83d\ude01 \ud83d\ude0a \ud83d\ude42 \ud83d\ude09 \ud83d\ude0d \ud83e\udd70 \ud83d\ude18 \ud83d\ude02 \ud83e\udd23 \ud83d\ude05 \ud83d\ude07 \ud83e\udd17 \ud83e\udd14 \ud83d\ude2e \ud83d\ude2f \ud83d\ude22 \ud83d\ude2d \ud83d\ude24 \ud83d\ude34 \ud83e\udd72 \ud83d\ude43 \ud83d\ude0c \ud83d\ude0e \ud83e\udd29 \ud83e\udd73"],
+    ["Hands", "\ud83d\udc4d \ud83d\udc4e \ud83d\udc4f \ud83d\ude4c \ud83d\udc50 \ud83e\udd1d \ud83d\udcaa \ud83d\udc4b \u270b \ud83d\udc4c \u270c\ufe0f \ud83e\udd1e \ud83e\udef6 \ud83d\ude47 \ud83e\uddce \ud83d\ude4b"],
+    ["Hearts", "\u2764\ufe0f \ud83e\udde1 \ud83d\udc9b \ud83d\udc9a \ud83d\udc99 \ud83d\udc9c \ud83e\udd0d \ud83e\udd0e \ud83d\udda4 \ud83d\udc96 \ud83d\udc97 \ud83d\udc95 \ud83d\udc9e \ud83d\udcaf \u2705 \u2757 \u2753"],
+    ["Nature", "\ud83c\udf38 \ud83c\udf3b \ud83c\udf39 \ud83c\udf33 \ud83c\udf43 \ud83c\udf19 \u26f0\ufe0f \ud83c\udf0a \ud83d\udc1f \ud83d\udc26 \ud83e\udd8b \ud83c\udf3e"]
+  ].map(([t, s]) => [t, s.split(" ")]);
+  const cssq = s => window.CSS && CSS.escape ? CSS.escape(String(s)) : String(s).replace(/["\\]/g, "\\$&");
+
+  // ---- mention counts ----
+  S.ment = { total: 0, rooms: {}, servers: {} }; S.readN = {};
+  function setMentions(x) {
+    if (!x || typeof x !== "object") return;
+    const nx = { total: +x.total || 0, rooms: x.rooms || {}, servers: x.servers || {} };
+    if (JSON.stringify(nx) === JSON.stringify(S.ment)) return;
+    S.ment = nx; syncDock(); if (S.open && root) { paintRail(); paintSide(); }
+  }
+  const mentionsIn = room => (S.ment.rooms && S.ment.rooms[room]) || 0;
+  const chanMentions = () => Object.keys(S.ment.rooms || {}).reduce((a, k) => a + (k.indexOf("channel:") === 0 ? S.ment.rooms[k] : 0), 0);
+  function clearMentionsLocal(room, kid) {
+    const n = mentionsIn(room); if (!n) return;
+    const rooms = Object.assign({}, S.ment.rooms), servers = Object.assign({}, S.ment.servers); delete rooms[room];
+    if (kid && servers[kid]) { servers[kid] = Math.max(0, servers[kid] - n); if (!servers[kid]) delete servers[kid]; }
+    S.ment = { total: Math.max(0, S.ment.total - n), rooms, servers }; syncDock(); if (S.open) { paintRail(); paintSide(); }
+  }
+  let readT = 0;
+  // the open channel / chat is read up to its newest message: the Worker moves this person's read pointer and drops their pings there
+  function markRoomRead(room, n) {
+    if (!room || !n || document.hidden || !S.open) return;
+    const pinged = mentionsIn(room) > 0;
+    if ((S.readN[room] || 0) >= n && !pinged) return;
+    S.readN[room] = Math.max(S.readN[room] || 0, n);
+    const v = S.view, kid = v && v.type === "community" ? v.id : null;
+    clearMentionsLocal(room, kid);
+    clearTimeout(readT);
+    readT = setTimeout(() => {
+      if (room.indexOf("chat:") === 0) API.markChatRead(room.slice(5), n).catch(() => {});
+      else if (kid) API.markChannelRead(kid, room.slice(8), n).catch(() => {});
+    }, pinged ? 0 : 600);
+  }
+
+  // ---- a person's own live room: pings, reads on another device, being removed from a server ----
+  const WU = { sock: null, t: 0, tries: 0, ka: 0, rx: 0, id: "" };
+  function wuSync() {
+    if (!API || !API.liveSocket) return;
+    const id = signedIn() && S.session && S.session.user && S.session.user.id;
+    const want = id && wanted() && !document.hidden ? "user:" + id : "";
+    if (!want) { if (WU.sock || WU.t) wuClose(); return; }
+    if (WU.id === want && (WU.sock || WU.t)) return;
+    wuClose(); WU.id = want; wuOpen();
+  }
+  function wuClose() { clearTimeout(WU.t); WU.t = 0; clearInterval(WU.ka); WU.ka = 0; const s = WU.sock; WU.sock = null; WU.id = ""; if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(1000, "bye"); } catch (e) {} } }
+  function wuOpen() {
+    let s = null; try { s = API.liveSocket(WU.id); } catch (e) { s = null; }
+    if (!s) { wuRetry(); return; }
+    WU.sock = s; WU.rx = Date.now();
+    s.onmessage = ev => { WU.rx = Date.now(); if (ev.data === "pong") return; let j; try { j = JSON.parse(ev.data); } catch (e) { return; } if (j.t === "hello") { WU.tries = 0; return; } onUserEvent(j); };
+    s.onclose = () => { if (WU.sock !== s) return; WU.sock = null; clearInterval(WU.ka); WU.ka = 0; wuRetry(); };
+    s.onerror = () => {};
+    clearInterval(WU.ka);
+    WU.ka = setInterval(() => { if (WU.sock !== s) return clearInterval(WU.ka); if (Date.now() - WU.rx > 65000) { try { s.close(); } catch (e) {} return; } if (s.readyState === 1) try { s.send("ping"); } catch (e) {} }, 25000);
+  }
+  function wuRetry() { clearTimeout(WU.t); WU.t = 0; if (!WU.id) return; const d = Math.min(60000, 1500 * Math.pow(2, WU.tries)) + Math.floor(Math.random() * 500); WU.tries = Math.min(WU.tries + 1, 6); WU.t = setTimeout(() => { WU.t = 0; if (WU.id && !WU.sock) wuOpen(); }, d); }
+  function onUserEvent(j) {
+    if (j.t === "mention" && S.open && PL.key === j.room && !document.hidden) { markRoomRead(j.room, j.n); return; }
+    if (j.t === "mention" || j.t === "read") { pollSoon(120); return; }
+    if (j.t === "kicked") {
+      toast((j.banned ? "You were banned from " : "You were removed from ") + (j.name || "a server") + ".");
+      delete DS.d["com:" + j.community]; delete DS.d["mem:" + j.community];
+      refresh("coms");
+      if (S.sec === "server" && S.server === j.community) { S.server = null; setSec("home"); }
+      pollSoon(120);
+    }
+  }
+
+  // ---- messages ----
+  const MENTION_RE = /(^|[^A-Za-z0-9_@])@([A-Za-z0-9_-]{3,24})(?![A-Za-z0-9_-])/g;
+  function richText(t, ms) {
+    const set = ms && Array.isArray(ms.users) ? ms.users : [], me = meName().toLowerCase();
+    return esc(t).replace(MENTION_RE, (all, pre, name) => {
+      const l = name.toLowerCase(), hit = l === "everyone" ? !!(ms && ms.everyone) : l === "here" ? !!(ms && ms.here) : set.indexOf(l) >= 0;
+      return hit ? pre + '<span class="bf-mention' + (l === me || l === "everyone" || l === "here" ? " me" : "") + '">@' + name + "</span>" : all;
+    });
+  }
+  function mentionsMe(m) {
+    const me = meName(), l = me.toLowerCase(), ms = m.mentions;
+    if (ms && ((ms.users || []).indexOf(l) >= 0 || ms.everyone || ms.here)) return true;
+    return !!(m.replyTo && !m.replyTo.deleted && m.replyPing !== false && m.replyTo.sender && m.replyTo.sender.username === me);
+  }
+  const mtool = (act, ic, label, id) => '<button type="button" class="bf-mt" data-act="' + act + '" data-id="' + esc(id) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic + "</button>";
+  function rxChips(m) {
+    const rs = m.reactions || []; if (!rs.length) return "";
+    const me = meName();
+    return '<div class="bf-rx">' + rs.map(r => {
+      const on = (r.users || []).indexOf(me) >= 0;
+      return '<button type="button" class="bf-rxc' + (on ? " on" : "") + '" data-act="rxtoggle" data-id="' + esc(m.id) + '" data-e="' + esc(r.e) + '" aria-pressed="' + on + '" aria-label="' +
+        esc(r.e + " " + r.n + (r.n === 1 ? " reaction" : " reactions") + (on ? ", including yours" : "") + ". Long-press to see who reacted") + '" title="' + esc((r.users || []).join(", ")) + '"><span class="bf-rxe">' + esc(r.e) + '</span><span class="bf-rxn">' + r.n + "</span></button>";
+    }).join("") + '<button type="button" class="bf-rxc bf-rxadd" data-act="mreact" data-id="' + esc(m.id) + '" aria-label="Add Reaction" title="Add Reaction">' + X.plusE + "</button></div>";
+  }
+  function replyQuote(r) {
+    if (!r) return "";
+    if (r.deleted) return '<span class="bf-reply-q gone">' + X.reply + "<span>Original message deleted</span></span>";
+    return '<button type="button" class="bf-reply-q" data-act="jumpmsg" data-id="' + esc(r.id) + '" aria-label="' + esc("Reply to " + (r.sender && r.sender.name) + ": " + r.text + ". Show the original") + '">' + X.reply +
+      "<b>@" + esc(r.sender && r.sender.username) + "</b><span>" + esc(r.text || "") + "</span></button>";
+  }
+  function whereNow() {
+    const v = S.view;
+    if (v && v.type === "chat") return { chat: v.id };
+    if (v && v.type === "community") { const ch = v.channel || S.lastCh[v.id]; return ch ? { community: v.id, channel: ch } : null; }
+    return null;
+  }
+  const roomData = key => key ? dget(key.indexOf("chat:") === 0 ? key : "ch:" + key.slice(8)) : null;
+  function findMsg(id) { const d = roomData(PL.key); return d && Array.isArray(d.messages) ? d.messages.find(m => m.id === id) || null : null; }
+  const findMsgEl = id => main ? main.querySelector('.bf-msg[data-id="' + cssq(id) + '"]') : null;
+  function lastOwnMsg() { const d = roomData(PL.key), me = meName(); if (!d || !d.messages) return null; for (let i = d.messages.length - 1; i >= 0; i--) { const m = d.messages[i]; if (m.sender && m.sender.username === me && !m.deleted && !m.att && m.text) return m; } return null; }
+  // an edit, a delete or a reaction change, from this device or pushed by the room: the cache and the message on screen follow it
+  function applyChange(j) {
+    const key = j.room, dk = key && (key.indexOf("chat:") === 0 ? key : "ch:" + key.slice(8)), d = dk ? dget(dk) : null;
+    const old = d && Array.isArray(d.messages) ? d.messages.find(m => m.id === (j.message ? j.message.id : j.id)) : null;
+    let msg;
+    if (j.t === "edit") msg = j.message;
+    else {
+      const el = S.open && PL.key === key ? findMsgEl(j.id) : null;
+      if (!old && !el) return;
+      const base = old || { id: j.id, n: j.n, at: 0, sender: { username: el.dataset.u, name: (el.querySelector(".bf-msg-n b") || {}).textContent || el.dataset.u } };
+      msg = j.t === "delete" ? { id: base.id, n: base.n, at: base.at, sender: base.sender, deleted: true, text: "", verse: null } : Object.assign({}, base, { reactions: j.reactions });
+    }
+    if (!msg) return;
+    if (old) dset(dk, Object.assign({}, d, { messages: d.messages.map(m => m.id === msg.id ? msg : m) }), true);
+    if (S.open && PL.key === key && main) {
+      const el = findMsgEl(msg.id);
+      if (el) { const focusIn = el.contains(document.activeElement) ? (document.activeElement.dataset.act || "") + "|" + (document.activeElement.dataset.e || "") : ""; el.outerHTML = msgEntry(msg);
+        if (focusIn) { const n = findMsgEl(msg.id), [a, e] = focusIn.split("|"), b = n && n.querySelector('[data-act="' + a + '"]' + (e ? '[data-e="' + cssq(e) + '"]' : "")); if (b) try { b.focus({ preventScroll: true }); } catch (x) {} } }
+      if (j.t === "delete") main.querySelectorAll('.bf-reply-q[data-id="' + cssq(msg.id) + '"]').forEach(q => { q.outerHTML = replyQuote({ deleted: true }); });
+      if (j.t === "edit") main.querySelectorAll('.bf-reply-q[data-id="' + cssq(msg.id) + '"]').forEach(q => { q.outerHTML = replyQuote({ id: msg.id, sender: msg.sender, text: String(msg.text || "").slice(0, 140) }); });
+    }
+    if (j.t === "delete" && S.compose && ((S.compose.reply && S.compose.reply.id === msg.id) || (S.compose.edit && S.compose.edit.id === msg.id))) cancelCompose();
+  }
+  const patchMsg = msg => applyChange({ t: "edit", room: PL.key, message: msg });
+  async function toggleReaction(id, e) {
+    const m = findMsg(id), where = whereNow(); if (!m || !where || m.deleted) return;
+    const me = meName(), cur = (m.reactions || []).find(x => x.e === e), had = !!(cur && (cur.users || []).indexOf(me) >= 0);
+    const next = (m.reactions || []).map(x => Object.assign({}, x, { users: (x.users || []).slice() }));
+    const t = next.find(x => x.e === e);
+    if (had) { t.n--; t.users = t.users.filter(u => u !== me); } else if (t) { t.n++; t.users.push(me); } else next.push({ e, n: 1, users: [me] });
+    patchMsg(Object.assign({}, m, { reactions: next.filter(x => x.n > 0) }));
+    try { const j = await API.react(where, id, e, !had); const now = findMsg(id); if (now) patchMsg(Object.assign({}, now, { reactions: j.reactions })); }
+    catch (err) { const now = findMsg(id); if (now) patchMsg(Object.assign({}, now, { reactions: m.reactions })); throw err; }
+  }
+  function canModDelete(m) {
+    const v = S.view; if (!v || v.type !== "community") return false;
+    const k = dget("com:" + v.id), me = k && k.me; if (!me || (me.perms || []).indexOf("del") < 0) return false;
+    const ms = dget("mem:" + v.id), t = ms && ms.members ? ms.members.find(x => x.username === (m.sender || {}).username) : null;
+    return !t || (me.rank || 0) > (t.rank || 0);
+  }
+  async function deleteMsg(id) {
+    const m = findMsg(id), where = whereNow(); if (!m || !where || m.deleted) return;
+    const mine = (m.sender || {}).username === meName(), dlg = window.BibleyDialog;
+    const msg = mine ? "Delete this message? Everyone here will see \u201cMessage deleted\u201d in its place." : "Delete @" + m.sender.username + "\u2019s message? Everyone here will see \u201cMessage deleted\u201d, and the deletion is logged for Bibley\u2019s moderators.";
+    const yes = dlg && dlg.confirm ? await dlg.confirm(msg, { title: "Delete message?", okLabel: "Delete", danger: true }) : window.confirm(msg);
+    if (!yes) return;
+    await API.deleteMessage(where, id);
+    applyChange({ t: "delete", room: PL.key, id, n: m.n });
+    toast("Message deleted");
+  }
+  function jumpTo(id) {
+    const el = findMsgEl(id);
+    if (!el) { toast("That message is further back than what's loaded here."); return; }
+    const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    el.classList.remove("bf-flash"); void el.offsetWidth; el.classList.add("bf-flash");
+    setTimeout(() => el.classList.remove("bf-flash"), 2000);
+    const f = el.querySelector(".bf-msg-c"); if (f) { f.setAttribute("tabindex", "-1"); try { f.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  // ---- composer: reply / edit bar, @ autocomplete ----
+  const composerInput = () => main ? main.querySelector(".bf-composer input[name=text]") : null;
+  function focusComposer(end) { const i = composerInput(); if (!i) return; try { i.focus(); if (end) i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} }
+  function startReply(id) {
+    const m = findMsg(id); if (!m || m.deleted) return;
+    S.compose = { key: PL.key, reply: { id: m.id, name: m.sender.name, username: m.sender.username, text: String(m.text || (m.verse && m.verse.ref) || (m.att ? "Shared note" : "")).slice(0, 120) }, ping: m.sender.username !== meName(), edit: null };
+    paintCbar(); focusComposer();
+  }
+  function startEdit(id) {
+    const m = findMsg(id); if (!m || m.deleted || m.att) return;
+    const inp = composerInput(); if (!inp) return;
+    S.compose = { key: PL.key, reply: null, ping: true, edit: { id: m.id, draft: inp.value } };
+    inp.value = m.text || ""; paintCbar(); focusComposer(true);
+  }
+  function cancelCompose() {
+    const c = S.compose; S.compose = null; paintCbar();
+    if (c && c.edit) { const inp = composerInput(); if (inp) inp.value = c.edit.draft || ""; }
+  }
+  function cbarHTML() {
+    const c = S.compose; if (!c || c.key !== PL.key || (!c.reply && !c.edit)) return "";
+    if (c.edit) return '<div class="bf-cbar" role="status">' + '<span class="bf-cbar-t">' + X.edit + "<span><b>Editing message</b><small>Enter to save \u00b7 Esc to cancel</small></span></span>" + ibtn("cbarx", I.x, "Cancel editing", "", "bf-ib-sm") + "</div>";
+    const r = c.reply, other = r.username !== meName();
+    return '<div class="bf-cbar" role="status"><span class="bf-cbar-t">' + X.reply + "<span>Replying to <b>" + esc(r.name) + "</b><small>" + esc(r.text) + "</small></span></span>" +
+      (other ? '<button type="button" class="bf-cping' + (c.ping ? " on" : "") + '" data-act="cping" aria-pressed="' + c.ping + '" aria-label="' + esc(c.ping ? "Mention on: @" + r.username + " will be notified. Turn off" : "Mention off: @" + r.username + " won't be notified. Turn on") + '" title="' + esc(c.ping ? "@" + r.username + " will be notified" : "@" + r.username + " won't be notified") + '">' + X.at + "<span>" + (c.ping ? "On" : "Off") + "</span></button>" : "") +
+      ibtn("cbarx", I.x, "Cancel reply", "", "bf-ib-sm") + "</div>";
+  }
+  function paintCbar() {
+    const f = main && main.querySelector(".bf-composer"); if (!f) return;
+    const old = f.parentNode.querySelector(".bf-cbar"); if (old) old.remove();
+    const h = cbarHTML(); if (h) f.insertAdjacentHTML("beforebegin", h);
+    f.classList.toggle("bf-composer-edit", !!(S.compose && S.compose.edit && S.compose.key === PL.key));
+  }
+  function insertMention(username) {
+    const inp = composerInput(); if (!inp) { toast("Open the conversation to mention @" + username); return; }
+    const p = inp.selectionStart == null ? inp.value.length : inp.selectionStart, v = inp.value, pre = v.slice(0, p), add = (pre && !/\s$/.test(pre) ? " " : "") + "@" + username + " ";
+    inp.value = pre + add + v.slice(p); inp.focus(); try { inp.setSelectionRange(p + add.length, p + add.length); } catch (e) {}
+  }
+  const AC = { open: false, items: [], sel: 0, start: 0, end: 0, t: 0 };
+  async function acCandidates() {
+    const v = S.view, me = meName();
+    if (v && v.type === "chat") { const c = dget("chat:" + v.id); return c && c.username ? [{ username: c.username, name: c.title }] : []; }
+    if (v && v.type === "community") {
+      let ms = dget("mem:" + v.id);
+      if (!ms) { try { ms = await fetchKey("mem:" + v.id, () => API.getCommunityMembers(v.id), 30000); } catch (e) { ms = null; } }
+      const out = (ms && ms.members ? ms.members : []).filter(m => m.username !== me).map(m => ({ username: m.username, name: m.name, color: m.color, role: m.role }));
+      const k = dget("com:" + v.id), perms = (ms && ms.me && ms.me.perms) || (k && k.me && k.me.perms) || [];
+      if (perms.indexOf("everyone") >= 0) out.push({ username: "everyone", name: "Notify everyone in this server", special: true }, { username: "here", name: "Notify everyone online now", special: true });
+      return out;
+    }
+    return [];
+  }
+  async function acUpdate(inp) {
+    const pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart, before = inp.value.slice(0, pos), mm = before.match(/(^|\s)@([A-Za-z0-9_-]{0,24})$/);
+    if (!mm) { acClose(); return; }
+    const q = mm[2].toLowerCase(), start = pos - mm[2].length - 1;
+    const list = await acCandidates();
+    if (inp !== composerInput() || inp.value.slice(0, inp.selectionStart == null ? inp.value.length : inp.selectionStart) !== before) return;
+    const items = list.filter(x => !q || x.username.toLowerCase().indexOf(q) === 0 || String(x.name || "").toLowerCase().split(/\s+/).some(w => w.indexOf(q) === 0)).slice(0, 8);
+    if (!items.length) { acClose(); return; }
+    AC.open = true; AC.items = items; AC.sel = Math.min(AC.sel, items.length - 1); AC.start = start; AC.end = pos; acPaint();
+  }
+  function acPaint() {
+    const f = main && main.querySelector(".bf-composer"), inp = composerInput(); if (!f) return;
+    let box = f.parentNode.querySelector(".bf-ac");
+    if (!AC.open) { if (box) box.remove(); if (inp) { inp.removeAttribute("aria-activedescendant"); inp.setAttribute("aria-expanded", "false"); } return; }
+    if (!box) { box = document.createElement("div"); box.className = "bf-ac"; box.id = "bf-ac"; box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "People to mention"); f.parentNode.insertBefore(box, f); }
+    box.innerHTML = AC.items.map((x, i) => '<button type="button" role="option" id="bf-ac-' + i + '" class="bf-ac-it' + (i === AC.sel ? " on" : "") + '" aria-selected="' + (i === AC.sel) + '" data-act="acpick" data-i="' + i + '" tabindex="-1">' +
+      (x.special ? '<span class="bf-avw bf-avnote">' + X.at + "</span>" : av(x.name, false, x.username)) + '<span class="bf-ac-l"><b' + rcAttr(x.color) + ">" + esc(x.special ? "@" + x.username : x.name) + "</b><small>" + esc(x.special ? x.name : "@" + x.username + (x.role && x.role !== "Member" ? " \u00b7 " + x.role : "")) + "</small></span></button>").join("");
+    if (inp) { inp.setAttribute("aria-activedescendant", "bf-ac-" + AC.sel); inp.setAttribute("aria-expanded", "true"); }
+  }
+  function acClose() { if (!AC.open) return; AC.open = false; AC.sel = 0; acPaint(); }
+  function acPick(i) {
+    const x = AC.items[i], inp = composerInput(); if (!x || !inp) { acClose(); return; }
+    const v = inp.value, ins = "@" + x.username + " ";
+    inp.value = v.slice(0, AC.start) + ins + v.slice(AC.end);
+    const p = AC.start + ins.length; AC.open = false; AC.sel = 0; acPaint(); inp.focus(); try { inp.setSelectionRange(p, p); } catch (e) {}
+  }
+
+  // ---- bottom sheets (.fx-sheet) ----
+  const XS = { el: null, scrim: null, prev: null };
+  const xrow = (x, ic, label, extra, danger) => '<button type="button" class="bf-xrow' + (danger ? " bf-xrow-danger" : "") + '" data-x="' + x + '"' + (extra || "") + ">" + ic + "<span>" + esc(label) + "</span></button>";
+  function xsheet(title, body, onAct, cls) {
+    xclose(true);
+    const scrim = document.createElement("div"); scrim.className = "fx-scrim bf-xscrim";
+    const el = document.createElement("section"); el.className = "fx-sheet bf-xsheet" + (cls ? " " + cls : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+    const tid = "bfx" + Math.random().toString(36).slice(2, 8); el.setAttribute("aria-labelledby", tid);
+    el.innerHTML = '<div class="fx-sheet-head"><h2 class="fx-sheet-title" id="' + tid + '">' + esc(title) + '</h2><button class="fx-close" type="button" aria-label="Close">\u00d7</button></div><div class="fx-sheet-body bf-xbody"></div>';
+    document.body.append(scrim, el);
+    XS.el = el; XS.scrim = scrim; XS.prev = document.activeElement;
+    el.querySelector(".bf-xbody").innerHTML = body;
+    scrim.addEventListener("click", () => xclose());
+    el.querySelector(".fx-close").addEventListener("click", () => xclose());
+    const run = async (b, ev) => { try { await onAct(b, el, ev); } catch (err) { if (err && err.signedOut) { xclose(); signedOutNow(err); return; } xflash(errText(err)); } };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b || !el.contains(b) || b.disabled || b.tagName === "INPUT") return; e.preventDefault(); run(b, e); });
+    el.addEventListener("change", e => { const b = e.target.closest("[data-x]"); if (b && b.tagName === "INPUT") run(b, e); });
+    el.addEventListener("submit", e => { e.preventDefault(); run({ dataset: { x: "submit" }, form: e.target }, e); });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); xclose(); return; }
+      if (e.key === "Tab") { const f = [...el.querySelectorAll("button, input, textarea, select, a[href]")].filter(x => !x.disabled && x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+    });
+    let sy = null; const hd = el.querySelector(".fx-sheet-head");
+    hd.addEventListener("touchstart", e => { sy = e.touches[0].clientY; }, { passive: true });
+    hd.addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) xclose(); sy = null; }, { passive: true });
+    requestAnimationFrame(() => { if (XS.el !== el) return; scrim.classList.add("open"); el.classList.add("open"); const f = el.querySelector("[autofocus]") || el.querySelector(".bf-xbody button, .bf-xbody input, .bf-xbody textarea") || el.querySelector(".fx-close"); try { f.focus({ preventScroll: true }); } catch (e) {} });
+    return el;
+  }
+  function xbody(html, title) { if (!XS.el) return; XS.el.querySelector(".bf-xbody").innerHTML = html; if (title) XS.el.querySelector(".fx-sheet-title").textContent = title; const f = XS.el.querySelector(".bf-xbody button, .bf-xbody input"); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
+  function xflash(msg) {
+    if (!XS.el) { toast(msg); return; }
+    let f = XS.el.querySelector(".bf-xerr");
+    if (!f) { f = document.createElement("div"); f.className = "bf-status bf-status-err bf-xerr"; f.setAttribute("role", "alert"); XS.el.querySelector(".bf-xbody").prepend(f); }
+    f.textContent = msg;
+  }
+  function xclose(quick) {
+    const el = XS.el, sc = XS.scrim; if (!el) return;
+    XS.el = null; XS.scrim = null; el.classList.remove("open"); sc.classList.remove("open");
+    if (quick) { el.remove(); sc.remove(); } else setTimeout(() => { el.remove(); sc.remove(); }, 300);
+    try { if (!quick && XS.prev && document.contains(XS.prev)) XS.prev.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  const quickBar = () => '<div class="bf-xq" role="group" aria-label="Quick reactions">' + QUICK.map(e => '<button type="button" class="bf-xqe" data-x="react" data-e="' + e + '" aria-label="React with ' + e + '">' + e + "</button>").join("") + "</div>";
+  const pickerHTML = () => quickBar() + EMOJI.map(([t, list]) => '<h3 class="bf-xh">' + esc(t) + '</h3><div class="bf-xgrid" role="group" aria-label="' + esc(t) + '">' + list.map(e => '<button type="button" class="bf-xge" data-x="react" data-e="' + e + '" aria-label="React with ' + e + '">' + e + "</button>").join("") + "</div>").join("");
+  function openMsgSheet(id, page) {
+    const m = findMsg(id); if (!m || m.deleted || !whereNow()) return;
+    acClose();
+    const mine = (m.sender || {}).username === meName();
+    const main0 = () => '<div class="bf-xq" role="group" aria-label="Quick reactions">' + QUICK.map(e => '<button type="button" class="bf-xqe" data-x="react" data-e="' + e + '" aria-label="React with ' + e + '">' + e + "</button>").join("") +
+      '<button type="button" class="bf-xqe bf-xqmore" data-x="picker" aria-label="More reactions" title="More reactions">' + X.plusE + "</button></div>" +
+      '<div class="bf-xrows">' + xrow("reply", X.reply, "Reply") + (mine && !m.att && m.text != null ? xrow("edit", X.edit, "Edit Message") : "") + (m.text ? xrow("copy", X.copy, "Copy Text") : "") +
+      (!mine ? xrow("mention", X.at, "Mention @" + m.sender.username) : "") + (!mine ? xrow("report", X.flag, "Report Message") : "") +
+      (mine || canModDelete(m) ? xrow("delete", X.trash, "Delete Message", "", true) : "") + "</div>";
+    xsheet(page === "picker" ? "Add Reaction" : "Message", page === "picker" ? pickerHTML() : main0(), async (b) => {
+      const x = b.dataset.x;
+      if (x === "react") { xclose(); await toggleReaction(id, b.dataset.e); }
+      else if (x === "picker") xbody(pickerHTML(), "Add Reaction");
+      else if (x === "reply") { xclose(); startReply(id); }
+      else if (x === "edit") { xclose(); startEdit(id); }
+      else if (x === "copy") { xclose(); const ok = await copyText(m.text); toast(ok ? "Copied" : "Couldn't copy that"); }
+      else if (x === "mention") { xclose(); insertMention(m.sender.username); }
+      else if (x === "report") openReport({ message: id, who: m.sender });
+      else if (x === "delete") { xclose(); await deleteMsg(id); }
+    }, page === "picker" ? "bf-xpick" : "");
+  }
+  async function openWho(id, first) {
+    const where = whereNow(); if (!where) return;
+    xsheet("Reactions", '<div class="bf-muted bf-small" aria-busy="true">Loading\u2026</div>', () => {});
+    let j = null; try { j = await API.reactions(where, id); } catch (err) { xflash(errText(err)); return; }
+    if (!XS.el) return;
+    const list = (j.reactions || []).slice().sort((a, b) => (b.e === first) - (a.e === first));
+    xbody(list.length ? list.map(r => '<h3 class="bf-xh"><span class="bf-xh-e">' + esc(r.e) + "</span>" + r.users.length + '</h3><ul class="bf-xwho">' + r.users.map(u => "<li>" + av(u.name, u.username === meName(), u.username) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name) + '</span><span class="bf-row-s">@' + esc(u.username) + "</span></span></li>").join("") + "</ul>").join("") : '<div class="bf-empty-row">No reactions yet.</div>');
+  }
+  function openReport(o) {
+    const who = o.who || {};
+    const body = '<form class="bf-xform"><p class="bf-muted bf-small">' + esc((o.message ? "What's wrong with this message from @" + who.username + "?" : "What's wrong with @" + who.username + "?") + " Reports go to Bibley's team, and @" + who.username + " isn't told who sent it.") + "</p>" +
+      '<fieldset class="bf-xfs"><legend class="bf-label">Reason</legend>' + REASONS.map(([k, t]) => '<label class="bf-xradio"><input type="radio" name="reason" value="' + k + '"><span>' + esc(t) + "</span></label>").join("") + "</fieldset>" +
+      '<label class="bf-field"><span class="bf-label">Anything else? (optional)</span><textarea class="bf-input bf-xta" name="note" maxlength="1000" rows="3" placeholder="What happened"></textarea></label>' +
+      '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Send Report</button></div></form>';
+    xsheet(o.message ? "Report Message" : "Report @" + who.username, body, async (b) => {
+      if (b.dataset.x !== "submit") return;
+      const fd = new FormData(b.form), reason = String(fd.get("reason") || "");
+      if (!reason) { xflash("Choose a reason."); return; }
+      const sbt = b.form.querySelector('button[type="submit"]'); if (sbt) sbt.disabled = true;
+      try {
+        const r = await API.report(Object.assign({ reason, note: String(fd.get("note") || "").trim() }, o.message ? { message: o.message } : { username: who.username, community: o.community || undefined }));
+        xclose(); toast(r.already ? "You already reported this. Bibley's team will look at it." : "Thanks. Your report went to Bibley's team.");
+      } finally { if (sbt && sbt.isConnected) sbt.disabled = false; }
+    });
+  }
+
+  // ---- members: grouped by role, each opens a sheet (message, mention, report; role, kick, ban for people above them) ----
+  function memberGroups(ms) {
+    const groups = [], by = new Map();
+    for (const m of ms.members) {
+      const key = m.roleKey === "owner" || m.roleKey === "admin" || m.roleKey === "mod" ? m.roleKey : m.top ? "r:" + m.top.id : "member";
+      if (!by.has(key)) { const g = { key, label: key === "member" ? "Members" : key.indexOf("r:") === 0 ? m.top.name : m.role + (key === "owner" ? "" : "s"), color: key === "member" ? "" : m.color, rank: key === "member" ? 0 : m.rank, list: [] }; by.set(key, g); groups.push(g); }
+      by.get(key).list.push(m);
+    }
+    groups.forEach(g => g.list.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name)));
+    return groups.sort((a, b) => (a.key === "member") - (b.key === "member") || b.rank - a.rank);
+  }
+  function membersPanelHTML(k, ms) {
+    if (!ms) return '<div class="bf-muted bf-small">Couldn\'t load the members.</div>';
+    const meU = meName();
+    return memberGroups(ms).map(g => '<h4 class="bf-memg"' + rcAttr(g.color) + "><span>" + esc(g.label) + "</span> &mdash; " + g.list.length + '</h4><ul class="bf-mini bf-memlist">' + g.list.map(m =>
+      '<li class="bf-mem" data-u="' + esc(m.username) + '"><button type="button" class="bf-mem-b" data-act="memopen" data-id="' + esc(k.id) + '" data-u="' + esc(m.username) + '" aria-label="' + esc(m.name + ", " + m.role + (m.top ? ", " + m.top.name : "") + ". Open options") + '">' + avDot(m) +
+      '<span class="bf-mem-l"><b' + rcAttr(m.color) + ">" + esc(m.name) + (m.username === meU ? ' <small class="bf-muted">(you)</small>' : "") + "</b><small>@" + esc(m.username) + "</small></span></button>" + readLine(m) + "</li>").join("") + "</ul>").join("");
+  }
+  async function openMember(kid, username) {
+    const draw = async (fresh) => {
+      const ms = fresh ? await fetchKey("mem:" + kid, () => API.getCommunityMembers(kid)) : (dget("mem:" + kid) || await fetchKey("mem:" + kid, () => API.getCommunityMembers(kid)));
+      const m = ms.members.find(x => x.username === username); if (!m) { xclose(); toast("@" + username + " isn't in this server anymore."); return null; }
+      const me = ms.me || {}, P = me.perms || [], myRank = me.rank || 0, self = username === meName(), above = !self && myRank > (m.rank || 0);
+      let roles = null;
+      if (P.indexOf("roles") >= 0 && (above || self)) { try { roles = await fetchKey("roles:" + kid, () => API.getRoles(kid), fresh ? 0 : 15000); } catch (e) { roles = null; } }
+      const chips = '<div class="bf-rchips">' + (m.roleKey !== "member" ? '<span class="bf-rchip"' + rcAttr(m.color) + '><i class="bf-rdot"></i>' + esc(m.role) + "</span>" : "") + (m.roles || []).map(r => '<span class="bf-rchip"' + rcAttr(r.color) + '><i class="bf-rdot"></i>' + esc(r.name) + "</span>").join("") + "</div>";
+      let h = '<div class="bf-xmem">' + avDot(m) + '<span class="bf-row-l"><span class="bf-row-t"' + rcAttr(m.color) + ">" + esc(m.name) + '</span><span class="bf-row-s">@' + esc(m.username) + "</span></span></div>" + chips;
+      h += '<div class="bf-xrows">' + (!self ? xrow("msg", I.msg, "Message") : "") + (S.view && S.view.type === "community" && S.view.id === kid && !self ? xrow("mention", X.at, "Mention @" + m.username) : "") + (!self ? xrow("report", X.flag, "Report @" + m.username) : "") + "</div>";
+      if (P.indexOf("roles") >= 0 && above && m.roleKey !== "owner") {
+        const opts = [["admin", "Admin", 900], ["mod", "Moderator", 500], ["member", "Member", 0]].filter(o => o[2] < myRank);
+        h += '<h3 class="bf-xh">Role</h3><div class="fx-seg bf-xseg" role="group" aria-label="Role">' + opts.map(o => '<button type="button" data-x="setrole" data-r="' + o[0] + '" aria-pressed="' + (m.roleKey === o[0]) + '" class="' + (m.roleKey === o[0] ? "on" : "") + '">' + esc(o[1]) + "</button>").join("") + "</div>";
+      }
+      if (roles && roles.roles && roles.roles.length) {
+        const mine = new Set((m.roles || []).map(r => r.id)), ok = roles.roles.filter(r => r.rank < myRank);
+        if (ok.length) h += '<h3 class="bf-xh">Custom roles</h3><div class="bf-xtags" role="group" aria-label="Custom roles">' + ok.map(r => '<button type="button" class="bf-rchip bf-rtog' + (mine.has(r.id) ? " on" : "") + '"' + rcAttr(r.color) + ' data-x="togrole" data-id="' + esc(r.id) + '" aria-pressed="' + mine.has(r.id) + '"><i class="bf-rdot"></i>' + esc(r.name) + "</button>").join("") + "</div>";
+      }
+      const kick = P.indexOf("kick") >= 0 && above && m.roleKey !== "owner", ban = P.indexOf("ban") >= 0 && above && m.roleKey !== "owner";
+      if (kick || ban) h += '<h3 class="bf-xh">Moderation</h3><div class="bf-xrows">' + (kick ? xrow("kick", X.kick, "Kick @" + m.username, "", true) : "") + (ban ? xrow("ban", X.ban, "Ban @" + m.username, "", true) : "") + "</div>";
+      return { h, m };
+    };
+    const first = await draw(false); if (!first) return;
+    const after = async (msg) => { delete DS.d["roles:" + kid]; const r = await draw(true); if (r && XS.el) xbody(r.h); if (msg) toast(msg); if (S.view && S.view.type === "community" && S.view.id === kid) renderMain({ keep: true }); };
+    xsheet(first.m.name, first.h, async (b) => {
+      const x = b.dataset.x, m = first.m;
+      if (x === "msg") { xclose(); await act({ dataset: { act: "fmsg", u: m.username } }); }
+      else if (x === "mention") { xclose(); insertMention(m.username); }
+      else if (x === "report") openReport({ who: m, community: kid });
+      else if (x === "setrole") { await API.setMemberRole(kid, m.username, b.dataset.r); await after("@" + m.username + " is now " + ({ admin: "an Admin", mod: "a Moderator", member: "a Member" }[b.dataset.r])); }
+      else if (x === "togrole") { const on = b.getAttribute("aria-pressed") !== "true"; await API.giveRole(kid, m.username, b.dataset.id, on); await after(); }
+      else if (x === "kick") {
+        const dlg = window.BibleyDialog, k = dget("com:" + kid) || {};
+        const yes = dlg && dlg.confirm ? await dlg.confirm("Remove @" + m.username + " from " + (k.name || "this server") + "? They can come back with an invite.", { title: "Kick @" + m.username + "?", okLabel: "Kick", danger: true }) : window.confirm("Kick @" + m.username + "?");
+        if (!yes) return;
+        await API.kickMember(kid, m.username); xclose(); delete DS.d["mem:" + kid]; toast("@" + m.username + " was removed from the server."); if (S.view && S.view.type === "community" && S.view.id === kid) renderMain({ keep: true });
+      } else if (x === "ban") {
+        const dlg = window.BibleyDialog, k = dget("com:" + kid) || {};
+        const reason = dlg && dlg.prompt ? await dlg.prompt("Ban @" + m.username + " from " + (k.name || "this server") + "? They're removed now and can't rejoin until someone unbans them. Add a reason (optional).", "", { title: "Ban @" + m.username + "?", okLabel: "Ban", danger: true, placeholder: "Reason (optional)" }) : window.prompt("Reason for banning @" + m.username + " (optional)", "");
+        if (reason == null) return;
+        await API.banMember(kid, m.username, String(reason).trim()); xclose(); delete DS.d["mem:" + kid]; toast("@" + m.username + " is banned."); if (S.view && S.view.type === "community" && S.view.id === kid) renderMain({ keep: true });
+      }
+    });
+  }
+
+  // ---- server settings: roles (built-in + custom, colours, permissions, order), member permissions, bans ----
+  function rolesSectionHTML(k, R) {
+    const myRank = R.me.rank || 0, desc = p => p.length ? p.map(permLabel).join(", ") : "No extra permissions";
+    const bi = R.builtin.filter(b => b.key !== "member").map(b => '<li class="bf-rolerow"><i class="bf-rdot"' + rcAttr(b.color) + '></i><span><b' + rcAttr(b.color) + ">" + esc(b.label) + "</b><small>Built-in \u00b7 " + esc(b.key === "owner" ? "Everything; can't be kicked or banned" : desc(b.perms)) + "</small></span></li>").join("");
+    const cu = R.roles.map((r, i) => {
+      const can = myRank > r.rank;
+      return '<li class="bf-rolerow"><i class="bf-rdot"' + rcAttr(r.color) + '></i><span><b' + rcAttr(r.color) + ">" + esc(r.name) + "</b><small>" + r.members + (r.members === 1 ? " member" : " members") + " \u00b7 " + esc(desc(r.perms)) + "</small></span>" +
+        (can ? '<span class="bf-role-a">' + (i > 0 && myRank > R.roles[i - 1].rank ? ibtn("roleup", X.up, "Move " + r.name + " up", ' data-id="' + esc(k.id) + '" data-r="' + esc(r.id) + '"', "bf-ib-sm") : "") +
+          (i < R.roles.length - 1 ? ibtn("roledown", X.down, "Move " + r.name + " down", ' data-id="' + esc(k.id) + '" data-r="' + esc(r.id) + '"', "bf-ib-sm") : "") +
+          btn("roleedit", "Edit", "bf-btn-sm", ' data-id="' + esc(k.id) + '" data-r="' + esc(r.id) + '"') + "</span>" : "") + "</li>";
+    }).join("");
+    const mp = R.memberPerms || [];
+    return '<section class="bf-fsec"><h3 class="bf-fh">Roles</h3><p class="bf-muted bf-small">Higher roles manage the people below them. Nobody can act on someone with an equal or higher role.</p>' +
+      '<ul class="bf-mini bf-roles">' + bi + cu + '<li class="bf-rolerow"><i class="bf-rdot"></i><span><b>Members</b><small>Everyone \u00b7 ' + esc(desc(mp)) + "</small></span></li></ul>" +
+      '<div class="bf-btnrow">' + btn("rolenew", "Create Role", "bf-btn-sm bf-btn-goldline", ' data-id="' + esc(k.id) + '"') + "</div>" +
+      '<h4 class="bf-label bf-mt">What every member can do</h4>' +
+      sw(' data-mperm="everyone" data-id="' + esc(k.id) + '"' + (mp.indexOf("everyone") >= 0 ? " checked" : ""), "Mention everyone", "Members can use @everyone and @here.") +
+      sw(' data-mperm="invites" data-id="' + esc(k.id) + '"' + (mp.indexOf("invites") >= 0 ? " checked" : ""), "Create invites", "Members can make invite links.") + "</section>";
+  }
+  function bansSectionHTML(k, bans) {
+    return '<section class="bf-fsec"><h3 class="bf-fh">Bans</h3>' + (bans && bans.length ? '<ul class="bf-mini">' + bans.map(b => '<li><span><b>' + esc(b.user.name) + "</b><small>@" + esc(b.user.username) + (b.by ? " \u00b7 by @" + esc(b.by) : "") + " \u00b7 " + esc(ago(b.at)) + (b.reason ? " \u00b7 " + esc(b.reason) : "") + "</small></span>" +
+      btn("unban", "Unban", "bf-btn-sm bf-btn-quiet", ' data-id="' + esc(k.id) + '" data-u="' + esc(b.user.username) + '"') + "</li>").join("") + "</ul>" : '<div class="bf-muted bf-small">No one is banned.</div>') + "</section>";
+  }
+  async function openRoleEditor(kid, roleId) {
+    const R = await fetchKey("roles:" + kid, () => API.getRoles(kid), 5000);
+    const r = roleId ? R.roles.find(x => x.id === roleId) : null, owner = R.me.role === "owner", mine = R.me.perms || [];
+    const pick = r ? r.color : "sage", have = r ? r.perms : [];
+    const body = '<form class="bf-xform"><label class="bf-field"><span class="bf-label">Role name</span><input class="bf-input bf-input-serif" name="name" maxlength="30" autocomplete="off" required value="' + esc(r ? r.name : "") + '" placeholder="Prayer Team"' + (r ? "" : " autofocus") + "></label>" +
+      '<fieldset class="bf-xfs"><legend class="bf-label">Colour</legend><div class="bf-swatches" role="radiogroup" aria-label="Role colour">' + ROLE_COLORS.map(c => '<label class="bf-swatch"' + rcAttr(c) + ' title="' + ROLE_COLOR_NAMES[c] + '"><input type="radio" name="color" value="' + c + '"' + (c === pick ? " checked" : "") + ' aria-label="' + ROLE_COLOR_NAMES[c] + '"><i></i></label>').join("") + "</div></fieldset>" +
+      '<fieldset class="bf-xfs"><legend class="bf-label">Permissions</legend>' + PERMS.map(([k2, t, sub]) => { const off = !owner && mine.indexOf(k2) < 0; return sw(' name="perm" value="' + k2 + '"' + (have.indexOf(k2) >= 0 ? " checked" : "") + (off ? " disabled" : ""), t, off ? sub + " (you don't have this yourself)" : sub, off ? "bf-sw-off" : ""); }).join("") + "</fieldset>" +
+      '<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">' + (r ? "Save Role" : "Create Role") + "</button>" + (r ? '<button type="button" class="bf-btn bf-btn-crimsonline" data-x="del">Delete Role</button>' : "") + "</div></form>";
+    xsheet(r ? "Edit Role" : "Create Role", body, async (b) => {
+      if (b.dataset.x === "del") {
+        const dlg = window.BibleyDialog, yes = dlg && dlg.confirm ? await dlg.confirm("Delete the role \u201c" + r.name + "\u201d? People who have it keep their membership.", { title: "Delete role?", okLabel: "Delete", danger: true }) : window.confirm("Delete this role?");
+        if (!yes) return;
+        await API.deleteRole(kid, r.id); xclose(); toast("Role deleted"); afterRoles(kid); return;
+      }
+      if (b.dataset.x !== "submit") return;
+      const fd = new FormData(b.form), body2 = { name: String(fd.get("name") || "").trim(), color: String(fd.get("color") || "stone"), perms: fd.getAll("perm").map(String) };
+      if (!body2.name) { xflash("Give the role a name."); return; }
+      if (r) await API.updateRole(kid, r.id, body2); else await API.createRole(kid, body2);
+      xclose(); toast(r ? "Role saved" : "Role created"); afterRoles(kid);
+    });
+  }
+  function afterRoles(kid) { delete DS.d["roles:" + kid]; delete DS.d["mem:" + kid]; fetchKey("com:" + kid, () => API.getCommunity(kid)).catch(() => {}); if (S.view && S.view.type === "srvsettings" && S.view.id === kid) renderMain(); }
+
+  // ---- long-press (touch) / right-click (mouse) on a message or a reaction chip ----
+  const LP = { t: 0, x: 0, y: 0, at: 0 };
+  function wireV2() {
+    root.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse") return;
+      const chip = e.target.closest(".bf-rxc[data-e]"), msg = e.target.closest(".bf-msg[data-id]");
+      if (!msg || msg.classList.contains("bf-deleted")) return;
+      if (!chip && e.target.closest("button, a, input, textarea, .bf-mtools, .bf-verse")) return;
+      LP.x = e.clientX; LP.y = e.clientY; clearTimeout(LP.t);
+      LP.t = setTimeout(() => { LP.t = 0; LP.at = Date.now(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (x) {} if (chip) openWho(chip.dataset.id, chip.dataset.e); else openMsgSheet(msg.dataset.id); }, 450);
+    }, { passive: true });
+    const cancel = e => { if (!LP.t) return; if (e.type === "pointermove" && Math.hypot(e.clientX - LP.x, e.clientY - LP.y) < 10) return; clearTimeout(LP.t); LP.t = 0; };
+    ["pointermove", "pointerup", "pointercancel"].forEach(t => root.addEventListener(t, cancel, { passive: true }));
+    root.addEventListener("click", e => { if (LP.at && Date.now() - LP.at < 700) { LP.at = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+    root.addEventListener("contextmenu", e => {
+      const msg = e.target.closest(".bf-msg[data-id]"); if (!msg || msg.classList.contains("bf-deleted") || e.target.closest("a, input, textarea")) return;
+      e.preventDefault(); if (LP.at && Date.now() - LP.at < 900) return;
+      const chip = e.target.closest(".bf-rxc[data-e]"); if (chip) openWho(chip.dataset.id, chip.dataset.e); else openMsgSheet(msg.dataset.id);
+    });
+    root.addEventListener("keydown", e => {
+      const inp = e.target.closest && e.target.closest(".bf-composer input[name=text]"); if (!inp) return;
+      if (AC.open) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); AC.sel = (AC.sel + (e.key === "ArrowDown" ? 1 : AC.items.length - 1)) % AC.items.length; acPaint(); return; }
+        if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acPick(AC.sel); return; }
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); acClose(); return; }
+      }
+      if (e.key === "Escape" && S.compose && S.compose.key === PL.key && (S.compose.reply || S.compose.edit)) { e.preventDefault(); e.stopPropagation(); cancelCompose(); return; }
+      if (e.key === "ArrowUp" && !inp.value && !(S.compose && S.compose.edit)) { const mine = lastOwnMsg(); if (mine) { e.preventDefault(); startEdit(mine.id); } }
+    });
+    root.addEventListener("focusout", e => { if (AC.open && e.target.closest && e.target.closest(".bf-composer input[name=text]")) setTimeout(() => { if (!main.contains(document.activeElement) || !document.activeElement.closest(".bf-composer, .bf-ac")) acClose(); }, 150); });
+    document.addEventListener("visibilitychange", () => { wuSync(); if (!document.hidden && S.open && PL.key) markRoomRead(PL.key, PL.m); });
+  }
+  const discordRow = cls => '<a class="bf-row bf-row-card bf-discord' + (cls ? " " + cls : "") + '" href="' + DISCORD_URL + '" target="_blank" rel="noopener noreferrer"><span class="bf-srv bf-srv-ic">' + X.discord + '</span><span class="bf-row-l"><span class="bf-row-t">Join the Bibley Discord</span><span class="bf-row-p">Chat with the Bibley community, share ideas and get help</span></span>' + X.ext + "</a>";
+
+  // the reply being written goes with the next message (and comes back if sending fails)
+  function takeReply() { const c = S.compose; if (!c || c.key !== PL.key || !c.reply) return {}; S.compose = null; acClose(); paintCbar(); return { replyTo: c.reply.id, replyPing: c.ping, _r: c }; }
+  function putReply(rp) { if (rp && rp._r && !S.compose) { S.compose = rp._r; paintCbar(); } }
+  async function saveEdit(f, text) {
+    const c = S.compose, where = whereNow(); if (!c || !c.edit || !where) return;
+    const m = findMsg(c.edit.id);
+    if (m && text === (m.text || "")) { cancelCompose(); return; }
+    if (!text && !(m && m.verse)) { await deleteMsg(c.edit.id); if (S.compose && S.compose.edit) cancelCompose(); return; }
+    const upd = await API.editMessage(where, c.edit.id, text);
+    const draft = c.edit.draft || ""; S.compose = null; paintCbar();
+    const inp = f.querySelector("input"); if (inp) inp.value = draft;
+    if (upd) patchMsg(upd);
+  }
   async function onSubmit(e) {
     const f = e.target.closest("form[data-form]"); if (!f) return;
     e.preventDefault();
@@ -1950,25 +2508,29 @@
       } else if (k === "pubsearch") {
         S.pubQ = val("q"); const inp = list.querySelector('input[name="q"]'); if (inp) inp.blur();
         DS.d.pub = undefined; S.pendingPaint = false; paintSide(); refresh("pub");
+      } else if (k === "chatsend" && S.compose && S.compose.edit && S.compose.key === PL.key) {
+        await saveEdit(f, val("text"));
+      } else if (k === "chansend" && S.compose && S.compose.edit && S.compose.key === PL.key) {
+        await saveEdit(f, val("text"));
       } else if (k === "chatsend") {
         const text = val("text"); if (!text) return;
         const inp = f.querySelector("input"); if (inp) inp.value = "";
-        const id = S.view.id;
+        const id = S.view.id, rp = takeReply();
         try {
-          const m = await API.sendMessage(id, { text }); flash("chat", null);
+          const m = await API.sendMessage(id, Object.assign({ text }, rp)); flash("chat", null);
           if (S.view && S.view.type === "chat" && S.view.id === id && m) { appendMessages([m], "chat:" + id); scrollStream(); }
           fetchKey("chat:" + id, () => API.getChat(id)).catch(() => {}); refresh("chats");
-        } catch (err) { if (inp && !inp.value) inp.value = text; flash("chat", errText(err), "err"); renderMain({ keep: true }); }
+        } catch (err) { if (inp && !inp.value) inp.value = text; putReply(rp); flash("chat", errText(err), "err"); renderMain({ keep: true }); }
         const i2 = main.querySelector(".bf-composer input"); if (i2 && wide()) i2.focus();
       } else if (k === "chansend") {
         const text = val("text"); if (!text) return;
         const inp = f.querySelector("input"); if (inp) inp.value = "";
-        const v = S.view, chId = v.channel || S.lastCh[v.id];
+        const v = S.view, chId = v.channel || S.lastCh[v.id], rp = takeReply();
         try {
-          const m = await API.postToChannel(v.id, chId, { text }); flash("channel", null);
+          const m = await API.postToChannel(v.id, chId, Object.assign({ text }, rp)); flash("channel", null);
           if (S.view === v && m) { appendMessages([m], "channel:" + chId); scrollStream(); }
           fetchKey("ch:" + chId, () => API.getChannel(v.id, chId)).catch(() => {}); refresh("coms");
-        } catch (err) { if (inp && !inp.value) inp.value = text; flash("channel", errText(err), "err"); renderMain({ keep: true }); }
+        } catch (err) { if (inp && !inp.value) inp.value = text; putReply(rp); flash("channel", errText(err), "err"); renderMain({ keep: true }); }
       } else if (k === "createcom") {
         try {
           const r = await API.createCommunity({ name: val("name"), about: val("about"), visibility: val("visibility") || "invite" });
@@ -2033,6 +2595,8 @@
     }
   }
   function onInput(e) {
+    const ci = e.target.closest(".bf-composer input[name=text]");
+    if (ci) { clearTimeout(AC.t); AC.t = setTimeout(() => acUpdate(ci), 50); return; }
     const flt = e.target.closest("[data-filter]");
     if (flt) { S.dmQ = flt.value; const y = list.scrollTop; list.innerHTML = listChats(); list.scrollTop = y; markActive(); return; }
     const lv = e.target.closest(".bf-editor[data-lv]"); if (lv && liveTAOn(lv.dataset.lv)) { const L = LV.get(lv.dataset.lv); const b = lv.querySelector(".bf-note-body"); if (b) L.caret = [b.selectionStart, b.selectionEnd]; L.doc.input(); return; }
@@ -2044,6 +2608,13 @@
     saveT = setTimeout(() => saveNoteNow(ed), 700);
   }
   async function onChange(e) {
+    const mp = e.target.closest("input[data-mperm]");
+    if (mp) {
+      const box = main.querySelectorAll("input[data-mperm]"), perms = [...box].filter(x => x.checked).map(x => x.dataset.mperm);
+      try { await API.setMemberPerms(mp.dataset.id, perms); delete DS.d["roles:" + mp.dataset.id]; toast("Saved"); fetchKey("com:" + mp.dataset.id, () => API.getCommunity(mp.dataset.id)).catch(() => {}); }
+      catch (err) { mp.checked = !mp.checked; toast(errText(err)); }
+      return;
+    }
     const cl = e.target.closest("input[data-clean]");
     if (cl && S.call) { setClean(cl.checked); return; }
     const pf = e.target.closest("input[data-pref]");
@@ -2101,6 +2672,20 @@
     const a = b.dataset.act, id = b.dataset.id, u = b.dataset.u;
     switch (a) {
       case "close": close(); break;
+      case "mreact": openMsgSheet(id, "picker"); break;
+      case "mreply": startReply(id); break;
+      case "mmore": openMsgSheet(id); break;
+      case "rxtoggle": await toggleReaction(id, b.dataset.e); break;
+      case "jumpmsg": jumpTo(id); break;
+      case "cbarx": cancelCompose(); focusComposer(); break;
+      case "cping": if (S.compose) { S.compose.ping = !S.compose.ping; paintCbar(); const p = main.querySelector(".bf-cping"); if (p) p.focus(); } break;
+      case "acpick": acPick(+b.dataset.i); break;
+      case "memopen": await openMember(id, u); break;
+      case "rolenew": await openRoleEditor(id, null); break;
+      case "roleedit": await openRoleEditor(id, b.dataset.r); break;
+      case "roleup": case "roledown": await API.updateRole(id, b.dataset.r, { move: a === "roleup" ? "up" : "down" }); afterRoles(id); break;
+      case "unban": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Unban @" + u + "? They can join again with an invite" + ((dget("com:" + id) || {}).visibility === "invite" ? "." : " or from Discover."), { title: "Unban @" + u + "?", okLabel: "Unban" }) : window.confirm("Unban @" + u + "?"); if (!yes) break;
+        await API.unban(id, u); flash("srvset", "@" + u + " was unbanned."); renderMain(); break; }
       case "avpick": await pickAvatar(b); break;
       case "back": goBack(); break;
       case "retry": DS.failAt = 0; S.offline = false; boot(true).then(() => paintChrome()); if (S.sec === "discover") refresh("pub"); paintSide(); break;
@@ -2119,6 +2704,7 @@
       case "newcom": flash("newcom", null); showView({ type: "newcom" }); break;
       case "newchan": flash("newchan", null); S.menu = null; paintSide(); showView({ type: "newchan", id }); break;
       case "srvmenu": S.menu = S.menu === "srv" ? null : "srv"; paintSide(); break;
+      case "srvsettings": S.menu = null; flash("srvset", null); paintSide(); showView({ type: "srvsettings", id }); break; // the menu item had no handler before 2026-12-28
       case "invite": S.menu = null; S.invite = null; S.invSent = {}; flash("invite", null); paintSide(); showView({ type: "invite", id }); break;
       case "newinvite": { const r = await API.createInvite(id, { fresh: true, expiresHours: +b.dataset.h || 0, maxUses: +b.dataset.max || 0 }); S.invite = { id, code: r.code, maxUses: r.maxUses, expires: r.expires }; S.invSent = {}; flash("invite", "New link ready."); renderMain(); break; }
       case "copyinvite": { const i = S.invite; if (!i || !i.code) break; const ok = await copyText(inviteUrl(i.code)); toast(ok ? "Invite link copied" : "Select the link and copy it"); b.textContent = ok ? "Copied" : "Copy"; break; }

@@ -33,11 +33,11 @@ every outbound host found in the code is named there. Update both when a flow ch
 
 | Destination | What |
 |---|---|
-| bibley-api.bibley.workers.dev (Cloudflare D1) | username, display name, SHA-256 of the on-device PBKDF2 key, sessions (hashed), synced items (highlights, notes, plans, settings, journal and prayer entries, plaintext), Writings + comments; rate limits keyed by a salted hash of the IP (10.10.5) |
+| bibley-api.bibley.workers.dev (Cloudflare D1) | username, display name, SHA-256 of the on-device PBKDF2 key, sessions (hashed), synced items (highlights, notes, plans, settings, journal and prayer entries, plaintext), Writings + comments; Fellowship messages (a deleted message is a soft delete: its text stays in D1 for moderation and is never sent to anyone again), who was @mentioned and per-person read pointers, reactions, server roles and bans; reports (reason, optional note, a copy of the reported message's text up to 500 characters) seen only by Bibley's admins (Worker secret ADMIN_USERS); moderation actions in admin_audit; rate limits keyed by a salted hash of the IP (10.10.5) |
 | bibley.sites.tab.bot | accounts not yet moved, and the move itself (until 2026-12-20) |
 | uofemjzghwmyaewsonbl.supabase.co (Supabase function "bibley", v8.4.1) | Friends, groups, shared notes, reading activity (opt-in), group discussion, share-link snapshots; **the Bibley session token as the credential** (see below) |
 | bibley-push.sites.tab.bot | push subscription (daily verse, opt-in) |
-| Links only (opened on tap) | www.esv.org, netbible.org, netbible.com, www.openbible.info, www.naturalearthdata.com, oliver-apps.sites.tab.bot (APK download) |
+| Links only (opened on tap) | www.esv.org, netbible.org, netbible.com, www.openbible.info, www.naturalearthdata.com, oliver-apps.sites.tab.bot (APK download), discord.gg (the official Bibley Discord, new tab) |
 
 ## Changes in 10.10.6
 

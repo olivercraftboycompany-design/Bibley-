@@ -181,6 +181,24 @@
     const find = root.querySelector(".bad-find");
     if (find) find.oninput = () => { const q = find.value.trim().toLowerCase(); root.querySelectorAll(".bad-u").forEach(c => c.hidden = !!q && !c.dataset.q.includes(q)); };
   }
+  // 2026-12-28 Fellowship reports (a message or a person) with Resolve / Dismiss, and the moderation log
+  const FS_ACTIONS = { fs_kick: "kicked", fs_ban: "banned", fs_unban: "unbanned", fs_delete_message: "deleted a message by", fs_role_set: "changed the role of", fs_role_give: "gave a role to",
+    fs_role_remove: "took a role from", fs_role_create: "made a role", fs_role_edit: "edited a role", fs_role_delete: "deleted a role", fs_member_perms: "changed member permissions", fs_channel_delete: "deleted a channel",
+    fs_report_resolve: "resolved a report on", fs_report_dismiss: "dismissed a report on", fs_report_reopen: "reopened a report on" };
+  function reportsHtml(R) {
+    const open = R.reports.filter(r => r.status === "open");
+    let h = '<div class="bmv-gl">Fellowship reports \u00b7 ' + open.length + " open</div>";
+    if (!open.length) return h + '<div class="bmv-card"><p class="bmv-fine"><span>No open reports.' + (R.counts && (R.counts.resolved || R.counts.dismissed) ? " " + (R.counts.resolved || 0) + " resolved, " + (R.counts.dismissed || 0) + " dismissed so far." : "") + "</span></p></div>";
+    return h + '<div class="bcl-reqs">' + open.map(r => '<div class="bmv-card bcl-req bad-rep" data-r="' + esc(r.id) + '"><div class="bcl-rh"><b>' + esc(r.reasonLabel) + "</b><small>" + esc(r.kind === "message" ? "Message" : "Person") + (r.where ? " \u00b7 " + esc(r.where) : "") + " \u00b7 " + esc(ago(r.at)) + "</small></div>" +
+      "<p><b>@" + esc(r.target ? r.target.username : "?") + "</b>" + (r.excerpt ? " \u201c" + esc(r.excerpt) + "\u201d" + (r.messageGone ? " <small>(deleted)</small>" : "") : "") + "</p>" +
+      (r.note ? '<p class="bmv-fine"><span>Note from @' + esc(r.reporter.username) + ": " + esc(r.note) + "</span></p>" : '<p class="bmv-fine"><span>Reported by @' + esc(r.reporter.username) + "</span></p>") +
+      '<div class="bmv-row"><button type="button" class="fx-btn" data-ra="dismiss">' + I.no + "Dismiss</button>" + (r.kind === "message" && !r.messageGone ? '<button type="button" class="fx-btn" data-ra="delete">Delete message</button>' : "") + '<button type="button" class="fx-btn primary" data-ra="resolve">' + I.ok + "Resolve</button></div></div>").join("") + "</div>";
+  }
+  function modLogHtml(A) {
+    const rows = (A && A.audit || []).filter(a => FS_ACTIONS[a.action]);
+    if (!rows.length) return "";
+    return '<div class="bmv-gl">Moderation log</div><div class="bmv-card">' + rows.map(a => { let d = {}; try { d = JSON.parse(a.detail || "{}"); } catch (e) {} return '<p class="bmv-fine"><span><b>@' + esc(a.admin) + "</b> " + esc(FS_ACTIONS[a.action]) + (a.username ? " @" + esc(a.username) : d.role ? " \u201c" + esc(d.role) + "\u201d" : "") + (d.server ? " in " + esc(d.server) : "") + (d.reason ? " (" + esc(d.reason) + ")" : "") + " \u00b7 " + esc(ago(a.at)) + "</span></p>"; }).join("") + "</div>";
+  }
   async function openAdmin() {
     if (!(await isAdmin(true))) { await bAlert("The admin dashboard is only for Bibley's admins.", { title: "Admins only" }); return; }
     const sh = sheet("Admin dashboard", "bcl-adm");
@@ -189,10 +207,10 @@
       const scroller = sh.el.querySelector(".bmv-scroll"), top = keepOpen ? scroller.scrollTop : 0;
       if (!keepOpen) sh.body.innerHTML = '<p class="bmv-fine"><span>Loading\u2026</span></p>';
       try {
-        const [s, rq, A] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c)), API.adminUsers ? api(c => API.adminUsers(c)).catch(() => null) : null]);
+        const [s, rq, A, RP] = await Promise.all([api(c => API.adminStats(c)), api(c => API.adminRequests(c)), API.adminUsers ? api(c => API.adminUsers(c)).catch(() => null) : null, API.adminReports ? api(c => API.adminReports(c, "open")).catch(() => null) : null]);
         const ai = s.ai_today, pct = Math.min(100, Math.round(ai.neurons / ai.budget * 100));
         const tile = (n, t, sub) => '<div class="bcl-tile"><b>' + esc(n) + "</b><span>" + esc(t) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
-        let h = A ? peopleHtml(A) + '<div class="bmv-gl">Overview</div>' : "";
+        let h = (RP ? reportsHtml(RP) : "") + (A ? peopleHtml(A) + modLogHtml(A) + '<div class="bmv-gl">Overview</div>' : "");
         h += '<div class="bcl-tiles">' + tile(s.total_users, "Total users", s.moved_from_tab + " moved from the old server") + tile(s.active_today, "Active today") +
           tile(s.writings, "Writings", s.comments + (s.comments === 1 ? " comment" : " comments")) + tile(ai.replies, "AI replies today", ai.people + " people") + "</div>";
         if (s.ai_models_today && s.ai_models_today.length) h += '<div class="bmv-gl">Replies by model today</div><div class="bmv-card bcl-models">' + s.ai_models_today.map(m => '<div class="bcl-qh"><b>' + esc(m.name) + "</b><span>" + m.replies + (m.replies === 1 ? " reply" : " replies") + " \u00b7 " + m.neurons + " neurons</span></div>").join("") + "</div>";
@@ -207,6 +225,13 @@
           wirePeople(sh.body, A, id => load(id));
           if (typeof keepOpen === "string") { const card = sh.body.querySelector('.bad-u[data-id="' + keepOpen + '"]'); if (card) card.querySelector(".bad-uh").click(); scroller.scrollTop = top; }
         }
+        sh.body.querySelectorAll(".bad-rep [data-ra]").forEach(b => b.onclick = async () => {
+          const card = b.closest(".bad-rep"), ra = b.dataset.ra;
+          if (ra === "delete" && !(await bConfirm("Delete the reported message for everyone and mark the report resolved?", { title: "Delete message?", okLabel: "Delete", danger: true }))) return;
+          card.querySelectorAll("button").forEach(x => x.disabled = true);
+          try { await api(c => API.adminReportAct(c, card.dataset.r, ra === "delete" ? { action: "resolve", deleteMessage: true } : { action: ra })); toast(ra === "dismiss" ? "Report dismissed" : ra === "delete" ? "Message deleted \u00b7 report resolved" : "Report resolved"); load(true); }
+          catch (e) { toast("Couldn't save: " + String(e.message || e).slice(0, 80)); card.querySelectorAll("button").forEach(x => x.disabled = false); }
+        });
         sh.body.querySelectorAll(".bcl-req [data-d]").forEach(b => b.onclick = async () => {
           const card = b.closest(".bcl-req"), d = b.dataset.d, name = card.querySelector("small").textContent.split(" ")[0];
           if (d === "deny" && !(await bConfirm("Deny unlimited Bibley Cloud for " + name + "? They keep their " + (s.ai_today.limit_per_person || 100) + " replies a day.", { title: "Deny request?", okLabel: "Deny" }))) return;

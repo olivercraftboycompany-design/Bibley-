@@ -1274,6 +1274,11 @@ try {
   }
   const rerender = () => { const top = stack[stack.length - 1]; if (top) top.anchor = null; const b = root.querySelector(".bs-body"), y = b.scrollTop; render(); b.scrollTop = y; };
 
+  // 2026-12-28 the official Bibley Discord: an ordinary link (new tab, rel=noopener) styled as a settings row
+  const DISCORD_URL = "https://discord.gg/caHK2bFAA";
+  const DISCORD_IC = '<svg class="ui-ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 6.9a13.5 13.5 0 0 1 6.8 0l.7-1.3a11.8 11.8 0 0 1 3.4 1.1c1.8 2.7 2.6 5.8 2.3 9.2a12.4 12.4 0 0 1-3.8 1.9l-1-1.5"/><path d="M8.6 6.9l-.7-1.3a11.8 11.8 0 0 0-3.4 1.1C2.7 9.4 1.9 12.5 2.2 15.9a12.4 12.4 0 0 0 3.8 1.9l1-1.5"/><path d="M6.6 15.3c3.4 1.6 7.4 1.6 10.8 0"/><path d="M9 11.4v1.2M15 11.4v1.2"/></svg>';
+  const EXT_IC = '<svg class="ui-ic bs-ext" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5L11 13M17 14v5.5H4.5V7H10"/></svg>';
+  const discordRow = () => '<a class="bs-row bs-link" href="' + DISCORD_URL + '" target="_blank" rel="noopener noreferrer" data-anchor="discord"><span class="bs-ic">' + DISCORD_IC + '</span><span class="bs-t">Join the Bibley Discord<small>Chat with the Bibley community, share ideas, get help</small></span>' + EXT_IC + "</a>";
   const row = (o) => '<button type="button" class="bs-row" data-go="' + (o.go || "") + '"' + (o.ga ? ' data-ga="' + o.ga + '"' : "") + (o.anchor ? ' data-anchor="' + o.anchor + '"' : "") + (o.act ? ' data-act="' + o.act + '"' : "") + '><span class="bs-ic">' + o.ic + '</span><span class="bs-t">' + esc(o.t) + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.right || IC.chev) + "</button>";
   const sw = (k, on, dis) => '<label class="dv-sw bs-sw"><input type="checkbox" data-sw="' + k + '"' + (on ? " checked" : "") + (dis ? " disabled" : "") + '><span></span></label>';
   const swRow = (k, t, sub, on, anchor, ic) => '<div class="bs-row bs-static"' + (anchor ? ' data-anchor="' + anchor + '"' : "") + ">" + (ic ? '<span class="bs-ic">' + ic + "</span>" : "") + '<span class="bs-t">' + esc(t) + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + sw(k, on) + "</div>";
@@ -1289,6 +1294,7 @@ try {
 
   const INDEX = [
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
+    ["Join the Bibley Discord", "discord community chat server join bibley discord help feedback", "about", "discord"],
     ["Offline Bibles", "offline bibles save for offline download translation saved no internet storage kjv bsb web", "offline", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
     ["Download or restore a backup", "backup download restore move my account new server moving migrate migration transfer", "account", "acct"],
@@ -1364,6 +1370,7 @@ try {
       group("Bibley AI", row({ ic: IC.chip, t: "AI Engine", s: window.BibleyLocalAI && window.BibleyLocalAI.label ? window.BibleyLocalAI.label() : "Bibley 3.0", go: "aiengine" }) + row({ ic: IC.chat, t: "Chat history", s: "Open or delete past chats and calls", go: "history" }) +
         row({ ic: IC.mem, t: "What Bibley remembers", s: memSub(), go: "memory" })) +
       group("Explore & share", row({ ic: BX_IC.map, t: "Maps, images & friends", s: "Bible maps, timelines, verse images, friends & groups", go: "explore" })) +
+      group("Community", discordRow()) +
       group("Your data", row({ ic: IC.data, t: "Data & backup", s: "Export or import everything", go: "data" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       group("", row({ ic: IC.info, t: "About Bibley", s: "Version " + APP_VER + " \u00b7 What's new", go: "about" }) +
@@ -2105,7 +2112,7 @@ try {
       sec("Daily verse notifications",
         "<p>If you turn them on, your phone's notification address goes to <b>bibley-push.sites.tab.bot</b> so it can send the daily verse.</p>") +
       sec("Links you tap",
-        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download).</p>") +
+        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), <b>oliver-apps.sites.tab.bot</b> (the Android app download), and <b>discord.gg</b> (the official Bibley Discord, in a new tab).</p>") +
       sec("Deleting things",
         "<p>Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it.</p>") +
       "</div>" +
@@ -2120,6 +2127,7 @@ try {
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
         row({ ic: IC.star, t: "What's new", s: "Bibley 10.10: Hebrew and Greek in the verse", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
+      group("Community", discordRow()) +
       '<p class="bs-note bs-credits" data-anchor="creditswords"><b>In this verse (Bibley 10.10):</b> Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0. The Hebrew and Greek words of each verse with their English glosses, transliterations and Strong\u2019s numbers come from STEPBible\u2019s Translators Amalgamated Hebrew OT and Greek NT (TAHOT, TAGNT) and brief lexicons (TBESH, TBESG), github.com/STEPBible/STEPBible-Data.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits10"><b>Bibley 10.0 sources:</b> Bible dictionary: Easton\'s Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew &amp; Greek: Strong\'s dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recorded narration (Bibley 10.7): Berean Standard Bible read by Barry Hays (CC0, via openbible.com); World English Bible read by David Williams (public domain, via audiotreasure.com). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.</p>' +
       '<p class="bs-note bs-credits" data-anchor="credits"><b>Bibley Agents are built on open models:</b> Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).</p>' +
