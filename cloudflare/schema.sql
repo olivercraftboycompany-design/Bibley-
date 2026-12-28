@@ -65,20 +65,18 @@ CREATE TABLE IF NOT EXISTS fs_chat_members (chat_id TEXT NOT NULL, user_id TEXT 
   joined_at INTEGER NOT NULL, last_read_n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (chat_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_chat_members_user ON fs_chat_members (user_id);
 CREATE TABLE IF NOT EXISTS fs_messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, chat_id TEXT, channel_id TEXT,
-  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL, att_json TEXT,
-  reply_id TEXT, forward_text TEXT, edited_at INTEGER, deleted_at INTEGER, poll_json TEXT, activity_at INTEGER NOT NULL DEFAULT 0);
+  sender_id TEXT NOT NULL, body TEXT NOT NULL, verse_json TEXT, created_at INTEGER NOT NULL, att_json TEXT);
 CREATE INDEX IF NOT EXISTS fs_messages_chat ON fs_messages (chat_id, n);
 CREATE INDEX IF NOT EXISTS fs_messages_channel ON fs_messages (channel_id, n);
 CREATE TABLE IF NOT EXISTS fs_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner_id TEXT NOT NULL,
   member_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0,
-  visibility TEXT NOT NULL DEFAULT 'public', icon TEXT);
+  visibility TEXT NOT NULL DEFAULT 'public');
 CREATE INDEX IF NOT EXISTS fs_communities_pop ON fs_communities (member_count DESC, last_post_at DESC);
 CREATE TABLE IF NOT EXISTS fs_community_members (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
   joined_at INTEGER NOT NULL, PRIMARY KEY (community_id, user_id));
 CREATE INDEX IF NOT EXISTS fs_community_members_user ON fs_community_members (user_id);
 CREATE TABLE IF NOT EXISTS fs_channels (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
-  position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0,
-  private INTEGER NOT NULL DEFAULT 0, announcement INTEGER NOT NULL DEFAULT 0, slow_seconds INTEGER NOT NULL DEFAULT 0);
+  position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_post_at INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS fs_channels_com ON fs_channels (community_id, position);
 CREATE TABLE IF NOT EXISTS fs_invites (code TEXT PRIMARY KEY, community_id TEXT NOT NULL, created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL DEFAULT 0, max_uses INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0);
@@ -107,17 +105,3 @@ CREATE TABLE IF NOT EXISTS ai_user_limits (user_id TEXT PRIMARY KEY, daily_reque
   note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, admin TEXT NOT NULL, action TEXT NOT NULL, target_user_id TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS daily_active_user ON daily_active (user_id, day);
-
-CREATE TABLE IF NOT EXISTS fs_roles (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, name TEXT NOT NULL, color TEXT NOT NULL, powers TEXT NOT NULL, UNIQUE(community_id,name COLLATE NOCASE));
-CREATE TABLE IF NOT EXISTS fs_member_roles (community_id TEXT NOT NULL, user_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY(community_id,user_id,role_id));
-CREATE TABLE IF NOT EXISTS fs_channel_roles (channel_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY(channel_id,role_id));
-CREATE TABLE IF NOT EXISTS fs_channel_members (channel_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(channel_id,user_id));
-CREATE TABLE IF NOT EXISTS fs_bans (community_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(community_id,user_id));
-CREATE TABLE IF NOT EXISTS fs_slow_mode (channel_id TEXT NOT NULL,user_id TEXT NOT NULL,last_post INTEGER NOT NULL,PRIMARY KEY(channel_id,user_id));
-CREATE TABLE IF NOT EXISTS fs_reactions (message_id TEXT NOT NULL,user_id TEXT NOT NULL,reaction TEXT NOT NULL,PRIMARY KEY(message_id,user_id,reaction));
-CREATE TABLE IF NOT EXISTS fs_votes (message_id TEXT NOT NULL,user_id TEXT NOT NULL,choice INTEGER NOT NULL,PRIMARY KEY(message_id,user_id));
-CREATE TABLE IF NOT EXISTS fs_reports (id TEXT PRIMARY KEY, community_id TEXT, channel_id TEXT, message_id TEXT, reporter_id TEXT NOT NULL, path TEXT NOT NULL, reason TEXT NOT NULL, excerpt TEXT, created_at INTEGER NOT NULL, resolved_at INTEGER);
-CREATE INDEX IF NOT EXISTS fs_reports_inbox ON fs_reports(community_id,path,created_at);
-CREATE TABLE IF NOT EXISTS fs_pings (id TEXT PRIMARY KEY, community_id TEXT NOT NULL, label TEXT NOT NULL, role_id TEXT NOT NULL, UNIQUE(community_id,label COLLATE NOCASE));
-CREATE TABLE IF NOT EXISTS fs_mentions (message_id TEXT NOT NULL,user_id TEXT NOT NULL,channel_id TEXT NOT NULL,community_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,message_id));
-CREATE INDEX IF NOT EXISTS fs_mentions_channel ON fs_mentions(user_id,channel_id,created_at);

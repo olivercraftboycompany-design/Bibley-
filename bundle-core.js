@@ -201,7 +201,6 @@ try {
 
   const fellowship = {
     iceServers: FS_ICE,
-    tools: (method,path,body) => method === "GET" ? fsGet(path,body) : fsCall(method,path,body),
     hasAccount: () => { const a = fsAcc(); return !!(a && a.srv === "cf"); },
     accountId: () => { const a = fsAcc(); return a && a.user ? a.user.id : null; },
     session: fsSession,
@@ -223,7 +222,7 @@ try {
     getChats: () => fsGet("/chats").then(j => j.chats),
     getChat: (id, after) => fsGet("/chats/" + enc(id), { after }),
     markChatRead: (id, n) => n ? fsPost("/chats/" + enc(id) + "/read", { n }) : Promise.resolve(true),
-    sendMessage: (chatId, body) => fsPost("/chats/" + enc(chatId) + "/messages", (body || {})).then(j => j.message),
+    sendMessage: (chatId, body) => fsPost("/chats/" + enc(chatId) + "/messages", { text: body && body.text || "", verse: body && body.verse || null }).then(j => j.message),
     openDirectChat: fsOpenDirect,
     // group chats were retired 2026-12-25 (the Worker answers 410 groups_retired); groups live in servers now
 
@@ -245,8 +244,8 @@ try {
     createCommunity: body => fsPost("/communities", body),
     deleteCommunity: id => fsCall("DELETE", "/communities/" + enc(id)),
     addChannel: (id, body) => fsPost("/communities/" + enc(id) + "/channels", body),
-    getChannel: (communityId, channelId, after, around) => fsGet("/communities/" + enc(communityId) + "/channels/" + enc(channelId), { after, around }),
-    postToChannel: (communityId, channelId, body) => fsPost("/communities/" + enc(communityId) + "/channels/" + enc(channelId) + "/messages", (body || {})).then(j => j.message),
+    getChannel: (communityId, channelId, after) => fsGet("/communities/" + enc(communityId) + "/channels/" + enc(channelId), { after }),
+    postToChannel: (communityId, channelId, body) => fsPost("/communities/" + enc(communityId) + "/channels/" + enc(channelId) + "/messages", { text: body && body.text || "", verse: body && body.verse || null }).then(j => j.message),
     joinCommunity: id => fsPost("/communities/" + enc(id) + "/join"),
     leaveCommunity: id => fsPost("/communities/" + enc(id) + "/leave"),
 

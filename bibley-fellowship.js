@@ -95,25 +95,9 @@
   let root = null, rail = null, side = null, sideHead = null, list = null, meBar = null, main = null, bar = null, ring = null;
   let tick = 0, speakT = 0, saveT = 0, genM = 0;
 
-  let toastRegion;
   function toast(msg) {
-    if (!toastRegion) {
-      toastRegion = document.createElement("div");
-      toastRegion.className = "bf-toast-region";
-      toastRegion.setAttribute("aria-live", "polite");
-      toastRegion.setAttribute("aria-relevant", "additions");
-      document.body.appendChild(toastRegion);
-    }
-    const item = document.createElement("div");
-    item.className = "bf-toast";
-    item.textContent = String(msg);
-    if (toastRegion.children.length >= 3) toastRegion.firstElementChild.remove();
-    toastRegion.appendChild(item);
-    setTimeout(() => {
-      item.addEventListener("animationend", () => item.remove(), { once: true });
-      item.classList.add("bf-toast-out");
-      setTimeout(() => item.remove(), 320);
-    }, 3100);
+    try { const FX = window.BibleyFX; if (FX && FX.ui && FX.ui.toast) return FX.ui.toast(msg); } catch (e) {}
+    try { if (typeof window.bibleyToast === "function") return window.bibleyToast(msg); } catch (e) {}
   }
   function ago(t) {
     if (!t) return ""; const s = (Date.now() - t) / 1000;
@@ -158,7 +142,7 @@
   const head = (title, sub, right, lead) => '<div class="bf-dh">' + backBtn() + (lead || "") + '<div class="bf-dh-t"><h2 class="bf-h">' + esc(title) + "</h2>" + (sub ? '<div class="bf-dh-s">' + sub + "</div>" : "") + "</div>" + (right ? '<div class="bf-dh-r">' + right + "</div>" : "") + "</div>";
   const meName = () => S.session && S.session.user ? S.session.user.username : "";
   const signedIn = () => !!(S.session && S.session.signedIn);
-  const srvIcon = (k, cls) => '<span class="bf-srv' + (cls ? " " + cls : "") + '" style="--h:' + hue(k.id || k.name) + '" aria-hidden="true">' + (typeof k.icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(k.icon) ? '<img src="'+esc(k.icon)+'" alt="">' : esc(initials(k.name))) + "</span>";
+  const srvIcon = (k, cls) => '<span class="bf-srv' + (cls ? " " + cls : "") + '" style="--h:' + hue(k.id || k.name) + '" aria-hidden="true">' + esc(initials(k.name)) + "</span>";
   const appUrl = () => { try { return location.origin + location.pathname; } catch (e) { return ""; } };
   const inviteUrl = code => appUrl() + "?invite=" + encodeURIComponent(code);
   const PREF_DEF = { ring: true, popup: true, echo: true, agc: true, noise: true, muteJoin: false, mic: "", spk: "", cam: "", nbMode: "side" };
@@ -185,8 +169,8 @@
       const id = API.accountId(); if (!id || id !== DS.acct) return;
       const d = {};
       LIST_KEYS.forEach(k => { if (DS.d[k] !== undefined) d[k] = DS.d[k]; });
-      const order = DS.order.filter(k => DS.d[k] !== undefined && !(k.startsWith("ch:") && DS.d[k].restricted) && !(k.startsWith("com:") && DS.d[k].visibility === "invite")).slice(-24);
-      order.forEach(k => { const v = DS.d[k]; d[k] = k.startsWith("com:") ? {...v,channels:(v.channels||[]).filter(x=>!x.private)} : v && Array.isArray(v.messages) && v.messages.length > 60 ? {...v,messages:v.messages.slice(-60)} : v; });
+      const order = DS.order.filter(k => DS.d[k] !== undefined).slice(-24);
+      order.forEach(k => { const v = DS.d[k]; d[k] = v && Array.isArray(v.messages) && v.messages.length > 60 ? Object.assign({}, v, { messages: v.messages.slice(-60) }) : v; });
       try { localStorage.setItem(K_CACHE, JSON.stringify({ v: 1, acct: id, at: Date.now(), d, order })); }
       catch (e) { try { localStorage.removeItem(K_CACHE); } catch (x) {} }
     }, 500);
@@ -362,9 +346,7 @@
       const owner = !!k.isOwner, open = S.menu === "srv";
       return '<div class="bf-sh bf-sh-srv"><button type="button" class="bf-srvname" data-act="srvmenu" aria-expanded="' + open + '" aria-haspopup="menu"><span>' + esc(k.name) + "</span>" + (k.visibility === "invite" ? '<span class="bf-vis" title="Invite only">' + I.lock + "</span>" : "") + (open ? I.x : I.chevDown) + "</button></div>" +
         (open ? '<div class="bf-menu" role="menu">' + (k.joined ? menuItem("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "gold") : "") +
-          (owner ? menuItem("srvsettings", I.gear, "Server Settings", ' data-id="' + esc(k.id) + '"') + menuItem("toolsroles",I.users,"Roles",' data-id="'+esc(k.id)+'"') : "") +
-          (toolPower(k.id,"manageChannels")?menuItem("chanset",I.hash,"Create Channel",' data-id="'+esc(k.id)+'"'):"") + (k.joined?menuItem("toolspings",I.bell||I.users,"Custom Pings",' data-id="'+esc(k.id)+'"'):"") +
-          (toolPower(k.id,"reviewReports")?menuItem("toolsreports",I.shield,"Reports",' data-id="'+esc(k.id)+'"'):"") + (toolPower(k.id,"ban")?menuItem("toolsbans",I.shield,"Banned Members",' data-id="'+esc(k.id)+'"'):"") +
+          (owner ? menuItem("srvsettings", I.gear, "Server Settings", ' data-id="' + esc(k.id) + '"') + menuItem("newchan", I.hash, "Create Channel", ' data-id="' + esc(k.id) + '"') : "") +
           (k.joined && !owner ? menuItem("leavecom", I.out, "Leave Server", ' data-id="' + esc(k.id) + '"', "danger") : "") + (!k.joined ? menuItem("joincom", I.plus, "Join Server", ' data-id="' + esc(k.id) + '"', "gold") : "") + "</div>" : "") + off;
     }
     return "";
@@ -431,7 +413,7 @@
   }
   function close() {
     if (!root) return;
-    toolClose(); draftReply=null; S.open = false; S.mdetail = false; S.menu = null; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
+    S.open = false; S.mdetail = false; S.menu = null; root.hidden = true; html.classList.remove("bf-open", "bf-mdetail"); syncDock(); nudge();
     liveTAStop("note"); paintCallNb();
     PL.key = ""; pollSoon(); renderBar();
   }
@@ -516,11 +498,11 @@
     if (k.joined) h += '<button type="button" class="bf-invitecta" data-act="invite" data-id="' + esc(k.id) + '">' + I.addUser + "<span>Invite People</span></button>";
     else h += '<div class="bf-joincard"><span>You are previewing this server.</span>' + btn("joincom", "Join Server", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"') + "</div>";
     h += '<div class="bf-chsec"><span>Text Channels</span>' + (k.isOwner ? ibtn("newchan", I.plus, "Create Channel", ' data-id="' + esc(k.id) + '"', "bf-ib-sm") : "") + "</div>";
-    h += '<ul class="bf-chlist">' + k.channels.map(ch => '<li><button type="button" class="bf-chan' + (ch.id === chOn ? " on" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '" data-key="channel:' + esc(ch.id) + '">' + (ch.private?I.lock:ch.announcement?(I.bell||I.hash):I.hash) + "<span>" + esc(ch.name) + "</span>"+badge((S.pings && S.pings[id] && S.pings[id][ch.id])||0)+"</button></li>").join("") + "</ul>";
+    h += '<ul class="bf-chlist">' + k.channels.map(ch => '<li><button type="button" class="bf-chan' + (ch.id === chOn ? " on" : "") + '" data-act="channel" data-id="' + esc(k.id) + '" data-ch="' + esc(ch.id) + '" data-key="channel:' + esc(ch.id) + '">' + I.hash + "<span>" + esc(ch.name) + "</span></button></li>").join("") + "</ul>";
     return h;
   }
   function listDiscover() {
-    let h = '<a class="bf-row bf-row-card bf-discord" href="'+DISCORD_URL+'" target="_blank" rel="noopener noreferrer"><span class="bf-srv bf-srv-ic">'+I.link+'</span><span class="bf-row-l"><span class="bf-row-t">Bibley on Discord</span><span class="bf-row-p">Open our Discord invite</span></span>'+I.chev+'</a><form class="bf-searchrow" data-form="pubsearch"><input class="bf-input" type="search" name="q" placeholder="Search public servers" aria-label="Search public servers" value="' + esc(S.pubQ) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-search" aria-label="Search" title="Search">' + I.searchC + '</button></form>' +
+    let h = '<form class="bf-searchrow" data-form="pubsearch"><input class="bf-input" type="search" name="q" placeholder="Search public servers" aria-label="Search public servers" value="' + esc(S.pubQ) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-search" aria-label="Search" title="Search">' + I.searchC + '</button></form>' +
       '<button type="button" class="bf-row bf-row-card" data-act="joinserver">' + '<span class="bf-srv bf-srv-ic">' + I.link + '</span><span class="bf-row-l"><span class="bf-row-t">Have an invite?</span><span class="bf-row-p">Join a server with an invite link or code</span></span>' + I.chev + "</button>" + flashRow("discover");
     if (!need("pub")) return h + skel(4);
     const ks = dget("pub");
@@ -584,177 +566,7 @@
     const m = dget("me") || S.session || {}, u = m.user || {};
     return '<div class="bf-set-id">' + avDot({ name: u.name, username: u.username, online: true }, true) + '<span class="bf-row-l"><span class="bf-row-t">' + esc(u.name || "") + '</span><span class="bf-row-s">@' + esc(u.username || "") + "</span></span></div>" +
       '<h3 class="bf-sec">User Settings</h3><ul class="bf-rows bf-rows-flat">' + SETTINGS.map(([k, t, ic]) => '<li><button type="button" class="bf-row bf-setrow" data-act="settings" data-page="' + k + '" data-key="settings:' + k + '"><span class="bf-avw bf-avnote">' + ic + '</span><span class="bf-row-l"><span class="bf-row-t">' + esc(t) + "</span></span>" + I.chev + "</button></li>").join("") + "</ul>" +
-      '<ul class="bf-rows bf-rows-flat bf-rows-gap"><li>'+btn("appreport","Report a Bibley app issue","bf-row bf-setrow")+'</li>'+(appInboxEnabled()?'<li>'+btn("toolsreports","App reports","bf-row bf-setrow")+'</li>':'')+'<li><button type="button" class="bf-row bf-setrow" data-act="close"><span class="bf-avw bf-avnote">' + I.book + '</span><span class="bf-row-l"><span class="bf-row-t">Back to Bible</span></span></button></li></ul>';
-  }
-
-  const DISCORD_URL = "https://discord.gg/V5vmxdbum";
-  const toolText = (name, label, value = "", max = 1000) => '<label class="bf-field"><span class="bf-label">' + esc(label) + '</span><textarea class="bf-input bf-tool-text" name="'+name+'" maxlength="'+max+'" required>'+esc(value)+'</textarea></label>';
-  const toolCheck = (name, label, val, on) => '<label class="bf-tool-check"><input type="checkbox" name="'+name+'" value="'+esc(val)+'"'+(on ? ' checked' : '')+'> <span>'+esc(label)+'</span></label>';
-  const toolOption = (id, label) => '<option value="'+esc(id)+'">'+esc(label)+'</option>';
-  const toolSelect = (name, label, opts) => '<label class="bf-field"><span class="bf-label">'+esc(label)+'</span><select class="bf-input" name="'+name+'" required><option value="">Choose one</option>'+opts+'</select></label>';
-  const toolLocal = (key, label, fn, danger) => ({key,label,fn,danger});
-  let toolDlg;
-  const appInboxEnabled = () => !!(dget("me") && dget("me").profile && dget("me").profile.canReviewAppReports);
-  function toolClose() { if (toolDlg && toolDlg.open) toolDlg.close(); }
-  function toolPanel(title, content, options = {}) {
-    if (!toolDlg) { toolDlg = document.createElement("dialog"); toolDlg.className = "bf-tool-dialog"; toolDlg.setAttribute("aria-labelledby","bf-tool-title"); root.append(toolDlg); }
-    const buttons = (options.actions || []).map(a=>'<button type="button" class="bf-btn bf-btn-sm'+(a.danger?' bf-btn-crimsonline':'')+'" data-tool="'+esc(a.key)+'">'+esc(a.label)+'</button>').join("");
-    toolDlg.innerHTML = '<header class="bf-tool-head"><h2 class="bf-h" id="bf-tool-title">'+esc(title)+'</h2><button type="button" class="bf-ib" data-tool="close" aria-label="Close">'+I.x+'</button></header><form class="bf-form bf-tool-form">'+content+(buttons?'<div class="bf-btnrow">'+buttons+'</div>':'')+'<div class="bf-status bf-status-err" role="alert" hidden></div>'+(options.save?'<div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">'+esc(options.save)+'</button></div>':'')+'</form>';
-    const f = toolDlg.querySelector('form'), error = f.querySelector('[role="alert"]');
-    const run = async (b, fn) => {
-      if (b) b.disabled = true; error.hidden = true;
-      try { await fn(new FormData(f)); }
-      catch(e) { if (e && e.signedOut) { toolClose(); signedOutNow(e); return; } error.textContent=errText(e); error.hidden=false; }
-      finally { if (b) b.disabled=false; }
-    };
-    toolDlg.onclick = e=>{
-      const b=e.target.closest('button[data-tool]'); if(!b || b.disabled) return;
-      if(b.dataset.tool==='close') return toolClose();
-      const a=[...(options.actions||[]),...(options.handlers||[])].find(x=>x.key===b.dataset.tool);
-      if(a) run(b,a.fn);
-    };
-    f.onsubmit=e=>{ e.preventDefault(); if(options.submit) run(f.querySelector('[type="submit"]'),options.submit); };
-    if(!toolDlg.open) toolDlg.showModal();
-  }
-  const toolVal = (fd,k) => String(fd.get(k)||"").trim();
-  const toolDone = msg => { toolClose(); if(msg) toast(msg); };
-  const toolCS = (id, leaf) => "/communities/"+encodeURIComponent(id)+"/"+leaf;
-  const toolMsg = (id, leaf = "") => "/messages/"+encodeURIComponent(id)+leaf;
-  const toolAccess = id => dget("com:"+id) || {};
-  const toolPower = (id, name) => (toolAccess(id).powers || []).includes(name);
-  const toolDetails = key => dget(key.startsWith("chat:") ? key : "ch:"+key.slice(8));
-  const toolEdit = (m, key) => toolPanel("Edit message", toolText("text","Message",m.text,2000), {save:"Save Changes",submit:async fd=>{
-    await API.tools("PATCH",toolMsg(m.id),{text:toolVal(fd,"text")}); toolDone("Message updated"); await toolReload(key);
-  }});
-  async function toolReload(key) {
-    if(!key || !S.open || key!==PL.key) return;
-    const v=S.view;
-    if(key.startsWith("chat:")) await fetchKey(key,()=>API.getChat(key.slice(5)));
-    else if(v && v.type==="community") {
-      const id=key.slice(8);
-      try { await fetchKey("ch:"+id,()=>API.getChannel(v.id,id)); }
-      catch(e) { if(e.status===403 || e.status===404) { delete DS.d["ch:"+id]; delete DS.d["com:"+v.id]; dsSave(); if(S.view===v) renderMain(); } else throw e; }
-    }
-  }
-  async function toolMessageMenu(id) {
-    const key=PL.key, d=toolDetails(key), m=d && d.messages.find(x=>x.id===id);
-    if(!m || m.deleted) return;
-    const v=S.view, k=v && v.type==="community" ? toolAccess(v.id) : null;
-    const actions=[toolLocal("reply","Reply",()=>{
-      toolClose(); draftReply={key,id:m.id,from:(m.sender||{}).name||"",text:(m.text||"Message").slice(0,120)};
-      const form=main.querySelector('.bf-composer'); if(form){const prior=main.querySelector('.bf-reply-draft'); if(prior) prior.remove(); form.insertAdjacentHTML('beforebegin',replyDraft()); form.querySelector('input').focus();}
-    }),toolLocal("react","Add reaction",()=>toolPanel("Add reaction",field("Emoji or short reaction","text","text","","off","","🙏 or Amen"),{save:"Add Reaction",submit:async fd=>{
-      const text=toolVal(fd,"text"); if(!text || text.length>20) throw new Error("Enter an emoji or up to 20 characters.");
-      await API.tools("POST",toolMsg(id,"/reaction"),{text,add:true}); toolDone(); await toolReload(key);
-    }})),toolLocal("forward","Forward",()=>toolForward(m,key))];
-    if(m.canEdit || (m.canEdit==null && (m.sender||{}).username===meName() && !m.att)) actions.push(toolLocal("edit","Edit",()=>toolEdit(m,key)));
-    if(m.canDelete || (m.canDelete==null && (m.sender||{}).username===meName())) actions.push(toolLocal("delete","Delete",()=>toolPanel("Delete message?",'<p class="bf-muted">This message will be removed for everyone here.</p>',{save:"Delete Message",submit:async()=>{
-      await API.tools("DELETE",toolMsg(id)); toolDone("Message deleted"); await toolReload(key);
-    }}),true));
-    if(k && k.joined) actions.push(toolLocal("report","Report",()=>toolPanel("Report a message",toolText("reason","Why are you reporting this?")+toolCheck("serious","Send only to the server owner (serious)","1",false)+'<p class="bf-muted bf-small">Otherwise, it goes to the server owner and roles allowed to handle reports.</p>',{save:"Send Report",submit:async fd=>{
-      await API.tools("POST",toolMsg(id,"/report"),{reason:toolVal(fd,"reason"),serious:fd.has("serious")}); toolDone("Report sent");
-    }})));
-    toolPanel("Message actions",m.text?'<p class="bf-tool-excerpt">'+esc(m.text)+'</p>':'', {actions});
-  }
-  async function toolForward(m,key) {
-    const com=key.startsWith("channel:") && S.view && S.view.type==="community" ? toolAccess(S.view.id) : null;
-    const ch=com && toolDetails(key), restricted=ch && (ch.private || com.visibility==='invite');
-    let opts = restricted ? toolOption('channel:'+com.id+':'+ch.id,com.name+' / #'+ch.name) : (dget('chats')||[]).map(c=>toolOption('chat:'+c.id,'Message '+c.title)).join('');
-    if(!restricted) {
-      const ks=(dget('coms')||[]).slice(0,15), data=await Promise.allSettled(ks.map(k=>API.getCommunity(k.id)));
-      for(const res of data) if(res.status==='fulfilled') {const k=res.value; opts+=k.channels.filter(c=>!c.announcement || (k.powers||[]).includes('postAnnouncements')).map(c=>toolOption('channel:'+k.id+':'+c.id,k.name+' / #'+c.name)).join('');}
-    }
-    toolPanel("Forward message",'<p class="bf-tool-excerpt">'+esc(m.text||m.forwarded||'Message')+'</p>'+toolSelect("target","Send to",opts),{save:"Forward Message",submit:async fd=>{
-      const [kind,a,b]=toolVal(fd,"target").split(":"); if(!a) throw new Error("Choose a destination.");
-      if(kind==='chat') await API.sendMessage(a,{forwardId:m.id}); else await API.postToChannel(a,b,{forwardId:m.id});
-      toolDone("Message forwarded"); await toolReload(key);
-    }});
-  }
-  let draftReply;
-  const replyDraft = () => draftReply && draftReply.key===PL.key ? '<div class="bf-reply-draft"><span>Replying to '+esc(draftReply.from)+': '+esc(draftReply.text)+'</span>'+ibtn("cancelreply",I.x,"Cancel reply")+'</div>' : '';
-  function toolPoll() {
-    const key=PL.key, v=S.view, ch=v && v.type==='community' && key.startsWith('channel:') ? key.slice(8):null;
-    if(!v || !key) return;
-    const opts=Array.from({length:4},(_,i)=>field("Option "+(i+1)+(i>1?" (optional)":""),"o"+i,"text","","off")).join("");
-    toolPanel("Create poll",toolText("text","Question","",2000)+opts,{save:"Post Poll",submit:async fd=>{
-      const body={text:toolVal(fd,"text"),poll:[0,1,2,3].map(i=>toolVal(fd,"o"+i)).filter(Boolean)};
-      if(ch) await API.postToChannel(v.id,ch,body); else await API.sendMessage(v.id,body);
-      toolDone("Poll posted"); await toolReload(key);
-    }});
-  }
-  function toolSearch(id, q="", rows=null) {
-    const actions=(rows||[]).map((r,i)=>toolLocal("s"+i,"Open #"+r.channel,()=>{ toolClose(); showView({type:"community",id,channel:r.channelId,around:r.message.id,match:+r.message.n}); }));
-    toolPanel("Search server messages",field("Search messages","q","search",q,"off")+(rows?(rows.length?rows.map((r,i)=>'<div class="bf-tool-result"><b>#'+esc(r.channel)+'</b><p>'+esc((r.message.text||r.message.forwarded||"").slice(0,240))+'</p><button type="button" class="bf-btn bf-btn-sm" data-tool="'+actions[i].key+'">Open Message</button></div>').join(""):'<p class="bf-muted">No matching messages.</p>'):''),{save:"Search",actions:[],submit:async fd=>{
-      const x=toolVal(fd,"q"); if(!x) throw new Error("Enter words to search for."); const j=await API.tools("GET",toolCS(id,"search"),{q:x}); toolSearch(id,x,j.results);
-    }, handlers:actions});
-  }
-  const toolRoleList = async id => (await API.tools("GET",toolCS(id,"roles"))).roles;
-  const POWER_LABELS = {deleteMessages:"Delete other people's messages",kick:"Kick members",ban:"Ban and unban members",manageChannels:"Manage channels",postAnnouncements:"Post in announcement channels",pingRoles:"Use custom role pings",pingEveryone:"Ping everyone",reviewReports:"Review normal reports"};
-  async function toolRoles(id) {
-    const rs=await toolRoleList(id);
-    toolPanel("Server Roles", rs.length?'<ul class="bf-mini">'+rs.map(r=>'<li><span>'+roleName(r.name,r.color)+'</span><button type="button" data-tool="'+esc(r.id)+'" class="bf-btn bf-btn-sm">Edit</button></li>').join("")+'</ul>':'<p class="bf-muted">No custom roles yet.</p>',{actions:[toolLocal("create","Create Role",()=>toolRole(id))],handlers:rs.map(r=>toolLocal(r.id,"Edit",()=>toolRole(id,r)))});
-  }
-  function toolRole(id,r) {
-    const path=toolCS(id,"roles"+(r?"/"+r.id:""));
-    toolPanel(r?"Edit Role":"Create Role",field("Role name","name","text",r&&r.name||"","off")+field("Role color","color","color",r&&r.color||"#c9a867")+Object.entries(POWER_LABELS).map(([p,label])=>toolCheck("powers",label,p,r&&r.powers.includes(p))).join(""),{save:"Save Role",actions:r?[toolLocal("del","Remove Role",()=>toolPanel("Remove role?",'<p class="bf-muted">Members will lose the powers and channel access this role provides.</p>',{save:"Remove Role",submit:async()=>{await API.tools("DELETE",path); toast("Role removed"); await toolRoles(id);}}),true)]:[],submit:async fd=>{
-      await API.tools(r?"PATCH":"POST",path,{name:toolVal(fd,"name"),color:toolVal(fd,"color"),powers:fd.getAll("powers")}); toast("Role saved"); await toolRoles(id);
-    }});
-  }
-  async function toolMember(id, user) {
-    const k=toolAccess(id), data=await API.getCommunityMembers(id), member=data.members.find(x=>x.username===user);
-    if(!member || member.me || member.role==="Owner") return;
-    const path=toolCS(id,"member/"+encodeURIComponent(user)), rs=k.isOwner?await toolRoleList(id):[];
-    const options=rs.map(r=>toolCheck("roles",r.name,r.id,(member.roles||[]).some(x=>x.id===r.id))).join("");
-    const mod=action=>toolPanel(action==='ban'?"Ban member?":"Kick member?",'<p class="bf-muted">'+esc('@'+user+(action==='ban'?' cannot rejoin this server until unbanned.':' will be removed from this server.'))+'</p>',{save:action==='ban'?"Ban Member":"Kick Member",submit:async()=>{
-      await API.tools("POST",path,{action}); toolDone(action==='ban'?"Member banned":"Member kicked"); delete DS.d["mem:"+id]; renderMain({keep:true});
-    }});
-    const actions=['kick','ban'].filter(p=>toolPower(id,p)).map(p=>toolLocal(p,p==='ban'?"Ban Member":"Kick Member",()=>mod(p),true));
-    toolPanel("Manage @"+user, options || '<p class="bf-muted">'+(k.isOwner?'Create a role before assigning it.':'Choose an action below.')+'</p>',{actions,save:options?"Save Roles":null,submit:async fd=>{
-      await API.tools("POST",path,{action:"roles",roleIds:fd.getAll("roles")}); toolDone("Roles saved"); delete DS.d["mem:"+id]; renderMain({keep:true});
-    }});
-  }
-  async function toolChannel(id,chId) {
-    const owner=toolAccess(id).isOwner, ch=chId?await API.getChannel(id,chId):{}, roles=owner?await toolRoleList(id):[];
-    toolPanel(chId?"Channel Settings":"Create Channel",field("Channel name","name","text",ch.name||"","off","","general")+field("Topic","topic","text",ch.topic||"","off")+field("Slow mode (seconds, 0 for off)","speed","number",String(ch.slowSeconds||0))+toolCheck("announcement","Announcement channel","1",ch.announcement)+(owner?toolCheck("private","Private channel","1",ch.private)+'<p class="bf-muted bf-small">For private channels, choose roles or enter the usernames allowed in.</p>'+roles.map(r=>toolCheck("roles",r.name,r.id,(ch.roleIds||[]).includes(r.id))).join("")+field("Allowed usernames, separated by commas","users","text",(ch.usernames||[]).join(", "),"off"):''),{save:chId?"Save Channel":"Create Channel",submit:async fd=>{
-      const body={name:toolVal(fd,"name"),topic:toolVal(fd,"topic"),slowSeconds:Number(toolVal(fd,"speed")),announcement:fd.has("announcement")};
-      if(owner){body.private=fd.has("private");body.roleIds=fd.getAll("roles");body.usernames=toolVal(fd,"users").split(",").map(s=>s.trim().replace(/^@/,"")).filter(Boolean);}
-      const r=await API.tools(chId?"PATCH":"POST",toolCS(id,"channels"+(chId?"/"+chId:"")),body); toolDone(chId?"Channel saved":"Channel created"); delete DS.d["ch:"+(chId||r.id)]; await fetchKey("com:"+id,()=>API.getCommunity(id)); showView({type:"community",id,channel:chId||r.id});
-    }});
-  }
-  async function toolPings(id) {
-    const path=toolCS(id,"pings"), j=await API.tools("GET",path), owner=toolAccess(id).isOwner, rs=owner?await toolRoleList(id):[];
-    const actions=j.pings.map(p=>toolLocal(p.id,"Remove",async()=>{await API.tools("DELETE",path+"/"+p.id); toast("Ping removed"); await toolPings(id);}));
-    toolPanel("Custom Pings",'<p class="bf-muted">Use @username to ping one person. Allowed roles can use @everyone or a custom ping below.</p>'+j.pings.map(p=>'<div class="bf-tool-result"><b>@ping:'+esc(p.label)+'</b> '+esc(p.role)+(owner?' <button type="button" data-tool="'+esc(p.id)+'" class="bf-btn bf-btn-sm">Remove</button>':'')+'</div>').join('')+(owner&&rs.length?field("New ping label","label","text","","off","","leaders")+toolSelect("role","Notify people with this role",rs.map(r=>toolOption(r.id,r.name)).join("")):''),{save:owner&&rs.length?"Create Ping":null,handlers:actions,submit:async fd=>{
-      await API.tools("POST",path,{label:toolVal(fd,"label"),roleId:toolVal(fd,"role")}); toast("Custom ping created"); await toolPings(id);
-    }});
-  }
-  async function toolBans(id) {
-    const j=await API.tools("GET",toolCS(id,"bans")), actions=j.bans.map(r=>toolLocal(r.user.username,"Unban",async()=>{await API.tools("POST",toolCS(id,"member/"+encodeURIComponent(r.user.username)),{action:"unban"}); toast("Member unbanned"); await toolBans(id);}));
-    toolPanel("Banned Members",j.bans.length?j.bans.map(r=>'<div class="bf-tool-result"><b>@'+esc(r.user.username)+'</b> <button type="button" class="bf-btn bf-btn-sm" data-tool="'+esc(r.user.username)+'">Unban</button></div>').join(""):'<p class="bf-muted">No banned members.</p>',{handlers:actions});
-  }
-  async function toolReports(id) {
-    const path=id?toolCS(id,"reports"):"/app-reports", j=await API.tools("GET",path), actions=j.reports.filter(r=>!r.resolved).map(r=>toolLocal(r.id,"Mark Reviewed",async()=>{await API.tools("PATCH",path+"/"+r.id,{}); await toolReports(id);}));
-    toolPanel(id?"Server Reports":"Bibley App Reports",j.reports.length?j.reports.map(r=>'<div class="bf-tool-result"><b>'+esc(r.path==='serious'?'Serious report':r.path==='app'?'App report':'Message report')+(r.channel?' in #'+esc(r.channel):'')+'</b><small class="bf-muted"> by @'+esc(r.from.username)+'</small><p>'+esc(r.reason)+'</p>'+(r.excerpt?'<blockquote class="bf-tool-excerpt">'+esc(r.excerpt)+'</blockquote>':'')+(r.resolved?'<small>Reviewed</small>':'<button type="button" class="bf-btn bf-btn-sm" data-tool="'+esc(r.id)+'">Mark Reviewed</button>')+'</div>').join(""):'<p class="bf-muted">No reports yet.</p>',{handlers:actions});
-  }
-  function toolAppReport() {
-    toolPanel("Report a Bibley App Issue",toolText("reason","What happened?")+'<p class="bf-muted bf-small">This goes to Bibley’s app owner, not to a server. Don’t include passwords or private messages.</p>',{save:"Send App Report",submit:async fd=>{await API.tools("POST","/app-reports",{reason:toolVal(fd,"reason")}); toolDone("App report sent");}});
-  }
-  const roleName = (t,color) => /^#[\da-f]{6}$/i.test(color||"") ? '<b class="bf-role-name" style="--bf-role-color:'+esc(color)+'">'+esc(t)+'</b>' : '<b>'+esc(t)+'</b>';
-  async function toolReadIcon(file) {
-    if(!file || !file.size) return undefined;
-    if(file.size>12*1024*1024 || !/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Choose a PNG, JPEG or WebP under 12 MB.");
-    const u=URL.createObjectURL(file), img=new Image();
-    try {
-      img.src=u; await img.decode();
-      const dims=[96,72,48,32];
-      for (const n of dims) {
-        const c=document.createElement('canvas'); c.width=c.height=n;
-        const d=Math.min(img.naturalWidth,img.naturalHeight), x=(img.naturalWidth-d)/2, y=(img.naturalHeight-d)/2;
-        c.getContext('2d').drawImage(img,x,y,d,d,0,0,n,n);
-        const out=c.toDataURL('image/png'); if(out.length<=24000) return out;
-      }
-      throw new Error('Could not resize this image.');
-    } finally { URL.revokeObjectURL(u); }
+      '<ul class="bf-rows bf-rows-flat bf-rows-gap"><li><button type="button" class="bf-row bf-setrow" data-act="close"><span class="bf-avw bf-avnote">' + I.book + '</span><span class="bf-row-l"><span class="bf-row-t">Back to Bible</span></span></button></li></ul>';
   }
 
   function verseBlock(v) {
@@ -768,22 +580,17 @@
   const noteCard = a => a && a.kind === "note" && a.id ? '<div class="bf-notecard">' + '<span class="bf-notecard-ic">' + I.noteS + '</span><span class="bf-notecard-t"><b>' + esc(a.title || "Shared note") + "</b><small>" + (a.call ? "Call notebook" : "Shared note") + " &middot; everyone here can edit</small></span>" +
     '<button type="button" class="bf-btn bf-btn-sm bf-btn-goldline" data-act="opennb" data-id="' + esc(a.id) + '">Open in Notebook</button></div>' : "";
   function msgEntry(m) {
-    if(m.deleted) return '<article class="bf-msg bf-muted" data-n="'+(+m.n||0)+'"><em>Message deleted</em></article>';
-    const s = m.sender || {}, mine = s.username === meName(), inv = m.text && m.text.match(INV_RE);
-    const attrs = ' data-id="'+esc(m.id)+'"';
-    const preview = m.reply ? '<blockquote class="bf-reply-preview"><b>'+esc(m.reply.from)+'</b> '+esc(m.reply.text)+'</blockquote>' : '';
-    const fwd = m.forwarded ? '<blockquote class="bf-reply-preview"><b>Forwarded message</b><br>'+esc(m.forwarded)+'</blockquote>' : '';
-    const reactions = (m.reactions||[]).map(r=>btn("reactchip",esc(r.text)+' '+r.count,"bf-btn-sm bf-reaction"+(r.mine?" bf-btn-goldline":""),attrs+' data-react="'+esc(r.text)+'" aria-pressed="'+r.mine+'"')).join('');
-    const poll = m.poll ? '<div class="bf-poll">'+m.poll.map((o,i)=>btn("pollvote",esc(o.text)+' <small>'+o.count+'</small>',"bf-btn-sm"+(o.mine?" bf-btn-goldline":""),attrs+' data-choice="'+i+'" aria-pressed="'+o.mine+'"')).join('')+'</div>' : '';
-    const enabled = !PL.key.startsWith('channel:') || (S.view && toolAccess(S.view.id).joined);
-    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine, s.username) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n">' + roleName(s.name||"",m.color) + ' <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + (m.edited?' · edited':'') + '</time>' + (enabled?btn("msgtools","···","bf-btn-sm bf-msg-action",attrs+' aria-label="Message actions"'):'') + '</div>' + preview + fwd +
-      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + noteCard(m.att) + poll + (reactions?'<div class="bf-reactions">'+reactions+'</div>':'') +
+    const s = m.sender || {};
+    const mine = s.username === meName();
+    const inv = m.text && m.text.match(INV_RE);
+    return '<article class="bf-msg' + (mine ? " bf-me" : "") + '" data-n="' + (+m.n || 0) + '">' + av(s.name, mine, s.username) + '<div class="bf-msg-c"><div class="bf-msg-h"><span class="bf-msg-n"><b>' + esc(s.name) + '</b> <span class="bf-handle">@' + esc(s.username) + '</span></span><time>' + esc(stamp(m.at)) + "</time></div>" +
+      (m.text ? '<p class="bf-msg-t">' + esc(m.text) + "</p>" : "") + verseBlock(m.verse) + noteCard(m.att) +
       (inv ? '<button type="button" class="bf-invcard" data-act="joininvite" data-code="' + esc(inv[1].toLowerCase()) + '">' + I.link + "<span>Server invite</span><b>Open</b></button>" : "") + "</div></article>";
   }
   function stream(msgs, empty) {
     return '<div class="bf-stream" tabindex="0" aria-label="Messages">' + (msgs.length ? msgs.map(msgEntry).join("") : '<div class="bf-empty-row">' + esc(empty || "No messages yet. Say hello.") + "</div>") + "</div>";
   }
-  const composer = (act, ph) => replyDraft()+'<form class="bf-composer" data-form="' + act + '">'+ibtn("newpoll",I.plus,"Create poll", "", "bf-tool-plus")+'<input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-send" aria-label="Send" title="Send">' + I.sendC + "</button></form>";
+  const composer = (act, ph) => '<form class="bf-composer" data-form="' + act + '"><input class="bf-input" type="text" name="text" maxlength="2000" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><button type="submit" class="bf-cb bf-cb-send" aria-label="Send" title="Send">' + I.sendC + "</button></form>";
   function scrollStream() { const s = main && main.querySelector(".bf-stream"); if (s) s.scrollTop = s.scrollHeight; }
   function field(label, name, type, val, ac, cls, ph) {
     const id = "bf-f-" + name + "-" + Math.random().toString(36).slice(2, 6);
@@ -896,9 +703,7 @@
     if (keep && snap && snap.view === viewKey(v)) {
       const inp = main.querySelector(".bf-composer input"); if (inp) { inp.value = snap.text; if (snap.focus) { inp.focus(); try { inp.setSelectionRange(snap.sel[0], snap.sel[1]); } catch (e) {} } }
       const st = main.querySelector(".bf-stream"); if (st) st.scrollTop = snap.bottom ? st.scrollHeight : snap.top;
-    } else if (v && (v.type === "chat" || v.type === "community")) {
-      if(v.match){const el=main.querySelector('[data-n="'+(+v.match)+'"]'); if(el){el.scrollIntoView({block:"center"}); el.classList.add("bf-match");} else scrollStream(); v.match=null;} else scrollStream();
-    }
+    } else if (v && (v.type === "chat" || v.type === "community")) scrollStream();
     if (v && v.type === "call") { meterPaint(); paintVideo(); }
     paintCallNb();
     if (!keep) pollSoon();
@@ -987,7 +792,7 @@
     let invs = [];
     try { invs = await API.getInvites(k.id); } catch (e) { if (e && e.signedOut) throw e; }
     return head("Server Settings", esc(k.name)) + '<form class="bf-dbody bf-form" data-form="srvsettings" data-id="' + esc(k.id) + '"><section class="bf-fsec"><h3 class="bf-fh">Overview</h3>' +
-      field("Server Name", "name", "text", k.name, "off", "bf-input-serif") + '<label class="bf-field"><span class="bf-label">Server icon</span><input class="bf-input" type="file" name="icon" accept="image/png,image/jpeg,image/webp"></label>' + (k.icon?toolCheck("removeIcon","Remove current server icon","1",false):'') + '<label class="bf-field"><span class="bf-label">About</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" value="' + esc(k.about || "") + '"></label></section>' +
+      field("Server Name", "name", "text", k.name, "off", "bf-input-serif") + '<label class="bf-field"><span class="bf-label">About</span><input class="bf-input" type="text" name="about" maxlength="500" autocomplete="off" value="' + esc(k.about || "") + '"></label></section>' +
       '<section class="bf-fsec"><h3 class="bf-fh">Who Can Join</h3><div class="bf-checklist bf-checklist-flat">' + radio("visibility", "invite", "Invite only", "Hidden from Discover. People need an invite link.", k.visibility === "invite", I.lock) +
       radio("visibility", "public", "Public", "Listed in Discover for everyone on Bibley.", k.visibility !== "invite", I.globe) + "</div></section>" +
       '<section class="bf-fsec bf-session"><div class="bf-btnrow"><button type="submit" class="bf-btn bf-btn-gold">Save Changes</button></div>' + flashRow("srvset") + "</section>" +
@@ -1002,16 +807,13 @@
     const ch0 = k.channels.find(c => c.id === chId) || k.channels[0];
     if (!ch0) return head(k.name, "") + '<div class="bf-dbody"><div class="bf-empty-row">This server has no channels yet.</div></div>';
     S.lastCh[k.id] = ch0.id;
-    const ch = v.around ? await API.getChannel(k.id,ch0.id,null,v.around) : ch0.private || k.visibility==="invite" ? await fetchKey("ch:"+ch0.id,()=>API.getChannel(k.id,ch0.id),1500) : await load("ch:" + ch0.id, () => API.getChannel(k.id, ch0.id));
-    if(v.around) { dset("ch:"+ch0.id,ch,true); v.around=null; }
-    S.mkeys.add("ch:"+ch0.id);
+    const ch = await load("ch:" + ch0.id, () => API.getChannel(k.id, ch0.id));
     setStream("channel:" + ch.id, ch.messages);
-    if(S.pings && S.pings[k.id] && S.pings[k.id][ch.id]) { delete S.pings[k.id][ch.id]; API.tools("DELETE",toolCS(k.id,"mentions/"+ch.id)).catch(bgErr); }
     markSeen(k.id, k.last ? k.last.at : 0);
     const mOn = memOn();
-    const right = (k.joined?ibtn("toolssearch", I.searchC, "Search server messages", ' data-id="'+esc(k.id)+'"',"bf-ib-ring"):'') + (toolPower(k.id,"manageChannels")?ibtn("chanset",I.gear,"Channel settings",' data-id="'+esc(k.id)+'" data-ch="'+esc(ch.id)+'"',"bf-ib-ring"):'') + ibtn("members", I.users, "Members", ' aria-pressed="' + mOn + '"', "bf-ib-ring" + (mOn ? " on" : "")) + (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
+    const right = ibtn("members", I.users, "Members", ' aria-pressed="' + mOn + '"', "bf-ib-ring" + (mOn ? " on" : "")) + (k.joined ? ibtn("invite", I.addUser, "Invite People", ' data-id="' + esc(k.id) + '"', "bf-ib-ring") : btn("joincom", "Join", "bf-btn-gold bf-btn-sm", ' data-id="' + esc(k.id) + '"'));
     const pane = '<div class="bf-thread">' + flashRow("channel") + flashRow("community") + stream(ch.messages, "Welcome to #" + ch.name + ". This is the start of the channel.") +
-      (k.joined ? (ch.canPost===false?'<div class="bf-composer bf-muted">Only allowed roles can post announcements here.</div>':composer("chansend", "Message #" + ch.name)) : '<div class="bf-composer bf-joinrow"><span class="bf-muted">Join ' + esc(k.name) + " to post.</span>" + btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"') + "</div>") + "</div>";
+      (k.joined ? composer("chansend", "Message #" + ch.name) : '<div class="bf-composer bf-joinrow"><span class="bf-muted">Join ' + esc(k.name) + " to post.</span>" + btn("joincom", "Join", "bf-btn-gold", ' data-id="' + esc(k.id) + '"') + "</div>") + "</div>";
     let info = "";
     if (mOn) {
       let ms = null;
@@ -1019,7 +821,7 @@
       const meU = meName();
       info = '<aside class="bf-sub bf-members" aria-label="Members"><div class="bf-sub-h"><h3 class="bf-fh">Members' + (ms ? " &mdash; " + ms.members.length : "") + "</h3>" + btn("members", "Close", "bf-btn-sm bf-btn-quiet") + "</div>" +
         (!ms ? '<div class="bf-muted bf-small">Couldn\'t load the members.</div>' : '<ul class="bf-mini bf-memlist">' + ms.members.map(m => '<li class="bf-mem" data-u="' + esc(m.username) + '">' + avDot(m) +
-          '<span class="bf-mem-l">' + roleName(m.name,(m.roles||[])[0] && m.roles[0].color) + '<b>' + (m.username === meU ? ' <small class="bf-muted">(you)</small>' : "") + '</b><small>@' + esc(m.username) + (m.role === "Owner" ? " &middot; Owner" : "") + "</small>" + readLine(m) + "</span>"+(!m.me && m.role!=="Owner" && (k.isOwner || toolPower(k.id,"kick") || toolPower(k.id,"ban")) ? ibtn("toolsmember",I.gear,"Manage @"+m.username,' data-id="'+esc(k.id)+'" data-u="'+esc(m.username)+'"') : "")+"</li>").join("") + "</ul>") + "</aside>";
+          '<span class="bf-mem-l"><b>' + esc(m.name) + (m.username === meU ? ' <small class="bf-muted">(you)</small>' : "") + '</b><small>@' + esc(m.username) + (m.role === "Owner" ? " &middot; Owner" : "") + "</small>" + readLine(m) + "</span></li>").join("") + "</ul>") + "</aside>";
     }
     return head(ch.name, esc(ch.topic || k.name), right, '<span class="bf-dh-hash">' + I.hash + "</span>") + '<div class="bf-split' + (info ? " bf-split-info" : "") + '">' + pane + info + "</div>";
   }
@@ -2013,10 +1815,8 @@
       if (j.t === "hello") {
         const again = WS.tries > 0 || WS.was; WS.live = true; WS.tries = 0; WS.was = true;
         pollSoon(again ? 0 : 300); // catch up on anything posted while the socket was opening or down
-      } else if (j.room === WS.room && (j.t === "changed" || j.t === "new")) {
-        if (j.t === "new") pollSoon(0); else toolReload(j.room).catch(bgErr);
       } else if (j.t === "msg" && j.message && j.room === WS.room) {
-        if (S.open && PL.key === j.room) pollSoon(0);
+        if (S.open && PL.key === j.room) appendMessages([j.message], j.room);
         else cacheMessages(j.room, [j.message]);
         const sn = j.message.sender && j.message.sender.username;
         if (sn && sn !== meName() && j.room.startsWith("chat:")) refresh("chats");
@@ -2047,12 +1847,9 @@
     const key = S.open ? PL.key : "";
     if (key) { const i = key.indexOf(":"); q[key.slice(0, i)] = key.slice(i + 1); q.m = PL.m; }
     if (S.open && S.note) q.note = S.note.id;
-    if (S.open && S.sec === "server" && S.server && toolAccess(S.server).joined) q.com=S.server;
-    if(key && PL.updatedRoom===key && PL.updated) q.u=PL.updated;
     try {
       const r = await API.poll(q);
       PL.fails = 0; PL.s = r.s;
-      if(key && key===PL.key && !r.updateOverflow) { PL.updatedRoom=key; PL.updated=r.now; }
       if (S.offline) { S.offline = false; schedulePaint(); }
       handlePoll(r, started, key, v);
     } catch (e) {
@@ -2083,29 +1880,12 @@
     if (chatsChanged) refresh("chats");
     if (reqChanged) refresh("friends");
     if (comsChanged && (S.open || dget("coms"))) refresh("coms");
-    if (r.com && S.server===r.com) {
-      const p=Object.fromEntries((r.mentions||[]).map(x=>[x.channelId,x.count]));
-      S.pings ||= {}; if(JSON.stringify(S.pings[r.com])!==JSON.stringify(p)){S.pings[r.com]=p; paintRail(); paintSide();}
-    }
-    if (key && key===PL.key && S.open) {
-      if(r.roomDenied){const v=S.view; delete DS.d["ch:"+key.slice(8)]; if(v && v.type==="community")delete DS.d["com:"+v.id]; dsSave(); PL.key=""; toast("You no longer have access to this channel."); renderMain(); return;}
-      if(r.messages && r.messages.length) appendMessages(r.messages,key);
-      if(r.changes && r.changes.length) replaceMessages(r.changes,key);
-      if(r.updateOverflow){PL.updated=0; toolReload(key).catch(bgErr);}
-    }
+    if (r.messages && r.messages.length && key && key === PL.key && S.open) appendMessages(r.messages, key);
     if (r.note && S.note && r.note.id === S.note.id && r.note.version > S.note.version) {
       if (liveTAOn("note")) { /* live editing keeps it in step */ }
       else if (!S.note.dirty) reloadNote();
       else { const st = main.querySelector(".bf-editor .bf-save"); if (st) st.textContent = "@" + r.note.updatedByUser.username + " saved a newer version"; }
     }
-  }
-  function replaceMessages(msgs,key) {
-    const dk=key.startsWith("chat:")?key:"ch:"+key.slice(8), d=dget(dk), stream=main && main.querySelector('.bf-stream');
-    if(!d || !stream) return;
-    const map=new Map(msgs.map(m=>[m.id,m]));
-    const next=d.messages.map(m=>map.get(m.id)||m);
-    for(const m of msgs) { const el=stream.querySelector('[data-n="'+(+m.n)+'"]'); if(el) el.outerHTML=msgEntry(m); }
-    dset(dk,{...d,messages:next},true);
   }
   function cacheMessages(key, msgs) {
     const dk = key.startsWith("chat:") ? key : "ch:" + key.slice(8), d = dget(dk);
@@ -2175,7 +1955,7 @@
         const inp = f.querySelector("input"); if (inp) inp.value = "";
         const id = S.view.id;
         try {
-          const m = await API.sendMessage(id, { text, replyId:draftReply && draftReply.key===PL.key?draftReply.id:undefined }); draftReply=null; main.querySelector(".bf-reply-draft")?.remove(); flash("chat", null);
+          const m = await API.sendMessage(id, { text }); flash("chat", null);
           if (S.view && S.view.type === "chat" && S.view.id === id && m) { appendMessages([m], "chat:" + id); scrollStream(); }
           fetchKey("chat:" + id, () => API.getChat(id)).catch(() => {}); refresh("chats");
         } catch (err) { if (inp && !inp.value) inp.value = text; flash("chat", errText(err), "err"); renderMain({ keep: true }); }
@@ -2185,7 +1965,7 @@
         const inp = f.querySelector("input"); if (inp) inp.value = "";
         const v = S.view, chId = v.channel || S.lastCh[v.id];
         try {
-          const m = await API.postToChannel(v.id, chId, { text, replyId:draftReply && draftReply.key===PL.key?draftReply.id:undefined }); draftReply=null; main.querySelector(".bf-reply-draft")?.remove(); flash("channel", null);
+          const m = await API.postToChannel(v.id, chId, { text }); flash("channel", null);
           if (S.view === v && m) { appendMessages([m], "channel:" + chId); scrollStream(); }
           fetchKey("ch:" + chId, () => API.getChannel(v.id, chId)).catch(() => {}); refresh("coms");
         } catch (err) { if (inp && !inp.value) inp.value = text; flash("channel", errText(err), "err"); renderMain({ keep: true }); }
@@ -2201,7 +1981,7 @@
         catch (err) { flash("newchan", errText(err), "err"); renderMain(); }
       } else if (k === "srvsettings") {
         const id = f.dataset.id;
-        try { const icon=fd.has("removeIcon")?null:await toolReadIcon(fd.get("icon")); await API.updateCommunity(id, { name: val("name"), about: val("about"), visibility: val("visibility"), icon }); flash("srvset", "Changes saved."); await fetchKey("com:" + id, () => API.getCommunity(id)); refresh("coms"); DS.at.pub = 0; }
+        try { await API.updateCommunity(id, { name: val("name"), about: val("about"), visibility: val("visibility") }); flash("srvset", "Changes saved."); await fetchKey("com:" + id, () => API.getCommunity(id)); refresh("coms"); DS.at.pub = 0; }
         catch (err) { flash("srvset", errText(err), "err"); }
         renderMain();
       } else if (k === "joincode") {
@@ -2320,19 +2100,6 @@
   async function act(b) {
     const a = b.dataset.act, id = b.dataset.id, u = b.dataset.u;
     switch (a) {
-      case "msgtools": await toolMessageMenu(id); break;
-      case "cancelreply": draftReply=null; main.querySelector('.bf-reply-draft')?.remove(); break;
-      case "reactchip": await API.tools("POST",toolMsg(id,"/reaction"),{text:b.dataset.react,add:b.getAttribute("aria-pressed")!=="true"}); await toolReload(PL.key); break;
-      case "pollvote": await API.tools("POST",toolMsg(id,"/vote"),{choice:+b.dataset.choice}); await toolReload(PL.key); break;
-      case "newpoll": toolPoll(); break;
-      case "toolssearch": toolSearch(id); break;
-      case "toolsroles": await toolRoles(id); break;
-      case "toolsmember": await toolMember(id,u); break;
-      case "chanset": await toolChannel(id,b.dataset.ch); break;
-      case "toolspings": await toolPings(id); break;
-      case "toolsbans": await toolBans(id); break;
-      case "toolsreports": await toolReports(id); break;
-      case "appreport": toolAppReport(); break;
       case "close": close(); break;
       case "avpick": await pickAvatar(b); break;
       case "back": goBack(); break;
@@ -2350,7 +2117,7 @@
       case "addserver": showView({ type: "addserver" }); break;
       case "joinserver": flash("joincode", null); showView({ type: "addserver" }); setTimeout(() => { const i = main.querySelector('input[name="code"]'); if (i) i.focus(); }, 30); break;
       case "newcom": flash("newcom", null); showView({ type: "newcom" }); break;
-      case "newchan": S.menu=null; paintSide(); await toolChannel(id); break;
+      case "newchan": flash("newchan", null); S.menu = null; paintSide(); showView({ type: "newchan", id }); break;
       case "srvmenu": S.menu = S.menu === "srv" ? null : "srv"; paintSide(); break;
       case "invite": S.menu = null; S.invite = null; S.invSent = {}; flash("invite", null); paintSide(); showView({ type: "invite", id }); break;
       case "newinvite": { const r = await API.createInvite(id, { fresh: true, expiresHours: +b.dataset.h || 0, maxUses: +b.dataset.max || 0 }); S.invite = { id, code: r.code, maxUses: r.maxUses, expires: r.expires }; S.invSent = {}; flash("invite", "New link ready."); renderMain(); break; }
@@ -2359,7 +2126,7 @@
       case "invitefriend": { const i = S.invite; if (!i || !i.code) break; const k = dget("com:" + i.id) || {}; const c = await API.openDirectChat(u); await API.sendMessage(c.id, { text: "Join me in " + (k.name || "my server") + " on Bibley: " + inviteUrl(i.code) }); S.invSent = Object.assign(S.invSent || {}, { [u]: 1 }); refresh("chats"); renderMain(); break; }
       case "revokeinvite": await API.revokeInvite(b.dataset.code); if (S.invite && S.invite.code === b.dataset.code) S.invite = null; flash("srvset", "Invite revoked."); renderMain(); break;
       case "joininvite": showView({ type: "joininvite", code: b.dataset.code }); break;
-      case "acceptinvite": { const r = await API.joinByInvite(b.dataset.code); if(S.lastCh[r.id]) delete DS.d["ch:"+S.lastCh[r.id]]; flash("community", r.already ? "You're already in this server." : "Welcome! You joined the server."); await refresh("coms"); openServer(r.id); break; }
+      case "acceptinvite": { const r = await API.joinByInvite(b.dataset.code); flash("community", r.already ? "You're already in this server." : "Welcome! You joined the server."); await refresh("coms"); openServer(r.id); break; }
       case "notifyperm": try { await Notification.requestPermission(); } catch (e) {} renderMain(); break;
       case "chat": S.info = false; if (S.sec !== "home") setSec("home", true); showView({ type: "chat", id }); break;
       case "callchat": { const c = dget("chat:" + id) || await API.getChat(id); startCall({ type: "friend", id: c.username }); break; }
@@ -2368,7 +2135,7 @@
       case "chatnote": { const r = await API.noteForChat(id); refresh("notes"); setSec("notes", true); S.info = false; showView({ type: "note", id: r.id }); break; }
       case "community": { const mine = (dget("coms") || []).some(k => k.id === id); if (mine) openServer(id); else { S.sec = "server"; S.server = id; paintChrome(); fetchKey("com:" + id, () => API.getCommunity(id)).catch(bgErr); showView({ type: "community", id }); } break; }
       case "channel": S.lastCh[id] = b.dataset.ch; showView({ type: "community", id, channel: b.dataset.ch }); paintSide(); break;
-      case "joincom": { await API.joinCommunity(id); flash("community", "You joined this server."); S.menu = null; const ch=S.view && S.view.id===id && (S.view.channel || S.lastCh[id]); if(ch) delete DS.d["ch:"+ch]; await Promise.all([refresh("coms"), fetchKey("com:" + id, () => API.getCommunity(id)),ch && fetchKey("ch:"+ch,()=>API.getChannel(id,ch))]); DS.at.pub = 0; paintChrome(); renderMain(); break; }
+      case "joincom": await API.joinCommunity(id); flash("community", "You joined this server."); S.menu = null; await Promise.all([refresh("coms"), fetchKey("com:" + id, () => API.getCommunity(id))]); DS.at.pub = 0; paintChrome(); renderMain(); break;
       case "leavecom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Leave this server? You can rejoin later" + ((dget("com:" + id) || {}).visibility === "invite" ? " with a new invite." : "."), { title: "Leave server?", okLabel: "Leave", danger: true }) : window.confirm("Leave this server?"); if (!yes) break;
         await API.leaveCommunity(id); S.menu = null; delete DS.d["com:" + id]; await refresh("coms"); S.server = null; setSec("home"); toast("You left the server."); break; }
       case "delcom": { const dlg = window.BibleyDialog; const yes = dlg && dlg.confirm ? await dlg.confirm("Delete this server and every post in it? This cannot be undone.", { title: "Delete server?", okLabel: "Delete", danger: true }) : window.confirm("Delete this server and every post in it?"); if (!yes) break;
