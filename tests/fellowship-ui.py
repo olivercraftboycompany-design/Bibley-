@@ -38,7 +38,6 @@ def page(p, mobile, signed=True, url=None):
             except Exception: r.abort()
         elif u.startswith(APP.split("?")[0].rstrip("/")) or u.startswith("data:") or u.startswith("blob:"): r.continue_()
         else: r.fulfill(status=204, body="")
-    ctx.route_web_socket("wss://bibley-api.bibley.workers.dev/**", lambda ws: ws.close())
     ctx.route("**/*", route)
     pg = ctx.new_page(); errs = []
     pg.set_default_timeout(6000)
