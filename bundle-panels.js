@@ -2102,10 +2102,12 @@ try {
         "<p>Your username, a scrambled key made from your password on this phone (the server never stores your password), and what you choose to sync (highlights, notes, plans, settings, prayer entries, and data synced by older versions) are stored on Bibley's server <b>bibley-api.bibley.workers.dev</b> (Cloudflare). They're stored as you wrote them, not end-to-end encrypted. Your Writings live there too. Accounts that haven't moved yet use the old server <b>bibley.sites.tab.bot</b> until December 20, 2026.</p>") +
       sec("Friends and share links",
         "<p>Friends, reading groups, notes you choose to share, your reading (only if you turn sharing on) and share-link copies of your Writings are kept by <b>uofemjzghwmyaewsonbl.supabase.co</b> (Supabase). To know it's you, Bibley sends your account's sign-in token there. Only friends you accept see your activity.</p>") +
+      sec("Fellowship",
+        "<p>Messages, reactions, polls, and server settings are stored on Bibley’s Cloudflare server. Reports are visible to the chosen audience: server owners and permitted moderators for standard reports, only the server owner for serious reports, and only the Bibley app owner for app reports.</p>") +
       sec("Daily verse notifications",
         "<p>If you turn them on, your phone's notification address goes to <b>bibley-push.sites.tab.bot</b> so it can send the daily verse.</p>") +
       sec("Links you tap",
-        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download).</p>") +
+        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), and <b>oliver-apps.sites.tab.bot</b> (the Android app download), and <b>discord.gg</b> (the Bibley Discord invite in Fellowship).</p>") +
       sec("Deleting things",
         "<p>Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it.</p>") +
       "</div>" +
