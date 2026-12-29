@@ -103,7 +103,7 @@
   }
 
   // ---- settings ----
-  function cfg() { var c = {}; try { c = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) {} return { mode: c.mode === "gemma" ? "gemma" : "cloud", model: byId(c.model) ? c.model : "", engine: c.engine === "cpu" ? "cpu" : "auto" }; }
+  function cfg() { var c = {}; try { c = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) {} return { mode: c.mode === "gemma" ? "gemma" : (c.mode === "phone" && NL() ? "phone" : "cloud"), model: byId(c.model) ? c.model : "", engine: c.engine === "cpu" ? "cpu" : "auto" }; }
   function setCfg(p) { var c = Object.assign(cfg(), p || {}); try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) {} emit(); return c; }
 
   // ---- device profile (MobiInfer RamTier, adapted to what a browser can see) ----
@@ -326,6 +326,7 @@
   // ask() streams the answer. The only network use is none: the model is read from this device's storage.
   async function ask(q, opts) {
     opts = opts || {};
+    if (cfg().mode === "phone" && !opts.model) return phoneAsk(q, opts);
     var m = byId(opts.model || cfg().model) || byId(anyModel()[0]);
     if (!m || !isComplete(m.id)) { await scan(); m = byId(opts.model || cfg().model) || byId(anyModel()[0]); }
     if (!m || !isComplete(m.id)) throw Object.assign(new Error("Download a Gemma model to use on-device AI"), { code: "nomodel" });
@@ -359,7 +360,7 @@
     try { if (!(L.kjvReady && L.kjvReady())) await Promise.race([L.ensureKJV(), new Promise(function (r) { setTimeout(r, 2500); })]); return (L.kjvReady && L.kjvReady()) ? (L.findByReference(q) || []).slice(0, 4) : []; } catch (e) { return []; }
   }
   var stoppedAt = 0;
-  function stop() { if (curAc) { stoppedAt = Date.now(); curAc.abort(); return true; } return false; }
+  function stop() { if (phoneCur) { var n = NL(); if (n) n.stop(); return true; } if (curAc) { stoppedAt = Date.now(); curAc.abort(); return true; } return false; }
   // wllama rejects an internal promise when a generation is aborted; that rejection is expected, not an error.
   window.addEventListener("unhandledrejection", function (e) { var r = e.reason; if (Date.now() - stoppedAt < 5000 && /abort/i.test(String(r && (r.name + " " + r.message) || r))) e.preventDefault(); });
 
@@ -369,9 +370,44 @@
   function blocksMemory(convoId) { return isOn() || (!!convoId && privSet().indexOf(convoId) >= 0); }
 
   // ---- mode ----
-  function isOn() { return cfg().mode === "gemma"; }
-  function setMode(v) { setCfg({ mode: v === "gemma" ? "gemma" : "cloud" }); if (v === "gemma") scan(); }
-  function curName() { var m = byId(cfg().model) || byId(anyModel()[0]); return m ? m.displayName : "Gemma"; }
+  function isOn() { var m = cfg().mode; return m === "gemma" || m === "phone"; }
+  function setMode(v) { setCfg({ mode: v === "gemma" ? "gemma" : v === "phone" && NL() ? "phone" : "cloud" }); if (v === "gemma") scan(); }
+
+  // ---- Phone AI: the Android app's native engine (window.BibleyNativeLLM, MobiInfer) for big models ----
+  function NL() { try { var n = window.BibleyNativeLLM; return n && n.isAvailable && n.isAvailable() ? n : null; } catch (e) { return null; } }
+  function phoneModels() { var n = NL(); try { return n ? JSON.parse(n.listModels()) : []; } catch (e) { return []; } }
+  function phoneReady() { return phoneModels().filter(function (m) { return m.state === "installed" || m.state === "loaded"; }); }
+  function openPhone() { var n = NL(); if (n && n.openManager) n.openManager(); }
+  var phoneSeq = 0, phoneCur = null;
+  function phoneAsk(q, opts) {
+    var n = NL(); if (!n) return Promise.reject(new Error("Phone AI is only in the Bibley Android app"));
+    var ready = phoneReady();
+    if (!ready.length) { openPhone(); return Promise.reject(Object.assign(new Error("Download a Phone AI model first"), { code: "nomodel" })); }
+    var pm = ready.filter(function (m) { return m.recommended; })[0] || ready[0];
+    var m = { id: pm.id, displayName: pm.name, tier: "Big", clip: 2400, maxNew: 768 };
+    return (async function () {
+      var ctx = Object.assign({}, opts.context || {});
+      if (!ctx.verses) ctx.verses = await namedVerses(q);
+      var rid = "bq" + (++phoneSeq) + "-" + Date.now(), text = "", t0 = performance.now(), first = 0;
+      if (opts.onProgress) try { opts.onProgress({ text: "Starting " + pm.name + " on this phone\u2026", percent: 10 }); } catch (x) {}
+      return await new Promise(function (ok, no) {
+        function h(e) {
+          var d = e.detail || {}; if (d.requestId !== rid) return;
+          if (d.type === "token") { if (!first) first = performance.now(); text += d.text || ""; if (opts.onToken) try { opts.onToken(stripThink(text)); } catch (x) {} }
+          else if (d.type === "done" || d.type === "error") {
+            window.removeEventListener("bibley-native-llm", h); phoneCur = null;
+            if (d.type === "error" && !text) return no(new Error(d.message || "Phone AI stopped"));
+            var tps = d.tokensPerSec || 0; text = stripThink(text).trim();
+            ok({ text: text || "(stopped)", stopped: false, model: pm.id, name: pm.name, gpu: d.backend !== "cpu", threads: 4, tps: tps, firstMs: first ? Math.round(first - t0) : 0,
+              note: pm.name + " \u00b7 on this phone (" + (d.backend === "npu" ? "NPU" : d.backend === "gpu" ? "graphics chip" : "CPU") + ")" + (tps ? " \u00b7 " + tps.toFixed(1) + " tokens/s" : "") + " \u00b7 nothing was sent to a server" });
+          }
+        }
+        window.addEventListener("bibley-native-llm", h); phoneCur = rid;
+        n.generate(rid, JSON.stringify(buildMessages(q, ctx, m, false)), JSON.stringify({ model: pm.id, maxTokens: 768, temperature: 0.3 }));
+      });
+    })();
+  }
+  function curName() { if (cfg().mode === "phone") { var r = phoneReady(); return r.length ? (r.filter(function (x) { return x.recommended; })[0] || r[0]).name.replace(/^\w+ \u2014 /, "") : "Phone AI"; } var m = byId(cfg().model) || byId(anyModel()[0]); return m ? m.displayName : "Gemma"; }
 
   // ---- UI helpers ----
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -427,7 +463,9 @@
       '<div class="gm-card gm-dev"><span class="gm-ic">' + (IC[d.form] || IC.computer) + '</span><div><b>This ' + (d.form === "computer" ? "computer" : d.form) + (d.foldable ? " (foldable)" : "") + "</b><small>" + (d.ramGuessed ? "About " : "") + d.ramGb + " GB memory \u00b7 runs on: " + esc(gpuTxt) + (d.webview && !d.coi ? " \u00b7 in " + esc(d.appName) + " the engine uses one thread, so answers come more slowly" : "") + "</small></div></div>" +
       '<div class="gm-seg" role="radiogroup" aria-label="AI for the Study Assistant chat">' +
         '<button type="button" role="radio" aria-checked="' + (c.mode === "cloud") + '" class="' + (c.mode === "cloud" ? "on" : "") + '" data-gm="mode-cloud">' + IC.cloud + "<span>Cloud AI</span></button>" +
-        '<button type="button" role="radio" aria-checked="' + (c.mode === "gemma") + '" class="' + (c.mode === "gemma" ? "on" : "") + '" data-gm="mode-gemma">' + IC.chip + "<span>On-device (Gemma)</span></button></div>" +
+        '<button type="button" role="radio" aria-checked="' + (c.mode === "gemma") + '" class="' + (c.mode === "gemma" ? "on" : "") + '" data-gm="mode-gemma">' + IC.chip + "<span>On-device (Gemma)</span></button>" +
+        (NL() ? '<button type="button" role="radio" aria-checked="' + (c.mode === "phone") + '" class="' + (c.mode === "phone" ? "on" : "") + '" data-gm="mode-phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + "</div>" +
+      (NL() ? '<p class="gm-note">Phone AI runs a big model (up to Qwen3.5 35B) with the Bibley app\'s native engine. <button type="button" class="gm-link" data-gm="phone-manage">Phone AI models</button></p>' : "") +
       '<p class="gm-note">' + (c.mode === "gemma" ? (hasModel(c.model) ? "The Study Assistant chat answers with " + esc(curName()) + " on this device, online or offline." : "Download a model below, then the chat answers on this device.") : "Cloud AI answers by default. Switch to On-device to keep every question on this device.") + "</p>" +
       (eng ? '<p class="gm-note">' + IC.check + " " + esc(byId(eng.id).displayName) + " is loaded (" + (eng.gpu ? "graphics chip" : eng.threads + " thread" + (eng.threads > 1 ? "s" : "")) + ').</p>' : "");
     if (side._h !== sideH) { side.innerHTML = side._h = sideH; }
@@ -487,6 +525,8 @@
     var b = e.target.closest && e.target.closest("[data-gm]"); if (!b || !sheet) return;
     var a = b.getAttribute("data-gm"), id = b.getAttribute("data-id");
     if (a === "close") { closeManager(); return; }
+    if (a === "phone-manage") { openPhone(); return; }
+    if (a === "mode-phone") { setMode("phone"); toastSafe("Phone AI is on for the chat"); if (!phoneReady().length) openPhone(); return; }
     if (a === "mode-cloud" || a === "mode-gemma") { setMode(a === "mode-gemma" ? "gemma" : "cloud"); toastSafe(a === "mode-gemma" ? "On-device Gemma is on for the chat" : "Cloud AI is on for the chat"); return; }
     if (a === "eng-auto" || a === "eng-cpu") { setCfg({ engine: a.slice(4) }); if (eng) unload(); return; }
     if (a === "dl") { var m = byId(id), d = await device(), f = fit(m, d, null);
@@ -514,15 +554,15 @@
     bar.addEventListener("click", function (e) {
       var b = e.target.closest("[data-gmb]"); if (!b) return; var a = b.getAttribute("data-gmb");
       if (a === "manage") { openManager(); return; }
-      setMode(a); if (a === "gemma" && !hasModel()) openManager(recommendSync());
+      setMode(a); if (a === "gemma" && !hasModel()) openManager(recommendSync()); if (a === "phone" && !phoneReady().length) openPhone();
     });
     paintBar(); on(paintBar); scan();
   }
   function recommendSync() { return CATALOG[1].id; }
   function paintBar() {
     var bar = document.getElementById("gmModeBar"); if (!bar) return;
-    var c = cfg(), g = c.mode === "gemma", ready = hasModel(c.model) || anyModel().length > 0;
-    bar.innerHTML = '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !g + '" class="' + (g ? "" : "on") + '" data-gmb="cloud">' + IC.cloud + '<span>Cloud AI</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma">' + IC.chip + "<span>On-device" + (g && ready ? " \u00b7 " + esc((byId(cfg().model) || byId(anyModel()[0]) || {}).params || "Gemma") : " (Gemma)") + '</span></button></div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
+    var c = cfg(), ph = c.mode === "phone", g = c.mode === "gemma", ready = hasModel(c.model) || anyModel().length > 0;
+    bar.innerHTML = '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !(g || ph) + '" class="' + (g || ph ? "" : "on") + '" data-gmb="cloud">' + IC.cloud + '<span>Cloud AI</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma">' + IC.chip + "<span>On-device" + (g && ready ? " \u00b7 " + esc((byId(cfg().model) || byId(anyModel()[0]) || {}).params || "Gemma") : " (Gemma)") + '</span></button>' + (NL() ? '<button type="button" role="radio" aria-checked="' + ph + '" class="' + (ph ? "on" : "") + '" data-gmb="phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + '</div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
   }
   var pillGuard = false;
   function paintPill() {
@@ -558,7 +598,7 @@
 
   window.BibleyGemma = {
     CATALOG: CATALOG, TERMS_URL: TERMS_URL, TERMS_NOTICE: TERMS_NOTICE, config: cfg, setConfig: setCfg, isOn: isOn, setMode: setMode, open: openManager, close: closeManager,
-    device: device, recommend: recommend, fit: fit, preflight: preflight, scan: scan, state: state, hasModel: hasModel, models: anyModel, download: download, pause: pause, cancel: cancel, remove: remove,
+    device: device, recommend: recommend, fit: fit, preflight: preflight, scan: scan, state: state, hasModel: function (id) { return cfg().mode === "phone" ? true : hasModel(id); }, phone: { available: function () { return !!NL(); }, models: phoneModels, ready: phoneReady, open: openPhone }, models: anyModel, download: download, pause: pause, cancel: cancel, remove: remove,
     load: loadEngine, unload: unload, ask: ask, stop: stop, on: on, name: curName, blocksMemory: blocksMemory, markPrivate: markPrivate, mountSettings: mountSettings, mountPanel: mountPanel,
     loaded: function () { return eng ? { id: eng.id, gpu: eng.gpu, threads: eng.threads, multi: eng.multi, template: eng.template } : null; },
     _test: { gemmaPrompt: gemmaPrompt, buildMessages: buildMessages, parseSums: parseSums, fmtBytes: fmtBytes, ramTier: ramTier, worker: function () { return worker(); }, call: call }
