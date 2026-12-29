@@ -4534,6 +4534,9 @@ html.theme-sepia .gm-title, html.theme-light .gm-title { color: var(--gold); }
 .gm-tier { font-family: 'Fraunces', Georgia, serif; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); }
 .gm-name { font-family: 'Fraunces', Georgia, serif; font-size: 17px; font-weight: 500; color: var(--ink); }
 .gm-rec { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: var(--bg); }
+.gm-pc { font-style: normal; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--gold); color: var(--gold); }
+.gm-gl-mi { margin-top: 20px; }
+.gm-mi-note { margin: -2px 4px 10px; }
 .gm-badge { margin-left: auto; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
 .gm-b-fits { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .gm-b-tight { color: var(--ink-dim); }
@@ -4566,7 +4569,7 @@ html.theme-sepia .gm-title, html.theme-light .gm-title { color: var(--gold); }
   .gm-list { grid-area: list; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
   .gm-side, .gm-more { border-right: 1px solid var(--border); padding-right: 20px; }
 }
-@media (min-width: 1200px) { .gm-list .gm-gl { grid-column: 1 / -1; } .gm-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-content: start; } .gm-model { margin-bottom: 12px; } }
+@media (min-width: 1200px) { .gm-grp { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-content: start; } .gm-model { margin-bottom: 12px; } }
 /* a folded-open foldable shows the two columns on the two screens */
 @media (horizontal-viewport-segments: 2) { .gm-body { grid-template-columns: env(viewport-segment-width 0 0, 1fr) 1fr; gap: 0 calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)); } }
 body:has(.gm-wrap) #apk-pill { display: none !important; }

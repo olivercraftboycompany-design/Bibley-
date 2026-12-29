@@ -4321,7 +4321,7 @@ try {
 // Models are saved in the Origin Private File System by bibley-gemma-worker.js and never leave the device; the
 // on-device chat sends no text to any server.
 //
-// Design credit: the Model Manager follows MobiInfer-Android (github.com/fengerhu1/MobiInfer-Android, Copyright 2026
+// Design credit: the Model Manager is inspired by MobiInfer-Android (github.com/fengerhu1/MobiInfer-Android, Copyright 2026
 // Erhu Feng, Apache-2.0 + commercial-use terms): its ModelInfo catalog fields (hfRepo / hfBranch / file names /
 // byte sizes / bundleManifestFile = "SHA256SUMS"), RamTier memory tiers, StoragePreflight (256 MiB headroom), HTTP
 // Range resume with pause / resume / cancel / delete, and AdaptiveColumnLayout (single column capped at 720px, wider
@@ -4378,15 +4378,42 @@ try {
         "db8354c51a856fbc21534973d9b3557ee482a200c654f1fa61b4a7b614a4fea7  model.shard-00004-of-00005.gguf\n" +
         "677449041b01bec935b302d7aa38ba78ba174f721f3917d0874d021addcf8050  model.shard-00005-of-00005.gguf\n",
       minRamGb: 8, recRamGb: 8, needsWebGPU: true, nCtx: 4096, maxNew: 450, clip: 2500,
-      speed: "Slower", quality: "Best answers", desc: "For computers with a graphics chip (WebGPU) and 8 GB of memory or more." }
+      speed: "Slower", quality: "Best answers", desc: "For computers with a graphics chip (WebGPU) and 8 GB of memory or more." },
+    // ---- From MobiInfer-Android's own catalog (ModelInfo.kt): the two entries a browser can run. Same files and the same
+    // sources MobiInfer downloads from (ModelScope first, raced against the identical Hugging Face file, first to answer
+    // wins); SHA-256 from ModelScope's / Hugging Face's LFS records (MobiInfer pins no hash for these two). Its 15-35B MoE
+    // Hexagon bundles (Qwen4-35B-A3B, Qwen3.5-35B-A3B, MiniCPM5-15B-A2.5B, MiniCPM-V 4.7, Sage-A1.5, Qwen3-30B-A3B) need the
+    // Snapdragon NPU and expert streaming and are left out.
+    { id: "qwen3-vl-4b", group: "mobiinfer", tier: "MobiInfer", displayName: "Qwen3-VL-4B", upstream: "Qwen/Qwen3-VL-4B-Instruct (text only, no image encoder)", quant: "Q4_K_M", params: "4B",
+      mobiinferId: "qwen3-vl-4b-instruct",
+      sources: [{ ms: "Qwen/Qwen3-VL-4B-Instruct-GGUF", rev: "1813bcf9426c995f21c6e674692d3406df7c1f4b" }, { hf: "Qwen/Qwen3-VL-4B-Instruct-GGUF", rev: "1cd86afb9a95c410a6038ab3b40d8b578c892266" }],
+      ggufFiles: [["Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2497281664]],
+      bundleManifestFile: "SHA256SUMS",
+      SHA256SUMS: "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a  Qwen3VL-4B-Instruct-Q4_K_M.gguf\n",
+      minRamGb: 8, recRamGb: 8, needsWebGPU: false, forms: ["tablet", "computer"], nCtx: 4096, maxNew: 450, clip: 2500,
+      speed: "Slow without WebGPU", quality: "Strong answers", desc: "Qwen's 4B model from MobiInfer's list, used for text only. Computer recommended: about 2.5 GB, and it needs 8 GB of memory." },
+    { id: "qwen3.5-9b", group: "mobiinfer", tier: "MobiInfer", displayName: "Qwen3.5-9B", upstream: "Qwen/Qwen3.5-9B", quant: "Q4_K_M", params: "9B",
+      mobiinferId: "qwen3.5-9b-q4km.gguf (text encoder of MobiInfer's MOSS-Image bundle)",
+      sources: [{ ms: "fengerhu1/moss-image-hexagon", rev: "e8141eb7d0f94832c02ab803955f63e85f06141a" }, { hf: "unsloth/Qwen3.5-9B-GGUF", rev: "3885219b6810b007914f3a7950a8d1b469d598a5", remote: "Qwen3.5-9B-Q4_K_M.gguf" }],
+      ggufFiles: [["qwen3.5-9b-q4km.gguf", 5680522464]],
+      bundleManifestFile: "SHA256SUMS",
+      SHA256SUMS: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8  qwen3.5-9b-q4km.gguf\n",
+      minRamGb: 8, recRamGb: 16, needsWebGPU: true, forms: ["computer"], thinking: true, nCtx: 4096, maxNew: 500, clip: 3000,
+      speed: "Needs a strong computer", quality: "Best answers", desc: "MobiInfer's 9B Qwen3.5. Strong desktops only: a 5.7 GB download that needs a graphics chip (WebGPU) and about 16 GB of memory." }
   ];
   function parseSums(txt) { var o = {}; String(txt || "").split("\n").forEach(function (l) { var m = /^([0-9a-f]{64})\s+\*?(.+)$/.exec(l.trim()); if (m) o[m[2]] = m[1]; }); return o; }
   CATALOG.forEach(function (m) { var s = parseSums(m.SHA256SUMS); m.totalBytes = m.ggufFiles.reduce(function (a, f) { return a + f[1]; }, 0); m.files = m.ggufFiles.map(function (f) { return { name: f[0], bytes: f[1], sha256: s[f[0]] }; }); });
   function byId(id) { for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i]; return null; }
+  // Every source for one file; the worker races them and keeps the first that answers (MobiInfer's ModelDownloadMirrors idea).
   function fileUrls(m, name) {
-    var urls = [HF + m.hfRepo + "/resolve/" + m.hfBranch + "/" + name];
+    var urls = [], hfPath = null;
+    (m.sources || [{ hf: m.hfRepo, rev: m.hfBranch }]).forEach(function (src) {
+      var remote = src.remote || name;
+      if (src.ms) urls.push("https://modelscope.cn/models/" + src.ms + "/resolve/" + src.rev + "/" + remote);
+      if (src.hf) { hfPath = src.hf + "/resolve/" + src.rev + "/" + remote; urls.push(HF + hfPath); }
+    });
     var mir = ""; try { mir = localStorage.getItem(LS_MIRROR) || ""; } catch (e) {}
-    if (mir && /^https?:\/\//.test(mir)) urls.unshift(mir.replace(/\/?$/, "/") + m.hfRepo + "/resolve/" + m.hfBranch + "/" + name);
+    if (mir && /^https?:\/\//.test(mir) && hfPath) return [mir.replace(/\/?$/, "/") + hfPath];   // tests / a self-hosted mirror
     return urls;
   }
 
@@ -4436,9 +4463,8 @@ try {
     if (!d) return "gemma3-1b";
     // The Android app's WebView is not cross-origin isolated (sw.js leaves COOP/COEP off there), so llama.cpp runs on one
     // thread: only Tiny or Small are sensible.
-    if (d.form === "phone" || d.webview || !d.coi && !d.gpu.ok && d.form !== "computer") return d.ramGb >= 4 ? "gemma3-1b" : "gemma3-270m";
-    if (d.form === "computer" && d.gpu.ok && d.ramGb >= 8) return "gemma2-2b";
-    return d.ramGb >= 3 ? "gemma3-1b" : "gemma3-270m";
+    // Gemma 3 1B (Small) is the default everywhere; Tiny only where memory is short.
+    return d.ramGb >= (d.form === "phone" || d.webview ? 4 : 3) ? "gemma3-1b" : "gemma3-270m";
   }
   // StoragePreflight: remaining payload + 256 MiB headroom must fit in the browser's quota.
   function preflight(m, onDisk, est) {
@@ -4447,11 +4473,18 @@ try {
     var free = Math.max(0, est.quota - (est.usage || 0));
     return { ok: remaining === 0 || free >= remaining + MARGIN, remaining: remaining, free: free, deficit: Math.max(0, remaining + MARGIN - free) };
   }
+  // 2026-12-29: the two MobiInfer models download and verify, but loading them could not be checked yet (the test machine
+  // ran out of memory), so they stay off until that is verified. localStorage bibley_gemma_mobiinfer = "1" shows them.
+  function miOn() { try { return localStorage.getItem("bibley_gemma_mobiinfer") === "1"; } catch (e) { return false; } }
+  function shown(m, d) { if (m.group === "mobiinfer" && !miOn()) return false; return !m.forms || m.forms.indexOf(d.form) >= 0; }
   function fit(m, d, pf) {
+    if (!shown(m, d)) return { key: "big", text: "Computer only", why: "Made for computers" + (m.forms.indexOf("tablet") >= 0 ? " and big tablets" : "") };
     if (m.needsWebGPU && !d.gpu.ok) return { key: "big", text: "Too big", why: "Needs a graphics chip (WebGPU): " + d.gpu.why };
     if (d.ramGb < m.minRamGb) return { key: "big", text: "Too big", why: "Needs about " + m.minRamGb + " GB of memory; this device has " + (d.ramGuessed ? "about " : "") + d.ramGb + " GB" };
     if (pf && !pf.ok) return { key: "big", text: "Not enough space", why: "Free up about " + fmtBytes(pf.deficit) + " of storage" };
     if (d.webview && !d.gpu.ok && (m.tier === "Medium" || m.tier === "Large")) return { key: "tight", text: "Tight fit", why: "In " + (d.appName || "this app") + " the model runs on one processor thread, so this one is very slow. Tiny or Small work best here" };
+    if (m.recRamGb > 8 && d.ramGb >= 8) return { key: "tight", text: "Tight fit", why: "Needs about " + m.recRamGb + " GB of memory; browsers report at most 8 GB, so check that this computer has " + m.recRamGb + " GB or more" };
+    if (m.group === "mobiinfer" && !d.gpu.ok) return { key: "tight", text: "Tight fit", why: "Runs on the processor here, so answers are slow" };
     if (d.ramGb < m.recRamGb || (m.tier === "Medium" && !d.gpu.ok && d.form === "phone")) return { key: "tight", text: "Tight fit", why: "It runs, but slowly and may close other apps" };
     return { key: "fits", text: "Fits your device", why: "" };
   }
@@ -4571,6 +4604,7 @@ try {
     });
     return out + "<start_of_turn>model\n";
   }
+  function stripThink(t) { return String(t || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/<\/?think>/g, "").replace(/^\s+/, ""); }
   function clip(t, n) { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "\u2026" : t; }
   function systemPrompt(m) {
     var depth = ""; try { depth = localStorage.getItem("bibley_ai_depth_v1") || ""; } catch (e) {}
@@ -4618,16 +4652,16 @@ try {
     var samp = { max_tokens: m.maxNew, temperature: 0.3, top_k: 40, top_p: 0.9, penalty_repeat: 1.1, abortSignal: ac.signal, stream: true };
     for (var attempt = 0; attempt < 2 && !text.trim() && !ac.signal.aborted; attempt++) try {   // an empty answer gets one retry with the worked example and no system text
       var msgs = buildMessages(q, ctx, m, attempt > 0); text = "";
-      var it = e.template ? await e.wl.createChatCompletion(Object.assign({ messages: msgs }, samp)) : await e.wl.createCompletion(Object.assign({ prompt: gemmaPrompt(msgs), stop: ["<end_of_turn>", "<start_of_turn>"] }, samp));
+      var it = e.template ? await e.wl.createChatCompletion(Object.assign({ messages: msgs }, m.thinking ? { chat_template_kwargs: { enable_thinking: false } } : {}, samp)) : await e.wl.createCompletion(Object.assign({ prompt: gemmaPrompt(msgs), stop: ["<end_of_turn>", "<start_of_turn>"] }, samp));
       for await (var ch of it) {
         if (ch.timings) timings = ch.timings;
         var c0 = ch.choices && ch.choices[0], d = c0 ? (c0.delta ? c0.delta.content : c0.text) : "";
-        if (d) { if (!first) first = performance.now(); text += d; if (opts.onToken) try { opts.onToken(text); } catch (x) {} }
+        if (d) { if (!first) first = performance.now(); text += d; if (opts.onToken) try { opts.onToken(stripThink(text)); } catch (x) {} }
         if (ac.signal.aborted) break;
       }
     } catch (err) { if (!(ac.signal.aborted || (err && /abort/i.test(err.name + " " + err.message)))) throw err; }
     if (curAc === ac) curAc = null;
-    text = text.replace(/<\/?(?:end_of_turn|start_of_turn)>/g, "").trim();
+    text = stripThink(text).replace(/<\/?(?:end_of_turn|start_of_turn)>/g, "").trim();
     var n = timings ? timings.predicted_n : 0, ms = timings ? timings.predicted_ms : 0;
     var tps = n >= 5 && ms > 0 ? n / ms * 1000 : 0;
     return { text: text || (ac.signal.aborted ? "(stopped)" : ""), stopped: ac.signal.aborted, model: m.id, name: m.displayName, gpu: e.gpu, threads: e.threads, tps: tps, firstMs: first ? Math.round(first - t0) : 0, timings: timings,
@@ -4720,8 +4754,16 @@ try {
       '<p class="gm-note">Auto uses the graphics chip (WebGPU) when this device has one, and the processor otherwise. Phones without WebGPU still work, more slowly.</p>' +
       '<div class="gm-terms">' + IC.shield + '<p>' + esc(TERMS_NOTICE) + '. By downloading you agree to the <a href="' + TERMS_URL + '" target="_blank" rel="noopener">Gemma Terms of Use</a> and <a href="' + PUP_URL + '" target="_blank" rel="noopener">Prohibited Use Policy</a>. Models are Google\u2019s Gemma, condensed (4-bit GGUF) and run by llama.cpp in your browser. Gemma can be wrong: check what it says against the Bible.</p></div>';
     if (more._h !== moreH) more.innerHTML = more._h = moreH;
-    if (!list.querySelector('.gm-gl')) list.innerHTML = '<div class="gm-gl">Preset models</div>';
+    var showMI = CATALOG.some(function (m) { return m.group === "mobiinfer" && shown(m, d); });
+    if (list.getAttribute("data-mi") !== String(showMI)) {
+      list.setAttribute("data-mi", String(showMI));
+      list.innerHTML = '<div class="gm-gl">Gemma presets</div><div class="gm-grp" data-grp="gemma"></div>' +
+        (showMI ? '<div class="gm-gl gm-gl-mi">MobiInfer models</div><p class="gm-note gm-mi-note">From MobiInfer\u2019s own model list: the two that run in a browser. Computer recommended.</p><div class="gm-grp" data-grp="mobiinfer"></div>'
+          : miOn() ? '<p class="gm-note gm-mi-note">Two larger models from MobiInfer\u2019s list (Qwen3-VL-4B, Qwen3.5-9B) are offered on computers.</p>' : "");
+    }
     CATALOG.forEach(function (m) {
+      if (!shown(m, d)) return;
+      var grp = list.querySelector('.gm-grp[data-grp="' + (m.group || "gemma") + '"]') || list;
       var s = state(m.id), x = scanned && scanned[m.id], pf = preflight(m, x ? x.bytes : 0, est), f = fit(m, d, pf);
       var pc = s.total ? Math.min(100, Math.floor((s.loaded || 0) / s.total * 100)) : 0, busy = s.state === "downloading" || s.state === "verifying";
       var inUse = c.mode === "gemma" && c.model === m.id && s.state === "ready";
@@ -4736,7 +4778,7 @@ try {
         : s.state === "paused" || (s.state === "error" && x && x.bytes) ? '<button type="button" class="fx-btn small primary" data-gm="dl" data-id="' + m.id + '">' + IC.play + 'Resume</button><button type="button" class="fx-btn small gm-quiet" data-gm="cancel" data-id="' + m.id + '">' + IC.x + "Cancel</button>"
         : '<button type="button" class="fx-btn small' + (f.key !== "big" && m.id === rec ? " primary" : "") + '" data-gm="dl" data-id="' + m.id + '">' + IC.dl + "Download \u00b7 " + fmtBytes(m.totalBytes) + "</button>";
       var key = [s.state, f.key, inUse, m.id === rec, s.state === "error" ? s.error : "", x && x.bytes ? 1 : 0].join("|");
-      var card = list.querySelector('.gm-model[data-id="' + m.id + '"]');
+      var card = grp.querySelector('.gm-model[data-id="' + m.id + '"]');
       if (card && card.getAttribute("data-k") === key) {   // same buttons: only the status line and bar move, so focus stays put
         var stE = card.querySelector(".gm-st"), bar = card.querySelector(".gm-prog");
         if (stE && stE.innerHTML !== status) stE.innerHTML = status;
@@ -4745,14 +4787,14 @@ try {
       }
       var had = card && card.contains(document.activeElement) ? document.activeElement.getAttribute("data-gm") : null;
       var html = '<div class="gm-model gm-' + f.key + (inUse ? " gm-on" : "") + '" role="listitem" data-id="' + m.id + '" data-k="' + esc(key) + '">' +
-        '<div class="gm-mh"><span class="gm-tier">' + esc(m.tier) + '</span><span class="gm-name">' + esc(m.displayName) + "</span>" + (m.id === rec ? '<em class="gm-rec">Recommended</em>' : "") + '<span class="gm-badge gm-b-' + f.key + '"' + (f.why ? ' title="' + esc(f.why) + '"' : "") + ">" + esc(f.text) + "</span></div>" +
+        '<div class="gm-mh"><span class="gm-tier">' + esc(m.tier) + '</span><span class="gm-name">' + esc(m.displayName) + "</span>" + (m.id === rec ? '<em class="gm-rec">Recommended</em>' : m.group === "mobiinfer" ? '<em class="gm-pc">Computer recommended</em>' : "") + '<span class="gm-badge gm-b-' + f.key + '"' + (f.why ? ' title="' + esc(f.why) + '"' : "") + ">" + esc(f.text) + "</span></div>" +
         '<div class="gm-meta">' + fmtBytes(m.totalBytes) + " \u00b7 " + esc(m.speed) + " \u00b7 " + esc(m.quality) + "</div>" +
         '<p class="gm-desc">' + esc(m.desc) + (f.why ? ' <span class="gm-why">' + esc(f.why) + ".</span>" : "") + "</p>" +
         '<div class="gm-st" aria-live="polite">' + status + "</div>" +
         (busy || s.state === "paused" ? '<div class="gm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>' : "") +
         '<div class="gm-btns">' + btns + "</div>" +
-        '<div class="gm-src">' + esc(m.params) + " parameters \u00b7 " + esc(m.quant) + " GGUF, " + m.files.length + " files \u00b7 from " + esc(m.upstream) + "</div></div>";
-      if (card) card.outerHTML = html; else list.insertAdjacentHTML("beforeend", html);
+        '<div class="gm-src">' + esc(m.params) + " parameters \u00b7 " + esc(m.quant) + " GGUF, " + m.files.length + (m.files.length > 1 ? " files" : " file") + " \u00b7 from " + esc(m.upstream) + (m.sources ? " \u00b7 ModelScope or Hugging Face" : "") + "</div></div>";
+      if (card) card.outerHTML = html; else grp.insertAdjacentHTML("beforeend", html);
       if (had) { var nc = list.querySelector('.gm-model[data-id="' + m.id + '"]'), btn = nc && (nc.querySelector('[data-gm="' + had + '"]') || nc.querySelector("button")); if (btn) btn.focus(); }
     });
   }

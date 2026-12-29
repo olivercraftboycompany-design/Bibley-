@@ -118,8 +118,11 @@ def step_ui(p):
                 terms: !!document.querySelector('.gm-terms a[href="https://ai.google.dev/gemma/terms"]'), over, sx: b.scrollWidth - b.clientWidth,
                 title: getComputedStyle(document.querySelector('.gm-title')).fontFamily, bg: getComputedStyle(s).backgroundColor }; }""")
             if t == "dark":
-                ok(info["cards"] == 4, "%dpx: 4 preset cards (Tiny, Small, Medium, Large)" % w)
-                ok(len(info["rec"]) == 1, "%dpx: exactly one Recommended (%s)" % (w, info["rec"]))
+                want = 4   # the MobiInfer group is off until its models' loading is verified (bibley_gemma_mobiinfer=1 shows it)
+                ok(info["cards"] == want, "%dpx: %d preset cards (the 4 Gemma presets)" % (w, want))
+                mi = pg.evaluate("[...document.querySelectorAll('.gm-grp[data-grp=mobiinfer] .gm-model')].map(c => c.dataset.id + ':' + c.querySelector('.gm-badge').textContent + ':' + !!c.querySelector('.gm-pc'))")
+                ok(not mi, "%dpx: MobiInfer models stay hidden for now" % w)
+                ok(info["rec"] == ["gemma3-1b"], "%dpx: Gemma Small is the one Recommended (%s)" % (w, info["rec"]))
                 ok(info["terms"], "%dpx: Gemma Terms of Use link shown" % w)
                 ok("Fraunces" in info["title"], "%dpx: title in Fraunces" % w)
                 if w < 768: ok(info["bottom"] <= 1 and info["grid"] != "grid", "%dpx: bottom sheet, one column" % w)

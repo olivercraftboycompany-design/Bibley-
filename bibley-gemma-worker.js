@@ -2,7 +2,7 @@
 // Saves preset Gemma GGUF shards into the Origin Private File System (OPFS) under bibley-gemma/<modelId>/,
 // resumes with HTTP Range, checks each file's byte length and SHA-256 against the catalog's SHA256SUMS,
 // and keeps a manifest.json per model. Nothing here ever uploads anything.
-// The download design follows MobiInfer-Android's Model Manager (resume from a partial file, reset a partial
+// The download design is inspired by MobiInfer-Android's Model Manager (resume from a partial file, reset a partial
 // file that is longer than expected, verify against SHA256SUMS, a per-model directory); this is Bibley's own code.
 "use strict";
 const ROOT_DIR = "bibley-gemma";
@@ -121,14 +121,7 @@ async function download(m) {
         if (off > f.bytes) { await h.truncate(0); off = 0; }      // a partial file longer than the real one is stale
         if (!b0 && off) { b0 = doneBytes + off; t0 = Date.now(); }
         if (off < f.bytes) {
-          let res = null, lastErr = null;
-          for (const url of f.urls) {
-            try {
-              res = await fetch(url, { headers: off ? { Range: "bytes=" + off + "-" } : {}, signal: ac.signal, cache: "no-store", credentials: "omit", mode: "cors" });
-              if (res.ok) break; lastErr = new Error("HTTP " + res.status); res = null;
-            } catch (e) { if (dead()) throw e; lastErr = e; res = null; }
-          }
-          if (!res) throw lastErr || new Error("download failed");
+          const res = await race(f.urls, off, ac.signal);
           if (off && res.status !== 206) { await h.truncate(0); off = 0; }  // the server ignored Range: start this file again
           const rd = res.body.getReader();
           for (;;) {
@@ -159,6 +152,24 @@ async function download(m) {
     else if (dead() || (e && e.name === "AbortError")) post({ t: "paused", id, loaded: await bytesOnDisk(id) });
     else post({ t: "err", id, error: String(e && e.message || e), code: e && e.code || "" });
   } finally { if (jobs.get(id) === job) jobs.delete(id); }
+}
+
+// Ask every source at once and keep the first that answers with data; close the others (MobiInfer races Hugging Face
+// against ModelScope the same way). One source is just a fetch.
+function race(urls, off, signal) {
+  const opts = c => ({ headers: off ? { Range: "bytes=" + off + "-" } : {}, signal: c.signal, cache: "no-store", credentials: "omit", mode: "cors" });
+  const ctrls = urls.map(() => new AbortController());
+  const stop = () => ctrls.forEach(c => c.abort());
+  signal.addEventListener("abort", stop, { once: true });
+  return new Promise((resolve, reject) => {
+    let left = urls.length, won = false, lastErr = null;
+    urls.forEach((u, i) => {
+      fetch(u, opts(ctrls[i])).then(res => {
+        if (won || !res.ok) { if (!won) lastErr = new Error("HTTP " + res.status); try { res.body && res.body.cancel(); } catch (e) {} throw lastErr || new Error("lost"); }
+        won = true; ctrls.forEach((c, k) => { if (k !== i) c.abort(); }); resolve(res);
+      }).catch(e => { if (!won) { lastErr = lastErr || e; if (--left === 0) reject(signal.aborted ? Object.assign(new Error("aborted"), { name: "AbortError" }) : lastErr); } });
+    });
+  });
 }
 
 async function removeDir(id) { try { await (await rootDir()).removeEntry(id, { recursive: true }); } catch (e) {} }

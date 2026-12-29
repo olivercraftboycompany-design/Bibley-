@@ -152,13 +152,15 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
     (https://github.com/ggml-org/llama.cpp, MIT License, Copyright (c) 2023-2026 The ggml authors) compiled to WebAssembly. Shipped
     unmodified in `vendor/wllama/` (`wllama.js` = the package's `esm/index.js`, `wllama.wasm`) with its licence in `vendor/wllama/LICENSE`.
     Loaded only when on-device Gemma is used.
-  - Design credit: the Model Manager's design (preset catalog fields, SHA256SUMS verification, memory tiers, storage preflight with
-    256 MiB headroom, resumable downloads with pause / resume / cancel / delete, adaptive column layout) follows MobiInfer-Android
-    (https://github.com/fengerhu1/MobiInfer-Android, Copyright 2026 Erhu Feng), which is licensed under the Apache License 2.0 **plus
+  - Design credit: the Model Manager is inspired by MobiInfer-Android's Model Manager (preset catalog fields, SHA256SUMS verification, memory tiers, storage preflight with
+    256 MiB headroom, resumable downloads with pause / resume / cancel / delete, raced download sources, adaptive column layout):
+    MobiInfer-Android (https://github.com/fengerhu1/MobiInfer-Android, Copyright 2026 Erhu Feng), which is licensed under the Apache License 2.0 **plus
     additional terms that require a separate written agreement for any commercial use** (contact in its LICENSE). Bibley copied no
     MobiInfer source code, text or assets; `bibley-gemma.js`, `bibley-gemma-worker.js` and `bibley-gemma.css` are Bibley's own code.
     MobiInfer's llama.cpp engine parts are MIT (upstream llama.cpp / llama.cpp-omni); Bibley uses upstream llama.cpp through wllama,
-    not MobiInfer's fork. Not portable to browsers and not used: Hexagon NPU, Vulkan, FastRPC, LES expert streaming, image generation.
+    not MobiInfer's fork. Two models from MobiInfer's catalog (Qwen3-VL-4B-Instruct Q4_K_M from Qwen/Qwen3-VL-4B-Instruct-GGUF, Apache-2.0;
+    Qwen3.5-9B Q4_K_M from fengerhu1/moss-image-hexagon on ModelScope / unsloth/Qwen3.5-9B-GGUF, Apache-2.0) are in the catalog but
+    switched off until loading them is verified. Not portable to browsers and not used: Hexagon NPU, Vulkan, FastRPC, LES expert streaming, image generation.
 - Snowflake Arctic Embed XS: Apache License 2.0.
 - Kokoro TTS (kokoro.web.js, from kokoro-js) and the Kokoro-82M model: Apache License 2.0 (as published by their authors; re-check when updating).
 - Fonts loaded from Google Fonts: each under its own open font licence (SIL Open Font License 1.1 for most).
