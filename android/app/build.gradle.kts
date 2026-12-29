@@ -62,6 +62,15 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
 
+    // Phone AI native libs: arm64 only, extracted to disk (the Hexagon DSP loads its skel by path),
+    // never stripped (DSP skels must stay intact; there is no NDK in CI anyway).
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += setOf("**/*.so")
+        }
+    }
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false

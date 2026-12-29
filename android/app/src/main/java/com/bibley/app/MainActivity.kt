@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var splash: View
     private var errorView: View? = null
     private lateinit var speech: SpeechBridge
+    private lateinit var llm: LLMBridge
     private val main = Handler(Looper.getMainLooper())
     private val site: Uri = Uri.parse(BuildConfig.SITE_URL)
     private var shimScript: String = ""
@@ -127,6 +128,8 @@ class MainActivity : ComponentActivity() {
         web.addJavascriptInterface(UiBridge(this), "BibleyNativeUi")
         web.addJavascriptInterface(MediaBridge(this), "BibleyNativeMedia")
         web.addJavascriptInterface(speech, "BibleyNativeSpeech")
+        llm = LLMBridge(this)
+        web.addJavascriptInterface(llm, "BibleyNativeLLM")
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -466,6 +469,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         speech.destroy()
+        llm.detach()
         if (BibleyApp.activity?.get() === this) BibleyApp.activity = null
         try { (web.parent as? ViewGroup)?.removeView(web); web.destroy() } catch (e: Exception) {}
         super.onDestroy()

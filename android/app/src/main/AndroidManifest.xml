@@ -69,6 +69,23 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".NativeAiActivity"
+            android:exported="true"
+            android:label="Phone AI"
+            android:theme="@style/Theme.Bibley"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bibley" android:host="native-ai" />
+            </intent-filter>
+        </activity>
+
+        <!-- Snapdragon NPU (FastRPC) for the Phone AI engine; optional. -->
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+
         <service
             android:name=".MediaService"
             android:exported="false"
