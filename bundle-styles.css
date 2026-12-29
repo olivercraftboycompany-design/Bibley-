@@ -4392,6 +4392,9 @@ a.bf-row.bf-discord { text-decoration: none; color: inherit; }
 /* own messages share the .bf-me class with the profile bar; keep the bar's box (margin, padding, background) off them */
 .bf-stream .bf-msg.bf-me { margin: 0; padding: 0; border-radius: 0; background: none; align-items: flex-start; gap: 10px; }
 
+/* 2026-12-28 danger sections: the heading reads red so the risk is clear before the button */
+html :is(.bf-root, .bf-sheet-wrap) .bf-fsec.bf-danger .bf-fh, .bf-danger > .bf-fh { color: var(--bf-danger); }
+
 html.btm-pal.btm-sunset { --bg: #572540; --bg-header: #270f42; --bg-panel: #4d2138; --ink: #fffcf8; --ink-dim: #fffcf8cc; --ink-faint: #fffcf8a3; --gold: #ffd497; --gold-soft: #ffe6c3; --border: #ffd49745; --panel-border: #754c61; --ui-hair: #ffd4972e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #ffd49724; --st8-red: #ffd3cd; --btm-bg1: #321355; --btm-bg2: #9d4719; }
 html.btm-pal.btm-aurora { --bg: #21466d; --bg-header: #09424b; --bg-panel: #1d3e60; --ink: #f7fefd; --ink-dim: #f7fefdcc; --ink-faint: #f7fefda3; --gold: #7ff0d6; --gold-soft: #b5f6e7; --border: #7ff0d645; --panel-border: #486787; --ui-hair: #7ff0d62e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #7ff0d624; --st8-red: #fdaba3; --btm-bg1: #0b5560; --btm-bg2: #4b2a85; }
 html.btm-pal.btm-ocean { --bg: #0c2a40; --bg-header: #092132; --bg-panel: #0b2538; --ink: #f5fbfe; --ink-dim: #f5fbfecc; --ink-faint: #f5fbfea3; --gold: #5fc3ec; --gold-soft: #a3dcf4; --border: #5fc3ec45; --panel-border: #365062; --ui-hair: #5fc3ec2e; --ui-surface: #ffffff0d; --ui-surface-2: #ffffff14; --ui-press: #5fc3ec24; --st8-red: #ff8a80; --btm-bg1: #0c2a40; --btm-bg2: #0c2a40; }

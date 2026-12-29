@@ -13,8 +13,43 @@
 
   var COLORS = { red: '#e66b74', orange: '#cf8b38', green: '#42aa80', blue: '#5b9de4', violet: '#ae80db' };
   // 2026-12-25 highlighter colours: ==text== is yellow, <hl:green>text</hl> the others
-  var HL = { yellow: '#f3d35b', green: '#86d7a6', blue: '#93c5fd', pink: '#f6a8cb', orange: '#f8b878' };
+  var HL = { yellow: '#f3d35b', green: '#86d7a6', blue: '#93c5fd', pink: '#f6a8cb', orange: '#f8b878', gold: '#e9c46f', purple: '#c9a6f2' };
+  // 2026-12-28 the selection popover offers gold, green, blue, pink and purple; yellow (==text==) and orange stay for older notes.
   var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  // 2026-12-28 text size + fonts: <size:small|large|huge>text</size> (larger kept for older notes) and <font:key>text</font>.
+  // Only these keys render; anything else stays plain text. Fonts load from Google Fonts (display=swap) the first time a note uses one.
+  var SIZES = { small: 'Small', large: 'Large', larger: 'Extra large', huge: 'Huge' };
+  var FONTS = {
+    fraunces: ['Fraunces', "'Fraunces', Georgia, serif", 'Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400'],
+    playfair: ['Playfair Display', "'Playfair Display', Georgia, serif", 'Playfair+Display:ital,wght@0,400;0,700;1,400'],
+    cormorant: ['Cormorant Garamond', "'Cormorant Garamond', Garamond, Georgia, serif", 'Cormorant+Garamond:ital,wght@0,400;0,700;1,400'],
+    garamond: ['EB Garamond', "'EB Garamond', Garamond, Georgia, serif", 'EB+Garamond:ital,wght@0,400;0,700;1,400'],
+    cinzel: ['Cinzel', "'Cinzel', 'Trajan Pro', Georgia, serif", 'Cinzel:wght@400;700'],
+    baskerville: ['Libre Baskerville', "'Libre Baskerville', Baskerville, Georgia, serif", 'Libre+Baskerville:ital,wght@0,400;0,700;1,400'],
+    lora: ['Lora', "'Lora', Georgia, serif", 'Lora:ital,wght@0,400;0,700;1,400'],
+    vibes: ['Great Vibes', "'Great Vibes', 'Snell Roundhand', cursive", 'Great+Vibes'],
+    dancing: ['Dancing Script', "'Dancing Script', 'Brush Script MT', cursive", 'Dancing+Script:wght@400;700'],
+    caveat: ['Caveat', "'Caveat', 'Bradley Hand', cursive", 'Caveat:wght@400;700'],
+    merriweather: ['Merriweather', "'Merriweather', Georgia, serif", 'Merriweather:ital,wght@0,400;0,700;1,400']
+  };
+  var fontLinks = {};
+  function addCss(href) {
+    if (typeof document === 'undefined' || fontLinks[href]) return; fontLinks[href] = 1;
+    try { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.setAttribute('data-mde-font', ''); (document.head || document.documentElement).appendChild(l); } catch (_) {}
+  }
+  function loadFont(k) { if (own(FONTS, k)) addCss('https://fonts.googleapis.com/css2?family=' + FONTS[k][2] + '&display=swap'); }
+  // Picker previews fetch only the letters of the font's own name (&text=), so opening the menu stays light.
+  // The subset is registered under its own family ("Bibley Preview <name>") so it never stands in for the full
+  // font inside a note. Without the FontFace API the full font loads instead.
+  var previews = {};
+  function previewFont(k) {
+    if (!own(FONTS, k) || previews[k] || typeof document === 'undefined') return; previews[k] = 1;
+    if (!document.fonts || typeof FontFace === 'undefined' || typeof fetch === 'undefined') { loadFont(k); return; }
+    fetch('https://fonts.googleapis.com/css2?family=' + FONTS[k][2].split(':')[0] + '&text=' + encodeURIComponent(FONTS[k][0]) + '&display=swap')
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (css) { var m = /url\((https:\/\/fonts\.gstatic\.com\/[^)\s]+)\)/.exec(css || ''); if (!m) return; var f = new FontFace('Bibley Preview ' + FONTS[k][0], 'url(' + m[1] + ')', { display: 'swap' }); document.fonts.add(f); return f.load(); })
+      .catch(function () { previews[k] = 0; });
+  }
   // [[note-id|title when linked]] or [[Title]]: a link to another note. The page sets BibleyMdEditor.noteLinks(ref, label)
   // to { id, title, state } (state: ok | trash | locked | missing | gone | unresolved) so the chip shows the current title.
   function noteChip(ref, label) {
@@ -30,7 +65,7 @@
   }
   function inl(t, leaf, depth) {
     depth = depth || 0; leaf = leaf || esc;
-    var rx = /\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g;
+    var rx = /\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl|font):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g;
     if (depth > 16) return leaf(t);
     var out = '', m, i = 0;
     while ((m = rx.exec(t))) {
@@ -38,19 +73,19 @@
       var body = m.slice(1,7).find(function (x) { return x !== undefined; }) || m[9] || m[10], inner;
       var tags = ['b','i','i','mark','s','u'], k = m.slice(1,7).findIndex(function (x) { return x !== undefined; });
       var token = m[8], field = m[7], href = safeLink((m[11] || '').replace(MARKS, ''));
-      var allowed = field === 'color' ? own(COLORS, token) : field === 'hl' ? own(HL, token) : /^(small|large|larger)$/.test(token || '');
+      var allowed = field === 'color' ? own(COLORS, token) : field === 'hl' ? own(HL, token) : field === 'font' ? own(FONTS, token) : own(SIZES, token || '');
       if (k === -1 && !href && !(field && allowed)) continue;
       out += leaf(t.slice(i, m.index)); i = rx.lastIndex;
       inner = inl(body, href ? esc : leaf, depth + 1);
       if (k >= 0) out += '<' + tags[k] + (k === 2 ? ' data-u="1"' : '') + '>' + inner + '</' + tags[k] + '>';
       else if (href) out += '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
       else if (field === 'hl') out += '<mark data-md-hl="' + token + '">' + inner + '</mark>';
-      else out += '<span data-md-' + field + '="' + token + '">' + inner + '</span>';
+      else { if (field === 'font') loadFont(token); out += '<span data-md-' + field + '="' + token + '">' + inner + '</span>'; }
     }
     return out + leaf(t.slice(i));
   }
   function stripInline(t) {
-    return t.replace(/\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g,
+    return t.replace(/\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)|==([^\n]+?)==|~~([^\n]+?)~~|<u>([^\n]+?)<\/u>|<(color|size|hl|font):([a-z]+)>([^\n]+?)<\/\7>|\[([^\]\n]+)\]\(([^\s)]+)\)|\[\[([^\[\]\n|]{1,120})(?:\|([^\[\]\n]{0,200}))?\]\]/g,
       function (m, b, i, u, h, s, ul, k, v, x, label, href, nref, nlabel) {
         if (nref !== undefined) { var api = window.BibleyMdEditor, r = null; try { r = api && typeof api.noteLinks === 'function' ? api.noteLinks(nref, nlabel) : null; } catch (_) {} return (r && r.title) || nlabel || nref; }
         return stripInline(b || i || u || h || s || ul || x || label); });
@@ -149,7 +184,8 @@
     if (/^(S|STRIKE|DEL)$/.test(tag)) s = wrap('~~', s);
     if (tag === 'U') core('<u>', '</u>');
     if (Object.prototype.hasOwnProperty.call(COLORS, attr('data-md-color'))) core('<color:' + attr('data-md-color') + '>', '</color>');
-    if (/^(small|large|larger)$/.test(attr('data-md-size'))) core('<size:' + attr('data-md-size') + '>', '</size>');
+    if (own(SIZES, attr('data-md-size') || '')) core('<size:' + attr('data-md-size') + '>', '</size>');
+    if (own(FONTS, attr('data-md-font') || '')) core('<font:' + attr('data-md-font') + '>', '</font>');
     var href = tag === 'A' && safeLink(attr('href')); if (href) core('[', '](' + href.replace(/\)/g, '%29') + ')');
     return s;
   }
@@ -378,6 +414,8 @@
         else if (t === "OL") s.ol = true;
         else if (t === "UL") { if (n.classList.contains("snb-cl")) s.cl = true; else s.ul = true; }
         else if ((t === "B" || t === "STRONG") && !("b" in s)) s.b = true;
+        else if (t === "TABLE") s.table = true;
+        else if (t === "U") s.u = true; else if (t === "S" || t === "DEL" || t === "STRIKE") s.strike = true;
       }
       return s;
     }
@@ -388,6 +426,13 @@
     }
     document.addEventListener("selectionchange", onSel);
 
+    function stepSize(dir) {
+      var cur = inlineAt('size'), order = ['small', null, 'large', 'huge'];
+      var i = cur === 'larger' ? (dir > 0 ? 2 : 3) : Math.max(0, order.indexOf(cur));
+      var j = Math.max(0, Math.min(order.length - 1, i + dir));
+      if (j === i && cur !== 'larger') return false;
+      return format('size', order[j]);
+    }
     var execing = false;
     function exec(cmd) {
       if (execing) return; execing = true;
@@ -401,6 +446,73 @@
       try { document.execCommand("styleWithCSS", false, false); } catch (e) {}
       document.execCommand(cmd === "b" ? "bold" : "italic", false, null);
       emit(); pushState();
+    }
+
+    // Text size / font on the selection, done on the DOM so it nests cleanly with bold, links and lines:
+    // every selected text piece is lifted out of any span of the same kind and, unless token is null
+    // (Normal / Default), wrapped in its own span. With no selection the style applies to what is typed next.
+    function format(field, token) {
+      var attr = 'data-md-' + field;
+      if (token != null && !(field === 'size' ? own(SIZES, token) : field === 'font' ? own(FONTS, token) : field === 'hl' ? own(HL, token) : false)) return false;
+      var isMine = function (p) { return p.nodeType === 1 && (p.hasAttribute(attr) || (field === 'hl' && p.tagName === 'MARK')); }, tagFor = field === 'hl' ? 'mark' : 'span';
+      if (!curRange()) {
+        try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+        if (lastRange && inEl(lastRange.startContainer)) { var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(lastRange); }
+      }
+      var r0 = curRange(); if (!r0) return false;
+      var r = fixRange(r0), pieces = [], collapsed = r.collapsed;
+      var skip = function (n) { for (var p = n.parentNode; p && p !== el; p = p.parentNode) if (p.nodeType === 1 && (p.tagName === 'PRE' || p.getAttribute('contenteditable') === 'false')) return true; return false; };
+      if (collapsed) {
+        var zw = document.createTextNode('\u200B'); r.insertNode(zw); pieces.push(zw);
+      } else {
+        var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, list = [];
+        while ((n = w.nextNode())) if (r.intersectsNode(n) && !skip(n)) list.push(n);
+        list.forEach(function (t) {
+          var a = t === r.startContainer ? r.startOffset : 0, b = t === r.endContainer ? r.endOffset : t.data.length;
+          if (b <= a || !t.data.slice(a, b).replace(ZW, '')) return;
+          if (b < t.data.length) t.splitText(b);
+          if (a > 0) t = t.splitText(a);
+          pieces.push(t);
+        });
+      }
+      if (!pieces.length) return false;
+      var hasText = function (x) { return !!(x.textContent || '').replace(ZW, ''); };
+      pieces.forEach(function (t) {
+        var anc = null;
+        for (var p = t.parentNode; p && p !== el; p = p.parentNode) if (isMine(p)) anc = p;
+        if (anc) {
+          var after = document.createRange(); after.setStartAfter(t); after.setEnd(anc, anc.childNodes.length);
+          var tail = after.extractContents(), mid = document.createRange(); mid.setStartBefore(t); mid.setEnd(anc, anc.childNodes.length);
+          var body = mid.extractContents(), nxt = anc.nextSibling;
+          anc.parentNode.insertBefore(body, nxt);
+          if (hasText(tail)) { var cl = anc.cloneNode(false); cl.appendChild(tail); anc.parentNode.insertBefore(cl, nxt); }
+          if (!hasText(anc)) anc.parentNode.removeChild(anc);
+        }
+        if (token != null) {
+          var prev = t.previousSibling, sp;
+          if (!collapsed && prev && prev.nodeType === 1 && prev.tagName === tagFor.toUpperCase() && prev.getAttribute(attr) === token) sp = prev;
+          else { sp = document.createElement(tagFor); sp.setAttribute(attr, token); t.parentNode.insertBefore(sp, t); }
+          sp.appendChild(t);
+        }
+      });
+      if (field === 'font' && token) loadFont(token);
+      var nr = document.createRange(), first = pieces[0], lastP = pieces[pieces.length - 1];
+      if (collapsed) { nr.setStart(first, 1); nr.collapse(true); }
+      else { nr.setStart(first, 0); nr.setEnd(lastP, lastP.data.length); }
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr); lastRange = nr.cloneRange();
+      emit(); pushState();
+      return true;
+    }
+    // The size or font at the caret (null = Normal / Default).
+    function inlineAt(field) {
+      var r = curRange() || (lastRange && inEl(lastRange.startContainer) ? lastRange : null); if (!r) return null;
+      var attr = 'data-md-' + field;
+      for (var n = r.startContainer; n && n !== el; n = n.parentNode) {
+        if (n.nodeType !== 1) continue;
+        if (n.hasAttribute(attr)) return n.getAttribute(attr);
+        if (field === 'hl' && n.tagName === 'MARK') return 'yellow';
+      }
+      return null;
     }
 
     function blockShortcut() {
@@ -483,6 +595,11 @@
       if (mod && !e.altKey && k === "z") { e.preventDefault(); if (e.shiftKey) { if (opts.onRedo) opts.onRedo(); } else if (opts.onUndo) opts.onUndo(); return; }
       if (mod && !e.altKey && k === "y") { e.preventDefault(); if (opts.onRedo) opts.onRedo(); return; }
       if (mod && !e.altKey && (k === "b" || k === "i")) { e.preventDefault(); exec(k); return; }
+      // Ctrl/Cmd+Shift+< smaller, Ctrl/Cmd+Shift+> bigger
+      if (mod && e.shiftKey && !e.altKey && (k === "<" || k === ">" || e.code === "Comma" || e.code === "Period")) {
+        e.preventDefault(); var dir = (k === ">" || e.code === "Period") ? 1 : -1;
+        if (opts.onSize) opts.onSize(dir); else stepSize(dir); return;
+      }
       if (e.key === "Tab" && !mod) {
         var r = curRange(), ln = r && lineEl(r.startContainer);
         if (ln && ln.tagName === "PRE") { e.preventDefault(); document.execCommand("insertText", false, "  "); }
@@ -528,6 +645,9 @@
       sync: function () { emit(); return last; },
       selectionMd: selectionMd,
       exec: exec,
+      format: format,
+      inlineAt: inlineAt,
+      stepSize: stepSize,
       editLines: editLines,
       state: state,
       focus: function () { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } },
@@ -536,5 +656,5 @@
     };
   }
 
-  window.BibleyMdEditor = { version: "7.6", hl: HL, tableCells: tableCells, noteLinks: (window.BibleyMdEditor && window.BibleyMdEditor.noteLinks) || null, mdToHtml: mdToHtml, domToMd: domToMd, inl: inl, stripInline: stripInline, safeLink: safeLink, tableAt: tableAt, tableHtml: tableHtml, indAttrs: indAttrs, colors: COLORS, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
+  window.BibleyMdEditor = { version: "7.7", hl: HL, sizes: SIZES, fonts: FONTS, loadFont: loadFont, previewFont: previewFont, tableCells: tableCells, noteLinks: (window.BibleyMdEditor && window.BibleyMdEditor.noteLinks) || null, mdToHtml: mdToHtml, domToMd: domToMd, inl: inl, stripInline: stripInline, safeLink: safeLink, tableAt: tableAt, tableHtml: tableHtml, indAttrs: indAttrs, colors: COLORS, create: create, withMarkers: withMarkers, clampPos: clampPos, MS: MS, ME: ME };
 })();

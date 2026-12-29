@@ -35,6 +35,24 @@
     copy: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
     trash: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
     edit: sv('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
+    under: sv('<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>'),
+    strike: sv('<path d="M16 6.8C15.2 5.3 13.8 4.5 12 4.5c-2.5 0-4.3 1.3-4.3 3.3 0 1.3.8 2.3 2.4 2.9M4 12h16M8 17c.8 1.6 2.3 2.5 4.3 2.5 2.6 0 4.4-1.4 4.4-3.5 0-.8-.3-1.5-.8-2"/>'),
+    color: sv('<path d="M6.5 15.5L12 3l5.5 12.5M8.6 10.8h6.8"/><path d="M4 20h16" stroke-width="3"/>'),
+    clear: sv('<path d="M6 5h11M11.5 5L8.5 17M4 4l16 16"/>'),
+    indent: sv('<path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9.5l3.5 2.5L4 14.5"/>'),
+    outdent: sv('<path d="M4 5h16M11 10h9M11 14h9M4 19h16M7.5 9.5L4 12l3.5 2.5"/>'),
+    stamp: sv('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>'),
+    omega: sv('<path d="M5 19h4.5v-2.3A6.6 6.6 0 0 1 12 4.5a6.6 6.6 0 0 1 2.5 12.2V19H19"/>'),
+    table: sv('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14"/>'),
+    rowAdd: sv('<rect x="3.5" y="3.5" width="17" height="9" rx="1.5"/><path d="M3.5 8h17M12 15.5v5M9.5 18h5"/>'),
+    rowDel: sv('<rect x="3.5" y="3.5" width="17" height="9" rx="1.5"/><path d="M3.5 8h17M9.5 18h5"/>'),
+    colAdd: sv('<rect x="3.5" y="3.5" width="9" height="17" rx="1.5"/><path d="M8 3.5v17M15.5 12h5M18 9.5v5"/>'),
+    colDel: sv('<rect x="3.5" y="3.5" width="9" height="17" rx="1.5"/><path d="M8 3.5v17M15.5 12h5"/>'),
+    h1: sv('<path d="M4 6v12M12 6v12M4 12h8M16.5 9l2.5-1.8V18"/>'),
+    h2: sv('<path d="M4 6v12M12 6v12M4 12h8M16 10a2.2 2.2 0 0 1 4.3.4c0 1.7-4.3 4.2-4.3 7.6h4.5"/>'),
+    h3: sv('<path d="M4 6v12M12 6v12M4 12h8M16 8.5h4l-2.2 3.2a2.7 2.7 0 1 1-2 4.7"/>'),
+    tsize: sv('<path d="M2.5 19L8 5l5.5 14M4.6 14h6.8"/><path d="M14.5 19l3.25-8 3.25 8M15.7 16.2h4.1"/>'),
+    font: sv('<path d="M5 19c3-1 4-4 5-8l1.6-5.2c.4-1.2 1.3-1.8 2.4-1.8 1.4 0 2.3 1 2.1 2.3M7.5 11.5h8"/><path d="M15 19c-1.6 0-2.4-1-2-2.4.5-1.6 2.3-2.6 4.6-2.6h.4l-1 4.9M20.5 19h-3.7"/>'),
     book: sv('<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4zM5 18a2 2 0 0 1 2-2h11"/>'),
     marker: sv('<path d="M15 4l5 5-9 9H6v-5l9-9zM4 21h8"/>'),
     bm: sv('<path d="M7 4h10v16l-5-4-5 4V4z"/>'),
@@ -820,7 +838,7 @@
     detachDictation();
     const ed = $(".snbx-ed"), c = cur, n = c.n, imp = c.imp, nbs = books(), md = imp ? "preview" : c.displayMode || mode();
     const bk = c.book ? bookOf(c.book) : null, pi = bk ? Math.max(0, bk.pages.findIndex(p => p.id === n.id)) : 0, pN = bk ? bk.pages.length : 0;
-    const tb = (f, ic, label, pressed = false, cls = "") => `<button type="button" class="${cls}" data-f="${f}" aria-label="${label}" title="${label}"${pressed ? ' aria-pressed="false"' : ""}>${ic}</button>`;
+    const tb = (f, ic, label, pressed = false, cls = "", extra = "") => `<button type="button" class="${cls}" data-f="${f}" aria-label="${esc(label)}" title="${esc(label)}"${pressed ? ' aria-pressed="false"' : ""} ${extra}>${ic}</button>`;
     const bibleOn = !$(".snbx-bible").hidden;
     const context = bk ? bk.title || "Untitled book" : "";
     const btn = (a, icon, label, text, extra = "", cls = "") => `<button type="button" class="snbx-action ${cls}" data-a="${a}" aria-label="${label}" title="${label}" ${extra}>${icon}${text ? `<span>${text}</span>` : ""}</button>`;
@@ -842,12 +860,13 @@
         ${btn("focus", I.focus, "Focus mode", "", "", "snbx-extra-action")}
         ${btn("more", I.more, "More actions", "", 'aria-haspopup="dialog"')}</div>
       </div>
-      ${imp ? "" : `<div class="snbx-tools" role="group" aria-label="Formatting">
-        <div class="snbx-tool-group">${tb("h1", "H1", "Heading 1", true, "snbx-extra-format")}${tb("h2", "H2", "Heading 2", true, "snbx-extra-format")}${tb("h3", "H3", "Heading 3", true, "snbx-extra-format")}${tb("b", I.bold, "Bold", true)}${tb("i", I.ital, "Italic", true)}</div>
-        <div class="snbx-tool-group snbx-extra-format">${tb("quote", I.quote, "Blockquote", true)}${tb("callout", I.callout, "Callout")}${tb("code", I.code, "Code block", true)}</div>
-        <div class="snbx-tool-group snbx-extra-format">${tb("ul", I.list, "Bullet list", true)}${tb("ol", I.ol, "Numbered list", true)}${tb("cl", I.check, "Checklist", true)}${tb("hr", I.hr, "Divider")}</div>
-        <div class="snbx-tool-group snbx-format-group">${btn("format", I.edit, "Format", "Format", 'aria-haspopup="dialog"', "snbx-format-button")}</div>
-        <div class="snbx-tool-group">${tb("undo", I.undo, "Undo")}${tb("redo", I.redo, "Redo")}</div>
+      ${imp ? "" : `<div class="snbx-tools" role="toolbar" aria-label="Formatting">
+        <div class="snbx-tool-group" data-g="history">${tb("undo", I.undo, `Undo (${KEYMOD}Z)`)}${tb("redo", I.redo, `Redo (${KEYMOD}Shift+Z)`)}</div>
+        <div class="snbx-tool-group" data-g="text">${tb("b", I.bold, `Bold (${KEYMOD}B)`, true)}${tb("i", I.ital, `Italic (${KEYMOD}I)`, true)}${tb("u", I.under, "Underline", true)}${tb("strike", I.strike, "Strikethrough", true)}${tb("color", I.color, "Text color", false, "", 'aria-haspopup="dialog"')}${tb("size", I.tsize, `Text size (${KEYMOD}Shift+< smaller, ${KEYMOD}Shift+> bigger)`, false, "", 'aria-haspopup="dialog"')}${tb("font", I.font, "Font", false, "", 'aria-haspopup="dialog"')}${tb("clear", I.clear, "Clear formatting")}</div>
+        <div class="snbx-tool-group" data-g="block">${tb("h1", I.h1, "Heading 1", true)}${tb("h2", I.h2, "Heading 2", true)}${tb("h3", I.h3, "Heading 3", true)}${tb("quote", I.quote, "Blockquote", true)}${tb("callout", I.callout, "Callout", true)}${tb("code", I.code, "Code block", true)}</div>
+        <div class="snbx-tool-group" data-g="list">${tb("ul", I.list, "Bullet list", true)}${tb("ol", I.ol, "Numbered list", true)}${tb("cl", I.check, "Checklist", true)}${tb("indent", I.indent, "Indent list item")}${tb("outdent", I.outdent, "Outdent list item")}${tb("hr", I.hr, "Divider")}</div>
+        <div class="snbx-tool-group" data-g="insert">${tb("link", I.link, "Insert link", false, "", 'aria-haspopup="dialog"')}${tb("stamp", I.stamp, "Insert date and time")}${tb("symbols", I.omega, "Insert symbol", false, "", 'aria-haspopup="dialog"')}${tb("table", I.table, "Insert table", false, "", 'aria-haspopup="dialog"')}</div>
+        <div class="snbx-tool-group snbx-table-ops" data-g="table" hidden>${tb("trow+", I.rowAdd, "Add table row")}${tb("trow-", I.rowDel, "Remove table row")}${tb("tcol+", I.colAdd, "Add table column")}${tb("tcol-", I.colDel, "Remove table column")}</div>
         <div class="snbx-tool-group snbx-verse-group">${btn("verse", I.book, "Insert verse", "Verse", 'aria-expanded="false"')}</div>
         ${prefs?.helper ? `<div class="snbx-tool-group snbx-writing-shortcuts">${btn("feedback", WH().icons.feedback, "Get feedback", "Feedback")}</div>` : ""}
         ${prefs?.proverb ? `<div class="snbx-tool-group snbx-writing-shortcuts">${btn("proverb", WH().icons.proverb, "Proverb maker", "Proverb")}</div>` : ""}
@@ -881,9 +900,9 @@
     const pin = $('[data-a="pin"]', ed); if (pin) pin.onclick = togglePin;
     if (!imp) {
       const preserveCaret = el => el.addEventListener("mousedown", e => e.preventDefault());
-      const verse = $('[data-a="verse"]', ed), format = $('[data-a="format"]', ed);
-      for (const el of [verse, $('[data-a="bible"]', ed), format]) preserveCaret(el);
-      verse.onclick = insertVerse; format.onclick = e => formatMenu(e.currentTarget);
+      const verse = $('[data-a="verse"]', ed);
+      for (const el of [verse, $('[data-a="bible"]', ed)]) preserveCaret(el);
+      verse.onclick = insertVerse;
       $('[data-a="grammar"]', ed).onclick = grammar;
       const postButton = $('[data-a="post"]', ed); if (postButton) postButton.onclick = bk ? postPage : postNote;
       const feedback = $('[data-a="feedback"]', ed), proverb = $('[data-a="proverb"]', ed);
@@ -910,8 +929,10 @@
       const wel = $(".snb-wys", ed);
       if (wel) wys = MDE().create(wel, { md: ta.value, placeholder: "Write here. Verse references like John 3:16 become links. Use Insert verse to add Scripture.",
         onChange: md => { ta.value = md; clearTimeout(st2); st2 = setTimeout(snap, 400); dirty(); refresh(); },
-        onUndo: () => step(-1), onRedo: () => step(1),
-        onState: s => ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { const on = !!s[b.dataset.f]; b.classList.toggle("on", on); if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on); }) });
+        onUndo: () => step(-1), onRedo: () => step(1), onSize: d => { snap(); wys.stepSize(d); },
+        onState: s => { ed.querySelectorAll(".snbx-tools [data-f]").forEach(b => { const on = !!s[b.dataset.f]; b.classList.toggle("on", on); if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on); });
+          const ops = $(".snbx-table-ops", ed); if (ops && ops.hidden === !!s.table) { ops.hidden = !s.table; toolsFade(); } } });
+      wireToolsScroll($(".snbx-tools", ed));
       snap();
       if (!bk) wireLinkAc(ta, wel);
     }
@@ -1005,6 +1026,7 @@
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); step(1); return; }
     if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); tool("b"); return; }
     if (mod && e.key.toLowerCase() === "i") { e.preventDefault(); tool("i"); return; }
+    if (mod && e.shiftKey && !e.altKey && (e.key === "<" || e.key === ">" || e.code === "Comma" || e.code === "Period")) { e.preventDefault(); stepSizeTa(e.key === ">" || e.code === "Period" ? 1 : -1); return; }
     if (e.key !== "Enter" || e.shiftKey) return;
     const v = ta.value, s = ta.selectionStart, ls = v.lastIndexOf("\n", s - 1) + 1, line = v.slice(ls, s);
     const m = line.match(/^(\s*(?:[-*]\s\[[ xX]\]\s|[-*\u2022]\s|(\d+)[.)]\s|>\s?))(.*)$/); if (!m) return; e.preventDefault(); snap();
@@ -1020,6 +1042,9 @@
   }
   function tool(f, btn, hasSelection = false) {
     const ta = $(".snb-ta"); if (!ta) return;
+    if (f === "size") return sizeMenu(btn);
+    if (f === "font") return fontMenu(btn);
+    toolAnchor = btn && btn.closest && btn.closest(".snbx-tools") ? btn : null;
     if (TOOL_EXTRA.some(x => x[0] === f) && f !== "h3") return extraTool(f, hasSelection);
     if (f === "undo") return step(-1); if (f === "redo") return step(1);
     if (f === "verse") return insertVerse();
@@ -1087,21 +1112,117 @@
     toast(want ? "Note pinned" : "Note unpinned"); refreshSide(); relist();
   }
   const actionRow = (a, label, icon) => `<button type="button" class="snbx-mi" data-choice="${a}" aria-label="${esc(label)}">${icon || ""}<span>${label}</span></button>`;
-  function formatMenu(anchor) {
-    if (wysOn()) wysToTa();
-    const choices = [["h1", "Heading 1", "<b>H1</b>"], ["h2", "Heading 2", "<b>H2</b>"], ["h3", "Heading 3", "<b>H3</b>"], ["ul", "Bullet list", I.list], ["quote", "Blockquote", I.quote], ["callout", "Callout", I.callout], ["code", "Code block", I.code], ["ol", "Numbered list", I.ol], ["cl", "Checklist", I.check], ["hr", "Divider", I.hr]];
-    modal("Format note", `<div class="snbx-menu"><div class="snbx-fmt-list"><div><div class="snbx-mt">Text &amp; insert</div>${TOOL_EXTRA.filter(x => !TABLE_TOOLS.includes(x[0])).map(x => actionRow(...x)).join("")}</div><div><div class="snbx-mt">Block style</div>${choices.map(x => actionRow(...x)).join("")}<div class="snbx-mt">Table</div>${TOOL_EXTRA.filter(x => TABLE_TOOLS.includes(x[0])).map(x => actionRow(...x)).join("")}</div></div></div>`, el => {
-      el.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { closeModal(); tool(b.dataset.choice, b, true); });
-    }, { anchor });
+  let toolAnchor = null;
+  // 2026-12-28 every formatting tool lives in the one toolbar row. It scrolls sideways inside its own bounds
+  // (no scrollbar), with soft fades on whichever side has more tools; a mouse wheel scrolls it sideways too.
+  function toolsFade() {
+    const t = root && $(".snbx-tools"); if (!t) return;
+    const max = t.scrollWidth - t.clientWidth;
+    t.classList.toggle("fade-l", t.scrollLeft > 2); t.classList.toggle("fade-r", max - t.scrollLeft > 2);
   }
+  function wireToolsScroll(t) {
+    if (!t) return;
+    t.addEventListener("scroll", toolsFade, { passive: true });
+    t.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && t.scrollWidth > t.clientWidth) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    t.addEventListener("focusin", e => { const b = e.target.closest("button"); if (b) b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+    if (window.ResizeObserver) new ResizeObserver(toolsFade).observe(t);
+    requestAnimationFrame(toolsFade);
+  }
+  // 2026-12-28 highlight by selecting: a small swatch bar floats by the selection (above it with a mouse,
+  // below it on touch so Android's own copy/paste bar keeps its place). Stored as <hl:colour>…</hl>.
+  const HL_CHOICES = [["gold", "Gold"], ["green", "Green"], ["blue", "Blue"], ["pink", "Pink"], ["purple", "Purple"]];
+  let hlT = 0, hlDown = false;
+  function hlPop(make) {
+    const work = root && $(".snbx-work"); if (!work) return null;
+    let p = $(".snbx-hlpop", work);
+    if (!p && make && MDE()) {
+      p = h(`<div class="snbx-hlpop" role="toolbar" aria-label="Highlight" hidden>${HL_CHOICES.map(([k, l]) => `<button type="button" class="snbx-hl-sw" data-hl="${k}" aria-label="Highlight ${l.toLowerCase()}" title="${l}" aria-pressed="false"><i class="snbx-hl-dot" data-hl-dot="${k}"></i></button>`).join("")}<span class="snbx-hl-sep" aria-hidden="true"></span><button type="button" class="snbx-hl-sw snbx-hl-none" data-hl="" aria-label="Remove highlight" title="Remove highlight">${sv('<path d="M15 4l5 5-9 9H6v-5l9-9zM4 4l16 16"/>', 18)}</button></div>`);
+      const wel = $(".snb-wys", work); (wel || work.firstChild).after(p);
+      const down = e => { e.preventDefault(); hlDown = true; };
+      p.addEventListener("pointerdown", down); p.addEventListener("mousedown", e => e.preventDefault());
+      document.addEventListener("pointerup", () => { setTimeout(() => { hlDown = false; }, 60); }, true);
+      p.addEventListener("click", e => { const b = e.target.closest("[data-hl]"); if (!b || !wysOn()) return; snap(); wys.format("hl", b.dataset.hl || null); hlDown = false; setTimeout(hlShow, 0); });
+      p.addEventListener("keydown", e => {
+        const bs = [...p.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+        if (e.key === "Escape") { e.preventDefault(); p.hidden = true; focusEditor(); }
+        else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].focus(); }
+      });
+      p.addEventListener("focusout", e => { if (!p.contains(e.relatedTarget) && !(wel && wel.contains(e.relatedTarget))) p.hidden = true; });
+    }
+    return p;
+  }
+  function hlShow() {
+    const p = hlPop(true); if (!p || hlDown) return;
+    const sel = getSelection(), wel = $(".snb-wys"), r = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const ok = wel && wysOn() && r && !sel.isCollapsed && wel.contains(r.commonAncestorContainer) && sel.toString().trim();
+    if (!ok) { if (!p.contains(document.activeElement)) p.hidden = true; return; }
+    const rects = [...r.getClientRects()].filter(x => x.width || x.height), first = rects[0] || r.getBoundingClientRect(), last = rects[rects.length - 1] || first;
+    const cur = wys.inlineAt("hl"); p.querySelectorAll("[data-hl]").forEach(b => b.setAttribute("aria-pressed", String(!!b.dataset.hl && b.dataset.hl === cur)));
+    p.hidden = false;
+    const work = p.offsetParent || $(".snbx-work"), wr = work.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const paper = $(".snbx-paper"), vr = paper ? paper.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+    const touch = matchMedia("(pointer: coarse)").matches, gap = touch ? 14 : 8;
+    const lo = Math.max(vr.left, 0) + 8, hi = Math.min(vr.right, innerWidth) - pr.width - 8;
+    let x = Math.min(Math.max((first.left + last.right) / 2 - pr.width / 2, lo), Math.max(lo, hi));
+    const above = first.top - pr.height - gap, below = last.bottom + gap;
+    let y = touch ? below : above;
+    if (!touch && y < Math.max(vr.top, 0) + 4) y = below;
+    if (touch && y + pr.height > Math.min(vr.bottom, innerHeight) - 4) y = above;
+    y = Math.min(Math.max(y, Math.max(vr.top, 0) + 4), Math.min(vr.bottom, innerHeight) - pr.height - 4);
+    p.style.left = Math.round(x - wr.left) + "px"; p.style.top = Math.round(y - wr.top) + "px";
+  }
+  document.addEventListener("selectionchange", () => { if (!root || !root.isConnected || !$(".snb-wys")) return; clearTimeout(hlT); hlT = setTimeout(hlShow, hlDown ? 250 : 140); });
+  window.addEventListener("resize", () => { const p = hlPop(false); if (p && !p.hidden) hlShow(); });
   const TOOL_EXTRA = [
     ["mark", "Highlight text", I.marker], ["u", "Underline", "<u>U</u>"], ["strike", "Strikethrough", "<s>S</s>"],
-    ["color", "Text color", "<b>A</b>"], ["size", "Text size", "<b>Aa</b>"], ["clear", "Clear formatting", "<b>Tx</b>"],
+    ["color", "Text color", "<b>A</b>"], ["size", "Text size", I.tsize], ["font", "Font", I.font], ["clear", "Clear formatting", "<b>Tx</b>"],
     ["indent", "Indent list item", "<b>⇥</b>"], ["outdent", "Outdent list item", "<b>⇤</b>"],
     ["link", "Insert link", I.link], ["stamp", "Insert date and time", "<b>◷</b>"], ["table", "Insert table", "<b>▦</b>"], ["symbols", "Insert symbol", "<b>Ω</b>"],
     ["trow+", "Add table row", "<b>+▤</b>"], ["trow-", "Remove table row", "<b>−▤</b>"], ["tcol+", "Add table column", "<b>+▥</b>"], ["tcol-", "Remove table column", "<b>−▥</b>"]
   ];
   const TABLE_TOOLS = ["table", "trow+", "trow-", "tcol+", "tcol-"];
+  // 2026-12-28 text size + fonts. Stored in the note as <size:k>…</size> / <font:k>…</font> (whitelisted in
+  // bibley-markdown-editor.js), so they survive reloads, sync, Preview, print, Writings and exports.
+  const KEYMOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "") ? "\u2318" : "Ctrl+";
+  const SIZE_CHOICES = [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["huge", "Huge"]];
+  const tick = sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16);
+  function applyInline(field, token) {
+    if (!cur || cur.imp) return;
+    if (wysOn()) { snap(); wys.format(field, token); return; }
+    const ta = $(".snb-ta"); if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, close = `</${field}>`;
+    let a = s, b = e; const before = v.slice(0, s).match(new RegExp(`<${field}:[a-z]+>$`));
+    if (before && v.slice(e).startsWith(close)) { a = s - before[0].length; b = e + close.length; }
+    let mid = v.slice(s, e).replace(new RegExp(`</?${field}(?::[a-z]+)?>`, "g"), "");
+    if (!mid && token) mid = "text";
+    const t = token ? mid.split("\n").map(l => l.trim() ? `<${field}:${token}>${l}${close}` : l).join("\n") : mid;
+    snap(); ta.setRangeText(t, a, b, "end");
+    const off = token && !mid.includes("\n") ? field.length + token.length + 3 : 0; ta.setSelectionRange(a + off, a + off + mid.length); ta.focus();
+    snap(); dirty(); refresh(true);
+  }
+  function stepSizeTa(dir) {
+    const ta = $(".snb-ta"); if (!ta) return; const m = ta.value.slice(0, ta.selectionStart).match(/<size:([a-z]+)>[^<\n]*$/);
+    const order = ["small", null, "large", "huge"], i = Math.max(0, order.indexOf(m ? (m[1] === "larger" ? "huge" : m[1]) : null));
+    applyInline("size", order[Math.max(0, Math.min(3, i + dir))]);
+  }
+  function sizeMenu(anchor) {
+    if (!cur || cur.imp) return;
+    const now = (wysOn() && wys.inlineAt("size")) || "normal";
+    modal("Text size", `<div class="snbx-menu snbx-type-menu" role="group" aria-label="Text size">${SIZE_CHOICES.map(([k, l]) => `<button type="button" class="snbx-mi" data-size="${k}" aria-pressed="${now === k}"><span class="snbx-type-sample" data-md-size="${k === "normal" ? "" : k}">${l}</span>${now === k ? tick : ""}</button>`).join("")}
+      <p class="snbx-type-hint">Applies to the selected text, or to what you type next. ${esc(KEYMOD)}Shift+&lt; smaller \u00b7 ${esc(KEYMOD)}Shift+&gt; bigger</p></div>`, el => {
+      el.querySelectorAll("[data-size]").forEach(b => b.onclick = () => { closeModal(false); applyInline("size", b.dataset.size === "normal" ? null : b.dataset.size); });
+    }, { anchor });
+  }
+  function fontMenu(anchor) {
+    if (!cur || cur.imp) return;
+    const F = MDE()?.fonts || {}, now = (wysOn() && wys.inlineAt("font")) || "default";
+    Object.keys(F).forEach(k => MDE().previewFont(k));
+    const row = (k, label, sample) => `<button type="button" class="snbx-mi" data-font="${k}" aria-pressed="${now === k}" aria-label="${esc(label)}">${sample}${now === k ? tick : ""}</button>`;
+    modal("Font", `<div class="snbx-menu snbx-type-menu snbx-font-menu" role="group" aria-label="Font">${row("default", "Default (Source Serif 4)", '<span class="snbx-type-sample snbx-font-default">Default <small>Source Serif 4</small></span>')}${Object.keys(F).map(k => row(k, F[k][0], `<span class="snbx-type-sample" data-font-preview="${k}">${esc(F[k][0])}</span>`)).join("")}
+      <p class="snbx-type-hint">Applies to the selected text, or to what you type next. Each font downloads the first time you use it, then works offline.</p></div>`, el => {
+      el.querySelectorAll("[data-font]").forEach(b => b.onclick = () => { closeModal(false); applyInline("font", b.dataset.font === "default" ? null : b.dataset.font); });
+    }, { anchor });
+  }
   function extraTool(f, hasSelection) {
     if (wysOn() && !hasSelection) wysToTa();
     const c = cur, ta = $(".snb-ta"); if (!ta) return;
@@ -1118,9 +1239,10 @@
       const t = mid.split("\n").map(line => line.trim() ? line.replace(/^(\s*(?:(?:[-*] \[[ xX]\]|[-*•]|\d+[.)]|#{1,3}|>) +)?)(.*?)(\s*)$/, "$1" + a + "$2" + b + "$3") : line).join("\n");
       put(t, s, e, t.startsWith(a) ? a.length : 0, t.endsWith(b) ? t.length - b.length : t.length);
     };
+    const anchor = toolAnchor; toolAnchor = null;
     const pick = (title, pairs, on) => modal(title, `<div class="snbx-picks">${pairs.map(([key, label]) => `<button type="button" class="fx-btn small" data-pick="${esc(key)}">${label}</button>`).join("")}</div>`, el => {
-      el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeModal(); on(b.dataset.pick); });
-    });
+      el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeModal(false); on(b.dataset.pick); });
+    }, { anchor });
     if (f === "mark") { const H = MDE().hl; return pick("Highlighter", Object.keys(H).map(k => [k, `<i class="snb-dot" style="background:${H[k]}"></i>${k[0].toUpperCase() + k.slice(1)}`]), k => k === "yellow" ? wrap("==", "==") : wrap(`<hl:${k}>`, "</hl>")); }
     if (f === "u") return wrap("<u>", "</u>");
     if (f === "strike") return wrap("~~", "~~");
@@ -1727,7 +1849,7 @@
       const form = $("form", el), msg = $("[role=status]", form);
       const hits = () => {
         const query = form.elements.find.value; if (!query) return [];
-        const hidden = [...ta.value.matchAll(/<\/?(?:u|color|size|hl)(?::[a-z]+)?>|\]\([^\s)]+\)|\[\[[^\[\]\n|]+\|?/g)].map(m => [m.index, m.index + m[0].length]);
+        const hidden = [...ta.value.matchAll(/<\/?(?:u|color|size|hl|font)(?::[a-z]+)?>|\]\([^\s)]+\)|\[\[[^\[\]\n|]+\|?/g)].map(m => [m.index, m.index + m[0].length]);
         const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), form.elements.exact.checked ? "gu" : "giu");
         return [...ta.value.matchAll(re)].filter(m => !hidden.some(([s,e]) => m.index < e && m.index + m[0].length > s));
       };
@@ -1852,10 +1974,10 @@
     const run = (txt,props = "") => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xml(txt)}</w:t></w:r>`;
     const inlines = (el,props = "") => Array.from(el.childNodes).map(n => {
       if (n.nodeType === 3) return run(n.data,props); if (n.nodeType !== 1) return "";
-      const styles = {B:"<w:b/>", I:"<w:i/>", S:"<w:strike/>", U:'<w:u w:val="single"/>', MARK:`<w:highlight w:val="${{green:"green",blue:"cyan",pink:"magenta",orange:"darkYellow"}[n.dataset.mdHl] || "yellow"}"/>`, A:'<w:u w:val="single"/>'};
-      const c = MDE().colors[n.dataset.mdColor], z = {small:19,large:28,larger:34}[n.dataset.mdSize];
+      const styles = {B:"<w:b/>", I:"<w:i/>", S:"<w:strike/>", U:'<w:u w:val="single"/>', MARK:`<w:highlight w:val="${{green:"green",blue:"cyan",pink:"magenta",orange:"darkYellow",purple:"darkMagenta",gold:"yellow"}[n.dataset.mdHl] || "yellow"}"/>`, A:'<w:u w:val="single"/>'};
+      const c = MDE().colors[n.dataset.mdColor], z = {small:19,large:28,larger:34,huge:40}[n.dataset.mdSize], fo = (MDE().fonts || {})[n.dataset.mdFont];
       if (n.tagName === "BR") return "<w:r><w:br/></w:r>";
-      return inlines(n,props+(styles[n.tagName]||"")+(c ? `<w:color w:val="${c.slice(1)}"/>` : "")+(z ? `<w:sz w:val="${z}"/>` : ""));
+      return inlines(n,props+(styles[n.tagName]||"")+(c ? `<w:color w:val="${c.slice(1)}"/>` : "")+(z ? `<w:sz w:val="${z}"/>` : "")+(fo ? `<w:rFonts w:ascii="${xml(fo[0])}" w:hAnsi="${xml(fo[0])}"/>` : ""));
     }).join("");
     const par = (x,opts = "") => `<w:p>${opts ? `<w:pPr>${opts}</w:pPr>` : ""}${x}</w:p>`;
     const node = el => {

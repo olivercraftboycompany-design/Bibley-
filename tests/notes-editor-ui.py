@@ -55,7 +55,9 @@ def check(browser, width, height):
     def set_md(t):
         page.evaluate('t=>{const el=document.querySelector(".snb-ta");el.value=t;el.dispatchEvent(new InputEvent("input",{bubbles:true}));}', t)
     def fmt(name):
-        button(page, 'Format').click(); page.locator('.snbx-modal').get_by_role('button', name=name, exact=True).click()
+        # 2026-12-28 every tool is in the toolbar row; highlight comes from the selection bar
+        if name == 'Highlight text': page.wait_for_timeout(300); return
+        page.locator(f'.snbx-tools button[aria-label^="{name}"]').first.click()
     def tool(key):
         button(page, 'More actions').click(); page.locator(f'.snbx-modal [data-m={key}]').click()
     def end():
@@ -157,10 +159,10 @@ def check(browser, width, height):
     # --- highlighter colours, every Format tool, sanitised links
     open_title('Totally new')
     def seed(t): set_md(t); end()
-    for colour, want in [('Green', '<hl:green>Mercy</hl>'), ('Pink', '<hl:pink>Mercy</hl>'), ('Yellow', '==Mercy==')]:
-        seed('Mercy'); select_first_line(); fmt('Highlight text'); button(page, colour).click(); expect(md).to_have_value(want)
+    for colour, want in [('green', '<hl:green>Mercy</hl>'), ('pink', '<hl:pink>Mercy</hl>'), ('gold', '<hl:gold>Mercy</hl>')]:
+        seed('Mercy'); select_first_line(); fmt('Highlight text'); page.locator(f'.snbx-hlpop [data-hl={colour}]').click(); expect(md).to_have_value(want)
     expect(body.locator('mark')).to_have_count(1)
-    seed('Mercy'); select_first_line(); fmt('Highlight text'); button(page, 'Blue').click(); expect(body.locator('mark[data-md-hl=blue]')).to_have_text('Mercy')
+    seed('Mercy'); select_first_line(); fmt('Highlight text'); page.locator('.snbx-hlpop [data-hl=blue]').click(); expect(body.locator('mark[data-md-hl=blue]')).to_have_text('Mercy')
     select_first_line(); fmt('Clear formatting'); expect(md).to_have_value('Mercy')
     for label, want in [('Underline', '<u>Mercy</u>'), ('Strikethrough', '~~Mercy~~')]:
         seed('Mercy'); select_first_line(); fmt(label); expect(md).to_have_value(want)
@@ -168,9 +170,9 @@ def check(browser, width, height):
     seed('Mercy'); select_first_line(); fmt('Text size'); button(page, 'Large').click(); expect(md).to_have_value('<size:large>Mercy</size>')
     seed('Point'); fmt('Heading 3'); expect(body.locator('h4')).to_have_text('Point')
     seed('- Task'); end(); fmt('Indent list item'); expect(md).to_have_value('  - Task'); fmt('Outdent list item'); expect(md).to_have_value('- Task')
-    seed('Mercy'); select_first_line(); fmt('Insert link'); page.locator('.snbx-modal [name=url]').fill('javascript:alert(1)'); button(page, 'Insert link').click()
+    seed('Mercy'); select_first_line(); fmt('Insert link'); page.locator('.snbx-modal [name=url]').fill('javascript:alert(1)'); page.locator('.snbx-modal').get_by_role('button', name='Insert link', exact=True).click()
     expect(page.locator('.snbx-modal [name=url]')).to_be_visible(); assert 'javascript' not in md.input_value()
-    page.locator('.snbx-modal [name=url]').fill('https://example.org/x'); button(page, 'Insert link').click(); expect(body.locator('a')).to_have_attribute('href', 'https://example.org/x')
+    page.locator('.snbx-modal [name=url]').fill('https://example.org/x'); page.locator('.snbx-modal').get_by_role('button', name='Insert link', exact=True).click(); expect(body.locator('a')).to_have_attribute('href', 'https://example.org/x')
     set_md('[bad](javascript:alert(1)) <script>alert(1)</script> <img src=x onerror=alert(1)>'); page.locator('[data-mode=preview]').click()
     expect(page.locator('.snbx-pv a[href^="javascript"]')).to_have_count(0); expect(page.locator('.snbx-pv script, .snbx-pv img')).to_have_count(0)
     page.locator('[data-mode=write]').click()
@@ -178,7 +180,7 @@ def check(browser, width, height):
     seed(''); fmt('Insert symbol'); button(page, 'α').click(); fmt('Insert symbol'); button(page, 'א').click(); fmt('Insert symbol'); button(page, '✝').click(); fmt('Insert symbol'); button(page, '→').click()
     expect(md).to_have_value('αא✝→')
     # table + add/remove row and column; a link inside a cell survives
-    seed(''); fmt('Insert table'); button(page, 'Insert table').click()
+    seed(''); fmt('Insert table'); page.locator('.snbx-modal').get_by_role('button', name='Insert table', exact=True).click()
     expect(body.locator('table tr')).to_have_count(3); expect(body.locator('table th')).to_have_count(3)
     body.locator('td').first.click(); fmt('Add table row'); expect(body.locator('table tr')).to_have_count(4)
     body.locator('td').first.click(); fmt('Add table column'); expect(body.locator('table th')).to_have_count(4)
@@ -229,7 +231,7 @@ def check(browser, width, height):
        wide: [...document.querySelectorAll(".snbx *")].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.offsetParent && r.right > innerWidth + 1 && !e.closest(".snbx-tools"); }).map(e => e.className).slice(0, 5) })''')
     assert ov['doc'] <= 0 and ov['nb'] <= 0, ov
     if phone: assert not ov['wide'] and ov['tools'] in ('auto', 'scroll') and ov['toolsRight'] <= 0, ov
-    expect(page.locator('.snbx-tools [data-a=format]')).to_be_visible()
+    expect(page.locator('.snbx-tools [data-f=size]')).to_have_count(1); assert page.locator('.snbx-tools [data-a=format]').count() == 0
     shots = os.environ.get('SHOTS')
     if shots:
         Path(shots).mkdir(parents=True, exist_ok=True); page.screenshot(path=f'{shots}/notes-editor-{width}.png')

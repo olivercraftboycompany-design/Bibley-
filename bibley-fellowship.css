@@ -911,3 +911,6 @@ a.bf-row.bf-discord { text-decoration: none; color: inherit; }
 .bf-rail-discord .bf-rail-b { text-decoration: none; }
 /* own messages share the .bf-me class with the profile bar; keep the bar's box (margin, padding, background) off them */
 .bf-stream .bf-msg.bf-me { margin: 0; padding: 0; border-radius: 0; background: none; align-items: flex-start; gap: 10px; }
+
+/* 2026-12-28 danger sections: the heading reads red so the risk is clear before the button */
+html :is(.bf-root, .bf-sheet-wrap) .bf-fsec.bf-danger .bf-fh, .bf-danger > .bf-fh { color: var(--bf-danger); }

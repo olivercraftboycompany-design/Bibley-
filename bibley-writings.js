@@ -82,7 +82,7 @@
   const initial = u => (nameOf(u).trim()[0] || "?").toUpperCase();
   const avatar = u => '<span class="bwr-av" aria-hidden="true">' + esc(initial(u)) + "</span>";
   const isMe = u => { const m = me(); return !!(u && m && u.username === m.username); };
-  const plain = md => String(md || "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2")
+  const plain = md => String(md || "").replace(/<\/?(?:u|color|size|hl|font)(?::[a-z]+)?>/g, "").replace(/^\s*```.*$/gm, "").replace(/\*\*([^*\n]+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1$2")
     .replace(/^#{1,3}\s+/gm, "").replace(/^\s*>\s?\[!(\w+)\]\s*/gm, "").replace(/^\s*>\s?/gm, "").replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "").replace(/^\s*[-*]\s\[[ xX]\]\s?/gm, "").replace(/^\s*[-*\u2022]\s+/gm, "").replace(/^\s*\d+[.)]\s+/gm, "");
   function renderMd(md) {
     const NB = window.BibleyStudyNB;

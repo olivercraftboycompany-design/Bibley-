@@ -23,34 +23,36 @@ def check(browser,width,height):
     body=page.locator('.snb-wys')
     md=page.locator('.snb-ta')
     def fmt(name):
-        button(page,'Format').click(); page.locator('.snbx-modal').get_by_role('button',name=name,exact=True).click()
+        # 2026-12-28 every tool is in the toolbar row; highlight comes from the selection bar
+        if name == 'Highlight text': page.wait_for_timeout(300); return
+        page.locator(f'.snbx-tools button[aria-label^="{name}"]').first.click()
     def tool(key):
         button(page,'More actions').click(); page.locator(f'.snbx-modal [data-m={key}]').click()
     def seed(t): alt_seed(t); body.focus(); body.press("End")
     def select_inline(): body.evaluate('(e)=>{const r=document.createRange();r.selectNodeContents(e.firstChild);const s=getSelection();s.removeAllRanges();s.addRange(r)}')
     def alt_seed(t):
         page.evaluate('t=>{const el=document.querySelector(".snb-ta");el.value=t;el.dispatchEvent(new InputEvent("input",{bubbles:true}));}',t)
-    for label, value in [('Highlight text','==Mercy=='),('Underline','<u>Mercy</u>'),('Strikethrough','~~Mercy~~')]:
+    for label, value in [('Highlight text','<hl:gold>Mercy</hl>'),('Underline','<u>Mercy</u>'),('Strikethrough','~~Mercy~~')]:
         seed('Mercy'); select_inline(); fmt(label)
-        if label == 'Highlight text': button(page,'Yellow').click()
+        if label == 'Highlight text': page.locator('.snbx-hlpop [data-hl=gold]').click()
         expect(md).to_have_value(value); expect(body).to_contain_text('Mercy'); expect(body).not_to_contain_text(value)
     seed('Mercy'); select_inline(); fmt('Text color'); button(page,'Violet').click(); expect(md).to_have_value('<color:violet>Mercy</color>')
     select_inline(); fmt('Clear formatting'); expect(md).to_have_value('Mercy')
     seed('Mercy'); select_inline(); fmt('Text size'); button(page,'Large').click(); expect(md).to_have_value('<size:large>Mercy</size>')
     select_inline(); fmt('Clear formatting'); expect(md).to_have_value('Mercy')
-    seed('Mercy'); select_inline(); fmt('Insert link'); page.locator('.snbx-modal [name=url]').fill('https://example.org/'); button(page,'Insert link').click(); expect(body.locator('a')).to_have_attribute('href','https://example.org/')
+    seed('Mercy'); select_inline(); fmt('Insert link'); page.locator('.snbx-modal [name=url]').fill('https://example.org/'); page.locator('.snbx-modal').get_by_role('button', name='Insert link', exact=True).click(); expect(body.locator('a')).to_have_attribute('href','https://example.org/')
     seed(''); fmt('Insert symbol'); button(page,'✝').click(); expect(body).to_contain_text('✝')
     fmt('Insert date and time'); assert len(md.input_value()) > 8
-    seed(''); fmt('Insert table'); button(page,'Insert table').click(); expect(body.locator('table tr')).to_have_count(3)
+    seed(''); fmt('Insert table'); page.locator('.snbx-modal').get_by_role('button', name='Insert table', exact=True).click(); expect(body.locator('table tr')).to_have_count(3)
     body.locator('td').first.click(); page.keyboard.type('A cell'); expect(md).to_have_value(__import__('re').compile('A cell'))
     seed('Small point'); fmt('Heading 3'); expect(body.locator('h4')).to_contain_text('Small point')
     seed('Task'); fmt('Bullet list'); fmt('Indent list item'); expect(md).to_have_value('  - Task'); fmt('Outdent list item'); expect(md).to_have_value('- Task')
     demo='## Grace and mercy\n\nThis is ==highlighted==, <u>underlined</u>, and ~~crossed out~~.\n\n### For our study\n\n- Main point\n  - <color:blue>Bring a question</color>\n  - Read [John](https://example.org/)\n\n| Passage | Topic |\n| --- | --- |\n| John 3:16 | Love |\n| Romans 5:8 | Grace |'
     alt_seed(demo); button(page,'Preview').click(); expect(page.locator('.snbx-pv table')).to_be_visible()
     page.locator('.snbx').screenshot(path=shots/f'Bibley-Notebook-{width}.png',animations='disabled')
-    button(page,'Write').click(); button(page,'Format').click()
+    button(page,'Write').click()
     page.locator('.snbx').screenshot(path=shots/f'Bibley-Format-{width}.png',animations='disabled')
-    button(page,'Close dialog').click(); tool('toc'); button(page,'For our study').click(); expect(page.locator('.snbx-pv h4')).to_be_focused()
+    tool('toc'); button(page,'For our study').click(); expect(page.locator('.snbx-pv h4')).to_be_focused()
     tool('find'); page.locator('[name=find]').fill('highlighted'); page.locator('[name=replace]').fill('marked'); button(page,'Replace all').click(); expect(page.locator('.snbx-pv mark')).to_have_text('marked')
     tool('speak'); page.wait_for_function('window.spoken?.includes("marked")')
     with page.expect_download() as card: tool('card')

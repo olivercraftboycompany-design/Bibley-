@@ -115,8 +115,11 @@ def layouts(b):
                 expect(button(page,item)).to_be_visible()
             expect(page.locator('.snbx-ed .snbx-eh')).to_have_count(0)
             expect(button(page,'This note')).to_have_count(0)
-            ranges=page.locator('.snbx-hub,.snbx-actions,.snbx-tools,.snbx-ed,.snbx').evaluate_all('els=>els.map(e=>[e.scrollWidth,e.clientWidth,e.className])')
+            ranges=page.locator('.snbx-hub,.snbx-actions,.snbx-ed,.snbx').evaluate_all('els=>els.map(e=>[e.scrollWidth,e.clientWidth,e.className])')
             assert all(sw<=cw+1 for sw,cw,_ in ranges), (width,theme,ranges)
+            # 2026-12-28 the formatting toolbar is one row that scrolls sideways inside its own box
+            tb=page.locator('.snbx-tools').evaluate('e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return [getComputedStyle(e).overflowX, r.left-p.left, p.right-r.right]}')
+            assert tb[0] in ('auto','scroll') and tb[1] >= -1 and tb[2] >= -1, (width,theme,tb)
             assert page.locator('.snbx-actions').evaluate('e=>e.offsetHeight') <= 61, (width,theme,'note actions wrapped')
             touch = page.locator('.snbx-actions button:visible').evaluate_all("""buttons => buttons.map(b => {
                 const r=b.getBoundingClientRect(), t=document.createRange(); t.selectNodeContents(b);
