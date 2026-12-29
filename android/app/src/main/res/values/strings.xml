@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bibley</string>
+    <string name="widget_verse">Verse of the Day</string>
+    <string name="widget_quick">Bibley Quick</string>
+    <string name="widget_verse_desc">Today\'s verse on your home screen</string>
+    <string name="widget_quick_desc">Continue reading, Today, Notes and Time with God</string>
+    <string name="votd_eyebrow">VERSE OF THE DAY</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="open_reader">Open the reader</string>
+    <string name="today">Today</string>
+    <string name="notes">Notes</string>
+    <string name="time_with_god">Time with God</string>
+</resources>

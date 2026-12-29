@@ -1,0 +1,105 @@
+name: Android APK
+
+# Builds, signs and publishes the Bibley Android app.
+# Web changes never need this: the app loads the live GitHub Pages site.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      # android-v1 was built locally and published by hand; CI continues from 2.
+      VERSION_CODE_OFFSET: "1"
+      # SHA-256 of the release signing certificate. A build signed with any other key is refused,
+      # because installed apps could not update to it.
+      EXPECTED_CERT_SHA256: "5a8877e305dc089f5f52ac85a2fe1b0d70c8a8a6ffd93e9bad35da24e306cd8a"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        id: secrets
+        env:
+          KS: ${{ secrets.BIBLEY_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.BIBLEY_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.BIBLEY_KEY_ALIAS }}
+          KP: ${{ secrets.BIBLEY_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$KA" ] || [ -z "$KP" ]; then
+            echo "::warning title=Android signing not set up::Add repository secrets BIBLEY_KEYSTORE_BASE64, BIBLEY_KEYSTORE_PASSWORD, BIBLEY_KEY_ALIAS and BIBLEY_KEY_PASSWORD (Settings > Secrets and variables > Actions). Skipping the APK build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK platform 36
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.secrets.outputs.ready == 'true'
+
+      - name: Version
+        if: steps.secrets.outputs.ready == 'true'
+        id: ver
+        run: |
+          CODE=$(( GITHUB_RUN_NUMBER + VERSION_CODE_OFFSET ))
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Building versionCode $CODE (3.0.$CODE)"
+
+      - name: Build signed release APK
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: android
+        env:
+          KS: ${{ secrets.BIBLEY_KEYSTORE_BASE64 }}
+          BIBLEY_KEYSTORE_PASSWORD: ${{ secrets.BIBLEY_KEYSTORE_PASSWORD }}
+          BIBLEY_KEY_ALIAS: ${{ secrets.BIBLEY_KEY_ALIAS }}
+          BIBLEY_KEY_PASSWORD: ${{ secrets.BIBLEY_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/bibley.jks"
+          export BIBLEY_KEYSTORE_PATH="$RUNNER_TEMP/bibley.jks"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease -PversionCode=${{ steps.ver.outputs.code }}
+          rm -f "$RUNNER_TEMP/bibley.jks"
+
+      - name: Verify signature
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" certs.txt || { echo "::error::APK is not signed with the Bibley release key"; exit 1; }
+          "$BT/aapt2" dump badging "$APK" | head -3
+          cp "$APK" Bibley.apk
+
+      - name: Publish release
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CODE=${{ steps.ver.outputs.code }}
+          gh release create "android-v$CODE" Bibley.apk \
+            --target "$GITHUB_SHA" \
+            --title "Bibley for Android 3.0.$CODE" \
+            --notes "Bibley Android app, versionCode $CODE (commit ${GITHUB_SHA::7}). Installed apps offer this update on their next daily check. Stable link: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Bibley.apk" \
+            --latest
