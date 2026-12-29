@@ -168,3 +168,17 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
   tag v0.1.0 (commit 368f954): MIT License, Copyright (c) 2026 voiceclean contributors. Shipped unmodified in `vendor/voiceclean/`
   (`voiceclean.js`, `voiceclean_bg.wasm`, `package.json`) with its licence text in `vendor/voiceclean/LICENSE`. Loaded only on first
   microphone use.
+
+## MobiInfer native engine (Android app "Phone AI")
+
+- The Bibley Android app (`android/`) ships unmodified prebuilt native libraries from **MobiInfer-Android v0.5.14**
+  (https://github.com/IPADS-SAI/Mobiinfer-Android, libllama / libggml* incl. Hexagon NPU and Vulkan backends, libomp).
+  **MobiInfer © 2026 Erhu Feng, licensed under the Apache License 2.0 with additional terms for commercial use.**
+  Bibley is free (no ads, no paid features) and uses MobiInfer **non-commercially** under the Apache-2.0 terms;
+  any commercial use would need a written agreement with the copyright holder (fengerhu1@sjtu.edu.cn).
+  MobiInfer's engine derives from llama.cpp / llama.cpp-omni / ggml (© the ggml authors, **MIT License**).
+  Full texts and the file list: `android/native/NOTICE`, `android/app/src/main/assets/licenses/`.
+  Bibley's JNI layer (`android/native/`) is new code, marked "Modified for Bibley, 2026".
+- Phone AI models (downloaded on demand, never bundled): Qwen3.5-35B-A3B (Hexagon Q2_K bundle and standard Q2_K GGUF,
+  from MobiInfer's ModelScope repos fengerhu1/Qwen3.5-35B-A3B-gguf-hexagon-q2k and fengerhu1/Qwen3.5-35B-A3B-gguf-q2k)
+  and Qwen3-VL-4B-Instruct Q4_K_M (Qwen/Qwen3-VL-4B-Instruct-GGUF); Qwen models are Apache-2.0.
