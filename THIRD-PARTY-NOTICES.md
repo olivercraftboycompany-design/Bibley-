@@ -141,6 +141,24 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
 ## Software and models (loaded at run time)
 - Qwen3 0.6B / 1.7B (Alibaba Qwen): Apache License 2.0.
 - wllama / llama.cpp: MIT. WebLLM, Transformers.js: Apache License 2.0.
+- Offline AI (Gemma), added 2026-12-29:
+  - Google Gemma models (Gemma 3 270M, Gemma 3 1B, Gemma 2 2B, Gemma 3 4B, instruction-tuned). **Gemma is provided under and subject
+    to the Gemma Terms of Use found at ai.google.dev/gemma/terms** (https://ai.google.dev/gemma/terms); use is also subject to the
+    Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy). Bibley does not ship the weights: the reader's
+    browser downloads the 4-bit (Q4_K_S) GGUF files, split into shards by Felladrin, from Hugging Face (Felladrin/gguf-sharded-Q4_K_S-*,
+    pinned revisions and SHA-256 in `bibley-gemma.js`) after the notice and links are shown in the Model Manager. Bibley does not modify
+    the model files.
+  - wllama 4.0.0 (https://github.com/ngxson/wllama, MIT License, Copyright (c) 2024 Xuan Son NGUYEN), which bundles llama.cpp / ggml
+    (https://github.com/ggml-org/llama.cpp, MIT License, Copyright (c) 2023-2026 The ggml authors) compiled to WebAssembly. Shipped
+    unmodified in `vendor/wllama/` (`wllama.js` = the package's `esm/index.js`, `wllama.wasm`) with its licence in `vendor/wllama/LICENSE`.
+    Loaded only when on-device Gemma is used.
+  - Design credit: the Model Manager's design (preset catalog fields, SHA256SUMS verification, memory tiers, storage preflight with
+    256 MiB headroom, resumable downloads with pause / resume / cancel / delete, adaptive column layout) follows MobiInfer-Android
+    (https://github.com/fengerhu1/MobiInfer-Android, Copyright 2026 Erhu Feng), which is licensed under the Apache License 2.0 **plus
+    additional terms that require a separate written agreement for any commercial use** (contact in its LICENSE). Bibley copied no
+    MobiInfer source code, text or assets; `bibley-gemma.js`, `bibley-gemma-worker.js` and `bibley-gemma.css` are Bibley's own code.
+    MobiInfer's llama.cpp engine parts are MIT (upstream llama.cpp / llama.cpp-omni); Bibley uses upstream llama.cpp through wllama,
+    not MobiInfer's fork. Not portable to browsers and not used: Hexagon NPU, Vulkan, FastRPC, LES expert streaming, image generation.
 - Snowflake Arctic Embed XS: Apache License 2.0.
 - Kokoro TTS (kokoro.web.js, from kokoro-js) and the Kokoro-82M model: Apache License 2.0 (as published by their authors; re-check when updating).
 - Fonts loaded from Google Fonts: each under its own open font licence (SIL Open Font License 1.1 for most).

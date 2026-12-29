@@ -68,7 +68,7 @@ try {
 })();
 
 ;(function () {
-  var KEY = 'bibley_apk_pill_dismissed', HREF = 'https://oliver-apps.sites.tab.bot/apks/Bibley.apk';
+  var KEY = 'bibley_apk_pill_dismissed', HREF = 'https://github.com/olivercraftboycompany-design/Bibley-/releases/latest/download/Bibley.apk';
   try {
     var ua = navigator.userAgent || '';
     if (!/Android/i.test(ua) || /OliverApp\//.test(ua) || window.AndroidApp || window.__isAndroidApp) return;
@@ -4715,6 +4715,7 @@ try {
   function db() { return window.BibleyCore && window.BibleyCore.chatDB; }
   async function noteChat(id) {
     var D = db(); if (!D || !id) return false;
+    if (window.BibleyGemma && window.BibleyGemma.blocksMemory && window.BibleyGemma.blocksMemory(id)) return false; // on-device (Gemma) chats never go to a cloud model
     try { return await update(id, await D.getMessages(id), "chat"); } catch (e) { return false; }
   }
   async function noteCall(log, started) {

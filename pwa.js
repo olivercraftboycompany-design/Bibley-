@@ -67,7 +67,7 @@
 })();
 
 ;(function () {
-  var KEY = 'bibley_apk_pill_dismissed', HREF = 'https://oliver-apps.sites.tab.bot/apks/Bibley.apk';
+  var KEY = 'bibley_apk_pill_dismissed', HREF = 'https://github.com/olivercraftboycompany-design/Bibley-/releases/latest/download/Bibley.apk';
   try {
     var ua = navigator.userAgent || '';
     if (!/Android/i.test(ua) || /OliverApp\//.test(ua) || window.AndroidApp || window.__isAndroidApp) return;

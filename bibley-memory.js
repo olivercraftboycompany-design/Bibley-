@@ -73,6 +73,7 @@
   function db() { return window.BibleyCore && window.BibleyCore.chatDB; }
   async function noteChat(id) {
     var D = db(); if (!D || !id) return false;
+    if (window.BibleyGemma && window.BibleyGemma.blocksMemory && window.BibleyGemma.blocksMemory(id)) return false; // on-device (Gemma) chats never go to a cloud model
     try { return await update(id, await D.getMessages(id), "chat"); } catch (e) { return false; }
   }
   async function noteCall(log, started) {

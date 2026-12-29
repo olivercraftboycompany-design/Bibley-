@@ -13,7 +13,7 @@ export const BUNDLES = {
     "bibley-studytools.css", "bibley-words.css", "bibley-writings.css", "bibley-writehelp.css", "bibley-maps.css",
     "bibley-friends.css", "bibley-share.css", "bibley-desktop-layout.css", "bibley-voice.css", "bibley-drama.css",
     "bibley-tools-hub.css", "bibley-deepstudy.css", "bibley-dockfit.css", "bibley-dialog.css", "bibley-move.css",
-    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-fellowship.css", "bibley-themes.css", "bibley-toast.css"
+    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-fellowship.css", "bibley-themes.css", "bibley-toast.css", "bibley-gemma.css"
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",
@@ -21,7 +21,7 @@ export const BUNDLES = {
   ],
   "bundle-core.js": [
     "bibley-toast.js", "bibley-avatars.js", "bibley-api.js", "bibley-collab.js", "bibley-voiceclean.js", "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
-    "bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-server.js", "bibley-sync.js"
+    "bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-gemma.js", "bibley-server.js", "bibley-sync.js"
   ],
   "bundle-features.js": [
     "pwa.js", "bibley-app-background.js", "bibley-features.js", "bibley-reading.js", "bibley-recap.js", "bibley-progress.js",

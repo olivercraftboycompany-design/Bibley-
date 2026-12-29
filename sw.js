@@ -1,15 +1,18 @@
-const VERSION = 'bibley-v161';
+const VERSION = 'bibley-v162';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
 const TEXT_CACHE = 'bibley-chapters-v1';
 const FONT_CACHE = 'bibley-fonts-v1';
 const WORDS_CACHE = 'bibley-words-v1';
+// 2026-12-29 Offline AI (Gemma): the llama.cpp/wllama engine (about 11 MB) is cached only after someone downloads a Gemma model,
+// in its own cache that survives app updates, so on-device AI keeps working offline. Models themselves live in OPFS, not here.
+const GEMMA_ENGINE_CACHE = 'bibley-gemma-engine-v1';
 const TEXT_LIMIT = 1500;
 
 const SHELL = [
   './', './index.html', './manifest.json',
   './bundle-styles.css', './bundle-panels.css', './bibley-notebook-editorial.css', './bundle-core.js', './bundle-features.js', './bundle-panels.js', './bible-languages.js',
-  './bibley-ai-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
+  './bibley-ai-worker.js', './bibley-gemma-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
   './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
   './sections.json', './bibley-prophecies.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
@@ -48,7 +51,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE, COI_CACHE, WORDS_CACHE];
+    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE, COI_CACHE, WORDS_CACHE, GEMMA_ENGINE_CACHE];
     for (const k of await caches.keys()) if (k.startsWith('bibley-') && !keep.includes(k)) await caches.delete(k);
     try { const tc = await caches.open(TEXT_CACHE); for (const k of await tc.keys()) { try { if (NO_KEEP_HOSTS.includes(new URL(k.url).hostname)) await tc.delete(k); } catch {} } } catch {}
     if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch {} }
@@ -127,6 +130,14 @@ async function fonts(req) {
   } catch { return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } }); }
 }
 
+async function gemmaEngine(req) {
+  const cache = await caches.open(GEMMA_ENGINE_CACHE);
+  const hit = await cache.match(req, { ignoreSearch: true });
+  if (hit) return hit;
+  try { const res = await fetch(req); if (res.ok && res.type === 'basic') { const c = res.clone(); cache.put(req, c).catch(() => {}); } return res; }
+  catch { return new Response('', { status: 504, statusText: 'Offline' }); }
+}
+
 // 10.11: on a very slow connection the app no longer waits for the network forever. When the page itself (navigation)
 // takes longer than NAV_WAIT and a saved copy exists, the saved copy opens, and every file that page asks for
 // comes from the same saved version (STALE holds its client id), so an old page never mixes with new bundles.
@@ -184,6 +195,7 @@ self.addEventListener('fetch', e => {
   if (url.pathname.indexOf('/bibles/') >= 0) return;
   if (/\/data\/words\/[a-z0-9]+\.json$/.test(url.pathname)) { e.respondWith(words(e)); return; }
   if (/\/vector-(?:verses-\d\d|headings)\.bin$|\/vector-meta\.json$/.test(url.pathname)) return;
+  if (url.pathname.indexOf('/vendor/wllama/') >= 0) { e.respondWith(gemmaEngine(req)); return; }
   e.respondWith(shell(e));
 });
 

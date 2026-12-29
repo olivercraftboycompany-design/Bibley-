@@ -37,7 +37,7 @@ every outbound host found in the code is named there. Update both when a flow ch
 | bibley.sites.tab.bot | accounts not yet moved, and the move itself (until 2026-12-20) |
 | uofemjzghwmyaewsonbl.supabase.co (Supabase function "bibley", v8.4.1) | Friends, groups, shared notes, reading activity (opt-in), group discussion, share-link snapshots; **the Bibley session token as the credential** (see below) |
 | bibley-push.sites.tab.bot | push subscription (daily verse, opt-in) |
-| Links only (opened on tap) | www.esv.org, netbible.org, netbible.com, www.openbible.info, www.naturalearthdata.com, oliver-apps.sites.tab.bot (APK download), discord.gg (the official Bibley Discord, new tab) |
+| Links only (opened on tap) | www.esv.org, netbible.org, netbible.com, www.openbible.info, www.naturalearthdata.com, github.com (Android app download) (APK download), discord.gg (the official Bibley Discord, new tab) |
 
 ## Changes in 10.10.6
 
