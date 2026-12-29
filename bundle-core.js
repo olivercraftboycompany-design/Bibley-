@@ -4348,7 +4348,7 @@ try {
       SHA256SUMS: "0abe6583f9b31f59981479a8ad51be3f34ec2ce22c0b995cfb54b19509a835c4  model.shard-00001-of-00002.gguf\n" +
         "b1fa18344ca715a8c0ac24f1e963c45a9df548433373cb13bee006a418358f72  model.shard-00002-of-00002.gguf\n",
       minRamGb: 2, recRamGb: 3, needsWebGPU: false, nCtx: 2048, maxNew: 220, clip: 700,
-      speed: "Fastest", quality: "Short, simple answers", desc: "The smallest Gemma. Quick on any phone, but its answers are basic and can wander." },
+      speed: "Fastest", quality: "Short, simple answers", desc: "The smallest Gemma. Quick on any phone, but its answers are basic and often get facts wrong: best for quick questions about a verse in front of you." },
     { id: "gemma3-1b", tier: "Small", displayName: "Gemma 3 1B", upstream: "google/gemma-3-1b-it", quant: "Q4_K_S", params: "1B",
       hfRepo: "Felladrin/gguf-sharded-Q4_K_S-gemma-3-1b-it", hfBranch: "e48b9d7a3c543b7e33fd75271b3acf2527ce9bdb",
       ggufFiles: [["model.shard-00001-of-00003.gguf", 327382272], ["model.shard-00002-of-00003.gguf", 316867104], ["model.shard-00003-of-00003.gguf", 136744224]],
@@ -4579,13 +4579,19 @@ try {
     if (depth === "simple") s += " Use very simple words."; else if (depth === "deep" && m.tier !== "Tiny") s += " Add brief background and one or two cross-references.";
     return s;
   }
-  function buildMessages(q, ctx, m) {
+  // Gemma 3 270M often stops at once or talks about itself under a long system text; a short one plus one worked example
+  // makes it answer (tested on 2026-12-29: John 3:16 / Moses / grace / why did Jesus die).
+  var EXAMPLE = [{ role: "user", content: "What is prayer?" }, { role: "assistant", content: "Prayer is talking with God and listening to him. Jesus taught his followers how to pray in the Lord's Prayer (Matthew 6:9-13), and Paul says to pray about everything instead of worrying (Philippians 4:6)." }];
+  function buildMessages(q, ctx, m, retry) {
     ctx = ctx || {};
-    var msgs = [{ role: "system", content: systemPrompt(m) }];
+    var tiny = m.tier === "Tiny";
+    var msgs = retry ? [] : [{ role: "system", content: tiny ? "You are a kind Bible study helper. Answer in 2 or 3 plain sentences and name a Bible verse." : systemPrompt(m) }];
+    if (tiny || retry) EXAMPLE.forEach(function (x) { msgs.push({ role: x.role, content: x.content }); });
     var hist = (ctx.history || []).slice(m.tier === "Tiny" ? -2 : -4);
     hist.forEach(function (h) { if (h && h.content) msgs.push({ role: h.role === "user" ? "user" : "assistant", content: clip(h.content, m.tier === "Tiny" ? 200 : 360) }); });
-    while (msgs.length > 1 && msgs[1].role !== "user") msgs.splice(1, 1);
-    for (var i = 2; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) { msgs[i - 1].content += "\n" + msgs[i].content; msgs.splice(i, 1); i--; }
+    var s0 = msgs[0] && msgs[0].role === "system" ? 1 : 0;
+    while (msgs.length > s0 && msgs[s0].role !== "user") msgs.splice(s0, 1);
+    for (var i = s0 + 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) { msgs[i - 1].content += "\n" + msgs[i].content; msgs.splice(i, 1); i--; }
     var p = "", vs = (ctx.verses || []).slice(0, m.tier === "Tiny" ? 2 : 4);
     var named = vs.length && ctx.chapterRef && !vs.some(function (v) { return String(v.ref).indexOf(ctx.chapterRef + ":") === 0; });
     if (vs.length) p += "Verses the question names (KJV):\n" + vs.map(function (v) { return v.ref + " " + clip(v.text, 320); }).join("\n");
@@ -4594,7 +4600,7 @@ try {
       if (ctx.ref) p += " Selected verse: " + ctx.ref + (ctx.text ? ' "' + clip(ctx.text, 300) + '"' : "") + ".";
       if (ctx.chapter) p += "\nPassage: " + clip(ctx.chapter, m.clip);
     }
-    var u = (p ? p + "\n\n" : "") + "Question: " + String(q || "").trim();
+    var u = (p ? p + "\n\n" : "") + (tiny || retry ? "" : "Question: ") + String(q || "").trim();
     if (msgs.length > 1 && msgs[msgs.length - 1].role === "user") msgs[msgs.length - 1].content += "\n\n" + u; else msgs.push({ role: "user", content: u });
     return msgs;
   }
@@ -4608,9 +4614,10 @@ try {
     var ac = new AbortController(); curAc = ac;
     var ctx = Object.assign({}, opts.context || {});
     if (!ctx.verses) ctx.verses = await namedVerses(q);
-    var msgs = buildMessages(q, ctx, m), text = "", timings = null, t0 = performance.now(), first = 0;
+    var text = "", timings = null, t0 = performance.now(), first = 0;
     var samp = { max_tokens: m.maxNew, temperature: 0.3, top_k: 40, top_p: 0.9, penalty_repeat: 1.1, abortSignal: ac.signal, stream: true };
-    try {
+    for (var attempt = 0; attempt < 2 && !text.trim() && !ac.signal.aborted; attempt++) try {   // an empty answer gets one retry with the worked example and no system text
+      var msgs = buildMessages(q, ctx, m, attempt > 0); text = "";
       var it = e.template ? await e.wl.createChatCompletion(Object.assign({ messages: msgs }, samp)) : await e.wl.createCompletion(Object.assign({ prompt: gemmaPrompt(msgs), stop: ["<end_of_turn>", "<start_of_turn>"] }, samp));
       for await (var ch of it) {
         if (ch.timings) timings = ch.timings;
@@ -4622,7 +4629,7 @@ try {
     if (curAc === ac) curAc = null;
     text = text.replace(/<\/?(?:end_of_turn|start_of_turn)>/g, "").trim();
     var n = timings ? timings.predicted_n : 0, ms = timings ? timings.predicted_ms : 0;
-    var tps = n && ms ? n / ms * 1000 : 0;
+    var tps = n >= 5 && ms > 0 ? n / ms * 1000 : 0;
     return { text: text || (ac.signal.aborted ? "(stopped)" : ""), stopped: ac.signal.aborted, model: m.id, name: m.displayName, gpu: e.gpu, threads: e.threads, tps: tps, firstMs: first ? Math.round(first - t0) : 0, timings: timings,
       note: m.displayName + " \u00b7 on this device (" + (e.gpu ? "graphics chip" : e.threads > 1 ? e.threads + " CPU threads" : "CPU") + ")" + (tps ? " \u00b7 " + tps.toFixed(1) + " tokens/s" : "") + " \u00b7 nothing was sent to a server" };
   }
