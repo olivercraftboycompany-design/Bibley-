@@ -631,6 +631,15 @@ object Updater {
                 }
             }
 
+            // Only hand Android an APK that really is a newer Bibley.
+            @Suppress("DEPRECATION")
+            val info = context.packageManager.getPackageArchiveInfo(outFile.path, 0)
+            val vc = if (info == null) -1L else if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+            if (info == null || info.packageName != context.packageName || vc <= installedVersionCode(context)) {
+                outFile.delete()
+                return null
+            }
+
             if (outFile.length() == 0L) null else outFile
         } finally {
             conn.disconnect()
