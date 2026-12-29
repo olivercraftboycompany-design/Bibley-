@@ -37,8 +37,8 @@ jobs:
           KA: ${{ secrets.BIBLEY_KEY_ALIAS }}
           KP: ${{ secrets.BIBLEY_KEY_PASSWORD }}
         run: |
-          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$KA" ] || [ -z "$KP" ]; then
-            echo "::warning title=Android signing not set up::Add repository secrets BIBLEY_KEYSTORE_BASE64, BIBLEY_KEYSTORE_PASSWORD, BIBLEY_KEY_ALIAS and BIBLEY_KEY_PASSWORD (Settings > Secrets and variables > Actions). Skipping the APK build."
+          if { [ -z "$KS" ] && [ ! -f android/signing/bibley-release.jks.gpg ]; } || [ -z "$KSP" ] || [ -z "$KA" ] || [ -z "$KP" ]; then
+            echo "::warning title=Android signing not set up::Add repository secrets BIBLEY_KEYSTORE_PASSWORD, BIBLEY_KEY_ALIAS and BIBLEY_KEY_PASSWORD (Settings > Secrets and variables > Actions). Skipping the APK build."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -76,7 +76,11 @@ jobs:
           BIBLEY_KEY_ALIAS: ${{ secrets.BIBLEY_KEY_ALIAS }}
           BIBLEY_KEY_PASSWORD: ${{ secrets.BIBLEY_KEY_PASSWORD }}
         run: |
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/bibley.jks"
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/bibley.jks"
+          else
+            gpg --batch --quiet --pinentry-mode loopback --passphrase "$BIBLEY_KEYSTORE_PASSWORD" -d -o "$RUNNER_TEMP/bibley.jks" signing/bibley-release.jks.gpg
+          fi
           export BIBLEY_KEYSTORE_PATH="$RUNNER_TEMP/bibley.jks"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease -PversionCode=${{ steps.ver.outputs.code }}
