@@ -1,16 +1,69 @@
 /* Bibley Android shell shim. Runs at document start on the Bibley site only.
+ * Preserves all original bridges from Bibley-android-moe (1).apk:
  * - Media Session -> native media notification / lock-screen controls
  * - getUserMedia audio -> keeps a microphone foreground notification during calls/dictation
  * - SpeechRecognition polyfill backed by Android's SpeechRecognizer (WebView has none)
  * - <a download> for blob:/data: URLs -> saved to Downloads natively
  * - theme-color -> system bar colour
- * Web content never needs to know about this file; it only fills gaps WebView has. */
+ *
+ * Added:
+ * - Editorial Flat mobile layout hotfix matching the screen recording issues
+ *   (prevents "1 Corinthians 3" wrapping across 3 lines, unclips Bookmark button,
+ *    converts pill buttons to 4–6px corners with 1px borders, balances 6-tab bottom nav).
+ */
 (function () {
   "use strict";
   if (window.__bibleyShim) return;
   window.__bibleyShim = 1;
   window.__isAndroidApp = true;
   var W = window;
+
+  /* ---------- Editorial Flat mobile layout fix ---------- */
+  try {
+    var STYLE_ID = "bibley-android-editorial-fix";
+    var CSS = [
+      "html, body { max-width: 100vw !important; overflow-x: hidden !important; }",
+      "*, *::before, *::after { box-sizing: border-box; }",
+      "header, [class*='reader-header'], [class*='top-bar'] { gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; }",
+      "header button, header a { flex-shrink: 0 !important; }",
+      "[class*='chapter-header'], [class*='chapter-hero'], [class*='chapter-top'] {",
+      "  display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important;",
+      "}",
+      "[class*='chapter-header'] h1, [class*='chapter-hero'] h1, main h1 {",
+      "  white-space: normal !important; word-break: keep-all !important; line-height: 1.15 !important;",
+      "  font-size: clamp(1.65rem, 7vw, 2.25rem) !important; margin: 0 !important; max-width: 100% !important;",
+      "}",
+      "[class*='chapter-actions'], [class*='chapter-controls'] {",
+      "  display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 8px !important; max-width: 100% !important;",
+      "}",
+      "button, [role='button'] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
+      "[class*='pill'], [class*='bookmark'], [class*='version-btn'], [class*='translation-btn'] {",
+      "  border-radius: 5px !important; border-width: 1px !important; border-style: solid !important;",
+      "}",
+      "nav[class*='bottom'], [class*='bottom-nav'], [class*='tab-bar'] {",
+      "  display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important;",
+      "  padding-left: 2px !important; padding-right: 2px !important; gap: 0 !important;",
+      "  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;",
+      "}",
+      "nav[class*='bottom'] > *, [class*='bottom-nav'] > *, [class*='tab-bar'] > * {",
+      "  min-width: 0 !important; padding-left: 2px !important; padding-right: 2px !important;",
+      "  font-size: 10.5px !important; line-height: 1.2 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;",
+      "}"
+    ].join("\n");
+
+    var injectStyle = function () {
+      if (document.getElementById(STYLE_ID)) return;
+      var style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = CSS;
+      (document.head || document.documentElement).appendChild(style);
+    };
+
+    if (document.head || document.documentElement) injectStyle();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", injectStyle, { once: true });
+    }
+  } catch (e) {}
 
   /* ---------- Media Session ---------- */
   try {
@@ -51,7 +104,6 @@
           return true;
         }
       };
-      // plain <audio>/<video> playing without Media Session still gets a notification
       var playing = 0;
       document.addEventListener("play", function (e) { if (e.target && !e.target.muted && state === "none") { playing++; if (!meta) meta = { title: document.title || "Bibley", artist: "", album: "Bibley" }; state = "playing"; report(); } }, true);
       ["pause", "ended"].forEach(function (ev) { document.addEventListener(ev, function () { if (playing > 0) { playing--; if (!playing && state === "playing" && !Object.keys(handlers).some(function (k) { return handlers[k]; })) { state = "none"; meta = null; report(); } } }, true); });
