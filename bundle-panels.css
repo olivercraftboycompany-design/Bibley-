@@ -672,10 +672,9 @@ html:is(.theme-light,.theme-sepia,.btm-rose,.btm-sand) .snbx { --nb-danger: #972
 .snbx :is(button,input,select,textarea,a,[contenteditable],[tabindex]):focus-visible {
   outline: 1px solid var(--nb-focus); outline-offset: 2px;
 }
-/* Use an edge marker, not a frame around the writing area. */
+/* The writing area shows focus by its caret only: no frame, no edge marker. */
 .snbx .snb-search:focus-within { outline: 1px solid var(--nb-focus); outline-offset: 2px; }
 .snbx .snb-wys:focus-within { outline: none; }
-.snbx .snb-wys:focus-within::after { content:""; position:absolute; inset-block:0; inset-inline-start:-5px; border-inline-start:1px solid var(--nb-muted); pointer-events:none; }
 html.bs-contrast .snbx :is(button,input,select,textarea,a,[contenteditable],[tabindex]):focus-visible,
 html.bs-contrast .snbx .snb-search:focus-within { outline: 2px solid var(--nb-focus); outline-offset: 2px; }
 @media (forced-colors: active) {

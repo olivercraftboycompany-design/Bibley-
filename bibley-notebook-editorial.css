@@ -291,7 +291,6 @@ html body .snbx .snbx-meta {
 html body .snbx .snbx-meta .snbx-mdate { color: var(--ink-faint); font-size: 12.5px; }
 html body .snbx .snbx-work[data-mode=split] .snbx-pv { border-color: var(--ui-hair); }
 html body .snbx .snbx-page :is(.snb-wys, .snb-ta, .snbx-pv) { color: var(--ink); font-size: clamp(17px, 2.6cqi, 19px); line-height: 1.7; }
-html body .snbx .snb-wys:focus-within::after { border-inline-start-color: var(--border); }
 
 html body .snb :is(.snb-vq, .snb-body .snb-bq, .snb-wys blockquote:not(.mde-callout)),
 html body .snbx .snbx-page :is(.snb-bq, .snb-vq, .snb-wys blockquote:not(.mde-callout)) {
@@ -398,6 +397,12 @@ html body .snbx .snbx-bk-row.on { background: var(--ui-press); }
 html body .snbx :is(button, input, select, textarea, a, [contenteditable], [tabindex]):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 html body .snbx .snb-search input:focus-visible, html body .snbx .snb-tin:focus-visible { outline: none; }
 html body .snbx .snbx-paper:focus-visible { outline-offset: -2px; }
+/* Writing surfaces are documents, not controls: focus shows as the caret only.
+   No ring, border, shadow or edge marker on the note body (Write/Split, rich editor
+   or plain textarea), the title or the chapter title, and nothing that moves on focus.
+   Doubled .snbx outranks the global and high-contrast :focus-visible rings above. */
+html body .snbx.snbx :is(.snb-wys, .snb-ta, .snb-tin, .snbx-bk-chin):is(:focus, :focus-visible, :focus-within) { outline: none; box-shadow: none; }
+html body .snbx.snbx .snb-wys:focus-within::after { content: none; border: 0; }
 
 /* 17. Focus mode keeps the page calm */
 html body .snbx.focus :is(.snbx-eh, .snbx-tools, .snbx-actions, .snbx-foot) { background: var(--bg); border-color: var(--ui-hair); }
