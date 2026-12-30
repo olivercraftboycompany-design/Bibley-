@@ -64,7 +64,7 @@ object Widgets {
     /** Refresh both; fetches today's verse in the background when needed. */
     fun refreshAll(c: Context) {
         val app = c.applicationContext
-        updateQuick(app); updateVerse(app)
+        updateQuick(app); updateVerse(app); Wisdom.update(app)
         if (Votd.cached(app).text.isEmpty() && ids(app, VerseWidget::class.java).isNotEmpty()) thread { Votd.fetch(app); updateVerse(app) }
     }
 }

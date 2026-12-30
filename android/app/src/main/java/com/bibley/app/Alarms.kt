@@ -126,7 +126,7 @@ object Alarms {
 
     internal fun onAlarm(c: Context, action: String?) {
         when (action) {
-            ACT_REMINDER -> { postVotd(c); scheduleReminder(c); Widgets.updateVerse(c) }
+            ACT_REMINDER -> { postVotd(c); scheduleReminder(c); Widgets.updateVerse(c); Wisdom.update(c) }
             ACT_FOCUS_END -> stopFocus(c, completed = true, notify = true)
         }
     }
