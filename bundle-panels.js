@@ -829,6 +829,8 @@ try {
   }
   function runAction(a) {
     if (a === "focus") openFocus();
+    // Closing Time with God steps back in history, which would also close a sheet opened right away. Wait for it first.
+    else if (fv && fv.classList.contains("open")) { hideFocus(); setTimeout(() => runAction(a), 350); }
     else if (a === "streak") { hideFocus(); FX.open.plans(); }
     else if (a === "votd") { hideFocus(); openRef(votdRef()); }
     else if (a === "today") { hideFocus(); FX.open.today(); }
