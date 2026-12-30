@@ -102,8 +102,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           CODE=${{ steps.ver.outputs.code }}
+          # The app's "Update available" box shows these notes to everyone, so keep them in plain words.
+          # Write android/release-notes/3.0.<code>.txt before releasing; without it a general line is used.
+          NOTES="android/release-notes/3.0.$CODE.txt"
+          if [ ! -f "$NOTES" ]; then
+            NOTES="$RUNNER_TEMP/notes.txt"
+            echo "Fixes and improvements." > "$NOTES"
+          fi
           gh release create "android-v$CODE" Bibley.apk \
             --target "$GITHUB_SHA" \
             --title "Bibley for Android 3.0.$CODE" \
-            --notes "Bibley Android app, versionCode $CODE (commit ${GITHUB_SHA::7}). Installed apps offer this update on their next daily check. Stable link: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Bibley.apk" \
+            --notes-file "$NOTES" \
             --latest
