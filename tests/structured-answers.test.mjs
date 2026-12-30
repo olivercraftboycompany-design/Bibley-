@@ -66,14 +66,14 @@ async function chat(E, body) {
 const q = (t) => [{ role: "user", content: t }];
 { const m = src.match(/const JSON_RULE = ([\s\S]*?);\n/); const rule = m ? eval(m[1]) : "";
   ok(rule.length > 300 && rule.length <= 839, "JSON_RULE is no longer than the 10.10.3 rule it replaced (" + rule.length + " <= 839), so the input budget keeps its room");
-  ok(/const BUDGET = 2800;/.test(src), "leanMessages budget unchanged (2,800 = 2,400 + 400 for SCOPE_RULE)");
+  ok(/const BUDGET = 3200;/.test(src), "leanMessages budget (3,200 since the 10.10.20 persona)");
   ok(!/CITE_RULE/.test(src), "old free-text rule gone from the Worker"); }
 for (const model of ["bc3", "bc4", undefined]) {
   const E = makeEnv(FX.structured["s:valid"].raw); const [st, j] = await chat(E, { model, messages: q("Does God love me?") });
   const sys = E.ai.calls[0] ? E.ai.calls[0].opts.messages[0].content : "";
   ok(st === 200 && j.format === "json" && j.answer && Array.isArray(j.answer.scripture), "model=" + model + ": JSON answer returned (format " + j.format + ")");
   ok(/Reply with only a JSON object/.test(sys) && /references only, never verse words/.test(sys) && /Always stay Bibley/.test(sys) && /Help only with the Bible/.test(sys), "model=" + model + ": persona asks for JSON and keeps SCOPE_RULE");
-  ok(sys.length + 40 < 2800, "model=" + model + ": system prompt fits the budget (" + sys.length + ")");
+  ok(sys.length + 40 < 3200, "model=" + model + ": system prompt fits the budget (" + sys.length + ")");
   ok(JSON.stringify(j.answer.scripture) === JSON.stringify(["John 3:16", "Romans 5:8"]) && /^God's love/.test(j.text) && /Scripture:\nJohn 3:16\nRomans 5:8/.test(j.text), "model=" + model + ": plain text for older apps has references only");
 }
 { const E = makeEnv(FX.structured["s:verse_words_dropped"].raw); const [, j] = await chat(E, { model: "bc4", messages: q("I'm tired") });

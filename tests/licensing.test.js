@@ -44,7 +44,8 @@ ok(!/"(?:NIV|NIV2011|NIVUK|TNIV|NIRV)"/.test(html.match(/const BOLLS_CODES = \{[
 ok(/const BOLLS_BOOKS = \{ lxxe:\[1,39\], spe:\[1,5\], auv:\[40,66\], wpnt:\[40,66\] \};/.test(html), "partial Bibles keep their book lists");
 ok(/return bollsHasBook\(version, bookIdx\) \? fetchBollsChapter\(/.test(html), "a missing book is refused without a request");
 ok(/<b>Not in this translation\.<\/b>/.test(html), "missing book shows 'Not in this translation'");
-ok(html.includes('content="Read the Bible in ' + ids.length + ' versions'), "meta description count = picker size (" + ids.length + ")");
+const langs = (fs.readFileSync(path.join(__dirname, "..", "bible-languages.js"), "utf8").match(/"id":"/g) || []).length, total = ids.length + langs;
+ok(html.includes('content="Read the Bible in ' + total + ' versions'), "meta description count = picker size incl. download languages (" + total + ")");
 ok(!/api\.esv\.org\/v3|audio\.esv\.org\/hw|function getEsvKey|ensureEsvKey|esvRequest|fetchEsvChapter|fetchEsvVerseText/.test(html), "no ESV API fetch, key prompt or audio");
 ok(!/getItem\(\s*["']bible_esv_api_key_v1|STORAGE_ESV_KEY/.test(html) && !/bible_esv_api_key_v1|ESV API key|act: "esv"/.test(settings), "the ESV key is not read and has no Settings row");
 ok(!/RETIRED_VERSIONS|migrateRetiredVersions/.test(html), "the 10.10.10 saved-ESV -> KJV move is gone");

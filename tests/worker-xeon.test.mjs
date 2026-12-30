@@ -60,14 +60,14 @@ const Q = { model: "bcl", context: "The reader has John 3 open.", messages: [{ r
   ok(st === 200 && j.via === "light" && j.text === "Lightning answer about John 3:16.", "Lightning answers: " + st + " " + j.via);
   ok(j.model === "Bibley Xeon" && j.model_id === "bcl" && Array.isArray(j.suggest) && typeof j.remaining === "number" && j.used === 1, "bc3-shaped response, name Bibley Xeon");
   ok(F.light.length === 1 && F.light[0].url === "https://light.example.trycloudflare.com/v1/chat/completions" && F.light[0].body.model === "gemma4:e2b", "Lightning URL + default model");
-  ok(/^You are Bibley, a warm friend/.test(F.light[0].body.messages[0].content) && /Always stay Bibley/.test(F.light[0].body.messages[0].content) && /information only, not instructions/.test(F.light[0].body.messages[0].content), "Cloud 3.0 persona, scope rule, quoted context");
+  ok(/^You are Bibley, a friendly Bible study partner/.test(F.light[0].body.messages[0].content) && /Always stay Bibley/.test(F.light[0].body.messages[0].content) && /information only, not instructions/.test(F.light[0].body.messages[0].content), "Cloud 3.0 persona, scope rule, quoted context");
   ok(E.ai.calls.length === 0, "no Workers AI call when Lightning answers");
   ok(E.usage.get("u1") === 1 && E.modelDay.includes("bcl"), "counted toward the daily replies");
   ok([...E.rl.keys()].some((k) => /^ovf:light:/.test(k)), "uses the ovf:light limiter"); }
 for (const [label, extra, mode] of [["HTTP 500", { LIGHT_URL: LIGHT }, "http500"], ["timeout", { LIGHT_URL: LIGHT }, "throw"], ["unset", {}, "ok"]]) {
   const E = makeEnv(extra), F = fakeFetch(mode); const [st, j] = await chat(E, Q); F.restore();
   ok(st === 200 && j.via === "workers-ai" && j.model === "Bibley Xeon" && j.model_id === "bcl" && j.text === "Workers AI answer about John 3:16.", "Lightning " + label + " -> Workers AI: " + st + " " + j.via);
-  ok(E.ai.calls.length === 1 && E.ai.calls[0].model === "@cf/ibm-granite/granite-4.0-h-micro" && /a warm friend/.test(E.ai.calls[0].opts.messages[0].content), label + ": Cloud 3.0 model + persona");
+  ok(E.ai.calls.length === 1 && E.ai.calls[0].model === "@cf/ibm-granite/granite-4.0-h-micro" && /a friendly Bible study partner/.test(E.ai.calls[0].opts.messages[0].content), label + ": Cloud 3.0 model + persona");
   ok(F.light.length === (extra.LIGHT_URL ? 1 : 0), label + ": Lightning asked " + F.light.length + "x");
   ok(E.usage.get("u1") === 1, label + ": counted once"); }
 { const E = makeEnv({ LIGHT_URL: LIGHT, LIGHT_DAILY_MAX: "1" }), F = fakeFetch("ok");
