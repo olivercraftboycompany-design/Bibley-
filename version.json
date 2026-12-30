@@ -1,9 +1,9 @@
 {
-  "versionCode": 2,
-  "versionName": "3.0.2",
-  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/v3.0.2/Bibley.apk",
-  "sizeBytes": 26096279,
-  "notes": "In-app update checker improvements and Editorial Flat layout alignment.",
-  "sha256": "",
+  "versionCode": 6,
+  "versionName": "3.0.6",
+  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/android-v6/Bibley.apk",
+  "sizeBytes": 26096283,
+  "notes": "Bibley for Android 3.0.6",
+  "sha256": "6b613d832b10e4ac4280c197a1eda5df8fc22d9a736ab45b350fd20768925d99",
   "forceUpdate": false
 }
