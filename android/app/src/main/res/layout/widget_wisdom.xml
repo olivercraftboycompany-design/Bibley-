@@ -11,7 +11,7 @@
     <TextView
         android:id="@+id/wisdom_text"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="6dp" android:gravity="center_vertical"
         android:text="“Commit your deeds to the Lord, and your plans shall succeed.”"
         android:textColor="@color/ink" android:fontFamily="serif" android:ellipsize="end"
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp"
