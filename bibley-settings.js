@@ -238,15 +238,33 @@
   let dockSeen = null; setInterval(() => { const d = document.querySelector(".fx-dock"); if (d && d !== dockSeen) { dockSeen = d; applyDock(S()); } }, 700);
 
   const WIDGETS = [["verse", "Verse of the Day", "Today's verse, opens the reader"], ["quick", "Bibley Quick", "Continue reading, streak, Today, Notes"], ["focus", "Time with God", "A 1x1 button that starts a session"], ["streak", "Streak & plan", "Your streak and plan progress"]];
+  // Every preview does what its label says when tapped. Home-screen "Add" is only offered for widgets the installed
+  // Android app really has: older apps turn any other kind into a Verse of the Day widget.
+  const canPin = k => k === "verse" || k === "quick" || !!(NAT && NAT.widgetKinds && String(NAT.widgetKinds()).split(",").indexOf(k) >= 0);
+  const RUN_LABEL = { focus: "Start", streak: "View" };
   function widgetMock(k) {
     const pl = FX.plan && FX.plan(); let st = 0; try { st = FX._test.streak().n || 0; } catch {}
-    if (k === "verse") return '<div class="bs-wm v"><div class="eb">' + IC.sun + 'Verse of the day</div><div class="tx">\u201cThe Lord is my shepherd; I shall lack nothing.\u201d</div><div class="rf">Psalm 23:1</div></div>';
-    if (k === "quick") return '<div class="bs-wm q"><div class="hd"><b>Bibley</b><span>' + IC.flame + (st ? st + "-day" : "Today") + '</span></div><div class="ct">' + IC.book + '<span>Continue reading</span></div></div>';
-    if (k === "focus") return '<div class="bs-wm f">' + IC.moon + "<span>Pray</span></div>";
-    return '<div class="bs-wm s"><div class="n">' + st + '</div><div class="l">day streak</div><div class="bar"><i style="width:' + (pl ? pl.pct : 0) + '%"></i></div><div class="p">' + esc(pl ? "Day " + pl.day + " of " + pl.total : "No plan yet") + "</div></div>";
+    const tap = (run, cls, label, inner) => '<button type="button" class="' + cls + '" data-run="' + run + '" aria-label="' + label + '">' + inner + "</button>";
+    if (k === "verse") return tap("votd", "bs-wm v", "Read today\u2019s verse", '<span class="eb">' + IC.sun + 'Verse of the day</span><span class="tx">Today\u2019s verse</span><span class="rf"></span>');
+    if (k === "quick") return '<div class="bs-wm q"><div class="hd"><b>Bibley</b>' + tap("streak", "st", "Show streak", IC.flame + (st ? st + "-day" : "Streak")) + "</div>" + tap("continue", "ct", "Continue reading", IC.book + "<span>Continue reading</span>") +
+      '<div class="bt">' + tap("today", "qb", "Open Today", "Today") + tap("notes", "qb", "Open Notes", "Notes") + "</div></div>";
+    if (k === "focus") return tap("focus", "bs-wm f", "Start Time with God", IC.moon + "<span>Pray</span>");
+    return tap("streak", "bs-wm s", "Show streak and plan progress", '<span class="n">' + st + '</span><span class="l">day streak</span><span class="bar"><i style="width:' + (pl ? pl.pct : 0) + '%"></i></span><span class="p">' + esc(pl ? "Day " + pl.day + " of " + pl.total : "No plan yet") + "</span>");
   }
+  function runWidget(a) {
+    const go = () => { if (window.BibleyDevice) window.BibleyDevice.run(a); else toast("Still loading, try again"); };
+    if (root && root.classList.contains("open")) close(go); else go();
+  }
+  function wireWidgets(el) {
+    el.querySelectorAll("[data-run]").forEach(b => b.onclick = () => runWidget(b.dataset.run));
+    el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => pinWidget(b.dataset.pin));
+    const v = el.querySelector(".bs-wm.v");
+    if (v && window.BibleyDevice) window.BibleyDevice._test.votd().then(x => { if (!x) return; v.querySelector(".rf").textContent = x.ref; if (x.text) v.querySelector(".tx").textContent = "\u201c" + x.text + "\u201d"; }).catch(() => {});
+  }
+  const widgetNote = () => canPin("focus") && canPin("streak") ? "" : "Tap a widget to use it. Time with God and Streak & plan open inside Bibley; they don\u2019t have home-screen widgets yet.";
   function pinWidget(k) {
     if (!NAT || !NAT.pinWidget) { toast("Widgets are available in the Android app"); return; }
+    if (!canPin(k)) return;
     let r = ""; try { r = NAT.pinWidget(k); } catch (e) { r = "error"; }
     if (r === "requested") toast("Choose where to put it on your home screen");
     else toast("Long-press your home screen, tap Widgets, then find Bibley", 4200);
@@ -255,9 +273,9 @@
     const el = document.createElement("div"); el.className = "fx-card bs-wcard";
     el.innerHTML = '<div class="bs-wc-h"><div class="fx-eyebrow">' + IC.grid + 'Home-screen widgets</div><button type="button" class="bs-x" aria-label="Hide this card">' + IC.close + '</button></div>' +
       '<p class="fx-muted bs-wc-p">Keep today\'s verse and your streak one glance away.</p><div class="bs-wc-row">' +
-      WIDGETS.map(w => '<button type="button" class="bs-wc-it" data-pin="' + w[0] + '">' + widgetMock(w[0]) + "<span>" + esc(w[1]) + "</span><em>" + IC.plus + "Add</em></button>").join("") + "</div>";
+      WIDGETS.map(w => '<div class="bs-wc-it">' + widgetMock(w[0]) + "<span>" + esc(w[1]) + "</span>" + (canPin(w[0]) ? '<button type="button" class="em" data-pin="' + w[0] + '">' + IC.plus + "Add</button>" : '<button type="button" class="em" data-run="' + w[0] + '">' + RUN_LABEL[w[0]] + "</button>") + "</div>").join("") + "</div>" + (widgetNote() ? '<p class="fx-muted bs-wc-p">' + esc(widgetNote()) + "</p>" : "");
     el.querySelector(".bs-x").onclick = () => { setS({ widgetCardHidden: true }); el.remove(); toast("Hidden. Find widgets in Settings any time"); };
-    el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => pinWidget(b.dataset.pin));
+    wireWidgets(el);
     return el;
   }
   function pushPlanToWidgets() {
@@ -755,9 +773,10 @@
   PAGES.widgets = { title: "Widgets", render(el) {
     const s = S();
     el.innerHTML = (NAT ? "" : '<p class="bs-note">Widgets come with the Bibley Android app.</p>') +
-      '<div class="bs-wgrid">' + WIDGETS.map(w => '<div class="bs-wcell">' + widgetMock(w[0]) + "<b>" + esc(w[1]) + "</b><small>" + esc(w[2]) + '</small><button type="button" class="fx-btn small block" data-pin="' + w[0] + '"' + (NAT ? "" : " disabled") + ">" + IC.plus + "Add</button></div>").join("") + "</div>" +
+      (widgetNote() ? '<p class="bs-note">' + esc(widgetNote()) + "</p>" : "") +
+      '<div class="bs-wgrid">' + WIDGETS.map(w => '<div class="bs-wcell">' + widgetMock(w[0]) + "<b>" + esc(w[1]) + "</b><small>" + esc(w[2]) + "</small>" + (canPin(w[0]) ? '<button type="button" class="fx-btn small block" data-pin="' + w[0] + '"' + (NAT ? "" : " disabled") + ">" + IC.plus + "Add</button>" : '<button type="button" class="fx-btn small block" data-run="' + w[0] + '">' + RUN_LABEL[w[0]] + "</button>") + "</div>").join("") + "</div>" +
             (NAT ? group("", swRow("card", "Show the widgets card on Today", "", !s.widgetCardHidden && !s.todayHidden.includes("widgets"))) : "");
-    el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => pinWidget(b.dataset.pin));
+    wireWidgets(el);
     wire(el, { sw: (k, on) => { if (k === "card") setS({ widgetCardHidden: !on, todayHidden: S().todayHidden.filter(x => x !== "widgets").concat(on ? [] : ["widgets"]) }); } });
   } };
 

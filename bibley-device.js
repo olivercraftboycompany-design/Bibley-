@@ -306,7 +306,7 @@
       el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => pin(b.dataset.pin));
       const nb = el.querySelector('[data-a="nset"]'); if (nb) nb.onclick = () => { try { NAT.openNotificationSettings(); } catch {} };
       const gb = el.querySelector('[data-a="grant"]'); if (gb) gb.onclick = () => explainDnd(() => deviceSheet("focus"));
-      el.querySelector('[data-a="focus"]').onclick = () => { closeSheet(); openFocus(); };
+      el.querySelector('[data-a="focus"]').onclick = () => openFocus();
       const q = () => { const qs = el.querySelector('[data-t="qs"]'), qe = el.querySelector('[data-t="qe"]'); return [fromHM(qs.value), fromHM(qe.value)]; };
       el.querySelectorAll(".dv-sw input").forEach(inp => inp.onchange = () => {
         const k = inp.dataset.k, on = inp.checked;
@@ -503,7 +503,11 @@
     if (!NAT) return;
     let a = ""; try { a = NAT.takeAction(); } catch {}
     if (!a) return;
+    runAction(a);
+  }
+  function runAction(a) {
     if (a === "focus") openFocus();
+    else if (a === "streak") { hideFocus(); FX.open.plans(); }
     else if (a === "votd") { hideFocus(); openRef(votdRef()); }
     else if (a === "today") { hideFocus(); FX.open.today(); }
     else if (a === "notes") { hideFocus(); try { closeSheet(); } catch {} if (window.BibleyStudyNB) window.BibleyStudyNB.open(); else if (window.BibleyNotes) window.BibleyNotes.open(); }
@@ -543,7 +547,7 @@
     } catch (e) { return { ok: true, on: false, time, nice: nice(mins), note: e && e.message === "denied" ? "denied" : "not_allowed" }; }
   }
   const reminderInfo = () => { if (NAT) { const s = nstate(); return { on: !!s.reminderOn, time: s.reminderTime != null ? pad(Math.floor(s.reminderTime / 60)) + ":" + pad(s.reminderTime % 60) : "07:00" }; } const p = pushPrefs(); return { on: !!p.on, time: p.time }; };
-  window.BibleyDevice = { setReminderTime, reminderInfo, mountSettings, renderToday, openFocus, deviceSheet, pullAction, refresh: refreshSlots, hasNative: !!NAT, _test: { session, stop, votd } };
+  window.BibleyDevice = { run: runAction, setReminderTime, reminderInfo, mountSettings, renderToday, openFocus, deviceSheet, pullAction, refresh: refreshSlots, hasNative: !!NAT, _test: { session, stop, votd } };
   if (!NAT) document.documentElement.classList.add("dv-web");
   refreshSlots();
   setTimeout(() => { pushWidgetData(); pullAction(); }, 900);
