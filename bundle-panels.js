@@ -6614,8 +6614,33 @@ try {
     });
   }
 
+  // Daily Wisdom widget at the top of the main reader: same passage and reflection as the Today card. The close button hides it until tomorrow.
+  const K_HIDE = "bibley_wisdom_widget_hidden_v1";
+  function widget() {
+    const inner = document.querySelector('.pane[data-pane="a"] .reader-inner'); if (!inner) return;
+    const old = inner.querySelector(":scope > .fx-wis-widget"), today = dayStr();
+    const show = !!inner.querySelector(".chapter-heading") && load(K_HIDE, "") !== today;
+    if (old && show && old.dataset.day === today) return;
+    if (old) old.remove();
+    if (!show) return;
+    const w = pick(today), el = document.createElement("aside");
+    el.className = "fx-wis fx-wis-widget"; el.dataset.day = today; el.setAttribute("aria-label", "Daily wisdom");
+    el.innerHTML = '<div class="fx-wis-head"><div class="fx-eyebrow fx-wis-eb">' + I_LAMP + 'Daily wisdom</div>' +
+      '<button type="button" class="fx-wis-x" aria-label="Hide Daily Wisdom for today" title="Hide for today">\u00d7</button></div>' + passageHtml(w);
+    el.querySelector(".fx-wis-x").onclick = () => { save(K_HIDE, today); el.remove(); };
+    el.querySelector('[data-a="read"]').onclick = () => openRef(w);
+    inner.prepend(el);
+  }
+  function startWidget() {
+    const inner = document.querySelector('.pane[data-pane="a"] .reader-inner'); if (!inner) return;
+    new MutationObserver(widget).observe(inner, { childList: true });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") widget(); });
+    widget();
+  }
+
   window.BibleyWisdom = { render, pastSheet, data: DATA, today: () => pick(dayStr()), _test: { pick, streak, count: DATA.length, dayStr, addDays } };
   document.querySelectorAll(".fx-wis-slot").forEach(render);
+  startWidget();
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {

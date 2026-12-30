@@ -1315,6 +1315,12 @@ html.theme-sepia .st-ph-bar, html.theme-light .st-ph-bar { background: #0000001a
 .fx-wis-seen { font-size: 12px; color: var(--ink-faint, var(--ink-dim)); }
 .fx-wis-seen.on { color: var(--gold); }
 .fx-wis-past .fx-wis-text { font-size: 17px; }
+.fx-wis-widget { margin: 0 0 24px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-panel); }
+.fx-wis-widget .fx-wis-text { font-size: 16px; line-height: 1.55; margin: 6px 0 4px; }
+.fx-wis-widget .fx-wis-ref { font-size: 14px; }
+.fx-wis-widget .fx-wis-note { margin: 10px 0 0; }
+.fx-wis-x { flex-shrink: 0; width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; background: transparent; color: var(--ink-dim); font-size: 20px; line-height: 1; cursor: pointer; }
+@media print { .fx-wis-widget { display: none; } }
 
 .cfa-noscroll, .cfa-noscroll body { overflow:hidden !important; }
 .cfa-root { position:fixed; inset:0; z-index:95; display:none; flex-direction:column; background:var(--bg, #141b2e); color:var(--ink, #e8e1d0); font-family:'Source Serif 4', Georgia, serif; }
