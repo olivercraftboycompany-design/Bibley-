@@ -16041,14 +16041,20 @@ try {
     autoNext = true; setTimeout(function () { autoNext = false; }, 4000);
     go(t); return true;
   }
-  document.addEventListener("bibley:chapter", function (e) {
-    var d = e.detail || {}; if (d.pane !== "a") return;
+  function ensureListenButton() {
     var head = document.querySelector('.pane[data-pane="a"] .chapter-heading .right'); if (!head || head.querySelector(".bd-listen")) return;
     var b = document.createElement("button"); b.type = "button"; b.className = "bd-listen"; b.innerHTML = IC.listen + "<span>Listen</span>"; b.setAttribute("aria-label", "Listen to this chapter");
     b.onclick = function () { if (C.tts) C.tts.speak("a", 0); };
     head.insertBefore(b, head.firstChild);
     if (tts.state === "stopped" && !autoNext) hideBar();
+  }
+  document.addEventListener("bibley:chapter", function (e) {
+    var d = e.detail || {}; if (d.pane !== "a") return;
+    ensureListenButton();
   });
+  // The reader renders its saved chapter from the inline startup script, before this deferred bundle can listen.
+  // Catch up if that first chapter event already fired; later chapter renders use the event above.
+  ensureListenButton();
   function toast(t, o) { try { if (window.BibleyToast) return window.BibleyToast.show(t, o); window.BibleyFX && window.BibleyFX.ui && window.BibleyFX.ui.toast(t); } catch (e) {} }
 
   // ---- the Voice sheet: one voice for everyone, a sample, and the download state ----
