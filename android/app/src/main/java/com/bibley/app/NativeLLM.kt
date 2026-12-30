@@ -16,6 +16,7 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -39,7 +40,7 @@ object NativeLLM {
     private val npuFiles: List<FileSpec> = buildList {
         add(FileSpec("models/qwen35-les-hexagon.gguf", 1_295_504_224L, null))
         add(FileSpec("experts-htp-tiled/manifest.json", 317_601L, null))
-        for (i in 0..40) add(FileSpec("experts-htp-tiled/layer_%03d.bin".format(i), NPU_LAYER, null))
+        for (i in 0..40) add(FileSpec(String.format(Locale.ROOT, "experts-htp-tiled/layer_%03d.bin", i), NPU_LAYER, null))
     }
 
     val presets: List<Preset> = listOf(
@@ -255,7 +256,11 @@ object NativeLLM {
                     d.state = "verifying"; emit(statusEvent(p))
                     val got = sha256(part, d)
                     if (d.stop != 0) break
-                    if (got == want) { part.renameTo(dst); d.state = "downloading"; break }
+                    if (got == want) {
+                        if (!part.renameTo(dst)) throw java.io.IOException("Couldn't save ${f.path}")
+                        d.state = "downloading"
+                        break
+                    }
                     part.delete()
                     if (++tries > 2) throw Exception("Checksum failed for ${f.path}")
                     d.state = "downloading"
@@ -299,7 +304,7 @@ object NativeLLM {
 
     fun status(): JSONObject = JSONObject()
         .put("available", isAvailable()).put("error", libError).put("devices", devices)
-        .put("soc", socModel).put("htpArch", htpArch).put("npu", npuUsable).put("ramGb", "%.1f".format(ramGb).toDouble())
+        .put("soc", socModel).put("htpArch", htpArch).put("npu", npuUsable).put("ramGb", ramGb)
         .put("freeBytes", freeBytes()).put("wifi", onWifi()).put("recommended", recommended())
         .put("loaded", loadedId ?: JSONObject.NULL).put("backend", loadedBackend).put("busy", busy)
 

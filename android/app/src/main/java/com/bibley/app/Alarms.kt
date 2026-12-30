@@ -85,6 +85,7 @@ object Alarms {
             if (!p.getBoolean(P.FOCUS_DND, false)) p.edit().putInt(P.FOCUS_PREV_FILTER, nm.currentInterruptionFilter).apply()
             try { nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY); applied = true } catch (e: Exception) {}
         }
+        if (!applied) restoreDnd(c)
         p.edit().putLong(P.FOCUS_START, start).putLong(P.FOCUS_END, end).putInt(P.FOCUS_MIN, minutes)
             .putBoolean(P.FOCUS_CHIME, chime).putBoolean(P.FOCUS_DND, applied).apply()
         scheduleFocusEnd(c, end)
@@ -118,8 +119,9 @@ object Alarms {
     fun focusJson(c: Context): org.json.JSONObject {
         val p = P.of(c); val end = p.getLong(P.FOCUS_END, 0)
         val active = end > System.currentTimeMillis()
+        val dndApplied = p.getBoolean(P.FOCUS_DND, false)
         return org.json.JSONObject().put("active", active).put("startAt", p.getLong(P.FOCUS_START, 0)).put("endAt", end)
-            .put("minutes", p.getInt(P.FOCUS_MIN, 0)).put("chime", p.getBoolean(P.FOCUS_CHIME, true)).put("dnd", p.getBoolean(P.FOCUS_DND, false))
+            .put("minutes", p.getInt(P.FOCUS_MIN, 0)).put("chime", p.getBoolean(P.FOCUS_CHIME, true)).put("dnd", dndApplied).put("dndApplied", dndApplied)
     }
 
     internal fun onAlarm(c: Context, action: String?) {

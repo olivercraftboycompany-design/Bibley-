@@ -64,7 +64,7 @@ class AppBridge(a: MainActivity) : Bridge(a) {
     }
 
     @JavascriptInterface fun openExternal(url: String?) { if (ok() && url != null) ui { a.openExternal(Uri.parse(url)) } }
-    @JavascriptInterface fun checkForUpdate() { if (ok()) ui { Updater.check(a, force = true) } }
+    @JavascriptInterface fun checkForUpdate() { if (ok()) ui { Updater.checkNow(a) } }
 }
 
 /** window.BibleyDeviceNative: the contract bibley-device.js expects (widgets, reminders, quiet hours, Time with God). */
@@ -179,7 +179,10 @@ class UiBridge(a: MainActivity) : Bridge(a) {
     @JavascriptInterface fun themeColor(css: String?) {
         if (!ok() || css == null) return
         val c = parseCss(css) ?: return
-        ui { a.setBarColor(c) }
+        ui {
+            AppThemeTokens.saveFromWebColor(a, c)
+            a.setBarColor(c)
+        }
     }
 
     private fun parseCss(s: String): Int? {
