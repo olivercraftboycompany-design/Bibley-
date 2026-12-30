@@ -67,14 +67,14 @@ try {
   updOnline();
 })();
 
-// 2026-12-29 Android visitors (browser only, never inside the app): one dismissible popup offering the APK.
+// 2026-12-29 Android visitors and the old app (never the new app): one dismissible popup to get the new app and remove the old one.
 ;(function () {
-  var KEY = 'bibley_apk_popup_dismissed_v1';
+  var KEY = 'bibley_apk_popup_dismissed_v2';
   var RELEASES = 'https://github.com/olivercraftboycompany-design/Bibley-/releases';
   try {
     var ua = navigator.userAgent || '';
-    if (!/Android/i.test(ua) || /OliverApp\/|BibleyAndroid/.test(ua) || window.AndroidApp || window.__isAndroidApp) return;
-    if (location.hostname === 'appassets.androidplatform.net') return;
+    // Only the new app (com.bibley.app) names itself in the UA; the old app and browsers both see this.
+    if (!/Android/i.test(ua) || /OliverApp\/|BibleyAndroid\//.test(ua)) return;
     if (localStorage.getItem(KEY) === '1') return;
   } catch (e) { return; }
 
@@ -107,9 +107,9 @@ try {
     w.id = 'apk-pill';
     w.innerHTML = '<div class="apk-card" role="dialog" aria-modal="true" aria-labelledby="apkTitle" aria-describedby="apkText">' +
       '<img src="icons/icon-192.png" alt="" width="56" height="56">' +
-      '<h2 id="apkTitle">Get the Bibley app for Android</h2>' +
-      '<p id="apkText">Download the new Bibley app and open your Bible right from your home screen.</p>' +
-      '<a class="apk-get" rel="noopener">Download the app</a>' +
+      '<h2 id="apkTitle">Download the new Bibley app</h2>' +
+      '<p id="apkText">Bibley has a new Android app. Tap Download, then remove the old Bibley app (press and hold its icon, then Uninstall), then open the download to install the new one. If you use a Bibley account, sign in again in the new app.</p>' +
+      '<a class="apk-get" rel="noopener">Download the new app</a>' +
       '<button type="button" class="apk-no">Not now</button></div>';
     var get = w.querySelector('.apk-get'), no = w.querySelector('.apk-no');
     get.href = href;
