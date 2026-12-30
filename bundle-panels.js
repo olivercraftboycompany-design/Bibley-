@@ -1347,6 +1347,8 @@ try {
     ["Offline AI", "offline ai on device bibley 3.0 4.0 no internet", "aiengine", "aiagents"],
     ["Offline AI (Gemma)", "gemma google offline ai on-device on device model manager download local private llama.cpp", "aiengine", "gemma"]
   ];
+  const canCheckUpdate = () => !!(window.AndroidApp && typeof window.AndroidApp.checkForUpdate === "function");
+  if (canCheckUpdate()) INDEX.push(["Check for updates", "check for updates update app new version android apk", "about", "upd"]);
   const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
   const PW_READ = ["vnum", "layout", "sections", "sectionctx", "stred"];
   INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
@@ -2129,6 +2131,7 @@ try {
     const fl = flagsState();
     el.innerHTML = '<div class="bs-about"><div class="bs-logo">' + IC.book + "</div><b>Bibley</b><small>Read, study and pray</small></div>" +
       group("", '<button type="button" class="bs-row" data-act="ver" data-anchor="ver"><span class="bs-ic">' + IC.info + '</span><span class="bs-t">Version<small>App ' + APP_VER + " \u00b7 web " + WEB_VER + "</small></span>" + (fl.unlocked ? '<span class="bs-tag">Tester on</span>' : "") + "</button>" +
+        (canCheckUpdate() ? row({ ic: IC.refresh, t: "Check for updates", s: "Get the newest Bibley app", act: "upd", anchor: "upd" }) : "") +
         row({ ic: IC.star, t: "What's new", s: "Bibley 10.10: Hebrew and Greek in the verse", act: "wn", anchor: "wn" }) +
         row({ ic: IC.shield, t: "Privacy", s: "What stays on this phone", go: "privacy" })) +
       group("Community", discordRow()) +
@@ -2142,6 +2145,7 @@ try {
       '<p class="bs-note bs-center">Made with care by Oliver Apps.</p>';
     wire(el, { act: a => {
       if (a === "wn") { close(() => { if (window.BibleyStudio) window.BibleyStudio.whatsNew(); }, 150); }
+      if (a === "upd" && canCheckUpdate()) { toast("Checking for updates\u2026"); try { window.AndroidApp.checkForUpdate(); } catch (e) { toast("Couldn't check for updates"); } }
       if (a === "ver") {
         const now = Date.now(); if (now - tapT > 2500) taps = 0; tapT = now; taps++;
         if (flagsState().unlocked) { if (taps === 1) toast("Tester menu is already on"); return; }
