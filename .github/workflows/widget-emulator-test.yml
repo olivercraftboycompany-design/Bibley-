@@ -95,7 +95,11 @@ jobs:
           if w:
               x = mid(w)[0]
               # long-press the preview above the label and drop it on the home screen
-              sh("shell", "input", "draganddrop", str(x), str(max(w[1] - 200, 300)), "540", "900", "2500"); time.sleep(6)
+              y = mid(w)[1] if w[3] - w[1] > 300 else max(w[1] - 200, 300)
+              sh("shell", "input", "draganddrop", str(x), str(y), "540", "900", "2500"); time.sleep(6)
+              shot("05b-after-drop")
+              add = find("^Add$|Add to home|^Done$|^Allow", 1)
+              if add: tap(add)
           sh("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(5)
           shot("06-home-widget-offline")
           say("today widget", texts())
