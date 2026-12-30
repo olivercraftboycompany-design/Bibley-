@@ -30,7 +30,6 @@ jobs:
             artifact: bibley-desktop-windows
             args: --bundles msi,nsis
             rust_targets: ""
-            bundle_dir: desktop/src-tauri/target/release/bundle
             files: |
               desktop/src-tauri/target/release/bundle/msi/*.msi
               desktop/src-tauri/target/release/bundle/nsis/*.exe
@@ -39,7 +38,6 @@ jobs:
             artifact: bibley-desktop-macos
             args: --target universal-apple-darwin --bundles dmg
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundle_dir: desktop/src-tauri/target/universal-apple-darwin/release/bundle
             files: |
               desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - name: Linux (x86-64)
@@ -47,7 +45,6 @@ jobs:
             artifact: bibley-desktop-linux
             args: --bundles deb,appimage
             rust_targets: ""
-            bundle_dir: desktop/src-tauri/target/release/bundle
             files: |
               desktop/src-tauri/target/release/bundle/deb/*.deb
               desktop/src-tauri/target/release/bundle/appimage/*.AppImage
@@ -86,9 +83,12 @@ jobs:
 
       - name: List installers
         shell: bash
+        env:
+          FILES: ${{ matrix.files }}
         run: |
-          ls -la ${{ matrix.bundle_dir }}/*/ || true
-          for f in ${{ matrix.files }}; do [ -f "$f" ] && echo "$f $(du -h "$f" | cut -f1)"; done
+          for f in $FILES; do
+            if [ -f "$f" ]; then echo "$f  $(du -h "$f" | cut -f1)"; else echo "::warning::missing $f"; fi
+          done
 
       - uses: actions/upload-artifact@v7
         with:

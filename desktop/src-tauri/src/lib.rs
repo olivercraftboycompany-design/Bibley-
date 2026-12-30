@@ -1,7 +1,7 @@
 // Bibley Desktop: a window around Bibley's own web app, bundled with the app so it works offline.
 use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 /// Runs before Bibley's scripts on every page load (service worker off, external links, no native dialogs).
