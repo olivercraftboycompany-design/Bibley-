@@ -179,7 +179,10 @@ class UiBridge(a: MainActivity) : Bridge(a) {
     @JavascriptInterface fun themeColor(css: String?) {
         if (!ok() || css == null) return
         val c = parseCss(css) ?: return
-        ui { a.setBarColor(c) }
+        ui {
+            AppThemeTokens.saveFromWebColor(a, c)
+            a.setBarColor(c)
+        }
     }
 
     private fun parseCss(s: String): Int? {
