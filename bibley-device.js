@@ -74,7 +74,7 @@
   function base() {
     const FX = window.BibleyFX, C = window.BibleyCore, o = { cont: "", streak: 0, plan: "", planDay: 0, planTotal: 0, planPct: 0 };
     try { const p = load("bible_last_pos_v1", null); if (p && C && C.BOOKS[p.bookIdx]) o.cont = FX.ui.refOf(p.bookIdx, p.chapter); } catch (e) {}
-    try { o.streak = FX._test.streak().n || 0; } catch (e) {}
+    try { const s = FX._test.streak(); o.streak = s.n || 0; o.streakToday = !!s.today; } catch (e) {}
     try { const pl = FX.plan(); if (pl) { o.plan = pl.name; o.planDay = pl.day; o.planTotal = pl.total; o.planPct = pl.pct; } } catch (e) {}
     return o;
   }
