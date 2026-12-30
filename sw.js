@@ -1,4 +1,4 @@
-const VERSION = 'bibley-v173';
+const VERSION = 'bibley-v174';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
 const TEXT_CACHE = 'bibley-chapters-v1';
@@ -173,7 +173,8 @@ async function shell(e) {
   try {
     const pre = e.preloadResponse ? await e.preloadResponse : null;
     const res = pre || await fetch(req);
-    if (res.ok && res.type === 'basic') cache.put(req.mode === 'navigate' ? './index.html' : req, res.clone());
+    // only the app page itself is kept as index.html: opening another file in the folder must not replace the offline app
+    if (res.ok && res.type === 'basic') cache.put(req.mode === 'navigate' && isAppPage(req.url) ? './index.html' : req, res.clone());
     return await isolate(req, res);
   } catch {
     const hit = await cache.match(req, { ignoreSearch: true });
