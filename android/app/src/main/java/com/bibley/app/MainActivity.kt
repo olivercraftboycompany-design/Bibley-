@@ -182,12 +182,16 @@ class MainActivity : ComponentActivity() {
         }
 
         web.webViewClient = object : WebViewClient() {
+            // onPageFinished also fires for Chromium's own error page, so remember that the load failed.
+            private var loadFailed = false
+
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (!req.isForMainFrame) return false
                 return route(req.url)
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                loadFailed = false
                 onBibley = url != null && isBibley(Uri.parse(url))
                 if (!docStart && onBibley) view.evaluateJavascript(shimScript, null)
             }
@@ -199,7 +203,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageCommitVisible(view: WebView, url: String?) { hideSplash() }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                if (url != null && isBibley(Uri.parse(url))) {
+                if (!loadFailed && url != null && isBibley(Uri.parse(url))) {
                     if (!docStart) view.evaluateJavascript(shimScript, null)
                     if (!pageReady) { pageReady = true; listOf(1500L, 3000L, 6000L).forEach { main.postDelayed({ pullAction() }, it) } }
                     hideError()
@@ -208,7 +212,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) showError()
+                if (req.isForMainFrame) { loadFailed = true; showError() }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

@@ -72,7 +72,7 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
     private val p get() = P.of(a)
 
     @JavascriptInterface fun state(): String {
-        val w = JSONObject().put("verse", Widgets.ids(a, VerseWidget::class.java).size).put("quick", Widgets.ids(a, QuickWidget::class.java).size).put("wisdom", Widgets.ids(a, WisdomWidget::class.java).size)
+        val w = JSONObject().put("verse", Widgets.ids(a, VerseWidget::class.java).size).put("quick", Widgets.ids(a, QuickWidget::class.java).size).put("wisdom", Widgets.ids(a, WisdomWidget::class.java).size).put("focus", Widgets.ids(a, FocusWidget::class.java).size).put("streak", Widgets.ids(a, StreakWidget::class.java).size)
         return JSONObject()
             .put("paused", p.getBoolean(P.PAUSED, false))
             .put("quietOn", p.getBoolean(P.QUIET_ON, false))
@@ -92,14 +92,18 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
         if (!ok() || json == null) return
         p.edit().putString(P.WIDGET_DATA, json).apply()
         Widgets.updateQuick(a)
+        Widgets.updateStreak(a)
     }
+
+    /** The site only offers "Add" for kinds listed here. */
+    @JavascriptInterface fun widgetKinds(): String = "verse,quick,wisdom,focus,streak"
 
     @JavascriptInterface fun pinWidget(kind: String?): String {
         if (!ok()) return "error"
         if (Build.VERSION.SDK_INT < 26) return "unsupported"
         val m = AppWidgetManager.getInstance(a)
         if (!m.isRequestPinAppWidgetSupported) return "unsupported"
-        val cls = when (kind) { "quick" -> QuickWidget::class.java; "wisdom" -> WisdomWidget::class.java; else -> VerseWidget::class.java }
+        val cls = when (kind) { "quick" -> QuickWidget::class.java; "wisdom" -> WisdomWidget::class.java; "focus" -> FocusWidget::class.java; "streak" -> StreakWidget::class.java; else -> VerseWidget::class.java }
         return if (m.requestPinAppWidget(ComponentName(a, cls), null, null)) "requested" else "unsupported"
     }
 

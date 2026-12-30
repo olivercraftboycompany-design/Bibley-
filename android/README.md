@@ -36,8 +36,9 @@ quiet hours and Time with God (Do Not Disturb), which a TWA can't provide. So th
   polyfill backed by Android's SpeechRecognizer (WebView has no Web Speech API); blob:/data: downloads
   saved to Downloads/Bibley; page `theme-color` -> system bar colour.
 * Home-screen widgets: **Verse of the Day** (same verse list as the web app, WEB text from bible-api.com)
-  **Daily Wisdom** (the site's daily passage and reflection, bundled in `assets/wisdom.json` so it works offline)
-  and **Bibley Quick** (continue reading, streak, Today, Notes, Time with God). Taps open the app at that spot.
+  **Daily Wisdom** (the site's daily passage and reflection, bundled in `assets/wisdom.json` so it works offline),
+  **Bibley Quick** (continue reading, streak, Today, Notes, Time with God), **Time with God** (1x1, opens a session)
+  and **Streak & plan** (streak and reading plan progress). Taps open the app at that spot.
 * Service worker, IndexedDB, Cache Storage and OPFS work as in Chrome; WebGPU is available only where the
   device's Android System WebView supports it. File uploads, mic/camera runtime permissions, external links
   in the browser, back button through the page's history, edge-to-edge, phones/tablets, any orientation.
@@ -55,3 +56,8 @@ CI signing secrets: `BIBLEY_KEYSTORE_BASE64`, `BIBLEY_KEYSTORE_PASSWORD`, `BIBLE
 The workflow refuses an APK that isn't signed with the release certificate
 (SHA-256 `5a8877e305dc089f5f52ac85a2fe1b0d70c8a8a6ffd93e9bad35da24e306cd8a`). Never lose the keystore:
 without it, installed apps can't be updated.
+
+## Release notes
+
+The in-app "Update available" box shows the release notes to everyone. Before releasing, write them in plain words in
+`android/release-notes/3.0.<code>.txt` (the next code is the workflow run number + 1).
