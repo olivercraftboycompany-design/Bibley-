@@ -36,6 +36,7 @@ quiet hours and Time with God (Do Not Disturb), which a TWA can't provide. So th
   polyfill backed by Android's SpeechRecognizer (WebView has no Web Speech API); blob:/data: downloads
   saved to Downloads/Bibley; page `theme-color` -> system bar colour.
 * Home-screen widgets: **Verse of the Day** (same verse list as the web app, WEB text from bible-api.com)
+  **Daily Wisdom** (the site's daily passage and reflection, bundled in `assets/wisdom.json` so it works offline)
   and **Bibley Quick** (continue reading, streak, Today, Notes, Time with God). Taps open the app at that spot.
 * Service worker, IndexedDB, Cache Storage and OPFS work as in Chrome; WebGPU is available only where the
   device's Android System WebView supports it. File uploads, mic/camera runtime permissions, external links
