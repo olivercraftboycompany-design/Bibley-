@@ -140,7 +140,7 @@ with sync_playwright() as p:
         pg.evaluate("window.BibleyFellowship.shareVerse({ref:'John 3:16', text:'For God so loved the world', b:42, c:3, v:16, version:'web'})"); pg.wait_for_timeout(1200)
         pg.locator(".bf-main label:has(input[name='target'][value='friend|anna'])").click()
         pg.click(".bf-main [data-act='sharesend']"); pg.wait_for_timeout(1200)
-        ok(pg.locator(".bf-main .bf-status-ok", has_text="Shared John 3:16").count() == 1, tag + ": verse shared")
+        ok(pg.get_by_text("Shared John 3:16").count() >= 1, tag + ": verse shared")  # the confirmation is the app-wide toast
         # call while reading
         pg.evaluate("window.BibleyFellowship.close()"); pg.wait_for_timeout(400)
         c = as_("boris", "POST", "/api/fs/calls", {"type": "friend", "id": "oliver"})

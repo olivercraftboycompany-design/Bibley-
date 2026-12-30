@@ -13,6 +13,10 @@ def check(name, cond, info=""):
 def norm(t): return re.sub(r"\s+", " ", str(t).replace("\u00b6", " ")).strip()
 NAMES = []
 def kjv_text(ref):
+    x = re.match(r"^(.+?) (\d+):(\d+)-(\d+):(\d+)$", ref)  # a passage that crosses chapters, e.g. John 7:53-8:11
+    if x:
+        b = NAMES.index(x.group(1)); c1, v1, c2, v2 = (int(x.group(i)) for i in range(2, 6))
+        return norm(" ".join(t for c in range(c1, c2 + 1) for n, t in enumerate(KJV["b"][b][c - 1], 1) if t and (c > c1 or n >= v1) and (c < c2 or n <= v2)))
     m = re.match(r"^(.+?) (\d+):(\d+)(?:-(\d+))?$", ref)
     b = NAMES.index(m.group(1)); c = int(m.group(2)); a = int(m.group(3)); z = int(m.group(4) or a)
     return norm(" ".join(KJV["b"][b][c - 1][v - 1] for v in range(a, z + 1) if KJV["b"][b][c - 1][v - 1]))

@@ -53,7 +53,7 @@ async def main():
             check(t + ": hub fits the screen", not await pg.evaluate(OVERFLOW), await pg.evaluate(OVERFLOW))
             if theme == "dark": await pg.screenshot(path=os.path.join(SHOTS, "hub.png"))
             else: await pg.screenshot(path=os.path.join(SHOTS, "hub-light.png"))
-            expect = {"potter:look": ("Colours & theme", "theme"), "potter:text": ("Text & reading", "font"), "potter:home": ("Home screen", "dock"), "potter:open": ("Opening & wallpaper", "wlon")}
+            expect = {"potter:look": ("Colours & theme", "theme"), "potter:text": ("Text & reading", "font"), "potter:home": ("Home screen", "dock"), "potter:open": ("Wallpaper", "wallpaper")}
             for go, (title, anc) in expect.items():
                 await pg.click('.bs-pw-hub [data-go="' + go + '"]'); await pg.wait_for_timeout(400)
                 st = await pg.evaluate(STATE)
@@ -82,7 +82,7 @@ async def main():
             check(t + ": change stays in group, summary updates", st["page"] == "potter:look" and "Sage" in (s or ""), [st, s])
             await pg.evaluate("BibleySettings.close()"); await pg.wait_for_timeout(600)
 
-            for q, label, page, anc in [("font", "The Potter\u2019s Wheel \u00b7 Text & reading", "potter:text", "font"), ("welcome", "The Potter\u2019s Wheel \u00b7 Opening & wallpaper", "potter:open", "wlon"),
+            for q, label, page, anc in [("font", "The Potter\u2019s Wheel \u00b7 Text & reading", "potter:text", "font"), ("wallpaper", "The Potter\u2019s Wheel \u00b7 Wallpaper", "potter:open", "wallpaper"),
                                         ("verse numbers", "The Potter\u2019s Wheel \u00b7 Text & reading", "potter:text", "vnum"), ("bottom bar", "The Potter\u2019s Wheel \u00b7 Home screen", "potter:home", "dock")]:
                 await pg.evaluate("BibleySettings.open()"); await pg.wait_for_timeout(400)
                 await pg.fill(".bs-root .bs-search input", q); await pg.wait_for_timeout(250)
