@@ -1,0 +1,146 @@
+name: Widget emulator test
+on:
+  push:
+    branches: [test/daily-wisdom-widget]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - name: SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build release (unsigned) and debug
+        working-directory: android
+        run: |
+          mkdir -p ../out
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease > ../out/release-build.log 2>&1
+          rm -rf app/src/main/jniLibs
+          ./gradlew --no-daemon assembleDebug > ../out/debug-build.log 2>&1
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write UI test
+        run: |
+          cat > /tmp/t.py <<'PY'
+          import subprocess, time, re, json, datetime, xml.etree.ElementTree as ET
+          def sh(*a):
+              r = subprocess.run(["adb", *a], capture_output=True)
+              return r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
+          log = open("out/test.log", "w")
+          def say(*a):
+              print(*a, file=log, flush=True); print(*a, flush=True)
+          def shot(n):
+              open("out/%s.png" % n, "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+          def nodes():
+              sh("shell", "uiautomator", "dump", "/sdcard/u.xml")
+              x = sh("exec-out", "cat", "/sdcard/u.xml")
+              try: root = ET.fromstring(x[x.index("<?xml"):])
+              except Exception as e: say("dump failed", x[:200]); return []
+              out = []
+              for n in root.iter("node"):
+                  b = list(map(int, re.findall(r"\d+", n.get("bounds"))))
+                  out.append((n.get("text") or "", n.get("content-desc") or "", n.get("resource-id") or "", b))
+              return out
+          def find(pat, tries=4):
+              for _ in range(tries):
+                  for t, d, r, b in nodes():
+                      if re.search(pat, t) or re.search(pat, d): return b
+                  time.sleep(2)
+          def mid(b): return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+          def tap(b):
+              x, y = mid(b); sh("shell", "input", "tap", str(x), str(y)); time.sleep(3)
+          def texts():
+              return [t for t, d, r, b in nodes() if "com.bibley" in r]
+          say(sh("root")); time.sleep(5)
+          sh("shell", "cmd", "alarm", "set-timezone", "America/Chicago")
+          say(sh("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk"))
+          say("date", sh("shell", "date"))
+          say("PROVIDERS\n" + "\n".join(l for l in sh("shell", "dumpsys", "appwidget").splitlines() if "bibley" in l.lower()))
+          # offline from here: the widget must render with no network
+          sh("shell", "svc", "wifi", "disable"); sh("shell", "svc", "data", "disable")
+          time.sleep(20)
+          sh("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(5)
+          if find("isn't responding", 1):
+              b = find("^Wait$", 1); b and tap(b)
+          shot("01-home")
+          sh("shell", "input", "swipe", "540", "1000", "540", "1000", "1800"); time.sleep(3)
+          shot("02-longpress")
+          b = find("^Widgets$"); say("widgets menu", b); b and tap(b)
+          shot("03-picker")
+          b = None
+          for i in range(10):
+              b = find("^Bibley", 1)
+              if b: break
+              sh("shell", "input", "swipe", "540", "1800", "540", "900", "500"); time.sleep(2)
+          say("bibley row", b); b and tap(b)
+          shot("04-picker-bibley")
+          w = find("^Daily Wisdom")
+          for i in range(6):
+              if w and w[3] < 1900: break
+              sh("shell", "input", "swipe", "540", "1700", "540", "1100", "600"); time.sleep(2)
+              w = find("^Daily Wisdom", 1)
+          say("daily wisdom entry", w); shot("05-picker-daily-wisdom")
+          say("picker texts", [t for t, d, r, b in nodes() if t])
+          if w:
+              x = mid(w)[0]
+              # long-press the preview above the label and drop it on the home screen
+              sh("shell", "input", "draganddrop", str(x), str(max(w[1] - 200, 300)), "540", "900", "2500"); time.sleep(6)
+          sh("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(5)
+          shot("06-home-widget-offline")
+          say("today widget", texts())
+          say("INSTANCES\n" + "\n".join(l for l in sh("shell", "dumpsys", "appwidget").splitlines() if "bibley" in l.lower()))
+          # midnight rollover (only the app's own alarm redraws it)
+          sh("shell", "settings", "put", "global", "auto_time", "0")
+          say(sh("shell", "date", "123100152026.00")); time.sleep(20)
+          shot("07-after-midnight")
+          say("after midnight", texts())
+          # longest passage must still fit
+          D = json.load(open("android/app/src/main/assets/wisdom.json"))
+          L = len(D); step = 53
+          import math
+          while math.gcd(step, L) != 1: step += 1
+          longest = max(range(L), key=lambda i: len(D[i]["text"]) + len(D[i]["note"]))
+          d = datetime.date(2027, 1, 1)
+          while (((d - datetime.date(1970, 1, 1)).days * step + 11) % L) != longest: d += datetime.timedelta(1)
+          say("longest", D[longest]["ref"], d)
+          say(sh("shell", "date", d.strftime("%m%d0015%Y.00"))); time.sleep(20)
+          shot("08-longest-passage")
+          say("longest widget", texts())
+          # tap opens the app
+          sh("shell", "svc", "wifi", "enable"); sh("shell", "svc", "data", "enable"); time.sleep(10)
+          b = find("^Proverbs|^Psalm|Ecclesiastes|James|WEB$")
+          if b:
+              tap(b); time.sleep(30); shot("09-after-tap")
+          say("focus", [l for l in sh("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l])
+          say("CRASHES\n" + "\n".join(l for l in sh("logcat", "-d").splitlines() if re.search("AndroidRuntime|FATAL|AppWidgetHostView", l))[-4000:])
+          PY
+      - name: Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 /tmp/t.py
+      - name: Save results
+        if: always()
+        run: |
+          cd out
+          git init -q -b widget-test-results
+          git config user.name "widget-test"
+          git config user.email "widget-test@users.noreply.github.com"
+          git add -A
+          git commit -qm "Widget test results (run $GITHUB_RUN_NUMBER)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" widget-test-results
