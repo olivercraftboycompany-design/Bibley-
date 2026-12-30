@@ -69,7 +69,7 @@
   "use strict";
   if (window.BibleyWidgetData) return;
   const NAT = () => { const n = window.BibleyDeviceNative; return n && typeof n.setWidgetData === "function" ? n : null; };
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch (e) { return d; } };
 
   function base() {
     const FX = window.BibleyFX, C = window.BibleyCore, o = { cont: "", streak: 0, plan: "", planDay: 0, planTotal: 0, planPct: 0 };
@@ -124,7 +124,7 @@
   const NAT = (window.BibleyDeviceNative && typeof window.BibleyDeviceNative.state === "function") ? window.BibleyDeviceNative : null;
   const { h, esc, toast, openSheet, closeSheet } = FX.ui;
   const K_DEV = "bibley_device_v1", K_FOCUS = "bibley_focus_v1", K_POS = "bible_last_pos_v1";
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const dev = () => Object.assign({ minutes: 20, chime: true, dnd: true, dndExplained: false }, load(K_DEV, {}));
   const setDev = (k, v) => { const d = dev(); d[k] = v; save(K_DEV, d); };

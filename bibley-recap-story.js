@@ -5,7 +5,7 @@
   if (!R || !R.data || !C) { console.warn("Bibley recap story: recap missing"); return; }
   const D = R.data, { BOOKS } = C, IC = D.IC, esc = D.esc;
   const K_PREF = "bibley_recap_v1";
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const FX = () => window.BibleyFX || null;
   const toast = m => { const f = FX(); if (f && f.ui && f.ui.toast) f.ui.toast(m); };

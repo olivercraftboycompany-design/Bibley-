@@ -12,7 +12,7 @@
   const PLAN_LEN = { gospels30: 30, pp31: 31, nt90: 90, year365: 365 };
   const PLAN_NAMES = { gospels30: "Gospels in 30 days", pp31: "Psalms & Proverbs in 31 days", nt90: "New Testament in 90 days", year365: "Bible in a year" };
   const FX = () => window.BibleyFX || null;
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");

@@ -5,7 +5,7 @@
   if (!FX || !C || !FX.ui) { console.warn("Bibley 10: features missing"); return; }
   const ui = FX.ui, esc = ui.esc;
   const toast = (m, ms) => { try { ui.toast(m, ms); } catch (e) {} };
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Couldn't save: storage is full"); return false; } };
   const BOOKS = C.BOOKS;
 

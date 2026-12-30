@@ -5,7 +5,8 @@
   const K_SET = "bibley_settings_v2", K_FLAGS = "bibley_flags_v1";
   const APP_VER = "1.9", WEB_VER = "10.10.20";
   const ui = FX.ui, esc = ui.esc, toast = ui.toast;
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+  // saved data of the wrong shape (damaged or hand-edited) counts as missing, so one bad key can't stop the app opening
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Couldn't save: storage is full"); return false; } };
   const NAT = window.BibleyDeviceNative || null;
   const de = document.documentElement;

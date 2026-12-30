@@ -14,7 +14,7 @@
   const chKey = (b, c) => BOOKS[b][0] + "-" + c;
   const KEYS = new Map(); for (let b = 0; b < NB; b++) for (let c = 1; c <= VC[b].length; c++) KEYS.set(chKey(b, c), [b, c]);
 
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Couldn't save: storage is full"); return false; } };
   const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));

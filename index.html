@@ -661,7 +661,8 @@ api.state="off";check();
         const rawHistory = localStorage.getItem("bible_chat_history_v1");
         const rawSummary = localStorage.getItem("bible_chat_summary_v1");
         if(!rawHistory && !rawSummary) return null;
-        const history = rawHistory ? JSON.parse(rawHistory) : [];
+        const parsed = rawHistory ? JSON.parse(rawHistory) : [];
+        const history = Array.isArray(parsed) ? parsed.filter(m=> m && typeof m==="object") : [];
         const convo = await ChatDB.createConversation("Imported conversation");
         if(rawSummary) await ChatDB.saveSummary(convo.id, rawSummary);
         for(const m of history){ await ChatDB.addMessage(convo.id, m.role, m.text, m.sources); }
@@ -1265,7 +1266,7 @@ api.state="off";check();
   const STORAGE_SEARCH_INDEX = "bible_search_index_v1";
 
   function getHighlights(){
-    try { return JSON.parse(localStorage.getItem(STORAGE_HL) || "{}"); } catch { return {}; }
+    try { const o=JSON.parse(localStorage.getItem(STORAGE_HL) || "{}"); return o && typeof o==="object" && !Array.isArray(o) ? o : {}; } catch { return {}; }
   }
   function saveHighlight(key, data){
     const all = getHighlights(); all[key]=data; localStorage.setItem(STORAGE_HL, JSON.stringify(all));
@@ -1274,7 +1275,7 @@ api.state="off";check();
     const all = getHighlights(); delete all[key]; localStorage.setItem(STORAGE_HL, JSON.stringify(all));
   }
   function getBookmarks(){
-    try { return JSON.parse(localStorage.getItem(STORAGE_BM) || "[]"); } catch { return []; }
+    try { const a=JSON.parse(localStorage.getItem(STORAGE_BM) || "[]"); return Array.isArray(a) ? a.filter(b=> b && typeof b==="object") : []; } catch { return []; }
   }
   function saveBookmarks(arr){ localStorage.setItem(STORAGE_BM, JSON.stringify(arr)); }
   function isBookmarked(bookIdx, chapter){

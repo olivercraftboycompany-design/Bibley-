@@ -4,7 +4,7 @@
   if (!FX || !C) return;
   const { BOOKS } = C, U = FX.ui, esc = U.esc;
   const K_LIKES = "bibley_likes_v1", K_VBM = "bibley_vbm_v1", K_CACHE = "bibley_ai6_cache_v1", K_PREFETCH = "bibley_scroll_prefetch";
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); if (v == null) return d; if (Array.isArray(d)) return Array.isArray(v) ? v.filter(x => x != null) : d; if (d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v))) return d; return v; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   const sv = (d, w) => '<svg class="ui-ic" viewBox="0 0 24 24" width="' + (w || 22) + '" height="' + (w || 22) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const IC = {
