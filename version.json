@@ -1,9 +1,9 @@
 {
-  "versionCode": 8,
-  "versionName": "3.0.8",
-  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/android-v8/Bibley.apk",
-  "sizeBytes": 26205815,
-  "notes": "Bibley for Android 3.0.8: new Daily Wisdom home-screen widget",
-  "sha256": "5243f4edea08dbd1b97731d24e02604f86747c2c4613f37e1c211904d1e05322",
+  "versionCode": 9,
+  "versionName": "3.0.9",
+  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/android-v9/Bibley.apk",
+  "sizeBytes": 26211207,
+  "notes": "Bibley for Android 3.0.9: Time with God and Streak & plan widgets, and a Try again screen when there's no internet",
+  "sha256": "bd742b3261409ffcd758a10b4cc916e96fa31704adf2830c1ae3b050b3bf7f05",
   "forceUpdate": false
 }
