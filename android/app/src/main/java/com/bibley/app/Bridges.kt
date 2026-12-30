@@ -72,7 +72,7 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
     private val p get() = P.of(a)
 
     @JavascriptInterface fun state(): String {
-        val w = JSONObject().put("verse", Widgets.ids(a, VerseWidget::class.java).size).put("quick", Widgets.ids(a, QuickWidget::class.java).size)
+        val w = JSONObject().put("verse", Widgets.ids(a, VerseWidget::class.java).size).put("quick", Widgets.ids(a, QuickWidget::class.java).size).put("wisdom", Widgets.ids(a, WisdomWidget::class.java).size)
         return JSONObject()
             .put("paused", p.getBoolean(P.PAUSED, false))
             .put("quietOn", p.getBoolean(P.QUIET_ON, false))
@@ -99,7 +99,7 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
         if (Build.VERSION.SDK_INT < 26) return "unsupported"
         val m = AppWidgetManager.getInstance(a)
         if (!m.isRequestPinAppWidgetSupported) return "unsupported"
-        val cls = if (kind == "quick") QuickWidget::class.java else VerseWidget::class.java
+        val cls = when (kind) { "quick" -> QuickWidget::class.java; "wisdom" -> WisdomWidget::class.java; else -> VerseWidget::class.java }
         return if (m.requestPinAppWidget(ComponentName(a, cls), null, null)) "requested" else "unsupported"
     }
 
