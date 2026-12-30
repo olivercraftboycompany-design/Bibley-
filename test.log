@@ -1,0 +1,76 @@
+restarting adbd as root
+
+Performing Streamed Install
+Success
+
+date Wed Dec 30 00:51:07 CST 2026
+
+PROVIDERS
+  [30] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.VerseWidget}}
+  [31] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.WisdomWidget}}
+  [32] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.QuickWidget}}
+widgets menu [472, 635, 1039, 772]
+bibley row [252, 911, 364, 968]
+daily wisdom entry [57, 770, 1023, 1670]
+picker texts ['“Be still, and know that I am God.”', 'Psalm 46:10 · WEB', 'Verse of the Day', '4 × 2', "Today's verse on your home screen", 'DAILY WISDOM', '“Commit your deeds to the Lord, and your plans shall succeed.”', 'Proverbs 16:3 · WEB', 'REFLECTION', "Offer today's plans to God before you start on them.", 'Daily Wisdom', '4 × 3', 'A daily verse with a short reflection', 'Calendar', '2 widgets', 'Chrome', '4 widgets', 'Search']
+today widget ['', '“I will lift up my eyes to the hills. Where does my help come from? My help comes from the Lord, who made heaven and earth.”', 'Psalm 121:1-2 · WEB', 'When you need help, look up. Your help comes from the one who made everything.']
+INSTANCES
+  [28] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.VerseWidget}}
+  [29] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.WisdomWidget}}
+  [30] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.QuickWidget}}
+    provider=ProviderId{user:0, app:10192, cmp:ComponentInfo{com.bibley.app.debug/com.bibley.app.WisdomWidget}}
+Thu Dec 31 00:15:00 CST 2026
+
+after midnight ['', '“Listen to counsel and receive instruction, that you may be wise in your latter end.”', 'Proverbs 19:20 · WEB', "Take advice and be open to correction. It's how you get wiser over time."]
+longest Psalm 1:1-3 2027-01-12
+Tue Jan 12 00:15:00 CST 2027
+
+longest widget ['', '“Listen to counsel and receive instruction, that you may be wise in your latter end.”', 'Proverbs 19:20 · WEB', "Take advice and be open to correction. It's how you get wiser over time."]
+focus ['  mCurrentFocus=Window{ed7c959 u0 com.bibley.app.debug/com.bibley.app.MainActivity}']
+CRASHES
+m.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 00:52:21.481  5004  5004 I AndroidRuntime: Using default boot image
+12-30 00:52:21.481  5004  5004 I AndroidRuntime: Leaving lock profiling enabled
+12-30 00:52:21.536  5004  5004 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 00:52:22.553  5004  5004 D AndroidRuntime: Shutting down VM
+12-30 00:52:26.112  5028  5028 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 00:52:26.114  5028  5028 I AndroidRuntime: Using default boot image
+12-30 00:52:26.114  5028  5028 I AndroidRuntime: Leaving lock profiling enabled
+12-30 00:52:26.169  5028  5028 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 00:52:27.195  5028  5028 D AndroidRuntime: Shutting down VM
+12-30 00:52:28.268  5051  5051 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 00:52:28.270  5051  5051 I AndroidRuntime: Using default boot image
+12-30 00:52:28.270  5051  5051 I AndroidRuntime: Leaving lock profiling enabled
+12-30 00:52:28.323  5051  5051 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 00:52:29.349  5051  5051 D AndroidRuntime: Shutting down VM
+12-30 00:52:30.671  1089  1089 I LauncherAppWidgetHostView: App widget created with id: 2
+12-30 00:52:31.238  1089  1089 I LauncherAppWidgetHostView: App widget with id: 2 loaded
+12-30 00:52:39.363  5106  5106 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 00:52:39.366  5106  5106 I AndroidRuntime: Using default boot image
+12-30 00:52:39.366  5106  5106 I AndroidRuntime: Leaving lock profiling enabled
+12-30 00:52:39.460  5106  5106 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 00:52:40.506  5106  5106 D AndroidRuntime: Shutting down VM
+12-30 00:52:48.850  5204  5204 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 00:52:48.852  5204  5204 I AndroidRuntime: Using default boot image
+12-30 00:52:48.852  5204  5204 I AndroidRuntime: Leaving lock profiling enabled
+12-30 00:52:48.909  5204  5204 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 00:52:49.925  5204  5204 D AndroidRuntime: Shutting down VM
+12-31 00:15:20.490  5360  5360 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-31 00:15:20.493  5360  5360 I AndroidRuntime: Using default boot image
+12-31 00:15:20.493  5360  5360 I AndroidRuntime: Leaving lock profiling enabled
+12-31 00:15:20.542  5360  5360 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 00:15:21.565  5360  5360 D AndroidRuntime: Shutting down VM
+01-12 00:15:20.501  5465  5465 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-12 00:15:20.503  5465  5465 I AndroidRuntime: Using default boot image
+01-12 00:15:20.503  5465  5465 I AndroidRuntime: Leaving lock profiling enabled
+01-12 00:15:20.559  5465  5465 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-12 00:15:21.576  5465  5465 D AndroidRuntime: Shutting down VM
+01-12 00:15:32.628  6080  6080 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+01-12 00:15:32.634  6080  6080 I AndroidRuntime: Using default boot image
+01-12 00:15:32.634  6080  6080 I AndroidRuntime: Leaving lock profiling enabled
+01-12 00:15:32.808  6080  6080 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-12 00:15:34.102  6080  6080 D AndroidRuntime: Shutting down VM
+01-12 00:15:36.962  1089  1089 I LauncherAppWidgetHostView: App widget created with id: 2
+01-12 00:15:36.966  1089  1089 I LauncherAppWidgetHostView: App widget with id: 2 loaded
+01-12 00:15:53.725  1089  1089 I LauncherAppWidgetHostView: App widget created with id: 2
+01-12 00:15:53.725  1089  1089 I LauncherAppWidgetHostView: App widget with id: 2 loaded
