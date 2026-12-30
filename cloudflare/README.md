@@ -72,6 +72,8 @@ npx wrangler deploy
   Crisis messages are still checked first.
 * CORS: the `null` origin is refused, except from the Bibley Android app's own user agent (`OliverApp/`), for older app builds
   that load pages without an https origin. The app 2.2+ runs on `https://appassets.androidplatform.net`.
+  Bibley Desktop (`desktop/`, Tauri 2) sends `Origin: tauri://localhost` on macOS and Linux and `http://tauri.localhost` on
+  Windows; both are in `ORIGINS`, so sign-in and sync work once this Worker is deployed.
 * Tests: `node tests/worker-security.test.mjs` (fake D1 / Workers AI / fetch, no network).
 
 ### Turnstile on sign-up (documented, not enabled)

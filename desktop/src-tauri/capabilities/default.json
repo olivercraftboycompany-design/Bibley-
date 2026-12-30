@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Bibley's main window. It uses no plugin commands from the page; links open through the app's own open_external command.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
