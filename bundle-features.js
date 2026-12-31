@@ -14596,9 +14596,6 @@ try {
 })();
 } catch (e) { setTimeout(function () { throw e; }); }
 try {
-// The Journal feature was retired. Existing browser and account data are left intact.
-} catch (e) { setTimeout(function () { throw e; }); }
-try {
 (() => {
   "use strict";
   const T = window.BibleyTen, FX = window.BibleyFX, C = window.BibleyCore;

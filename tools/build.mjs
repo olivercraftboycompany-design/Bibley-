@@ -29,7 +29,7 @@ export const BUNDLES = {
     "bibley-versefind.js", "bibley-prophecy.js", "bibley-share.js", "bibley-writings.js", "bibley-move.js",
     "bibley-cloud.js", "bibley-writehelp.js", "bibley-fathers.js", "bibley-studytools.js", "bibley-maps.js",
     "bibley-friends.js", "bibley-explore.js", "bibley-fellowship.js", "bibley-desktop-layout.js", "bibley-narration.js", "bibley-voice.js",
-    "bibley-tools-hub.js", "bibley-legend.js", "bibley-reading-position.js", "bibley-split.js", "bibley-journal.js",
+    "bibley-tools-hub.js", "bibley-legend.js", "bibley-reading-position.js", "bibley-split.js",
     "bibley-dictionary.js", "bibley-lexicon.js", "bibley-words.js", "bibley-deepstudy.js", "bibley-family.js",
     "bibley-stats.js", "bibley-calendar.js", "bibley-fasting.js", "bibley-hymns.js",
     "bibley-media.js", "bibley-drama.js", "bibley-dockfit.js", "bibley-version-picker.js"
