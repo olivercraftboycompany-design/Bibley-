@@ -182,3 +182,10 @@ what Bibley may do with each, in `docs/TRANSLATIONS.md`. Data-file details are i
 - Phone AI models (downloaded on demand, never bundled): Qwen3.5-35B-A3B (Hexagon Q2_K bundle and standard Q2_K GGUF,
   from MobiInfer's ModelScope repos fengerhu1/Qwen3.5-35B-A3B-gguf-hexagon-q2k and fengerhu1/Qwen3.5-35B-A3B-gguf-q2k)
   and Qwen3-VL-4B-Instruct Q4_K_M (Qwen/Qwen3-VL-4B-Instruct-GGUF); Qwen models are Apache-2.0.
+
+## Fonts in Bibley for Android (2026-12-31)
+
+The Android app bundles subsets of **Fraunces** (© 2018 The Fraunces Project Authors) and **Source Serif 4**
+(© 2014 The Source Serif 4 Project Authors), both under the SIL Open Font License 1.1, so its native screens use the
+same fonts as the web app. Licence texts: `android/app/src/main/assets/licenses/Fraunces-OFL.txt` and
+`android/app/src/main/assets/licenses/SourceSerif4-OFL.txt`.

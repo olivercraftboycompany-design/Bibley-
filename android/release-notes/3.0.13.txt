@@ -1,0 +1,6 @@
+What's new:
+• Phone AI has a fresh look that matches the rest of Bibley
+• One clear list of models, with the best one for your phone marked Recommended
+• Plain names for every model: Bibley Big Max, Bibley Big, Bibley Big Lite, Bibley Medium and Bibley Compact
+• Fixed a memory warning that showed even when your phone had enough
+• The Cloud / On-device / Phone switch now fits on small screens

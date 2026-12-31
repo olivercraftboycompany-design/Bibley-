@@ -54,21 +54,22 @@ object NativeLLM {
     }
 
     val presets: List<Preset> = listOf(
-        Preset("qwen35-35b-npu", "Big — Qwen3.5 35B (MoE, 3B active)",
-            "35B mixture-of-experts on the Snapdragon NPU. Experts stream from storage (MobiInfer LES).",
+        // UI names and words are Bibley's own (2026-12-31, Oliver); model and engine credits live in Settings > About.
+        Preset("qwen35-35b-npu", "Bibley Big Max",
+            "Our largest model, sped up by your phone's AI chip. Parts of it load from storage as it answers, so it fits in your phone's memory.",
             "fengerhu1/Qwen3.5-35B-A3B-gguf-hexagon-q2k", "models/qwen35-les-hexagon.gguf", "experts-htp-tiled",
             npuFiles, FileSpec("SHA256SUMS", 4510L, "fb60ddd6a900eb7d222baab05c0ca255c5e383cee6c0b0489f5732cea2f857ce"),
-            11, true, "About 8–12 words/s on Snapdragon 8 Gen 3 / Elite class NPUs (MobiInfer's figures)."),
-        Preset("qwen35-35b-cpu", "Big — Qwen3.5 35B Q2_K (CPU)",
-            "Same 35B MoE as one standard GGUF for phones without a supported NPU. Runs from storage (mmap).",
+            12, true, "Fast on phones with a supported AI chip: about 8–12 words a second."),
+        Preset("qwen35-35b-cpu", "Bibley Big Max (processor)",
+            "The same largest model for phones without a supported AI chip. It runs on the phone's processor and reads from storage as it goes.",
             "fengerhu1/Qwen3.5-35B-A3B-gguf-q2k", "Qwen3.5-35B-A3B-Q2_K.gguf", null,
             listOf(FileSpec("Qwen3.5-35B-A3B-Q2_K.gguf", 13_247_182_592L, "9e8949de1744178003889893410136ec6924490a84319c0571256d74d0c9b9a3")),
-            null, 11, false, "Slow: about 0.7–1.5 words/s on a flagship CPU. Best for short questions."),
-        Preset("qwen3vl-4b", "Medium — Qwen3-VL 4B",
-            "Smaller model for phones under 12 GB RAM. Quick and good for everyday study questions.",
+            null, 12, false, "Slow: about 1 word a second on a top phone. Best for short questions."),
+        Preset("qwen3vl-4b", "Bibley Medium",
+            "A smaller model for everyday study questions. Quick on most recent phones.",
             "Qwen/Qwen3-VL-4B-Instruct-GGUF", "Qwen3VL-4B-Instruct-Q4_K_M.gguf", null,
             listOf(FileSpec("Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2_497_281_664L, "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a")),
-            null, 4, false, "About 4–10 words/s on recent phones."),
+            null, 4, false, "About 4–10 words a second on recent phones."),
     ) + Shepherd.presets
     // Per-layer size of the NPU bundle (all 41 layers are the same size).
     private const val NPU_LAYER = 310_378_496L
@@ -124,6 +125,12 @@ object NativeLLM {
         app.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
         mi.totalMem / 1073741824.0
     }
+    /** Memory the way phones are sold (8, 12, 16 GB...): total RAM as Android reports it, rounded up to the class it belongs to. */
+    val ramClassGb: Int by lazy {
+        val mi = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
+        phoneRamClassGb(mi.totalMem)
+    }
     val npuUsable get() = htpArch >= 73 && devices.contains("HTP")
     fun freeBytes(): Long = try { StatFs(modelsDir().path).availableBytes } catch (_: Exception) { 0L }
     fun onWifi(): Boolean {
@@ -151,10 +158,10 @@ object NativeLLM {
     fun isAvailable(): Boolean = is64 && Build.VERSION.SDK_INT >= 26 && ensureLibs()
 
     fun recommended(): String {
-        val ram = ramGb
+        val ram = ramClassGb
         return when {
-            ram >= 11 && htpArch >= 73 -> "qwen35-35b-npu"
-            ram >= 11 -> "qwen35-35b-cpu"
+            ram >= 12 && htpArch >= 73 -> "qwen35-35b-npu"
+            ram >= 12 -> "qwen35-35b-cpu"
             else -> "qwen3vl-4b"
         }
     }
@@ -305,10 +312,10 @@ object NativeLLM {
             .put("state", state).put("error", d?.error ?: "").put("speedBps", d?.speed ?: 0)
             .put("minRamGb", p.minRamGb).put("needsNpu", p.needsNpu).put("runnable", runnable)
             .put("hidden", p.needsNpu && !runnable).put("speedNote", p.speed)
-            .put("recommended", if (p.isBig) p.id == Shepherd.pickedPreset(app) else p.id == recommended())
+            .put("recommended", p.id == recommendedId())
             .put("warning", when {
-                !runnable -> "Needs a Snapdragon 8 Gen 2 or newer NPU; it won't run on this phone."
-                ramGb < p.minRamGb -> "This phone has %.0f GB RAM; %d GB+ is recommended.".format(ramGb, p.minRamGb)
+                !runnable -> "Needs a phone with a supported AI chip; it won't run on this phone."
+                ramClassGb < p.minRamGb -> "Works best with %d GB of memory or more; this phone has %d GB.".format(p.minRamGb, ramClassGb)
                 else -> ""
             })
     }
@@ -316,14 +323,20 @@ object NativeLLM {
 
     fun status(): JSONObject = JSONObject()
         .put("available", isAvailable()).put("error", libError).put("devices", devices)
-        .put("soc", socModel).put("htpArch", htpArch).put("npu", npuUsable).put("ramGb", ramGb)
+        .put("soc", socModel).put("htpArch", htpArch).put("npu", npuUsable).put("ramGb", ramGb).put("ramClassGb", ramClassGb)
         .put("freeBytes", freeBytes()).put("wifi", onWifi()).put("recommended", recommended())
         .put("loaded", loadedId ?: JSONObject.NULL).put("backend", loadedBackend).put("busy", busy)
         .put("bigModel", Shepherd.status(app))
 
-    /** Big-model presets only appear when the user has turned Big model on. */
+    /** The one model marked Recommended: the Big model device check's pick when Big model is on, else the RAM/chip pick. */
+    fun recommendedId(): String =
+        Shepherd.pickedPreset(app).takeIf { Shepherd.enabled(app) && it.isNotBlank() && preset(it) != null } ?: recommended()
+
+    /** One list: Big-model presets join it when the user has turned Big model on; the recommended model comes first. */
     fun listModels(): JSONArray = JSONArray().apply {
-        presets.forEach { if (!it.isBig || Shepherd.enabled(app)) put(modelJson(it).put("bigModel", it.isBig)) }
+        val rec = recommendedId()
+        presets.filter { !it.isBig || Shepherd.enabled(app) }.sortedBy { if (it.id == rec) 0 else 1 }
+            .forEach { put(modelJson(it).put("bigModel", it.isBig)) }
     }
 
     // ---------- inference ----------
@@ -405,4 +418,10 @@ object NativeLLM {
             } finally { busy = false }
         }
     }
+}
+
+/** Phone memory class in GB as phones are sold: the smallest class at or above the reported total (3% slack). */
+fun phoneRamClassGb(totalBytes: Long): Int {
+    val gb = totalBytes / 1e9
+    return intArrayOf(1, 2, 3, 4, 6, 8, 10, 12, 16, 18, 20, 24, 32, 48, 64).firstOrNull { it >= gb * 0.97 } ?: Math.ceil(gb).toInt()
 }

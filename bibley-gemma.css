@@ -108,3 +108,26 @@ html.bs-motion-off .gm-sheet, html.bs-motion-off .gm-scrim { transition: none; }
 #aiEnginePill, #aiEnginePill.local, #aiEnginePill:hover, #aiEnginePill:focus, #aiEnginePill:focus-visible, #aiEnginePill:active { border-color: transparent; outline: none; box-shadow: none; }
 #aiEnginePill { background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .gm-seg-bar button:focus, .gm-seg-bar button:focus-visible, .gm-bar .gm-manage:focus, .gm-bar .gm-manage:focus-visible { outline: none; box-shadow: none; }
+/* 2026-12-31 (Oliver): short single-line Cloud / On-device / Phone labels with icons, equal widths, never wrapping at
+   360-412 px, in the Offline AI sheet and in the pill menu's Chat AI strip; a Bibley button for Phone AI models */
+.gm-seg button { flex: 1 1 0; white-space: nowrap; }
+.gm-seg button span { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.gm-seg-bar { min-width: 0; }
+.gm-bar-menu .gm-seg-bar button { flex-direction: column; gap: 2px; min-height: 46px; padding: 5px 2px; font: 500 12px/1.15 system-ui, -apple-system, sans-serif; }
+.gm-bar-menu .gm-seg-bar button svg { width: 16px; height: 16px; }
+.gm-bar-menu .gm-manage { height: 46px; width: 40px; }
+@media (max-width: 480px) {
+  .gm-side .gm-seg button { flex-direction: column; gap: 3px; min-height: 54px; padding: 6px 4px; font-size: 13.5px; }
+  .gm-side .gm-seg button svg { width: 18px; height: 18px; }
+}
+.gm-phone { margin: 8px 0 4px; }
+.gm-phone .gm-note { margin-bottom: 8px; }
+.gm-btn-phone { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--gold-soft, var(--gold)); font: 500 15px/1.2 'Fraunces', Georgia, serif; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.gm-btn-phone svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--gold); }
+.gm-btn-phone span:first-of-type { flex: 1; }
+.gm-btn-phone .gm-chev { color: var(--gold); font-size: 20px; line-height: 1; }
+.gm-btn-phone:hover { background: color-mix(in srgb, var(--gold) 16%, transparent); }
+.gm-btn-phone:active { transform: scale(.99); }
+.gm-btn-phone:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
