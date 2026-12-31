@@ -1,6 +1,7 @@
 package com.bibley.feature.fellowship
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +44,12 @@ object FellowshipFeature : Feature {
     }
 }
 
+/*
+ * The Android seam of this feature (Kotlin Multiplatform rule): Context, BibleyData, the system back button and the
+ * lifecycle live here. Everything else (FsApi, FsStore, FellowshipController, FellowshipScreen, LiveRooms) has no
+ * android.* imports; the live socket is OkHttp behind the LiveRooms interface, which runs on desktop JVM too.
+ */
+
 /** One controller for the app's life, so the open chat survives a trip to a web screen (a call, a friend's page). */
 internal object FellowshipHolder {
     @Volatile private var instance: FellowshipController? = null
@@ -62,6 +69,7 @@ fun FellowshipRoute(nav: Navigator) {
     val c = remember { FellowshipHolder.get(ctx) }
     val data = remember { BibleyData.get(ctx) }
     val scope = rememberCoroutineScope()
+    BackHandler(enabled = c.room != null) { c.closeRoom() }
     LifecycleStartEffect(c) {
         c.resume()
         onStopOrDispose { c.pause() }

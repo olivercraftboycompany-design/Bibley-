@@ -1,6 +1,5 @@
 package com.bibley.feature.fellowship
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -92,6 +91,11 @@ internal class FsColors(c: BibleyColors) {
     val mine = lerp(if (c.isDark) Color(0xFF16213A) else c.surface, c.gold, 0.14f)
 }
 
+/*
+ * Shared UI: no android.* imports here (Kotlin Multiplatform rule). Platform calls (Context, back button, the
+ * reader's position store) live in FellowshipFeature.kt; dates use java.text, available on Android and desktop JVM.
+ */
+
 /**
  * The native Fellowship tab. Mobile layout of the web's Fellowship: a rail (Direct Messages, Friends, Shared Notes,
  * servers, add/discover, back to the Bible) beside the list (conversations or a server's channels); a chat or
@@ -105,10 +109,7 @@ fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (Fs
         when {
             !c.started -> Unit
             c.gate != null -> GateView(c.gate!!, nav, fc)
-            c.room != null -> {
-                BackHandler { c.closeRoom() }
-                RoomView(c, c.room!!, nav, fc, onOpenPassage, now)
-            }
+            c.room != null -> RoomView(c, c.room!!, nav, fc, onOpenPassage, now) // system back closes it: see FellowshipRoute
             else -> Column(Modifier.fillMaxSize()) {
                 c.incomingCall?.let { CallBar(it, fc) { nav.openWeb("") } }
                 Row(Modifier.weight(1f)) {
