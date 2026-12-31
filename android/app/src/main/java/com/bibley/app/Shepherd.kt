@@ -173,7 +173,7 @@ object ShepherdEngine {
         // RAM budget: dense weights + KV + expert cache; never more than half of what is free right now
         val budget = minOf((cacheGb * 1.0e9).toLong() + 2_000_000_000L, mi.availMem / 2).coerceAtLeast(600_000_000L)
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 8).let { if (it > 4) 4 else it }
-        val err = try { nativeOpen(model, "", nCtx, threads, budget, 1, true) } catch (t: Throwable) { t.message ?: "Engine failed to start" }
+        val err = try { nativeOpen(model, "", nCtx, threads, budget, 1, false) /* prefetch off until measured on a phone, see engine/BENCHMARKS.md */ } catch (t: Throwable) { t.message ?: "Engine failed to start" }
         opened = err.isEmpty()
         if (opened && callbacks == null) {
             callbacks = object : ComponentCallbacks2 {

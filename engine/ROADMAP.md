@@ -5,6 +5,10 @@ Bible-domain expert profiling, the hot/cold packer, the device check that picks 
 the opt-in "Big model" toggle in the Android app, and CI. Everything below is **not done yet**, in priority order.
 
 ## Batch 2 (top)
+0. **Fix the exact-repack difference**: a no-prune repack with unchanged types gives near-identical but not
+   bit-identical answers (BENCHMARKS.md §3). Suspects: per-call activation scaling (amax) or kernel choice in the two
+   ranged MUL_MAT_IDs. Must be bit-exact before packed models ship.
+0b. **Adaptive prefetch**: enable lookahead only when measured IO wait per layer is below compute time (BENCHMARKS.md §1).
 1. **Host the Bible-profiled hot/cold packs.** The packer works (see BENCHMARKS.md), but the app still downloads stock
    GGUFs because packed files need a download host (a Hugging Face repo under Oliver's account). Then: profile
    Qwen3-30B-A3B on the Bible corpus (needs a machine with ~20 GB disk/RAM, not this sandbox), pack hot Q4_K / cold
