@@ -1,9 +1,21 @@
+// Builds the bundles the app loads from the readable source files, then minifies them with esbuild.
+//   npm ci                          (once: installs esbuild, the only build dependency)
+//   node tools/build.mjs            write the bundles
+//   node tools/build.mjs --check    exit 1 when a bundle is out of date
+// Each source is minified on its own (top-level names kept, nothing renamed across files), then wrapped as before.
+// Every bundle starts with a comment holding the SHA-256 of its unminified input, so --check still catches a stale
+// bundle on a machine without esbuild (it then compares that hash instead of the bytes).
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let esbuild = null;
+try { esbuild = createRequire(path.join(ROOT, "package.json"))("esbuild"); } catch (e) { esbuild = null; }
+const MINIFY = !process.argv.includes("--no-minify");
 
 export const BUNDLES = {
   "bundle-styles.css": [
@@ -17,12 +29,15 @@ export const BUNDLES = {
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",
-    "bibley-wisdom.css", "bibley-fathers.css", "lostbooks.css"
+    "bibley-wisdom.css", "bibley-fathers.css", "lostbooks.css", "bibley-notebook-editorial.css"
   ],
   "bundle-core.js": [
     "bibley-toast.js", "bibley-avatars.js", "bibley-api.js", "bibley-collab.js", "bibley-voiceclean.js", "bibley-dialog.js", "bibley-timepicker.js", "bibley-select.js", "bibley-safety.js", "bibley-scripture.js", "bibley-ai.js",
     "bibley-local-ai.js", "bibley-offline-assistant.js", "bibley-gemma.js", "bibley-server.js", "bibley-sync.js"
   ],
+  // The app's main script (was the big inline <script> in index.html). Loaded with defer after bundle-core.js and
+  // bible-languages.js. Not wrapped in try/catch: it is one IIFE, kept byte for byte.
+  "bundle-app.js": ["bibley-app.js"],
   "bundle-features.js": [
     "pwa.js", "bibley-app-background.js", "bibley-features.js", "bibley-reading.js", "bibley-recap.js", "bibley-progress.js",
     "bibley-planmaker.js", "bibley-memory-verse.js", "bibley-recap-story.js", "bibley-sections.js", "bibley-study.js", "bibley-memory.js", "bibley-call.js", "bibley-markdown-editor.js", "bibley-verse-search.js",
@@ -46,6 +61,13 @@ function read(f) {
   return fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "");
 }
 
+function min(src, loader, file) {
+  if (!MINIFY) return src;
+  if (!esbuild) throw new Error("esbuild is not installed: run `npm ci` in the repo root (or pass --no-minify)");
+  const r = esbuild.transformSync(src, { loader, minify: true, target: "esnext", charset: "utf8", legalComments: "inline", sourcefile: file });
+  return r.code.trimEnd();
+}
+
 function css(files) {
   return files.map(f => {
     const s = read(f);
@@ -54,34 +76,50 @@ function css(files) {
   }).join("\n");
 }
 
-function js(files) {
+const NO_WRAP = new Set(["bundle-app.js"]);
+
+function js(files, name, minify) {
   return files.map(f => {
-    const s = read(f).trimEnd();
+    let s = read(f).trimEnd();
     new vm.Script(s, { filename: f });
+    if (minify) { s = min(s, "js", f); new vm.Script(s, { filename: f + " (minified)" }); }
+    if (NO_WRAP.has(name)) return s + "\n";
     return "try {\n" + s + "\n} catch (e) { setTimeout(function () { throw e; }); }\n";
   }).join("");
 }
 
-export function build() {
-  const out = {};
+const sha = t => crypto.createHash("sha256").update(t).digest("hex").slice(0, 32);
+const header = (name, n, h) => (name.endsWith(".css") ? "/*" : "/*") + " " + name + ": built by tools/build.mjs from " + n + " source files (readable sources in the repo); src " + h + " */\n";
+export const srcHashOf = text => { const m = /^\/\* \S+: built by tools\/build\.mjs from \d+ source files \(readable sources in the repo\); src ([0-9a-f]{32}) \*\/\n/.exec(text); return m ? m[1] : null; };
+
+// raw: the unminified bundle text (what --check hashes); out: what is written
+export function build({ minify = MINIFY } = {}) {
+  const out = {}, raw = {};
   for (const [name, files] of Object.entries(BUNDLES)) {
-    const text = name.endsWith(".css") ? css(files) : js(files);
-    if (name.endsWith(".js")) new vm.Script(text, { filename: name });
-    out[name] = text;
+    const plain = name.endsWith(".css") ? css(files) : js(files, name, false);
+    if (name.endsWith(".js")) new vm.Script(plain, { filename: name });
+    raw[name] = plain;
+    let text = plain;
+    if (minify && name.endsWith(".css")) text = min(plain, "css", name) + "\n";
+    else if (minify) { text = js(files, name, true); new vm.Script(text, { filename: name }); }
+    out[name] = header(name, files.length, sha(plain)) + text;
   }
-  return out;
+  return { out, raw };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
-  const out = build();
+  const full = !!esbuild || !MINIFY;
+  if (check && !full) console.log("esbuild not installed (npm ci): checking each bundle's source hash only");
+  const { out, raw } = full ? build() : build({ minify: false });
   let stale = 0;
-  for (const [name, text] of Object.entries(out)) {
-    const p = path.join(ROOT, name);
-    const same = fs.existsSync(p) && fs.readFileSync(p, "utf8") === text;
+  for (const name of Object.keys(out)) {
+    const p = path.join(ROOT, name), have = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null;
+    const same = have !== null && (full ? have === out[name] : srcHashOf(have) === sha(raw[name]));
     if (check) { if (!same) { stale++; console.log("stale: " + name); } continue; }
-    if (!same) fs.writeFileSync(p, text);
-    console.log(name + "  " + BUNDLES[name].length + " files  " + Buffer.byteLength(text) + " bytes" + (same ? "  (unchanged)" : ""));
+    if (!same) fs.writeFileSync(p, out[name]);
+    const n = Buffer.byteLength(out[name]), r = Buffer.byteLength(raw[name]);
+    console.log(name + "  " + BUNDLES[name].length + " files  " + n + " bytes" + (MINIFY ? "  (" + r + " unminified)" : "") + (same ? "  (unchanged)" : ""));
   }
   if (check) { console.log(stale ? stale + " bundle(s) out of date: run node tools/build.mjs" : "bundles up to date"); process.exit(stale ? 1 : 0); }
 }

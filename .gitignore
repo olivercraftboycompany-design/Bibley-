@@ -1,3 +1,4 @@
 __pycache__/
 *.pyc
 tools/bible-integrity-build.log
+node_modules/

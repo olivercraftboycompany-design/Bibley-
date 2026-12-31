@@ -10,7 +10,7 @@ const BOOKS = 66, PSA = 18, SNG = 21;
 
 const ids = Object.keys(REF.translations);
 ok(ids.length === 15, "reference covers the 15 bundled translations", ids);
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "bibley-app.js"), "utf8"); // app script lives in bibley-app.js
 const D = {};
 for (const id of ids) {
   const r = REF.translations[id], d = load(id); D[id] = d;

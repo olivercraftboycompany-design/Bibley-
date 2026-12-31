@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL " + m); } };
 const FX = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "ai-answers.json"), "utf8"));
 const S = require(path.join(R, "bibley-scripture.js"));
-const html = fs.readFileSync(path.join(R, "index.html"), "utf8");
+const html = fs.readFileSync(path.join(R, "index.html"), "utf8") + "\n" + fs.readFileSync(path.join(R, "bibley-app.js"), "utf8"); // app script lives in bibley-app.js
 
 { const built = require(path.join(R, "tools", "build-verse-counts.js")).counts;
   ok(JSON.stringify(built) === JSON.stringify(S.VERSE_COUNTS), "VERSE_COUNTS equals bibles/kjv|bsb|web.json.gz");
