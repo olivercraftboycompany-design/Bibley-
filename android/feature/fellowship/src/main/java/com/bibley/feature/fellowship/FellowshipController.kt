@@ -156,7 +156,7 @@ class FellowshipController(
             j["communities"]?.let { cache.set("coms", it) }
             j["notes"]?.let { cache.set("notes", it) }
             shareReading(j["profile"].obj())
-            Mentions.of(j["mentions"])?.let(::setMentions)
+            Mentions.of(j["mentions"])?.let(::applyMentions)
             fromCache()
             saveSoon()
         } catch (e: FsError) {
@@ -255,7 +255,7 @@ class FellowshipController(
         val rowUnread = if (r.isChat) chats?.firstOrNull { it.id == r.id }?.unread ?: 0 else 0
         if ((readN[r.key] ?: 0) >= n && !pinged && rowUnread == 0) return
         readN[r.key] = maxOf(readN[r.key] ?: 0, n)
-        if (pinged) setMentions(mentions.cleared(r.key, r.serverId))
+        if (pinged) applyMentions(mentions.cleared(r.key, r.serverId))
         if (rowUnread > 0) {
             val list = cache["chats"].arr()?.map { e -> val o = e.obj(); if (o != null && o.s("id") == r.id) JsonObject(o + ("unread" to JsonPrimitive(0))) else e }
             list?.let { cache.set("chats", JsonArray(it)); fromCache(); saveSoon() }
@@ -265,7 +265,7 @@ class FellowshipController(
         }
     }
 
-    private fun setMentions(m: Mentions) { mentions = m; mentionsFlow.value = m }
+    private fun applyMentions(m: Mentions) { mentions = m; mentionsFlow.value = m }
 
     // ---- sending ----
 
@@ -403,7 +403,7 @@ class FellowshipController(
             applyChange(JsonObject(mapOf("t" to JsonPrimitive("edit"), "room" to JsonPrimitive(key!!), "message" to m)))
         }
         p.l("now")?.let { edits = it - 3000 }
-        Mentions.of(p["mentions"])?.let(::setMentions)
+        Mentions.of(p["mentions"])?.let(::applyMentions)
     }
 
     // ---- live socket (the web's wsSync / wsOpen / wsRetry) ----
