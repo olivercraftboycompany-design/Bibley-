@@ -22,6 +22,8 @@ import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.notes.data.MyBibleRepository
 import com.bibley.feature.notes.data.StudyNotebookRepository
 import com.bibley.feature.notes.ui.MyBibleScreen
+import com.bibley.feature.notes.ui.LegendContent
+import com.bibley.feature.notes.data.HighlightColors
 import com.bibley.feature.notes.ui.NoteEditorScreen
 import com.bibley.feature.notes.ui.NotesScreen
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -106,13 +108,24 @@ class NotesScreensTest {
         val kv = Fixtures.store(); val nav = RecordingNavigator()
         show(BibleyLook.LIGHT) { MyBibleScreen(nav, MyBibleRepository(kv), "hl") }
         compose.waitForIdle(); shot("mybible_highlights_light")
-        compose.onNodeWithText("Rename").performClick(); compose.waitForIdle()
-        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/reports/tests/roborazzi/mybible_legend_light.png")
-        compose.onNodeWithText("Done").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Rename").assertExists()
         compose.onNodeWithText("Psalm 23:1").performClick()
         assertEquals(Routes.READER, nav.opened.last().first)
         assertEquals("18", nav.opened.last().second["book"])
         assertTrue(runBlocking { kv.get(WebKeys.HIGHLIGHTS) }!!.contains("Psalms-23-1"))
+    }
+
+    /** The highlight-colour sheet's body (the dialog around it is BibleySheet). Renaming writes bibley_hl_labels_v1. */
+    @Test fun legendSheetLight() {
+        val kv = Fixtures.store(); val repo = MyBibleRepository(kv)
+        val state = runBlocking { repo.state() }
+        val names = androidx.compose.runtime.mutableStateMapOf<String, String>().apply { HighlightColors.ALL.forEach { put(it, state.label(it)) } }
+        var shown: String? = null
+        show(BibleyLook.LIGHT) { androidx.compose.material3.Surface(color = Bibley.colors.surface) { LegendContent(state, names, onShow = { shown = it }, onReset = {}, onDone = {}) } }
+        compose.waitForIdle(); shot("mybible_legend_light")
+        compose.onNodeWithText("2 verses").performClick()
+        assertEquals("yellow", shown)
+        assertEquals("Prayers answered", names["pink"])
     }
 
     @Test fun myBibleHighlightsDark() { val kv = Fixtures.store(); show(BibleyLook.DARK) { MyBibleScreen(RecordingNavigator(), MyBibleRepository(kv), "hl") }; compose.waitForIdle(); shot("mybible_highlights_dark") }

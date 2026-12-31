@@ -163,12 +163,22 @@ fun Pill(label: String) {
 /** bibley-legend.js openSheet(): name each colour; "N verses" shows them; "Use the suggested names". */
 @Composable
 fun LegendSheet(s: MyBibleState, repo: MyBibleRepository, onDismiss: () -> Unit, onShow: (String) -> Unit) {
-    val c = Bibley.colors
     val scope = rememberCoroutineScope()
     val names = remember { mutableStateMapOf<String, String>().apply { HighlightColors.ALL.forEach { put(it, s.label(it)) } } }
-    LaunchedEffect(s.labels) { HighlightColors.ALL.forEach { if (names[it] == null) names[it] = s.label(it) } }
     fun saveAll() = scope.launch { HighlightColors.ALL.forEach { k -> val v = names[k].orEmpty(); if (v != s.label(k)) repo.setLabel(k, v) } }
     BibleySheet("Highlight colours", { saveAll(); onDismiss() }) {
+        LegendContent(s, names,
+            onShow = { k -> saveAll(); onShow(k) },
+            onReset = { HighlightColors.ALL.forEach { names[it] = HighlightColors.DEFAULT_NAMES.getValue(it) }; scope.launch { repo.resetLabels() } },
+            onDone = { saveAll(); onDismiss() })
+    }
+}
+
+/** The legend sheet's body (kept apart from the dialog so it can be shown and tested on its own). */
+@Composable
+fun LegendContent(s: MyBibleState, names: MutableMap<String, String>, onShow: (String) -> Unit, onReset: () -> Unit, onDone: () -> Unit) {
+    val c = Bibley.colors
+    Column {
         Text("Give each colour a meaning. The names show when you highlight a verse and in My Bible.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         val n = s.colorCounts
@@ -180,19 +190,16 @@ fun LegendSheet(s: MyBibleState, repo: MyBibleRepository, onDismiss: () -> Unit,
                     if (names[k].isNullOrEmpty()) Text(HighlightColors.DEFAULT_NAMES.getValue(k), color = c.inkSoft, style = MaterialTheme.typography.bodyMedium)
                     BasicTextField(names[k].orEmpty(), { if (it.length <= 24) names[k] = it }, singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink), cursorBrush = SolidColor(c.gold),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).semantics { contentDescription = "Name for $k" })
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Name for $k" })
                 }
                 Spacer(Modifier.width(8.dp))
-                PillButton("${n[k] ?: 0} verse${if (n[k] == 1) "" else "s"}", { saveAll(); onShow(k) })
+                PillButton("${n[k] ?: 0} verse${if (n[k] == 1) "" else "s"}", { onShow(k) })
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
-            PillButton("Use the suggested names", {
-                HighlightColors.ALL.forEach { names[it] = HighlightColors.DEFAULT_NAMES.getValue(it) }
-                scope.launch { repo.resetLabels() }
-            })
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton("Use the suggested names", onReset)
             Spacer(Modifier.weight(1f))
-            PillButton("Done", { saveAll(); onDismiss() }, primary = true)
+            PillButton("Done", onDone, primary = true)
         }
     }
 }
