@@ -27,21 +27,27 @@ quiet hours and Time with God (Do Not Disturb), which a TWA can't provide. So th
 
 ## What the shell adds
 
-* Bridges the web app already expects: `BibleyDeviceNative` (state, setWidgetData, pinWidget, takeAction,
-  setReminder, setQuiet, setPaused, startFocus/stopFocus, settings shortcuts) and `AndroidApp`
-  (notifPermission, requestNotifPermission, share, print, appVersion).
-* `assets/bibley-shim.js` (injected at document start, Bibley origin only): Media Session -> media
-  notification and lock-screen controls with a foreground service so audio keeps playing in the
-  background; microphone foreground notification during calls/dictation; a `SpeechRecognition`
-  polyfill backed by Android's SpeechRecognizer (WebView has no Web Speech API); blob:/data: downloads
-  saved to Downloads/Bibley; page `theme-color` -> system bar colour.
-* Home-screen widgets: **Verse of the Day** (same verse list as the web app, WEB text from bible-api.com)
-  **Daily Wisdom** (the site's daily passage and reflection, bundled in `assets/wisdom.json` so it works offline),
-  **Bibley Quick** (continue reading, streak, Today, Notes, Time with God), **Time with God** (1x1, opens a session)
-  and **Streak & plan** (streak and reading plan progress). Taps open the app at that spot.
-* Service worker, IndexedDB, Cache Storage and OPFS work as in Chrome; WebGPU is available only where the
-  device's Android System WebView supports it. File uploads, mic/camera runtime permissions, external links
-  in the browser, back button through the page's history, edge-to-edge, phones/tablets, any orientation.
+* Bridges the web app expects: `AndroidApp` (version, notification permission, share, share files, print,
+  update check), `BibleyDeviceNative` (state, widgets, reminders, quiet hours, pause, Time with God, wallpaper),
+  `BibleyNativeFiles`, `BibleyNativeUi`, `BibleyNativeMedia`, `BibleyNativeNotify`, `BibleyNativeSpeech`,
+  `BibleyNativeTts` and `BibleyNativeLLM` (Phone AI, see NATIVE_AI.md). Every bridge ignores calls unless the
+  Bibley site is the page on screen.
+* `assets/bibley-shim.js` (document start, Bibley origin only) fills in web APIs WebView lacks: Media Session
+  (media notification + lock screen, foreground service for background audio), microphone notification during
+  calls/dictation, `SpeechRecognition` (Android SpeechRecognizer), `speechSynthesis` (Android TextToSpeech),
+  `Notification` / `registration.showNotification` (Android notifications), `navigator.share` with files,
+  `window.print` (prints a snapshot of the print layout), blob:/data: downloads to Downloads/Bibley, and
+  `theme-color` → system bars. It never restyles the page.
+* Home-screen widgets: Verse of the Day, Daily Wisdom (bundled `assets/wisdom.json`, same list as the site),
+  Bibley Quick, Time with God and Streak & plan. Launcher shortcuts: Continue reading, Search the Bible, Ask AI.
+* Bibley-styled native dialogs (`BibleyDialog`) in the page's Light/Sepia/Dark palette for updates and Phone AI.
+* See `PARITY.md` for the full web-vs-app audit and what's next.
+
+## Debug builds
+
+`.github/workflows/android-debug.yml` runs on every branch push that touches `android/`: unit tests, a debug
+APK artifact (`com.bibley.app.debug`, installs next to the real app with its own data), and an unsigned release
+build to check R8. It never publishes anything.
 
 ## Build locally
 

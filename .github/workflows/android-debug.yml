@@ -1,8 +1,8 @@
 name: Android debug build
 
-# Builds an unsigned-for-release debug APK (package com.bibley.app.debug, installs next to the real app) for every
-# branch push that touches the Android app, runs the unit tests, and attaches the APK to the run as an artifact.
-# Releases are still made only by android.yml on main.
+# For every branch push that touches the Android app: runs the unit tests, builds a debug APK (package
+# com.bibley.app.debug, installs next to the real app) and attaches it to the run, and builds an unsigned release
+# APK only to prove R8/minify still passes. Signed releases are still made only by android.yml on main.
 on:
   push:
     branches-ignore: [main]
@@ -37,11 +37,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests and debug APK
+      - name: Unit tests, debug APK, release (R8) check
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug -PversionCode=${{ github.run_number }}
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease -PversionCode=${{ github.run_number }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
