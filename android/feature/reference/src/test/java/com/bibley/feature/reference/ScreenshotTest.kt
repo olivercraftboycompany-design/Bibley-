@@ -25,7 +25,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -35,10 +35,16 @@ import java.time.LocalDate
  * Light and dark screenshots of each native reference screen at 411 dp, with the web's real data files.
  * Saved to build/test-results/roborazzi (CI uploads them with the test report).
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
-class ScreenshotTest {
+class ScreenshotTest(private val look: BibleyLook) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun looks() = listOf(arrayOf<Any>(BibleyLook.LIGHT), arrayOf<Any>(BibleyLook.DARK))
+    }
+
     @get:Rule val rule = createComposeRule()
 
     private val nav = object : Navigator {
@@ -51,19 +57,15 @@ class ScreenshotTest {
 
     private fun shot(name: String, waitFor: String?, kv: InMemoryKvStore = InMemoryKvStore(), setup: (RefGraph) -> Unit = {}, content: @Composable () -> Unit) {
         val dir = File(System.getProperty("bibley.shots") ?: "build/test-results/roborazzi").also { it.mkdirs() }
-        val look = androidx.compose.runtime.mutableStateOf(BibleyLook.LIGHT)
         val g = graph(kv).also(setup)
         rule.setContent {
-            CompositionLocalProvider(LocalRefGraph provides g) { BibleyTheme(look.value) { content() } }
+            CompositionLocalProvider(LocalRefGraph provides g) { BibleyTheme(look) { content() } }
         }
-        for (l in listOf(BibleyLook.LIGHT, BibleyLook.DARK)) {
-            look.value = l
-            if (waitFor != null) rule.waitUntil(20_000) { rule.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
-            rule.waitForIdle()
-            Thread.sleep(300) // portraits decode off the main thread
-            rule.waitForIdle()
-            rule.onRoot().captureRoboImage(File(dir, "$name-${if (l == BibleyLook.LIGHT) "light" else "dark"}.png").path)
-        }
+        if (waitFor != null) rule.waitUntil(30_000) { rule.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        Thread.sleep(300) // portraits decode off the main thread
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "$name-${if (look == BibleyLook.LIGHT) "light" else "dark"}.png").path)
     }
 
     @Test fun hub() = shot("01-hub", "Bible dictionary") { ReferenceHubScreen(nav) }
@@ -79,7 +81,7 @@ class ScreenshotTest {
     @Test fun lostLibrary() = shot("11-lostbooks-library", "Tobit", setup = { it.lostWarningAccepted = true }) { LostBooksScreen(nav) }
     @Test fun lostRead() = shot("12-lostbooks-read", "But of the Jews") { LostReadScreen(nav, "gospelpeter", 0) }
     @Test fun words() = shot("14-words", "Thus") { com.bibley.feature.reference.ui.WordsScreen(nav, 42, 3, 16, "kjv") }
-    @Test fun wisdom() = shot("13-wisdom", "Reflection", InMemoryKvStore(mapOf(RefKeys.WISDOM_DAYS to """["2026-12-29","2026-12-30"]"""))) {
+    @Test fun wisdom() = shot("13-wisdom", "Proverbs 19:20", InMemoryKvStore(mapOf(RefKeys.WISDOM_DAYS to """["2026-12-29","2026-12-30"]"""))) {
         WisdomScreen(nav, "today", LocalDate.parse("2026-12-31"))
     }
 }

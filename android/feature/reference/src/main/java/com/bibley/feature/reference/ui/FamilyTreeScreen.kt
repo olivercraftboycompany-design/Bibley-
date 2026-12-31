@@ -173,7 +173,7 @@ private fun ZoomButton(label: String, onClick: () -> Unit) {
     val c = Bibley.colors
     Box(Modifier.size(40.dp).background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp))
         .pointerInput(Unit) { detectTapGestures { onClick() } }, contentAlignment = Alignment.Center) {
-        Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = c.gold)
+        Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = if (label.length == 1) 20.sp else 14.sp, color = c.gold)
     }
 }
 

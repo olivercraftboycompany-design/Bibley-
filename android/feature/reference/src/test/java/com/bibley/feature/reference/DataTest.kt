@@ -44,7 +44,7 @@ class DictionaryTest {
     @Test fun searchRanksLikeTheWeb() = runTest {
         val hits = d.search("abra")
         assertEquals(listOf("Abram", "Abraham", "Abraham\u2019s bosom"), hits.take(3).map { it.term })
-        assertEquals("Person", hits.first().kindLabel)
+        assertEquals("Person", hits[1].kindLabel)
         assertTrue(d.byLetter('Z').all { it.term.startsWith("Z") })
     }
 

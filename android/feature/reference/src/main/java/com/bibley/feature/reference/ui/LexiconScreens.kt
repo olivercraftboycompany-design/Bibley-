@@ -201,7 +201,7 @@ private fun LetterTile(l: Letter, kind: String?, modifier: Modifier, onClick: ()
     ) {
         Text(l.ch, fontSize = 26.sp, color = c.ink, maxLines = 1)
         Text(l.name, fontFamily = BibleyFonts.Fraunces, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.ink, maxLines = 1)
-        Text(l.sound, fontSize = 11.sp, color = c.inkSoft, maxLines = 1, textAlign = TextAlign.Center)
+        Text(l.sound, fontSize = 11.sp, lineHeight = 13.sp, color = c.inkSoft, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 
