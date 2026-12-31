@@ -1,11 +1,8 @@
 package com.bibley.feature.reference
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
-import com.bibley.core.data.BibleyData
 import com.bibley.core.model.store.KvStore
 import com.bibley.core.network.Http
 import com.bibley.feature.reference.data.AlphaStore
@@ -51,20 +48,6 @@ class RefGraph(http: Http, disk: RefDiskCache, private val bundled: RefBundled, 
 
     /** The Lost Books warning is shown once per app session, like the web (it is not stored). */
     @Volatile var lostWarningAccepted = false
-
-    companion object {
-        @Volatile private var instance: RefGraph? = null
-
-        fun get(context: Context): RefGraph = instance ?: synchronized(this) {
-            instance ?: run {
-                val app = context.applicationContext
-                val data = BibleyData.get(app)
-                RefGraph(data.http, FileCache(File(app.cacheDir, "bibley-reference")), RefBundled { name ->
-                    runCatching { app.assets.open(name).use { it.readBytes() } }.getOrNull()
-                }, data.kv).also { instance = it }
-            }
-        }
-    }
 }
 
 /** Disk cache in the app's cache folder: Android may clear it when space is low, and the files download again. */
@@ -85,6 +68,6 @@ val LocalRefGraph = staticCompositionLocalOf<RefGraph?> { null }
 @Composable
 fun refGraph(): RefGraph {
     LocalRefGraph.current?.let { return it }
-    val ctx = LocalContext.current
-    return remember { RefGraph.get(ctx) }
+    val platform = refPlatform()
+    return remember(platform) { platform.graph() }
 }

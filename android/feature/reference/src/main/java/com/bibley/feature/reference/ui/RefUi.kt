@@ -1,6 +1,5 @@
 package com.bibley.feature.reference.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -292,9 +290,10 @@ fun LinkedText(parts: List<Pair<String, VerseRef?>>, style: TextStyle, onRef: (V
 @Composable
 fun Portrait(file: String, name: String, size: Dp) {
     val g = refGraph()
+    val platform = com.bibley.feature.reference.refPlatform()
     val c = Bibley.colors
     val img by produceState<ImageBitmap?>(null, file) {
-        value = runCatching { g.files.bytes(file).let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }.getOrNull()
+        value = runCatching { platform.decodeImage(g.files.bytes(file)) }.getOrNull()
     }
     Box(Modifier.size(size).clip(CircleShape).background(c.border), contentAlignment = Alignment.Center) {
         val i = img

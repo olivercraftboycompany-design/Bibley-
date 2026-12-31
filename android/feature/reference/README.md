@@ -18,9 +18,18 @@ small indexes bundled), same localStorage keys for anything the user saves.
 Top-level routes have web scripts in `RefRoutes.webScripts` (added to the app's WebFallbacks), so they still open on
 the web when the native shell is off.
 
-**Entry points.** Nothing in the shell opens these routes yet: the web More menu and verse sheet still open the web
-tools. Whoever owns the native More screen / reader links here with `nav.open(RefRoutes.HUB)` (or a tool route).
+**Entry points.** Nothing in the shell opens these routes yet: there is no native More screen on `feature/bibley-native`
+(the settings module, PR #67, had not merged when this landed), and the web More menu and verse sheet still open the web
+tools. To wire them, whoever owns the native More screen adds one row per tool calling `nav.open(RefRoutes.HUB)` (the
+study tools list) or a tool route such as `RefRoutes.DICTIONARY`; the reader's verse sheet can open "In this verse" with
+the `web:reference-words` route and `b`, `c`, `v`, `version` params.
 Verse links save the verse as the reading position (`bible_last_pos_v1`, which the native reader follows) and open `Routes.READER`.
 
 **Bundled files** are regenerated from the web with `node android/feature/reference/tools/gen-reference-assets.mjs`
 (`--check` to verify); `LostBooksTest` also checks the catalog against lostbooks.js. ~0.8 MB in the APK.
+
+**Kotlin Multiplatform.** All Android-only calls live in `RefPlatform.kt` (`RefPlatform` interface + `AndroidRefPlatform`):
+building the process-wide `RefGraph` from `Context`/`BibleyData`/assets, decoding portrait images (`BitmapFactory`), and
+the share sheet (`Intent.ACTION_SEND`). Screens get it through `refPlatform()` / `LocalRefPlatform`, so a desktop target only
+provides its own implementation. The rest of the module (data, stores, screens) has no `android.*` imports and uses
+Compose APIs that exist in Compose Multiplatform; `FileCache` is plain `java.io.File`.

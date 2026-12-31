@@ -1,6 +1,5 @@
 package com.bibley.feature.reference.ui
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +40,7 @@ import java.util.Locale
 fun WisdomScreen(nav: Navigator, startTab: String, today: LocalDate = LocalDate.now()) {
     val g = refGraph()
     val scope = rememberCoroutineScope()
-    val ctx = LocalContext.current
+    val platform = com.bibley.feature.reference.refPlatform()
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val days by g.wisdom.observeDays().collectAsState(emptySet())
     val saved by g.wisdom.observeSaved().collectAsState(emptyList())
@@ -50,8 +48,7 @@ fun WisdomScreen(nav: Navigator, startTab: String, today: LocalDate = LocalDate.
     val savedRefs = saved.map { it.item.ref }.toSet()
     fun share(w: WisdomStore.Item) {
         val t = "\u201c${w.text}\u201d \u2014 ${w.ref} (WEB)\n\nReflection: ${w.note}\n\nDaily Dose of Wisdom \u00b7 Bibley"
-        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t).putExtra(Intent.EXTRA_TITLE, "Daily Dose of Wisdom"), null)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        platform.shareText("Daily Dose of Wisdom", t)
     }
     val toggle: (WisdomStore.Item) -> Unit = { w -> scope.launch { g.wisdom.toggle(w, System.currentTimeMillis()) } }
     RefScreen("Daily dose of wisdom", nav) {
