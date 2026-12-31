@@ -130,7 +130,7 @@ shepherd_params shepherd_default_params(void) {
     p.kv_type = SHEPHERD_KV_Q8_0;
     p.streaming = 1;
     p.prefetch = 1;
-    p.prefetch_extra = 2;
+    p.prefetch_extra = 0;
     p.io_threads = 2;
     p.n_draft = 6;
     p.pin_share = 0.5f;

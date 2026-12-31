@@ -29,7 +29,7 @@ typedef struct shepherd_params {
     int64_t ram_budget_bytes;    // total RAM the engine may use, 0 = auto (a share of MemAvailable)
     float   read_gbps;           // >0: throttle expert reads to this flash bandwidth (simulation on desktop), 0 = unthrottled
     int32_t prefetch;            // 1 = lookahead prefetch of the next layer's experts
-    int32_t prefetch_extra;      // extra predicted experts per layer beyond n_expert_used (default 2)
+    int32_t prefetch_extra;      // extra predicted experts per layer beyond n_expert_used (default 0)
     int32_t io_threads;          // expert reader threads (default 2)
     int32_t n_draft;             // max draft tokens per step (default 6)
     float   pin_share;           // plain models with a profile: share of the expert cache pinned to the hottest experts (default 0.5)

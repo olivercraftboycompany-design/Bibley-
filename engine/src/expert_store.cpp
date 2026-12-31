@@ -277,7 +277,7 @@ void ExpertStore::evict_one(int li, int e) {
 }
 
 // caller holds m_: make room for `need` more bytes, never evicting pinned, in-flight or the protected layer's experts
-void ExpertStore::evict_for(size_t need, int protect_li) {
+void ExpertStore::evict_for(size_t need, int protect_li, uint64_t older_than) {
     while (cached_ + need > capacity_) {
         int bl = -1, be = -1;
         uint64_t best = std::numeric_limits<uint64_t>::max();
@@ -288,7 +288,7 @@ void ExpertStore::evict_for(size_t need, int protect_li) {
             auto & L = layers_[li];
             for (int e = 0; e < L.n_stream; ++e) {
                 const auto & s = L.st[e];
-                if (s.resident && !s.pinned && !s.inflight && s.last_use < best) {
+                if (s.resident && !s.pinned && !s.inflight && s.last_use < best && s.last_use < older_than) {
                     best = s.last_use;
                     bl = li;
                     be = e;
@@ -373,6 +373,10 @@ void ExpertStore::on_routed(int il, const int32_t * ids, int64_t n_ids, int n_to
     const auto t0 = clk::now();
     {
         std::unique_lock<std::mutex> lk(m_);
+        if (li == 0) {
+            token_tick_[1] = token_tick_[0];
+            token_tick_[0] = tick_ + 1; // experts used from here on belong to this token
+        }
         for (int64_t i = 0; i < n_ids; ++i) {
             const int id = ids[i];
             if (id < 0 || id >= (int) seen.size() || seen[id]) {
@@ -500,7 +504,9 @@ void ExpertStore::on_hidden(int il, const float * h, int n_embd, int n_tokens) {
                 continue;
             }
             if (cached_ + N.expert_bytes > capacity_) {
-                evict_for(N.expert_bytes, li + 1);
+                // a prefetch may only push out experts that neither this token nor the previous one used:
+                // with a small cache, evicting the working set costs more reads than the prefetch saves
+                evict_for(N.expert_bytes, li + 1, token_tick_[1]);
                 if (cached_ + N.expert_bytes > capacity_) {
                     break;
                 }

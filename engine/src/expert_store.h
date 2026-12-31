@@ -106,7 +106,7 @@ private:
     struct Job { int li; int e; bool prefetch; };
     void worker();
     void read_expert(int li, int e, bool prefetch);
-    void evict_for(size_t need, int protect_li);
+    void evict_for(size_t need, int protect_li, uint64_t older_than = UINT64_MAX);
     void evict_one(int li, int e);
     std::vector<Range> ranges_of(int li, int e) const;
     int layer_index(int il) const { return il >= 0 && il < (int) by_il_.size() ? by_il_[il] : -1; }
@@ -116,6 +116,7 @@ private:
     int fd_ = -1;
     size_t file_size_ = 0, capacity_ = 0, cached_ = 0, stream_total_ = 0, hot_total_ = 0;
     uint64_t tick_ = 0;
+    uint64_t token_tick_[2] = { 0, 0 }; // tick at the start of the current and the previous token
     bool split_ = false, prefetch_ = true;
     int extra_ = 2, n_used_ = 8, n_embd_ = 0;
     Throttle throttle_;
