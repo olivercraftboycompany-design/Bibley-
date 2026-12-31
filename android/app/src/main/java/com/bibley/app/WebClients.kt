@@ -43,6 +43,7 @@ class BibleyWebClient(private val a: MainActivity) : WebViewClient() {
         if (!loadFailed && a.isBibley(url)) {
             a.injectShimIfNeeded()
             a.onBibleyReady()
+            a.shell.onPageLoaded()
             a.overlays.hideError()
         }
         a.overlays.hideSplash()

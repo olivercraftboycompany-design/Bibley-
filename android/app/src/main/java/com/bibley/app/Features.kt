@@ -1,0 +1,11 @@
+package com.bibley.app
+
+import com.bibley.core.ui.nav.Feature
+import com.bibley.feature.reader.ReaderFeature
+
+/** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
+object Features {
+    val all: List<Feature> = listOf(
+        ReaderFeature,
+    )
+}

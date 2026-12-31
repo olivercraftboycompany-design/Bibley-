@@ -46,11 +46,14 @@ jobs:
       - name: Check the APK will carry the engine
         run: test -s android/app/src/main/jniLibs/arm64-v8a/libbibley_shepherd.so
 
-      - name: Unit tests, debug APK, release (R8) check
+      - name: Native version list matches the web
+        run: node android/tools/gen-versions.mjs --check
+
+      - name: Unit tests (JVM + Robolectric), debug APK, release (R8) check
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease -PversionCode=${{ github.run_number }}
+          ./gradlew --no-daemon testDebugUnitTest :core:model:test :core:network:test :core:bible:test assembleDebug assembleRelease -PversionCode=${{ github.run_number }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -61,9 +64,11 @@ jobs:
           retention-days: 30
 
       - name: Upload test report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-report-${{ github.run_number }}
-          path: android/app/build/reports/tests/
+          path: |
+            android/**/build/reports/tests/
+            android/**/build/test-results/
           if-no-files-found: ignore

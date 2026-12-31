@@ -1,0 +1,1867 @@
+{
+ "generatedFrom": "bibley-app.js + bible-languages.js",
+ "groups": [
+  {
+   "name": "Original languages",
+   "versions": [
+    {
+     "id": "hebmss",
+     "label": "Hebrew — Westminster Leningrad Codex (Old Testament)",
+     "lang": "en",
+     "source": "MANUSCRIPT"
+    },
+    {
+     "id": "grkmss",
+     "label": "Greek — Byzantine Textform (New Testament)",
+     "lang": "en",
+     "source": "MANUSCRIPT"
+    }
+   ]
+  },
+  {
+   "name": "Offline JSON · modern",
+   "versions": [
+    {
+     "id": "bsb",
+     "label": "BSB — Berean Standard Bible (modern)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "BSB",
+     "haoLive": "BSB",
+     "licenseNote": "public domain"
+    },
+    {
+     "id": "web",
+     "label": "WEB — World English Bible (modern)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "ENGWEBP"
+    },
+    {
+     "id": "msb",
+     "label": "MSB — Majority Standard Bible (modern)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_msb"
+    },
+    {
+     "id": "fbv",
+     "label": "FBV — Free Bible Version (modern)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, Free Bible Version",
+     "hao": "eng_fbv"
+    },
+    {
+     "id": "t4t",
+     "label": "T4T — Translation for Translators (easy)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, Ellis Deibler",
+     "hao": "eng_t4t"
+    },
+    {
+     "id": "ulb",
+     "label": "ULB — Unlocked Literal Bible (literal)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, unfoldingWord",
+     "hao": "eng_ulb"
+    },
+    {
+     "id": "lsv",
+     "label": "LSV — Literal Standard Version (literal)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, Covenant Press",
+     "hao": "eng_lsv",
+     "bolls": "LSV"
+    }
+   ]
+  },
+  {
+   "name": "Offline JSON · classic & literal",
+   "versions": [
+    {
+     "id": "kjv",
+     "label": "KJV — King James Version (classic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_kjv"
+    },
+    {
+     "id": "asv",
+     "label": "ASV — American Standard Version 1901 (classic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_asv"
+    },
+    {
+     "id": "ylt",
+     "label": "YLT — Young's Literal Translation (literal)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_ylt",
+     "bolls": "YLT"
+    },
+    {
+     "id": "darby",
+     "label": "DARBY — Darby Translation (literal)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_dby"
+    },
+    {
+     "id": "gnv",
+     "label": "GNV — Geneva Bible 1599 (classic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_gnv",
+     "bolls": "GNV"
+    },
+    {
+     "id": "dra",
+     "label": "DRA — Douay-Rheims (classic, Catholic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_dra"
+    },
+    {
+     "id": "webster",
+     "label": "WBS — Webster Bible 1833 (classic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_wbs"
+    },
+    {
+     "id": "rv",
+     "label": "RV — Revised Version 1885 (classic)",
+     "lang": "en",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "eng_rv5"
+    }
+   ]
+  },
+  {
+   "name": "Popular modern (live)",
+   "versions": [
+    {
+     "id": "nkjv",
+     "label": "NKJV — New King James Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NKJV"
+    },
+    {
+     "id": "esv",
+     "label": "ESV — English Standard Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "ESV"
+    },
+    {
+     "id": "nlt",
+     "label": "NLT — New Living Translation",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NLT"
+    },
+    {
+     "id": "csb",
+     "label": "CSB — Christian Standard Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "CSB17"
+    },
+    {
+     "id": "nasb",
+     "label": "NASB — New American Standard (1995)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NASB"
+    },
+    {
+     "id": "lsb",
+     "label": "LSB — Legacy Standard Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "LSB"
+    },
+    {
+     "id": "net",
+     "label": "NET — New English Translation",
+     "lang": "en",
+     "source": "NET"
+    },
+    {
+     "id": "mev",
+     "label": "MEV — Modern English Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "MEV"
+    },
+    {
+     "id": "rsv",
+     "label": "RSV — Revised Standard Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "RSV"
+    },
+    {
+     "id": "ceb",
+     "label": "CEB — Common English Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "CEB"
+    },
+    {
+     "id": "nrsv",
+     "label": "NRSV — New Revised Standard Version (Catholic Ed.)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NRSVCE"
+    },
+    {
+     "id": "isv",
+     "label": "ISV — International Standard Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "ISV"
+    }
+   ]
+  },
+  {
+   "name": "Easy to read (live)",
+   "versions": [
+    {
+     "id": "amp",
+     "label": "AMP — Amplified Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "AMP"
+    },
+    {
+     "id": "msg",
+     "label": "MSG — The Message (paraphrase)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "MSG"
+    },
+    {
+     "id": "gnt",
+     "label": "GNT — Good News Bible (1976)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "GNT"
+    },
+    {
+     "id": "gntd",
+     "label": "GNTD — Good News Translation (US, 2001)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "GNTD"
+    },
+    {
+     "id": "erv",
+     "label": "ERV — Easy-to-Read Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "ERV"
+    },
+    {
+     "id": "nlv",
+     "label": "NLV — New Life Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NLV"
+    },
+    {
+     "id": "cev",
+     "label": "CEV — Contemporary English Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "CEVD"
+    },
+    {
+     "id": "bbe",
+     "label": "BBE — Bible in Basic English",
+     "lang": "en",
+     "source": "BIBLE_API"
+    }
+   ]
+  },
+  {
+   "name": "Other English (live)",
+   "versions": [
+    {
+     "id": "webbe",
+     "label": "WEBBE — World English Bible (British)",
+     "lang": "en",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "oeb-us",
+     "label": "OEB-US — Open English Bible (US, partial)",
+     "lang": "en",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "oeb-cw",
+     "label": "OEB-CW — Open English Bible (UK, partial)",
+     "lang": "en",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "auv",
+     "label": "AUV — An Understandable Version (New Testament)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "AUV",
+     "books": [
+      40,
+      66
+     ]
+    },
+    {
+     "id": "wpnt",
+     "label": "WPNT — Wilbur Pickering's New Testament",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "WPNT",
+     "books": [
+      40,
+      66
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Catholic (live)",
+   "versions": [
+    {
+     "id": "nabre",
+     "label": "NABRE — New American Bible (Revised Edition)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NABRE"
+    },
+    {
+     "id": "rsvce",
+     "label": "RSV-CE — Revised Standard Version Catholic Ed.",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "RSV2CE"
+    },
+    {
+     "id": "njb",
+     "label": "NJB — New Jerusalem Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "NJB1985"
+    }
+   ]
+  },
+  {
+   "name": "Messianic (live)",
+   "versions": [
+    {
+     "id": "cjb",
+     "label": "CJB — Complete Jewish Bible",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "CJB"
+    },
+    {
+     "id": "tlv",
+     "label": "TLV — Tree of Life Version",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "TLV"
+    },
+    {
+     "id": "ts2009",
+     "label": "TS2009 — The Scriptures 2009",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "TS2009"
+    }
+   ]
+  },
+  {
+   "name": "Ancient versions (live)",
+   "versions": [
+    {
+     "id": "lxxe",
+     "label": "LXXE — Septuagint in English, Brenton 1851 (Old Testament)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "LXXE",
+     "books": [
+      1,
+      39
+     ]
+    },
+    {
+     "id": "spe",
+     "label": "SPE — Samaritan Pentateuch in English (Genesis-Deuteronomy)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "SPE",
+     "books": [
+      1,
+      5
+     ]
+    },
+    {
+     "id": "lbp",
+     "label": "LBP — Lamsa Peshitta 1933 (from Aramaic)",
+     "lang": "en",
+     "source": "BOLLS",
+     "bolls": "LBP"
+    }
+   ]
+  },
+  {
+   "name": "Acoli · Acoli",
+   "versions": [
+    {
+     "id": "ach_abr",
+     "label": "ACH — Acoli Bible Revision (Acoli)",
+     "lang": "ach",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "ach_abr",
+     "bytes": 1240511,
+     "sha": "7e168e87c672"
+    }
+   ]
+  },
+  {
+   "name": "Akan · Akan",
+   "versions": [
+    {
+     "id": "twi_aka",
+     "label": "TWI — Biblica® Wonhia ɛho kwamma nhoma Akuapem Twi Nkwa Asɛm (Akan)",
+     "lang": "tw",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "twi_aka",
+     "bytes": 1169863,
+     "sha": "9a11077f8718"
+    }
+   ]
+  },
+  {
+   "name": "العربية · Arabic",
+   "versions": [
+    {
+     "id": "vandyck",
+     "label": "Van Dyck — Smith-Van Dyck 1865 (Arabic)",
+     "lang": "ar",
+     "source": "BUNDLED",
+     "rtl": true,
+     "license": "public domain",
+     "hao": "arb_vdv"
+    },
+    {
+     "id": "arbnav",
+     "label": "Arabic NAV — New Arabic Version (Arabic)",
+     "lang": "ar",
+     "source": "HELLOAO",
+     "rtl": true,
+     "haoLive": "ARBNAV",
+     "licenseNote": "Biblica® Open New Arabic Version 2012 © 1988, 1997, 2012 Biblica, Inc.® · CC BY-SA 4.0"
+    }
+   ]
+  },
+  {
+   "name": "Aruamu · Aruamu",
+   "versions": [
+    {
+     "id": "msy_pbt",
+     "label": "MSY — Godɨn Eghaghanim: Akar Gavgavir Dɨkɨrɨzir Ghurim ko Igiam (Aruamu)",
+     "lang": "msy",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Pioneer Bible Translators",
+     "hao": "msy_pbt",
+     "bytes": 1497810,
+     "sha": "95767cfb5499"
+    }
+   ]
+  },
+  {
+   "name": "অসমীয়া · Assamese",
+   "versions": [
+    {
+     "id": "asm_irv",
+     "label": "ASM — ইণ্ডিয়ান ৰিভাইচ ভাৰচন (IRV) আচামিচ - 2019 (Assamese)",
+     "lang": "as",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "asm_irv",
+     "bytes": 1701749,
+     "sha": "3f698a87b205"
+    }
+   ]
+  },
+  {
+   "name": "Beami · Beami",
+   "versions": [
+    {
+     "id": "beo_pio",
+     "label": "BEO — GODE EA SIA: IDA:IWANE GALA (Beami)",
+     "lang": "beo",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Tom Hoey",
+     "hao": "beo_pio",
+     "bytes": 1220562,
+     "sha": "5ac2ea0085b4"
+    }
+   ]
+  },
+  {
+   "name": "Bhadrawahi · Bhadrawahi",
+   "versions": [
+    {
+     "id": "bhd_tlf",
+     "label": "BHD — भड्लाई बाइबिल (Bhadrawahi)",
+     "lang": "bhd",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "bhd_tlf",
+     "bytes": 1693253,
+     "sha": "ad0d80521454"
+    }
+   ]
+  },
+  {
+   "name": "Bislama · Bislama",
+   "versions": [
+    {
+     "id": "bis_obb",
+     "label": "BIS — Open Bislama Bible Revised (Bislama)",
+     "lang": "bi",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "bis_obb",
+     "bytes": 1401173,
+     "sha": "af55d6a0b65a"
+    }
+   ]
+  },
+  {
+   "name": "Borana-Arsi-Guji Oromo · Borana-Arsi-Guji Oromo",
+   "versions": [
+    {
+     "id": "gax_twf",
+     "label": "GAX — Kitaaba Woyyuu (Borana-Arsi-Guji Oromo)",
+     "lang": "gax",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Word for the World International",
+     "hao": "gax_twf",
+     "bytes": 1277120,
+     "sha": "82d0f9ac2039"
+    }
+   ]
+  },
+  {
+   "name": "မြန်မာ · Burmese",
+   "versions": [
+    {
+     "id": "mya_jvb",
+     "label": "MYA — မြန်မာကျမ်းစာ (Burmese)",
+     "lang": "my",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "mya_jvb",
+     "bytes": 1688272,
+     "sha": "68210d574363"
+    }
+   ]
+  },
+  {
+   "name": "Cebuano · Cebuano",
+   "versions": [
+    {
+     "id": "ceb_ulb",
+     "label": "CEB — Balaan nga Bibliya (Cebuano)",
+     "lang": "ceb",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Door43 World Missions Community",
+     "hao": "ceb_ulb",
+     "bytes": 1355219,
+     "sha": "949f14049e5c"
+    }
+   ]
+  },
+  {
+   "name": "کوردیی ناوەندی · Central Kurdish",
+   "versions": [
+    {
+     "id": "ckb_bib",
+     "label": "CKB — Biblica® وەشانی بێبەرامبەری کوردیی سۆرانیی ستاندەر (Central Kurdish)",
+     "lang": "ckb",
+     "source": "REMOTE_FILE",
+     "rtl": true,
+     "license": "CC BY-SA 4.0, anonymous",
+     "hao": "ckb_bib",
+     "bytes": 1377531,
+     "sha": "460f4f6e34be"
+    }
+   ]
+  },
+  {
+   "name": "Chhattisgarhi · Chhattisgarhi",
+   "versions": [
+    {
+     "id": "hne_twf",
+     "label": "HNE — Biblica® सुतंतर समकालीन छत्तीसगढ़ी अनुवाद (Chhattisgarhi)",
+     "lang": "hne",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "hne_twf",
+     "bytes": 1589275,
+     "sha": "f822c48ad6ae"
+    }
+   ]
+  },
+  {
+   "name": "中文 · Chinese",
+   "versions": [
+    {
+     "id": "cuvs",
+     "label": "和合本 — Chinese Union Version, Simplified (Chinese)",
+     "lang": "zh-Hans",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "cmn_cu1"
+    },
+    {
+     "id": "cuv",
+     "label": "和合本繁 — Chinese Union Version, Traditional (Chinese)",
+     "lang": "zh-Hant",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "cmn_cuv",
+     "live": true
+    }
+   ]
+  },
+  {
+   "name": "Dawro · Dawro",
+   "versions": [
+    {
+     "id": "dwr_ent",
+     "label": "DWR — ጌሻ ማጻፋ (Dawro)",
+     "lang": "dwr",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Word for the World",
+     "hao": "dwr_ent",
+     "bytes": 1295343,
+     "sha": "d0b7eecf6ad0"
+    }
+   ]
+  },
+  {
+   "name": "Nederlands · Dutch",
+   "versions": [
+    {
+     "id": "nld",
+     "label": "NLD — De Heilige Schrift 1917 (Dutch)",
+     "lang": "nl",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "nld_",
+     "bytes": 1310358,
+     "sha": "9e48c714e68d"
+    }
+   ]
+  },
+  {
+   "name": "Eastern Khumi Chin · Eastern Khumi Chin",
+   "versions": [
+    {
+     "id": "cek_akb",
+     "label": "CEK — Asang Khongca Bible (2019) (Eastern Khumi Chin)",
+     "lang": "cek",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "cek_akb",
+     "bytes": 1159703,
+     "sha": "cc8407c1a703"
+    }
+   ]
+  },
+  {
+   "name": "Esperanto · Esperanto",
+   "versions": [
+    {
+     "id": "epo_bfb",
+     "label": "EPO — Londona Biblio (Esperanto)",
+     "lang": "eo",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "epo_bfb",
+     "bytes": 1168722,
+     "sha": "7b2966817915"
+    }
+   ]
+  },
+  {
+   "name": "Eʋegbe · Ewe",
+   "versions": [
+    {
+     "id": "ewe_bib",
+     "label": "EWE — Biblica® Se aɖeke mebla Biblia zazã o Agbenya La™ (Ewe)",
+     "lang": "ee",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "ewe_bib",
+     "bytes": 1260298,
+     "sha": "d354f612fa5b"
+    }
+   ]
+  },
+  {
+   "name": "Tagalog · Filipino",
+   "versions": [
+    {
+     "id": "tglulb",
+     "label": "Tagalog ULB — Tagalog Unlocked Literal Bible (Tagalog)",
+     "lang": "tl",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, Door43",
+     "hao": "tgl_ulb",
+     "licenseNote": "© 2018 Door43 World Missions Community · CC BY-SA 4.0"
+    }
+   ]
+  },
+  {
+   "name": "suomi · Finnish",
+   "versions": [
+    {
+     "id": "fin_wp",
+     "label": "FIN — Raamattu (Finnish)",
+     "lang": "fi",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "fin_wp",
+     "bytes": 1333998,
+     "sha": "583a16d37208"
+    }
+   ]
+  },
+  {
+   "name": "Français · French",
+   "versions": [
+    {
+     "id": "lsg",
+     "label": "LSG — Louis Segond 1910 (French)",
+     "lang": "fr",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "fra_lsg"
+    }
+   ]
+  },
+  {
+   "name": "Gamo · Gamo",
+   "versions": [
+    {
+     "id": "gmv_etw",
+     "label": "GMV — ጌሻ ማጻፋ (Gamo)",
+     "lang": "gmv",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Word for the World International",
+     "hao": "gmv_etw",
+     "bytes": 1274161,
+     "sha": "73330f37885e"
+    }
+   ]
+  },
+  {
+   "name": "Luganda · Ganda",
+   "versions": [
+    {
+     "id": "lug_bib",
+     "label": "LUG — Biblica® Bayibuli Entukuvu, Endagaano Enkadde nʼEndagaano Empya ekwatiddwa ku katambi™ (Ganda)",
+     "lang": "lg",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "lug_bib",
+     "bytes": 1280616,
+     "sha": "799c3179eeda"
+    }
+   ]
+  },
+  {
+   "name": "Gedeo · Gedeo",
+   "versions": [
+    {
+     "id": "drs_wft",
+     "label": "DRS — Woyyichchaa Maxaafa (Gedeo)",
+     "lang": "drs",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "drs_wft",
+     "bytes": 1419620,
+     "sha": "cf366f4dc5ae"
+    }
+   ]
+  },
+  {
+   "name": "Deutsch · German",
+   "versions": [
+    {
+     "id": "lut1912",
+     "label": "LUT1912 — Lutherbibel 1912 (German)",
+     "lang": "de",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "deu_l12"
+    }
+   ]
+  },
+  {
+   "name": "Gofa · Gofa",
+   "versions": [
+    {
+     "id": "gof_etw",
+     "label": "GOF — ጌሻ ማፃፋ (Gofa)",
+     "lang": "gof",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Word for the World International",
+     "hao": "gof_etw",
+     "bytes": 1183145,
+     "sha": "eeff65de4db9"
+    }
+   ]
+  },
+  {
+   "name": "ગુજરાતી · Gujarati",
+   "versions": [
+    {
+     "id": "guj_irv",
+     "label": "GUJ — ઇન્ડિયન રીવાઇઝ્ડ વર્ઝન ગુજરાતી - 2019 (Gujarati)",
+     "lang": "gu",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "guj_irv",
+     "bytes": 1647950,
+     "sha": "1d93557991af"
+    }
+   ]
+  },
+  {
+   "name": "Haitian Creole · Haitian Creole",
+   "versions": [
+    {
+     "id": "hat_pds",
+     "label": "HAT — Bib La (Haitian Creole)",
+     "lang": "ht",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "hat_pds",
+     "bytes": 1269712,
+     "sha": "309344d55d03"
+    }
+   ]
+  },
+  {
+   "name": "हरियाणवी · Haryanvi",
+   "versions": [
+    {
+     "id": "bgc_tlf",
+     "label": "BGC — हरियाणवी बाइबिल (Haryanvi)",
+     "lang": "bgc",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "bgc_tlf",
+     "bytes": 1699930,
+     "sha": "bce44efcbf46"
+    }
+   ]
+  },
+  {
+   "name": "Hausa · Hausa",
+   "versions": [
+    {
+     "id": "hau_bib",
+     "label": "HAU — Biblica® Buɗaɗɗen Littafi Mai Tsarki, Sabon Rai Don Kowa™ (Hausa)",
+     "lang": "ha",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "hau_bib",
+     "bytes": 1183797,
+     "sha": "ddfcd99721b8"
+    }
+   ]
+  },
+  {
+   "name": "ʻŌlelo Hawaiʻi · Hawaiian",
+   "versions": [
+    {
+     "id": "haw_868",
+     "label": "HAW — Baibala Hemolele (Hawaiian)",
+     "lang": "haw",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "haw_868",
+     "bytes": 1171526,
+     "sha": "dc2f3bf44141"
+    }
+   ]
+  },
+  {
+   "name": "עברית · Hebrew",
+   "versions": [
+    {
+     "id": "heb_mod",
+     "label": "HEB — תנ ך עברי מודרני (Hebrew)",
+     "lang": "he",
+     "source": "REMOTE_FILE",
+     "rtl": true,
+     "license": "public domain",
+     "hao": "heb_mod",
+     "bytes": 930440,
+     "sha": "ab9d9461f5ee"
+    }
+   ]
+  },
+  {
+   "name": "Hiligaynon · Hiligaynon",
+   "versions": [
+    {
+     "id": "hil_bib",
+     "label": "HIL — Biblica® Libre Ang Pulong Sang Dios (Hiligaynon)",
+     "lang": "hil",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "hil_bib",
+     "bytes": 1252555,
+     "sha": "c30cb1e845f1"
+    }
+   ]
+  },
+  {
+   "name": "हिन्दी / বাংলা · Hindi & Bengali",
+   "versions": [
+    {
+     "id": "hinirv",
+     "label": "Hindi IRV — Indian Revised Version (Hindi)",
+     "lang": "hi",
+     "source": "BUNDLED",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "HINIRV",
+     "haoLive": "HINIRV",
+     "licenseNote": "© 2017-2019 Bridge Connectivity Solutions · CC BY-SA 4.0"
+    },
+    {
+     "id": "benirv",
+     "label": "Bengali IRV — Indian Revised Version (Bengali)",
+     "lang": "bn",
+     "source": "HELLOAO",
+     "haoLive": "ben_irv",
+     "licenseNote": "© 2018-2019 Bridge Connectivity Solutions · CC BY-SA 4.0"
+    }
+   ]
+  },
+  {
+   "name": "magyar · Hungarian",
+   "versions": [
+    {
+     "id": "hun_wp",
+     "label": "HUN — Károli Biblia (Hungarian)",
+     "lang": "hu",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "hun_wp",
+     "bytes": 1374444,
+     "sha": "37ad966c745b"
+    }
+   ]
+  },
+  {
+   "name": "Ibibio · Ibibio",
+   "versions": [
+    {
+     "id": "ibb_bib",
+     "label": "IBB — Adisana Ñwed AbasiKe Ikọ Ibibio Ayio Mfịn (Ibibio)",
+     "lang": "ibb",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "ibb_bib",
+     "bytes": 1247878,
+     "sha": "38204bd19d6f"
+    }
+   ]
+  },
+  {
+   "name": "Igbo · Igbo",
+   "versions": [
+    {
+     "id": "ibo_wp",
+     "label": "IBO — Akwụkwọ Nsọ (Igbo)",
+     "lang": "ig",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "ibo_wp",
+     "bytes": 1216942,
+     "sha": "febf7ea6190a"
+    }
+   ]
+  },
+  {
+   "name": "Iloko · Iloko",
+   "versions": [
+    {
+     "id": "ilo_ulb",
+     "label": "ILO — Ti Biblia (Iloko)",
+     "lang": "ilo",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Door43 World Missions Community",
+     "hao": "ilo_ulb",
+     "bytes": 1348408,
+     "sha": "8a1e29649eb2"
+    }
+   ]
+  },
+  {
+   "name": "Indonesia · Indonesian",
+   "versions": [
+    {
+     "id": "ind_ayt",
+     "label": "IND — Alkitab Yang Terbuka (Indonesian)",
+     "lang": "id",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-NC-SA 4.0, YLSA-AYT",
+     "hao": "ind_ayt",
+     "bytes": 1264662,
+     "sha": "cfa86559f60c"
+    }
+   ]
+  },
+  {
+   "name": "Italiano · Italian",
+   "versions": [
+    {
+     "id": "riveduta",
+     "label": "Riveduta — Riveduta 1927 (Italian)",
+     "lang": "it",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "ita_riv"
+    },
+    {
+     "id": "diodati",
+     "label": "Diodati — Giovanni Diodati 1885 (Italian)",
+     "lang": "it",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "ita_dio"
+    }
+   ]
+  },
+  {
+   "name": "日本語 · Japanese",
+   "versions": [
+    {
+     "id": "jpn_kou",
+     "label": "JPN — 口語訳 (Japanese)",
+     "lang": "ja",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "jpn_kou",
+     "bytes": 1335567,
+     "sha": "1659682dd53d"
+    }
+   ]
+  },
+  {
+   "name": "Kamano · Kamano",
+   "versions": [
+    {
+     "id": "kbq_wbt",
+     "label": "KBQ — Anumzamofo Ruotage Avontafere (Kamano)",
+     "lang": "kbq",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Tyndale Bible Translators",
+     "hao": "kbq_wbt",
+     "bytes": 1494013,
+     "sha": "717504cd1bef"
+    }
+   ]
+  },
+  {
+   "name": "ಕನ್ನಡ · Kannada",
+   "versions": [
+    {
+     "id": "kan_irv",
+     "label": "KAN — ಇಂಡಿಯನ್ ರಿವೈಜ್ಡ್ ವರ್ಸನ್ (IRV) - ಕನ್ನಡ - 2019 (Kannada)",
+     "lang": "kn",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "kan_irv",
+     "bytes": 1659703,
+     "sha": "1cec275e2e62"
+    }
+   ]
+  },
+  {
+   "name": "Gikuyu · Kikuyu",
+   "versions": [
+    {
+     "id": "kik_bib",
+     "label": "KIK — Biblica® Kiugo Gĩtheru Kĩa Ngai Kĩhingũre (Kikuyu)",
+     "lang": "ki",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "kik_bib",
+     "bytes": 1373364,
+     "sha": "0eb422b43576"
+    }
+   ]
+  },
+  {
+   "name": "Kituba (Congo) · Kituba (Congo)",
+   "versions": [
+    {
+     "id": "mkw_wbt",
+     "label": "MKW — Mambu ya Nzambi (Kituba (Congo))",
+     "lang": "mkw",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Wycliffe Bible Translators, Inc.",
+     "hao": "mkw_wbt",
+     "bytes": 1224025,
+     "sha": "ff10350d3bd6"
+    }
+   ]
+  },
+  {
+   "name": "한국어 · Korean",
+   "versions": [
+    {
+     "id": "kor1910",
+     "label": "성경 1910 — Korean Bible 1910 (Korean)",
+     "lang": "ko",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "kor_old"
+    }
+   ]
+  },
+  {
+   "name": "Kosraean · Kosraean",
+   "versions": [
+    {
+     "id": "kos_pub",
+     "label": "KOS — BIBLE MUTAL (Kosraean)",
+     "lang": "kos",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "kos_pub",
+     "bytes": 1200886,
+     "sha": "f8d0a61374de"
+    }
+   ]
+  },
+  {
+   "name": "Kullu Pahari · Kullu Pahari",
+   "versions": [
+    {
+     "id": "kfx_osj",
+     "label": "KFX — कुलवी औउटर सिराजी बाइबिल (Kullu Pahari)",
+     "lang": "kfx",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "kfx_osj",
+     "bytes": 1807210,
+     "sha": "4a5a59af3a62"
+    }
+   ]
+  },
+  {
+   "name": "ລາວ · Lao",
+   "versions": [
+    {
+     "id": "lao_bib",
+     "label": "LAO — Biblica® Open ພຣະຄຳພີລາວສະບັບສະໄໝໃໝ່ (Lao)",
+     "lang": "lo",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "lao_bib",
+     "bytes": 1849175,
+     "sha": "ad98f60b23d9"
+    }
+   ]
+  },
+  {
+   "name": "Latina · Latin",
+   "versions": [
+    {
+     "id": "clementine",
+     "label": "Clementine — Latin Vulgate 1598 (Latin)",
+     "lang": "la",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "lat_clv",
+     "live": true
+    }
+   ]
+  },
+  {
+   "name": "lingála · Lingala",
+   "versions": [
+    {
+     "id": "lin_bib",
+     "label": "LIN — Biblica® Salela na bonsomi Mokanda na Bomoi (Lingala)",
+     "lang": "ln",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "lin_bib",
+     "bytes": 1199411,
+     "sha": "e2667f2fe4cf"
+    }
+   ]
+  },
+  {
+   "name": "Dholuo · Luo",
+   "versions": [
+    {
+     "id": "luo_bib",
+     "label": "LUO — Biblica® Ochiw Thuolo Motingʼo Loko Manyien™ (Luo)",
+     "lang": "luo",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "luo_bib",
+     "bytes": 1181970,
+     "sha": "270240efd490"
+    }
+   ]
+  },
+  {
+   "name": "Mahasu Pahari · Mahasu Pahari",
+   "versions": [
+    {
+     "id": "bfz_tlf",
+     "label": "BFZ — बघल्याणी नवां विधान (Mahasu Pahari)",
+     "lang": "bfz",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "bfz_tlf",
+     "bytes": 1694319,
+     "sha": "c86ca391cba1"
+    }
+   ]
+  },
+  {
+   "name": "മലയാളം · Malayalam",
+   "versions": [
+    {
+     "id": "mal_fbf",
+     "label": "MAL — മലയാളം സത്യവേദപുസ്തകം 1910 - പരിഷ്കരിച്ച പതിപ്പ്, സമകാലിക ലിപിയിൽ (Malayalam)",
+     "lang": "ml",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Free Bible Foundation",
+     "hao": "mal_fbf",
+     "bytes": 1559872,
+     "sha": "b7880a599bfc"
+    }
+   ]
+  },
+  {
+   "name": "Male (Ethiopia) · Male (Ethiopia)",
+   "versions": [
+    {
+     "id": "mdy_twf",
+     "label": "MDY — ጌኤዦ ማፃኣፖ (Male (Ethiopia))",
+     "lang": "mdy",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, The Word for the World International and The Bible Society of Ethiopia",
+     "hao": "mdy_twf",
+     "bytes": 1435108,
+     "sha": "c0d16675c17b"
+    }
+   ]
+  },
+  {
+   "name": "मराठी · Marathi",
+   "versions": [
+    {
+     "id": "mar_irv",
+     "label": "MAR — इंडियन रीवाइज्ड वर्जन (IRV) - मराठी (Marathi)",
+     "lang": "mr",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "mar_irv",
+     "bytes": 1744707,
+     "sha": "9ca3f78527ba"
+    }
+   ]
+  },
+  {
+   "name": "Matu Chin · Matu Chin",
+   "versions": [
+    {
+     "id": "hlt_mcs",
+     "label": "HLT — Baibal Olcim (Matu Chin)",
+     "lang": "hlt",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "hlt_mcs",
+     "bytes": 1140981,
+     "sha": "1b39470b65b1"
+    }
+   ]
+  },
+  {
+   "name": "Mzieme Naga · Mzieme Naga",
+   "versions": [
+    {
+     "id": "nme_nz",
+     "label": "NME — Northern Zeme Bible (Mzieme Naga)",
+     "lang": "nme",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "nme_nz",
+     "bytes": 1252970,
+     "sha": "a4dbd4fa851b"
+    }
+   ]
+  },
+  {
+   "name": "नेपाली · Nepali",
+   "versions": [
+    {
+     "id": "npi_ulb",
+     "label": "NPI — पवित्र बाइबल (Nepali)",
+     "lang": "ne",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Door43 World Missions Community",
+     "hao": "npi_ulb",
+     "bytes": 1668399,
+     "sha": "4d09bda8d512"
+    }
+   ]
+  },
+  {
+   "name": "isiNdebele · North Ndebele",
+   "versions": [
+    {
+     "id": "nde_bib",
+     "label": "NDE — Biblica® IBhayibhili Elingcwele LesiNdebele Elifinyelelekayo (North Ndebele)",
+     "lang": "nd",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "nde_bib",
+     "bytes": 1265885,
+     "sha": "3f09d7a7af11"
+    }
+   ]
+  },
+  {
+   "name": "norsk bokmål · Norwegian Bokmål",
+   "versions": [
+    {
+     "id": "nob_wp",
+     "label": "NOB — Bibelen 1930 (Norwegian Bokmål)",
+     "lang": "nb",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "nob_wp",
+     "bytes": 1219903,
+     "sha": "6eac13094f91"
+    }
+   ]
+  },
+  {
+   "name": "Nyanja · Nyanja",
+   "versions": [
+    {
+     "id": "nya_bib",
+     "label": "NYA — Biblica® Tsekulani Mawu a Mulungu mu Chichewa Chalero (Nyanja)",
+     "lang": "ny",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "nya_bib",
+     "bytes": 1239399,
+     "sha": "2c5af80b9fd6"
+    }
+   ]
+  },
+  {
+   "name": "Runyankore · Nyankole",
+   "versions": [
+    {
+     "id": "nyn_bsu",
+     "label": "NYN — Baibuli Erikwera (Nyankole)",
+     "lang": "nyn",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "nyn_bsu",
+     "bytes": 1229781,
+     "sha": "20564d621d75"
+    }
+   ]
+  },
+  {
+   "name": "ଓଡ଼ିଆ · Odia",
+   "versions": [
+    {
+     "id": "ory_irv",
+     "label": "ORY — ଇଣ୍ଡିୟାନ ରିୱାଇସ୍ଡ୍ ୱରସନ୍ ଓଡିଆ (Odia)",
+     "lang": "or",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "ory_irv",
+     "bytes": 1602086,
+     "sha": "bb031f094a61"
+    }
+   ]
+  },
+  {
+   "name": "Oromoo · Oromo",
+   "versions": [
+    {
+     "id": "gaz_bib",
+     "label": "GAZ — Kitaaba Qulqulluu, Biblica® Hiikkaa Ammayyaa Banamaa Haaraa, Loqoda Dhiʼaa (Oromo)",
+     "lang": "om",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "gaz_bib",
+     "bytes": 1291106,
+     "sha": "ffbdfecb697f"
+    }
+   ]
+  },
+  {
+   "name": "فارسی · Persian",
+   "versions": [
+    {
+     "id": "pes_pbs",
+     "label": "PES — ترجمه قدیم (Persian)",
+     "lang": "fa",
+     "source": "REMOTE_FILE",
+     "rtl": true,
+     "license": "public domain",
+     "hao": "pes_pbs",
+     "bytes": 1326108,
+     "sha": "22c0feece0df"
+    }
+   ]
+  },
+  {
+   "name": "polski · Polish",
+   "versions": [
+    {
+     "id": "pol_wp",
+     "label": "POL — Biblia Gdańska (Polish)",
+     "lang": "pl",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "pol_wp",
+     "bytes": 1327825,
+     "sha": "fbcefcb86575"
+    }
+   ]
+  },
+  {
+   "name": "Português · Portuguese",
+   "versions": [
+    {
+     "id": "almeida",
+     "label": "Almeida — João Ferreira de Almeida 1911 (Portuguese)",
+     "lang": "pt",
+     "source": "BUNDLED",
+     "license": "public domain (1911 text)",
+     "live": true,
+     "bibleApi": "arc1911"
+    }
+   ]
+  },
+  {
+   "name": "ਪੰਜਾਬੀ · Punjabi",
+   "versions": [
+    {
+     "id": "pan_irv",
+     "label": "PAN — ਇੰਡਿਅਨ ਰਿਵਾਇਜ਼ਡ ਵਰਜ਼ਨ (IRV) - ਪੰਜਾਬੀ (Punjabi)",
+     "lang": "pa",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "pan_irv",
+     "bytes": 1598638,
+     "sha": "64a2eb2d48cd"
+    }
+   ]
+  },
+  {
+   "name": "Ikirundi · Rundi",
+   "versions": [
+    {
+     "id": "run_bib",
+     "label": "RUN — Open Kirundi Contemporary Bible (Rundi)",
+     "lang": "rn",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "run_bib",
+     "bytes": 1278592,
+     "sha": "f8cb84808d0c"
+    }
+   ]
+  },
+  {
+   "name": "Русский · Russian",
+   "versions": [
+    {
+     "id": "synodal",
+     "label": "Синодальный — Russian Synodal 1876 (Russian)",
+     "lang": "ru",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "rus_syn"
+    }
+   ]
+  },
+  {
+   "name": "српски · Serbian",
+   "versions": [
+    {
+     "id": "srp_dkc",
+     "label": "SRP — Свето писмо или Библија Превод Даничић-Караџић (Serbian)",
+     "lang": "sr-Cyrl",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "srp_dkc",
+     "bytes": 1325780,
+     "sha": "ff0f6b164b1b"
+    }
+   ]
+  },
+  {
+   "name": "Shi · Shi",
+   "versions": [
+    {
+     "id": "shr_buk",
+     "label": "SHR — BIBLIYA NTAGATIFU OMU MASHI (Shi)",
+     "lang": "shr",
+     "source": "REMOTE_FILE",
+     "license": "CC BY 4.0, BUKAVU Mashi and other Kivu Languages Bible",
+     "hao": "shr_buk",
+     "bytes": 1400284,
+     "sha": "eadbf2a1c359"
+    }
+   ]
+  },
+  {
+   "name": "chiShona · Shona",
+   "versions": [
+    {
+     "id": "sna_bib",
+     "label": "SNA — Biblica® Bhaibheri Dzvene Rakasununguka MuChiShona Chanhasi 2017 (Shona)",
+     "lang": "sn",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "sna_bib",
+     "bytes": 1206655,
+     "sha": "0a1c2cbd8c41"
+    }
+   ]
+  },
+  {
+   "name": "සිංහල · Sinhala",
+   "versions": [
+    {
+     "id": "sin_wp",
+     "label": "SIN — ශුද්ධ වූ බයිබලය (Sinhala)",
+     "lang": "si",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "sin_wp",
+     "bytes": 1562189,
+     "sha": "de9241e84f2f"
+    }
+   ]
+  },
+  {
+   "name": "Español · Spanish",
+   "versions": [
+    {
+     "id": "rvr1909",
+     "label": "RVR1909 — Reina-Valera 1909 (Spanish)",
+     "lang": "es",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "spa_r09"
+    }
+   ]
+  },
+  {
+   "name": "Kiswahili · Swahili",
+   "versions": [
+    {
+     "id": "swh_bib",
+     "label": "SWH — Biblica® Toleo Wazi Neno: Bibilia Takatifu™ (Swahili)",
+     "lang": "sw",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "swh_bib",
+     "bytes": 1240667,
+     "sha": "fa79abd7f586"
+    }
+   ]
+  },
+  {
+   "name": "svenska · Swedish",
+   "versions": [
+    {
+     "id": "swe_wp",
+     "label": "SWE — Bibeln 1917 (Swedish)",
+     "lang": "sv",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "swe_wp",
+     "bytes": 1356166,
+     "sha": "582c70006551"
+    }
+   ]
+  },
+  {
+   "name": "தமிழ் · Tamil",
+   "versions": [
+    {
+     "id": "tam_irv",
+     "label": "TAM — இண்டியன் ரிவைஸ்டு வெர்ஸன் (IRV) - தமிழ் (Tamil)",
+     "lang": "ta",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Bridge Connectivity Solutions",
+     "hao": "tam_irv",
+     "bytes": 1663758,
+     "sha": "034d59a578ca"
+    }
+   ]
+  },
+  {
+   "name": "Tandroy-Mahafaly Malagasy · Tandroy-Mahafaly Malagasy",
+   "versions": [
+    {
+     "id": "tdx_sle",
+     "label": "TDX — Saontsin’ Añahare (Tandroy-Mahafaly Malagasy)",
+     "lang": "tdx",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Steve Lellelid",
+     "hao": "tdx_sle",
+     "bytes": 1268261,
+     "sha": "ff43fc4b9deb"
+    }
+   ]
+  },
+  {
+   "name": "తెలుగు · Telugu",
+   "versions": [
+    {
+     "id": "tel_wp",
+     "label": "TEL — పవిత్ర బైబిల్ (Telugu)",
+     "lang": "te",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "tel_wp",
+     "bytes": 1646745,
+     "sha": "37b621dfe423"
+    }
+   ]
+  },
+  {
+   "name": "ไทย · Thai",
+   "versions": [
+    {
+     "id": "tha_com",
+     "label": "THA — พระคริสตธรรมคัมภีร์ ฉบับไทยสามัญแบบเปิด (Thai)",
+     "lang": "th",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0",
+     "hao": "tha_com",
+     "bytes": 1674734,
+     "sha": "a8f521989949"
+    }
+   ]
+  },
+  {
+   "name": "Thaiphum Chin · Thaiphum Chin",
+   "versions": [
+    {
+     "id": "cth_bcf",
+     "label": "CTH — Thai Phum Holy Bible (Thaiphum Chin)",
+     "lang": "cth",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Batupuei Christian Fellowship",
+     "hao": "cth_bcf",
+     "bytes": 1160069,
+     "sha": "e91cfa35b218"
+    }
+   ]
+  },
+  {
+   "name": "lea fakatonga · Tongan",
+   "versions": [
+    {
+     "id": "ton_png",
+     "label": "TON — KO E TOHI TAPU KĀTOA (Tongan)",
+     "lang": "to",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "ton_png",
+     "bytes": 1231213,
+     "sha": "cfb0547d6076"
+    }
+   ]
+  },
+  {
+   "name": "українська · Ukrainian",
+   "versions": [
+    {
+     "id": "ukr_pan",
+     "label": "UKR — Біблія в пер. П.Куліша та І.Пулюя, 1905 (Ukrainian)",
+     "lang": "uk",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "ukr_pan",
+     "bytes": 1527855,
+     "sha": "2f85d1c40963"
+    }
+   ]
+  },
+  {
+   "name": "اردو · Urdu",
+   "versions": [
+    {
+     "id": "urd_oucv",
+     "label": "URD — Biblica® آزادانہ اردو ہم عصر ترجمہ (Urdu)",
+     "lang": "ur",
+     "source": "REMOTE_FILE",
+     "rtl": true,
+     "license": "CC BY-SA 4.0, Biblica, Inc.",
+     "hao": "urd_oucv",
+     "bytes": 1657295,
+     "sha": "8ad14bea7066"
+    }
+   ]
+  },
+  {
+   "name": "ئۇيغۇرچە · Uyghur",
+   "versions": [
+    {
+     "id": "uig_ara",
+     "label": "UIG — مۇقېددېس كالام (يەنگى يېزىق) (Uyghur)",
+     "lang": "ug",
+     "source": "REMOTE_FILE",
+     "rtl": true,
+     "license": "CC BY-SA 4.0, Mukeddes Kalam - Uyghur Bible Translation Committee",
+     "hao": "uig_ara",
+     "bytes": 1709844,
+     "sha": "19eac1fd3b49"
+    }
+   ]
+  },
+  {
+   "name": "Tiếng Việt · Vietnamese",
+   "versions": [
+    {
+     "id": "vie1934",
+     "label": "KT1934 — Kinh Thánh 1934 (Vietnamese)",
+     "lang": "vi",
+     "source": "BUNDLED",
+     "license": "public domain",
+     "hao": "vie_1934"
+    }
+   ]
+  },
+  {
+   "name": "Wolof · Wolof",
+   "versions": [
+    {
+     "id": "wol_mbs",
+     "label": "WOL — Kàddug Yàlla (Wolof)",
+     "lang": "wo",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-NC 4.0, La Mission Baptiste du Sénégal",
+     "hao": "wol_mbs",
+     "bytes": 1233653,
+     "sha": "7bc3df02ceab"
+    }
+   ]
+  },
+  {
+   "name": "Yalunka · Yalunka",
+   "versions": [
+    {
+     "id": "yal_pbt",
+     "label": "YAL — Kisin Kiraan Kitabuna (Yalunka)",
+     "lang": "yal",
+     "source": "REMOTE_FILE",
+     "license": "CC BY-SA 4.0, Pioneer Bible Translators",
+     "hao": "yal_pbt",
+     "bytes": 1146623,
+     "sha": "9ad2d2c227fb"
+    }
+   ]
+  },
+  {
+   "name": "Èdè Yorùbá · Yoruba",
+   "versions": [
+    {
+     "id": "yor_wp",
+     "label": "YOR — Bibeli Mimọ (Yoruba)",
+     "lang": "yo",
+     "source": "REMOTE_FILE",
+     "license": "public domain",
+     "hao": "yor_wp",
+     "bytes": 1190936,
+     "sha": "ffe64c3337ca"
+    }
+   ]
+  },
+  {
+   "name": "Other languages",
+   "versions": [
+    {
+     "id": "rccv",
+     "label": "RCCV — Cornilescu (Romanian)",
+     "lang": "ro",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "bkr",
+     "label": "BKR — Bible kralická (Czech)",
+     "lang": "cs",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "cherokee",
+     "label": "Cherokee — New Testament",
+     "lang": "chr",
+     "source": "BIBLE_API"
+    },
+    {
+     "id": "hbomas",
+     "label": "Hebrew Masoretic — Old Testament",
+     "lang": "he",
+     "source": "HELLOAO",
+     "rtl": true,
+     "haoLive": "HBOMAS",
+     "licenseNote": "public domain"
+    }
+   ]
+  }
+ ]
+}

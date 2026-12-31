@@ -1,0 +1,25 @@
+package com.bibley.core.data
+
+import android.content.Context
+import com.bibley.core.bible.BibleFileCache
+import com.bibley.core.bible.BundledBibles
+import java.io.File
+import java.io.FileNotFoundException
+
+/** The repo's bibles/*.json.gz, packed into the APK under assets/bibles/ by app/build.gradle.kts. */
+class AssetBibles(private val context: Context) : BundledBibles {
+    override fun open(id: String): ByteArray? = try {
+        context.assets.open("bibles/$id.json.gz").use { it.readBytes() }
+    } catch (e: FileNotFoundException) { null }
+}
+
+/** Downloaded Bibles in app storage (not cache: the user expects them offline). */
+class DiskBibleCache(context: Context) : BibleFileCache {
+    private val dir = File(context.filesDir, "bibles").apply { mkdirs() }
+    override fun read(id: String): ByteArray? = File(dir, "$id.json.gz").takeIf { it.isFile }?.readBytes()
+    override fun write(id: String, bytes: ByteArray) {
+        val tmp = File(dir, "$id.json.gz.part")
+        tmp.writeBytes(bytes)
+        tmp.renameTo(File(dir, "$id.json.gz"))
+    }
+}

@@ -1,0 +1,180 @@
+package com.bibley.app
+
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.lifecycleScope
+import com.bibley.core.data.BibleyData
+import com.bibley.core.data.WebStorageBridge
+import com.bibley.core.ui.Bibley
+import com.bibley.core.ui.BibleyBottomBar
+import com.bibley.core.ui.BibleyLook
+import com.bibley.core.ui.BibleyTheme
+import com.bibley.core.ui.nav.NativeScreen
+import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * The native app shell: a Compose bottom bar (the web dock's tabs) and a stage that shows either a native screen
+ * or the one WebView with the live web app (the fallback for every screen not ported yet).
+ *
+ * The WebView is never destroyed or moved: native screens are drawn over it and it is hidden, so web state,
+ * sign-in, audio, calls and storage keep running exactly as before.
+ */
+class NativeShell(
+    private val a: MainActivity,
+    private val nativeView: ComposeView,
+    private val barView: ComposeView,
+) : Navigator {
+    private val data = BibleyData.get(a, "BibleyAndroid/${BuildConfig.VERSION_NAME}")
+    private val screens: Map<String, NativeScreen> = Features.all.flatMap { it.screens }.associateBy { it.route }
+
+    private data class Entry(val route: String, val args: Map<String, String>)
+    private val stack = mutableStateListOf(Entry(Routes.READER, emptyMap()))
+    private var look by mutableStateOf(look(AppThemeTokens.current(a).mode))
+    private var tab by mutableStateOf<String?>(null)
+    var enabled = true
+        private set
+
+    val storage = WebStorageBridge(
+        kv = data.kv,
+        settings = data.settings,
+        scope = a.lifecycleScope,
+        eval = { js, done -> a.evalOnBibley(js, done) },
+        allowed = { a.onBibley },
+    )
+
+    fun install() {
+        nativeView.setContent { BibleyTheme(look) { NativeStage() } }
+        barView.setContent { BibleyTheme(look) { BibleyBottomBar(selected = tab, onSelect = ::onTab) } }
+        a.lifecycleScope.launch {
+            enabled = data.settings.nativeShellEnabled.first()
+            barView.visibility = if (enabled) View.VISIBLE else View.GONE
+            show()
+        }
+    }
+
+    @Composable
+    private fun NativeStage() {
+        val top = stack.last()
+        val screen = screens[top.route]
+        Box(Modifier.fillMaxSize().background(Bibley.colors.background)) {
+            screen?.content?.invoke(this@NativeShell, top.args)
+        }
+    }
+
+    /** Native screen on top: show it over the hidden WebView. Web route: hide the native layer. */
+    private fun show() {
+        val native = enabled && screens.containsKey(stack.last().route)
+        nativeView.visibility = if (native) View.VISIBLE else View.GONE
+        a.web.visibility = if (native) View.INVISIBLE else View.VISIBLE
+        if (native) storage.sync()
+    }
+
+    private fun onTab(route: String) {
+        tab = route
+        open(route)
+    }
+
+    override fun open(route: String, args: Map<String, String>) {
+        if (!enabled || !screens.containsKey(route)) {
+            openWeb(WebFallbacks.script(route).orEmpty())
+            return
+        }
+        when {
+            route == Routes.READER -> { stack.clear(); stack += Entry(route, args); tab = null }
+            stack.last().route == route -> stack[stack.size - 1] = Entry(route, args)
+            else -> stack += Entry(route, args)
+        }
+        show()
+    }
+
+    override fun openWeb(script: String) {
+        a.lifecycleScope.launch {
+            storage.pushPending()
+            if (screens.containsKey(stack.last().route)) stack += Entry(WEB, emptyMap())
+            show()
+            if (script.isNotEmpty()) a.js(script)
+        }
+    }
+
+    /** Back on a web route goes back in the page first (closes its sheet); then to the native screen below. */
+    override fun back(): Boolean {
+        if (stack.size <= 1) return false
+        stack.removeAt(stack.size - 1)
+        if (stack.size == 1) tab = null
+        show()
+        return true
+    }
+
+    fun onWebSheetClosed() {
+        if (stack.last().route == WEB && stack.size > 1) back()
+    }
+
+    /** True when the shell handled back. Called before the WebView's own back. */
+    fun handleBack(webCanGoBack: Boolean): Boolean {
+        val onWeb = !screens.containsKey(stack.last().route)
+        if (onWeb && webCanGoBack) return false
+        if (back()) return true
+        if (tab != null) { tab = null; return true }
+        return false
+    }
+
+    fun onPageLoaded() {
+        if (enabled) a.js(HIDE_WEB_DOCK_JS)
+        storage.sync()
+    }
+
+    fun onThemeColor() { look = look(AppThemeTokens.current(a).mode) }
+
+    private fun look(m: BibleyThemeMode) = when (m) {
+        BibleyThemeMode.LIGHT -> BibleyLook.LIGHT
+        BibleyThemeMode.SEPIA -> BibleyLook.SEPIA
+        BibleyThemeMode.DARK -> BibleyLook.DARK
+    }
+
+    companion object {
+        private const val WEB = "web:"
+
+        /** The native bar replaces the web dock; the web's own sheets and screens are untouched. */
+        const val HIDE_WEB_DOCK_JS = "(function(){var d=document.documentElement;if(d.classList.contains('bibley-native-shell'))return;" +
+            "d.classList.add('bibley-native-shell');var s=document.createElement('style');s.id='bibley-native-shell-css';" +
+            "s.textContent='html.bibley-native-shell .fx-dock{display:none!important}';document.head.appendChild(s);})()"
+    }
+}
+
+/**
+ * Scripts that open each not-yet-native screen inside the web app. They press the web's own (hidden) dock
+ * buttons, so the web decides what the screen shows. A feature that goes native removes nothing here: its
+ * native screen simply wins over the fallback.
+ */
+object WebFallbacks {
+    private fun dock(a: String) =
+        "(function(){var b=document.querySelector('.fx-dock [data-a=\"$a\"]');if(b){b.click();return true}return false})()"
+
+    private val scripts = mapOf(
+        Routes.READER to "",
+        Routes.TODAY to dock("today"),
+        Routes.SCROLL to dock("scroll"),
+        Routes.MY_BIBLE to dock("mb"),
+        Routes.FELLOWSHIP to dock("fellow"),
+        Routes.PLANS to dock("plans"),
+        Routes.NOTES to dock("notes"),
+        Routes.MORE to "(function(){var b=document.getElementById('bnMoreBtn');if(b){b.click();return true}return false})()",
+        Routes.web("writings") to dock("writings"),
+        Routes.web("progress") to dock("progress"),
+        Routes.web("settings") to dock("aa"),
+    )
+
+    fun script(route: String): String? = scripts[route]
+}

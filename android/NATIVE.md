@@ -1,0 +1,73 @@
+# Bibley native (Kotlin + Compose)
+
+The Android app is moving from "WebView around the site" to native Compose screens, one feature at a time.
+**Nothing is removed on the way:** any screen that is not native yet opens in the app's one WebView (the live
+site, same origin), so storage, sign-in, audio, calls and every web feature keep working.
+
+## Modules
+
+```
+app/              Shell: MainActivity (WebView + all existing bridges, widgets, TTS, notifications, updater,
+                  Phone AI…), NativeShell (bottom bar + native stage over the WebView), Features.kt, WebFallbacks.
+core/model/       Pure Kotlin. Books, Verse/Chapter/BibleVersion, KvStore + MirrorMerge, repositories for the
+                  web's localStorage data (highlights, bookmarks, reading position…).
+core/network/     Pure Kotlin. Http (HttpURLConnection), BibleyApi (bibley-api Worker, token from bibley_account_v1).
+core/bible/       Pure Kotlin. VersionCatalog (all web versions, generated) + BibleRepository (bundled .json.gz,
+                  Bibley's Bible files, bolls.life, helloao, NET, bible-api — same sources as the web).
+core/data/        Android. Room (web_kv mirror), DataStore (native-only settings), WebStorageBridge
+                  (WebView localStorage/IndexedDB <-> Room), asset/disk Bible files, BibleyData (the graph).
+core/ui/          Android/Compose. BibleyTheme (Light/Sepia/Dark, Fraunces + Source Serif 4), BibleyIcons (the
+                  web's line icons), BibleyBottomBar, BibleyDialog, nav contracts (Routes, Navigator, Feature).
+feature/<name>/   One module per native feature. Depends on core:ui + core:data only. Never on app or another feature.
+```
+
+Rules: `core:model`, `core:network`, `core:bible` stay free of Android imports (they become Kotlin Multiplatform
+`commonMain` later). Features talk to each other only through routes (`Navigator.open(Routes.X)`).
+
+## Data: one set of data for web and native
+
+User data stays in the web's **localStorage keys, same names, same JSON** (`WebKeys`). Room mirrors them
+(`web_kv` table); `WebStorageBridge` keeps both sides equal:
+
+- after every page load the page sends all Bibley keys → Room (the first one is the one-time import for existing
+  users); later web writes are picked up within ~0.4 s by a `localStorage.setItem` hook;
+- native writes (`KvStore.put`) are marked dirty and pushed into localStorage before any web screen opens; the page
+  then gets a `bibley-native-store` event `{keys:[…]}`;
+- an unpushed native change wins over an older web snapshot (`MirrorMerge`, unit-tested);
+- repositories edit the web's JSON objects in place, so fields they don't know survive.
+- Data in IndexedDB: `BibleyData`… `WebStorageBridge.exportIndexedDb(db, store)` returns `[{key, value}]`.
+
+Never invent a new storage format for data the web also shows. Native-only settings go in `NativeSettings` (DataStore).
+
+## Add a native screen
+
+1. `include(":feature:notes")` in `settings.gradle.kts` (own line), copy `feature/reader/build.gradle.kts`, change the namespace.
+2. In the module: `object NotesFeature : Feature { override val screens = listOf(NativeScreen(Routes.NOTES) { nav, args -> NotesScreen(nav) }) }`
+3. Add `NotesFeature,` to `app/.../Features.kt` and `implementation(project(":feature:notes"))` to `app/build.gradle.kts`.
+4. Read/write data through a repository on `KvStore` (add it to `core:model` if it is a pure JSON shape, then a
+   `by lazy` line in `BibleyData`). Get the graph with `BibleyData.get(LocalContext.current)`.
+5. Use `BibleyTheme` colours/typography (`Bibley.colors`, `MaterialTheme.typography`) and `BibleyDialog`; no
+   platform dialogs or toasts. UI text says "Bibley" only (vendor names only in Settings > About).
+6. Anything your screen can't do yet: `nav.openWeb(script)` or `nav.open(Routes.web("x"))` with a script in
+   `WebFallbacks`. A native screen for a route wins over its fallback automatically; keep the fallback entry.
+7. Tests: JVM tests for logic in core modules; Robolectric for Room/Android; screenshots light + dark at 411 dp.
+
+## Parallel work: who owns what
+
+| Area | Module | Routes |
+|---|---|---|
+| Reader, versions, compare, search | `feature:reader` | `reader` |
+| Notes, highlights list, bookmarks, My Bible | `feature:notes` | `notes`, `mybible` |
+| Plans, streaks, progress, recaps, memory verses | `feature:plans` | `plans`, `today`, `web:progress` |
+| Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
+| Audio (narration, drama, hymns) | `feature:audio` | — (service + player UI) |
+
+Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
+`Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
+
+## Build
+
+`node android/tools/gen-versions.mjs` regenerates the version list from the web (CI checks it).
+CI (`android-debug.yml`, any non-main branch): JVM + Robolectric tests, debug APK artifact, R8 check.
+Merging `android/` into main publishes a signed release to every user: only Oliver merges.
+The native shell can be switched off per device (`NativeSettings.nativeShellEnabled`) to get the classic all-web app.

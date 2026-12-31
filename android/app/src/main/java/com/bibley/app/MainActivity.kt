@@ -18,6 +18,9 @@ import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.compose.ui.platform.ComposeView
+import com.bibley.core.data.WebStorageBridge
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var speech: SpeechBridge
     private lateinit var tts: TtsBridge
     private lateinit var llm: LLMBridge
+    lateinit var shell: NativeShell
+        private set
     private val site: Uri = Uri.parse(BuildConfig.SITE_URL)
 
     /** Read from bridge threads: true only while the Bibley site is the page on screen. */
@@ -95,7 +100,16 @@ class MainActivity : ComponentActivity() {
         root = FrameLayout(this).apply { setBackgroundColor(barColor) }
         content = FrameLayout(this)
         web = WebView(this)
-        content.addView(web, matchParent())
+        // Native shell: [stage = WebView + native screens drawn over it] above the native bottom bar.
+        val stage = FrameLayout(this)
+        val nativeView = ComposeView(this).apply { visibility = View.GONE }
+        val barView = ComposeView(this).apply { visibility = View.GONE }
+        stage.addView(web, matchParent())
+        stage.addView(nativeView, matchParent())
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(barView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(column, matchParent())
         root.addView(content, matchParent())
         overlays = ShellOverlays(this, root, content)
         setContentView(root)
@@ -120,10 +134,14 @@ class MainActivity : ComponentActivity() {
         web.addJavascriptInterface(speech, "BibleyNativeSpeech")
         web.addJavascriptInterface(tts, "BibleyNativeTts")
         web.addJavascriptInterface(llm, "BibleyNativeLLM")
+        shell = NativeShell(this, nativeView, barView)
+        web.addJavascriptInterface(shell.storage, WebStorageBridge.JS_NAME)
+        shell.install()
 
         onBackPressedDispatcher.addCallback(this) {
             when {
                 chrome.inFullscreen -> chrome.exitFullscreen()
+                shell.handleBack(web.canGoBack()) -> Unit
                 web.canGoBack() -> web.goBack()
                 else -> moveTaskToBack(true)
             }
@@ -282,6 +300,12 @@ class MainActivity : ComponentActivity() {
         js("window.BibleyDevice&&window.BibleyDevice.pullAction&&window.BibleyDevice.pullAction()")
     }
 
+    /** Runs [code] in the page only while it is the Bibley site; [done] gets the result (null when it did not run). */
+    fun evalOnBibley(code: String, done: (String?) -> Unit) = runOnUiThread {
+        if (isDestroyed || !::web.isInitialized || !onBibley) { done(null); return@runOnUiThread }
+        web.evaluateJavascript(code) { done(it) }
+    }
+
     fun js(code: String) {
         if (!::web.isInitialized) return
         runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
@@ -369,6 +393,7 @@ class MainActivity : ComponentActivity() {
 
     fun setBarColor(color: Int) {
         root.setBackgroundColor(color)
+        if (::shell.isInitialized) shell.onThemeColor()
         val light = ColorUtils.calculateLuminance(color) > 0.55
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = light

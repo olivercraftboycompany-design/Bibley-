@@ -1,0 +1,46 @@
+package com.bibley.core.ui.nav
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/**
+ * Screens are addressed by a route string. A route is either native (a composable from a feature module) or a
+ * web fallback (the live web app in the app's one WebView, plus a script that opens that screen there).
+ * The shell (app module) owns the back stack; features only call [Navigator].
+ */
+object Routes {
+    const val READER = "reader"
+    const val TODAY = "today"
+    const val SCROLL = "scroll"
+    const val MY_BIBLE = "mybible"
+    const val FELLOWSHIP = "fellowship"
+    const val PLANS = "plans"
+    const val NOTES = "notes"
+    const val MORE = "more"
+
+    /** Any web screen by script, e.g. web("settings") with a script registered in WebFallbacks. */
+    fun web(name: String) = "web:$name"
+}
+
+interface Navigator {
+    /** Opens a route (native if a feature provides it, otherwise its web fallback). */
+    fun open(route: String, args: Map<String, String> = emptyMap())
+
+    /** Runs [script] in the web app and shows it: for one-off actions with no route ("open the verse sheet for John 3:16"). */
+    fun openWeb(script: String)
+
+    fun back(): Boolean
+}
+
+class NativeScreen(
+    val route: String,
+    val content: @Composable (navigator: Navigator, args: Map<String, String>) -> Unit,
+)
+
+/** What a feature module gives the app: its native screens. One object per module, listed in the app's Features.kt. */
+interface Feature {
+    val screens: List<NativeScreen>
+}
+
+/** A bottom-bar tab, in the web dock's order. */
+data class Tab(val route: String, val label: String, val icon: ImageVector)
