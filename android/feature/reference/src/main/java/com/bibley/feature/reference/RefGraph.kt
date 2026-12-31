@@ -36,6 +36,9 @@ class RefGraph(http: Http, disk: RefDiskCache, private val bundled: RefBundled, 
     val lostStore = LostBooksStore(kv)
     val wisdom = WisdomStore(kv)
     val alpha = AlphaStore(kv)
+    val position = com.bibley.core.model.store.ReadingPositionRepository(kv)
+    /** For short writes that must outlive the screen (opening a verse). */
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
     val family: FamilyTree by lazy {
         FamilyTree.parse(String(bundled.read("reference/family-tree.json") ?: error("family-tree.json missing")))
     }

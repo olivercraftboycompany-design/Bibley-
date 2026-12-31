@@ -167,7 +167,7 @@ fun DictionaryEntryScreen(nav: Navigator, term: String) {
                             }
                             EastonDictionary.paragraphs(e.body).forEach { par ->
                                 LinkedText(par.map { s -> when (s) { is Span.Text -> s.text to null; is Span.Link -> s.text to s.ref } },
-                                    MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 27.sp, color = Bibley.colors.ink)) { openVerse(nav, it) }
+                                    MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 27.sp, color = Bibley.colors.ink)) { openVerse(g, nav, it) }
                                 Spacer(Modifier.height(10.dp))
                             }
                             val inTree = g.family.find(e.term)

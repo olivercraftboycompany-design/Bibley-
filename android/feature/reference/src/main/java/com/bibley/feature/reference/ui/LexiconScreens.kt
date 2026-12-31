@@ -129,7 +129,7 @@ fun LexiconWordScreen(nav: Navigator, id: String) {
                             item {
                                 var shown by remember(id) { mutableIntStateOf(25) }
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ChipFlow { verses.take(shown).forEach { r -> Chip(r.label) { openVerse(nav, r) } } }
+                                    ChipFlow { verses.take(shown).forEach { r -> Chip(r.label) { openVerse(g, nav, r) } } }
                                     if (shown < verses.size) RefButton("Show more (${verses.size - shown} left)") { shown += 25 }
                                 }
                             }

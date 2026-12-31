@@ -102,6 +102,7 @@ private fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
 @Composable
 private fun WisdomCard(w: WisdomStore.Item, head: String, badge: String?, isSaved: Boolean, nav: Navigator, onShare: () -> Unit, onSave: () -> Unit) {
     val c = Bibley.colors
+    val g = refGraph()
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(RefIcons.Lamp, null, tint = c.gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
@@ -110,7 +111,7 @@ private fun WisdomCard(w: WisdomStore.Item, head: String, badge: String?, isSave
         }
         Text("\u201c${w.text}\u201d", Modifier.padding(top = 8.dp), fontFamily = BibleyFonts.Fraunces, fontSize = 20.sp, lineHeight = 29.sp, color = c.ink, fontStyle = FontStyle.Normal)
         Text(w.ref + "  \u00b7 WEB", Modifier.padding(top = 8.dp).clickable {
-            Regex("^(.+?)\\s+(\\d+):(\\d+)").find(w.ref)?.let { m -> VerseRef.parse("${m.groupValues[1]} ${m.groupValues[2]}:${m.groupValues[3]}")?.let { openVerse(nav, it) } }
+            Regex("^(.+?)\\s+(\\d+):(\\d+)").find(w.ref)?.let { m -> VerseRef.parse("${m.groupValues[1]} ${m.groupValues[2]}:${m.groupValues[3]}")?.let { openVerse(g, nav, it) } }
         }, color = c.gold, style = MaterialTheme.typography.titleSmall)
         Column(Modifier.padding(top = 10.dp)) {
             Eyebrow("Reflection")

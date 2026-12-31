@@ -20,7 +20,7 @@ the web when the native shell is off.
 
 **Entry points.** Nothing in the shell opens these routes yet: the web More menu and verse sheet still open the web
 tools. Whoever owns the native More screen / reader links here with `nav.open(RefRoutes.HUB)` (or a tool route).
-Verse links call `BibleyFX.jumpToVerse` in the web reader (switch to `Routes.READER` args once the reader is native).
+Verse links save the verse as the reading position (`bible_last_pos_v1`, which the native reader follows) and open `Routes.READER`.
 
 **Bundled files** are regenerated from the web with `node android/feature/reference/tools/gen-reference-assets.mjs`
 (`--check` to verify); `LostBooksTest` also checks the catalog against lostbooks.js. ~0.8 MB in the APK.

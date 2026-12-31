@@ -65,7 +65,8 @@ private val LUKE_BLUE = Color(0xFF93ABD0)
 /** Family tree (bibley-family.js): pan and pinch the tree, tap a person for their father, children and verses. */
 @Composable
 fun FamilyTreeScreen(nav: Navigator, focus: String?) {
-    val tree = refGraph().family
+    val g = refGraph()
+    val tree = g.family
     var finding by remember { mutableStateOf(false) }
     var findQ by remember { mutableStateOf("") }
     var person by remember { mutableStateOf<FamilyTree.Person?>(null) }
@@ -88,7 +89,7 @@ fun FamilyTreeScreen(nav: Navigator, focus: String?) {
             person?.let { p ->
                 PersonSheet(tree, p, Modifier.align(Alignment.BottomCenter), onClose = { person = null },
                     onPerson = { id -> centerOn = id; hit = id; person = tree.people[id] },
-                    onVerse = { r -> openVerse(nav, r) },
+                    onVerse = { r -> openVerse(g, nav, r) },
                     onDict = { nav.open(RefRoutes.DICTIONARY_ENTRY, mapOf("term" to p.name)) })
             }
         }

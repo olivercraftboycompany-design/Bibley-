@@ -70,6 +70,7 @@ import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.feature.reference.data.VerseRef
 import com.bibley.feature.reference.refGraph
+import kotlinx.coroutines.launch
 
 /** The web's tool screen (`bt-root`): a 56 dp header with Back and the title, then the body. */
 @Composable
@@ -329,11 +330,14 @@ fun rememberDebounced(value: String, ms: Long = 200): String {
     return out
 }
 
-/** Opens a verse in the reader (the web's BibleyTen.go → FX.jumpToVerse). */
-fun openVerse(nav: Navigator, r: VerseRef) {
-    val vs = if (r.verse > 0 && r.verseEnd > r.verse) (r.verse..minOf(r.verseEnd, r.verse + 59)).joinToString(",", "[", "]") else "null"
-    nav.openWeb(
-        "(function(){try{BibleyFX.jumpToVerse(${r.book},${r.chapter},${if (r.verse > 0) r.verse else "null"},$vs)}" +
-            "catch(e){try{BibleyCore.goTo(${r.book},${r.chapter})}catch(_){}}})()",
-    )
+/**
+ * Opens a verse in the native reader: saves it as the reading position (the web's `bible_last_pos_v1`, which the
+ * reader follows) and returns to the reader. Keeps the version the user reads in.
+ */
+fun openVerse(g: com.bibley.feature.reference.RefGraph, nav: Navigator, r: VerseRef) {
+    g.scope.launch {
+        val p = g.position.get()
+        g.position.save(r.book, r.chapter, p?.version ?: g.position.versionA() ?: "kjv", r.verse.takeIf { it > 0 }, System.currentTimeMillis())
+        nav.open(com.bibley.core.ui.nav.Routes.READER)
+    }
 }
