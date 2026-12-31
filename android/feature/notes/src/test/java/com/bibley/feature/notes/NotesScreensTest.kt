@@ -80,7 +80,11 @@ class NotesScreensTest {
     private fun editor(look: BibleyLook, name: String) {
         val kv = Fixtures.store()
         show(look) { NoteEditorScreen(RecordingNavigator(), StudyNotebookRepository(kv) { now }, mapOf(NotesRoutes.ARG_ID to "sn_1"), now) }
-        compose.waitForIdle(); shot(name)
+        compose.waitForIdle(); shot(name.replace("preview", "source"))
+        compose.onNodeWithText("Preview").performClick(); compose.waitForIdle(); shot(name)
+        // switching view is remembered for the web too (meta.mode), and opening/viewing a note never re-saves it
+        assertTrue(runBlocking { kv.get(com.bibley.feature.notes.data.NotebookKeys.META) }!!.contains("\"mode\":\"preview\""))
+        assertTrue(runBlocking { kv.get(com.bibley.feature.notes.data.NotebookKeys.NOTES) }!!.contains("\"updated\":${Fixtures.T + 3_600_000}"))
     }
     @Test fun editorPreviewLight() = editor(BibleyLook.LIGHT, "note_preview_light")
     @Test fun editorPreviewDark() = editor(BibleyLook.DARK, "note_preview_dark")

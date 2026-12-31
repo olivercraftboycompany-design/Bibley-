@@ -88,7 +88,7 @@ object Templates {
 }
 
 /** Everything the Notes screen shows, read in one go. */
-data class NotebookState(val notebooks: List<Notebook>, val virtual: List<Notebook>, val notes: List<StudyNote>, val sort: String) {
+data class NotebookState(val notebooks: List<Notebook>, val virtual: List<Notebook>, val notes: List<StudyNote>, val sort: String, val mode: String = "write") {
     val allNotebooks: List<Notebook> get() = notebooks + virtual
     fun notebookName(id: String): String = allNotebooks.firstOrNull { it.id == id }?.name ?: "No notebook"
     fun notebook(id: String): Notebook? = allNotebooks.firstOrNull { it.id == id }
@@ -180,6 +180,12 @@ class StudyNotebookRepository(private val kv: KvStore, private val clock: () -> 
             val pins = (m["pins"] as? JsonObject ?: JsonObject(emptyMap())).with(note.id to if (pinned) p(1) else null)
             kv.put(NotebookKeys.META, m.with("pins" to pins).enc())
         } else change(note.id, "pinned" to p(pinned))
+    }
+
+    /** The editor view the web remembers in meta.mode ("write" | "split" | "preview"). */
+    suspend fun setMode(mode: String) {
+        val m = obj(kv.get(NotebookKeys.META))
+        if (m.str("mode") != mode) kv.put(NotebookKeys.META, m.with("mode" to p(mode)).enc())
     }
 
     private suspend fun markConverted(from: String, to: String) {
@@ -288,7 +294,7 @@ class StudyNotebookRepository(private val kv: KvStore, private val clock: () -> 
                 source = NoteSource.OLD, verseText = n.str("verseText") ?: "", version = n.str("version"), ref0 = r, raw = n)
         }
         for (pg in pages) { val pid = pg.str("id")!!; if (pid in usedPages) virtual += Notebook("old:$pid", pg.str("name") ?: "Notes", "slate", true, "From your earlier notebook pages") }
-        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent")
+        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent", if (m.str("mode") == "preview") "preview" else "write")
     }
 }
 

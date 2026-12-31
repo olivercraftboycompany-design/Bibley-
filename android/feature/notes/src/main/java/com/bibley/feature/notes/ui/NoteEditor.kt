@@ -97,11 +97,18 @@ class NoteDraft(
     var pinned by mutableStateOf(pinned)
     var saved by mutableStateOf(true)
     var saveError by mutableStateOf(false)
+    /** Nothing is saved until the person changes something (opening a template and leaving makes no note). */
+    var dirty = false
     private val lock = Mutex()
+    private val initial = signature()
+    fun signature() = listOf(this.title.text, this.body.text, this.tags, this.notebook, this.pinned.toString()).joinToString("\u0000")
+    fun markIfChanged() { if (!dirty && signature() != initial) dirty = true }
 
     fun tagList(): List<String> = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     suspend fun commit(state: NotebookState?): String? = lock.withLock {
+        markIfChanged()
+        if (!dirty) { saved = true; return id }
         val t = title.text.trim()
         val b = body.text
         val existing = id?.let { state?.note(it) }
@@ -158,7 +165,7 @@ fun NoteEditorScreen(nav: Navigator, repo: StudyNotebookRepository, args: Map<St
 @Composable
 private fun NoteEditor(nav: Navigator, s: NotebookState, d: NoteDraft, note: StudyNote?, now: Long) {
     val c = Bibley.colors
-    var mode by rememberSaveable { mutableStateOf(if (note == null) "write" else "preview") }
+    var mode by rememberSaveable { mutableStateOf(if (note == null) "write" else s.mode) }
     var menu by remember { mutableStateOf(false) }
     var pickNb by remember { mutableStateOf(false) }
     var confirmTrash by remember { mutableStateOf(false) }
@@ -166,6 +173,8 @@ private fun NoteEditor(nav: Navigator, s: NotebookState, d: NoteDraft, note: Stu
     val latest = rememberUpdatedStateCompat(s)
 
     LaunchedEffect(d.title.text, d.body.text, d.tags, d.notebook, d.pinned) {
+        d.markIfChanged()
+        if (!d.dirty) return@LaunchedEffect
         d.saved = false
         delay(700)
         d.commit(latest())
@@ -179,7 +188,7 @@ private fun NoteEditor(nav: Navigator, s: NotebookState, d: NoteDraft, note: Stu
             IconBtn(BibleyIcons.Back, "Back to notes", { leaveThen { nav.back() } })
             Text("Notes", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.clickable { leaveThen { nav.back() } })
             Spacer(Modifier.weight(1f))
-            Segmented(listOf("write" to "Write", "preview" to "Preview"), mode, { mode = it }, Modifier.width(170.dp))
+            Segmented(listOf("write" to "Write", "preview" to "Preview"), mode, { mode = it; scope.launch { d.repo.setMode(it) } }, Modifier.width(170.dp))
             IconBtn(NotesIcons.Pin, if (d.pinned) "Unpin note" else "Pin note", { d.pinned = !d.pinned }, on = d.pinned)
             IconBtn(BibleyIcons.More, "More actions", { menu = true })
         }
