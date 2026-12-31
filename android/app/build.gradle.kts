@@ -121,6 +121,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:account"))
+    implementation(project(":feature:plans"))
 
     testImplementation("junit:junit:4.13.2")
 }

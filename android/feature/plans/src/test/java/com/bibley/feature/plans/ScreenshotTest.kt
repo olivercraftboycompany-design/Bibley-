@@ -1,0 +1,142 @@
+package com.bibley.feature.plans
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import com.bibley.core.model.store.InMemoryKvStore
+import com.bibley.core.ui.BibleyLook
+import com.bibley.core.ui.BibleyTheme
+import com.bibley.core.ui.nav.Navigator
+import com.bibley.feature.plans.data.PlanKeys
+import com.bibley.feature.plans.data.PlansClock
+import com.bibley.feature.plans.data.VerseSource
+import com.bibley.feature.plans.data.Wisdom
+import com.bibley.feature.plans.ui.MemoryCardScreen
+import com.bibley.feature.plans.ui.MemoryListScreen
+import com.bibley.feature.plans.ui.PlansEnv
+import com.bibley.feature.plans.ui.PlansScreen
+import com.bibley.feature.plans.ui.PlatformActions
+import com.bibley.feature.plans.ui.ReviewScreen
+import com.bibley.feature.plans.ui.TodayScreen
+import com.bibley.feature.plans.ui.WisdomPastScreen
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Light and dark screenshots of Today, Plans and Memory verses at 411 dp, with a user's data in the web's JSON.
+ * Saved to build/test-results/roborazzi (CI uploads them with the test report).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h1600dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val zone = TimeZone.getTimeZone("America/Chicago")
+    private val now = Calendar.getInstance(zone).apply { clear(); set(2026, 11, 31, 9, 0) }.timeInMillis
+    private val clock = PlansClock(now = { now }, zone = { zone })
+    private val opened = ArrayList<String>()
+    private val webScripts = ArrayList<String>()
+
+    private val nav = object : Navigator {
+        override fun open(route: String, args: Map<String, String>) { opened += route }
+        override fun openWeb(script: String) { webScripts += script }
+        override fun back() = false
+    }
+
+    private val verses = VerseSource { _, b, c ->
+        if (b == 18 && c == 23) mapOf(1 to "The LORD is my shepherd; I shall not want.") else (1..40).associateWith { "Verse $it of chapter $c, as the translation reads it." }
+    }
+
+    private fun data(): Map<String, String> {
+        val day = { n: Int -> clock.addDays(clock.day(), n) }
+        val cards = """{"v":1,"imported":1,"log":{"${day(-1)}":3,"${day(-2)}":2},"cards":{
+            "Psalms-119-11":{"id":"Psalms-119-11","state":"review","step":0,"ivl":30,"ease":2.6,"reps":6,"lapses":0,"due":${now - 3_600_000},"last":${now - 30L * 86_400_000},"ref":"Psalm 119:11","b":18,"c":119,"vs":[11],"ver":"kjv","text":"Thy word have I hid in mine heart, that I might not sin against thee.","added":1,"del":0},
+            "John-3-16":{"id":"John-3-16","state":"new","step":0,"ivl":0,"ease":2.5,"reps":0,"lapses":0,"due":${now - 60_000},"last":0,"ref":"John 3:16","b":42,"c":3,"vs":[16],"ver":"kjv","text":"For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.","added":2,"del":0},
+            "Romans-8-28":{"id":"Romans-8-28","state":"review","step":0,"ivl":9,"ease":2.5,"reps":4,"lapses":1,"due":${now + 4L * 86_400_000},"last":${now - 5L * 86_400_000},"ref":"Romans 8:28","b":44,"c":8,"vs":[28],"ver":"kjv","text":"And we know that all things work together for good to them that love God.","added":3,"del":0}}}"""
+        return mapOf(
+            PlanKeys.PLAN to """{"id":"gospels30","started":"${day(-4)}","done":{"0":"${day(-4)}","1":"${day(-3)}","2":"${day(-2)}","3":"${day(-1)}"}}""",
+            PlanKeys.READ to """{"Matthew-1":"${day(-4)}","Matthew-9":"${day(0)}"}""",
+            PlanKeys.ACTIVITY to """["${day(-4)}","${day(-3)}","${day(-2)}","${day(-1)}"]""",
+            PlanKeys.STASH to """{"nt90":{"started":"2026-11-01","done":{"0":"2026-11-01","1":"2026-11-02","2":"2026-11-03"},"at":"2026-11-20"}}""",
+            PlanKeys.MY_PLANS to """[{"id":"pm1","v":1,"name":"Sermon on the Mount","days":[[[39,5]],[[39,6]],[[39,7]]],"blurb":"3 days · Matthew 5–7","weekdays":null}]""",
+            PlanKeys.LAST_POSITION to """{"bookIdx":42,"chapter":3,"version":"kjv","t":1}""",
+            PlanKeys.VERSION_A to "kjv",
+            PlanKeys.WISDOM_DAYS to """["${day(-2)}","${day(-1)}"]""",
+            PlanKeys.MEMVERSES to cards,
+            PlanKeys.MEMVERSES_PREFS to """{"on":true,"goal":5,"mode":"flash"}""",
+            PlanKeys.PROGRESS to """{"v":1,"c":{"Psalms-23":1,"Genesis-1":1},"x":{},"g":{}}""",
+        )
+    }
+
+    private fun env(kv: InMemoryKvStore): PlansEnv {
+        val root = File(System.getProperty("bibley.repoRoot") ?: "../../..")
+        val wisdom = Wisdom.parse(File(root, "android/feature/plans/src/main/assets/plans/wisdom.json").readText())
+        return PlansEnv(kv, verses, clock, wisdom, versionName = { it.uppercase() }, knownVersion = { true }, actions = object : PlatformActions {
+            override fun copy(text: String) = true
+            override fun share(title: String, text: String) {}
+        })
+    }
+
+    private fun shot(name: String, waitFor: String, kv: InMemoryKvStore = InMemoryKvStore(data()), act: (() -> Unit)? = null, content: @Composable (PlansEnv) -> Unit) {
+        Locale.setDefault(Locale.US)
+        val dir = File(System.getProperty("bibley.shots") ?: "build/test-results/roborazzi").also { it.mkdirs() }
+        val look = mutableStateOf(BibleyLook.LIGHT)
+        val e = env(kv)
+        rule.setContent { BibleyTheme(look.value) { content(e) } }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        if (act != null) { act(); rule.waitForIdle() }
+        for (l in listOf(BibleyLook.LIGHT, BibleyLook.DARK)) {
+            look.value = l
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage(File(dir, "$name-${if (l == BibleyLook.LIGHT) "light" else "dark"}.png").path)
+        }
+    }
+
+    @Test fun today() = shot("01-today", "The LORD is my shepherd") { TodayScreen(nav, it) }
+
+    @Test fun todayEmpty() = shot("02-today-new-user", "Start a reading plan", InMemoryKvStore()) { TodayScreen(nav, it) }
+
+    @Test fun plans() = shot("03-plans", "Switch plan") { PlansScreen(nav, it) }
+
+    @Test fun markDayDone() {
+        val kv = InMemoryKvStore(data())
+        shot("04-plans-day-done", "Mark today's reading done", kv, act = { rule.onNodeWithText("Mark today's reading done").performClick() }) { PlansScreen(nav, it) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Day 6 of 30", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(kv.dump()[PlanKeys.PLAN]!!.contains("\"4\":\"2026-12-31\""))
+    }
+
+    @Test fun memoryList() = shot("05-memory-verses", "Due today") { MemoryListScreen(nav, it) }
+
+    @Test fun memoryCard() = shot("06-memory-card", "Next review") { MemoryCardScreen(nav, "Romans-8-28", it) }
+
+    @Test fun review() = shot("07-review-flashcard", "Say it from memory") { ReviewScreen(nav, emptyMap(), it) }
+
+    @Test fun reviewRevealed() = shot("08-review-grades", "Say it from memory", act = { rule.onNodeWithText("Say it from memory").performClick() }) { ReviewScreen(nav, emptyMap(), it) }
+
+    @Test fun reviewFillIn() {
+        val kv = InMemoryKvStore(data() + (PlanKeys.MEMVERSES_PREFS to """{"on":true,"goal":5,"mode":"blanks"}"""))
+        shot("09-review-fill-in", "Show the verse", kv) { ReviewScreen(nav, emptyMap(), it) }
+    }
+
+    @Test fun wisdomPast() = shot("10-wisdom-past", "Past 7 days") { WisdomPastScreen(nav, it) }
+
+    @Test fun webFallbacksAreScripts() {
+        shot("11-plans-open-maker", "Make your own plan", act = { rule.onNodeWithText("+ Make your own plan").performClick() }) { PlansScreen(nav, it) }
+        assertTrue(webScripts.any { it.contains("BibleyPlanMaker.open()") })
+    }
+}
