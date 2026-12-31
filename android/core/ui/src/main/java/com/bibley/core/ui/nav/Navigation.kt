@@ -20,6 +20,7 @@ object Routes {
     const val PLANS = "plans"
     const val NOTES = "notes"
     const val MORE = "more"
+    const val AI = "ai"
 
     /** Any web screen by script, e.g. web("settings") with a script registered in WebFallbacks. */
     fun web(name: String) = "web:$name"
