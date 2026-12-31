@@ -30,5 +30,8 @@ class LLMBridge(a: MainActivity) : Bridge(a) {
     }
     @JavascriptInterface fun stop() { if (ok()) NativeLLM.stop() }
     @JavascriptInterface fun unload() { if (ok()) NativeLLM.unload() }
+    /** Big model (opt-in): turn on/off and read or re-run the device check. */
+    @JavascriptInterface fun setBigModel(on: Boolean) { if (ok()) Shepherd.setEnabled(a, on) }
+    @JavascriptInterface fun runDeviceCheck(): String = if (ok()) Shepherd.runCheck(a).toString() else "{}"
     @JavascriptInterface fun openManager() { if (ok()) ui { a.startActivity(Intent(a, NativeAiActivity::class.java)) } }
 }

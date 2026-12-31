@@ -1,0 +1,69 @@
+name: Shepherd engine (Big model)
+
+# Builds the Bibley Big-Model Engine on Linux x86-64, runs its unit tests, then an end-to-end check on a small real
+# MoE model (IBM Granite 3.1 1B-A400M, 32 experts): expert streaming under a tight RAM budget with a simulated
+# 1.5 GB/s flash must produce exactly the same greedy answer as plain mmap, plus profiling and the QA scorer.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "engine/**"
+      - ".github/workflows/shepherd-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shepherd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: sudo apt-get install -y ninja-build > /dev/null
+      - name: Fetch and patch llama.cpp (pinned)
+        run: bash engine/scripts/fetch-llama.sh
+      - name: Build (Linux x86-64)
+        run: |
+          cmake -S engine -B engine/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF
+          cmake --build engine/build -j4
+      - name: Unit tests
+        run: ctest --test-dir engine/build --output-on-failure
+      - name: Small MoE model
+        run: |
+          mkdir -p models
+          curl -sSL -o models/g1b.gguf "https://huggingface.co/bartowski/granite-3.1-1b-a400m-instruct-GGUF/resolve/main/granite-3.1-1b-a400m-instruct-Q4_K_M.gguf"
+          ls -la models
+      - name: End-to-end - streaming matches plain mmap
+        run: bash engine/scripts/e2e.sh engine/build models/g1b.gguf
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shepherd-e2e-${{ github.run_number }}
+          path: e2e-out/
+          if-no-files-found: ignore
+
+  android-lib:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: sudo apt-get install -y ninja-build > /dev/null
+      - name: Cross-compile for Android arm64-v8a (NDK)
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash engine/scripts/build-android.sh
+      - name: Exported symbols are JNI only
+        run: |
+          NM="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$NM" -D --defined-only android/app/src/main/jniLibs/arm64-v8a/libbibley_shepherd.so | tee syms.txt
+          ! grep -E " T (ggml_|llama_|gguf_)" syms.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libbibley_shepherd-arm64-v8a-${{ github.run_number }}
+          path: android/app/src/main/jniLibs/arm64-v8a/libbibley_shepherd.so

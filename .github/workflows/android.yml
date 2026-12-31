@@ -67,6 +67,12 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Building versionCode $CODE (3.0.$CODE)"
 
+      - name: Build the Big-model engine (libbibley_shepherd.so, NDK)
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          sudo apt-get install -y ninja-build > /dev/null
+          ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash engine/scripts/build-android.sh
+
       - name: Build signed release APK
         if: steps.secrets.outputs.ready == 'true'
         working-directory: android

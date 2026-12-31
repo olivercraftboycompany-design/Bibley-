@@ -1,0 +1,149 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index 709bdd7..343fba9 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -2563,6 +2563,13 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+         cb(logits, "ffn_moe_logits_biased", il);
+     }
+ 
++    // Shepherd: pruned experts can never be selected
++    const llama_layer * shep_layer = (il >= 0 && il < (int) model.layers.size()) ? &model.layers[il] : nullptr;
++    if (shep_layer && shep_layer->ffn_gate_inp_mask && probs_in == nullptr) {
++        logits = ggml_add(ctx0, logits, shep_layer->ffn_gate_inp_mask);
++        cb(logits, "ffn_moe_logits_masked", il);
++    }
++
+     ggml_tensor * probs = nullptr;
+     switch (gating_op) {
+         case LLAMA_EXPERT_GATING_FUNC_TYPE_SOFTMAX:
+@@ -2880,7 +2887,35 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+         return experts;
+     };
+ 
+-    ggml_tensor * experts = cache.slots == nullptr ?
++    ggml_tensor * selected_experts_split = nullptr;
++    // Shepherd hot/cold layout: the hot tensors take router ids [0, n_hot), the cold tensors the rest; the other slots get -1 (skipped, zero rows)
++    const bool shep_split = shep_layer && shep_layer->ffn_down_exps_cold && down_exps == shep_layer->ffn_down_exps && cache.slots == nullptr;
++    if (shep_split) {
++        const float n_hot = (float) down_exps->ne[2];
++        ggml_tensor * f_ids  = ggml_cast(ctx0, selected_experts, GGML_TYPE_F32);                    // [n_expert_used, n_tokens]
++        ggml_tensor * is_hot = ggml_step(ctx0, ggml_scale_bias(ctx0, f_ids, -1.0f, n_hot - 0.5f));  // 1 if id < n_hot
++        ggml_tensor * hot_f  = ggml_scale_bias(ctx0, ggml_mul(ctx0, is_hot, ggml_scale_bias(ctx0, f_ids, 1.0f, 1.0f)), 1.0f, -1.0f);
++        ggml_tensor * is_cold = ggml_scale_bias(ctx0, is_hot, -1.0f, 1.0f);
++        ggml_tensor * cold_f = ggml_scale_bias(ctx0, ggml_mul(ctx0, is_cold, ggml_scale_bias(ctx0, f_ids, 1.0f, 1.0f - n_hot)), 1.0f, -1.0f);
++        ggml_tensor * ids_hot  = ggml_cast(ctx0, hot_f,  GGML_TYPE_I32);
++        ggml_tensor * ids_cold = ggml_cast(ctx0, cold_f, GGML_TYPE_I32);
++        cb(ids_hot,  "ffn_moe_ids_hot",  il);
++        cb(ids_cold, "ffn_moe_ids_cold", il);
++
++        ggml_tensor * e_hot = build_experts(cur, ids_hot, nullptr, true);
++        up_exps   = shep_layer->ffn_up_exps_cold;
++        gate_exps = shep_layer->ffn_gate_exps_cold;
++        down_exps = shep_layer->ffn_down_exps_cold;
++        ggml_tensor * e_cold = build_experts(cur, ids_cold, nullptr, true);
++        up_exps   = shep_layer->ffn_up_exps;
++        gate_exps = shep_layer->ffn_gate_exps;
++        down_exps = shep_layer->ffn_down_exps;
++        cb(e_hot,  "ffn_moe_down_hot",  il);
++        cb(e_cold, "ffn_moe_down_cold", il);
++        selected_experts_split = ggml_add(ctx0, e_hot, e_cold);
++    }
++
++    ggml_tensor * experts = selected_experts_split ? selected_experts_split : cache.slots == nullptr ?
+         build_experts(cur, selected_experts, nullptr, true) :
+         moe_cache->build_experts(*this, cache, cur, selected_experts,
+                 [](ggml_tensor * cur, ggml_tensor * ids, ggml_tensor * mm_ids, bool cached, void * user_data) {
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index 43d001b..33f2aee 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -1005,6 +1005,11 @@ const struct ggml_tensor * llama_model_loader::check_tensor_dims(
+                 break;
+             }
+         }
++        // Shepherd layout: the routed-expert tensors keep only the hot experts (fewer along dim 2)
++        if (!is_ok && ne.size() == 3 && cur->ne[0] == ne[0] && cur->ne[1] == ne[1] && cur->ne[2] <= ne[2] && cur->ne[3] == 1 &&
++                gguf_find_key(metadata, "shepherd.layout") >= 0 && name.size() > 12 && name.compare(name.size() - 12, 12, "_exps.weight") == 0) {
++            is_ok = true;
++        }
+     }
+ 
+     if (!is_ok) {
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 2ad84fe..0207393 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -2032,6 +2032,30 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+                 }
+             }
+         }
++        // Shepherd hot/cold expert layout (Bibley engine)
++        if (gguf_find_key(ml.metadata, "shepherd.layout") >= 0) {
++            for (int i = 0; i < n_layer_all; ++i) {
++                auto & layer = layers[i];
++                if (!layer.ffn_down_exps) {
++                    continue;
++                }
++                auto cold = [&](llm_tensor t, ggml_tensor * hot) -> ggml_tensor * {
++                    if (!hot) {
++                        return nullptr;
++                    }
++                    const std::string name = tn(t, "cold.weight", i).str();
++                    const ggml_tensor * meta = ml.get_tensor_meta(name.c_str());
++                    if (!meta) {
++                        return nullptr;
++                    }
++                    return create_tensor(tn(t, "cold.weight", i), {meta->ne[0], meta->ne[1], meta->ne[2]}, 0);
++                };
++                layer.ffn_gate_exps_cold = cold(LLM_TENSOR_FFN_GATE_EXPS, layer.ffn_gate_exps);
++                layer.ffn_up_exps_cold   = cold(LLM_TENSOR_FFN_UP_EXPS,   layer.ffn_up_exps);
++                layer.ffn_down_exps_cold = cold(LLM_TENSOR_FFN_DOWN_EXPS, layer.ffn_down_exps);
++                layer.ffn_gate_inp_mask  = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP, "mask", i), {hparams.n_expert}, TENSOR_NOT_REQUIRED);
++            }
++        }
+         post_arch_tensors(ml);
+         for (size_t i = 0; i < layer_reuse.size(); ++i) {
+             layers[n_layer_all + i] = layers[layer_reuse[i]];
+@@ -2071,6 +2095,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+         ggml_backend_dev_memory(cpu_dev, &free, &total);
+         prefetch = !has_host_exps && (total == 0 || ml.n_bytes - ml.lazy.n_bytes() <= total);
+     }
++    // Shepherd (Bibley engine): stream experts on demand instead of reading the whole file at load
++    if (getenv("LLAMA_NO_MMAP_PREFETCH") != nullptr) {
++        prefetch = false;
++    }
+     ml.init_mappings(prefetch, use_mlock ? &pimpl->mlock_mmaps : nullptr);
+     pimpl->mappings.reserve(ml.mappings.size());
+ 
+diff --git a/src/llama-model.h b/src/llama-model.h
+index ec15ae7..4751551 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -376,6 +376,13 @@ struct llama_layer {
+     struct ggml_tensor * ffn_up_exps_b     = nullptr;
+     struct ggml_tensor * ffn_gate_up_exps_b = nullptr;
+ 
++    // Shepherd hot/cold expert layout (Bibley engine): ffn_*_exps hold the hot experts (router ids [0, n_hot)),
++    // ffn_*_exps_cold the cold experts (router ids [n_hot, n_hot + n_cold)); ffn_gate_inp_mask is 0 / -inf per router id (pruned experts)
++    struct ggml_tensor * ffn_gate_exps_cold = nullptr;
++    struct ggml_tensor * ffn_down_exps_cold = nullptr;
++    struct ggml_tensor * ffn_up_exps_cold   = nullptr;
++    struct ggml_tensor * ffn_gate_inp_mask  = nullptr;
++
+     // ff MoE latent proj
+     struct ggml_tensor * ffn_latent_down = nullptr;
+     struct ggml_tensor * ffn_latent_up   = nullptr;
+diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp
+index 446e00f..ddb215b 100644
+--- a/tools/imatrix/imatrix.cpp
++++ b/tools/imatrix/imatrix.cpp
+@@ -677,7 +677,8 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+         for (int64_t idx = 0; idx < n_ids; ++idx) {
+             for (int64_t row = 0; row < n_tokens; ++row) {
+                 const int32_t ex = *(const int32_t *) (m_ids.data() + row * ids->nb[1] + idx * ids->nb[0]);
+-                GGML_ASSERT(ex >= 0 && ex < n_as);  // sanity check
++                if (ex < 0) { continue; } // Shepherd hot/cold layout: slot belongs to the other expert tensor
++                GGML_ASSERT(ex < n_as);  // sanity check
+                 const int64_t i11 = idx % src1->ne[1];
+                 const float * x = (const float *) (data + i11 * src1->nb[1] + row * src1->nb[2]);
+                 float * acc = e.values.data() + ex * ne0;

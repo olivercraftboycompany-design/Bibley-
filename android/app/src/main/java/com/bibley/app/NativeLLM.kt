@@ -32,7 +32,15 @@ object NativeLLM {
         val id: String, val name: String, val blurb: String, val repo: String,
         val mainFile: String, val expertsDir: String?, val files: List<FileSpec>, val sumsFile: FileSpec?,
         val minRamGb: Int, val needsNpu: Boolean, val speed: String,
-    ) { val totalBytes get() = files.sumOf { it.size } }
+        /** "mobi" = the existing Phone AI engine, "shepherd" = the Bibley Big-Model Engine (opt-in "Big model"). */
+        val engine: String = "mobi",
+        /** File URL prefix; defaults to ModelScope's resolve/master for [repo]. */
+        val base: String? = null,
+    ) {
+        val totalBytes get() = files.sumOf { it.size }
+        val fileBase get() = base ?: (MS + repo + "/resolve/master/")
+        val isBig get() = engine == "shepherd"
+    }
 
     private const val MS = "https://modelscope.cn/models/"
 
@@ -61,7 +69,7 @@ object NativeLLM {
             "Qwen/Qwen3-VL-4B-Instruct-GGUF", "Qwen3VL-4B-Instruct-Q4_K_M.gguf", null,
             listOf(FileSpec("Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2_497_281_664L, "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a")),
             null, 4, false, "About 4–10 words/s on recent phones."),
-    )
+    ) + Shepherd.presets
     // Per-layer size of the NPU bundle (all 41 layers are the same size).
     private const val NPU_LAYER = 310_378_496L
 
@@ -213,7 +221,7 @@ object NativeLLM {
             if (d.stop != 0) return
             d.state = "downloading"; emit(statusEvent(p))
             val root = dir(p).apply { mkdirs() }
-            val base = MS + p.repo + "/resolve/master/"
+            val base = p.fileBase
             var sums = emptyMap<String, String>()
             p.sumsFile?.let { sf ->
                 val txt = URL(base + sf.path).openStream().use { it.readBytes() }
@@ -297,7 +305,7 @@ object NativeLLM {
             .put("state", state).put("error", d?.error ?: "").put("speedBps", d?.speed ?: 0)
             .put("minRamGb", p.minRamGb).put("needsNpu", p.needsNpu).put("runnable", runnable)
             .put("hidden", p.needsNpu && !runnable).put("speedNote", p.speed)
-            .put("recommended", p.id == recommended())
+            .put("recommended", if (p.isBig) p.id == Shepherd.pickedPreset(app) else p.id == recommended())
             .put("warning", when {
                 !runnable -> "Needs a Snapdragon 8 Gen 2 or newer NPU; it won't run on this phone."
                 ramGb < p.minRamGb -> "This phone has %.0f GB RAM; %d GB+ is recommended.".format(ramGb, p.minRamGb)
@@ -311,12 +319,18 @@ object NativeLLM {
         .put("soc", socModel).put("htpArch", htpArch).put("npu", npuUsable).put("ramGb", ramGb)
         .put("freeBytes", freeBytes()).put("wifi", onWifi()).put("recommended", recommended())
         .put("loaded", loadedId ?: JSONObject.NULL).put("backend", loadedBackend).put("busy", busy)
+        .put("bigModel", Shepherd.status(app))
 
-    fun listModels(): JSONArray = JSONArray().apply { presets.forEach { put(modelJson(it)) } }
+    /** Big-model presets only appear when the user has turned Big model on. */
+    fun listModels(): JSONArray = JSONArray().apply {
+        presets.forEach { if (!it.isBig || Shepherd.enabled(app)) put(modelJson(it).put("bigModel", it.isBig)) }
+    }
 
     // ---------- inference ----------
-    fun unload() { worker.execute { try { nativeUnload() } catch (_: Throwable) {}; loadedId = null; loadedBackend = "" } }
-    fun stop() { try { if (libState == 1) nativeStop() } catch (_: Throwable) {} }
+    fun unload() { worker.execute {
+        try { if (libState == 1) nativeUnload() } catch (_: Throwable) {}
+        ShepherdEngine.close(); loadedId = null; loadedBackend = "" } }
+    fun stop() { try { if (libState == 1) nativeStop() } catch (_: Throwable) {}; ShepherdEngine.stop() }
 
     private fun loadIfNeeded(p: Preset, backend: String, nCtx: Int): String {
         val want = if (p.needsNpu) "npu" else backend
@@ -337,10 +351,33 @@ object NativeLLM {
         worker.execute {
             fun err(m: String) = emit(JSONObject().put("type", "error").put("requestId", requestId).put("message", m))
             try {
-                if (!ensureLibs()) return@execute err(libError)
-                val id = opts.optString("model", "").ifBlank { loadedId ?: presets.firstOrNull { installed(it) && modelJson(it).getBoolean("runnable") }?.id ?: "" }
+                val id = opts.optString("model", "").ifBlank { loadedId ?: presets.firstOrNull { installed(it) && (!it.isBig || Shepherd.enabled(app)) && modelJson(it).getBoolean("runnable") }?.id ?: "" }
                 val p = preset(id) ?: return@execute err("No phone model downloaded yet.")
                 if (!installed(p)) return@execute err("${p.name} is not downloaded yet.")
+                if (p.isBig) {
+                    if (!Shepherd.enabled(app)) return@execute err("Big model is turned off in Phone AI settings.")
+                    busy = true
+                    if (loadedId != p.id) {
+                        try { if (libState == 1) nativeUnload() } catch (_: Throwable) {}
+                        emit(JSONObject().put("type", "loading").put("model", p.id))
+                        val le = ShepherdEngine.open(app, File(dir(p), p.mainFile).path, opts.optInt("nCtx", 4096))
+                        if (le.isNotEmpty()) { loadedId = null; return@execute err(le) }
+                        loadedId = p.id; loadedBackend = "shepherd"
+                    }
+                    val t0 = System.currentTimeMillis()
+                    val e = ShepherdEngine.chat(messagesJson, opts.optInt("maxTokens", 768), opts.optDouble("temperature", 0.7).toFloat(),
+                        opts.optDouble("topP", 0.9).toFloat(), opts.optInt("topK", 40)) { b ->
+                        emit(JSONObject().put("type", "token").put("requestId", requestId).put("text", String(b, Charsets.UTF_8))); true
+                    }
+                    if (e.isNotEmpty()) return@execute err(e)
+                    val st = ShepherdEngine.stats()
+                    emit(JSONObject().put("type", "done").put("requestId", requestId).put("model", p.id).put("backend", "shepherd")
+                        .put("promptTokens", st.optInt("prompt_tokens")).put("tokens", st.optInt("gen_tokens"))
+                        .put("ms", System.currentTimeMillis() - t0).put("tokensPerSec", st.optDouble("tokens_per_sec")))
+                    return@execute
+                }
+                if (!ensureLibs()) return@execute err(libError)
+                if (loadedBackend == "shepherd") { ShepherdEngine.close(); loadedId = null; loadedBackend = "" }
                 busy = true
                 val le = loadIfNeeded(p, opts.optString("backend", "cpu"), opts.optInt("nCtx", 4096))
                 if (le.isNotEmpty()) return@execute err(le)
