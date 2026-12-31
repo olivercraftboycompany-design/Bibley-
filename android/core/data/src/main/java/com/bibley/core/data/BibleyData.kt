@@ -2,6 +2,7 @@ package com.bibley.core.data
 
 import android.content.Context
 import com.bibley.core.bible.BibleRepository
+import com.bibley.core.bible.ReaderExtras
 import com.bibley.core.model.store.BookmarksRepository
 import com.bibley.core.model.store.HighlightsRepository
 import com.bibley.core.model.store.KvStore
@@ -22,6 +23,7 @@ class BibleyData(context: Context, userAgent: String) {
     val http by lazy { JvmHttp(userAgent) }
     val api: BibleyApi by lazy { BibleyApi(http, kv) }
     val bible: BibleRepository by lazy { BibleRepository(http, AssetBibles(app), DiskBibleCache(app)) }
+    val extras: ReaderExtras by lazy { ReaderExtras(AssetDataFiles(app)) }
 
     val highlights by lazy { HighlightsRepository(kv) }
     val bookmarks by lazy { BookmarksRepository(kv) }

@@ -3,6 +3,7 @@ package com.bibley.core.data
 import android.content.Context
 import com.bibley.core.bible.BibleFileCache
 import com.bibley.core.bible.BundledBibles
+import com.bibley.core.bible.BundledFiles
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -22,4 +23,11 @@ class DiskBibleCache(context: Context) : BibleFileCache {
         tmp.writeBytes(bytes)
         tmp.renameTo(File(dir, "$id.json.gz"))
     }
+}
+
+/** The web's reader data files, packed under assets/data/ (see app/build.gradle.kts). */
+class AssetDataFiles(private val context: Context) : BundledFiles {
+    override fun open(name: String): ByteArray? = try {
+        context.assets.open("data/$name").use { it.readBytes() }
+    } catch (e: FileNotFoundException) { null }
 }

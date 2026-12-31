@@ -1,6 +1,7 @@
 package com.bibley.app
 
 import android.view.View
+import android.webkit.JavascriptInterface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,7 @@ class NativeShell(
     )
 
     fun install() {
+        a.web.addJavascriptInterface(SheetBridge(), SHEET_JS_NAME)
         nativeView.setContent { BibleyTheme(look) { NativeStage() } }
         barView.setContent { BibleyTheme(look) { BibleyBottomBar(selected = tab, onSelect = ::onTab) } }
         a.lifecycleScope.launch {
@@ -121,6 +123,11 @@ class NativeShell(
         if (stack.last().route == WEB && stack.size > 1) back()
     }
 
+    /** The page tells the shell when the web sheet a tab opened has closed (X, scrim, swipe, back, or a jump to a verse). */
+    private inner class SheetBridge {
+        @JavascriptInterface fun closed() { a.runOnUiThread { if (enabled && a.onBibley) onWebSheetClosed() } }
+    }
+
     /** True when the shell handled back. Called before the WebView's own back. */
     fun handleBack(webCanGoBack: Boolean): Boolean {
         val onWeb = !screens.containsKey(stack.last().route)
@@ -131,7 +138,7 @@ class NativeShell(
     }
 
     fun onPageLoaded() {
-        if (enabled) a.js(HIDE_WEB_DOCK_JS)
+        if (enabled) { a.js(HIDE_WEB_DOCK_JS); a.js(WATCH_WEB_SHEET_JS) }
         storage.sync()
     }
 
@@ -145,6 +152,15 @@ class NativeShell(
 
     companion object {
         private const val WEB = "web:"
+        private const val SHEET_JS_NAME = "BibleyNativeShell"
+
+        /** Calls BibleyNativeShell.closed() when the web's .fx-sheet goes from open to closed. */
+        const val WATCH_WEB_SHEET_JS = "(function(){var S=window.$SHEET_JS_NAME;if(!S||window.__bibleySheetWatch)return;window.__bibleySheetWatch=1;" +
+            "var was=false;function chk(s){var o=s.classList.contains('open');if(o)was=true;else if(was){was=false;try{S.closed()}catch(e){}}}" +
+            "function hook(s){new MutationObserver(function(){chk(s)}).observe(s,{attributes:true,attributeFilter:['class']});chk(s)}" +
+            "var s=document.querySelector('.fx-sheet');if(s){hook(s);return}" +
+            "var mo=new MutationObserver(function(){var s=document.querySelector('.fx-sheet');if(s){mo.disconnect();hook(s)}});" +
+            "mo.observe(document.body,{childList:true});})()"
 
         /** The native bar replaces the web dock; the web's own sheets and screens are untouched. */
         const val HIDE_WEB_DOCK_JS = "(function(){var d=document.documentElement;if(d.classList.contains('bibley-native-shell'))return;" +

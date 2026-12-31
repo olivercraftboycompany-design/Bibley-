@@ -2,8 +2,11 @@ package com.bibley.feature.reader
 
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
+import com.bibley.core.ui.nav.Routes
 
-/** The native reader (Phase 1). Until its screen is registered here, the reader is the web app's. */
+/** The native reader. Everything it doesn't do yet (verse notes, share, study, AI, audio…) opens the web's own screens. */
 object ReaderFeature : Feature {
-    override val screens: List<NativeScreen> = emptyList()
+    override val screens: List<NativeScreen> = listOf(
+        NativeScreen(Routes.READER) { nav, _ -> ReaderRoute(nav) },
+    )
 }

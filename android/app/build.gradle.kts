@@ -6,18 +6,26 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/** Packs the repo's offline Bibles (the ../../bibles folder, every .json.gz, the same files the web serves) into assets/bibles/. */
+/**
+ * Packs the web's offline files into the APK: every .json.gz in the repo's bibles folder (assets/bibles/) and the reader's data
+ * files sections.json + kjv-red-letter.json (assets/data/). Same files the site serves, so nothing is copied in git.
+ */
 abstract class BundleBibles : DefaultTask() {
     @get:InputDirectory abstract val source: DirectoryProperty
+    @get:InputFiles abstract val dataFiles: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
     @TaskAction fun run() {
-        val out = output.get().asFile.resolve("bibles")
-        out.deleteRecursively(); out.mkdirs()
-        source.get().asFile.listFiles { f -> f.name.endsWith(".json.gz") }!!.forEach { it.copyTo(out.resolve(it.name)) }
+        val root = output.get().asFile
+        root.deleteRecursively()
+        val bibles = root.resolve("bibles").apply { mkdirs() }
+        source.get().asFile.listFiles { f -> f.name.endsWith(".json.gz") }!!.forEach { it.copyTo(bibles.resolve(it.name)) }
+        val data = root.resolve("data").apply { mkdirs() }
+        dataFiles.forEach { it.copyTo(data.resolve(it.name)) }
     }
 }
 val bundleBibles = tasks.register<BundleBibles>("bundleBibles") {
     source.set(rootProject.layout.projectDirectory.dir("../bibles"))
+    dataFiles.from(rootProject.file("../sections.json"), rootProject.file("../kjv-red-letter.json"))
 }
 androidComponents {
     onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(bundleBibles, BundleBibles::output) }
