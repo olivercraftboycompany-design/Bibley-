@@ -262,8 +262,8 @@
     var html = '<div class="bd-sheet"><p class="bd-note">One voice reads the narration and every character, made right here on your device.</p>' +
       '<p class="bd-note" data-bdstate>' + esc(stateLine()) + "</p>" +
       list.map(function (v) {
-        return '<div class="bd-cast' + (v[0] === sel ? " on" : "") + '" data-v="' + esc(v[0]) + '"><i class="bd-dot" style="background:' + (v[0] === sel ? "var(--gold)" : "var(--ink-faint)") + '"></i><span class="bd-cn"><b>' + esc(v[1]) + (v[0] === DEFAULT_VOICE ? " \u00b7 recommended" : "") + "</b><small>" + esc(v[2]) + '</small></span>' +
-          '<button type="button" class="bd-sample" data-pick="' + esc(v[0]) + '"' + (v[0] === sel ? ' aria-pressed="true"' : "") + ">" + (v[0] === sel ? "Chosen" : "Use") + '</button><button type="button" class="bd-sample" data-try="' + esc(v[0]) + '">Play</button></div>';
+        return '<div class="bd-cast' + (v[0] === sel ? " on" : "") + '" data-v="' + esc(v[0]) + '"><i class="bd-dot" style="background:' + (v[0] === sel ? "var(--gold)" : "var(--ink-faint)") + '"></i><span class="bd-cn"><b>' + esc(v[1]) + (v[0] === DEFAULT_VOICE ? " \u00b7 recommended" : "") + "</b><small>" + esc(v[2]) + '</small></span><span class="bd-acts">' +
+          '<button type="button" class="bd-sample" data-pick="' + esc(v[0]) + '"' + (v[0] === sel ? ' aria-pressed="true"' : "") + ">" + (v[0] === sel ? "Chosen" : "Use") + '</button><button type="button" class="bd-sample" data-try="' + esc(v[0]) + '">Play</button></span></div>';
       }).join("") + "</div>";
     body.innerHTML = html;
     body.querySelectorAll("[data-pick]").forEach(function (b) { b.onclick = function () { if (BV) BV.setPrefs({ voice: b.dataset.pick, asked: true }); renderVoices(body); var T = C.tts; if (T && T.state && T.state().playing) T.seek(tts.idx); }; });

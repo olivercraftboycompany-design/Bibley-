@@ -120,6 +120,9 @@ html body .fx-close { width: 34px; height: 34px; border: 0; background: var(--ui
 html body .fx-close::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: var(--ink-dim);
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></svg>") center / contain no-repeat; }
 html body .fx-sheet-body { padding: 6px 18px calc(22px + env(safe-area-inset-bottom)); }
+/* Sheets, menus, dialogs and settings pages only scroll up and down. A row that is too wide must fit or scroll inside
+   itself; it never makes the whole sheet slide sideways (that sideways slide is what tapping a button used to trigger). */
+html body :is(.fx-sheet-body, .bs-body, .bt-body, .vp-list, .bn-menu, .bn-sbody, .bn-list, .bn-grid, .bdlg, .gm-body) { overflow-x: hidden; overscroll-behavior-x: none; overflow-wrap: break-word; }
 
 html body .fx-card { background: var(--ui-surface); border: 1px solid var(--ui-hair); border-radius: var(--ui-r); padding: 16px; margin-bottom: 12px; }
 html body .fx-card.gold { background: var(--ui-press, #c9a86714); border-color: #c9a86766; }
