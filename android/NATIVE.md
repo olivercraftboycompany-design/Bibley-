@@ -62,6 +62,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Plans, streaks, progress, recaps, memory verses | `feature:plans` | `plans`, `today`, `web:progress` |
 | Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
 | Audio (narration, drama, hymns) | `feature:audio` | — (service + player UI) |
+| Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
