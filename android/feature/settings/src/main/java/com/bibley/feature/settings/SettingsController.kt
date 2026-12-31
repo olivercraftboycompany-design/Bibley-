@@ -12,7 +12,6 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import com.bibley.core.model.store.AppSettings
 import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.SettingsRepository
@@ -53,7 +52,7 @@ internal class AndroidDeviceStore(private val context: Context) : DeviceStore {
     override fun read(): DeviceState {
         val p = prefs
         val dnd = Build.VERSION.SDK_INT >= 23 && runCatching { context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted }.getOrDefault(false)
-        val notif = runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true) &&
+        val notif = runCatching { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }.getOrDefault(true) &&
             (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         return DeviceState(p.getBoolean("paused", false), p.getBoolean("quietOn", false), p.getInt("quietStart", 1320), p.getInt("quietEnd", 420),
             p.getBoolean("reminderOn", false), p.getInt("reminderTime", 420), notif, dnd)
