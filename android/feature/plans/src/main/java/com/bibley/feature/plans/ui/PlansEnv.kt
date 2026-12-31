@@ -1,16 +1,9 @@
 package com.bibley.feature.plans.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import com.bibley.core.bible.VersionCatalog
-import com.bibley.core.data.BibleyData
 import com.bibley.core.model.store.KvStore
 import com.bibley.feature.plans.data.MemoryVerses
 import com.bibley.feature.plans.data.PlanKeys
@@ -62,48 +55,13 @@ class PlansEnv(
 
     /** The reader's version (pane A), as the web restores it: bible_version_a_v1 if it is a known version, else WEB. */
     fun readerVersion(raw: String?): String = raw?.takeIf { it.isNotEmpty() && knownVersion(it) } ?: "web"
-
-    companion object {
-        fun from(context: Context): PlansEnv {
-            val data = BibleyData.get(context)
-            val catalog by lazy { VersionCatalog.load() }
-            val wisdom = Wisdom.parse(context.assets.open("plans/wisdom.json").bufferedReader().use { it.readText() })
-            return PlansEnv(
-                kv = data.kv,
-                verses = VerseSource { v, b, c -> data.bible.chapter(v, b, c).verses.associate { it.number to it.text } },
-                wisdom = wisdom,
-                versionName = { catalog.shortName(it) },
-                knownVersion = { catalog[it] != null },
-                actions = AndroidActions(context.applicationContext),
-            )
-        }
-    }
 }
 
-/** Copy and share go to the system (clipboard, share sheet); everything else stays in Bibley. */
+/** Copy and share go to the system (clipboard, share sheet); everything else stays in Bibley. Android: PlansAndroid.kt. */
 interface PlatformActions {
     fun copy(text: String): Boolean
     fun share(title: String, text: String)
 }
-
-class AndroidActions(private val context: Context) : PlatformActions {
-    override fun copy(text: String): Boolean = runCatching {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Bibley", text)); true
-    }.getOrDefault(false)
-
-    override fun share(title: String, text: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_TITLE, title)
-        context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-}
-
-@Composable
-fun rememberPlansEnv(): PlansEnv {
-    val ctx = LocalContext.current
-    return remember { cachedEnv ?: PlansEnv.from(ctx).also { cachedEnv = it } }
-}
-
-@Volatile private var cachedEnv: PlansEnv? = null
 
 @Composable
 fun PlansEnv.watch(key: String): State<String?> = remember(key) { kv.observe(key) }.collectAsState(initial = null)
@@ -151,3 +109,12 @@ object PlanRoutes {
 
 internal fun JsonObject.has(k: String) = containsKey(k)
 internal val ALL_TODAY_KEYS = listOf(PlanKeys.PLAN, PlanKeys.READ, PlanKeys.ACTIVITY, PlanKeys.MY_PLANS, PlanKeys.STASH)
+
+/**
+ * Where screens get their environment when none is passed. Set once by the platform (PlansFeature on Android);
+ * screens never touch Context themselves.
+ */
+val LocalPlansEnvFactory = androidx.compose.runtime.staticCompositionLocalOf<@Composable () -> PlansEnv> { { error("No PlansEnv: provide LocalPlansEnvFactory") } }
+
+@Composable
+fun rememberPlansEnv(): PlansEnv = LocalPlansEnvFactory.current()

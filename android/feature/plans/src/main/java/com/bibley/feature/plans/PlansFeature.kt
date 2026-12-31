@@ -1,8 +1,12 @@
 package com.bibley.feature.plans
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Routes
+import com.bibley.feature.plans.platform.rememberAndroidPlansEnv
+import com.bibley.feature.plans.ui.LocalPlansEnvFactory
 import com.bibley.feature.plans.ui.MemoryCardScreen
 import com.bibley.feature.plans.ui.MemoryListScreen
 import com.bibley.feature.plans.ui.PlanRoutes
@@ -17,11 +21,17 @@ import com.bibley.feature.plans.ui.WisdomPastScreen
  */
 object PlansFeature : Feature {
     override val screens: List<NativeScreen> = listOf(
-        NativeScreen(Routes.TODAY) { nav, _ -> TodayScreen(nav) },
-        NativeScreen(Routes.PLANS) { nav, _ -> PlansScreen(nav) },
-        NativeScreen(PlanRoutes.MEMORY) { nav, _ -> MemoryListScreen(nav) },
-        NativeScreen(PlanRoutes.MEMORY_CARD) { nav, args -> MemoryCardScreen(nav, args["id"].orEmpty()) },
-        NativeScreen(PlanRoutes.REVIEW) { nav, args -> ReviewScreen(nav, args) },
-        NativeScreen(PlanRoutes.WISDOM) { nav, _ -> WisdomPastScreen(nav) },
+        NativeScreen(Routes.TODAY) { nav, _ -> WithEnv { TodayScreen(nav) } },
+        NativeScreen(Routes.PLANS) { nav, _ -> WithEnv { PlansScreen(nav) } },
+        NativeScreen(PlanRoutes.MEMORY) { nav, _ -> WithEnv { MemoryListScreen(nav) } },
+        NativeScreen(PlanRoutes.MEMORY_CARD) { nav, args -> WithEnv { MemoryCardScreen(nav, args["id"].orEmpty()) } },
+        NativeScreen(PlanRoutes.REVIEW) { nav, args -> WithEnv { ReviewScreen(nav, args) } },
+        NativeScreen(PlanRoutes.WISDOM) { nav, _ -> WithEnv { WisdomPastScreen(nav) } },
     )
+}
+
+/** Each screen gets its environment from the Android seam (platform/PlansAndroid.kt); a desktop shell provides its own. */
+@Composable
+private fun WithEnv(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPlansEnvFactory provides { rememberAndroidPlansEnv() }, content = content)
 }
