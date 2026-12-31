@@ -35,7 +35,7 @@ class AccountScreenshotTest {
     private val now = 1_767_225_600_000L
     private val http = FakeHttp()
     private val nav = RecordingNav()
-    private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val signedIn = mapOf(
         WebKeys.ACCOUNT to """{"token":"tok","user":{"id":"u1","username":"oliver_reads","display_name":"Oliver"},"auto":true,"since":1,"srv":"cf"}""",
