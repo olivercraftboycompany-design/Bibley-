@@ -732,6 +732,7 @@
       ["groq", "gemini", "qwen"].map(function (k) { return opt("cloud-" + k, API_NAMES[k], API_ABOUT[k], cloud && tier === "api" && cfg.cloud === k, ""); }).join("") +
       '<button type="button" class="lai-opt lai-set" data-v="settings"><span class="lai-t">AI Engine settings\u2026<small>Download, test, backend</small></span></button>';
     document.body.appendChild(m);
+    try { if (window.BibleyGemma && window.BibleyGemma.menuBar) window.BibleyGemma.menuBar(m); } catch (e) {}
     var qEl = m.querySelector("[data-q]"); if (qEl && window.BibleyCloudAI) window.BibleyCloudAI.quota().then(function (q) { if (qEl.isConnected) qEl.textContent = q.unlimited ? "\u00b7 unlimited" : "\u00b7 " + q.remaining + " left today"; }, function () {});
     var W = Math.min(330, innerWidth - 16); m.style.width = W + "px"; m.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; m.style.top = (r.bottom + 6) + "px";
     m.addEventListener("click", function (e) { var o = e.target.closest(".lai-opt"); if (o) { e.stopPropagation(); choose(o.dataset.v); } });
@@ -782,7 +783,7 @@
     theologyTry: theologyTry, theologyHtml: theologyHtml,
     refreshPill: function () { try { pill(); } catch (e) {} },
     localAllowed: function () { return !NO_LOCAL; }, noLocalReason: function () { return NO_LOCAL; },
-    openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); } };
+    openSwitcher: function () { var b = document.getElementById("aiEnginePill"); if (b) openMenu(b); }, closeSwitcher: closeMenu };
   window.BibleyLocalAI = api;
 })();
 

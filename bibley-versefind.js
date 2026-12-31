@@ -226,7 +226,7 @@
     else if (C() && C().goTo) C().goTo(r.b, r.c);
   }
   function addToNotebook(r) {
-    var N = window.BibleyStudyNB; if (!N || !N.newFromVerse) { toast("The Study Notebook is still loading"); return; }
+    var N = window.BibleyStudyNB; if (!N || !N.newFromVerse) { if (window.BibleyLazy && !N) window.BibleyLazy.load().then(function () { if (window.BibleyStudyNB) addToNotebook(r); else toast("The Study Notebook is still loading"); }); else toast("The Study Notebook is still loading"); return; }
     var f = FX(); try { f.ui.closeSheet(); } catch (e) {}
     N.newFromVerse({ ref: r.ref + " (KJV)", text: r.text });
   }

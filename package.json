@@ -1,0 +1,12 @@
+{
+  "name": "bibley-web",
+  "private": true,
+  "description": "Build tools for the Bibley web app (tools/build.mjs minifies the bundles with esbuild). The app itself has no runtime dependencies.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/build.mjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

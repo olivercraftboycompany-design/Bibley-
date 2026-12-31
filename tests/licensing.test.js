@@ -1,7 +1,8 @@
 const fs = require("fs"), path = require("path");
 const R = path.join(__dirname, "..");
 const read = f => fs.readFileSync(path.join(R, f), "utf8");
-const html = read("index.html"), sw = read("sw.js"), doc = read("docs/TRANSLATIONS.md");
+const html = read("index.html") + "\n" + read("bibley-app.js"), // the app script moved out of index.html (bundle-app.js)
+      sw = read("sw.js"), doc = read("docs/TRANSLATIONS.md");
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL:", m); } };
 

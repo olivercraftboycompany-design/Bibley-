@@ -62,7 +62,7 @@ function loadAI() {
   await AI.stream("You are Bibley on a call." + MEM + "\n\nVoice rules.", [{ role: "user", content: "ZQOLDQUESTION about Moses" }, { role: "assistant", content: "ZQOLDANSWER" }, { role: "user", content: "And what about Aaron?" }], { maxTokens: 200 });
   const pub = sent.filter((x) => PUB.test(x.url));
   ok(pub.length >= 1 && pub.every((x) => !PERSONAL.test(x.body) && /And what about Aaron\?/.test(x.body)), "stream (Call Bibley, Scroll Ask): public services get only the newest question, no memory: " + pub.map((x) => x.body.slice(0, 160)).join(" | ")); }
-const idx = read("index.html");
+const idx = read("index.html") + "\n" + read("bibley-app.js"); // app script lives in bibley-app.js
 ok(/const publicUser = `Currently reading \\u2014 \$\{book\[1\]\} \$\{p\.chapter\}\$\{lexBlock\}\\nQuestion: \$\{question\}\$\{CHAT_REMINDER\}`/.test(idx) && /generateWithAI\(system, user, 500, \{ publicUser, budgetMs: o\.budgetMs \|\| 20000, fast: true, noLocal: true \}\)/.test(idx) && !/lexiconContext[\s\S]{0,1200}(chatSummary|BibleyMemory|recentHistory)/.test(idx.slice(idx.indexOf("async function lexiconContext"), idx.indexOf("async function answerWithScripture"))), "Bibley API chat: public backups get only the question + chapter (+ Bibley's own lexicon data)");
 ok(/generateWithAI\(system, user, 350, \{ private:true \}\)/.test(idx), "chat summaries are private");
 ok(/if\(opts && opts\.private\) throw new Error\("ai-unavailable"\)/.test(idx), "old inline fallback (all public) refuses private requests");

@@ -1,6 +1,11 @@
-const VERSION = 'bibley-v178';
+const VERSION = 'bibley-v179';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
-const LATE = new Set(['./theology/corpus.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm']);
+// Big files that rarely change (Bibley Voice's Kokoro engine, the theology corpus, map data, voice clean-up) live in
+// their own cache that survives app updates. Each is kept by its content hash, so a release re-downloads only a file
+// that really changed instead of all 7.5 MB. They are still fetched in the background after install (as before), so
+// every feature works offline. The hashes are written by tools/build.mjs (`node tools/build.mjs --check` fails if stale).
+const ASSET_CACHE = 'bibley-assets-v1';
+const ASSETS = {"./kokoro.web.js":"6067712fe4c4", "./theology/corpus.json":"a0f205a4fc93", "./bibley-maps-data.json":"f73c2f7222aa", "./vendor/voiceclean/voiceclean.js":"8f422fdbcac6", "./vendor/voiceclean/voiceclean_bg.wasm":"217eb46a8a17"};
 const TEXT_CACHE = 'bibley-chapters-v1';
 const FONT_CACHE = 'bibley-fonts-v1';
 const WORDS_CACHE = 'bibley-words-v1';
@@ -11,10 +16,10 @@ const TEXT_LIMIT = 1500;
 
 const SHELL = [
   './', './index.html', './manifest.json',
-  './bundle-styles.css', './bundle-panels.css', './bibley-notebook-editorial.css', './bundle-core.js', './bundle-features.js', './bundle-panels.js', './bible-languages.js',
-  './bibley-ai-worker.js', './bibley-gemma-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
-  './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
-  './sections.json', './bibley-prophecies.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm',
+  './bundle-styles.css', './bundle-panels.css', './bundle-core.js', './bundle-app.js', './bundle-features.js', './bundle-panels.js', './bundle-idle.js', './bible-languages.js',
+  './bibley-ai-worker.js', './bibley-gemma-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js',
+  './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json',
+  './sections.json', './bibley-prophecies.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png',
   // 2026-12-26 premade profile pictures (tools/avatars-build.py)
@@ -44,14 +49,14 @@ async function isolate(req, res) {
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL_CACHE);
-    await c.addAll(SHELL.filter(u => !LATE.has(u)).map(u => new Request(u, { cache: 'reload' })));
+    await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE, COI_CACHE, WORDS_CACHE, GEMMA_ENGINE_CACHE];
+    const keep = [SHELL_CACHE, TEXT_CACHE, FONT_CACHE, COI_CACHE, WORDS_CACHE, GEMMA_ENGINE_CACHE, ASSET_CACHE];
     for (const k of await caches.keys()) if (k.startsWith('bibley-') && !keep.includes(k)) await caches.delete(k);
     try { const tc = await caches.open(TEXT_CACHE); for (const k of await tc.keys()) { try { if (NO_KEEP_HOSTS.includes(new URL(k.url).hostname)) await tc.delete(k); } catch {} } } catch {}
     if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch {} }
@@ -60,16 +65,38 @@ self.addEventListener('activate', e => {
   })());
 });
 
+// the cache key of an asset: its path plus content hash, so a changed file is a new entry
+function assetKey(path) { return new URL(path, self.location).href + '?h=' + ASSETS[path]; }
+function assetPath(url) { const root = new URL('./', self.location).pathname; if (!url.pathname.startsWith(root)) return null; const p = './' + url.pathname.slice(root.length); return Object.prototype.hasOwnProperty.call(ASSETS, p) ? p : null; }
+async function assetPut(cache, path, res) {
+  await cache.put(assetKey(path), res);
+  const want = assetKey(path), base = want.slice(0, want.indexOf('?h='));
+  for (const k of await cache.keys()) if (k.url !== want && k.url.slice(0, k.url.indexOf('?h=') >>> 0) === base) await cache.delete(k);
+}
 let warmP = null;
 function warm() {
   if (warmP) return warmP;
   warmP = (async () => {
-    const c = await caches.open(SHELL_CACHE);
-    for (const u of LATE) {
-      try { if (!(await c.match(u))) { const r = await fetch(new Request(u, { cache: 'reload' })); if (r.ok) await c.put(u, r); } } catch {}
+    const c = await caches.open(ASSET_CACHE);
+    for (const u of Object.keys(ASSETS)) {
+      try { if (!(await c.match(assetKey(u)))) { const r = await fetch(new Request(u, { cache: 'reload' })); if (r.ok) await assetPut(c, u, r); } } catch {}
     }
   })().finally(() => { warmP = null; });
   return warmP;
+}
+async function asset(e, path) {
+  const req = e.request, cache = await caches.open(ASSET_CACHE);
+  const hit = await cache.match(assetKey(path));
+  if (hit) return await isolate(req, hit);
+  try {
+    const res = await fetch(req);
+    if (res.ok && res.type === 'basic' && !req.headers.has('range')) e.waitUntil(assetPut(cache, path, res.clone()).catch(() => {}));
+    return await isolate(req, res);
+  } catch {
+    const any = await cache.match(new URL(path, self.location).href, { ignoreSearch: true });
+    if (any) return await isolate(req, any);
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
 }
 
 self.addEventListener('message', e => {
@@ -197,6 +224,7 @@ self.addEventListener('fetch', e => {
   if (/\/data\/words\/[a-z0-9]+\.json$/.test(url.pathname)) { e.respondWith(words(e)); return; }
   if (/\/vector-(?:verses-\d\d|headings)\.bin$|\/vector-meta\.json$/.test(url.pathname)) return;
   if (url.pathname.indexOf('/vendor/wllama/') >= 0) { e.respondWith(gemmaEngine(req)); return; }
+  { const ap = assetPath(url); if (ap) { e.respondWith(asset(e, ap)); return; } }
   e.respondWith(shell(e));
 });
 
