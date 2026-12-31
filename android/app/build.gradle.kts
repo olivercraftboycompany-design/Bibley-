@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/** Packs the repo's offline Bibles (../../bibles/*.json.gz, the same files the web serves) into assets/bibles/. */
+/** Packs the repo's offline Bibles (the ../../bibles folder, every .json.gz, the same files the web serves) into assets/bibles/. */
 abstract class BundleBibles : DefaultTask() {
     @get:InputDirectory abstract val source: DirectoryProperty
     @get:OutputDirectory abstract val output: DirectoryProperty

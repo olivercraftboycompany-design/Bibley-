@@ -6,7 +6,7 @@ import com.bibley.core.bible.BundledBibles
 import java.io.File
 import java.io.FileNotFoundException
 
-/** The repo's bibles/*.json.gz, packed into the APK under assets/bibles/ by app/build.gradle.kts. */
+/** The repo bibles folder (.json.gz files), packed into the APK under assets/bibles/ by app/build.gradle.kts. */
 class AssetBibles(private val context: Context) : BundledBibles {
     override fun open(id: String): ByteArray? = try {
         context.assets.open("bibles/$id.json.gz").use { it.readBytes() }
