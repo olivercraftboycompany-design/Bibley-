@@ -98,7 +98,7 @@ class ScreenshotTest {
         val look = mutableStateOf(BibleyLook.LIGHT)
         val e = env(kv)
         rule.setContent { BibleyTheme(look.value) { content(e) } }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(waitFor, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
         if (act != null) { act(); rule.waitForIdle() }
         for (l in listOf(BibleyLook.LIGHT, BibleyLook.DARK)) {
             look.value = l
@@ -107,16 +107,16 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun today() = shot("01-today", "The LORD is my shepherd") { TodayScreen(nav, it) }
+    @Test fun today() = shot("01-today", "as the translation reads it") { TodayScreen(nav, it) }
 
     @Test fun todayEmpty() = shot("02-today-new-user", "Start a reading plan", InMemoryKvStore()) { TodayScreen(nav, it) }
 
-    @Test fun plans() = shot("03-plans", "Switch plan") { PlansScreen(nav, it) }
+    @Test fun plans() = shot("03-plans", "Make your own plan") { PlansScreen(nav, it) }
 
     @Test fun markDayDone() {
         val kv = InMemoryKvStore(data())
         shot("04-plans-day-done", "Mark today's reading done", kv, act = { rule.onNodeWithText("Mark today's reading done").performClick() }) { PlansScreen(nav, it) }
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Day 6 of 30", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Day 6 of 30", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(kv.dump()[PlanKeys.PLAN]!!.contains("\"4\":\"2026-12-31\""))
     }
 

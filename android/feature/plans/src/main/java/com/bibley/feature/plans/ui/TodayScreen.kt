@@ -222,10 +222,11 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
     val c = Bibley.colors
     val pos by env.watch(PlanKeys.LAST_POSITION)
     val verA by env.watch(PlanKeys.VERSION_A)
+    // lastPos(): the saved position when its book exists, else the reader's start (Genesis 1)
     val o = objOf(pos)
-    val b = (o["bookIdx"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in Books.all.indices } ?: 0
-    val ch = if (b == ((o["bookIdx"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: -1))
-        (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 1 else 1
+    val saved = (o["bookIdx"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()?.takeIf { it in Books.all.indices }
+    val b = saved ?: 0
+    val ch = if (saved != null) (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 1 else 1
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { nav.openWeb(WebScripts.jump(b, ch)) }
@@ -325,8 +326,8 @@ internal fun MemoryTodayCard(nav: Navigator, env: PlansEnv, plans: Boolean) {
         if (s.due > 0) nav.open(PlanRoutes.REVIEW) else nav.open(PlanRoutes.MEMORY)
     }, highlighted = s.due > 0) {
         if (s.due > 0) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("${s.due}", fontFamily = BibleyFonts.Fraunces, fontSize = 20.sp, color = PlanColors.goldSoft())
-            Text("due", fontSize = 11.sp, color = c.inkSoft, fontFamily = BibleyFonts.SourceSerif)
+            Text("${s.due}", fontFamily = BibleyFonts.Fraunces, fontSize = 20.sp, lineHeight = 22.sp, color = PlanColors.goldSoft())
+            Text("due", fontSize = 11.sp, lineHeight = 13.sp, color = c.inkSoft, fontFamily = BibleyFonts.SourceSerif)
         } else Icon(PlanIcons.Check, null, tint = c.gold, modifier = Modifier.size(22.dp))
     }
 }
