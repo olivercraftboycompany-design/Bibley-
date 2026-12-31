@@ -18,8 +18,11 @@ Data: the web's keys and JSON only (`PlanKeys`), edited in place so unknown fiel
 
 ## Still on the web (Navigator.openWeb → `WebScripts`)
 Plan maker and its quiz / Edit, recaps and recap stories ("Your recap"), the Reading progress screen (the card is
-native), image maker ("Make image"), Settings, the older Memorize list when Memory verses are off, the reader (chips,
-Continue reading, Read chapter, verse refs jump the web reader). Calendar and fasting are untouched (web only).
+native), image maker ("Make image"), Settings, the older Memorize list when Memory verses are off. Calendar and
+fasting are untouched (web only).
+
+Reader jumps (chapter chips, Continue reading, Read chapter, verse references, Open in reader) open the native reader:
+the place is saved in `bible_last_pos_v1` the way the web saves it (the reader follows that key), then `Routes.READER`.
 The web dock's streak badge is hidden by the native bar; the pill sits in the Today / Plans headers instead.
 
 ## Tests

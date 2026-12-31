@@ -151,7 +151,7 @@ internal fun VotdCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
                         }
                     }, icon = PlanIcons.Brain, small = true)
                     PlanButton("Copy", { toast.show(if (env.actions.copy("\"${v.text}\" — ${v.ref} (${env.vname(v.version)})")) "Copied ✓" else "Couldn't copy") }, icon = PlanIcons.Copy, small = true)
-                    PlanButton("Read chapter", { parseRef(v.ref)?.let { nav.openWeb(WebScripts.jump(it.b, it.c, it.from)) } }, icon = PlanIcons.Book, small = true)
+                    PlanButton("Read chapter", { parseRef(v.ref)?.let { env.openReader(nav, it.b, it.c, it.from) } }, icon = PlanIcons.Book, small = true)
                 }
             }
         }
@@ -175,7 +175,7 @@ internal fun WisdomCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
             Eyebrow("Daily dose of wisdom", PlanIcons.Lamp, Modifier.weight(1f))
             WisdomStreak(Wisdom.streak(days, env.clock))
         }
-        WisdomPassage(w.passage) { openRef(nav, w.passage.ref) }
+        WisdomPassage(w.passage) { openRef(env, nav, w.passage.ref) }
         Spacer(Modifier.height(10.dp))
         ButtonRow {
             PlanButton("Share", { env.actions.share("Daily Dose of Wisdom", Wisdom.shareText(w.passage)) }, icon = PlanIcons.Share, small = true)
@@ -210,10 +210,10 @@ internal fun WisdomPassage(p: Wisdom.Passage, onRef: () -> Unit) {
     }
 }
 
-internal fun openRef(nav: Navigator, ref: String) {
+internal fun openRef(env: PlansEnv, nav: Navigator, ref: String) {
     val m = Regex("^(.+?)\\s+(\\d+):(\\d+)").find(ref) ?: return
     val b = Books.all.indexOfFirst { it.key == m.groupValues[1] || it.name == m.groupValues[1] || (m.groupValues[1] == "Psalm" && it.key == "Psalms") }
-    if (b >= 0) nav.openWeb(WebScripts.jump(b, m.groupValues[2].toInt(), m.groupValues[3].toInt()))
+    if (b >= 0) env.openReader(nav, b, m.groupValues[2].toInt(), m.groupValues[3].toInt())
 }
 
 /** "Continue reading" (the reader's last position, bible_last_pos_v1). */
@@ -229,7 +229,7 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
     val ch = if (saved != null) (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 1 else 1
     val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { nav.openWeb(WebScripts.jump(b, ch)) }
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -269,7 +269,7 @@ internal fun PlanToday(st: PlanState, snap: PlansSnapshot, env: PlansEnv, nav: N
         fontFamily = BibleyFonts.Fraunces, fontSize = 17.sp, color = PlanColors.goldSoft())
     if (note != null) Muted(note, Modifier.padding(top = 4.dp))
     ButtonRow(Modifier.padding(vertical = 10.dp)) {
-        st.today.forEach { ch -> ChapterChip(refOf(ch.b, ch.c), rm[chKey(ch.b, ch.c)].truthy()) { nav.openWeb(WebScripts.jump(ch.b, ch.c)) } }
+        st.today.forEach { ch -> ChapterChip(refOf(ch.b, ch.c), rm[chKey(ch.b, ch.c)].truthy()) { env.openReader(nav, ch.b, ch.c) } }
     }
     GoldBar(st.pct)
     Spacer(Modifier.height(6.dp))

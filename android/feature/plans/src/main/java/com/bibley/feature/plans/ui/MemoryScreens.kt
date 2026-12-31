@@ -249,7 +249,7 @@ fun MemoryCardScreen(nav: Navigator, id: String, env: PlansEnv = rememberPlansEn
             icon = PlanIcons.Play, primary = true, block = true)
         Spacer(Modifier.height(10.dp))
         ButtonRow {
-            PlanButton("Open in reader", { nav.openWeb(WebScripts.jump(card.b, card.c, card.vs.firstOrNull(), card.vs)) }, icon = PlanIcons.Book, small = true)
+            PlanButton("Open in reader", { env.openReader(nav, card.b, card.c, card.vs.firstOrNull()) }, icon = PlanIcons.Book, small = true)
             PlanButton("All memory verses", { nav.open(PlanRoutes.MEMORY) }, icon = PlanIcons.Brain, small = true)
             PlanButton("Start over", {
                 ask = Ask("Start over?", "Start ${card.ref} over as a new verse? Its review history is cleared.", "Start over",

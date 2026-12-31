@@ -80,7 +80,7 @@ fun WisdomPastScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
                     Text(it.label, Modifier.weight(1f), fontFamily = BibleyFonts.Fraunces, fontSize = 15.sp, color = PlanColors.goldSoft())
                     if (tab == "past") Muted(if (it.seen) "Opened" else "Missed")
                 }
-                WisdomPassage(it.w.passage) { openRef(nav, it.w.passage.ref) }
+                WisdomPassage(it.w.passage) { openRef(env, nav, it.w.passage.ref) }
                 Spacer(Modifier.height(10.dp))
                 ButtonRow {
                     PlanButton("Share", { env.actions.share("Daily Dose of Wisdom", Wisdom.shareText(it.w.passage)) }, icon = PlanIcons.Share, small = true)

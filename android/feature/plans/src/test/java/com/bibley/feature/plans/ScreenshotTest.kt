@@ -135,6 +135,15 @@ class ScreenshotTest {
 
     @Test fun wisdomPast() = shot("10-wisdom-past", "Past 7 days") { WisdomPastScreen(nav, it) }
 
+    @Test fun chapterChipOpensTheNativeReader() {
+        val kv = InMemoryKvStore(data())
+        shot("12-today-before-reader", "Matthew 13", kv) { TodayScreen(nav, it) }
+        rule.onNodeWithText("Matthew 13").performClick()
+        rule.waitUntil(5_000) { opened.contains("reader") }
+        val pos = kv.dump()[PlanKeys.LAST_POSITION]!!
+        assertTrue(pos, pos.contains("\"bookIdx\":39") && pos.contains("\"chapter\":13") && pos.contains("\"version\":\"kjv\""))
+    }
+
     @Test fun webFallbacksAreScripts() {
         shot("11-plans-open-maker", "Make your own plan", act = { rule.onNodeWithText("+ Make your own plan").performClick() }) { PlansScreen(nav, it) }
         assertTrue(webScripts.any { it.contains("BibleyPlanMaker.open()") })

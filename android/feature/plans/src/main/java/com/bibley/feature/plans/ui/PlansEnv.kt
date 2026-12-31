@@ -18,7 +18,14 @@ import com.bibley.feature.plans.data.PlansClock
 import com.bibley.feature.plans.data.PlansRepository
 import com.bibley.feature.plans.data.VerseSource
 import com.bibley.feature.plans.data.Wisdom
+import com.bibley.core.model.store.ReadingPositionRepository
+import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -34,6 +41,21 @@ class PlansEnv(
 ) {
     val plans = PlansRepository(kv, clock)
     val memory = MemoryVerses(kv, clock)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /**
+     * Open the native reader at a chapter: save the place the way the web's rememberPosition does
+     * (bible_last_pos_v1, the reader follows it), then open the reader route. The verse is kept in the saved place.
+     */
+    fun openReader(nav: Navigator, b: Int, c: Int, verse: Int? = null) {
+        scope.launch {
+            val pos = ReadingPositionRepository(kv)
+            val version = pos.get()?.version?.takeIf(knownVersion) ?: readerVersion(kv.get(PlanKeys.VERSION_A))
+            pos.save(b, c, version, verse, clock.now())
+            nav.open(Routes.READER)
+        }
+    }
 
     /** C.versionName(id): "KJV" from "KJV — King James Version". */
     fun vname(id: String): String = versionName(id)
@@ -100,7 +122,7 @@ object WebScripts {
     private fun q(s: String) = JsonPrimitive(s).toString()
     private fun guard(expr: String, call: String) = "(function(){try{if($expr){$call;return true}}catch(e){}return false})()"
 
-    /** Open the reader at a chapter (and verse): the web's jumpTo, else BibleyCore.goTo. */
+    /** Open the web reader at a chapter (and verse): the web's jumpTo, else BibleyCore.goTo. Unused while the reader is native. */
     fun jump(b: Int, c: Int, v: Int? = null, verses: List<Int>? = null): String =
         "(function(){try{var f=window.BibleyFX;if(f&&f.ui&&f.ui.jumpTo){f.ui.jumpTo($b,$c${if (v != null) ",$v" else ""}${if (verses != null && verses.size > 1) "," + verses.joinToString(",", "[", "]") else ""});return true}" +
             "var C=window.BibleyCore;if(C&&C.goTo){C.goTo($b,$c);return true}}catch(e){}return false})()"
