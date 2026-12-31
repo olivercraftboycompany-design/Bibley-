@@ -1,27 +1,5 @@
 package com.bibley.feature.ai
 
-import android.content.Context
-
-/**
- * What the Study Assistant needs from the app shell, which a feature module cannot reach directly:
- * the Phone AI engine (NativeLLM / Shepherd live in the app module), the live web page (the conversation history is
- * the web's own IndexedDB, read and written through the page's BibleyCore.chatDB) and which routes are native.
- * The app gives one implementation (AppAiHost) in Features.kt; tests and previews use their own.
- */
-interface AiHost {
-    /** The phone's own engine, or null when this device can't run it (not arm64, no engine). */
-    fun phone(context: Context): PhoneEngine?
-
-    /**
-     * Runs an async script in the Bibley page and returns what it resolved to (a string), or null when the page is
-     * not there. The script is an expression that evaluates to a Promise of a string.
-     */
-    suspend fun runInPage(context: Context, promiseExpr: String): String?
-
-    /** True when a feature module provides [route] natively (otherwise it is the web's screen). */
-    fun hasNativeScreen(route: String): Boolean
-}
-
 /** A Phone AI model as the engine lists it. [name] is already the Bibley name (never a vendor's). */
 data class PhoneModel(val id: String, val name: String, val recommended: Boolean)
 
@@ -32,7 +10,12 @@ sealed interface PhoneEvent {
     data class Failed(val message: String) : PhoneEvent
 }
 
-/** The app's on-device engine (window.BibleyNativeLLM on the web side). */
+/**
+ * The on-device engine seam. Everything in this module talks to the engine only through this interface, so the
+ * chat logic and UI stay free of platform code. On Android the app module implements it with the bundled llama.cpp
+ * engine (NativeLLM, the same one window.BibleyNativeLLM drives); a desktop build (Windows / Mac / Linux) plugs in its
+ * own llama.cpp binding by implementing it too. Pure Kotlin: no android.* types.
+ */
 interface PhoneEngine {
     fun available(): Boolean
     /** Downloaded models that can answer now (installed or loaded). */

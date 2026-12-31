@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,57 +83,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-
-/** Outlives the screen: the web chat is told which conversation is open after the native screen closes. */
-private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-@Composable
-fun AiRoute(nav: Navigator) {
-    val ctx = LocalContext.current
-    val data = remember { BibleyData.get(ctx) }
-    val host = AiFeature.host
-    val scope = rememberCoroutineScope()
-    val leaving = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    val store: ChatStore = remember { WebChatStore { js -> host.runInPage(ctx, js) } }
-    val phone = remember { host.phone(ctx) }
-    val controller = remember {
-        ChatController(
-            scope = scope, store = store, config = AiConfig(data.kv), cloud = CloudAi(JvmAiHttp("BibleyAndroid")), phone = phone,
-            reading = {
-                val p = data.position.get()
-                if (p == null) ReadingContext(null, null) else ReadingContext("${Books[p.bookIdx].name} ${p.chapter}", p.version ?: data.position.versionA())
-            },
-            effects = object : ChatEffects {
-                override fun openRef(ref: VerseRef) {
-                    scope.launch {
-                        if (host.hasNativeScreen(Routes.READER)) {
-                            val version = data.position.get()?.version ?: data.position.versionA() ?: "kjv"
-                            data.position.save(ref.bookIdx, ref.chapter, version, ref.from.takeIf { it > 0 }, System.currentTimeMillis())
-                            nav.open(Routes.READER, mapOf("bookIdx" to "${ref.bookIdx}", "chapter" to "${ref.chapter}", "verse" to "${ref.from}"))
-                        } else {
-                            leaving.set(true)
-                            nav.openWeb(WebScripts.goTo(ref))
-                        }
-                    }
-                }
-                override fun askOnWeb(q: String, convoId: String?) { leaving.set(true); nav.openWeb(WebScripts.askInWebChat(q, convoId)) }
-                override fun openPhoneManager() { phone?.openManager() }
-                override fun openWebModels() { leaving.set(true); nav.openWeb(WebScripts.OPEN_MODELS) }
-            },
-        )
-    }
-    LaunchedEffect(controller) {
-        // Existing users' settings arrive with the one-time web import; don't wait long for it.
-        withTimeoutOrNull(3000) { data.settings.webImportedAt.first { it > 0L } }
-        controller.start()
-    }
-    DisposableEffect(controller) {
-        onDispose { if (!leaving.get()) appScope.launch { store.syncWeb(controller.activeId) } }
-    }
-    AiScreen(controller, onBack = { nav.back() }, onModels = {
-        if (controller.mode == ChatMode.PHONE) phone?.openManager() else { leaving.set(true); nav.openWeb(WebScripts.OPEN_MODELS) }
-    })
-}
 
 /** Scripts for the parts that stay in the web app this round. */
 object WebScripts {
