@@ -57,9 +57,8 @@ class WebImportTest {
 
         // 1. One-time import (the page calls snapshot() after load).
         bridge.snapshot(page.snapshotJson(), complete = true)
-        waitFor { kv.get("bibley_settings_v2") != null }
+        waitFor { kv.get("bibley_settings_v2") != null && settings.webImportedAt.first() == 42L }
         before.forEach { (k, v) -> assertEquals("imported $k", v, kv.get(k)) }
-        assertEquals(42L, settings.webImportedAt.first())
 
         // 2. Native screens read the same data.
         val hl = HighlightsRepository(kv)
