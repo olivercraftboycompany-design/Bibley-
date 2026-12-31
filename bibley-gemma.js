@@ -543,26 +543,37 @@
     return window.confirm(msg);
   }
 
-  // ---- AI panel: Cloud AI / On-device (Gemma) switch above the chat box ----
-  function mountPanel() {
-    var form = document.getElementById("aiChatForm"); if (!form || document.getElementById("gmModeBar")) return;
-    var bar = document.createElement("div");
-    bar.id = "gmModeBar"; bar.className = "gm-bar";
-    form.parentNode.insertBefore(bar, form);
-    var sync = function () { bar.hidden = form.style.display === "none"; };
-    new MutationObserver(sync).observe(form, { attributes: true, attributeFilter: ["style"] }); sync();
-    bar.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-gmb]"); if (!b) return; var a = b.getAttribute("data-gmb");
-      if (a === "manage") { openManager(); return; }
-      setMode(a); if (a === "gemma" && !hasModel()) openManager(recommendSync()); if (a === "phone" && !phoneReady().length) openPhone();
-    });
-    paintBar(); on(paintBar); scan();
+  // ---- AI panel: Cloud AI / On-device (Gemma) / Phone switch, in the engine pill's menu (2026-12-30, Oliver: the strip
+  // above the chat box moved into the pill's ▾ menu so the bottom shows only the input and Send) ----
+  function modeAction(a) {
+    if (a === "manage") { openManager(); return; }
+    setMode(a); if (a === "gemma" && !hasModel()) openManager(recommendSync()); if (a === "phone" && !phoneReady().length) openPhone();
   }
+  function mountPanel() { paintBar(); on(paintBar); scan(); }
   function recommendSync() { return CATALOG[1].id; }
+  function barHtml() {
+    var c = cfg(), ph = c.mode === "phone", g = c.mode === "gemma", ready = hasModel(c.model) || anyModel().length > 0;
+    return '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !(g || ph) + '" class="' + (g || ph ? "" : "on") + '" data-gmb="cloud">' + IC.cloud + '<span>Cloud AI</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma">' + IC.chip + "<span>On-device" + (g && ready ? " \u00b7 " + esc((byId(cfg().model) || byId(anyModel()[0]) || {}).params || "Gemma") : " (Gemma)") + '</span></button>' + (NL() ? '<button type="button" role="radio" aria-checked="' + ph + '" class="' + (ph ? "on" : "") + '" data-gmb="phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + '</div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
+  }
+  // the switch lives in #gmModeBar inside the pill menu (#laiMenu) while that menu is open
   function paintBar() {
     var bar = document.getElementById("gmModeBar"); if (!bar) return;
-    var c = cfg(), ph = c.mode === "phone", g = c.mode === "gemma", ready = hasModel(c.model) || anyModel().length > 0;
-    bar.innerHTML = '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !(g || ph) + '" class="' + (g || ph ? "" : "on") + '" data-gmb="cloud">' + IC.cloud + '<span>Cloud AI</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma">' + IC.chip + "<span>On-device" + (g && ready ? " \u00b7 " + esc((byId(cfg().model) || byId(anyModel()[0]) || {}).params || "Gemma") : " (Gemma)") + '</span></button>' + (NL() ? '<button type="button" role="radio" aria-checked="' + ph + '" class="' + (ph ? "on" : "") + '" data-gmb="phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + '</div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
+    bar.innerHTML = barHtml();
+  }
+  function menuBar(menu) {
+    if (!menu || menu.querySelector("#gmModeBar")) return;
+    var sec = document.createElement("div"); sec.className = "u-bdt-0 u-mt-0 lai-sec gm-menu-sec"; sec.setAttribute("role", "presentation");
+    sec.innerHTML = "Chat AI<small>Who answers in the Study Assistant chat</small>";
+    var bar = document.createElement("div"); bar.id = "gmModeBar"; bar.className = "gm-bar gm-bar-menu";
+    menu.insertBefore(bar, menu.firstChild); menu.insertBefore(sec, bar);
+    var first = sec.nextSibling && sec.nextSibling.nextSibling; if (first && first.classList) { first.classList.remove("u-bdt-0"); first.classList.remove("u-mt-0"); }
+    bar.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-gmb]"); if (!b) return; e.stopPropagation();
+      var a = b.getAttribute("data-gmb");
+      if (a === "manage" || a === "phone" || a === "gemma") { try { if (window.BibleyLocalAI && window.BibleyLocalAI.closeSwitcher) window.BibleyLocalAI.closeSwitcher(); } catch (x) {} }
+      modeAction(a);
+    });
+    paintBar();
   }
   var pillGuard = false;
   function paintPill() {
@@ -597,7 +608,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else setTimeout(init, 0);
 
   window.BibleyGemma = {
-    CATALOG: CATALOG, TERMS_URL: TERMS_URL, TERMS_NOTICE: TERMS_NOTICE, config: cfg, setConfig: setCfg, isOn: isOn, setMode: setMode, open: openManager, close: closeManager,
+    CATALOG: CATALOG, TERMS_URL: TERMS_URL, TERMS_NOTICE: TERMS_NOTICE, menuBar: menuBar, modeAction: modeAction, config: cfg, setConfig: setCfg, isOn: isOn, setMode: setMode, open: openManager, close: closeManager,
     device: device, recommend: recommend, fit: fit, preflight: preflight, scan: scan, state: state, hasModel: function (id) { return cfg().mode === "phone" ? true : hasModel(id); }, phone: { available: function () { return !!NL(); }, models: phoneModels, ready: phoneReady, open: openPhone }, models: anyModel, download: download, pause: pause, cancel: cancel, remove: remove,
     load: loadEngine, unload: unload, ask: ask, stop: stop, on: on, name: curName, blocksMemory: blocksMemory, markPrivate: markPrivate, mountSettings: mountSettings, mountPanel: mountPanel,
     loaded: function () { return eng ? { id: eng.id, gpu: eng.gpu, threads: eng.threads, multi: eng.multi, template: eng.template } : null; },

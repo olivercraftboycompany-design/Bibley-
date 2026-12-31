@@ -138,9 +138,12 @@ def step_ui(p):
         theme(pg, "dark")
         # chat switch + Settings row
         open_chat(pg)
+        pg.click('#aiEnginePill'); pg.wait_for_selector('#laiMenu #gmModeBar', timeout=5000)  # 2026-12-30: the switch is in the pill menu
         bar = pg.evaluate("(() => { const b = document.getElementById('gmModeBar'); return b && !b.hidden ? [...b.querySelectorAll('[role=radio]')].map(x => x.textContent + ':' + x.getAttribute('aria-checked')) : null; })()")
         ok(bar and bar[0].startswith("Cloud AI:true"), "%dpx: chat switch shows Cloud AI on by default %s" % (w, bar))
         pg.screenshot(path="%s/chat-switch-%d.png" % (SHOTS, w))
+        ok(pg.evaluate("!document.querySelector('#aiChatForm').previousElementSibling || document.querySelector('#aiChatForm').previousElementSibling.id !== 'gmModeBar'"), "%dpx: no switch strip above the chat box" % w)
+        pg.evaluate("BibleyLocalAI.closeSwitcher()")
         if w in (390, 1280):
             pg.evaluate("BibleySettings.open('aiengine')"); pg.wait_for_selector(".gm-setrow", timeout=10000); pg.wait_for_timeout(500)
             ok(pg.evaluate("!!document.querySelector('.gm-setrow')"), "%dpx: Settings > AI Engine has the Offline AI (Gemma) row" % w)
@@ -248,6 +251,7 @@ def step_chat(p):
     boot(pg)  # second load: service worker controls the page, so it is cross-origin isolated (threads)
     print("      crossOriginIsolated:", pg.evaluate("self.crossOriginIsolated"))
     open_chat(pg)
+    pg.click('#aiEnginePill'); pg.wait_for_selector('#laiMenu #gmModeBar', timeout=5000)
     pg.click('#gmModeBar [data-gmb="gemma"]'); pg.wait_for_timeout(400)
     ok(pg.evaluate("BibleyGemma.isOn()"), "chat switch turns on On-device (Gemma)")
     pill = pg.evaluate("document.getElementById('aiEnginePill').textContent")

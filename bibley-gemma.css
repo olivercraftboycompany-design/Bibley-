@@ -100,3 +100,11 @@ html.bs-motion-off .gm-sheet, html.bs-motion-off .gm-scrim { transition: none; }
 /* Settings > AI Engine */
 .gm-set { margin-bottom: 6px; }
 .gm-set .bs-chev { margin-left: auto; color: var(--ink-faint); font-size: 22px; line-height: 1; }
+
+/* 2026-12-30 (Oliver): the Cloud AI / On-device / Phone switch sits in the engine pill's menu, not above the chat box */
+.gm-bar.gm-bar-menu { padding: 4px 4px 8px; }
+.gm-bar-menu .gm-seg-bar button { font: 500 12.5px/1.2 system-ui, -apple-system, sans-serif; }
+/* 2026-12-30 (Oliver): no outline / border ring around the model pill or the switch, focused, on-device or not */
+#aiEnginePill, #aiEnginePill.local, #aiEnginePill:hover, #aiEnginePill:focus, #aiEnginePill:focus-visible, #aiEnginePill:active { border-color: transparent; outline: none; box-shadow: none; }
+#aiEnginePill { background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.gm-seg-bar button:focus, .gm-seg-bar button:focus-visible, .gm-bar .gm-manage:focus, .gm-bar .gm-manage:focus-visible { outline: none; box-shadow: none; }
