@@ -1,4 +1,4 @@
-const VERSION = 'bibley-v180';
+const VERSION = 'bibley-v181';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 // Big files that rarely change (Bibley Voice's Kokoro engine, the theology corpus, map data, voice clean-up) live in
 // their own cache that survives app updates. Each is kept by its content hash, so a release re-downloads only a file
@@ -221,6 +221,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/api') return;
   if (!url.pathname.startsWith(new URL('./', self.location).pathname)) return;
   if (url.pathname.indexOf('/bibles/') >= 0) return;
+  // 2026-12-31 videos (media/, e.g. the Settings guide) stream straight from the network: never precached or cached
+  if (url.pathname.indexOf('/media/') >= 0) return;
   if (/\/data\/words\/[a-z0-9]+\.json$/.test(url.pathname)) { e.respondWith(words(e)); return; }
   if (/\/vector-(?:verses-\d\d|headings)\.bin$|\/vector-meta\.json$/.test(url.pathname)) return;
   if (url.pathname.indexOf('/vendor/wllama/') >= 0) { e.respondWith(gemmaEngine(req)); return; }

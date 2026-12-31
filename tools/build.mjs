@@ -25,7 +25,7 @@ export const BUNDLES = {
     "bibley-studytools.css", "bibley-words.css", "bibley-writings.css", "bibley-writehelp.css", "bibley-maps.css",
     "bibley-friends.css", "bibley-share.css", "bibley-desktop-layout.css", "bibley-voice.css", "bibley-drama.css",
     "bibley-tools-hub.css", "bibley-deepstudy.css", "bibley-dockfit.css", "bibley-dialog.css", "bibley-move.css",
-    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-fellowship.css", "bibley-themes.css", "bibley-toast.css", "bibley-gemma.css"
+    "bibley-welcome.css", "bibley-version-picker.css", "bibley-timepicker.css", "bibley-select.css", "bibley-fellowship.css", "bibley-themes.css", "bibley-toast.css", "bibley-gemma.css", "bibley-getapp.css"
   ],
   "bundle-panels.css": [
     "bibley-notes.css", "bibley-device.css", "bibley-scroll.css", "bibley-study-notebook.css", "bibley-studio.css",
@@ -39,7 +39,7 @@ export const BUNDLES = {
   // bible-languages.js. Not wrapped in try/catch: it is one IIFE, kept byte for byte.
   "bundle-app.js": ["bibley-app.js"],
   "bundle-features.js": [
-    "pwa.js", "bibley-app-background.js", "bibley-features.js", "bibley-reading.js", "bibley-recap.js", "bibley-progress.js",
+    "pwa.js", "bibley-getapp.js", "bibley-app-background.js", "bibley-features.js", "bibley-reading.js", "bibley-recap.js", "bibley-progress.js",
     "bibley-planmaker.js", "bibley-memory-verse.js", "bibley-recap-story.js", "bibley-sections.js", "bibley-study.js", "bibley-memory.js", "bibley-call.js", "bibley-markdown-editor.js", "bibley-verse-search.js",
     "bibley-versefind.js", "bibley-prophecy.js", "bibley-share.js", "bibley-writings.js", "bibley-move.js",
     "bibley-cloud.js", "bibley-writehelp.js", "bibley-fathers.js", "bibley-studytools.js", "bibley-maps.js",

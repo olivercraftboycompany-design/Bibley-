@@ -2,6 +2,10 @@ name: Bibley Desktop
 
 # Builds the Bibley desktop app (desktop/, Tauri 2) for Windows, macOS and Linux and uploads the installers as artifacts.
 # The installers are unsigned. The app bundles the web app from the repo root, so it works offline.
+# 2026-12-31: on main (a push that changes desktop/ or this file) and on a manual run, the installers are also published
+# as the GitHub Release desktop-v<version> (version from desktop/src-tauri/tauri.conf.json), so the website's "Get the
+# Bibley app" card can link to them. Re-running for the same version replaces the files. Desktop releases are never
+# marked "latest", so releases/latest stays the newest Android APK.
 on:
   workflow_dispatch:
   push:
@@ -98,3 +102,50 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: installers
+          pattern: bibley-desktop-*
+          merge-multiple: true
+
+      - name: Create or update desktop-v<version>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          TAG="desktop-v$VERSION"
+          echo "Release $TAG"
+          ls -la installers
+          shopt -s nullglob
+          FILES=(installers/*.exe installers/*.msi installers/*.dmg installers/*.AppImage installers/*.deb)
+          if [ ${#FILES[@]} -eq 0 ]; then echo "::error::no installers to publish"; exit 1; fi
+          NOTES="Bibley Desktop $VERSION for Windows, Mac and Linux.
+
+          - Windows: the .exe installer (or the .msi). The app isn't signed yet, so Windows may say \"Windows protected your PC\": choose More info, then Run anyway.
+          - Mac (Apple silicon and Intel): the .dmg. The app isn't notarized yet: if macOS won't open it, go to System Settings > Privacy & Security and choose Open Anyway.
+          - Linux: the .AppImage (make it executable first) or the .deb package.
+
+          Bibley Desktop works offline and updates when you install a newer version."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+            gh release edit "$TAG" --latest=false --notes "$NOTES"
+          else
+            gh release create "$TAG" "${FILES[@]}" --title "Bibley Desktop $VERSION" --notes "$NOTES" --target "$GITHUB_SHA" --latest=false
+          fi
+          gh release view "$TAG" --json tagName,url,assets --jq '.tagName + " " + .url + " " + ([.assets[].name] | join(", "))'
