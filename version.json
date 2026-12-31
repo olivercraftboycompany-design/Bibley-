@@ -1,9 +1,9 @@
 {
-  "versionCode": 9,
-  "versionName": "3.0.9",
-  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/android-v9/Bibley.apk",
-  "sizeBytes": 26211207,
-  "notes": "Bibley for Android 3.0.9: Time with God and Streak & plan widgets, and a Try again screen when there's no internet",
-  "sha256": "bd742b3261409ffcd758a10b4cc916e96fa31704adf2830c1ae3b050b3bf7f05",
+  "versionCode": 13,
+  "versionName": "3.0.13",
+  "apkUrl": "https://github.com/olivercraftboycompany-design/Bibley-/releases/download/android-v13/Bibley.apk",
+  "sizeBytes": 28732173,
+  "notes": "Bibley for Android 3.0.13: a fresh Phone AI look, one clear model list with a Recommended pick, plain Bibley model names, a fixed memory warning, and a switch that fits small screens",
+  "sha256": "29a72b56726084b78bc8c607f42d9db686747e2ff12338e84147e97e7b77d2fe",
   "forceUpdate": false
 }
