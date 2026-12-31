@@ -1,0 +1,8 @@
+What's new:
+• Read aloud now uses your phone's voice, with pause and resume
+• Calendar, fasting and Fellowship reminders show as real notifications
+• Share verse images, recap stories and notebook exports straight to other apps
+• Set a verse image as your wallpaper
+• Printing and Save as PDF fixed for chapters and notebooks
+• Home-screen shortcuts: Continue reading, Search the Bible, Ask AI
+• The app now looks exactly like the web version, and runs faster

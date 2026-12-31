@@ -1,15 +1,15 @@
-/* Bibley Android shell shim. Runs at document start on the Bibley site only.
- * Preserves all original bridges from Bibley-android-moe (1).apk:
- * - Media Session -> native media notification / lock-screen controls
- * - getUserMedia audio -> keeps a microphone foreground notification during calls/dictation
- * - SpeechRecognition polyfill backed by Android's SpeechRecognizer (WebView has none)
- * - <a download> for blob:/data: URLs -> saved to Downloads natively
- * - theme-color -> system bar colour
- *
- * Added:
- * - Editorial Flat mobile layout hotfix matching the screen recording issues
- *   (prevents "1 Corinthians 3" wrapping across 3 lines, unclips Bookmark button,
- *    converts pill buttons to 4–6px corners with 1px borders, balances 6-tab bottom nav).
+/* Bibley Android shell shim. Runs at document start, on the Bibley site only.
+ * Fills in the web APIs Android's WebView lacks, using the app's native bridges:
+ * - Media Session -> media notification and lock-screen controls (BibleyNativeMedia)
+ * - getUserMedia audio -> microphone notification during calls and dictation
+ * - SpeechRecognition -> Android SpeechRecognizer (BibleyNativeSpeech)
+ * - speechSynthesis -> Android TextToSpeech (BibleyNativeTts)
+ * - Notification and registration.showNotification -> Android notifications (BibleyNativeNotify)
+ * - navigator.share with files -> Android share sheet (AndroidApp.shareFiles)
+ * - window.print -> Android printing / Save as PDF (AndroidApp.print)
+ * - <a download> for blob:/data: URLs -> Downloads/Bibley (BibleyNativeFiles)
+ * - theme-color -> system bar colour (BibleyNativeUi)
+ * It never restyles the page: the web app's own layout is the source of truth.
  */
 (function () {
   "use strict";
@@ -18,52 +18,26 @@
   window.__isAndroidApp = true;
   var W = window;
 
-  /* ---------- Editorial Flat mobile layout fix ---------- */
-  try {
-    var STYLE_ID = "bibley-android-editorial-fix";
-    var CSS = [
-      "html, body { max-width: 100vw !important; overflow-x: hidden !important; }",
-      "*, *::before, *::after { box-sizing: border-box; }",
-      "header, [class*='reader-header'], [class*='top-bar'] { gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; }",
-      "header button, header a { flex-shrink: 0 !important; }",
-      "[class*='chapter-header'], [class*='chapter-hero'], [class*='chapter-top'] {",
-      "  display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important;",
-      "}",
-      "[class*='chapter-header'] h1, [class*='chapter-hero'] h1, main h1 {",
-      "  white-space: normal !important; word-break: keep-all !important; line-height: 1.15 !important;",
-      "  font-size: clamp(1.65rem, 7vw, 2.25rem) !important; margin: 0 !important; max-width: 100% !important;",
-      "}",
-      "[class*='chapter-actions'], [class*='chapter-controls'] {",
-      "  display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 8px !important; max-width: 100% !important;",
-      "}",
-      "button, [role='button'] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
-      "[class*='pill'], [class*='bookmark'], [class*='version-btn'], [class*='translation-btn'] {",
-      "  border-radius: 5px !important; border-width: 1px !important; border-style: solid !important;",
-      "}",
-      "nav[class*='bottom'], [class*='bottom-nav'], [class*='tab-bar'] {",
-      "  display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important;",
-      "  padding-left: 2px !important; padding-right: 2px !important; gap: 0 !important;",
-      "  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;",
-      "}",
-      "nav[class*='bottom'] > *, [class*='bottom-nav'] > *, [class*='tab-bar'] > * {",
-      "  min-width: 0 !important; padding-left: 2px !important; padding-right: 2px !important;",
-      "  font-size: 10.5px !important; line-height: 1.2 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;",
-      "}"
-    ].join("\n");
-
-    var injectStyle = function () {
-      if (document.getElementById(STYLE_ID)) return;
-      var style = document.createElement("style");
-      style.id = STYLE_ID;
-      style.textContent = CSS;
-      (document.head || document.documentElement).appendChild(style);
+  /* A tiny EventTarget for polyfilled objects: addEventListener plus on<type> handler properties. */
+  var mkEvent = function (type, props) {
+    var e;
+    try { e = new Event(type); } catch (x) { e = document.createEvent("Event"); e.initEvent(type, false, false); }
+    for (var k in (props || {})) { try { Object.defineProperty(e, k, { value: props[k], enumerable: true }); } catch (x) {} }
+    return e;
+  };
+  var targetMixin = function (proto) {
+    proto.addEventListener = function (type, fn) { if (!fn) return; var l = this.__ls || (this.__ls = {}); (l[type] = l[type] || []).push(fn); };
+    proto.removeEventListener = function (type, fn) { var a = (this.__ls || {})[type] || []; var i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); };
+    proto.dispatchEvent = function (e) {
+      var self = this;
+      try { Object.defineProperty(e, "target", { value: self }); Object.defineProperty(e, "currentTarget", { value: self }); } catch (x) {}
+      ((this.__ls || {})[e.type] || []).slice().forEach(function (fn) { try { typeof fn === "function" ? fn.call(self, e) : fn.handleEvent(e); } catch (x) { setTimeout(function () { throw x; }); } });
+      var h = this["on" + e.type];
+      if (typeof h === "function") { try { h.call(self, e); } catch (x) { setTimeout(function () { throw x; }); } }
+      return true;
     };
-
-    if (document.head || document.documentElement) injectStyle();
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", injectStyle, { once: true });
-    }
-  } catch (e) {}
+    proto._emit = function (type, props) { this.dispatchEvent(mkEvent(type, props)); };
+  };
 
   /* ---------- Media Session ---------- */
   try {
@@ -136,25 +110,18 @@
   /* ---------- SpeechRecognition polyfill ---------- */
   try {
     var SN = W.BibleyNativeSpeech;
-    if (SN && !W.SpeechRecognition && !W.webkitSpeechRecognition) {
+    // WebView may expose webkitSpeechRecognition, but it has no recognition service behind it, so always use Android's.
+    if (SN) {
       var seq = 0, reg = {};
       var mkList = function (arr) { var l = arr.slice(); l.item = function (i) { return l[i]; }; return l; };
       var mkResult = function (text, conf, fin) { var alt = { transcript: text, confidence: conf }; var r = [alt]; r.isFinal = !!fin; r.item = function (i) { return r[i]; }; return r; };
       var SR = function SpeechRecognition() {
         this.lang = ""; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.grammars = null;
-        this._id = null; this._ls = {}; this._finals = [];
+        this._id = null; this._finals = [];
         var self = this;
         ["start", "end", "result", "error", "audiostart", "audioend", "speechstart", "speechend", "soundstart", "soundend", "nomatch"].forEach(function (k) { self["on" + k] = null; });
       };
-      SR.prototype.addEventListener = function (type, fn) { (this._ls[type] = this._ls[type] || []).push(fn); };
-      SR.prototype.removeEventListener = function (type, fn) { var a = this._ls[type] || []; var i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); };
-      SR.prototype.dispatchEvent = function (e) {
-        var self = this; try { Object.defineProperty(e, "target", { value: self }); Object.defineProperty(e, "currentTarget", { value: self }); } catch (x) {}
-        (this._ls[e.type] || []).slice().forEach(function (fn) { try { fn.call(self, e); } catch (x) { setTimeout(function () { throw x; }); } });
-        var h = this["on" + e.type]; if (typeof h === "function") { try { h.call(self, e); } catch (x) { setTimeout(function () { throw x; }); } }
-        return true;
-      };
-      SR.prototype._emit = function (type, props) { var e; try { e = new Event(type); } catch (x) { e = document.createEvent("Event"); e.initEvent(type, false, false); } for (var k in (props || {})) { try { Object.defineProperty(e, k, { value: props[k] }); } catch (x) {} } this.dispatchEvent(e); };
+      targetMixin(SR.prototype);
       SR.prototype.start = function () {
         if (this._id) throw new DOMException("recognition has already started", "InvalidStateError");
         this._id = "sr" + (++seq); reg[this._id] = this; this._finals = [];
@@ -182,6 +149,231 @@
       };
       W.SpeechRecognition = SR; W.webkitSpeechRecognition = SR;
       if (!W.SpeechGrammarList) { W.SpeechGrammarList = function () { this.length = 0; }; W.SpeechGrammarList.prototype.addFromString = function () {}; W.webkitSpeechGrammarList = W.SpeechGrammarList; }
+    }
+  } catch (e) {}
+
+  /* ---------- speechSynthesis (WebView has none) ---------- */
+  try {
+    var TT = W.BibleyNativeTts;
+    if (TT) {
+      var Utt = function SpeechSynthesisUtterance(text) {
+        this.text = text == null ? "" : String(text);
+        this.lang = ""; this.voice = null; this.rate = 1; this.pitch = 1; this.volume = 1;
+        var self = this;
+        ["start", "end", "error", "pause", "resume", "boundary", "mark"].forEach(function (k) { self["on" + k] = null; });
+      };
+      targetMixin(Utt.prototype);
+      var Synth = function SpeechSynthesis() { this.onvoiceschanged = null; };
+      targetMixin(Synth.prototype);
+      var synth = new Synth(), queue = [], cur = null, isPaused = false, voices = [], useq = 0;
+      var loadVoices = function () {
+        var raw = []; try { raw = JSON.parse(TT.voices() || "[]"); } catch (x) {}
+        voices = raw.map(function (v) { return { name: v.name, lang: v.lang, voiceURI: v.name, localService: !!v.local, "default": !!v["default"] }; });
+      };
+      var ev = function (u, type, extra) {
+        var props = { utterance: u, charIndex: 0, charLength: 0, elapsedTime: u._t0 ? (Date.now() - u._t0) / 1000 : 0, name: "" };
+        for (var k in (extra || {})) props[k] = extra[k];
+        u._emit(type, props);
+      };
+      var speakCur = function () {
+        var u = cur, from = u._at || 0;
+        u._nid = "tts" + (++useq); u._offset = from;
+        var lang = u.lang || (u.voice && u.voice.lang) || document.documentElement.lang || navigator.language || "en-US";
+        TT.speak(u._nid, u.text.slice(from), lang, u.voice ? String(u.voice.name || "") : "", +u.rate || 1, +u.pitch || 1, u.volume == null ? 1 : +u.volume);
+      };
+      var next = function () {
+        if (cur || isPaused) return;
+        cur = queue.shift() || null;
+        if (cur) { cur._at = 0; cur._started = false; speakCur(); }
+      };
+      Object.defineProperty(synth, "speaking", { get: function () { return !!cur; } });
+      Object.defineProperty(synth, "pending", { get: function () { return queue.length > 0; } });
+      Object.defineProperty(synth, "paused", { get: function () { return isPaused; } });
+      synth.getVoices = function () { if (!voices.length) loadVoices(); return voices.slice(); };
+      synth.speak = function (u) {
+        if (!(u instanceof Utt)) throw new TypeError("Failed to execute 'speak': parameter 1 is not of type 'SpeechSynthesisUtterance'.");
+        queue.push(u); next();
+      };
+      synth.cancel = function () {
+        var was = cur, waiting = queue;
+        queue = []; cur = null; isPaused = false;
+        TT.cancel();
+        if (was) ev(was, "error", { error: "interrupted" });
+        waiting.forEach(function (u) { ev(u, "error", { error: "canceled" }); });
+      };
+      // Android's engine can't pause, so pausing stops at the last word and resuming speaks from there.
+      synth.pause = function () {
+        if (isPaused) return;
+        isPaused = true;
+        if (cur) { cur._nid = null; TT.cancel(); ev(cur, "pause", { charIndex: cur._at || 0 }); }
+      };
+      synth.resume = function () {
+        if (!isPaused) return;
+        isPaused = false;
+        if (cur) { ev(cur, "resume", { charIndex: cur._at || 0 }); speakCur(); } else next();
+      };
+      W.__bibleyTTS = {
+        voices: function () { loadVoices(); synth._emit("voiceschanged"); },
+        on: function (id, type, charIndex, charLength, error) {
+          var u = cur;
+          if (!u || u._nid !== id) return;
+          if (type === "start") {
+            if (!u._started) { u._started = true; u._t0 = Date.now(); ev(u, "start"); }
+          } else if (type === "boundary") {
+            u._at = u._offset + charIndex;
+            ev(u, "boundary", { charIndex: u._at, charLength: charLength, name: "word" });
+          } else if (type === "end" || type === "error") {
+            cur = null;
+            if (type === "end") ev(u, "end", { charIndex: u.text.length }); else ev(u, "error", { error: error || "synthesis-failed" });
+            next();
+          }
+        }
+      };
+      W.SpeechSynthesisUtterance = Utt;
+      W.SpeechSynthesis = Synth;
+      try { Object.defineProperty(W, "speechSynthesis", { configurable: true, get: function () { return synth; } }); } catch (x) { W.speechSynthesis = synth; }
+    }
+  } catch (e) {}
+
+  /* ---------- Notification API (WebView has none) ---------- */
+  try {
+    var NN = W.BibleyNativeNotify;
+    if (NN) {
+      var live = {}, nseq = 0, permWaiters = [];
+      var perm = function () { try { return NN.permission(); } catch (x) { return "denied"; } };
+      var BN = function Notification(title, options) {
+        if (!(this instanceof BN)) throw new TypeError("Failed to construct 'Notification': Please use the 'new' operator.");
+        var o = options || {};
+        this.title = String(title == null ? "" : title);
+        this.body = String(o.body || ""); this.tag = String(o.tag || ""); this.data = o.data === undefined ? null : o.data;
+        this.icon = o.icon || ""; this.badge = o.badge || ""; this.silent = !!o.silent; this.renotify = !!o.renotify;
+        this.requireInteraction = !!o.requireInteraction; this.timestamp = o.timestamp || Date.now(); this.actions = [];
+        this.onclick = null; this.onclose = null; this.onshow = null; this.onerror = null;
+        this._id = "n" + (++nseq) + "-" + Date.now(); this._sw = !!o.__fromRegistration;
+        var self = this, shown = false;
+        if (perm() === "granted") {
+          if (this.tag) Object.keys(live).forEach(function (k) { if (live[k].tag === self.tag) delete live[k]; });
+          var payload = { title: this.title, body: this.body, tag: this.tag, silent: this.silent, renotify: this.renotify,
+            requireInteraction: this.requireInteraction, timestamp: this.timestamp, data: { ref: this.data && this.data.ref ? String(this.data.ref) : "" } };
+          try { shown = NN.show(this._id, JSON.stringify(payload)); } catch (x) {}
+          if (shown) live[this._id] = this;
+        }
+        setTimeout(function () { self._emit(shown ? "show" : "error"); }, 0);
+      };
+      targetMixin(BN.prototype);
+      BN.prototype.close = function () {
+        if (!live[this._id]) return;
+        delete live[this._id];
+        try { NN.close(this.tag || this._id); } catch (x) {}
+        this._emit("close");
+      };
+      Object.defineProperty(BN, "permission", { get: perm });
+      BN.maxActions = 0;
+      BN.requestPermission = function (cb) {
+        return new Promise(function (resolve) {
+          var p = perm();
+          if (p !== "default") { if (typeof cb === "function") cb(p); resolve(p); return; }
+          permWaiters.push(function (state) { if (typeof cb === "function") cb(state); resolve(state); });
+          try { NN.requestPermission(); } catch (x) { W.__bibleyNotify.perm("denied"); }
+        });
+      };
+      W.__bibleyNotify = {
+        perm: function (state) { var w = permWaiters; permWaiters = []; w.forEach(function (f) { f(state || perm()); }); },
+        click: function (id, ref) {
+          var n = live[id];
+          if (n) { delete live[id]; if (!n._sw) { n._emit("click"); return; } ref = (n.data && n.data.ref) || ref; }
+          // What the service worker's notificationclick does in the browser: focus Bibley and open the verse, if any.
+          if (ref && navigator.serviceWorker) {
+            try { navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "bibley-open-verse", ref: ref } })); } catch (x) {}
+          }
+        }
+      };
+      W.Notification = BN;
+      var SWR = W.ServiceWorkerRegistration;
+      if (SWR && SWR.prototype) {
+        SWR.prototype.showNotification = function (title, options) {
+          if (perm() !== "granted") return Promise.reject(new TypeError("No notification permission has been granted for this origin."));
+          var o = {}; for (var k in (options || {})) o[k] = options[k];
+          o.__fromRegistration = true;
+          new BN(title, o);
+          return Promise.resolve();
+        };
+        SWR.prototype.getNotifications = function (filter) {
+          var tag = filter && filter.tag;
+          return Promise.resolve(Object.keys(live).map(function (k) { return live[k]; }).filter(function (n) { return n._sw && (!tag || n.tag === tag); }));
+        };
+      }
+    }
+  } catch (e) {}
+
+  /* ---------- navigator.share with files (WebView has no Web Share) ---------- */
+  try {
+    var AA = W.AndroidApp;
+    if (AA && typeof AA.shareFiles === "function") {
+      var asBase64 = function (file) {
+        return new Promise(function (resolve, reject) {
+          var r = new FileReader();
+          r.onload = function () { var s = String(r.result); resolve(s.slice(s.indexOf(",") + 1)); };
+          r.onerror = function () { reject(r.error); };
+          r.readAsDataURL(file);
+        });
+      };
+      navigator.canShare = function (d) {
+        d = d || {};
+        var files = d.files ? Array.prototype.slice.call(d.files) : [];
+        if (files.some(function (f) { return !(f instanceof Blob); })) return false;
+        return !!(files.length || d.text || d.url || d.title);
+      };
+      navigator.share = function (d) {
+        d = d || {};
+        var files = d.files ? Array.prototype.slice.call(d.files) : [];
+        var text = [d.text, d.url].filter(function (x) { return x; }).map(String).join("\n");
+        if (!files.length) { AA.share(String(d.title || ""), String(d.text || ""), String(d.url || "")); return Promise.resolve(); }
+        return Promise.all(files.map(asBase64)).then(function (b64s) {
+          var list = files.map(function (f, i) { return { name: f.name || ("bibley-" + (i + 1)), type: f.type || "application/octet-stream", b64: b64s[i] }; });
+          if (AA.shareFiles(String(d.title || ""), text, JSON.stringify(list)) !== "ok") throw new DOMException("Share failed", "DataError");
+        });
+      };
+    }
+  } catch (e) {}
+
+  /* ---------- window.print (WebView ignores it) ---------- */
+  try {
+    var AP = W.AndroidApp;
+    if (AP && typeof AP.print === "function") {
+      var fire = function (type) { try { W.dispatchEvent(new Event(type)); } catch (x) {} };
+      // The print layout is copied the moment printing starts, then the page is told printing is done so it can
+      // tidy up; Android prints the copy (see Printer.kt).
+      var snapshot = function () {
+        var root = document.documentElement.cloneNode(true);
+        var srcC = document.querySelectorAll("canvas"), dstC = root.querySelectorAll("canvas");
+        for (var i = 0; i < srcC.length && i < dstC.length; i++) {
+          try {
+            var img = document.createElement("img");
+            img.src = srcC[i].toDataURL("image/png");
+            img.className = srcC[i].className; img.style.cssText = srcC[i].style.cssText;
+            img.width = srcC[i].width; img.height = srcC[i].height;
+            dstC[i].parentNode.replaceChild(img, dstC[i]);
+          } catch (x) {}
+        }
+        var srcF = document.querySelectorAll("textarea, input"), dstF = root.querySelectorAll("textarea, input");
+        for (var j = 0; j < srcF.length && j < dstF.length; j++) {
+          if (srcF[j].tagName === "TEXTAREA") dstF[j].textContent = srcF[j].value;
+          else if (srcF[j].type === "checkbox" || srcF[j].type === "radio") { if (srcF[j].checked) dstF[j].setAttribute("checked", ""); else dstF[j].removeAttribute("checked"); }
+          else dstF[j].setAttribute("value", srcF[j].value);
+        }
+        Array.prototype.forEach.call(root.querySelectorAll("script, noscript, iframe, link[rel=manifest], link[rel=preload], link[rel=modulepreload]"), function (n) { n.parentNode.removeChild(n); });
+        return "<!DOCTYPE html>" + root.outerHTML;
+      };
+      W.__bibleyPrint = {
+        snapshot: function () {
+          var html = "";
+          try { html = snapshot(); } catch (x) {}
+          setTimeout(function () { fire("afterprint"); }, 0);
+          return html;
+        }
+      };
+      W.print = function () { fire("beforeprint"); AP.print(document.title || "Bibley"); };
     }
   } catch (e) {}
 

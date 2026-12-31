@@ -1,6 +1,7 @@
 package com.bibley.app
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -16,9 +17,9 @@ import android.os.IBinder
 import org.json.JSONObject
 
 /**
- * Keeps Bibley alive in the background while audio plays (Audio Bible, read-aloud, hymns)
- * or while a call/dictation holds the microphone, and shows lock-screen / notification controls
- * that drive the page's own Media Session handlers.
+ * Keeps Bibley running in the background while audio plays (Audio Bible, read-aloud, hymns) or a call or
+ * dictation holds the microphone, with lock-screen and notification controls that drive the page's own
+ * Media Session handlers.
  */
 class MediaService : Service() {
     private var session: MediaSession? = null
@@ -29,7 +30,7 @@ class MediaService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        art = try { BitmapFactory.decodeResource(resources, R.drawable.splash_logo) } catch (e: Exception) { null }
+        art = runCatching { BitmapFactory.decodeResource(resources, R.drawable.splash_logo) }.getOrNull()
         session = MediaSession(this, "Bibley").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { fire("play") }
@@ -128,7 +129,7 @@ class MediaService : Service() {
         if (!(playing || capture)) {
             // paused: notification stays, but can be swiped away
             if (foreground) { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH) else stopForeground(false); foreground = false }
-            getSystemService(android.app.NotificationManager::class.java).notify(NID, n)
+            getSystemService(NotificationManager::class.java).notify(NID, n)
         }
     }
 
@@ -142,16 +143,16 @@ class MediaService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, if (t == 0) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else t)
             else startForeground(NID, n)
             foreground = true
-        } catch (e: Exception) {
-            // Not allowed right now (e.g. app in background): still show the controls.
-            try { getSystemService(android.app.NotificationManager::class.java).notify(NID, n) } catch (x: Exception) {}
+        } catch (e: RuntimeException) {
+            // Not allowed right now (started from the background): still show the controls.
+            runCatching { getSystemService(NotificationManager::class.java).notify(NID, n) }
         }
     }
 
     private fun stopFg() {
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         foreground = false
-        getSystemService(android.app.NotificationManager::class.java).cancel(NID)
+        getSystemService(NotificationManager::class.java).cancel(NID)
         session?.isActive = false
     }
 
@@ -175,7 +176,7 @@ class MediaService : Service() {
             val need = media?.optString("state") == "playing" || capture
             if (!need) return
             val i = Intent(c, MediaService::class.java).putExtra("fg", true)
-            try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (e: Exception) {}
+            runCatching { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
         }
 
         fun onState(c: Context, j: JSONObject) { media = j; kick(c.applicationContext) }

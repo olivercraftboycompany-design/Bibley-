@@ -17,6 +17,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 
 /**
@@ -82,19 +84,19 @@ object NativeLLM {
     @Volatile var loadedId: String? = null
     @Volatile var loadedBackend = ""
     @Volatile var busy = false
-    val listeners = mutableSetOf<(JSONObject) -> Unit>()
+    val listeners = CopyOnWriteArraySet<(JSONObject) -> Unit>()
 
     fun init(c: Context) { if (!::app.isInitialized) app = c.applicationContext }
 
-    fun emit(o: JSONObject) { main.post { listeners.toList().forEach { try { it(o) } catch (_: Exception) {} } } }
+    fun emit(o: JSONObject) { main.post { listeners.forEach { runCatching { it(o) } } } }
 
     // ---------- device ----------
     val socModel: String get() = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL ?: "" else ""
     /** Hexagon HTP arch from SoC model (same table MobiInfer uses), 0 = unknown/unsupported. */
-    val htpArch: Int get() {
+    val htpArch: Int by lazy {
         val s = socModel.uppercase()
         fun has(t: String) = Regex("(^|[^A-Z0-9])$t(?![0-9])").containsMatchIn(s)
-        return when {
+        when {
             has("SM8975") -> 85; has("SM8850") || has("SM8845") -> 81; has("SM8750") -> 79
             has("SM8650") || has("SM8635") || has("SM7675") || has("SM7550") -> 75; has("SM8550") -> 73
             else -> 0
@@ -108,9 +110,11 @@ object NativeLLM {
         } catch (_: Exception) { emptySet() }
     }
     val is64 get() = Build.SUPPORTED_ABIS.contains("arm64-v8a")
-    val ramGb: Double get() {
-        val mi = ActivityManager.MemoryInfo(); app.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
-        return mi.totalMem / 1073741824.0
+    /** Total RAM never changes, so read it once. */
+    val ramGb: Double by lazy {
+        val mi = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
+        mi.totalMem / 1073741824.0
     }
     val npuUsable get() = htpArch >= 73 && devices.contains("HTP")
     fun freeBytes(): Long = try { StatFs(modelsDir().path).availableBytes } catch (_: Exception) { 0L }
@@ -159,7 +163,7 @@ object NativeLLM {
 
     // ---------- downloads ----------
     class Dl(val id: String) { @Volatile var stop = 0; @Volatile var state = "queued"; @Volatile var error = ""; @Volatile var speed = 0L }
-    private val dls = mutableMapOf<String, Dl>()
+    private val dls = ConcurrentHashMap<String, Dl>()
 
     fun download(id: String, allowCellular: Boolean): String {
         val p = preset(id) ?: return "Unknown model"

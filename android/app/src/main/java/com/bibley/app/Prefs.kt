@@ -2,8 +2,13 @@ package com.bibley.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.util.Calendar
 
-object P {
+/**
+ * The app's own settings. The file name and keys are what earlier releases wrote, so they must not change:
+ * widgets and alarm receivers read them synchronously, and users' reminders survive updates through them.
+ */
+object Prefs {
     fun of(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences("bibley", Context.MODE_PRIVATE)
 
     const val PAUSED = "paused"
@@ -23,14 +28,20 @@ object P {
     const val VOTD_DATE = "votdDate"
     const val VOTD_REF = "votdRef"
     const val VOTD_TEXT = "votdText"
-    const val UPD_LAST = "updLastCheck"
     const val NOTIF_ASKED = "notifAsked"
 
-    /** true when minute-of-day [now] falls inside quiet hours (which may wrap past midnight). */
-    fun inQuiet(c: Context, now: Int): Boolean {
+    fun minuteOfDay(): Int = Calendar.getInstance().run { get(Calendar.HOUR_OF_DAY) * 60 + get(Calendar.MINUTE) }
+
+    /** True when [now] (minute of day) falls inside quiet hours, which may wrap past midnight. */
+    fun inQuiet(c: Context, now: Int = minuteOfDay()): Boolean {
         val p = of(c)
         if (!p.getBoolean(QUIET_ON, false)) return false
-        val a = p.getInt(QUIET_START, 1320); val b = p.getInt(QUIET_END, 420)
-        return if (a == b) false else if (a < b) now in a until b else now >= a || now < b
+        val start = p.getInt(QUIET_START, 1320)
+        val end = p.getInt(QUIET_END, 420)
+        return when {
+            start == end -> false
+            start < end -> now in start until end
+            else -> now >= start || now < end
+        }
     }
 }
