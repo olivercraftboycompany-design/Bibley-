@@ -2,7 +2,6 @@ package com.bibley.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,29 +9,15 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -45,109 +30,121 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.lang.ref.WeakReference
 
 /**
- * Bibley's Android shell: a full-screen WebView on the live GitHub Pages site, so every push to
- * main shows up on the next launch with no APK update. Native pieces fill what WebView lacks
- * (widgets, reminders, media notification, speech recognition, downloads, self-update).
+ * Bibley's Android shell: a full-screen WebView on the live GitHub Pages site, so every push to main shows up
+ * on the next launch without an APK update. Native code fills what WebView lacks: widgets, reminders, media
+ * controls, speech in and out, notifications, sharing files, printing, wallpapers and self-update.
  */
 class MainActivity : ComponentActivity() {
     lateinit var web: WebView
+        private set
+    internal lateinit var overlays: ShellOverlays
+        private set
     private lateinit var root: FrameLayout
     private lateinit var content: FrameLayout
-    private lateinit var splash: View
-    private var errorView: View? = null
+    private lateinit var chrome: BibleyChromeClient
     private lateinit var speech: SpeechBridge
+    private lateinit var tts: TtsBridge
     private lateinit var llm: LLMBridge
-    private val main = Handler(Looper.getMainLooper())
     private val site: Uri = Uri.parse(BuildConfig.SITE_URL)
-    private var shimScript: String = ""
-    private var docStart = false
 
     /** Read from bridge threads: true only while the Bibley site is the page on screen. */
     @Volatile var onBibley = false
     private var pageReady = false
-    private var barColor = 0
+    private var shim = ""
+    private var shimAtDocumentStart = false
+    private var loadStarted = false
 
-    private var fileCb: ValueCallback<Array<Uri>>? = null
-    private var webPerm: PermissionRequest? = null
-    private var webPermRes: Array<String> = emptyArray()
-    private var micCb: ((Boolean) -> Unit)? = null
-    private var customView: View? = null
-    private var customCb: WebChromeClient.CustomViewCallback? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var webPermission: PermissionRequest? = null
+    private var micCallback: ((Boolean) -> Unit)? = null
 
     private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val cb = fileCb; fileCb = null
-        if (cb == null) return@registerForActivityResult
+        val cb = fileCallback ?: return@registerForActivityResult
+        fileCallback = null
         val data = res.data
-        var uris: Array<Uri>? = null
-        if (res.resultCode == RESULT_OK && data != null) {
+        val uris = if (res.resultCode != RESULT_OK || data == null) null else {
             val clip = data.clipData
-            uris = if (clip != null && clip.itemCount > 0) Array(clip.itemCount) { clip.getItemAt(it).uri }
-                   else data.data?.let { arrayOf(it) }
+            if (clip != null && clip.itemCount > 0) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
         }
         cb.onReceiveValue(uris)
     }
-
-    private val webPermLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ -> grantWebPerm() }
-    private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> micCb?.invoke(ok); micCb = null }
-    private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-        js("window.BibleyDevice&&window.BibleyDevice.refresh&&window.BibleyDevice.refresh()")
+    private val webPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grantWebPermission() }
+    private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micCallback?.invoke(granted)
+        micCallback = null
     }
+    private val notificationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { reportNotificationPermission() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         BibleyApp.activity = WeakReference(this)
-        barColor = ContextCompat.getColor(this, R.color.navy_dark)
 
+        val barColor = ContextCompat.getColor(this, R.color.navy_dark)
         root = FrameLayout(this).apply { setBackgroundColor(barColor) }
         content = FrameLayout(this)
         web = WebView(this)
-        content.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        splash = buildSplash()
-        root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        content.addView(web, matchParent())
+        root.addView(content, matchParent())
+        overlays = ShellOverlays(this, root, content)
         setContentView(root)
 
-        // Edge-to-edge: draw behind the bars, keep the page clear of bars, cutouts and the keyboard.
+        // Edge-to-edge: draw behind the bars, but keep the page clear of bars, cutouts and the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             content.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
 
-        setupWebView()
+        configureWebView()
         speech = SpeechBridge(this)
+        tts = TtsBridge(this)
+        llm = LLMBridge(this)
         web.addJavascriptInterface(AppBridge(this), "AndroidApp")
         web.addJavascriptInterface(DeviceBridge(this), "BibleyDeviceNative")
         web.addJavascriptInterface(FilesBridge(this), "BibleyNativeFiles")
         web.addJavascriptInterface(UiBridge(this), "BibleyNativeUi")
         web.addJavascriptInterface(MediaBridge(this), "BibleyNativeMedia")
+        web.addJavascriptInterface(NotifyBridge(this), "BibleyNativeNotify")
         web.addJavascriptInterface(speech, "BibleyNativeSpeech")
-        llm = LLMBridge(this)
+        web.addJavascriptInterface(tts, "BibleyNativeTts")
         web.addJavascriptInterface(llm, "BibleyNativeLLM")
 
         onBackPressedDispatcher.addCallback(this) {
             when {
-                customView != null -> hideCustom()
+                chrome.inFullscreen -> chrome.exitFullscreen()
                 web.canGoBack() -> web.goBack()
                 else -> moveTaskToBack(true)
             }
         }
 
-        val deep = intent?.let { takeIntent(it) }
-        web.loadUrl(deep ?: startUrl())
-        main.postDelayed({ hideSplash() }, 12_000)
+        lifecycleScope.launch {
+            shim = withContext(Dispatchers.IO) { assets.open("bibley-shim.js").bufferedReader().use { it.readText() } }
+            installShim()
+            loadStarted = true
+            web.loadUrl(takeIntent(intent) ?: startUrl())
+            delay(12_000)
+            overlays.hideSplash()
+        }
     }
+
+    private fun matchParent() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
     private fun startUrl() = BuildConfig.SITE_URL + "?source=android"
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
+    private fun configureWebView() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.navy))
         web.isVerticalScrollBarEnabled = false
@@ -155,7 +152,6 @@ class MainActivity : ComponentActivity() {
         with(web.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
-            @Suppress("DEPRECATION") databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(false)
@@ -170,136 +166,48 @@ class MainActivity : ComponentActivity() {
             userAgentString = "$userAgentString BibleyAndroid/${BuildConfig.VERSION_NAME} OliverApp/${BuildConfig.VERSION_NAME}"
             if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
-
-        shimScript = assets.open("bibley-shim.js").bufferedReader().use { it.readText() }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            try {
-                WebViewCompat.addDocumentStartJavaScript(web, shimScript, setOf(site.scheme + "://" + site.host))
-                docStart = true
-            } catch (e: Exception) {}
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(web, true)
         }
+        web.webViewClient = BibleyWebClient(this)
+        chrome = BibleyChromeClient(this)
+        web.webChromeClient = chrome
+        web.setDownloadListener { url, userAgent, disposition, mime, _ -> enqueueDownload(url, userAgent, disposition, mime) }
+    }
 
-        web.webViewClient = object : WebViewClient() {
-            // onPageFinished also fires for Chromium's own error page, so remember that the load failed.
-            private var loadFailed = false
+    private fun installShim() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        shimAtDocumentStart = runCatching {
+            WebViewCompat.addDocumentStartJavaScript(web, shim, setOf("${site.scheme}://${site.host}"))
+        }.isSuccess
+    }
 
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                if (!req.isForMainFrame) return false
-                return route(req.url)
-            }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                loadFailed = false
-                onBibley = url != null && isBibley(Uri.parse(url))
-                if (!docStart && onBibley) view.evaluateJavascript(shimScript, null)
-            }
-
-            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                onBibley = url != null && isBibley(Uri.parse(url))
-            }
-
-            override fun onPageCommitVisible(view: WebView, url: String?) { hideSplash() }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (!loadFailed && url != null && isBibley(Uri.parse(url))) {
-                    if (!docStart) view.evaluateJavascript(shimScript, null)
-                    if (!pageReady) { pageReady = true; listOf(1500L, 3000L, 6000L).forEach { main.postDelayed({ pullAction() }, it) } }
-                    hideError()
-                }
-                hideSplash()
-            }
-
-            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) { loadFailed = true; showError() }
-            }
-
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // The page's renderer died (often memory pressure from big on-device models). Start fresh.
-                (view.parent as? ViewGroup)?.removeView(view)
-                view.destroy()
-                recreate()
-                return true
-            }
-        }
-
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread { handleWebPerm(request) }
-            }
-
-            override fun onPermissionRequestCanceled(request: PermissionRequest) { if (webPerm == request) webPerm = null }
-
-            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback) {
-                callback.invoke(origin, false, false)
-            }
-
-            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                fileCb?.onReceiveValue(null)
-                fileCb = cb
-                return try {
-                    val i = params.createIntent().apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        if (type.isNullOrBlank() || type == ".*") type = "*/*"
-                    }
-                    fileLauncher.launch(i); true
-                } catch (e: ActivityNotFoundException) {
-                    fileCb = null; false
-                }
-            }
-
-            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                if (customView != null) { callback.onCustomViewHidden(); return }
-                customView = view; customCb = callback
-                root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                WindowInsetsControllerCompat(window, root).apply {
-                    hide(WindowInsetsCompat.Type.systemBars())
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                }
-            }
-
-            override fun onHideCustomView() { hideCustom() }
-        }
-
-        web.setDownloadListener { url, ua, cd, mime, _ ->
-            if (url.startsWith("blob:") || url.startsWith("data:")) return@setDownloadListener // the shim saves these
-            if (!url.startsWith("http")) return@setDownloadListener
-            try {
-                val name = URLUtil.guessFileName(url, cd, mime)
-                val r = DownloadManager.Request(Uri.parse(url))
-                    .setMimeType(mime)
-                    .addRequestHeader("User-Agent", ua)
-                    .setTitle(name)
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                CookieManager.getInstance().getCookie(url)?.let { r.addRequestHeader("Cookie", it) }
-                if (Build.VERSION.SDK_INT >= 29) r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Bibley/$name")
-                else r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name)
-                getSystemService(DownloadManager::class.java).enqueue(r)
-                Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                openExternal(Uri.parse(url))
-            }
-        }
+    /** Older WebViews without document-start scripts get the shim at page start and again at the end (it is idempotent). */
+    fun injectShimIfNeeded() {
+        if (!shimAtDocumentStart && shim.isNotEmpty()) web.evaluateJavascript(shim, null)
     }
 
     // ---------- navigation ----------
-    fun isBibley(u: Uri): Boolean =
-        u.scheme == "https" && u.host.equals(site.host, true) && (u.path ?: "").startsWith(site.path?.trimEnd('/') ?: "/")
 
-    /** true = handled outside the WebView. */
-    private fun route(u: Uri): Boolean {
-        val s = u.scheme?.lowercase() ?: return false
-        if (isBibley(u)) return false
-        if (s == "about" || s == "blob" || s == "data" || s == "javascript") return false
-        if (s == "intent") {
+    fun isBibley(url: String?): Boolean = url != null && isBibley(Uri.parse(url))
+
+    private fun isBibley(u: Uri): Boolean =
+        u.scheme == "https" && u.host.equals(site.host, true) && u.path.orEmpty().startsWith(site.path?.trimEnd('/') ?: "/")
+
+    /** True when the link was handed to another app instead of loading in the WebView. */
+    fun routeOutside(u: Uri): Boolean {
+        val scheme = u.scheme?.lowercase() ?: return false
+        if (isBibley(u) || scheme in setOf("about", "blob", "data", "javascript")) return false
+        if (scheme == "intent") {
+            val parsed = runCatching { Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) }.getOrNull() ?: return true
+            parsed.addCategory(Intent.CATEGORY_BROWSABLE)
+            parsed.component = null
+            parsed.selector = null
             try {
-                val i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME).apply { addCategory(Intent.CATEGORY_BROWSABLE); component = null; selector = null }
-                startActivity(i)
-            } catch (e: Exception) {
-                val fb = try { Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") } catch (x: Exception) { null }
-                if (fb != null) openExternal(Uri.parse(fb))
+                startActivity(parsed)
+            } catch (e: ActivityNotFoundException) {
+                parsed.getStringExtra("browser_fallback_url")?.let { openExternal(Uri.parse(it)) }
             }
             return true
         }
@@ -311,170 +219,203 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show()
+            toast("No app can open this link")
         }
     }
 
-    // ---------- intents (widgets, notifications, links) ----------
-    /** Stores a widget action for the page to pull; returns a deep link to load, if any. */
-    private fun takeIntent(i: Intent): String? {
-        i.getStringExtra(Widgets.EXTRA_ACTION)?.let { P.of(this).edit().putString(P.ACTION, it).apply() }
-        val d = i.data
-        if (i.action == Intent.ACTION_VIEW && d != null && isBibley(d)) return d.toString()
-        return null
+    fun retryLoad() {
+        val current = web.url
+        if (current.isNullOrEmpty() || current == "about:blank") web.loadUrl(startUrl()) else web.reload()
+    }
+
+    // ---------- intents: widgets, shortcuts, notifications, links ----------
+
+    /** Takes what an intent carries for the page; returns a URL to load, if it needs one. */
+    private fun takeIntent(i: Intent?): String? {
+        if (i == null) return null
+        i.getStringExtra(Widgets.EXTRA_ACTION)?.let {
+            Prefs.of(this).edit().putString(Prefs.ACTION, it).apply()
+            i.removeExtra(Widgets.EXTRA_ACTION)
+        }
+        i.getStringExtra(WebNotifications.EXTRA_ID)?.let { id ->
+            val ref = i.getStringExtra(WebNotifications.EXTRA_REF).orEmpty()
+            i.removeExtra(WebNotifications.EXTRA_ID)
+            if (pageReady) {
+                js("window.__bibleyNotify&&window.__bibleyNotify.click(${JSONObject.quote(id)},${JSONObject.quote(ref)})")
+                return null
+            }
+            return if (ref.isNotEmpty()) startUrl() + "&verse=" + Uri.encode(ref) else null
+        }
+        val data = i.data
+        if (i.action != Intent.ACTION_VIEW || data == null || !isBibley(data)) return null
+        // A link that differs from the open page only by its #hash would not reload it, so the page would miss it.
+        return if (pageReady && data.fragment != null) data.buildUpon().appendQueryParameter("_t", System.currentTimeMillis().toString()).build().toString()
+        else data.toString()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val deep = takeIntent(intent)
-        if (deep != null) web.loadUrl(deep) else if (pageReady) { main.postDelayed({ pullAction() }, 250); main.postDelayed({ pullAction() }, 1200) }
+        val url = takeIntent(intent)
+        when {
+            url != null && loadStarted -> web.loadUrl(url)
+            pageReady -> lifecycleScope.launch {
+                delay(250); pullAction()
+                delay(950); pullAction()
+            }
+        }
+    }
+
+    fun onBibleyReady() {
+        if (pageReady) return
+        pageReady = true
+        lifecycleScope.launch {
+            for (wait in longArrayOf(1500, 1500, 3000)) {
+                delay(wait)
+                pullAction()
+            }
+        }
     }
 
     private fun pullAction() {
-        if (P.of(this).getString(P.ACTION, "").isNullOrEmpty()) return
+        if (Prefs.of(this).getString(Prefs.ACTION, "").isNullOrEmpty()) return
         js("window.BibleyDevice&&window.BibleyDevice.pullAction&&window.BibleyDevice.pullAction()")
     }
 
-    fun js(code: String) { if (::web.isInitialized) runOnUiThread { try { web.evaluateJavascript(code, null) } catch (e: Exception) {} } }
-
-    // ---------- permissions ----------
-    private fun handleWebPerm(req: PermissionRequest) {
-        val origin = req.origin
-        if (origin == null || !origin.host.equals(site.host, true)) { req.deny(); return }
-        webPerm?.deny()
-        webPerm = req
-        val need = mutableListOf<String>()
-        req.resources.forEach {
-            when (it) {
-                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> need += Manifest.permission.RECORD_AUDIO
-                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> need += Manifest.permission.CAMERA
-            }
-        }
-        webPermRes = need.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
-        if (webPermRes.isEmpty()) grantWebPerm() else webPermLauncher.launch(webPermRes)
+    fun js(code: String) {
+        if (!::web.isInitialized) return
+        runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
     }
 
-    private fun grantWebPerm() {
-        val req = webPerm ?: return
-        webPerm = null
-        val ok = req.resources.filter {
-            when (it) {
-                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> true
-                else -> false
-            }
+    /** Shows a message in the page's own toast when it is on screen, otherwise as an Android toast. */
+    fun toast(message: String) = runOnUiThread {
+        if (isDestroyed) return@runOnUiThread
+        val fallback = { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+        if (!onBibley) { fallback(); return@runOnUiThread }
+        web.evaluateJavascript("(function(m){if(window.BibleyToast&&BibleyToast.show){BibleyToast.show(m);return true}return false})(${JSONObject.quote(message)})") {
+            if (it != "true") fallback()
+        }
+    }
+
+    // ---------- permissions ----------
+
+    fun chooseFiles(chooser: Intent, cb: ValueCallback<Array<Uri>>): Boolean {
+        fileCallback?.onReceiveValue(null)
+        fileCallback = cb
+        return try {
+            fileLauncher.launch(chooser)
+            true
+        } catch (e: ActivityNotFoundException) {
+            fileCallback = null
+            false
+        }
+    }
+
+    private fun granted(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun androidPermissionFor(resource: String) = when (resource) {
+        PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Manifest.permission.RECORD_AUDIO
+        PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Manifest.permission.CAMERA
+        else -> null
+    }
+
+    fun handleWebPermission(req: PermissionRequest) {
+        if (!req.origin.host.equals(site.host, true)) { req.deny(); return }
+        webPermission?.deny()
+        webPermission = req
+        val missing = req.resources.mapNotNull(::androidPermissionFor).filterNot(::granted).toTypedArray()
+        if (missing.isEmpty()) grantWebPermission() else webPermissionLauncher.launch(missing)
+    }
+
+    fun cancelWebPermission(req: PermissionRequest) { if (webPermission == req) webPermission = null }
+
+    private fun grantWebPermission() {
+        val req = webPermission ?: return
+        webPermission = null
+        val allowed = req.resources.filter { res ->
+            res == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID || androidPermissionFor(res)?.let(::granted) == true
         }.toTypedArray()
-        if (ok.isEmpty()) req.deny() else req.grant(ok)
+        if (allowed.isEmpty()) req.deny() else req.grant(allowed)
     }
 
     fun requestMic(cb: (Boolean) -> Unit) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { cb(true); return }
-        micCb = cb
+        if (granted(Manifest.permission.RECORD_AUDIO)) { cb(true); return }
+        micCallback = cb
         micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     fun requestNotifications() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            P.of(this).edit().putBoolean(P.NOTIF_ASKED, true).apply()
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS); return
-            }
+        if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+            Prefs.of(this).edit().putBoolean(Prefs.NOTIF_ASKED, true).apply()
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
         }
-        if (!Alarms.canNotify(this)) {
-            val i = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
-                    else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
-            try { startActivity(i) } catch (e: Exception) {}
-        }
+        if (!Alarms.canNotify(this)) openNotificationSettings()
+        reportNotificationPermission()
+    }
+
+    private fun reportNotificationPermission() {
+        val state = JSONObject.quote(WebNotifications.permission(this))
+        js("window.BibleyDevice&&window.BibleyDevice.refresh&&window.BibleyDevice.refresh();window.__bibleyNotify&&window.__bibleyNotify.perm($state)")
+    }
+
+    fun openNotificationSettings() {
+        val i = if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        runCatching { startActivity(i) }
     }
 
     // ---------- look ----------
-    fun setBarColor(c: Int) {
-        barColor = c
-        root.setBackgroundColor(c)
-        val light = ColorUtils.calculateLuminance(c) > 0.55
+
+    fun setBarColor(color: Int) {
+        root.setBackgroundColor(color)
+        val light = ColorUtils.calculateLuminance(color) > 0.55
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = light
             isAppearanceLightNavigationBars = light
         }
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun buildSplash(): View = FrameLayout(this).apply {
-        setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.navy))
-        isClickable = true
-        addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.splash_logo) },
-            FrameLayout.LayoutParams(dp(132), dp(132), Gravity.CENTER))
-    }
-
-    private fun hideSplash() {
-        if (splash.visibility != View.VISIBLE || splash.alpha < 1f) return
-        splash.animate().alpha(0f).setDuration(220).withEndAction { splash.visibility = View.GONE }.start()
-    }
-
-    private fun showError() {
-        hideSplash()
-        if (errorView != null) return
-        val gold = ContextCompat.getColor(this, R.color.gold)
-        val v = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.navy))
-            setPadding(dp(32), dp(32), dp(32), dp(32)); isClickable = true
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.splash_logo) }, LinearLayout.LayoutParams(dp(96), dp(96)))
-            addView(TextView(this@MainActivity).apply {
-                text = "Bibley can't reach the internet"
-                setTextColor(gold); textSize = 19f; gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(8))
-                typeface = android.graphics.Typeface.SERIF
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "The first launch needs a connection. After that, chapters you've read work offline."
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink_dim)); textSize = 14f; gravity = Gravity.CENTER
-            })
-            addView(Button(this@MainActivity, null, android.R.attr.borderlessButtonStyle).apply {
-                text = "Try again"; isAllCaps = false; textSize = 15f
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.navy_dark)); setBackgroundResource(R.drawable.gold_btn)
-                setPadding(dp(28), 0, dp(28), 0)
-                setOnClickListener { hideError(); if (web.url.isNullOrEmpty() || web.url == "about:blank") web.loadUrl(startUrl()) else web.reload() }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)).apply { topMargin = dp(24) })
+    fun showFullscreen(view: View) {
+        root.addView(view, matchParent())
+        WindowInsetsControllerCompat(window, root).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        errorView = v
-        content.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    private fun hideError() { errorView?.let { content.removeView(it) }; errorView = null }
-
-    private fun hideCustom() {
-        val v = customView ?: return
-        root.removeView(v); customView = null
-        customCb?.onCustomViewHidden(); customCb = null
+    fun hideFullscreen(view: View) {
+        root.removeView(view)
         WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.systemBars())
     }
 
     // ---------- lifecycle ----------
+
     override fun onResume() {
         super.onResume()
         BibleyApp.activity = WeakReference(this)
         web.onResume()
         Updater.checkIfDue(this)
         Widgets.refreshAll(this)
-        val end = P.of(this).getLong(P.FOCUS_END, 0)
-        if (end in 1..System.currentTimeMillis()) Alarms.stopFocus(this, completed = true)
+        val app = applicationContext
+        BibleyApp.appScope.launch(Dispatchers.IO) { Alarms.settleFocus(app) }
     }
 
     override fun onPause() {
-        CookieManager.getInstance().flush()
-        // Keep audio and calls going in the background; otherwise let WebView idle.
+        // flush() writes to disk and can block, so keep it off the main thread.
+        BibleyApp.appScope.launch(Dispatchers.IO) { CookieManager.getInstance().flush() }
+        // Keep audio, read-aloud and calls going in the background; otherwise let the WebView idle.
         if (!MediaService.isPlaying) web.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
         speech.destroy()
+        tts.destroy()
         llm.detach()
         if (BibleyApp.activity?.get() === this) BibleyApp.activity = null
-        try { (web.parent as? ViewGroup)?.removeView(web); web.destroy() } catch (e: Exception) {}
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
         super.onDestroy()
     }
 }

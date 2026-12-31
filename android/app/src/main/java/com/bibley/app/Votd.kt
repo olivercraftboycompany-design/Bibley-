@@ -1,6 +1,8 @@
 package com.bibley.app
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -8,7 +10,7 @@ import java.net.URLEncoder
 import java.util.Calendar
 import java.util.TimeZone
 
-/** Verse of the Day, chosen exactly like the web app (bundle-features.js votdRef). */
+/** Verse of the Day, picked exactly like the web app (bundle-features.js votdRef). */
 object Votd {
     private val LIST = arrayOf(
         "Jeremiah 29:11", "Philippians 4:13", "Isaiah 41:10", "Joshua 1:9", "Romans 8:28", "Proverbs 3:5", "Proverbs 3:6", "Psalm 23:1", "Matthew 11:28", "John 3:16",
@@ -36,24 +38,33 @@ object Votd {
 
     data class Verse(val ref: String, val text: String)
 
-    /** Cached text for today, or just the reference when not fetched yet. */
+    /** Today's verse from the cache, or just the reference when the text hasn't been fetched yet. */
     fun cached(c: Context): Verse {
-        val p = P.of(c); val day = today(); val ref = refFor(day)
-        return if (p.getString(P.VOTD_DATE, "") == day && p.getString(P.VOTD_REF, "") == ref) Verse(ref, p.getString(P.VOTD_TEXT, "") ?: "") else Verse(ref, "")
+        val p = Prefs.of(c)
+        val day = today()
+        val ref = refFor(day)
+        val fresh = p.getString(Prefs.VOTD_DATE, "") == day && p.getString(Prefs.VOTD_REF, "") == ref
+        return Verse(ref, if (fresh) p.getString(Prefs.VOTD_TEXT, "").orEmpty() else "")
     }
 
-    /** Blocking: fetch today's text (WEB) if not cached. Call off the main thread. */
-    fun fetch(c: Context): Verse {
+    /** Today's text (WEB) from bible-api.com, cached for the day. Returns the reference alone when offline. */
+    suspend fun fetch(c: Context): Verse = withContext(Dispatchers.IO) {
         val have = cached(c)
-        if (have.text.isNotEmpty()) return have
-        return try {
+        if (have.text.isNotEmpty()) return@withContext have
+        runCatching {
             val url = URL("https://bible-api.com/" + URLEncoder.encode(have.ref, "UTF-8").replace("+", "%20") + "?translation=web")
-            val conn = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; setRequestProperty("Accept", "application/json") }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Accept", "application/json")
+            }
+            val body = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
             val text = JSONObject(body).optString("text").replace(Regex("\\s+"), " ").trim()
-            if (text.isNotEmpty()) P.of(c).edit().putString(P.VOTD_DATE, today()).putString(P.VOTD_REF, have.ref).putString(P.VOTD_TEXT, text).apply()
+            if (text.isNotEmpty()) {
+                Prefs.of(c).edit().putString(Prefs.VOTD_DATE, today()).putString(Prefs.VOTD_REF, have.ref)
+                    .putString(Prefs.VOTD_TEXT, text).apply()
+            }
             Verse(have.ref, text)
-        } catch (e: Exception) { have }
+        }.getOrDefault(have)
     }
 }

@@ -19,15 +19,23 @@ import java.util.TimeZone
 object Wisdom {
     data class Passage(val ref: String, val text: String, val note: String)
 
-    private fun list(c: Context): JSONArray =
-        JSONArray(c.assets.open("wisdom.json").bufferedReader().use { it.readText() })
+    @Volatile private var passages: List<Passage>? = null
+
+    /** Parsed once per process; widget redraws run off the main thread and reuse it. */
+    private fun list(c: Context): List<Passage> = passages ?: synchronized(this) {
+        passages ?: run {
+            val arr = JSONArray(c.assets.open("wisdom.json").bufferedReader().use { it.readText() })
+            List(arr.length()) { i -> arr.getJSONObject(i).let { Passage(it.getString("ref"), it.getString("text"), it.getString("note")) } }
+                .also { passages = it }
+        }
+    }
 
     private fun gcd(a: Int, b: Int): Int = if (b != 0) gcd(b, a % b) else a
 
     /** Same choice as pick() in bibley-wisdom.js, for the phone's local date. */
     fun today(c: Context, now: Calendar = Calendar.getInstance()): Passage {
         val all = list(c)
-        val size = all.length()
+        val size = all.size
         var step = 53
         while (gcd(step, size) != 1) step++
         val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
@@ -35,8 +43,7 @@ object Wisdom {
             set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
         }
         val day = Math.floorDiv(utc.timeInMillis, 86_400_000L)
-        val o = all.getJSONObject(Math.floorMod(day * step + 11, size.toLong()).toInt())
-        return Passage(o.getString("ref"), o.getString("text"), o.getString("note"))
+        return all[Math.floorMod(day * step + 11, size.toLong()).toInt()]
     }
 
     fun views(c: Context): RemoteViews {
@@ -77,12 +84,14 @@ object Wisdom {
 
 class WisdomWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        m.updateAppWidget(ids, Wisdom.views(c))
-        Wisdom.scheduleRollover(c)
+        goAsyncIo {
+            m.updateAppWidget(ids, Wisdom.views(c))
+            Wisdom.scheduleRollover(c)
+        }
     }
 
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == ACTION_ROLLOVER) Wisdom.update(c) else super.onReceive(c, i)
+        if (i.action == ACTION_ROLLOVER) goAsyncIo { Wisdom.update(c) } else super.onReceive(c, i)
     }
 
     override fun onDisabled(c: Context) {

@@ -21,14 +21,14 @@ data class EditorialPalette(
     val isDarkBars: Boolean,
 )
 
+/** The page's Light / Sepia / Dark palette, remembered from its theme colour so native screens match it. */
 object AppThemeTokens {
-    private const val PREFS = "bibley"
     private const val KEY_MODE = "themeMode"
     private const val KEY_BG = "themeBgColor"
 
-    val CORNER_RADIUS_DP = 6f
-    val BUTTON_RADIUS_DP = 4f
-    val BORDER_WIDTH_PX = 1
+    private const val CORNER_RADIUS_DP = 6f
+    private const val BUTTON_RADIUS_DP = 4f
+    private const val BORDER_WIDTH_PX = 1
 
     val LIGHT = EditorialPalette(
         mode = BibleyThemeMode.LIGHT,
@@ -69,9 +69,10 @@ object AppThemeTokens {
         isDarkBars = true,
     )
 
+    /** Remembers the palette that matches the page's background, and returns it. */
     fun saveFromWebColor(context: Context, color: Int): EditorialPalette {
         val mode = inferMode(color)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        Prefs.of(context).edit()
             .putString(KEY_MODE, mode.name)
             .putInt(KEY_BG, color)
             .apply()
@@ -79,11 +80,8 @@ object AppThemeTokens {
     }
 
     fun current(context: Context): EditorialPalette {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_MODE, BibleyThemeMode.SEPIA.name)
-        val mode = runCatching { BibleyThemeMode.valueOf(raw ?: "SEPIA") }
-            .getOrDefault(BibleyThemeMode.SEPIA)
-        return paletteFor(mode)
+        val raw = Prefs.of(context).getString(KEY_MODE, null)
+        return paletteFor(BibleyThemeMode.entries.firstOrNull { it.name == raw } ?: BibleyThemeMode.SEPIA)
     }
 
     fun paletteFor(mode: BibleyThemeMode): EditorialPalette = when (mode) {
@@ -113,7 +111,7 @@ object AppThemeTokens {
             shape = GradientDrawable.RECTANGLE
             setColor(palette.surface)
             cornerRadius = dp(context, radiusDp)
-            setStroke(BORDER_WIDTH_PX.coerceAtLeast(1), palette.border)
+            setStroke(BORDER_WIDTH_PX, palette.border)
         }
 
     fun buttonDrawable(
@@ -125,13 +123,10 @@ object AppThemeTokens {
         shape = GradientDrawable.RECTANGLE
         setColor(fillColor)
         cornerRadius = dp(context, radiusDp)
-        if (strokeColor != null) {
-            setStroke(BORDER_WIDTH_PX.coerceAtLeast(1), strokeColor)
-        }
+        if (strokeColor != null) setStroke(BORDER_WIDTH_PX, strokeColor)
     }
 
-    fun dp(context: Context, value: Float): Float =
-        value * context.resources.displayMetrics.density
+    private fun dp(context: Context, value: Float): Float = value * context.resources.displayMetrics.density
 
     fun dpInt(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()

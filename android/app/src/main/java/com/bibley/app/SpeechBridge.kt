@@ -45,7 +45,6 @@ class SpeechBridge(a: MainActivity) : Bridge(a) {
         if (!SpeechRecognizer.isRecognitionAvailable(a)) {
             emit("error", JSONObject().put("error", "service-not-allowed")); end(); return
         }
-        if (rec == null) rec = SpeechRecognizer.createSpeechRecognizer(a).apply { setRecognitionListener(listener) }
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
@@ -56,7 +55,8 @@ class SpeechBridge(a: MainActivity) : Bridge(a) {
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
         }
-        try { rec!!.startListening(i) } catch (e: Exception) { emit("error", JSONObject().put("error", "audio-capture")); end() }
+        val r = rec ?: SpeechRecognizer.createSpeechRecognizer(a).apply { setRecognitionListener(listener) }.also { rec = it }
+        runCatching { r.startListening(i) }.onFailure { emit("error", JSONObject().put("error", "audio-capture")); end() }
     }
 
     private val listener = object : RecognitionListener {
@@ -97,7 +97,7 @@ class SpeechBridge(a: MainActivity) : Bridge(a) {
     }
 
     private fun finish(err: String?) {
-        try { rec?.cancel() } catch (e: Exception) {}
+        runCatching { rec?.cancel() }
         if (err != null && id != null) emit("error", JSONObject().put("error", err))
         end()
     }
@@ -114,5 +114,8 @@ class SpeechBridge(a: MainActivity) : Bridge(a) {
         a.js("window.__bibleySR&&window.__bibleySR.on(" + JSONObject.quote(sid) + "," + JSONObject.quote(type) + "," + JSONObject.quote(data?.toString() ?: "") + ")")
     }
 
-    fun destroy() { try { rec?.destroy() } catch (e: Exception) {}; rec = null }
+    fun destroy() {
+        runCatching { rec?.destroy() }
+        rec = null
+    }
 }
