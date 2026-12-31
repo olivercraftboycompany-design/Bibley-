@@ -35,7 +35,8 @@ User data stays in the web's **localStorage keys, same names, same JSON** (`WebK
   then gets a `bibley-native-store` event `{keys:[…]}`;
 - an unpushed native change wins over an older web snapshot (`MirrorMerge`, unit-tested);
 - repositories edit the web's JSON objects in place, so fields they don't know survive.
-- Data in IndexedDB: `BibleyData`… `WebStorageBridge.exportIndexedDb(db, store)` returns `[{key, value}]`.
+- Data the web keeps in IndexedDB (not localStorage) is not mirrored into Room. A feature that needs it reads it on
+  demand with `WebStorageBridge.exportIndexedDb(database, store)`, which returns the store as `[{key, value}]`.
 
 Never invent a new storage format for data the web also shows. Native-only settings go in `NativeSettings` (DataStore).
 

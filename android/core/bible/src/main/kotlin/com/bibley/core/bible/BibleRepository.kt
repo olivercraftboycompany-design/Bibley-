@@ -29,6 +29,12 @@ interface BibleFileCache {
     fun write(id: String, bytes: ByteArray)
 }
 
+data class SearchHit(val bookIdx: Int, val chapter: Int, val verse: Int, val text: String)
+
+internal fun normalize(s: String): String =
+    java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ").replace(Regex("\\s+"), " ").trim()
+
 class NotInTranslationException : Exception("not-in-this-translation")
 
 /**
@@ -83,6 +89,35 @@ class BibleRepository(
             "NET" -> net(version, bookIdx, chapter)
             "MANUSCRIPT" -> throw UnsupportedOperationException("Original-language text opens in the web reader for now")
             else -> bibleApi(e.bibleApi ?: version, version, bookIdx, chapter)
+        }
+    }
+
+    /** True when [version] has a whole-Bible file (bundled or downloadable), so it can be searched offline. */
+    fun searchable(version: String): Boolean = catalog.entry(version)?.source.let { it == "BUNDLED" || it == "REMOTE_FILE" }
+
+    /**
+     * Keyword search over a whole Bible, like the web's: every word must appear, case- and accent-insensitive.
+     * Returns (bookIdx, chapter, verse, text).
+     */
+    suspend fun search(version: String, query: String, limit: Int = 300): List<SearchHit> {
+        val words = normalize(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty() || !searchable(version)) return emptyList()
+        val d = wholeBible(version)
+        return withContext(Dispatchers.Default) {
+            val out = ArrayList<SearchHit>()
+            val books = d["b"] as JsonArray
+            loop@ for (b in books.indices) {
+                val chs = books[b] as? JsonArray ?: continue
+                for (c in chs.indices) {
+                    val vs = chs[c] as? JsonArray ?: continue
+                    for (v in vs.indices) {
+                        val t = (vs[v] as? JsonPrimitive)?.content ?: continue
+                        val n = normalize(t)
+                        if (words.all { n.contains(it) }) { out += SearchHit(b, c + 1, v + 1, t); if (out.size >= limit) break@loop }
+                    }
+                }
+            }
+            out
         }
     }
 

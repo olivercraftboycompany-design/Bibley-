@@ -9,6 +9,8 @@ object WebKeys {
     const val LAST_POSITION = "bible_last_pos_v1"
     const val VERSION_A = "bible_version_a_v1"
     const val VERSION_B = "bible_version_b_v1"
+    const val STUDY_PREFS = "bibley_study_v1"      // {words, xref, fathers, red, comm}
+    const val SECTIONS_PREFS = "bibley_sections_v1" // {head, ctx}
 
     // App-wide
     const val SETTINGS = "bibley_settings_v2"

@@ -55,6 +55,19 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest :core:model:test :core:network:test :core:bible:test assembleDebug assembleRelease -PversionCode=${{ github.run_number }}
 
+      - name: Screenshots (Roborazzi, light + dark at 411 dp)
+        working-directory: android
+        run: ./gradlew --no-daemon recordRoborazziDebug
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ github.run_number }}
+          path: android/build/shots/
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

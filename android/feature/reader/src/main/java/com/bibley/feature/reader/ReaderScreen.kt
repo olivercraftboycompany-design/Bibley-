@@ -1,0 +1,230 @@
+package com.bibley.feature.reader
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import com.bibley.core.data.BibleyData
+import com.bibley.core.model.Books
+import com.bibley.core.model.Chapter
+import com.bibley.core.model.store.verseKey
+import com.bibley.core.ui.Bibley
+import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.BibleyIcons
+import com.bibley.core.ui.nav.Navigator
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+@Composable
+fun ReaderRoute(nav: Navigator) {
+    val ctx = LocalContext.current
+    val data = remember { BibleyData.get(ctx) }
+    val scope = rememberCoroutineScope()
+    val rc = remember {
+        ReaderController(scope, data.bible, data.extras, data.kv, data.highlights, data.bookmarks, data.position)
+    }
+    val imported by data.settings.webImportedAt.collectAsState(initial = -1L)
+    // Wait for the one-time import of the web reader's saved place, so existing users open where they left off.
+    LaunchedEffect(imported > 0L) { rc.start() }
+    LaunchedEffect(rc) { data.position.observe().distinctUntilChanged().collect { rc.follow(it) } }
+    ReaderScreen(rc, nav)
+}
+
+private enum class Sheet { NONE, VERSIONS, VERSIONS_B, BOOKS, SEARCH, VERSE }
+
+@Composable
+fun ReaderScreen(rc: ReaderController, nav: Navigator) {
+    val c = Bibley.colors
+    val hl by rc.highlights.observe().collectAsState(initial = emptyMap())
+    val bms by rc.bookmarks.observe().collectAsState(initial = emptyList())
+    var sheet by remember { mutableStateOf(Sheet.NONE) }
+    val marked = bms.any { it.bookIdx == rc.bookIdx && it.chapter == rc.chapter }
+
+    Column(Modifier.fillMaxSize().background(c.background)) {
+        ReaderHeader(
+            title = "${Books[rc.bookIdx].displayName} ${rc.chapter}",
+            version = rc.catalog.shortName(rc.versionA),
+            compare = rc.compare, marked = marked,
+            onBooks = { sheet = Sheet.BOOKS }, onVersion = { sheet = Sheet.VERSIONS },
+            onCompare = rc::toggleCompare, onBookmark = { rc.toggleBookmark() }, onSearch = { sheet = Sheet.SEARCH },
+        )
+        Box(Modifier.weight(1f)) {
+            val scroll = rememberScrollState()
+            LaunchedEffect(rc.bookIdx, rc.chapter, rc.versionA) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)) {
+                if (rc.compare) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true) { sheet = Sheet.VERSIONS }
+                        PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true) { sheet = Sheet.VERSIONS_B }
+                    }
+                } else {
+                    PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false) { sheet = Sheet.VERSIONS }
+                }
+                ChapterNav(onPrev = rc::prev, onNext = rc::next)
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    // Verse tapped: open the action sheet.
+    LaunchedEffect(rc.selected) { if (rc.selected != null && sheet == Sheet.NONE) sheet = Sheet.VERSE }
+
+    when (sheet) {
+        Sheet.VERSIONS, Sheet.VERSIONS_B -> VersionPicker(
+            catalog = rc.catalog, current = if (sheet == Sheet.VERSIONS) rc.versionA else rc.versionB,
+            onPick = { rc.setVersion(it, paneB = sheet == Sheet.VERSIONS_B); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
+        Sheet.BOOKS -> BookPicker(rc.bookIdx, onPick = { b, ch -> rc.go(b, ch); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
+        Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> rc.go(b, ch); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE })
+        Sheet.VERSE -> {
+            val v = rc.selected
+            if (v != null) VerseActions(
+                ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v",
+                color = hl[verseKey(rc.bookIdx, rc.chapter, v)]?.color,
+                onColor = { rc.highlight(v, it) },
+                onMore = {
+                    // Everything else a verse offers (notes, share, study, AI…) is still the web's verse sheet.
+                    sheet = Sheet.NONE; rc.selected = null
+                    nav.openWeb(webVerseScript(rc.bookIdx, rc.chapter, v, rc.versionA))
+                },
+                onDismiss = { sheet = Sheet.NONE; rc.selected = null },
+            )
+        }
+        Sheet.NONE -> Unit
+    }
+}
+
+/** Opens the web reader on this verse and taps it there, which shows the web's verse sheet. */
+fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String): String =
+    "(function(){var C=window.BibleyCore;if(C&&C.goTo){try{C.goTo($bookIdx,$chapter,$verse)}catch(e){}}" +
+        "setTimeout(function(){var s=document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"$verse\"]');if(s)s.click()},700)})()"
+
+@Composable
+private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<String, com.bibley.core.model.store.Highlight>,
+                     modifier: Modifier, compact: Boolean, onVersion: () -> Unit) {
+    val c = Bibley.colors
+    Column(modifier) {
+        when (pane) {
+            Pane.Loading -> Text("Loading\u2026", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.padding(vertical = 40.dp))
+            is Pane.Failed -> Text(pane.message, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.padding(vertical = 40.dp))
+            is Pane.Ready -> {
+                val ch = pane.chapter
+                ChapterHeading(rc, ch, compact, onVersion)
+                val entry = rc.catalog[version]
+                val decor = ChapterDecor(
+                    highlights = hl.values.filter { it.bookIdx == ch.bookIdx && it.chapter == ch.chapter && it.verse != null }.associate { it.verse!! to it.color }
+                        .ifEmpty { ch.verses.mapNotNull { v -> hl[verseKey(ch.bookIdx, ch.chapter, v.number)]?.let { v.number to it.color } }.toMap() },
+                    sections = if (rc.sectionsOn) rc.extras.sections(ch.bookIdx, ch.chapter, version) else emptyList(),
+                    red = { v -> rc.extras.redLetter(ch.bookIdx, ch.chapter, v) },
+                    redOn = rc.redOn,
+                    isKjv = version == "kjv" && !rc.compare,
+                    selected = rc.selected,
+                )
+                val dir = if (entry?.rtl == true) LayoutDirection.Rtl else LayoutDirection.Ltr
+                CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                    ChapterText(ch, decor, onVerse = { rc.selected = it })
+                }
+                entry?.license?.takeIf { it != "public domain" }?.let {
+                    Text("${entry.label} \u2014 $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, onVersion: () -> Unit) {
+    val c = Bibley.colors
+    val book = Books[ch.bookIdx]
+    Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
+        Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(), style = MaterialTheme.typography.labelMedium,
+            color = c.gold, modifier = Modifier.clickable(onClick = onVersion))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
+                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
+            Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = c.gold))
+        }
+    }
+}
+
+private fun sourceLabel(rc: ReaderController, v: String): String = when (rc.catalog[v]?.source) {
+    com.bibley.core.model.TextSource.BUNDLED -> "offline"
+    com.bibley.core.model.TextSource.REMOTE_FILE -> "downloads once"
+    com.bibley.core.model.TextSource.BOLLS -> "live"
+    else -> "live"
+}
+
+@Composable
+private fun ReaderHeader(
+    title: String, version: String, compare: Boolean, marked: Boolean,
+    onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
+) {
+    val c = Bibley.colors
+    Column {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            HeaderIcon(BibleyIcons.Book, "Books", false, onBooks)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 6.dp))
+            Box(Modifier.clip(RoundedCornerShape(50)).background(c.surface).clickable(onClick = onVersion).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text(version, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.ink)
+            }
+            HeaderIcon(BibleyIcons.Compare, "Compare translations", compare, onCompare)
+            HeaderIcon(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", marked, onBookmark)
+            HeaderIcon(BibleyIcons.Search, "Search verses", false, onSearch)
+        }
+        HorizontalDivider(color = c.border)
+    }
+}
+
+@Composable
+private fun HeaderIcon(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    val c = Bibley.colors
+    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = if (on) c.gold else c.inkSoft, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun ChapterNav(onPrev: () -> Unit, onNext: () -> Unit) {
+    val c = Bibley.colors
+    Row(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf("\u2039 Previous" to onPrev, "Next \u203a" to onNext).forEach { (t, f) ->
+            Box(Modifier.widthIn(min = 120.dp).clip(RoundedCornerShape(50)).background(c.surface).clickable(onClick = f).padding(horizontal = 18.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center) { Text(t, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
