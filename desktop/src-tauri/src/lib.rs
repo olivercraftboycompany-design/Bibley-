@@ -4,6 +4,9 @@ use tauri::window::Color;
 use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(target_os = "linux")]
+mod linux_webkit;
+
 /// Runs before Bibley's scripts on every page load (service worker off, external links, no native dialogs).
 const SHIM: &str = include_str!("../shim.js");
 
@@ -48,6 +51,13 @@ fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Linux: WebKitGTK reports the page as cross-origin isolated (COOP/COEP below) but only exposes SharedArrayBuffer
+    // when this JavaScriptCore option is on. Offline AI (wllama) needs it to run on several CPU threads.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("JSC_useSharedArrayBuffer").is_none() {
+        std::env::set_var("JSC_useSharedArrayBuffer", "1");
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![open_external])
@@ -55,7 +65,7 @@ pub fn run() {
             let nav_handle = app.handle().clone();
             let popup_handle = app.handle().clone();
 
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Bibley")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(380.0, 520.0)
@@ -94,6 +104,18 @@ pub fn run() {
                     true
                 })
                 .build()?;
+
+            // Linux: switch on WebKitGTK's storage features (OPFS for offline AI models), then reload so the page sees them.
+            #[cfg(target_os = "linux")]
+            window.with_webview(|webview| {
+                let view = webview.inner();
+                if linux_webkit::enable_features(&view) {
+                    use webkit2gtk::WebViewExt;
+                    view.reload();
+                }
+            })?;
+            #[cfg(not(target_os = "linux"))]
+            let _ = window;
             Ok(())
         })
         .run(tauri::generate_context!())

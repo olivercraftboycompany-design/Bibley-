@@ -35,6 +35,10 @@ The installers are **not code-signed** (signing certificates cost money):
   offline AI (wllama) can use several CPU threads. Windows (WebView2) uses `credentialless`, like the web's service worker.
   macOS and Linux (WebKit) use `require-corp`, the only value WebKit supports. Bibley falls back to single-thread wllama
   by itself whenever the page isn't isolated.
+- Linux (WebKitGTK) needs two more switches, both set in `src-tauri/src`: `JSC_useSharedArrayBuffer=1` (WebKitGTK reports
+  the page as isolated but hides `SharedArrayBuffer` without it) and the WebKit features `StorageAPI` and `FileSystem`
+  (`navigator.storage` and the private file system where the offline AI keeps its downloaded models; off by default in
+  WebKitGTK). `linux_webkit.rs` looks the feature API up at run time, so older WebKitGTK still starts, just without them.
 - `src-tauri/shim.js` runs before Bibley's scripts: it turns the service worker off (the files are already on disk),
   opens links to other sites in the system browser, and replaces native `alert`/`confirm`/`prompt` boxes (Bibley already
   uses its own dialogs; the shim only catches stragglers). `src-tauri/src/lib.rs` also sends any navigation or new window
