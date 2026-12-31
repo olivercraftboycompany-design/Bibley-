@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +97,7 @@ fun VersionPicker(catalog: VersionCatalog, current: String, onPick: (String) -> 
             val vs = if (needle.isEmpty() || g.name.lowercase().contains(needle)) g.versions else g.versions.filter { it.label.lowercase().contains(needle) || it.id.contains(needle) }
             if (vs.isEmpty()) null else g.name to vs
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().testTag("versionList")) {
             groups.forEach { (name, vs) ->
                 item(key = "g:$name") {
                     Text(name.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.gold, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))

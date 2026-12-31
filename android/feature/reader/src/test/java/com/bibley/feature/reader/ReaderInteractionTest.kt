@@ -5,13 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -115,15 +114,14 @@ class ReaderInteractionTest {
         compose.onNodeWithText("Search 151 versions or languages").assertExists()
         shot("versions", look)
         // Every version is in the list: scroll to the last one of the last group.
-        val first = rc.catalog.groups.first().name.uppercase()
         val last = rc.catalog.groups.last().versions.last().label
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(first))).performScrollToNode(hasText(last))
+        compose.onNodeWithTag("versionList").performScrollToNode(hasText(last))
         compose.onNodeWithText(last).assertExists()
         // Filter and pick: the choice is saved where the web keeps it.
         compose.onNode(hasSetTextAction()).performTextInput("Berean")
         compose.onNodeWithText("BSB \u2014 Berean Standard Bible (modern)").performClick()
         compose.await(20_000) { (rc.paneA as? Pane.Ready)?.chapter?.version == "bsb" }
-        assertEquals("bsb", runBlocking { kv.get(WebKeys.VERSION_A) })
+        compose.await(5_000) { runBlocking { kv.get(WebKeys.VERSION_A) } == "bsb" }
         compose.await(5_000) { json(WebKeys.LAST_POSITION)?.jsonObject?.get("version")?.jsonPrimitive?.content == "bsb" }
     }
 
