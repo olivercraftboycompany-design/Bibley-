@@ -78,6 +78,7 @@ class ScreenshotTest {
     @Test fun lostWarning() = shot("10-lostbooks-warning", "I understand") { LostBooksScreen(nav) }
     @Test fun lostLibrary() = shot("11-lostbooks-library", "Tobit", setup = { it.lostWarningAccepted = true }) { LostBooksScreen(nav) }
     @Test fun lostRead() = shot("12-lostbooks-read", "But of the Jews") { LostReadScreen(nav, "gospelpeter", 0) }
+    @Test fun words() = shot("14-words", "Thus") { com.bibley.feature.reference.ui.WordsScreen(nav, 42, 3, 16, "kjv") }
     @Test fun wisdom() = shot("13-wisdom", "Reflection", InMemoryKvStore(mapOf(RefKeys.WISDOM_DAYS to """["2026-12-29","2026-12-30"]"""))) {
         WisdomScreen(nav, "today", LocalDate.parse("2026-12-31"))
     }

@@ -22,6 +22,7 @@ import com.bibley.feature.reference.ui.LostBooksScreen
 import com.bibley.feature.reference.ui.LostReadScreen
 import com.bibley.feature.reference.ui.ReferenceHubScreen
 import com.bibley.feature.reference.ui.WisdomScreen
+import com.bibley.feature.reference.ui.WordsScreen
 
 /**
  * Routes of the native reference tools. Top-level ones (the hub and each tool) also have a web fallback script in the
@@ -47,6 +48,7 @@ object RefRoutes {
     val LOST_READ = Routes.web("reference-lostbooks-read")                // id, c
     val LOST_ABOUT = Routes.web("reference-lostbooks-about")
     val WISDOM = Routes.web("reference-wisdom")                           // tab = today | past | saved
+    val WORDS = Routes.web("reference-words")                             // b, c, v (0-based book, KJV numbering), version
     /** Not native: Bible maps open in the web app. */
     val MAPS = Routes.web("reference-maps")
 
@@ -83,6 +85,9 @@ object ReferenceFeature : Feature {
         NativeScreen(RefRoutes.LOST_BOOK) { nav, a -> LostBookScreen(nav, a["id"].orEmpty()) },
         NativeScreen(RefRoutes.LOST_READ) { nav, a -> LostReadScreen(nav, a["id"].orEmpty(), a["c"]?.toIntOrNull() ?: 0) },
         NativeScreen(RefRoutes.LOST_ABOUT) { nav, _ -> LostBooksAboutScreen(nav) },
+        NativeScreen(RefRoutes.WORDS) { nav, a ->
+            WordsScreen(nav, a["b"]?.toIntOrNull() ?: 0, a["c"]?.toIntOrNull() ?: 1, a["v"]?.toIntOrNull() ?: 1, a["version"] ?: "kjv")
+        },
         NativeScreen(RefRoutes.WISDOM) { nav, a -> WisdomScreen(nav, a["tab"] ?: "today") },
     )
 }

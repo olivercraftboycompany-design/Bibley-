@@ -31,6 +31,7 @@ class RefGraph(http: Http, disk: RefDiskCache, private val bundled: RefBundled, 
     val lexicon = Lexicon(files)
     val fathers = FathersLibrary(files)
     val lostBooks = LostBooks(files)
+    val words = com.bibley.feature.reference.data.OriginalWords(files)
     val fathersStore = FathersStore(kv)
     val lostStore = LostBooksStore(kv)
     val wisdom = WisdomStore(kv)
