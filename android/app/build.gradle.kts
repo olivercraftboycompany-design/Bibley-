@@ -120,6 +120,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:ui"))
     implementation(project(":feature:reader"))
+    implementation(project(":feature:fellowship"))
 
     testImplementation("junit:junit:4.13.2")
 }
