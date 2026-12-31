@@ -438,6 +438,8 @@
 
   const INDEX = [
     ["Tips", "tips help guide guides how to features shortcuts faq tutorial learn search", "tips", ""],
+    ["Settings guide (video)", "settings guide video tour watch how to customize walkthrough tutorial", "tips", "guide"],
+    ["Get the Bibley app", "get app download install android apk desktop windows mac linux iphone ipad home screen", "getapp", ""],
     ["Join the Bibley Discord", "discord community chat server join bibley discord help feedback", "about", "discord"],
     ["Offline Bibles", "offline bibles save for offline download translation saved no internet storage kjv bsb web", "offline", ""],
     ["Account & Cloud Sync", "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password", "account", "acct"],
@@ -493,7 +495,7 @@
   ];
   const canCheckUpdate = () => !!(window.AndroidApp && typeof window.AndroidApp.checkForUpdate === "function");
   if (canCheckUpdate()) INDEX.push(["Check for updates", "check for updates update app new version android apk", "about", "upd"]);
-  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
+  const PG_NAMES = { offline: "Offline Bibles", tips: "Tips", getapp: "Get the Bibley app", account: "Account & Cloud Sync", aiengine: "Bibley AI \u00b7 AI Engine", appearance: "Appearance", reading: "Reading", modes: "Modes", home: "Home & navigation", widgets: "Widgets", device: "Notifications & device", study: "Study & notes", audio: "Audio", data: "Data & backup", privacy: "Privacy", about: "About", tester: "Tester", explore: "Maps, images & friends", appbg: "Tester \u00b7 App background", potter: "The Potter\u2019s Wheel" };
   const PW_READ = ["vnum", "layout", "sections", "sectionctx", "stred"];
   INDEX.forEach(r => { if (r[2] === "appearance" || r[2] === "home" || (r[2] === "reading" && PW_READ.includes(r[3]))) r[2] = "potter"; });
   INDEX.unshift(["The Potter\u2019s Wheel", "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours", "potter", ""]);
@@ -507,7 +509,8 @@
     el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search settings" aria-label="Search settings"></div><div class="bs-results" hidden></div><div class="bs-groups">' +
       (s.mode ? '<div class="bs-banner">' + (MODES.find(m => m.id === s.mode) || {}).ic + "<span>" + esc(modeName()) + '</span><button type="button" class="fx-btn small" data-act="modeoff">Turn off</button></div>' : "") +
       group("Account", row({ ic: IC.user, t: "Account & Cloud Sync", s: acctSub(), go: "account", right: acctBadge() + IC.chev })) +
-      group("Help", row({ ic: IC.bulb, t: "Tips", s: "Search features, guides & shortcuts", go: "tips" })) +
+      group("Help", row({ ic: IC.bulb, t: "Tips", s: "Search features, guides & shortcuts", go: "tips" }) +
+        (window.BibleyGetApp && !window.BibleyGetApp.inApp() ? row({ ic: IC.phone, t: "Get the Bibley app", s: window.BibleyGetApp.subtitle(), go: "getapp", anchor: "getapp" }) : "")) +
       group("Look & feel", row({ ic: IC.wheel, t: "The Potter\u2019s Wheel", s: "Shape Bibley your way \u00b7 " + th + " \u00b7 " + p.size + "px \u00b7 " + ((FACES.find(f => f[0] === s.face) || (p.font === "sans" ? FACES[3] : FACES[0]))[1]), go: "potter", anchor: "potter" }) +
         row({ ic: IC.book, t: "Reading", s: "Bible version, libraries, study tools, offline", go: "reading" })) +
       group("Device", (window.BibleyFocusUI ? (() => { const f = window.BibleyFocusUI.get(); return swRow("focus", "Focus mode", "", f.on, "focus", window.BibleyFocusUI.icon) + (f.needsAccess ? '<div class="bs-bf-ask"><span>' + esc(window.BibleyFocusUI.ask) + '</span><button type="button" class="fx-btn small primary" data-act="focusallow">Allow</button></div>' : ""); })() : "") + (NAT ? row({ ic: IC.grid, t: "Widgets", s: "Add widgets to your home screen", go: "widgets" }) : "") +
@@ -1144,7 +1147,7 @@
   let tipCat = "all", tipQ = "";
   TIPS.forEach(t => { if (t[4] && PAGE_ALIAS[t[4]]) { if (t[4] !== "appearance") t[5] = PAGE_ALIAS[t[4]]; t[4] = "potter"; } });
   PAGES.tips = { title: "Tips", render(el) {
-    el.innerHTML = '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search tips and features" aria-label="Search tips" value="' + esc(tipQ) + '"><button type="button" class="bs-tclr" aria-label="Clear search"' + (tipQ ? "" : " hidden") + ">" + IC.close + '</button></div><div class="bs-tchips" role="tablist">' +
+    el.innerHTML = guideHtml() + '<div class="bs-search">' + IC.search + '<input type="search" placeholder="Search tips and features" aria-label="Search tips" value="' + esc(tipQ) + '"><button type="button" class="bs-tclr" aria-label="Clear search"' + (tipQ ? "" : " hidden") + ">" + IC.close + '</button></div><div class="bs-tchips" role="tablist">' +
       TIP_CATS.map(c => '<button type="button" class="bs-tchip' + (tipCat === c[0] ? " on" : "") + '" data-cat="' + c[0] + '">' + esc(c[1]) + "</button>").join("") + '</div><div class="bs-tcount" aria-live="polite"></div><div class="bs-tips"></div>';
     const inp = el.querySelector("input"), clr = el.querySelector(".bs-tclr"), box = el.querySelector(".bs-tips"), cnt = el.querySelector(".bs-tcount");
     const mark = (t, ws) => { let h = esc(t); ws.forEach(w => { if (w.length > 1) h = h.replace(new RegExp("(" + esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "gi"), "<mark>$1</mark>"); }); return h; };
@@ -1160,7 +1163,38 @@
     clr.onclick = () => { tipQ = ""; inp.value = ""; clr.hidden = true; draw(); inp.focus(); };
     el.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { tipCat = b.dataset.cat; el.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("on", x === b)); draw(); });
     draw();
+    wireGuide(el);
   } };
+  // 2026-12-31 (Oliver): the same device-matched options as the "Get the Bibley app" card (bibley-getapp.js)
+  PAGES.getapp = { title: "Get the Bibley app", render(el) {
+    el.innerHTML = '<div class="bs-getapp"></div>';
+    if (window.BibleyGetApp) window.BibleyGetApp.renderInto(el.querySelector(".bs-getapp"));
+    else el.querySelector(".bs-getapp").innerHTML = group("", '<div class="bs-row bs-static"><span class="bs-t">Downloads aren\'t available here.</span></div>');
+  } };
+  // 2026-12-31 (Oliver): "Bibley \u2014 The settings guide" video in Tips. Streams on demand (never precached by the
+  // service worker, not bundled in Bibley Desktop, which streams it from the website); hidden while offline.
+  const GUIDE_SITE = "https://olivercraftboycompany-design.github.io/Bibley-/";
+  function guideBase() { return (window.BibleyGetApp && window.BibleyGetApp.inDesktopApp()) || location.protocol === "file:" ? GUIDE_SITE : ""; }
+  function guideHtml() {
+    const b = guideBase();
+    return '<section class="bs-guide" data-anchor="guide"' + (navigator.onLine ? "" : " hidden") + '><div class="bs-guide-h"><b>Settings guide</b><span>Video \u00b7 13 min</span></div>' +
+      '<div class="bs-guide-v"><img src="' + b + 'media/bibley-settings-guide.jpg" alt="" loading="lazy"><button type="button" class="bs-guide-play" aria-label="Play the Settings guide video (13 minutes)"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><em>Watch the tour</em></button></div>' +
+      "<p>Everything you can customize in Bibley, and how it all combines.</p></section>";
+  }
+  function wireGuide(el) {
+    const box = el.querySelector(".bs-guide"); if (!box) return;
+    const sync = () => { if (!box.isConnected) { removeEventListener("online", sync); removeEventListener("offline", sync); return; } if (!box.dataset.failed) box.hidden = !navigator.onLine; };
+    addEventListener("online", sync); addEventListener("offline", sync);
+    const img = box.querySelector("img"); if (img) img.onerror = () => { box.hidden = true; box.dataset.failed = "1"; };
+    box.querySelector(".bs-guide-play").onclick = () => {
+      const v = document.createElement("video");
+      v.src = guideBase() + "media/bibley-settings-guide.mp4"; v.poster = guideBase() + "media/bibley-settings-guide.jpg";
+      v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("playsinline", ""); v.setAttribute("aria-label", "Bibley \u2014 The settings guide");
+      v.onerror = () => { box.hidden = true; box.dataset.failed = "1"; try { toast("The video needs an internet connection"); } catch (e) {} };
+      const wrap = box.querySelector(".bs-guide-v"); wrap.innerHTML = ""; wrap.appendChild(v);
+      const p = v.play(); if (p && p.catch) p.catch(() => {});
+    };
+  }
   PAGES.data = { title: "Data & backup", render(el) {
     const total = storageRows().reduce((a, r) => a + r[1], 0);
     el.innerHTML = ''+
@@ -1243,7 +1277,7 @@
     el.innerHTML = '<div class="bs-card bs-prose">' +
       "<p><b>The short version.</b> Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, chats, and data from older versions) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.</p>" +
       sec("Reading the Bible",
-        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Bibles in other languages download once, when you pick one, from <b>bibley-bibles.bibley.workers.dev</b> (Bibley's own Cloudflare Worker; no account or cookie is sent) and then stay on this device. Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
+        "<p>The app itself comes from <b>olivercraftboycompany-design.github.io</b> (GitHub Pages). In a browser (not in the Bibley apps), Bibley asks <b>api.github.com</b> for the newest Bibley app downloads, at most every few hours, sending nothing about you. Bible chapters load from <b>bible-api.com</b>, <b>bible.helloao.org</b>, <b>labs.bible.org</b> (the NET) and <b>bolls.life</b> (the NKJV, NLT, NASB and other copyrighted translations). Bibles in other languages download once, when you pick one, from <b>bibley-bibles.bibley.workers.dev</b> (Bibley's own Cloudflare Worker; no account or cookie is sent) and then stay on this device. Recorded narration streams from <b>github.com</b>. Fonts come from <b>fonts.googleapis.com</b> and <b>fonts.gstatic.com</b> (Google). These see your internet address (IP) and which chapter you open, like any website.</p>") +
       sec("Asking the AI",
         "<p><b>Bibley on this device (3.0 / 4.0):</b> your questions stay on this phone. Its files download once from <b>huggingface.co</b>, <b>cdn.jsdelivr.net</b> and GitHub, which only see your IP.</p>" +
         "<p><b>Offline AI (Gemma):</b> when the chat is set to On-device, your questions, the open passage and the answers stay on this device and nothing is sent to any server. The Gemma model you pick downloads once from <b>huggingface.co</b> (or <b>modelscope.cn</b> for models from MobiInfer\u2019s list; they only see your IP) and is kept in this browser's private storage until you delete it in the Model Manager. Gemma's licence terms are at <b>ai.google.dev</b>.</p>" +
@@ -1263,7 +1297,7 @@
       sec("Daily verse notifications",
         "<p>If you turn them on, your phone's notification address goes to <b>bibley-push.sites.tab.bot</b> so it can send the daily verse.</p>") +
       sec("Links you tap",
-        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), <b>github.com</b> (the Android app download, from Bibley's GitHub releases), and <b>discord.gg</b> (the official Bibley Discord, in a new tab).</p>") +
+        "<p>These open only when you tap them: <b>netbible.org</b> and <b>netbible.com</b> (Bible credits), <b>www.openbible.info</b> and <b>www.naturalearthdata.com</b> (map credits), <b>github.com</b> (the Bibley app downloads for Android, Windows, Mac and Linux, from Bibley's GitHub releases), and <b>discord.gg</b> (the official Bibley Discord, in a new tab).</p>") +
       sec("Deleting things",
         "<p>Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it.</p>") +
       "</div>" +

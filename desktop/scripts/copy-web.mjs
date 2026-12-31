@@ -13,7 +13,9 @@ const out = join(here, "..", "dist");
 const SKIP_TOP = new Set([
   ".git", ".github", ".gitattributes", ".gitignore", ".vscode", ".idea",
   "android", "cloudflare", "desktop", "tests", "tools", "docs", "pr-assets",
-  "node_modules", "schema.sql", "package.json", "package-lock.json",
+  "node_modules", "schema.sql",
+  // 2026-12-31 videos stay online: Bibley Desktop streams them from the website
+  "media", "package.json", "package-lock.json",
 ]);
 // Anywhere in the tree.
 const SKIP_ANY = new Set(["__pycache__", ".DS_Store", "Thumbs.db", "node_modules"]);
