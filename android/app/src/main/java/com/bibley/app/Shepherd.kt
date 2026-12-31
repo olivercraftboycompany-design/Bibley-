@@ -122,14 +122,14 @@ object Shepherd {
         val features = NativeLLM.cpuFeatures
         val d = Device(
             soc = NativeLLM.socModel.ifBlank { Build.HARDWARE ?: "" }, htpArch = NativeLLM.htpArch, vulkan = hasVulkan(c),
-            ramGb = mi.totalMem / 1073741824.0, freeRamGb = mi.availMem / 1073741824.0,
+            ramGb = phoneRamClassGb(mi.totalMem).toDouble(), freeRamGb = mi.availMem / 1073741824.0,
             freeStorageGb = runCatching { StatFs(dir.path).availableBytes / 1e9 }.getOrDefault(0.0),
             readGbps = speed, readMeasured = measured, android = Build.VERSION.SDK_INT, thermal = thermalStatus(c),
             is64 = NativeLLM.is64, cpuCores = Runtime.getRuntime().availableProcessors(), dotprod = "asimddp" in features,
         )
         val p = decide(d)
         val o = JSONObject().put("time", System.currentTimeMillis())
-            .put("soc", d.soc).put("npu", if (d.htpArch >= 73) "Hexagon v${d.htpArch}" else "none").put("vulkan", d.vulkan)
+            .put("soc", d.soc).put("npu", if (d.htpArch >= 73) "supported" else "none").put("vulkan", d.vulkan)
             .put("ramGb", d.ramGb).put("freeRamGb", d.freeRamGb).put("freeStorageGb", d.freeStorageGb)
             .put("readGbps", d.readGbps).put("readMeasured", d.readMeasured).put("android", d.android)
             .put("thermal", d.thermal).put("cores", d.cpuCores).put("dotprod", d.dotprod)

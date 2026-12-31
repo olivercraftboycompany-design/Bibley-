@@ -106,6 +106,15 @@ object AppThemeTokens {
     fun sansTypeface(bold: Boolean = false): Typeface =
         Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
 
+    /** Bibley's web fonts, bundled (SIL OFL 1.1): Fraunces for headings, Source Serif 4 for text. Falls back to the system serif. */
+    private val fontCache = HashMap<Int, Typeface>()
+    private fun font(context: Context, res: Int, fallbackBold: Boolean): Typeface = fontCache.getOrPut(res) {
+        runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, res) }.getOrNull() ?: serifTypeface(fallbackBold)
+    }
+    fun headingTypeface(context: Context): Typeface = font(context, R.font.bibley_fraunces, true)
+    fun bodyTypeface(context: Context, bold: Boolean = false): Typeface =
+        font(context, if (bold) R.font.bibley_serif_semibold else R.font.bibley_serif, bold)
+
     fun panelDrawable(context: Context, palette: EditorialPalette, radiusDp: Float = CORNER_RADIUS_DP): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
