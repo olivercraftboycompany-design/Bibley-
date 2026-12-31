@@ -38,7 +38,7 @@ interface ChatEffects {
  */
 class ChatController(
     private val scope: CoroutineScope,
-    private val store: ChatStore,
+    store: ChatStore,
     private val config: AiConfig,
     private val cloud: CloudAi,
     private val phone: PhoneEngine?,
@@ -59,6 +59,7 @@ class ChatController(
     var loadError by mutableStateOf<String?>(null); private set
     val phoneAvailable: Boolean get() = phone?.available() == true
 
+    private var store: ChatStore = store
     private var keySeq = 0L
     private var job: Job? = null
     private var phoneStop: (() -> Unit)? = null
@@ -74,7 +75,11 @@ class ChatController(
             open(list.first().id)
             loadError = null
         } catch (e: Exception) {
-            loadError = "Couldn't open your conversations (${e.message ?: "page not ready"})."
+            // The page isn't there (yet): keep the chat usable for this visit, without saving it.
+            loadError = "Your saved conversations couldn't be opened just now, so this chat won't be saved."
+            store = MemoryChatStore(clock)
+            val c = store.create(ChatStore.DEFAULT_TITLE)
+            conversations = listOf(c); open(c.id)
         }
         ready = true
     }
@@ -132,7 +137,6 @@ class ChatController(
     /** A tapped reference in an answer. */
     fun openRefFromChat(ref: VerseRef) = effects.openRef(ref)
 
-    fun syncWeb() = scope.launch { store.syncWeb(activeId) }
 
     fun stop() {
         stopped = true

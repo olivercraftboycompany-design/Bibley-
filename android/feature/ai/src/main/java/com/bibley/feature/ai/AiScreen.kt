@@ -189,12 +189,13 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit) {
             }
         }
         ModeBar(c, onModels)
+        c.loadError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = col.danger, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
         ConvoBar(c, onPick = { picker = true })
         HorizontalDivider(color = col.border)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (c.ready && c.messages.isEmpty() && c.live == null && c.status == null) {
-                Text(c.loadError ?: "Ask a question and get answers grounded in scripture with references.",
+                Text("Ask a question and get answers grounded in scripture with references.",
                     style = MaterialTheme.typography.bodyMedium, color = col.inkSoft, modifier = Modifier.align(Alignment.Center).padding(32.dp))
             }
             LazyColumn(Modifier.fillMaxSize().testTag("ai-log"), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),

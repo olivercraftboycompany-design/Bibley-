@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
@@ -32,6 +33,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class AiScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -57,7 +59,7 @@ class AiScreenTest {
     private fun shot(name: String, look: BibleyLook, c: ChatController) {
         compose.setContent { BibleyTheme(look) { AiScreen(c, onBack = {}, onModels = {}) } }
         c.start()
-        compose.waitUntil(10_000) { c.ready && c.messages.isNotEmpty() }
+        compose.await(10_000) { c.ready && c.messages.isNotEmpty() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(File("build/test-results/roborazzi/$name.png").path)
     }
@@ -70,7 +72,7 @@ class AiScreenTest {
         val c = controller(MemoryChatStore())
         compose.setContent { BibleyTheme(BibleyLook.DARK) { AiScreen(c, onBack = {}, onModels = {}) } }
         c.start()
-        compose.waitUntil(10_000) { c.ready }
+        compose.await(10_000) { c.ready }
         compose.waitForIdle()
         compose.onNodeWithText("Ask a question and get answers grounded in scripture with references.").assertExists()
         compose.onRoot().captureRoboImage(File("build/test-results/roborazzi/ai-empty-dark.png").path)
@@ -82,10 +84,10 @@ class AiScreenTest {
             if (url.endsWith("/api/ai/chat")) 503 to listOf("{}") else 200 to sse("Moses led ", "Israel out of Egypt (Exodus 14:21).")
         })
         compose.setContent { BibleyTheme(BibleyLook.LIGHT) { AiScreen(c, onBack = {}, onModels = {}) } }
-        c.start(); compose.waitUntil(10_000) { c.ready }
+        c.start(); compose.await(10_000) { c.ready }
         compose.onNodeWithTag("ai-input").performTextInput("Who was Moses?")
         compose.onNodeWithTag("ai-send").performClick()
-        compose.waitUntil(10_000) { !c.busy && c.messages.size == 2 }
+        compose.await(10_000) { !c.busy && c.messages.size == 2 }
         compose.onAllNodesWithTag("msg-ai").assertCountEquals(1)
         compose.onNodeWithText("Bibley Pro \u00b7 Bibley API", substring = true).assertExists()
         compose.onRoot().captureRoboImage(File("build/test-results/roborazzi/ai-streamed-light.png").path)
@@ -97,7 +99,7 @@ class AiScreenTest {
         val fx = RecordingEffects()
         val c = controller(seeded(), fx = fx)
         compose.setContent { BibleyTheme(BibleyLook.LIGHT) { AiScreen(c, onBack = {}, onModels = {}) } }
-        c.start(); compose.waitUntil(10_000) { c.messages.size == 2 }
+        c.start(); compose.await(10_000) { c.messages.size == 2 }
         // The links are LinkAnnotations on the answer text; invoke the first one (John 10:11) as a tap would.
         val text = compose.onAllNodesWithTag("msg-ai")[0].fetchSemanticsNode().let { n ->
             fun find(x: androidx.compose.ui.semantics.SemanticsNode): androidx.compose.ui.text.AnnotatedString? =
@@ -114,12 +116,16 @@ class AiScreenTest {
         val c = ChatController(CoroutineScope(SupervisorJob() + Dispatchers.Main), MemoryChatStore(), AiConfig(kv), CloudAi(FakeHttp { _, _ -> 500 to emptyList() }),
             FakePhone(), { ReadingContext(null, null) }, RecordingEffects())
         compose.setContent { BibleyTheme(BibleyLook.LIGHT) { AiScreen(c, onBack = {}, onModels = {}) } }
-        c.start(); compose.waitUntil(10_000) { c.ready }
+        c.start(); compose.await(10_000) { c.ready }
         compose.onNodeWithTag("mode-phone").performClick()
-        compose.waitUntil(5_000) { c.mode == ChatMode.PHONE }
+        compose.await(5_000) { c.mode == ChatMode.PHONE }
         compose.waitForIdle()
         assertTrue(runBlocking { kv.get(AiKeys.CHAT_MODE) }!!.contains("\"mode\":\"phone\""))
         compose.onNodeWithText("Bibley Medium \u2014 on this phone").assertExists()
     }
 }
 
+
+/** Robolectric's main looper is paused: idle it while waiting, so coroutines on Dispatchers.Main run. */
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.await(timeoutMs: Long = 10_000, condition: () -> Boolean) =
+    waitUntil(timeoutMs) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); condition() }

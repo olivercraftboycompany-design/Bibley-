@@ -134,5 +134,21 @@ class ChatControllerTest {
         assertEquals("deleting the last chat leaves a fresh one", listOf(ChatStore.DEFAULT_TITLE), c.conversations.map { it.title })
     }
 
+    @Test fun pageNotReadyStillLetsYouChatWithoutSaving() = runTest {
+        val broken = object : ChatStore {
+            override suspend fun list(): List<Conversation> = throw IllegalStateException("Bibley's page is not ready")
+            override suspend fun create(title: String) = throw IllegalStateException()
+            override suspend fun rename(id: String, title: String) = throw IllegalStateException()
+            override suspend fun delete(id: String) = throw IllegalStateException()
+            override suspend fun messages(convoId: String): List<StoredMessage> = throw IllegalStateException()
+            override suspend fun add(convoId: String, role: String, text: String, sources: List<Source>) = throw IllegalStateException()
+        }
+        val c = controller(broken, kvOf(), FakeHttp { _, _ -> 200 to sse("Yes.") })
+        c.start(); advanceUntilIdle()
+        assertTrue(c.loadError!!.contains("won't be saved"))
+        c.send("Is God good?"); advanceUntilIdle()
+        assertEquals(listOf("user", "ai"), c.messages.map { it.role })
+    }
+
     private fun fail(): Nothing = throw AssertionError("no network expected")
 }
