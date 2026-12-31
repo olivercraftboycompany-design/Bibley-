@@ -1,0 +1,4 @@
+What's new:
+• New optional "Big model" for Bibley AI on your phone, off by default
+• Turn it on and Bibley checks your phone and picks the best on-device model it can run
+• Answers stay private and work offline once the model is downloaded

@@ -84,42 +84,56 @@ def main() -> None:
     writer.add_string("shepherd.profile_corpus", str(prof.get("corpus", "")))
     writer.add_uint64("shepherd.profile_tokens", int(prof.get("tokens", 0)))
 
-    out_tensors = []  # (name, np array, type)
+    # tensor data is read with plain file reads (no mmap) and written one tensor at a time, so packing a 30B model
+    # needs only about one tensor's worth of RAM
+    src = open(args.src, "rb")
 
-    def exp_groups(name: str, il: int):
-        t = tensors[name]
-        p = plan[il]
-        d = t.data  # (n_expert, rows, bytes) for quantized, (n_expert, rows, cols) for float
-        hot = np.ascontiguousarray(d[p["perm"][: p["n_hot"]]])
-        cold = np.ascontiguousarray(d[p["perm"][p["n_hot"]: p["n_keep"]]])
-        return t, hot, cold
+    def load(t):
+        src.seek(t.data_offset)
+        return np.frombuffer(src.read(t.n_bytes), dtype=t.data.dtype).reshape(t.data.shape)
 
+    def sel(t, idx):
+        shape = (len(idx),) + tuple(t.data.shape[1:])
+        per = t.n_bytes // t.data.shape[0]
+
+        def prod():
+            out = bytearray()
+            for e in idx:
+                src.seek(t.data_offset + int(e) * per)
+                out += src.read(per)
+            return np.frombuffer(bytes(out), dtype=t.data.dtype).reshape(shape)
+        return shape, per * len(idx), prod
+
+    jobs = []  # (name, shape, dtype, nbytes, type, producer)
     for t in reader.tensors:
         name = t.name
         parts = name.split(".")
         il = int(parts[1]) if parts[0] == "blk" and parts[1].isdigit() else -1
         if il in plan and any(name.endswith(f"ffn_{k}_exps.weight") for k in ("gate", "up", "down", "gate_up")):
-            tt, hot, cold = exp_groups(name, il)
+            p = plan[il]
             base = name[: -len(".weight")]
-            out_tensors.append((name, hot, tt.tensor_type))
-            out_tensors.append((base + ".cold.weight", cold, tt.tensor_type))
+            for nm, idx in ((name, p["perm"][: p["n_hot"]]), (base + ".cold.weight", p["perm"][p["n_hot"]: p["n_keep"]])):
+                shape, nb, prod = sel(t, idx)
+                jobs.append((nm, shape, t.data.dtype, nb, t.tensor_type, prod))
         elif il in plan and (name.endswith("ffn_gate_inp.weight") or name.endswith("exp_probs_b.bias")):
             p = plan[il]
-            out_tensors.append((name, np.ascontiguousarray(t.data[p["perm"]]), t.tensor_type))
+            shape, nb, prod = sel(t, p["perm"])
+            jobs.append((name, shape, t.data.dtype, nb, t.tensor_type, prod))
             if name.endswith("ffn_gate_inp.weight"):
                 mask = np.zeros(n_expert, dtype=np.float32)
                 mask[p["n_keep"]:] = -1e9  # finite: llama-quantize rejects inf; exp(-1e9) is exactly 0
-                out_tensors.append((f"blk.{il}.ffn_gate_inp.mask", mask, gguf.GGMLQuantizationType.F32))
+                jobs.append((f"blk.{il}.ffn_gate_inp.mask", mask.shape, mask.dtype, mask.nbytes,
+                             gguf.GGMLQuantizationType.F32, (lambda m=mask: m)))
         else:
-            out_tensors.append((name, t.data, t.tensor_type))
+            jobs.append((name, tuple(t.data.shape), t.data.dtype, t.n_bytes, t.tensor_type, (lambda t=t: load(t))))
 
-    for name, arr, ty in out_tensors:
-        writer.add_tensor_info(name, arr.shape, arr.dtype, arr.nbytes, ty)
+    for name, shape, dtype, nb, ty, _ in jobs:
+        writer.add_tensor_info(name, shape, dtype, nb, ty)
     writer.write_header_to_file()
     writer.write_kv_data_to_file()
     writer.write_ti_data_to_file()
-    for name, arr, ty in out_tensors:
-        writer.write_tensor_data(arr, tensor_endianess=reader.endianess)
+    for name, shape, dtype, nb, ty, prod in jobs:
+        writer.write_tensor_data(prod(), tensor_endianess=reader.endianess)
     writer.close()
 
     if args.plan_out:
