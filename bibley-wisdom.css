@@ -1,4 +1,4 @@
-.fx-wis-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fx-wis-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .fx-wis-eb { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fx-wis-eb svg { width: 14px; height: 14px; flex-shrink: 0; }
 .fx-wis-streak { font-family: 'Fraunces', Georgia, serif; font-size: 12px; color: var(--ink-dim); border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
