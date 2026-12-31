@@ -82,6 +82,16 @@ function css(files) {
 
 const NO_WRAP = new Set(["bundle-app.js"]);
 
+// Big, rarely changing files the service worker keeps in its long-lived asset cache, by content hash (see sw.js).
+export const SW_ASSETS = ["kokoro.web.js", "theology/corpus.json", "bibley-maps-data.json", "vendor/voiceclean/voiceclean.js", "vendor/voiceclean/voiceclean_bg.wasm"];
+export function swWithAssets(sw) {
+  const map = {};
+  for (const f of SW_ASSETS) { const p = path.join(ROOT, f); if (!fs.existsSync(p)) throw new Error("missing asset " + f); map["./" + f] = crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex").slice(0, 12); }
+  const line = "const ASSETS = " + JSON.stringify(map).replace(/","/g, "\", \"") + ";";
+  if (!/^const ASSETS = .*;$/m.test(sw)) throw new Error("sw.js has no `const ASSETS = ...;` line");
+  return sw.replace(/^const ASSETS = .*;$/m, () => line);
+}
+
 function js(files, name, minify) {
   return files.map(f => {
     let s = read(f).trimEnd();
@@ -125,5 +135,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const n = Buffer.byteLength(out[name]), r = Buffer.byteLength(raw[name]);
     console.log(name + "  " + BUNDLES[name].length + " files  " + n + " bytes" + (MINIFY ? "  (" + r + " unminified)" : "") + (same ? "  (unchanged)" : ""));
   }
+  { const p = path.join(ROOT, "sw.js"), have = fs.readFileSync(p, "utf8"), want = swWithAssets(have);
+    if (check) { if (have !== want) { stale++; console.log("stale: sw.js asset hashes"); } }
+    else if (have !== want) { fs.writeFileSync(p, want); console.log("sw.js  asset hashes updated"); } }
   if (check) { console.log(stale ? stale + " bundle(s) out of date: run node tools/build.mjs" : "bundles up to date"); process.exit(stale ? 1 : 0); }
 }
