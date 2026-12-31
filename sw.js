@@ -1,4 +1,4 @@
-const VERSION = 'bibley-v178';
+const VERSION = 'bibley-v179';
 const SHELL_CACHE = 'bibley-shell-' + VERSION;
 // Big files that rarely change (Bibley Voice's Kokoro engine, the theology corpus, map data, voice clean-up) live in
 // their own cache that survives app updates. Each is kept by its content hash, so a release re-downloads only a file
