@@ -199,7 +199,7 @@ object WebFallbacks {
         Routes.web("settings") to dock("aa"),
         Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
         Routes.web("friends") to "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:'friends'});return true}return false})()",
-    )
+    ) + com.bibley.feature.reference.RefRoutes.webScripts
 
     fun script(route: String): String? = scripts[route]
 }
