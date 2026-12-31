@@ -8,6 +8,7 @@ on:
     branches-ignore: [main]
     paths:
       - "android/**"
+      - "engine/**"
       - ".github/workflows/android-debug.yml"
   workflow_dispatch:
 
@@ -36,6 +37,14 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the Big-model engine (libbibley_shepherd.so, NDK)
+        run: |
+          sudo apt-get install -y ninja-build > /dev/null
+          ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash engine/scripts/build-android.sh
+
+      - name: Check the APK will carry the engine
+        run: test -s android/app/src/main/jniLibs/arm64-v8a/libbibley_shepherd.so
 
       - name: Unit tests, debug APK, release (R8) check
         working-directory: android
