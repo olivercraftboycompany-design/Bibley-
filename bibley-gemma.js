@@ -437,7 +437,7 @@
     lastFocus = document.activeElement;
     sheet = document.createElement("div");
     sheet.className = "gm-wrap"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", "gmTitle");
-    sheet.innerHTML = '<div class="gm-scrim" data-gm="close"></div><div class="gm-sheet"><div class="gm-head"><div><h2 class="gm-title" id="gmTitle">Offline AI \u00b7 Gemma</h2><p class="gm-sub">On-device answers. Nothing you ask leaves this device.</p></div><button type="button" class="gm-x" data-gm="close" aria-label="Close">' + IC.x + '</button></div><div class="gm-body"><div class="gm-side"></div><div class="gm-list" role="list"></div><div class="gm-more"></div></div></div>';
+    sheet.innerHTML = '<div class="gm-scrim" data-gm="close"></div><div class="gm-sheet"><div class="gm-head"><div><h2 class="gm-title" id="gmTitle">Offline AI</h2><p class="gm-sub">On-device answers. Nothing you ask leaves this device.</p></div><button type="button" class="gm-x" data-gm="close" aria-label="Close">' + IC.x + '</button></div><div class="gm-body"><div class="gm-side"></div><div class="gm-list" role="list"></div><div class="gm-more"></div></div></div>';
     document.body.appendChild(sheet);
     requestAnimationFrame(function () { if (sheet) sheet.classList.add("open"); });
     sheet.addEventListener("click", onSheetClick);
@@ -462,11 +462,11 @@
     var sideH =
       '<div class="gm-card gm-dev"><span class="gm-ic">' + (IC[d.form] || IC.computer) + '</span><div><b>This ' + (d.form === "computer" ? "computer" : d.form) + (d.foldable ? " (foldable)" : "") + "</b><small>" + (d.ramGuessed ? "About " : "") + d.ramGb + " GB memory \u00b7 runs on: " + esc(gpuTxt) + (d.webview && !d.coi ? " \u00b7 in " + esc(d.appName) + " the engine uses one thread, so answers come more slowly" : "") + "</small></div></div>" +
       '<div class="gm-seg" role="radiogroup" aria-label="AI for the Study Assistant chat">' +
-        '<button type="button" role="radio" aria-checked="' + (c.mode === "cloud") + '" class="' + (c.mode === "cloud" ? "on" : "") + '" data-gm="mode-cloud">' + IC.cloud + "<span>Cloud AI</span></button>" +
-        '<button type="button" role="radio" aria-checked="' + (c.mode === "gemma") + '" class="' + (c.mode === "gemma" ? "on" : "") + '" data-gm="mode-gemma">' + IC.chip + "<span>On-device (Gemma)</span></button>" +
-        (NL() ? '<button type="button" role="radio" aria-checked="' + (c.mode === "phone") + '" class="' + (c.mode === "phone" ? "on" : "") + '" data-gm="mode-phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + "</div>" +
-      (NL() ? '<p class="gm-note">Phone AI runs a big model (up to Qwen3.5 35B) with the Bibley app\'s native engine. <button type="button" class="gm-link" data-gm="phone-manage">Phone AI models</button></p>' : "") +
-      '<p class="gm-note">' + (c.mode === "gemma" ? (hasModel(c.model) ? "The Study Assistant chat answers with " + esc(curName()) + " on this device, online or offline." : "Download a model below, then the chat answers on this device.") : "Cloud AI answers by default. Switch to On-device to keep every question on this device.") + "</p>" +
+        '<button type="button" role="radio" aria-checked="' + (c.mode === "cloud") + '" class="' + (c.mode === "cloud" ? "on" : "") + '" data-gm="mode-cloud">' + IC.cloud + "<span>Cloud</span></button>" +
+        '<button type="button" role="radio" aria-checked="' + (c.mode === "gemma") + '" class="' + (c.mode === "gemma" ? "on" : "") + '" data-gm="mode-gemma" title="On-device AI in this browser">' + IC.chip + "<span>On-device</span></button>" +
+        (NL() ? '<button type="button" role="radio" aria-checked="' + (c.mode === "phone") + '" class="' + (c.mode === "phone" ? "on" : "") + '" data-gm="mode-phone" title="Phone AI: the Bibley app\'s own engine">' + IC.phone + "<span>Phone</span></button>" : "") + "</div>" +
+      (NL() ? '<div class="gm-phone"><p class="gm-note">Phone runs Bibley\'s biggest models with the Bibley app\'s own engine, right on this phone.</p><button type="button" class="gm-btn gm-btn-phone" data-gm="phone-manage">' + IC.phone + '<span>Phone AI models</span><span class="gm-chev" aria-hidden="true">\u203a</span></button></div>' : "") +
+      '<p class="gm-note">' + (c.mode === "gemma" ? (hasModel(c.model) ? "The Study Assistant chat answers with " + esc(curName()) + " on this device, online or offline." : "Download a model below, then the chat answers on this device.") : "Cloud answers by default. Switch to On-device to keep every question on this device.") + "</p>" +
       (eng ? '<p class="gm-note">' + IC.check + " " + esc(byId(eng.id).displayName) + " is loaded (" + (eng.gpu ? "graphics chip" : eng.threads + " thread" + (eng.threads > 1 ? "s" : "")) + ').</p>' : "");
     if (side._h !== sideH) { side.innerHTML = side._h = sideH; }
     var more = sheet.querySelector(".gm-more"), moreH =
@@ -527,7 +527,7 @@
     if (a === "close") { closeManager(); return; }
     if (a === "phone-manage") { openPhone(); return; }
     if (a === "mode-phone") { setMode("phone"); toastSafe("Phone AI is on for the chat"); if (!phoneReady().length) openPhone(); return; }
-    if (a === "mode-cloud" || a === "mode-gemma") { setMode(a === "mode-gemma" ? "gemma" : "cloud"); toastSafe(a === "mode-gemma" ? "On-device Gemma is on for the chat" : "Cloud AI is on for the chat"); return; }
+    if (a === "mode-cloud" || a === "mode-gemma") { setMode(a === "mode-gemma" ? "gemma" : "cloud"); toastSafe(a === "mode-gemma" ? "On-device AI is on for the chat" : "Cloud AI is on for the chat"); return; }
     if (a === "eng-auto" || a === "eng-cpu") { setCfg({ engine: a.slice(4) }); if (eng) unload(); return; }
     if (a === "dl") { var m = byId(id), d = await device(), f = fit(m, d, null);
       if (f.key === "big" && !(await confirmBox(m.displayName + " may be too big for this device. " + f.why + ". Download anyway?", "Download anyway"))) return;
@@ -553,7 +553,9 @@
   function recommendSync() { return CATALOG[1].id; }
   function barHtml() {
     var c = cfg(), ph = c.mode === "phone", g = c.mode === "gemma", ready = hasModel(c.model) || anyModel().length > 0;
-    return '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !(g || ph) + '" class="' + (g || ph ? "" : "on") + '" data-gmb="cloud">' + IC.cloud + '<span>Cloud AI</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma">' + IC.chip + "<span>On-device" + (g && ready ? " \u00b7 " + esc((byId(cfg().model) || byId(anyModel()[0]) || {}).params || "Gemma") : " (Gemma)") + '</span></button>' + (NL() ? '<button type="button" role="radio" aria-checked="' + ph + '" class="' + (ph ? "on" : "") + '" data-gmb="phone">' + IC.phone + "<span>Phone AI (big model)</span></button>" : "") + '</div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
+    // short single-line labels (2026-12-31, Oliver: the strip overflowed the menu and "On-device (Gemma)" truncated)
+    var gTitle = "On-device AI in this browser" + (g && ready ? " \u00b7 " + ((byId(cfg().model) || byId(anyModel()[0]) || {}).displayName || "") : "");
+    return '<div class="gm-seg gm-seg-bar" role="radiogroup" aria-label="Chat AI"><button type="button" role="radio" aria-checked="' + !(g || ph) + '" class="' + (g || ph ? "" : "on") + '" data-gmb="cloud" title="Cloud AI">' + IC.cloud + '<span>Cloud</span></button><button type="button" role="radio" aria-checked="' + g + '" class="' + (g ? "on" : "") + '" data-gmb="gemma" title="' + esc(gTitle) + '">' + IC.chip + "<span>On-device</span></button>" + (NL() ? '<button type="button" role="radio" aria-checked="' + ph + '" class="' + (ph ? "on" : "") + '" data-gmb="phone" title="Phone AI: the Bibley app\'s own engine">' + IC.phone + "<span>Phone</span></button>" : "") + '</div><button type="button" class="gm-manage" data-gmb="manage" aria-label="Offline AI models" title="Offline AI models">' + IC.dl + "</button>";
   }
   // the switch lives in #gmModeBar inside the pill menu (#laiMenu) while that menu is open
   function paintBar() {
@@ -582,7 +584,7 @@
     if (!isOn()) { if (p && p.dataset.gm) { delete p.dataset.gm; if (window.BibleyLocalAI && window.BibleyLocalAI.setConfig) { try { window.BibleyLocalAI.setConfig({}); } catch (e) {} } } return; }
     pillGuard = true;
     var t = curName() + " \u00b7 on device";
-    if (p && p.textContent !== t + " \u25be") { p.textContent = t + " \u25be"; p.dataset.gm = "1"; p.title = curName() + " (Gemma) answers on this device"; }
+    if (p && p.textContent !== t + " \u25be") { p.textContent = t + " \u25be"; p.dataset.gm = "1"; p.title = curName() + " answers on this device"; }
     if (p && !p.classList.contains("local")) p.classList.add("local");
     if (bd && bd.textContent !== curName() + " \u2014 on this device, private") bd.textContent = curName() + " \u2014 on this device, private";
     pillGuard = false;
