@@ -1,9 +1,5 @@
 package com.bibley.feature.settings
 
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.bibley.core.model.store.SettingsKeys
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
@@ -71,8 +65,8 @@ internal fun GuideVideo(c: SettingsController) {
     LaunchedEffect(Unit) {
         if (failed) return@LaunchedEffect
         val bytes = c.platform.fetch(GUIDE_POSTER)
-        val bmp = bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
-        if (bmp == null) failed = true else poster = bmp.asImageBitmap()
+        val bmp = bytes?.let { c.platform.decodeImage(it) }
+        if (bmp == null) failed = true else poster = bmp
     }
     if (errorNote) Note("The video needs an internet connection")
     if (failed) return
@@ -84,14 +78,7 @@ internal fun GuideVideo(c: SettingsController) {
         }
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
             if (playing) {
-                AndroidView(factory = { ctx ->
-                    VideoView(ctx).apply {
-                        val mc = MediaController(ctx); mc.setAnchorView(this); setMediaController(mc)
-                        setOnErrorListener { _, _, _ -> failed = true; errorNote = true; true }
-                        setVideoURI(Uri.parse(GUIDE_VIDEO))
-                        start()
-                    }
-                }, onRelease = { it.stopPlayback() }, modifier = Modifier.fillMaxSize())
+                c.platform.Video(GUIDE_VIDEO, onError = { failed = true; errorNote = true }, modifier = Modifier.fillMaxSize())
             } else {
                 poster?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 Column(Modifier.clickable(role = Role.Button) { playing = true }.semantics { contentDescription = "Play the Settings guide video (13 minutes)" },

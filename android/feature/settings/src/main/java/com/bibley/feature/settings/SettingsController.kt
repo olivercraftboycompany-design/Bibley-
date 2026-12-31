@@ -1,17 +1,9 @@
 package com.bibley.feature.settings
 
-import android.app.Activity
-import android.app.NotificationManager
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.SharedPreferences
-import android.content.res.Configuration
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import com.bibley.core.model.store.AppSettings
 import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.SettingsRepository
@@ -46,24 +38,6 @@ internal interface DeviceStore {
     fun setReminder(on: Boolean, mins: Int)
 }
 
-internal class AndroidDeviceStore(private val context: Context) : DeviceStore {
-    private val prefs: SharedPreferences get() = context.applicationContext.getSharedPreferences("bibley", Context.MODE_PRIVATE)
-
-    override fun read(): DeviceState {
-        val p = prefs
-        val dnd = Build.VERSION.SDK_INT >= 23 && runCatching { context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted }.getOrDefault(false)
-        val notif = runCatching { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }.getOrDefault(true) &&
-            (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        return DeviceState(p.getBoolean("paused", false), p.getBoolean("quietOn", false), p.getInt("quietStart", 1320), p.getInt("quietEnd", 420),
-            p.getBoolean("reminderOn", false), p.getInt("reminderTime", 420), notif, dnd)
-    }
-    override fun setPaused(on: Boolean) { prefs.edit().putBoolean("paused", on).apply() }
-    override fun setQuiet(on: Boolean, start: Int, end: Int) {
-        prefs.edit().putBoolean("quietOn", on).putInt("quietStart", start.coerceIn(0, 1439)).putInt("quietEnd", end.coerceIn(0, 1439)).apply()
-    }
-    override fun setReminder(on: Boolean, mins: Int) { prefs.edit().putBoolean("reminderOn", on).putInt("reminderTime", mins.coerceIn(0, 1439)).apply() }
-}
-
 /** What Settings needs from the phone, so screenshots and tests can run without one. */
 internal interface Platform {
     val systemDark: Boolean
@@ -76,41 +50,13 @@ internal interface Platform {
     /** Native shell on/off (NativeSettings) and restart the screen so the change shows. */
     suspend fun setNativeShell(on: Boolean)
     val nativeShell: Flow<Boolean>
-}
-
-internal class AndroidPlatform(private val context: Context, private val setShell: suspend (Boolean) -> Unit, override val nativeShell: Flow<Boolean>) : Platform {
-    override val systemDark: Boolean
-        get() = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    override val online: Boolean
-        get() = runCatching {
-            val cm = context.getSystemService(ConnectivityManager::class.java)
-            cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        }.getOrDefault(true)
-
-    private fun start(i: Intent) = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    override fun openUrl(url: String) { start(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    override fun openNotificationSettings() {
-        start(if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-    }
-    override fun openDndAccess() { if (Build.VERSION.SDK_INT >= 23) start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-    override suspend fun fetch(url: String): ByteArray? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        runCatching {
-            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 8000; conn.readTimeout = 15000
-            try { if (conn.responseCode in 200..299) conn.inputStream.use { it.readBytes() } else null } finally { conn.disconnect() }
-        }.getOrNull()
-    }
-    override suspend fun setNativeShell(on: Boolean) {
-        setShell(on)
-        context.activity()?.recreate()
-    }
-}
-
-private tailrec fun Context.activity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.activity()
-    else -> null
+    /** The "Condensed" reading face (sans-serif-condensed on Android). */
+    val condensedFont: FontFamily
+    /** Decodes a downloaded image (the guide poster); null when it isn't one. */
+    fun decodeImage(bytes: ByteArray): ImageBitmap?
+    /** Plays a video from [url] with the platform's own controls; [onError] when it can't. */
+    @Composable
+    fun Video(url: String, onError: () -> Unit, modifier: Modifier)
 }
 
 /**

@@ -1,5 +1,14 @@
 package com.bibley.feature.settings
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.SettingsRepository
 import com.bibley.core.ui.nav.Navigator
@@ -30,6 +39,16 @@ internal class FakePlatform(override val online: Boolean = true, override val sy
     override suspend fun fetch(url: String): ByteArray? = File(repoRoot, url.removePrefix(GUIDE_SITE)).takeIf { it.isFile }?.readBytes()
     override suspend fun setNativeShell(on: Boolean) { shell.value = on }
     override val nativeShell: Flow<Boolean> get() = shell
+    override val condensedFont: FontFamily = FontFamily.SansSerif
+    /** Robolectric decodes real bitmaps, so the screenshot shows the actual poster. */
+    override fun decodeImage(bytes: ByteArray): ImageBitmap? =
+        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+    val videos = mutableListOf<String>()
+    @Composable
+    override fun Video(url: String, onError: () -> Unit, modifier: Modifier) {
+        videos += url
+        Box(modifier.background(Color.Black))
+    }
 }
 
 internal class FakeNav : Navigator {

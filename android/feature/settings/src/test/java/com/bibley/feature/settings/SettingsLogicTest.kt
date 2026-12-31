@@ -47,6 +47,8 @@ class SettingsLogicTest {
         assertNull(SettingsRoutes.nativeFor("potter", "palettes")) // colour themes stay on the web
         assertNull(SettingsRoutes.nativeFor("aiengine"))
         assertEquals(SettingsRoutes.AUDIO, SettingsRoutes.nativeFor("audio", "voice"))
+        assertEquals(Routes.web("account"), SettingsRoutes.nativeFor("account", "acct")) // feature:account
+        assertEquals(Routes.web("friends"), SettingsRoutes.nativeFor("friends"))
         assertTrue(SettingsContent.search("tester", tester = true).any { it.first.page == "tester" })
         assertFalse(SettingsContent.search("tester labs", tester = false).any { it.first.page == "tester" })
     }

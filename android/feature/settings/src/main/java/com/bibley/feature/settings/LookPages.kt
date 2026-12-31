@@ -1,6 +1,5 @@
 package com.bibley.feature.settings
 
-import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,11 +149,11 @@ internal fun LookPage(c: SettingsController, nav: Navigator) {
     }
 }
 
-internal fun faceFamily(id: String): FontFamily = when (id) {
+internal fun faceFamily(id: String, platform: Platform): FontFamily = when (id) {
     "georgia" -> FontFamily.Serif
     "fraunces" -> BibleyFonts.Fraunces
     "sans" -> FontFamily.SansSerif
-    "condensed" -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
+    "condensed" -> platform.condensedFont
     else -> BibleyFonts.SourceSerif
 }
 
@@ -181,7 +180,7 @@ internal fun TextPage(c: SettingsController, nav: Navigator) {
                 if (s.vnum != "hidden") { if (s.vnum == "sup") withStyle(sup) { append("2 ") } else withStyle(SpanStyle(color = col.gold, fontWeight = FontWeight.SemiBold)) { append("2 ") } }
                 append("The same was in the beginning with God.")
             }
-            Text(txt, fontFamily = faceFamily(s.face), fontSize = px.sp, lineHeight = (px * s.lineHeight).sp, color = col.ink, modifier = Modifier.padding(top = 10.dp))
+            Text(txt, fontFamily = faceFamily(s.face, c.platform), fontSize = px.sp, lineHeight = (px * s.lineHeight).sp, color = col.ink, modifier = Modifier.padding(top = 10.dp))
         }
         Field("Font") {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +189,7 @@ internal fun TextPage(c: SettingsController, nav: Navigator) {
                     Column(Modifier.width(118.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
                         .background(col.surface).clickable(role = Role.RadioButton) { c.write(nav) { setFace(f.id) } }.semantics { contentDescription = f.name }
                         .padding(vertical = 10.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Aa", fontFamily = faceFamily(f.id), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (on) col.gold else col.ink)
+                        Text("Aa", fontFamily = faceFamily(f.id, c.platform), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (on) col.gold else col.ink)
                         Text(f.name, fontSize = 12.5.sp, fontFamily = BibleyFonts.SourceSerif, color = col.inkSoft)
                     }
                 }

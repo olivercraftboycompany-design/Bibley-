@@ -1,22 +1,14 @@
 package com.bibley.feature.settings
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import com.bibley.core.data.BibleyData
 import com.bibley.core.model.store.AppSettings
-import com.bibley.core.model.store.SettingsRepository
 import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 /** Native Settings (bibley-settings.js) and the More menu (bibley-nav.js ⋮). */
 object SettingsFeature : Feature {
@@ -39,29 +31,9 @@ object SettingsFeature : Feature {
     )
 
     private fun screen(route: String, page: @Composable (SettingsController, Navigator) -> Unit) =
-        NativeScreen(route) { nav, _ -> SettingsHost(rememberController(), nav, page) }
+        NativeScreen(route) { nav, _ -> SettingsHost(rememberSettingsController(), nav, page) }
 
-    @Volatile private var controller: SettingsController? = null
-
-    internal fun controller(context: Context): SettingsController = controller ?: synchronized(this) {
-        controller ?: run {
-            val data = BibleyData.get(context)
-            val app = context.applicationContext
-            SettingsController(
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-                kv = data.kv,
-                repo = SettingsRepository(data.kv),
-                device = AndroidDeviceStore(app),
-                platform = AndroidPlatform(context, { data.settings.setNativeShell(it) }, data.settings.nativeShellEnabled),
-            )
-        }.also { controller = it }
-    }
-
-    @Composable
-    private fun rememberController(): SettingsController {
-        val ctx = LocalContext.current
-        return remember(ctx) { controller(ctx) }
-    }
+    @Volatile internal var controller: SettingsController? = null
 }
 
 /** Shows a Settings page in the look its own settings pick, so a theme change shows at once. */
@@ -97,7 +69,7 @@ object SettingsRoutes {
 
     /**
      * Where a web Settings page (and anchor) lives natively, or null when it stays on the web this round
-     * (account, offline Bibles, AI engine, modes, widgets, data, chat history, memory, tester, palettes, home layout, wallpaper).
+     * (offline Bibles, AI engine, modes, widgets, data, chat history, memory, tester, palettes, home layout, wallpaper).
      */
     fun nativeFor(page: String, anchor: String = ""): String? = when (page) {
         "home", "" -> HOME
@@ -110,6 +82,8 @@ object SettingsRoutes {
         "device" -> DEVICE
         "study" -> STUDY
         "explore" -> EXPLORE
+        "account" -> Routes.web("account") // feature:account
+        "friends" -> Routes.web("friends") // feature:account
         "appearance" -> if (anchor.isEmpty() || anchor in LOOK_ANCHORS) LOOK else if (anchor in TEXT_ANCHORS) TEXT else null
         "potter" -> when {
             anchor.isEmpty() || anchor == "reset" -> POTTER

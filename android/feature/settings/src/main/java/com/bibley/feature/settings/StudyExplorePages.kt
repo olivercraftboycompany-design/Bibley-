@@ -115,7 +115,7 @@ internal fun ExplorePage(c: SettingsController, nav: Navigator) {
                 }
                 RowDivider()
                 NavRow(SIcons.User, "Open Friends & groups", if (s.signedIn) "Also in More (\u22ee) and the Writings tab" else "Sign in first in Account & Cloud Sync") {
-                    if (!s.signedIn) SettingsRoutes.open(nav, "account", "acct") else nav.openWeb(WebScripts.call("window.BibleyFriends.open()"))
+                    if (!s.signedIn) SettingsRoutes.open(nav, "account", "acct") else nav.open(Routes.web("friends"))
                 }
             }
         }
