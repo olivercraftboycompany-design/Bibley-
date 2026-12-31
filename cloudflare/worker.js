@@ -14,7 +14,9 @@ const RATES = { "@cf/google/gemma-4-26b-a4b-it": [9091 / 1e6, 27273 / 1e6], "@cf
   [GRANITE]: [1542 / 1e6, 10158 / 1e6], "@cf/meta/llama-3.2-1b-instruct": [2457 / 1e6, 18252 / 1e6], "@cf/meta/llama-3.2-3b-instruct": [4625 / 1e6, 30475 / 1e6],
   "@cf/meta/llama-3.1-8b-instruct-fp8-fast": [4119 / 1e6, 34868 / 1e6] };
 const ORIGINS = ["https://olivercraftboycompany-design.github.io", "https://bibley.sites.tab.bot", "https://appassets.androidplatform.net",
-  "capacitor://localhost", "https://localhost"];
+  "capacitor://localhost", "https://localhost",
+  // Bibley Desktop (Tauri 2, desktop/): its bundled pages load from tauri://localhost on macOS and Linux and http://tauri.localhost on Windows.
+  "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"];
 
 const now = () => Date.now();
 const today = (t) => new Date(t || now()).toISOString().slice(0, 10);

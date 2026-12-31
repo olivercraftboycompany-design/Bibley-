@@ -1,0 +1,31 @@
+[package]
+name = "bibley-desktop"
+version = "1.0.0"
+description = "Bibley for Windows, macOS and Linux"
+authors = ["Bibley"]
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[lib]
+name = "bibley_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+tauri-plugin-opener = "2"
+url = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+libc = "0.2"

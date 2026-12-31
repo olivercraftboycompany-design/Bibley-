@@ -84,6 +84,9 @@ ok((await acao("null")) === null, "Origin null refused");
 ok((await acao("null", "Mozilla/5.0 (Linux; Android 14; wv) Chrome/131 OliverApp/2.3")) === "null", "Origin null allowed only for the Bibley Android app UA");
 ok((await acao("https://olivercraftboycompany-design.github.io")) === "https://olivercraftboycompany-design.github.io", "github.io allowed");
 ok((await acao("https://appassets.androidplatform.net")) === "https://appassets.androidplatform.net", "Android app origin allowed");
+ok((await acao("tauri://localhost")) === "tauri://localhost", "Desktop app origin (macOS/Linux) allowed");
+ok((await acao("http://tauri.localhost")) === "http://tauri.localhost", "Desktop app origin (Windows) allowed");
+ok((await acao("http://tauri.localhost.evil.example")) === null, "look-alike desktop origin refused");
 ok((await acao("https://evil.example")) === null, "unknown origin refused");
 { const E = makeEnv(); delete E.env.IP_HASH_SALT; const err = console.error; console.error = () => {}; const [st, j] = await chat(E, { messages: msg("Who wrote the book of Acts?") }); console.error = err;
   ok(st === 503 && j.code === "not_configured" && E.ai.calls.length === 0, "no IP_HASH_SALT -> 503, no public default salt, no model call"); }

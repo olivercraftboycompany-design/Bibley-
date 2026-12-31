@@ -1,0 +1,16 @@
+{
+  "name": "bibley-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Bibley for Windows, macOS and Linux (Tauri 2)",
+  "type": "module",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
