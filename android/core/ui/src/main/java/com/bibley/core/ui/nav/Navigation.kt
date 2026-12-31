@@ -32,6 +32,9 @@ interface Navigator {
     /** Runs [script] in the web app and shows it: for one-off actions with no route ("open the verse sheet for John 3:16"). */
     fun openWeb(script: String)
 
+    /** Runs [script] in the web app without showing it, after native writes reach localStorage (e.g. re-apply settings). */
+    fun runWeb(script: String) {}
+
     fun back(): Boolean
 }
 

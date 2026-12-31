@@ -113,6 +113,13 @@ class NativeShell(
         }
     }
 
+    override fun runWeb(script: String) {
+        a.lifecycleScope.launch {
+            storage.pushPending()
+            if (script.isNotEmpty()) a.js(script)
+        }
+    }
+
     /** Back on a web route goes back in the page first (closes its sheet); then to the native screen below. */
     override fun back(): Boolean {
         if (stack.size <= 1) return false
@@ -193,6 +200,8 @@ object WebFallbacks {
         Routes.web("writings") to dock("writings"),
         Routes.web("progress") to dock("progress"),
         Routes.web("settings") to dock("aa"),
+        Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
+        Routes.web("friends") to "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:'friends'});return true}return false})()",
     )
 
     fun script(route: String): String? = scripts[route]
