@@ -190,7 +190,7 @@
     if (NB && NB._test && typeof NB._test.render === "function") { try { return NB._test.render(String(md || "")); } catch {} }
     return String(md || "").split(/\n{2,}/).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
   }
-  const waitNB = () => new Promise(res => { let n = 0; const t = setInterval(() => { if ((window.BibleyStudyNB && window.BibleyStudyNB._test) || ++n > 40) { clearInterval(t); res(); } }, 100); if (window.BibleyStudyNB) { clearInterval(t); res(); } });
+  const waitNB = () => window.BibleyLazy && !window.BibleyStudyNB ? window.BibleyLazy.load().then(() => {}) : new Promise(res => { let n = 0; const t = setInterval(() => { if ((window.BibleyStudyNB && window.BibleyStudyNB._test) || ++n > 40) { clearInterval(t); res(); } }, 100); if (window.BibleyStudyNB) { clearInterval(t); res(); } });
   function closePublic() {
     if (pv) { pv.remove(); pv = null; }
     document.documentElement.classList.remove("bsh-pub-on");

@@ -11,7 +11,7 @@ const TEXT_LIMIT = 1500;
 
 const SHELL = [
   './', './index.html', './manifest.json',
-  './bundle-styles.css', './bundle-panels.css', './bundle-core.js', './bundle-app.js', './bundle-features.js', './bundle-panels.js', './bible-languages.js',
+  './bundle-styles.css', './bundle-panels.css', './bundle-core.js', './bundle-app.js', './bundle-features.js', './bundle-panels.js', './bundle-idle.js', './bible-languages.js',
   './bibley-ai-worker.js', './bibley-gemma-worker.js', './bibley-theology-worker.js', './bibley-verse-search-worker.js', './bibley-voice-worker.js', './bibley-tools-worker.js', './kokoro.web.js',
   './theology/theology-bridge.mjs', './theology/retrieval.mjs', './theology/source-connector-v1.mjs', './theology/bibley-source-v1.contract.json', './theology/corpus.json',
   './sections.json', './bibley-prophecies.json', './bibley-maps-data.json', './vendor/voiceclean/voiceclean.js', './vendor/voiceclean/voiceclean_bg.wasm',

@@ -43,7 +43,7 @@ export const BUNDLES = {
     "bibley-planmaker.js", "bibley-memory-verse.js", "bibley-recap-story.js", "bibley-sections.js", "bibley-study.js", "bibley-memory.js", "bibley-call.js", "bibley-markdown-editor.js", "bibley-verse-search.js",
     "bibley-versefind.js", "bibley-prophecy.js", "bibley-share.js", "bibley-writings.js", "bibley-move.js",
     "bibley-cloud.js", "bibley-writehelp.js", "bibley-fathers.js", "bibley-studytools.js", "bibley-maps.js",
-    "bibley-friends.js", "bibley-explore.js", "bibley-fellowship.js", "bibley-desktop-layout.js", "bibley-narration.js", "bibley-voice.js",
+    "bibley-friends.js", "bibley-explore.js", "bibley-desktop-layout.js", "bibley-narration.js", "bibley-voice.js",
     "bibley-tools-hub.js", "bibley-legend.js", "bibley-reading-position.js", "bibley-split.js",
     "bibley-dictionary.js", "bibley-lexicon.js", "bibley-words.js", "bibley-deepstudy.js", "bibley-family.js",
     "bibley-stats.js", "bibley-calendar.js", "bibley-fasting.js", "bibley-hymns.js",
@@ -51,7 +51,11 @@ export const BUNDLES = {
   ],
   "bundle-panels.js": [
     "bibley-notes.js", "bibley-device.js", "bibley-settings.js", "bibley-nav.js", "bibley-scroll.js",
-    "bibley-notebook-dictation.js", "bibley-study-notebook.js", "bibley-studio.js", "bibley-wisdom.js", "bibley-reference-box.js", "lostbooks.js"
+    "bibley-notebook-dictation.js", "bibley-studio.js", "bibley-wisdom.js", "bibley-reference-box.js", "lostbooks.js", "bibley-lazy.js"
+  ],
+  // Loaded by bibley-lazy.js once the app has started (or the moment Fellowship / the Notebook is opened).
+  "bundle-idle.js": [
+    "bibley-fellowship.js", "bibley-study-notebook.js"
   ]
 };
 

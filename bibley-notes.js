@@ -130,6 +130,8 @@
   let flipDir = 0;
   function open(pageId) {
     if (window.BibleyStudyNB) { window.BibleyStudyNB.open(pageId ? { nb: "old:" + pageId } : {}); return; }
+    // the Study Notebook loads just after startup (bibley-lazy.js): fetch it now rather than show the classic notes
+    if (window.BibleyLazy) { window.BibleyLazy.load().then(() => { if (window.BibleyStudyNB) window.BibleyStudyNB.open(pageId ? { nb: "old:" + pageId } : {}); else openClassic(pageId); }); return; }
     openClassic(pageId);
   }
   function openClassic(pageId) {

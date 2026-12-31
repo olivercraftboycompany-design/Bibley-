@@ -388,7 +388,8 @@
   }
   function pmKey(e) { if (e.key === "Escape" && pm && !pm.hidden) { e.stopPropagation(); pm._close(); } }
   function openNotebook() {
-    const NB = window.BibleyStudyNB; if (!NB) { toast("Notebook is still loading"); return; }
+    const NB = window.BibleyStudyNB;
+    if (!NB) { if (window.BibleyLazy) window.BibleyLazy.load().then(() => { if (window.BibleyStudyNB) openNotebook(); else toast("Notebook is still loading"); }); else toast("Notebook is still loading"); return; }
     close(); setTimeout(() => NB.open({ nb: "all" }), 100);
   }
   function editInNotebook(w) {
