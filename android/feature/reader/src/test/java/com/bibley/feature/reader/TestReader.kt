@@ -41,3 +41,10 @@ internal fun testExtras() = ReaderExtras { File(repoRoot, it).takeIf { f -> f.is
 internal fun testController(scope: CoroutineScope, kv: InMemoryKvStore) = ReaderController(
     scope, testBible(), testExtras(), kv, HighlightsRepository(kv), BookmarksRepository(kv), ReadingPositionRepository(kv), clock = { 0L },
 )
+
+/**
+ * waitUntil that also runs the main looper: under Robolectric the test is on the main thread and work posted back to
+ * Dispatchers.Main (a chapter finished loading on a background thread) only runs when the looper is idled.
+ */
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.await(timeoutMs: Long = 20_000, condition: () -> Boolean) =
+    waitUntil(timeoutMs) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); condition() }

@@ -39,7 +39,7 @@ class ReaderScreenshotTest {
         val rc = controller(position, version)
         compose.setContent { BibleyTheme(look) { ReaderScreen(rc, RecordingNav()) } }
         rc.start()
-        compose.waitUntil(20_000) { rc.paneA !is Pane.Loading }
+        compose.await(20_000) { rc.paneA !is Pane.Loading }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
     }

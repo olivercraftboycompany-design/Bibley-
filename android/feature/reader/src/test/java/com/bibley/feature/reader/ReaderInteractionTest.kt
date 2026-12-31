@@ -86,7 +86,7 @@ class ReaderInteractionTest {
             }
         }
         rc.start()
-        compose.waitUntil(20_000) { rc.paneA is Pane.Ready }
+        compose.await(20_000) { rc.paneA is Pane.Ready }
         compose.waitForIdle()
     }
 
@@ -122,9 +122,9 @@ class ReaderInteractionTest {
         // Filter and pick: the choice is saved where the web keeps it.
         compose.onNode(hasSetTextAction()).performTextInput("Berean")
         compose.onNodeWithText("BSB \u2014 Berean Standard Bible (modern)").performClick()
-        compose.waitUntil(20_000) { (rc.paneA as? Pane.Ready)?.chapter?.version == "bsb" }
+        compose.await(20_000) { (rc.paneA as? Pane.Ready)?.chapter?.version == "bsb" }
         assertEquals("bsb", runBlocking { kv.get(WebKeys.VERSION_A) })
-        compose.waitUntil(5_000) { json(WebKeys.LAST_POSITION)?.jsonObject?.get("version")?.jsonPrimitive?.content == "bsb" }
+        compose.await(5_000) { json(WebKeys.LAST_POSITION)?.jsonObject?.get("version")?.jsonPrimitive?.content == "bsb" }
     }
 
     @Test fun versionPickerLight() = versionPicker(BibleyLook.LIGHT)
@@ -135,13 +135,13 @@ class ReaderInteractionTest {
     private fun verseSheet(look: BibleyLook) {
         open(look)
         compose.onNode(hasText("For God so loved", substring = true)).performClick()
-        compose.waitUntil(5_000) { rc.selected != null }
+        compose.await(5_000) { rc.selected != null }
         compose.runOnIdle { rc.selected = 18 }
         compose.onNodeWithText("John 3:18").assertExists()
         shot("verse-sheet", look)
 
         compose.onNodeWithContentDescription("Green highlight").performClick()
-        compose.waitUntil(5_000) { json(WebKeys.HIGHLIGHTS)?.jsonObject?.containsKey("John-3-18") == true }
+        compose.await(5_000) { json(WebKeys.HIGHLIGHTS)?.jsonObject?.containsKey("John-3-18") == true }
         val all = json(WebKeys.HIGHLIGHTS)!!.jsonObject
         val h = all["John-3-18"]!!.jsonObject
         assertEquals("green", h["color"]!!.jsonPrimitive.content)
@@ -158,7 +158,7 @@ class ReaderInteractionTest {
         shot("verse-highlighted", look)
 
         compose.onNodeWithText("Remove highlight").performClick()
-        compose.waitUntil(5_000) { json(WebKeys.HIGHLIGHTS)?.jsonObject?.containsKey("John-3-18") == false }
+        compose.await(5_000) { json(WebKeys.HIGHLIGHTS)?.jsonObject?.containsKey("John-3-18") == false }
         assertNotNull(json(WebKeys.HIGHLIGHTS)!!.jsonObject["John-3-16"])
 
         // "More…" hands the verse to the web's full verse sheet.
@@ -176,7 +176,7 @@ class ReaderInteractionTest {
     @Test fun bookmarkRoundTripsInWebFormat() {
         open(BibleyLook.LIGHT)
         compose.onNodeWithContentDescription("Bookmark this chapter").performClick()
-        compose.waitUntil(5_000) { (json(WebKeys.BOOKMARKS) as JsonArray).size == 2 }
+        compose.await(5_000) { (json(WebKeys.BOOKMARKS) as JsonArray).size == 2 }
         val arr = json(WebKeys.BOOKMARKS) as JsonArray
         assertEquals("web-only field", arr[0].jsonObject["label"]!!.jsonPrimitive.content)
         val b = arr[1].jsonObject
@@ -184,7 +184,7 @@ class ReaderInteractionTest {
         assertEquals(3, b["chapter"]!!.jsonPrimitive.int)
         assertEquals("John", b["bookName"]!!.jsonPrimitive.content)
         compose.onNodeWithContentDescription("Remove chapter bookmark").performClick()
-        compose.waitUntil(5_000) { (json(WebKeys.BOOKMARKS) as JsonArray).size == 1 }
+        compose.await(5_000) { (json(WebKeys.BOOKMARKS) as JsonArray).size == 1 }
         compose.onNodeWithContentDescription("Bookmark this chapter").assertExists()
     }
 
@@ -193,7 +193,7 @@ class ReaderInteractionTest {
     private fun compare(look: BibleyLook) {
         open(look)
         compose.onNodeWithContentDescription("Compare translations").performClick()
-        compose.waitUntil(20_000) { rc.compare && rc.paneB is Pane.Ready }
+        compose.await(20_000) { rc.compare && rc.paneB is Pane.Ready }
         assertEquals("bsb", (rc.paneB as Pane.Ready).chapter.version)
         assertEquals("kjv", (rc.paneA as Pane.Ready).chapter.version)
         shot("compare", look)
@@ -212,7 +212,7 @@ class ReaderInteractionTest {
         compose.onNodeWithContentDescription("Search verses").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("loved world")
         compose.onNode(hasSetTextAction()).performImeAction()
-        compose.waitUntil(60_000) { !rc.searching && rc.searchResults != null }
+        compose.await(60_000) { !rc.searching && rc.searchResults != null }
         val hits = rc.searchResults!!
         assertTrue(hits.any { it.bookIdx == 42 && it.chapter == 3 && it.verse == 16 })
         shot("search", look)
@@ -231,7 +231,7 @@ class ReaderInteractionTest {
         runBlocking { kv.put(WebKeys.LAST_POSITION, """{"bookIdx":18,"chapter":23,"version":"kjv","t":9}""") }
         val p = runBlocking { com.bibley.core.model.store.ReadingPositionRepository(kv).get() }
         compose.runOnIdle { rc.follow(p) }
-        compose.waitUntil(20_000) { (rc.paneA as? Pane.Ready)?.chapter?.let { it.bookIdx == 18 && it.chapter == 23 } == true }
+        compose.await(20_000) { (rc.paneA as? Pane.Ready)?.chapter?.let { it.bookIdx == 18 && it.chapter == 23 } == true }
         // Following doesn't write the position back (no echo to the web).
         assertEquals(9L, json(WebKeys.LAST_POSITION)!!.jsonObject["t"]!!.jsonPrimitive.long)
     }
