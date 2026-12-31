@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -147,6 +149,14 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit, dot: Color? = null, co
     }
 }
 
+/** Filters that wrap onto more lines, so every one (and Rename) is visible without scrolling sideways. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ChipFlow(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { content() }
+}
+
 @Composable
 fun ChipRow(content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) { content() }
@@ -194,9 +204,9 @@ fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: 
     val shape = RoundedCornerShape(6.dp)
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).border(1.dp, c.border, shape).background(c.surface)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).height(IntrinsicSize.Min),
     ) {
-        if (stripe != null) Box(Modifier.width(4.dp).heightIn(min = 56.dp).background(stripe).align(Alignment.CenterVertically))
+        if (stripe != null) Box(Modifier.width(4.dp).fillMaxHeight().background(stripe))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) { content() }
     }
 }

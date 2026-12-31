@@ -78,7 +78,7 @@ fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String
         item {
             ScreenTitle("My Bible")
             SearchField(q, { q = it }, "Search highlights, notes, bookmarks\u2026 or type a reference")
-            ChipRow {
+            ChipFlow {
                 listOf("all" to "All", "hl" to "Highlights", "notes" to "Notes", "bm" to "Bookmarks").forEach { (k, l) ->
                     Chip(l, filter == k, { filter = k; color = null }, count = counts[k])
                 }
@@ -117,7 +117,7 @@ fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String
 @Composable
 fun Legend(s: MyBibleState, active: String?, onColor: (String) -> Unit, onRename: () -> Unit) {
     val n = s.colorCounts
-    ChipRow {
+    ChipFlow {
         HighlightColors.ALL.forEach { c -> Chip(s.label(c), active == c, { onColor(c) }, dot = Color(HighlightColors.hex(c)), count = n[c]) }
         Chip("Rename", false, onRename, icon = NotesIcons.Edit)
     }
@@ -134,11 +134,12 @@ private fun MyBibleRow(i: MyBibleItem, s: MyBibleState, onOpen: () -> Unit, onRe
     }
     BCard(onClick = onOpen, stripe = stripe) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(i.ref, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (i.color != null) { Spacer(Modifier.width(6.dp)); Pill(s.label(i.color)) }
-            if (i.bookmarked) { Spacer(Modifier.width(6.dp)); Icon(BibleyIcons.Bookmark, "Bookmarked", tint = c.gold, modifier = Modifier.size(14.dp)) }
-            if (i.note != null) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.Edit, "Has a note", tint = c.gold, modifier = Modifier.size(14.dp)) }
-            Spacer(Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(i.ref, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (i.color != null) { Spacer(Modifier.width(6.dp)); Pill(s.label(i.color)) }
+                if (i.bookmarked) { Spacer(Modifier.width(6.dp)); Icon(BibleyIcons.Bookmark, "Bookmarked", tint = c.gold, modifier = Modifier.size(14.dp)) }
+                if (i.note != null) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.Edit, "Has a note", tint = c.gold, modifier = Modifier.size(14.dp)) }
+            }
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = "Remove", onClick = onRemove).semantics { contentDescription = "Remove" }, contentAlignment = Alignment.Center) {
                 Icon(BibleyIcons.Close, null, tint = c.inkSoft, modifier = Modifier.size(16.dp))
             }

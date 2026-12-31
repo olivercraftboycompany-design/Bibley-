@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
@@ -70,7 +70,7 @@ class NotesScreensTest {
     @Test fun lockedNoteOpensTheWebEditor() {
         val kv = Fixtures.store(); val nav = RecordingNavigator()
         show(BibleyLook.LIGHT) { NotesScreen(nav, StudyNotebookRepository(kv) { now }, MyBibleRepository(kv), now) }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Private prayer list"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Private prayer list"))
         compose.onNodeWithText("Private prayer list").performClick()
         assertTrue(nav.web.single().contains("sn_3"))
         compose.onNodeWithText("Romans 8 notes").performClick()

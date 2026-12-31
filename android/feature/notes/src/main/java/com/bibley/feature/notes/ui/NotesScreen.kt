@@ -155,12 +155,13 @@ fun NoteCard(n: StudyNote, s: NotebookState, now: Long, onOpen: () -> Unit, onRe
     val nbk = s.notebook(n.notebook)
     BCard(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Dot(Color(notebookColor(nbk?.color)))
-            Spacer(Modifier.width(6.dp))
-            Text(nbk?.name ?: "No notebook", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (n.pinned) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.Pin, "Pinned", tint = c.gold, modifier = Modifier.size(14.dp)) }
-            if (n.shared) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.People, "Shared", tint = c.gold, modifier = Modifier.size(14.dp)) }
-            Spacer(Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Dot(Color(notebookColor(nbk?.color)))
+                Spacer(Modifier.width(6.dp))
+                Text(nbk?.name ?: "No notebook", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (n.pinned) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.Pin, "Pinned", tint = c.gold, modifier = Modifier.size(14.dp)) }
+                if (n.shared) { Spacer(Modifier.width(6.dp)); Icon(NotesIcons.People, "Shared", tint = c.gold, modifier = Modifier.size(14.dp)) }
+            }
             Text(fmtDate(n.updated, now), style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(4.dp))
@@ -218,7 +219,7 @@ fun highlightsPane(
 ) = with(scope) {
     val counts = mb.colorCounts
     item {
-        ChipRow {
+        ChipFlow {
             Chip("All colours", color == null, { onColor(null) })
             HighlightColors.ALL.forEach { cl -> Chip(mb.label(cl), color == cl, { onColor(if (color == cl) null else cl) }, dot = Color(HighlightColors.hex(cl)), count = counts[cl]) }
             Chip("Rename", false, onRename, icon = NotesIcons.Edit)
@@ -230,8 +231,10 @@ fun highlightsPane(
     items(list, key = { "hl:" + it.key }) { x ->
         BCard(onClick = { nav.openVerse(x.readerRef, x.verses) }, stripe = Color(HighlightColors.hex(x.color))) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(x.ref, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Pill(mb.label(x.color!!))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(x.ref, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(6.dp)); Pill(mb.label(x.color!!))
+                }
                 IconBtn(NotesIcons.Edit, "Start a note on this verse", { onNote(VerseQuote(x.ref, x.text.ifEmpty { null })) })
             }
             if (x.text.isNotEmpty()) Text(x.text, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
