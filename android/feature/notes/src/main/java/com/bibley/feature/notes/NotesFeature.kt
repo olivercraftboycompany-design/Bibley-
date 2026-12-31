@@ -42,6 +42,9 @@ object NotesFeature : Feature {
     @Composable
     private fun repos(): Pair<StudyNotebookRepository, MyBibleRepository> {
         val data = BibleyData.get(LocalContext.current)
-        return remember(data) { StudyNotebookRepository(data.kv) to MyBibleRepository(data.kv) }
+        return remember(data) {
+            ReaderJump.position = data.position
+            StudyNotebookRepository(data.kv) to MyBibleRepository(data.kv)
+        }
     }
 }

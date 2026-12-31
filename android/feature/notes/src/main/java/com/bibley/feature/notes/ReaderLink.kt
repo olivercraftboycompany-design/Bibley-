@@ -2,7 +2,12 @@ package com.bibley.feature.notes
 
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
+import com.bibley.core.model.store.ReadingPositionRepository
 import com.bibley.feature.notes.data.Ref
+import com.bibley.feature.notes.ui.NotesSaveScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Arguments this module passes with [Routes.READER] to open a verse (the reader owns the route):
@@ -28,4 +33,25 @@ object ReaderArgs {
     }
 }
 
-fun Navigator.openVerse(r: Ref, verses: List<Int>? = null) = open(Routes.READER, ReaderArgs.of(r, verses))
+/**
+ * Where the reader opens. The native reader follows the saved reading position (bible_last_pos_v1, as the web's
+ * jumpTo leaves it), so the verse is saved there first and the route then opened with [ReaderArgs].
+ * [position] is set by [NotesFeature]; without it (tests) only the route is opened.
+ */
+object ReaderJump {
+    @Volatile var position: ReadingPositionRepository? = null
+    var clock: () -> Long = System::currentTimeMillis
+}
+
+fun Navigator.openVerse(r: Ref, verses: List<Int>? = null) {
+    val args = ReaderArgs.of(r, verses)
+    val pos = ReaderJump.position ?: return open(Routes.READER, args)
+    val nav = this
+    NotesSaveScope.launch {
+        runCatching {
+            val version = pos.versionA() ?: pos.get()?.version ?: "kjv"
+            pos.save(r.b, r.c, version, r.v, ReaderJump.clock())
+        }
+        withContext(Dispatchers.Main) { nav.open(Routes.READER, args) }
+    }
+}

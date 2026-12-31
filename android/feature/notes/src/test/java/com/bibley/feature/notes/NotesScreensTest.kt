@@ -128,5 +128,21 @@ class NotesScreensTest {
         assertEquals("Prayers answered", names["pink"])
     }
 
+    /** The native reader follows bible_last_pos_v1, so a verse tap saves it there first (keeping the version) and then opens the route. */
+    @Test fun openingAVerseMovesTheReadingPosition() {
+        val kv = Fixtures.store()
+        runBlocking { kv.put(WebKeys.VERSION_A, "web"); kv.put(WebKeys.LAST_POSITION, "{\"bookIdx\":0,\"chapter\":1,\"version\":\"web\",\"t\":1}") }
+        val nav = RecordingNavigator()
+        ReaderJump.position = com.bibley.core.model.store.ReadingPositionRepository(kv); ReaderJump.clock = { now }
+        try {
+            show(BibleyLook.LIGHT) { MyBibleScreen(nav, MyBibleRepository(kv), "hl") }
+            compose.onNodeWithText("Romans 8:28").performClick()
+            compose.waitUntil(5_000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); nav.opened.isNotEmpty() }
+            assertEquals(Routes.READER, nav.opened.single().first)
+            val pos = runBlocking { kv.get(WebKeys.LAST_POSITION) }!!
+            assertTrue(pos, pos.contains("\"bookIdx\":44") && pos.contains("\"chapter\":8") && pos.contains("\"verse\":28") && pos.contains("\"version\":\"web\""))
+        } finally { ReaderJump.position = null; ReaderJump.clock = System::currentTimeMillis }
+    }
+
     @Test fun myBibleHighlightsDark() { val kv = Fixtures.store(); show(BibleyLook.DARK) { MyBibleScreen(RecordingNavigator(), MyBibleRepository(kv), "hl") }; compose.waitForIdle(); shot("mybible_highlights_dark") }
 }
