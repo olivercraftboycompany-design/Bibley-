@@ -26,8 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -498,26 +496,13 @@ private fun ReaderHeader(
         HeaderButton(WebIcons.Search, "Search verses", onSearch)
         Box {
             HeaderButton(WebIcons.Menu, "More options") { menu = true }
-            DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
-                readerMenu(settings, marked, compare).forEachIndexed { g, (group, items) ->
-                    if (g > 0) HorizontalDivider(color = c.border)
-                    Text(group.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.4.sp), color = c.inkSoft,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                    items.forEach { e ->
-                        DropdownMenuItem(
-                            text = { Text(e.label, fontSize = 15.sp) }, leadingIcon = { Icon(e.icon, null, tint = c.gold, modifier = Modifier.size(20.dp)) },
-                            modifier = Modifier.semantics { contentDescription = e.label },
-                            onClick = {
-                                menu = false
-                                when {
-                                    e.key == "bm" -> onBookmark()
-                                    e.key == "cmp" -> onCompare()
-                                    e.route != null -> onOpen(e.route, e.args)
-                                    else -> onWeb(e.key)
-                                }
-                            },
-                        )
-                    }
+            if (menu) ReaderMenuPopup(readerMenu(settings, marked, compare), onDismiss = { menu = false }) { e ->
+                menu = false
+                when {
+                    e.key == "bm" -> onBookmark()
+                    e.key == "cmp" -> onCompare()
+                    e.route != null -> onOpen(e.route, e.args)
+                    else -> onWeb(e.key)
                 }
             }
         }

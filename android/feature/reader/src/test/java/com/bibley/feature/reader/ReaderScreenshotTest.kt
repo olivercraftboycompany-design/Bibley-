@@ -105,7 +105,7 @@ class ReaderScreenshotTest {
 
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     /** The Books drawer over Genesis 1, then optionally one book's chapters. The drawer is a window, so the screen is captured. */
-    private fun books(name: String, book: String?) {
+    private fun books(name: String, book: String?, menu: Boolean = false) {
         val kv = InMemoryKvStore(mapOf(
             WebKeys.LAST_POSITION to """{"bookIdx":0,"chapter":1,"version":"web"}""", WebKeys.VERSION_A to "web",
         ))
@@ -116,15 +116,18 @@ class ReaderScreenshotTest {
             rc.start()
             compose.await { rc.paneA is Pane.Ready }
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Books").performClick()
+            compose.onNodeWithContentDescription(if (menu) "More options" else "Books").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText("Reading Genesis 1").assertIsDisplayed()
+            compose.onNodeWithText(if (menu) "Scroll verses" else "Reading Genesis 1").assertIsDisplayed()
             if (book != null) { compose.onNodeWithText(book).performClick(); compose.waitForIdle() }
             captureScreenRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
         } finally {
             scope.cancel()
         }
     }
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webMenuDark() = books("web-match-menu-dark", null, menu = true)
 
     @Test fun johnLight() = shot("reader-john3-kjv-light", BibleyLook.LIGHT, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
     @Test fun johnDark() = shot("reader-john3-kjv-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
