@@ -59,24 +59,38 @@ data class ServerRow(val id: String, val name: String, val lastAt: Long, val inv
 
 data class Channel(val id: String, val name: String, val topic: String?)
 
+/** What I may do in a server (the web's srvMe): role, its label, permissions and rank. */
+data class SrvMe(val role: String, val label: String?, val perms: List<String>, val rank: Int) {
+    fun can(p: String) = p in perms
+    val boss: Boolean get() = role == "owner" || role == "admin"
+
+    companion object {
+        private val OWNER_PERMS = listOf("roles", "kick", "ban", "del", "chans", "everyone", "invites")
+        fun of(o: JsonObject?, isOwner: Boolean): SrvMe = if (o == null)
+            SrvMe(if (isOwner) "owner" else "member", null, if (isOwner) OWNER_PERMS else emptyList(), if (isOwner) 1000 else 0)
+        else SrvMe(o.s("role") ?: "member", o.s("label"), o["perms"].arr()?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty(), (o.l("rank") ?: 0).toInt())
+    }
+}
+
 /** GET /communities/<id>: the server with its channels. */
 data class Community(
     val id: String, val name: String, val about: String?, val inviteOnly: Boolean, val members: Int, val joined: Boolean,
-    val lastAt: Long, val channels: List<Channel>,
+    val lastAt: Long, val channels: List<Channel>, val isOwner: Boolean = false, val me: SrvMe = SrvMe.of(null, false),
 ) {
     companion object {
         fun of(e: JsonElement?): Community? {
             val o = e.obj() ?: return null
             val id = o.s("id") ?: return null
             val chans = o["channels"].arr()?.mapNotNull { c -> c.obj()?.let { ch -> ch.s("id")?.let { Channel(it, ch.s("name") ?: "channel", ch.s("topic")) } } }.orEmpty()
+            val owner = o.b("isOwner")
             return Community(id, o.s("name") ?: "Server", o.s("about")?.takeIf { it.isNotBlank() }, o.s("visibility") == "invite",
-                (o.l("members") ?: 0).toInt(), o.b("joined"), o["last"].obj()?.l("at") ?: 0, chans)
+                (o.l("members") ?: 0).toInt(), o.b("joined"), o["last"].obj()?.l("at") ?: 0, chans, owner, SrvMe.of(o["me"].obj(), owner))
         }
     }
 }
 
 data class FsVerse(val ref: String, val text: String?, val version: String?, val b: Int?, val c: Int?, val v: Int?)
-data class FsReply(val deleted: Boolean, val username: String?, val text: String?)
+data class FsReply(val deleted: Boolean, val username: String?, val text: String?, val id: String? = null, val name: String? = null)
 data class FsReaction(val emoji: String, val count: Int, val users: List<String>)
 
 /** One message (chat or channel). A deleted one comes back as a tombstone (deleted = true, no text). */
@@ -93,7 +107,7 @@ data class FsMessage(
             val v = o["verse"].obj()
             val verse = v?.s("ref")?.let { FsVerse(it, v.s("text"), v.s("version"), v.l("b")?.toInt(), v.l("c")?.toInt(), v.l("v")?.toInt()) }
             val r = o["replyTo"].obj()
-            val reply = r?.let { FsReply(it.b("deleted"), it["sender"].obj()?.s("username"), it.s("text")) }
+            val reply = r?.let { FsReply(it.b("deleted"), it["sender"].obj()?.s("username"), it.s("text"), it.s("id"), it["sender"].obj()?.s("name")) }
             val rx = o["reactions"].arr()?.mapNotNull { x -> x.obj()?.let { e -> e.s("e")?.let { FsReaction(it, (e.l("n") ?: 0).toInt(), e["users"].arr()?.mapNotNull { u -> (u as? JsonPrimitive)?.content }.orEmpty()) } } }.orEmpty()
             val att = o["att"].obj()
             val m = o["mentions"].obj()
