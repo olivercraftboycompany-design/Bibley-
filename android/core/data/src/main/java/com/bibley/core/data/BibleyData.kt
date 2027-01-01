@@ -5,7 +5,6 @@ import com.bibley.core.bible.BibleRepository
 import com.bibley.core.bible.ReaderExtras
 import com.bibley.core.model.store.BookmarksRepository
 import com.bibley.core.model.store.HighlightsRepository
-import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.ReadingPositionRepository
 import com.bibley.core.model.store.VerseBookmarksRepository
 import com.bibley.core.network.BibleyApi
@@ -18,7 +17,7 @@ import com.bibley.core.network.JvmHttp
 class BibleyData(context: Context, userAgent: String) {
     private val app = context.applicationContext
     val db: BibleyDatabase by lazy { BibleyDatabase.create(app) }
-    val kv: KvStore by lazy { RoomKvStore(db.kv()) }
+    val kv: RoomKvStore by lazy { RoomKvStore(db.kv(), settings) }
     val settings: NativeSettings by lazy { NativeSettings(app) }
     val http by lazy { JvmHttp(userAgent) }
     val api: BibleyApi by lazy { BibleyApi(http, kv) }

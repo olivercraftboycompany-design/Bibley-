@@ -5,12 +5,15 @@ import android.webkit.JavascriptInterface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -46,6 +49,7 @@ class NativeShell(
     private var look by mutableStateOf(look(AppThemeTokens.current(a).mode))
     private var tab by mutableStateOf<String?>(null)
     private val badges = mutableStateMapOf<String, Int>()
+    private var webPageLoaded = false
     var enabled = true
         private set
 
@@ -53,7 +57,7 @@ class NativeShell(
         kv = data.kv,
         settings = data.settings,
         scope = a.lifecycleScope,
-        eval = { js, done -> a.evalOnBibley(js, done) },
+        eval = { js, done -> if (webPageLoaded) a.evalOnBibley(js, done) else done(null) },
         allowed = { a.onBibley },
     )
 
@@ -74,6 +78,7 @@ class NativeShell(
     private suspend fun watchReEnable() {
         data.kv.observe(REENABLE_KEY).first { it != null }
         data.kv.put(REENABLE_KEY, null)
+        storage.pushPending()
         data.settings.setNativeShell(true)
         a.recreate()
     }
@@ -82,8 +87,10 @@ class NativeShell(
     private fun NativeStage() {
         val top = stack.last()
         val screen = screens[top.route]
-        Box(Modifier.fillMaxSize().background(Bibley.colors.background)) {
-            screen?.content?.invoke(this@NativeShell, top.args)
+        val imported by data.settings.webImportedAt.collectAsState(initial = 0L)
+        Box(Modifier.fillMaxSize().background(Bibley.colors.background), contentAlignment = Alignment.Center) {
+            if (imported > 0L) screen?.content?.invoke(this@NativeShell, top.args)
+            else Text("Loading your Bibley data…")
         }
     }
 
@@ -92,7 +99,7 @@ class NativeShell(
         val native = enabled && screens.containsKey(stack.last().route)
         nativeView.visibility = if (native) View.VISIBLE else View.GONE
         a.web.visibility = if (native) View.INVISIBLE else View.VISIBLE
-        if (native) storage.sync()
+        if (native && webPageLoaded) storage.sync()
     }
 
     private fun onTab(route: String) {
@@ -156,7 +163,13 @@ class NativeShell(
         return false
     }
 
+    fun onPageStarted() {
+        webPageLoaded = false
+        storage.pageStarted()
+    }
+
     fun onPageLoaded() {
+        webPageLoaded = true
         if (!enabled) a.js(REENABLE_MENU_JS)
         if (enabled) { a.js(HIDE_WEB_DOCK_JS); a.js(WATCH_WEB_SHEET_JS) }
         if (enabled) AppAiHost.onPageLoaded(a, this, data)
