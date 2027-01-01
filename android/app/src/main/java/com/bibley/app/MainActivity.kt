@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -96,7 +97,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         BibleyApp.activity = WeakReference(this)
 
-        val barColor = ContextCompat.getColor(this, R.color.navy_dark)
+        // Paint the saved theme's page colour before the first frame, so a cold start never flashes another one.
+        val barColor = AppThemeTokens.current(this).background
+        window.setBackgroundDrawable(ColorDrawable(barColor))
         root = FrameLayout(this).apply { setBackgroundColor(barColor) }
         content = FrameLayout(this)
         web = WebView(this)
@@ -113,6 +116,12 @@ class MainActivity : ComponentActivity() {
         root.addView(content, matchParent())
         overlays = ShellOverlays(this, root, content)
         setContentView(root)
+        // Dark bar icons on a light page, light icons on a dark one.
+        WindowCompat.getInsetsController(window, root).apply {
+            val light = ColorUtils.calculateLuminance(barColor) > 0.55
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
 
         // Edge-to-edge: draw behind the bars, but keep the page clear of bars, cutouts and the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -169,7 +178,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        web.setBackgroundColor(ContextCompat.getColor(this, R.color.navy))
+        web.setBackgroundColor(AppThemeTokens.current(this).background)
         web.isVerticalScrollBarEnabled = false
         web.overScrollMode = View.OVER_SCROLL_NEVER
         with(web.settings) {
