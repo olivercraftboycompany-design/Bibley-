@@ -63,7 +63,7 @@ class NotebookToolsScreenshotTest {
     private fun notebook(look: BibleyLook, kv: InMemoryKvStore = data(), args: Map<String, String> = emptyMap()) {
         val deps = NotebookDeps(kv, http, platform, speaker = speaker, dictation = FakeDictation(), verses = FakeVerses(), ai = ai) { now }
         compose.setContent { BibleyTheme(look) { NotebookRoute(nav, args, deps) } }
-        compose.waitUntil(5_000) { count("Note: Youth group plan") > 0 || count("Title") > 0 || count("Book") > 0 }
+        compose.waitUntil(5_000) { count("Note: Youth group plan") > 0 || count("Title") > 0 || count("Cover: Walking with God") > 0 }
         compose.waitForIdle()
     }
 
@@ -177,7 +177,7 @@ class NotebookToolsScreenshotTest {
 
     private fun grammar(look: BibleyLook, name: String) {
         notebook(look); openSoap()
-        compose.onNodeWithContentDescription("Grammar").performClick()
+        compose.onNodeWithContentDescription("Grammar").performScrollTo().performClick()
         compose.waitUntil(5_000) { countText("change suggested") > 0 }
         compose.waitForIdle(); shot(name)
     }
