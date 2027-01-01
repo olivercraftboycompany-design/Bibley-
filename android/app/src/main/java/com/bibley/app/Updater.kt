@@ -8,9 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ProgressBar
 import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -213,9 +210,7 @@ object Updater {
         d.message("Bibley ${release.versionName}$size is ready. Your notes, bookmarks, downloads and settings stay as they are.")
         if (release.notes.isNotBlank()) d.scrollText(release.notes)
         val status = d.status()
-        val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply { visibility = View.GONE; max = 100 }
-        d.add(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = AppThemeTokens.dpInt(activity, 8) })
+        val bar = d.progress()
         val later = if (release.forceUpdate) null else d.button("Later") {
             Prefs.of(activity).edit().putString(KEY_DISMISSED, release.releaseKey).apply()
             it.dismiss()

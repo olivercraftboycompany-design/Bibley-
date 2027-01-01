@@ -2,8 +2,11 @@ package com.bibley.app
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -11,6 +14,7 @@ import android.view.ViewGroup
 import android.view.Window
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -31,7 +35,7 @@ class BibleyDialog(private val activity: Activity) {
     }
     private val actions = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.END
+        gravity = Gravity.CENTER_VERTICAL
     }
 
     val isShowing: Boolean get() = dialog.isShowing
@@ -43,7 +47,7 @@ class BibleyDialog(private val activity: Activity) {
             this.text = text
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-            typeface = if (serif) AppThemeTokens.serifTypeface(bold) else AppThemeTokens.sansTypeface(bold)
+            typeface = if (serif) AppThemeTokens.bodyTypeface(activity, bold) else AppThemeTokens.sansTypeface(bold)
         }
 
     fun eyebrow(text: String) = apply {
@@ -66,12 +70,27 @@ class BibleyDialog(private val activity: Activity) {
     /** Long text in a bordered box with its own scroll, such as release notes. */
     fun scrollText(text: String, heightDp: Int = 120) = apply {
         val box = ScrollView(activity).apply {
-            background = AppThemeTokens.buttonDrawable(activity, palette.background, palette.border)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = AppThemeTokens.buttonDrawable(activity, palette.surface, palette.border, radiusDp = 18f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            clipToPadding = true
             addView(label(text, 12.5f, palette.textSecondary).apply { setLineSpacing(0f, 1.2f) })
         }
         body.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)).apply { topMargin = dp(12) })
     }
+
+    /** A pill-shaped progress bar, hidden until the caller shows it. */
+    fun progress(): ProgressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+        visibility = View.GONE
+        max = 100
+        progressDrawable = LayerDrawable(arrayOf(
+            AppThemeTokens.buttonDrawable(activity, palette.surface, palette.border),
+            ClipDrawable(AppThemeTokens.buttonDrawable(activity, palette.accent), Gravity.START, ClipDrawable.HORIZONTAL),
+        )).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+        }
+        indeterminateTintList = ColorStateList.valueOf(palette.accent)
+    }.also { body.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(12) }) }
 
     fun add(view: View, params: LinearLayout.LayoutParams? = null) = apply {
         if (params != null) body.addView(view, params) else body.addView(view)
@@ -86,12 +105,13 @@ class BibleyDialog(private val activity: Activity) {
             setTextColor(if (primary) palette.onAccent else palette.textPrimary)
             background = if (primary) AppThemeTokens.buttonDrawable(activity, palette.accent)
                 else AppThemeTokens.buttonDrawable(activity, palette.surface, palette.border)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
+            minHeight = dp(44)
+            minimumHeight = dp(44)
             setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { onClick(this@BibleyDialog) }
         }
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        // Side by side pills of equal width.
+        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         if (actions.childCount > 0) lp.marginStart = dp(8)
         actions.addView(b, lp)
         return b
