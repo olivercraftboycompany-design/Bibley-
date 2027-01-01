@@ -66,7 +66,16 @@ class NativeShell(
             enabled = data.settings.nativeShellEnabled.first()
             barView.visibility = if (enabled) View.VISIBLE else View.GONE
             show()
+            if (!enabled) watchReEnable()
         }
+    }
+
+    /** Classic mode: the web's More menu offers "Use Bibley's native screens"; it leaves a key the mirror brings here. */
+    private suspend fun watchReEnable() {
+        data.kv.observe(REENABLE_KEY).first { it != null }
+        data.kv.put(REENABLE_KEY, null)
+        data.settings.setNativeShell(true)
+        a.recreate()
     }
 
     @Composable
@@ -148,6 +157,7 @@ class NativeShell(
     }
 
     fun onPageLoaded() {
+        if (!enabled) a.js(REENABLE_MENU_JS)
         if (enabled) { a.js(HIDE_WEB_DOCK_JS); a.js(WATCH_WEB_SHEET_JS) }
         if (enabled) AppAiHost.onPageLoaded(a, this, data)
         storage.sync()
@@ -172,6 +182,12 @@ class NativeShell(
             "var s=document.querySelector('.fx-sheet');if(s){hook(s);return}" +
             "var mo=new MutationObserver(function(){var s=document.querySelector('.fx-sheet');if(s){mo.disconnect();hook(s)}});" +
             "mo.observe(document.body,{childList:true});})()"
+        private const val REENABLE_KEY = "bibley_native_shell_on"
+
+        /** Settings > Native screens turned off: a More-menu item turns them back on (the key reaches Room via the mirror). */
+        const val REENABLE_MENU_JS = "(function(){var T=window.BibleyTen;if(!T||!T.addMenu||window.__bibleyNativeMenu)return;window.__bibleyNativeMenu=1;" +
+            "T.addMenu({k:'bibleynative',ic:(T.IC&&T.IC.phone)||'',label:'Use Bibley\u2019s native screens',go:function(){" +
+            "try{localStorage.setItem('$REENABLE_KEY',String(Date.now()))}catch(e){}}})})()"
 
         /** The native bar replaces the web dock; the web's own sheets and screens are untouched. */
         const val HIDE_WEB_DOCK_JS = "(function(){var d=document.documentElement;if(d.classList.contains('bibley-native-shell'))return;" +

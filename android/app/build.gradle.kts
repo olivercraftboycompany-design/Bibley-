@@ -124,6 +124,7 @@ dependencies {
     implementation(project(":feature:fellowship"))
     implementation(project(":feature:plans"))
     implementation(project(":feature:audio"))
+    implementation(project(":feature:settings"))
     implementation(project(":feature:notes"))
     implementation(project(":feature:ai"))
     implementation(project(":feature:reference"))
