@@ -89,6 +89,34 @@ internal object AppBackground {
     fun sub(s: State) = if (s.id == "none") "Off \u00b7 gradients, colours or your own photo"
         else (PRESETS.firstOrNull { it.id == s.id }?.name ?: "") + " \u00b7 " + (s.dim * 100).roundToInt() + "% overlay"
     const val APPLY_JS = "(function(){try{window.BibleyAppBg&&window.BibleyAppBg.apply()}catch(e){}return true})()"
+
+    // ---- Your photo: kept where the web keeps it (IndexedDB bibley_appbg / img / "custom", a JPEG), so both sides show it ----
+    private fun q(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    /** Runs [body] in the page with A = BibleyAppBg; put(o) answers query [n] in [ChatQueries.KEY]. */
+    private fun wrap(n: String, body: String) = "(function(){var K='${ChatQueries.KEY}',N=${q(n)},A=window.BibleyAppBg;" +
+        "function put(o){o.n=N;try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}}" +
+        "if(!A){put({err:'none'});return true}try{$body}catch(e){put({err:String(e&&e.message||e)})}return true})()"
+
+    /** hasPhoto(), plus a small thumbnail (data URL) and the stored size, read from the web's own store. */
+    fun hasPhotoJs(n: String) = wrap(n, "var r=indexedDB.open('bibley_appbg',1);r.onupgradeneeded=function(){r.result.createObjectStore('img')};" +
+        "r.onerror=function(){put({has:false})};r.onsuccess=function(){try{var g=r.result.transaction('img','readonly').objectStore('img').get('custom');" +
+        "g.onerror=function(){put({has:false})};g.onsuccess=function(){var b=g.result;if(!b){put({has:false});return}" +
+        "createImageBitmap(b).then(function(bm){var s=Math.min(1,240/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');" +
+        "cv.width=Math.max(1,Math.round(bm.width*s));cv.height=Math.max(1,Math.round(bm.height*s));cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);" +
+        "put({has:true,thumb:cv.toDataURL('image/jpeg',0.7),bytes:b.size})}).catch(function(){put({has:true,bytes:b.size})})}}catch(e){put({has:false})}};")
+
+    /** setPhoto(file) with the picture native already shrank (base64 JPEG), then apply(); answers {w, h, bytes} or {err}. */
+    fun setPhotoJs(n: String, jpegBase64: String) = wrap(n, "fetch('data:image/jpeg;base64,$jpegBase64').then(function(r){return r.blob()})" +
+        ".then(function(b){return A.setPhoto(new File([b],'photo.jpg',{type:'image/jpeg'}))})" +
+        ".then(function(i){return Promise.resolve(A.apply()).then(function(){put({w:i.w,h:i.h,bytes:i.bytes})})})" +
+        ".catch(function(e){put({err:String(e&&e.message||e)})});")
+
+    /** removePhoto(): the photo goes, and the background goes back to none when it was the photo. */
+    fun removePhotoJs(n: String) = wrap(n, "Promise.resolve(A.removePhoto()).then(function(){put({ok:true})}).catch(function(e){put({err:String(e&&e.message||e)})});")
+
+    /** The status line under the picker (pwAppBg). */
+    fun savedLine(w: Int?, h: Int?, bytes: Long?) =
+        if (w != null && h != null && bytes != null) "Your photo is saved on this phone (${w}\u00d7${h}, ${Math.round(bytes / 1024.0)} KB)." else "Your photo is saved on this phone."
 }
 
 /** The Tester's FLAGS (bibley_flags_v1 {unlocked, flags}). */

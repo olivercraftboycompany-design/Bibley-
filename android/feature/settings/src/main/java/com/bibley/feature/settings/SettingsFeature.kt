@@ -44,6 +44,11 @@ object SettingsFeature : Feature {
         NativeScreen(SettingsRoutes.CHAT) { nav, args -> SettingsHost(rememberSettingsController(), nav) { c, n -> ChatViewPage(c, n, args["id"].orEmpty()) } },
         screen(SettingsRoutes.MEMORY) { c, nav -> MemoryPage(c, nav) },
         screen(SettingsRoutes.OFFLINE) { c, nav -> OfflinePage(c, nav) },
+        // round 3
+        screen(SettingsRoutes.FOCUS) { c, nav -> FocusModePage(c, nav) },
+        screen(SettingsRoutes.TIME_WITH_GOD) { c, nav -> TimeWithGodPage(c, nav) },
+        screen(SettingsRoutes.WHATS_NEW) { c, nav -> WhatsNewPage(c, nav) },
+        NativeScreen(SettingsRoutes.VERSE_WALLPAPER) { nav, args -> SettingsHost(rememberSettingsController(), nav) { c, n -> VerseWallpaperPage(c, n, args) } },
     )
 
     private fun screen(route: String, page: @Composable (SettingsController, Navigator) -> Unit) =
@@ -98,6 +103,14 @@ object SettingsRoutes {
     const val CHAT = "settings:chat"
     const val MEMORY = "settings:memory"
     const val OFFLINE = "settings:offline"
+    /** Focus mode: Do Not Disturb while you read. */
+    const val FOCUS = "settings:focus"
+    /** Time with God (bibley-device.js openFocus). */
+    const val TIME_WITH_GOD = "settings:time-with-god"
+    /** What's new (bibley-studio.js whatsNew). */
+    const val WHATS_NEW = "settings:whats-new"
+    /** The verse wallpaper maker (BibleyWallpaper.open / BibleyStudio.imageMaker). args: text, ref, version, format (lock | home | wall | square). */
+    const val VERSE_WALLPAPER = "settings:verse-wallpaper"
 
     private val LOOK_ANCHORS = setOf("theme", "palettes", "customtheme", "accent", "radius", "density", "motion", "pwmodes", "pw-look")
     private val HOME_ANCHORS = setOf("dock", "labels", "today", "pw-homenav", "pw-home")
@@ -106,8 +119,7 @@ object SettingsRoutes {
     private val TEXT_ANCHORS = setOf("preview", "font", "size", "lh", "width", "margin", "classic", "vnum", "layout", "sections", "sectionctx", "stred", "pw-text", "pw-readview")
 
     /**
-     * Where a web Settings page (and anchor) lives natively, or null when it stays on the web (only the web-only
-     * parts: the app-background photo picker and anything unknown).
+     * Where a web Settings page (and anchor) lives natively, or null when it stays on the web (anything unknown).
      */
     fun nativeFor(page: String, anchor: String = "", testerUnlocked: Boolean = true): String? = when (page) {
         "home", "" -> HOME
@@ -134,9 +146,8 @@ object SettingsRoutes {
         "friends" -> Routes.web("friends") // feature:account
         "layout" -> HOME_LAYOUT
         "welcome" -> WALLPAPER
-        "appbg" -> if (anchor == "bgpick") null else if (testerUnlocked) PW_TESTER else POTTER
+        "appbg" -> if (testerUnlocked) PW_TESTER else POTTER
         "appearance", "potter" -> when {
-            anchor == "bgpick" -> null // the photo picker is the web's
             anchor.isEmpty() || anchor == "reset" -> POTTER
             anchor in LOOK_ANCHORS -> LOOK
             anchor in TEXT_ANCHORS -> TEXT

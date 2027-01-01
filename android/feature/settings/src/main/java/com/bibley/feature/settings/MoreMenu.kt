@@ -49,7 +49,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
             MoreItem("ai", "Study Assistant", SIcons.Chip, Routes.AI),
         ),
         "App" to listOf(
-            MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone),
+            MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone, SettingsRoutes.VERSE_WALLPAPER),
             MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
         ),
     )

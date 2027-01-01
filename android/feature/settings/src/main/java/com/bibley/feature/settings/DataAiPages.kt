@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.settings.data.AiEngine
 import com.bibley.feature.settings.data.Backup
 import com.bibley.feature.settings.data.ChatQueries
@@ -126,7 +127,7 @@ internal fun AiEnginePage(c: SettingsController, nav: Navigator) {
             Note("On-device AI is off on phones and tablets, so Bibley uses its cloud AI here. Verse look-ups, word meanings and Hebrew and Greek still work offline.")
         }
         Group("Offline AI \u00b7 Gemma") {
-            NavRow(SIcons.Chip, "Model Manager", "Download Google Gemma to answer on this device, offline") { nav.openWeb("(function(){if(!window.BibleyGemma)return false;window.BibleyGemma.open();return true})()") }
+            NavRow(SIcons.Chip, "Model Manager", "Download Google Gemma to answer on this device, offline") { nav.open(Routes.AI_MODELS) }
         }
     }
 }

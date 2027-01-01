@@ -38,6 +38,17 @@ internal interface DeviceStore {
     fun setPaused(on: Boolean)
     fun setQuiet(on: Boolean, start: Int, end: Int)
     fun setReminder(on: Boolean, mins: Int)
+
+    // ---- round 3 ----
+    /** Time with God's phone timer (Alarms.focusJson): the running session, or null. */
+    fun focus(): com.bibley.feature.settings.data.TimeWithGod.Session? = null
+    /** BibleyDeviceNative.startFocus: the alarm that ends it, and Do Not Disturb when allowed. Null when the phone can't. */
+    fun startFocus(minutes: Int, dnd: Boolean, chime: Boolean): com.bibley.feature.settings.data.TimeWithGod.Session? = null
+    /** BibleyDeviceNative.stopFocus: cancels the alarm and puts Do Not Disturb back. */
+    fun stopFocus(completed: Boolean) {}
+    /** Focus mode (BibleyFocus): Do Not Disturb while you read. */
+    fun readFocus(): com.bibley.feature.settings.data.ReadFocus.State = com.bibley.feature.settings.data.ReadFocus.State(false, read().dndAccess)
+    fun setReadFocus(on: Boolean): com.bibley.feature.settings.data.ReadFocus.State = readFocus()
 }
 
 /** What Settings needs from the phone, so screenshots and tests can run without one. */
@@ -81,7 +92,29 @@ internal interface Platform {
     @Composable
     fun rememberPickFile(mimes: List<String>, onPicked: (ByteArray?) -> Unit): () -> Unit
     fun copyText(text: String): Boolean
+
+    // ---- round 3 ----
+    /** One verse's text from the Bible files the reader uses (the verse of the day); null when it can't be read. */
+    suspend fun verseText(version: String, book: Int, chapter: Int, verse: Int): String? = null
+    /** The gentle end-of-session chime (three soft tones, as the web's chime()). */
+    fun chime() {}
+    /** The system photo picker (images only); [onPicked] gets the picture's bytes, null when cancelled. */
+    @Composable
+    fun rememberPickPhoto(onPicked: (ByteArray?) -> Unit): () -> Unit = rememberPickFile(listOf("image/*"), onPicked)
+    /** BibleyAppBg.setPhoto's shrink: at most 1600 px on the long side, JPEG 85%. Null when it isn't a picture. */
+    fun shrinkPhoto(bytes: ByteArray): Photo? = null
+    /** PNG bytes of a rendered image (the verse wallpaper). */
+    fun encodePng(image: ImageBitmap): ByteArray? = null
+    /** BibleyDeviceNative.setWallpaper: "ok", "unsupported" or "error"; [which] is home, lock or both. */
+    fun setWallpaper(png: ByteArray, which: String): String = "unsupported"
+    /** The share sheet with one PNG; false when it can't open. */
+    fun shareImage(png: ByteArray, name: String, title: String): Boolean = false
+    /** The screen in pixels, portrait (width, height), for the lock and home screen sizes. */
+    fun screenPx(): Pair<Int, Int> = 1080 to 2400
 }
+
+/** A picture shrunk for the app background. */
+internal class Photo(val jpeg: ByteArray, val w: Int, val h: Int)
 
 /**
  * Settings state and actions. Every write goes to the web's own keys (KvStore), then [Navigator.runWeb] asks the

@@ -117,6 +117,7 @@ internal fun runWidget(nav: Navigator, a: String) = when (a) {
     "today" -> nav.open(Routes.TODAY)
     "notes" -> nav.open(Routes.NOTES)
     "continue", "votd" -> nav.open(Routes.READER)
+    "focus" -> nav.open(SettingsRoutes.TIME_WITH_GOD)
     else -> nav.openWeb("(function(){try{window.BibleyDevice.run(${"'" + a + "'"})}catch(e){}return true})()")
 }
 
@@ -189,7 +190,7 @@ private fun WidgetMock(k: String, streak: Int, run: (String) -> Unit) {
 
 // ---------------- Wallpaper ----------------
 
-/** pwBgs: Verse wallpaper (Image Maker, web), and App background in the Tester group when Labs is on. */
+/** pwBgs: Verse wallpaper (native Image Maker), and App background in the Tester group when Labs is on. */
 @Composable
 internal fun WallpaperPage(c: SettingsController, nav: Navigator) {
     val s = c.state() ?: return
@@ -198,7 +199,7 @@ internal fun WallpaperPage(c: SettingsController, nav: Navigator) {
         Text("A verse for your phone\u2019s lock screen", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
         Group {
             NavRow(SIcons.Phone, "Verse wallpaper", "Make a lock-screen or home-screen picture from a verse, sized for your phone") {
-                nav.openWeb("(function(){if(!window.BibleyWallpaper)return false;window.BibleyWallpaper.open('lock');return true})()")
+                nav.open(SettingsRoutes.VERSE_WALLPAPER, mapOf("format" to "lock"))
             }
             if (s.testerUnlocked) {
                 RowDivider()
