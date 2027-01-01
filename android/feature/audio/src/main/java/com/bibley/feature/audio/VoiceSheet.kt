@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -44,35 +46,51 @@ import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
 import kotlinx.coroutines.launch
 
-/** The Voice sheet (bibley-drama.js openVoices / renderVoices): the six Bibley voices with Use and Play. */
+/** The Voice sheet (bibley-drama.js openVoices / renderVoices): the six Bibley voices with Use and Play, and the download. */
 @Composable
 fun VoiceSheet(narrator: Narrator, prefs: AudioPrefs, nav: Navigator, onDismiss: () -> Unit) {
+    AudioSheet("Voice", onDismiss) { VoiceList(narrator, prefs) }
+}
+
+/** The sheet's list, wired to the player and Bibley Voice on this device (also the "audio" screen's top part). */
+@Composable
+internal fun VoiceList(narrator: Narrator, prefs: AudioPrefs) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val voice = remember { NativeAudio.voice(ctx) }
     val scope = rememberCoroutineScope()
     val vp by prefs.voice().collectAsState(initial = null)
-    val st by narrator.state.collectAsState()
-    AudioSheet("Voice", onDismiss) {
-        val p = vp ?: return@AudioSheet
-        VoiceSheetBody(
-            prefs = p,
-            onUse = { id -> scope.launch { prefs.useVoice(id) } },
-            // Bibley Voice itself is made by the web's on-device model, so its sample plays there.
-            onTry = { id -> narrator.pause(); onDismiss(); nav.openWeb(webPreviewScript(id)) },
-            onBibleyVoice = if (st.active) ({
-                val s = narrator.state.value
-                narrator.dismiss(); onDismiss()
-                nav.openWeb(webListenScript(s.bookIdx, s.chapter, s.idx))
-            }) else null,
-        )
-    }
+    val model by voice.model.collectAsState()
+    var previewing by remember { mutableStateOf<String?>(null) }
+    val p = vp ?: return
+    VoiceSheetBody(
+        prefs = p, model = model, previewing = previewing, supported = NativeAudio.naturalSupported,
+        onUse = { id -> scope.launch { prefs.useVoice(id); narrator.voiceChanged() } },
+        onTry = { id -> previewing = id; narrator.sample(voice = id) { scope.launch { if (previewing == id) previewing = null } } },
+        onDownload = { voice.download() },
+    )
 }
 
 @Composable
-internal fun VoiceSheetBody(prefs: VoicePrefs, onUse: (String) -> Unit, onTry: (String) -> Unit, onBibleyVoice: (() -> Unit)?) {
+internal fun VoiceSheetBody(
+    prefs: VoicePrefs, model: VoiceModelState, previewing: String?,
+    onUse: (String) -> Unit, onTry: (String) -> Unit, onDownload: () -> Unit, supported: Boolean = true,
+) {
     val c = Bibley.colors
     val bc = barColors(c)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Note("One voice reads the narration and every character, made right here on your device.")
-        Note(stateLine(prefs))
+        Note(if (supported) stateLine(prefs, model) else "Bibley Voice can't run on this device, so your device's best English voice reads everything.")
+        if (supported && prefs.natural && !model.cached && !model.ready) {
+            if (model.stage == VoiceStage.DOWNLOADING || model.stage == VoiceStage.LOADING) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(bc.track).testTag("voice-progress")) {
+                    Box(Modifier.fillMaxWidth(model.pct / 100f).height(4.dp).background(c.gold))
+                }
+            } else {
+                Box(Modifier.padding(vertical = 2.dp)) {
+                    Pill("Download Bibley Voice (about ${com.bibley.feature.audio.kokoro.BibleyVoiceModel.TOTAL_MB} MB)", filled = true, tag = "voice-download", onClick = onDownload)
+                }
+            }
+        }
         BibleyVoices.forEach { v ->
             val on = v.id == prefs.voice
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg)
@@ -85,19 +103,22 @@ internal fun VoiceSheetBody(prefs: VoicePrefs, onUse: (String) -> Unit, onTry: (
                     Text(v.description, fontFamily = BibleyFonts.SourceSerif, fontSize = 12.sp, color = c.inkSoft)
                 }
                 Pill(if (on) "Chosen" else "Use", filled = false, tag = "use-${v.id}") { onUse(v.id) }
-                Pill("Play", filled = false, tag = "play-${v.id}") { onTry(v.id) }
+                Pill(if (previewing == v.id) "\u2026" else "Play", filled = previewing == v.id, tag = "play-${v.id}") { onTry(v.id) }
             }
-        }
-        if (onBibleyVoice != null) {
-            Box(Modifier.padding(top = 6.dp)) { Pill("Listen with Bibley Voice", filled = true, tag = "bibley-voice", onClick = onBibleyVoice) }
         }
     }
 }
 
-/** The sheet's state line for the native player (the web's stateLine(), with the device voice reading here). */
-internal fun stateLine(p: VoicePrefs): String =
-    if (!p.natural) "Settings > Audio is set to your device voice. Choose Bibley Voice there to use it."
-    else "Here your device's best English voice reads for now. The voice you choose is the one Bibley Voice uses, and Play lets you hear it."
+/** The sheet's state line (bibley-drama.js stateLine()). */
+internal fun stateLine(p: VoicePrefs, m: VoiceModelState): String = when {
+    !p.natural -> "Settings > Audio is set to your device voice. Choose Bibley Voice there to use it."
+    m.stage == VoiceStage.READY -> "Ready on this device. Works offline."
+    m.stage == VoiceStage.DOWNLOADING -> "Downloading Bibley Voice ${m.pct}%\u2026"
+    m.stage == VoiceStage.LOADING -> "Getting Bibley Voice ready\u2026"
+    m.stage == VoiceStage.ERROR -> "Bibley Voice couldn't load here, so your device's best English voice reads instead."
+    m.cached -> "Downloaded. Works offline."
+    else -> "Downloads once (about ${com.bibley.feature.audio.kokoro.BibleyVoiceModel.TOTAL_MB} MB) the first time you listen, then works offline."
+}
 
 @Composable
 private fun Note(t: String) {

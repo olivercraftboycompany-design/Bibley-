@@ -21,6 +21,8 @@ data class NowReading(val version: String, val bookIdx: Int, val chapter: Int, v
 interface PlaybackUi {
     @Composable fun ListenButton(version: String, bookIdx: Int, chapter: Int, modifier: Modifier)
     @Composable fun Bar(nav: Navigator)
+    /** Recap's hymn music row (bibley-hymns.js mount), for the Recap screen when it is native. */
+    @Composable fun Hymns(modifier: Modifier) {}
 }
 
 object Playback {
@@ -28,6 +30,12 @@ object Playback {
     val reading: StateFlow<NowReading?> = now
 
     @Volatile var ui: PlaybackUi? = null
+
+    /**
+     * "Keep playing" goes on to the next reading in today's plan when the chapter just read is one of them
+     * (bibley-drama.js nextTarget). feature:plans sets this; null (or a null answer) means the next chapter.
+     */
+    @Volatile var nextReading: ((bookIdx: Int, chapter: Int) -> Pair<Int, Int>?)? = null
 
     /** For feature:audio only. */
     fun publish(r: NowReading?) { now.value = r }
@@ -37,6 +45,8 @@ object Playback {
     }
 
     @Composable fun Bar(nav: Navigator) { ui?.Bar(nav) }
+
+    @Composable fun Hymns(modifier: Modifier = Modifier) { ui?.Hymns(modifier) }
 
     /** The verse being read in this chapter of this version, or null. */
     @Composable fun verseIn(version: String, bookIdx: Int, chapter: Int): Int? {

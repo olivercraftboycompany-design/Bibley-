@@ -2,7 +2,8 @@ package com.bibley.feature.audio
 
 import com.bibley.core.model.store.BibleyJson
 import com.bibley.core.model.store.KvStore
-import com.bibley.core.model.store.WebKeys
+import com.bibley.core.model.store.SettingsKeys
+import com.bibley.core.model.store.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonElement
@@ -16,10 +17,10 @@ data class BibleyVoiceEntry(val id: String, val name: String, val description: S
 
 /** The audio settings the web keeps, read and written in its own keys and JSON (fields we don't know survive). */
 object AudioKeys {
-    const val VOICE = "bibley_voice_v1"         // bibley-voice.js {mode: natural|device, voice, asked, used}
-    const val DRAMA = "bibley_drama_v1"         // bibley-drama.js {cont, single}
-    const val NARRATION = "bibley_narration_v1" // bibley-narration.js {on}
-    const val SETTINGS = WebKeys.SETTINGS       // bibley-settings.js {tts: rate, ...}
+    const val VOICE = SettingsKeys.VOICE         // bibley-voice.js {mode: natural|device, voice, asked, used}
+    const val DRAMA = SettingsKeys.DRAMA         // bibley-drama.js {cont, single}
+    const val NARRATION = SettingsKeys.NARRATION // bibley-narration.js {on}
+    const val SETTINGS = SettingsKeys.SETTINGS   // bibley-settings.js {tts: rate, ...}
 }
 
 /** The six voices of the web's Voice sheet, in its order (bibley-voice.js VOICES). */
@@ -69,27 +70,38 @@ fun speedFor(rate: Double): Pair<Double, String> = Speeds.minByOrNull { kotlin.m
 
 fun nextSpeed(rate: Double): Double { val i = Speeds.indexOf(speedFor(rate)); return Speeds[(i + 1) % Speeds.size].first }
 
-class AudioPrefs(private val kv: KvStore) {
+/**
+ * The audio settings, read and written through the app's [SettingsRepository] (the web's keys, edited in place so
+ * fields we don't know survive): bibley_voice_v1, bibley_settings_v2.tts, bibley_drama_v1.cont, bibley_narration_v1.on.
+ */
+class AudioPrefs(private val kv: KvStore, private val settings: SettingsRepository = SettingsRepository(kv)) {
     fun voice(): Flow<VoicePrefs> = kv.observe(AudioKeys.VOICE).map(::decodeVoicePrefs)
     suspend fun voiceNow(): VoicePrefs = decodeVoicePrefs(kv.get(AudioKeys.VOICE))
 
     /** The sheet's "Use": BV.setPrefs({voice, asked: true}). */
     suspend fun useVoice(id: String) {
         if (BibleyVoices.none { it.id == id }) return
-        kv.put(AudioKeys.VOICE, obj(kv.get(AudioKeys.VOICE)).merged("voice" to JsonPrimitive(id), "asked" to JsonPrimitive(true)))
+        settings.patch(SettingsKeys.VOICE, mapOf("voice" to id, "asked" to true))
     }
 
-    fun rate(): Flow<Double> = kv.observe(AudioKeys.SETTINGS).map(::decodeRate)
-    suspend fun rateNow(): Double = decodeRate(kv.get(AudioKeys.SETTINGS))
+    /** The answer to "Use Bibley Voice?" (bibley-voice.js askNatural): asked, and the device voice if they said no. */
+    suspend fun setVoicePrefs(asked: Boolean, device: Boolean) =
+        settings.patch(SettingsKeys.VOICE, if (device) mapOf("asked" to asked, "mode" to "device") else mapOf("asked" to asked))
+
+    /** bibley-voice.js read(): the first time Bibley Voice reads, {used: true} (the web then warms the model at start). */
+    suspend fun markUsed() { if (!usedNow()) settings.patch(SettingsKeys.VOICE, mapOf("used" to true)) }
+
+    suspend fun usedNow(): Boolean = (settings.get().voice["used"] as? JsonPrimitive)?.booleanOrNull == true
+
+    fun rate(): Flow<Double> = settings.observe().map { s -> s.tts.takeIf { it > 0 } ?: DEFAULT_RATE }
+    suspend fun rateNow(): Double = settings.get().tts.takeIf { it > 0 } ?: DEFAULT_RATE
 
     /** bibley-drama.js setSpeed(): writes bibley_settings_v2.tts, keeping every other setting. */
-    suspend fun setRate(rate: Double) {
-        kv.put(AudioKeys.SETTINGS, obj(kv.get(AudioKeys.SETTINGS)).merged("tts" to JsonPrimitive(rate)))
-    }
+    suspend fun setRate(rate: Double) = settings.setS(mapOf("tts" to rate))
 
     /** bibley-drama.js prefs().cont: go on to the next chapter at the end (default on). */
-    suspend fun keepPlaying(): Boolean = obj(kv.get(AudioKeys.DRAMA)).prim("cont")?.booleanOrNull != false
+    suspend fun keepPlaying(): Boolean = settings.get().keepPlaying
 
     /** bibley-narration.js enabled(): recorded human narration for BSB / WEB (default on). */
-    suspend fun recordingsOn(): Boolean = obj(kv.get(AudioKeys.NARRATION)).prim("on")?.booleanOrNull != false
+    suspend fun recordingsOn(): Boolean = settings.get().narrationOn
 }

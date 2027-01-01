@@ -64,6 +64,7 @@ internal object AudioIcons {
     val Next = icon(listOf("M17.5 5.5v13", "M6 6l8.5 6L6 18z"), listOf("M6 6l8.5 6L6 18z"))
     val Voice = icon(listOf(circle(10f, 8.5f, 3.5f), "M3.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6", "M17.5 6.5a4 4 0 0 1 0 5M19.8 4.5a7 7 0 0 1 0 9"))
     val Close = icon(listOf("M6.5 6.5l11 11M17.5 6.5l-11 11"))
+    val Music = icon(listOf("M9 18V5.5l11-2V16", circle(6.5f, 18f, 2.5f), circle(17.5f, 16f, 2.5f)))
     val Listen = icon(listOf("M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"))
 }
 
@@ -99,16 +100,20 @@ fun PlayerBar(narrator: Narrator, nav: Navigator, voicePrefs: VoicePrefs, onVoic
     if (!s.active) return
     PlayerBarContent(s, voicePrefs,
         onPlay = narrator::toggle, onPrev = narrator::prevVerse, onNext = narrator::nextVerse,
-        onSpeed = narrator::cycleSpeed, onVoices = onVoices, onClose = narrator::dismiss)
+        onSpeed = narrator::cycleSpeed, onVoices = onVoices, onClose = narrator::dismiss, onUseDevice = narrator::useDeviceVoice)
 }
 
 @Composable
 internal fun PlayerBarContent(
     s: PlayerState, voicePrefs: VoicePrefs,
     onPlay: () -> Unit, onPrev: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit, onVoices: () -> Unit, onClose: () -> Unit,
+    onUseDevice: () -> Unit = {},
 ) {
     val c = Bibley.colors
     val bc = barColors(c)
+    Column(Modifier.fillMaxWidth()) {
+    // the Bibley Voice download pill, just above the bar (bibley-voice.js showPill / .bv-pill)
+    if (s.engine == Engine.NATURAL && s.wait != null && s.status == PlayStatus.PLAYING) DownloadPill(s.wait, onUseDevice)
     Column(Modifier.fillMaxWidth().background(bc.bg).testTag("player-bar")) {
         // .bd-prog: a 3 dp track on the top edge, gold up to the verse being read
         Box(Modifier.fillMaxWidth().height(3.dp).background(bc.track)) {
@@ -116,18 +121,21 @@ internal fun PlayerBarContent(
         }
         HorizontalDivider(color = c.border)
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val status = when {
                     s.error != null -> s.error
+                    s.notice != null -> s.notice
                     s.status == PlayStatus.LOADING -> "Getting the chapter ready\u2026"
-                    else -> "Narrator"
+                    else -> s.name
                 }
-                Box(Modifier.size(10.dp).clip(CircleShape).background(if (s.status == PlayStatus.LOADING) c.gold else c.inkSoft.copy(alpha = 0.6f)))
+                val waiting = s.status == PlayStatus.LOADING || (s.engine == Engine.NATURAL && s.wait != null) || (s.engine == Engine.RECORDED && !s.started && s.playing)
+                val dot = if (waiting) c.gold else Drama.colorOf(s.name)?.let { Color(it) } ?: c.inkSoft.copy(alpha = 0.6f)
+                Box(Modifier.size(10.dp).clip(CircleShape).background(dot).testTag("speaker-dot"))
                 Text(status, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.ink,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(s.ref, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, color = c.inkSoft, maxLines = 1)
-                Text(engineLabel(voicePrefs).uppercase(), fontFamily = BibleyFonts.SourceSerif, fontSize = 11.sp, letterSpacing = 0.66.sp,
-                    color = c.gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+                Text(engineLabel(s, voicePrefs).uppercase(), fontFamily = BibleyFonts.SourceSerif, fontSize = 11.sp, letterSpacing = 0.66.sp,
+                    color = c.gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -147,13 +155,32 @@ internal fun PlayerBarContent(
             }
         }
     }
+    }
 }
 
-/**
- * The bar's engine line. The native player reads with the device voice; Bibley Voice (Kokoro) and the recorded
- * BSB / WEB narration still play in the full app, where the Voice sheet hands over.
- */
-internal fun engineLabel(@Suppress("UNUSED_PARAMETER") p: VoicePrefs): String = "Device voice"
+@Composable
+private fun DownloadPill(text: String, onUseDevice: () -> Unit) {
+    val c = Bibley.colors
+    val bc = barColors(c)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(50)).background(bc.btn)
+        .border(1.dp, c.border, RoundedCornerShape(50)).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("voice-pill"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(c.gold))
+        Text(pillText(text), fontFamily = BibleyFonts.SourceSerif, fontSize = 12.5.sp, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box(Modifier.height(30.dp).clip(RoundedCornerShape(50)).clickable(onClick = onUseDevice).padding(horizontal = 10.dp).testTag("use-device"), contentAlignment = Alignment.Center) {
+            Text("Use device voice", fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = c.gold)
+        }
+    }
+}
+
+/** The pill's words for the bar's status (bibley-voice.js: "Downloading Bibley Voice 12% · one time, then it works offline"). */
+internal fun pillText(wait: String): String = when {
+    wait.startsWith("Downloading voice ") -> "Downloading Bibley Voice " + wait.removePrefix("Downloading voice ") + " \u00b7 one time, then it works offline"
+    wait.startsWith("Downloading") -> "Downloading Bibley Voice 0% \u00b7 one time, then it works offline"
+    else -> "Getting Bibley Voice ready\u2026"
+}
+
+
 
 @Composable
 private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
@@ -171,7 +198,30 @@ fun ReaderPlayer(nav: Navigator) {
     val prefs = remember { AudioPrefs(com.bibley.core.data.BibleyData.get(ctx).kv) }
     val vp by prefs.voice().collectAsState(initial = VoicePrefs("natural", DEFAULT_VOICE, false))
     var voices by remember { mutableStateOf(false) }
+    val st by narrator.state.collectAsState()
     PlayerBar(narrator, nav, vp) { voices = true }
     if (voices) VoiceSheet(narrator, prefs, nav, onDismiss = { voices = false })
+    if (st.ask) AskBibleyVoice(narrator::answerAsk)
+}
+
+/** bibley-voice.js askNatural(): asked once, before Bibley Voice's one-time download. */
+@Composable
+internal fun AskBibleyVoice(onAnswer: (Boolean) -> Unit) {
+    com.bibley.core.ui.BibleyDialog(
+        title = "Use Bibley Voice?",
+        message = "It reads in a natural, human-sounding voice and runs on your phone.\n\nIt's a one-time download of about " +
+            com.bibley.feature.audio.kokoro.BibleyVoiceModel.TOTAL_MB + " MB. \"Use device voice\" keeps your phone's own voice (you can switch in Settings > Audio).",
+        confirmLabel = "Download Bibley Voice",
+        dismissLabel = "Use device voice",
+        onConfirm = { onAnswer(true) },
+        onDismiss = { onAnswer(false) },
+    )
+}
+
+/** The bar's engine line (bibley-drama.js engLabel): the recording's reader, the Bibley Voice reading, or the device voice. */
+internal fun engineLabel(s: PlayerState, p: VoicePrefs): String = when (s.engine) {
+    Engine.RECORDED -> "Recorded \u00b7 " + s.reader.ifEmpty { "human narration" }
+    Engine.NATURAL -> "Bibley Voice \u00b7 " + p.voiceName
+    Engine.DEVICE -> "Device voice"
 }
 

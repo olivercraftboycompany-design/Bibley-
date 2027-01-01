@@ -8,7 +8,10 @@ plugins {
 android {
     namespace = "com.bibley.feature.audio"
     compileSdk = 36
-    defaultConfig { minSdk = 24 }
+    defaultConfig {
+        minSdk = 24
+        consumerProguardFiles("consumer-rules.pro")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -30,6 +33,12 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Recorded BSB / WEB narration (streamed + cached chapter mp3s)
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-datasource:1.5.1")
+    implementation("androidx.media3:media3-database:1.5.1")
+    // Bibley Voice: Kokoro v1.0 on the device (the app ships arm64 only, so one ABI of this)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests (Robolectric + Roborazzi): ./gradlew :feature:audio:recordRoborazziDebug
     testImplementation("org.robolectric:robolectric:4.14.1")
