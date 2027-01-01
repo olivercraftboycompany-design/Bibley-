@@ -65,4 +65,35 @@ Verified: host (Linux arm64) generation + streaming through the same core with a
 | `ai-deep-study` | Deep study: Hebrew OT / Greek NT manuscripts with tappable words. Args `version` (`hebmss`/`grkmss`), `b`, `c`. | `hebrew-ot-strongs-N.json`, `greek-nt-strongs-N.json` |
 | `ai-write` | Writing helper and Proverb maker. Args `mode` (`feedback`/`proverb`), `text`, `title`, `sel`, `where`. | `bibley_write_v1` |
 
-Still on the web: Bibley 3.0's classifier, people facts, Webster definitions and original-words answers (the native side offers "Ask in the web chat"), the neural call voice and server transcription (native uses the phone's recognizer and voice), the red letters and the reader's study tiles (the reader owns them; it opens `ai-study`), the two computer-only catalogue entries (Qwen3-VL-4B is the Phone AI "Bibley Medium", Qwen3.5-9B needs a computer).
+### Final pass (feature:ai, round 3)
+- **Bibley 3.0 offline assistant, all of its no-model answers** (`Bibley3.kt`, `Bibley3Words.kt`, `Bibley3People.kt`, ported from
+  bibley-offline-assistant.js): the question classifier (`question-router.json`, same FNV-1a hashed features and weights) and the
+  web's routing rules; conversation state per chat (follow-ups: "next verse", "verse 4", "chapter 2", "explain it", "simpler",
+  "tell me more", "where is that?", "what about Boaz?", "yes" to an offer, "not that one", pronouns); Strong's numbers; English
+  words (Webster's 1913 `webster-dictionary-N.json` + the KJV's Hebrew/Greek words from `strongs-transliterations.json`);
+  transliterations ("agape"); Hebrew / Greek script (`hebrew-word-forms.json` / `greek-word-forms.json`, whole-verse match);
+  the original words of a verse and the word behind one English word (`hebrew-ot-strongs-N.json` / `greek-nt-strongs-N.json`
+  + `kjv-strongs-N.json`); people facts (`bible-people.json`: who, family, derived relatives, death, where their story is,
+  "which John?" clarifying questions); counts, famous lists, comparisons, advice verses, plain-English wording of a verse.
+  Same files as the web (cached in `cacheDir/bibley-ai-data`, through `SiteFiles` / feature:ai's file cache; feature:reference
+  reads its own dictionaries, and features don't depend on each other, so the AI reads these files itself).
+  Questions only a language model can answer get the web's Lite answer plus one note per chat with **On-device models** and
+  **Ask in the web chat** (the web chat's full Bibley 3.0), so nothing is lost.
+- **Call Bibley voice** (`CallVoice.kt`): Bibley Voice (feature:audio's on-device Kokoro through its `Speaker` interface; the app's
+  `AppAiHost.BibleyVoiceOut` borrows the reader's one voice, stops any reading, and gives its listener back) when it is
+  downloaded (a call never starts the download), then the web's server voice (the proxy's `/speak`, same back-off key
+  `bibley_call_tts_off`: 6 h when unavailable, 10 min when busy), then the device voice. A failure part-way hands the rest on.
+- **Server speech-to-text** (the web's default hearing): each turn is recorded (AudioRecord 16 kHz, `AndroidMic`), cut with
+  the web's voice-activity rules (`CallVad`) and sent to the proxy's `/transcribe?provider=…` (same proxy order and
+  `bibley_call_proxy_v1` preference). When the server can't take a turn (no mic permission yet, server unreachable, mic busy)
+  the phone's SpeechRecognizer listens for that turn, as the web's `srTurn()`.
+- **Insert writing-helper suggestion into note**: `ai-write` takes arg `noteId`; with it the helper shows **Insert** (feedback
+  suggestions, "> [!NOTE] Suggestion: …") and **Insert into note** (proverb block). Insert goes back and opens
+  `Routes.NOTEBOOK` with `id = <noteId>` and `insert = <Markdown>` (`AiRoutes.insertArgs`).
+  **Notebook hook (for feature:notebook):** when the Study Notebook is opened with `insert`, append that Markdown to the end of
+  note `id` (a blank line before it) and open the note; the web does the same through `opts.onInsert`. Until the hook reads
+  `insert`, the notebook simply opens the note. Editors that open the helper pass `noteId` to get the Insert buttons.
+
+Still on the web: the red letters and the reader's study tiles (the reader owns them; it opens `ai-study`), and Bibley 3.0's
+language-model conversation itself (the web chat; the native chat links to it). The two computer-only catalogue entries stay
+hidden on phones (Qwen3-VL-4B is the Phone AI "Bibley Medium", Qwen3.5-9B needs a computer).

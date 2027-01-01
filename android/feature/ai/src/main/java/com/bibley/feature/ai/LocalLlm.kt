@@ -68,7 +68,8 @@ class DefaultCallBrain(private val cloud: CloudAi, private val config: AiConfig,
         try {
             local.chat(listOf(Turn("system", system)) + history + Turn("user", text), 300)?.let { return it.text }
         } catch (e: Exception) { if (last == null) last = e }
-        b3?.let { b -> runCatching { b.answer(text) }.getOrNull()?.takeIf { !it.needsWeb && it.text.isNotBlank() }?.let { return it.text.replace("**", "") } }
+        b3?.let { b -> runCatching { b.answer(text, "call", history.map { it.role to it.content }, null) }.getOrNull()?.takeIf { !it.needsWeb && it.text.isNotBlank() }
+            ?.let { return it.text.replace(Bibley3.LITE_NOTE, "").replace("**", "").replace(Regex("[\u2067\u2069]"), "").trim() } }
         throw last ?: IllegalStateException("ai_failed")
     }
 }

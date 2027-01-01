@@ -310,14 +310,17 @@ class ChatController(
             if (b3 == null) { note("Download an On-device model first.", MsgAction.OnDeviceModels, MsgAction.AskWeb(q)); return }
             config.markPrivate(convo)
             status = "Looking it up on this phone\u2026"
-            val a = try { b3.answer(q) } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
+            val hist = history.map { it.role to AnswerFormat.displayText(it.text).replace(Regex("<[^>]+>"), " ") }
+            val a = try { b3.answer(q, convo, hist, reading().chapterRef) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
             if (a.needsWeb) {
-                note("${Bibley3.NAME} on this phone answers with verse and word look-ups. This question needs its full language model: download an On-device model, or ask it in the web chat.",
+                note("${Bibley3.NAME} couldn't look that up on this phone just now. Download an On-device model, or ask it in the web chat.",
                     MsgAction.OnDeviceModels, MsgAction.AskWeb(q))
                 return
             }
             val sources = a.refs.take(3).map { Source(it.nice, it.text) }
-            addSaved(convo, "ai", AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
+            addSaved(convo, "ai", AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 " + a.source.ifEmpty { "look-ups" } + " \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
+            // A question only a language model answers fully: the same ways on as the web (an On-device model, or the web chat's full Bibley 3.0).
+            if (a.lite && a.text.contains(Bibley3.LITE_NOTE)) note("For a full answer in ${Bibley3.NAME}'s own words, download an On-device model or ask it in the web chat.", MsgAction.OnDeviceModels, MsgAction.AskWeb(q))
             return
         }
         config.markPrivate(convo)
