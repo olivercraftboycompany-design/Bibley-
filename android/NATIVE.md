@@ -61,7 +61,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Notes, highlights list, bookmarks, My Bible | `feature:notes` | `notes`, `mybible` |
 | Plans, streaks, progress, recaps, memory verses | `feature:plans` | `plans`, `today`, `web:progress` |
 | Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
-| Audio (narration, drama, hymns) | `feature:audio` | — (service + player UI) |
+| Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 | Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
 

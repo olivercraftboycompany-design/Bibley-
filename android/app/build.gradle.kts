@@ -123,6 +123,7 @@ dependencies {
     implementation(project(":feature:account"))
     implementation(project(":feature:fellowship"))
     implementation(project(":feature:plans"))
+    implementation(project(":feature:audio"))
 
     testImplementation("junit:junit:4.13.2")
 }
