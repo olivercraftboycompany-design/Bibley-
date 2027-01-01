@@ -65,12 +65,21 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 | Full Study Notebook (navigation, library, editor, templates, notebooks) and Writings | `feature:notebook` | `web:notebook`, `web:writings` |
-| Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
+| Fellowship: chats, servers, channels, live messages, message actions, friends, shared notes, Discover, server admin, calls (WebRTC) | `feature:fellowship` | `fellowship` |
 | Settings (all pages, More menu, native-shell switch) | `feature:settings` | `web:settings`, `settings:*`, `more` |
 | Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
+
+## Entry points across features
+
+Menus and sheets open other features' screens by the shared names in `core.ui.nav.Routes` (`AUDIO`, `MEMORY_VERSES`,
+`NOTEBOOK`, `WRITINGS`, `FRIENDS`, `REFERENCE`, `REF_*`), never by depending on the module; the app's `RoutesTest`
+checks each name against its owner. The More menu (feature:settings) and the reader's verse sheet use them.
+One Daily dose of wisdom screen: feature:plans draws both `wisdom` and the Study tools' `web:reference-wisdom`.
+The memory-verse scheduler (SM-2) lives in `core:model` (`core.model.memory.MemSched`), shared by memory verses and the
+alphabet quiz, as the web shares `BibleyMemSched`.
 
 ## Tab badges
 

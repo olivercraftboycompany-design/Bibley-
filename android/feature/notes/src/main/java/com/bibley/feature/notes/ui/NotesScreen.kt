@@ -39,6 +39,7 @@ import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.notes.NotesRoutes
 import com.bibley.feature.notes.WebLinks
 import com.bibley.feature.notes.data.HighlightColors
@@ -205,9 +206,12 @@ private fun MoreInNotebook(nav: Navigator, nb: String) {
     SectionLabel("More in the Study Notebook")
     BCard {
         Column(Modifier.padding(vertical = 0.dp)) {
-            LinkRow(BibleyIcons.Notes, "Full Study Notebook", "Books, locked notes, dictation, sharing and exports") { nav.openWeb(WebLinks.studyNotebook(nb.takeUnless { it == "pinned" })) }
+            LinkRow(BibleyIcons.Notes, "Full Study Notebook", "Books, locked notes, dictation, sharing and exports") {
+                // feature:notebook (native); it opens on this notebook like the web did
+                nav.open(Routes.NOTEBOOK, nb.takeUnless { it == "pinned" }?.let { mapOf("nb" to it) } ?: emptyMap())
+            }
             LinkRow(BibleyIcons.Book, "Books", "Write a book chapter by chapter") { nav.openWeb(WebLinks.studyNotebook(tab = "book")) }
-            LinkRow(NotesIcons.Pen, "Writings", "Post and read writings") { nav.openWeb(WebLinks.WRITINGS) }
+            LinkRow(NotesIcons.Pen, "Writings", "Post and read writings") { nav.open(Routes.WRITINGS) }
         }
     }
 }

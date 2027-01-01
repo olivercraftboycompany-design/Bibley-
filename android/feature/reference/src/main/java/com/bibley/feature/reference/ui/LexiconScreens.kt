@@ -164,10 +164,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.alphabet(nav: Navigat
                 Muted((if (alang == "he") "Hebrew reads right to left." else "Greek shows capital and small letters.") +
                     " New letters come ${AlphaStore.NEW_PER_DAY} a day; each comes back just before you'd forget it.")
                 Spacer(Modifier.height(10.dp))
-                // The quiz grades with the memory-verse scheduler, which lives in the web app for now.
-                RefButton("Start the quiz", primary = true, enabled = n > 0) {
-                    nav.openWeb("(function(){if(window.BibleyLexicon){BibleyLexicon.open({tab:'alpha'});setTimeout(function(){var b=document.querySelector('.bt-root [data-a=\"quiz\"]');if(b)b.click()},350);return true}return false})()")
-                }
+                // Graded natively with the memory-verse scheduler (core:model MemSched), into the same bibley_alpha_v1 cards.
+                RefButton("Start the quiz", primary = true, enabled = n > 0) { nav.open(RefRoutes.ALPHA_QUIZ, mapOf("lang" to alang)) }
             }
             val rtl = alang == "he"
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {

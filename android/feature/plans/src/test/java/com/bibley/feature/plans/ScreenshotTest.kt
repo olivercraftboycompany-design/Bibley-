@@ -135,6 +135,9 @@ class ScreenshotTest {
 
     @Test fun wisdomPast() = shot("10-wisdom-past", "Past 7 days") { WisdomPastScreen(nav, it) }
 
+    /** The Study tools' entry (feature:reference's route) opens this same screen with a Today tab. */
+    @Test fun wisdomFromStudyTools() = shot("10b-wisdom-study-tools", "REFLECTION") { WisdomPastScreen(nav, it, startTab = "today", showToday = true) }
+
     @Test fun chapterChipOpensTheNativeReader() {
         val kv = InMemoryKvStore(data())
         shot("12-today-before-reader", "Matthew 13", kv) { TodayScreen(nav, it) }
