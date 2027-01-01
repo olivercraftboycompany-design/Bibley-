@@ -4,6 +4,7 @@ import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.WebKeys
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -59,6 +60,7 @@ class AccountControllerTest {
         http.on("POST /api/auth/login", 401, """{"ok":false,"error":"Wrong username or password"}""")
         val c = controller(InMemoryKvStore())
         c.submit("someone", "secret1", ""); runCurrent()
+        advanceTimeBy(AccountController.LOGIN_START_MS + 1); runCurrent() // the page (old server) doesn't answer here
         assertEquals("Wrong username or password", c.formError); assertNull(c.account)
     }
 

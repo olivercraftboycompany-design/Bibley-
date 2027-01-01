@@ -216,7 +216,7 @@ internal class AndroidPlatform(private val context: Context, private val setShel
         val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(mime)) { uri ->
             val bytes = pending[0]; pending[0] = null
             if (uri == null || bytes == null) { onDone(false); return@rememberLauncherForActivityResult }
-            onDone(runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }; true }.getOrDefault(false))
+            onDone(runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }; true }.getOrDefault(false))
         }
         return { name, bytes -> pending[0] = bytes; runCatching { launcher.launch(name) }.onFailure { onDone(false) } }
     }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 import com.bibley.core.data.BibleyData
 import com.bibley.core.data.WebStorageBridge
+import com.bibley.core.model.store.WebKeys
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyBottomBar
 import com.bibley.core.ui.BibleyLook
@@ -64,7 +66,7 @@ class NativeShell(
     fun install() {
         a.web.addJavascriptInterface(SheetBridge(), SHEET_JS_NAME)
         nativeView.setContent { BibleyTheme(look) { NativeStage() } }
-        barView.setContent { BibleyTheme(look) { BibleyBottomBar(selected = tab, onSelect = ::onTab, badges = badges) } }
+        barView.setContent { BibleyTheme(look) { NativeBar() } }
         Features.all.forEach { f -> a.lifecycleScope.launch { f.tabBadges(a).collect { badges.putAll(it) } } }
         a.lifecycleScope.launch {
             enabled = data.settings.nativeShellEnabled.first()
@@ -81,6 +83,18 @@ class NativeShell(
         storage.pushPending()
         data.settings.setNativeShell(true)
         a.recreate()
+    }
+
+    /** The bottom bar as Settings > Home screen has it: order, switched-off tabs, labels. */
+    @Composable
+    private fun NativeBar() {
+        val settings by remember { data.kv.observe(WebKeys.SETTINGS) }.collectAsState(initial = null)
+        val dock = NativeDock.from(settings)
+        // A tab that didn't fit lives under More, so its count does too.
+        val shown = dock.tabs.map { it.route }.toSet()
+        val hiddenCount = badges.filterKeys { it in dock.overflow && it !in shown }.values.sum()
+        BibleyBottomBar(selected = tab, onSelect = ::onTab, tabs = dock.tabs, showLabels = dock.labels,
+            badges = badges + (Routes.MORE to (badges[Routes.MORE] ?: 0) + hiddenCount))
     }
 
     @Composable
@@ -132,7 +146,8 @@ class NativeShell(
     override fun runWeb(script: String) {
         a.lifecycleScope.launch {
             storage.pushPending()
-            if (script.isNotEmpty()) a.js(script)
+            // Only ever into Bibley's own page: a script can carry account details.
+            if (script.isNotEmpty() && a.onBibley) a.js(script)
         }
     }
 
@@ -230,6 +245,7 @@ object WebFallbacks {
         Routes.web("writings") to dock("writings"),
         Routes.web("notebook") to "(function(){var go=function(){var N=window.BibleyStudyNB;if(!N)return false;N.open({nb:'all'});return true};if(!go()&&window.BibleyLazy){window.BibleyLazy.load().then(go)}})()",
         Routes.web("progress") to dock("progress"),
+        Routes.web("calendar") to dock("calendar"),
         Routes.web("settings") to dock("aa"),
         Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
         Routes.web("friends") to "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:'friends'});return true}return false})()",
