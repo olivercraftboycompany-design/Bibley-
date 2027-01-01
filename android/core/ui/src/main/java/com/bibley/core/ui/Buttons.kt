@@ -54,7 +54,7 @@ fun BibleyIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modi
     Box(modifier.size(size).clip(CircleShape).background(if (on) c.action else c.pill)
         .then(if (on) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = if (on) c.onAction else c.ink, modifier = Modifier.size(size / 2))
+        Icon(icon, contentDescription = label, tint = if (on) c.onAction else if (c.isDark) c.gold else c.ink, modifier = Modifier.size(size / 2))
     }
 }
 

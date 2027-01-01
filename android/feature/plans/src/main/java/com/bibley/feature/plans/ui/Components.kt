@@ -143,7 +143,7 @@ object PlanIcons {
 object PlanColors {
     val goldBase = Color(0xFFC9A867)
     /** Headings: plain ink in Night as in the mockups; the other looks keep the accent. */
-    @Composable fun goldSoft(): Color = Bibley.colors.ink
+    @Composable fun goldSoft(): Color = if (Bibley.colors.isDark) Bibley.colors.ink else Bibley.colors.gold
     @Composable fun doneBg(): Color = Color(0x337FBF8E)
     @Composable fun doneInk(): Color = if (Bibley.colors.isDark) Color(0xFFA8E0B4) else Color(0xFF2F6B3C)
     @Composable fun grade(g: Int): Color {
@@ -181,7 +181,7 @@ fun Eyebrow(text: String, icon: ImageVector? = null, modifier: Modifier = Modifi
     val c = Bibley.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = c.inkSoft, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.9.sp)
+        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.8.sp)
     }
 }
 

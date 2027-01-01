@@ -298,10 +298,10 @@ internal fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsC
     Box(Modifier.size(size)) {
         // monogram only: the design spec allows no profile pictures
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.action else bc.pill).border(1.dp, bc.border, CircleShape),
+            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.gold else bc.gold.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.onAction else bc.ink, fontFamily = BibleyFonts.Fraunces,
+            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else bc.gold, fontFamily = BibleyFonts.Fraunces,
                 fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.4f).sp)
         }
         if (online != null) {

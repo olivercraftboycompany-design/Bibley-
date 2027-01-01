@@ -8,18 +8,21 @@ import org.junit.Test
 import kotlin.math.max
 import kotlin.math.min
 
-/** The three looks carry the design spec's hex values and stay readable. */
+/** Light matches Oliver's screenshot, Dark matches the Ember CSS, and all stay readable. */
 class PaletteTest {
     private fun contrast(a: Color, b: Color) =
         (max(a.luminance(), b.luminance()) + 0.05f) / (min(a.luminance(), b.luminance()) + 0.05f)
 
     @Test fun matchesTheReference() {
-        assertEquals(Color(0xFFFBF8F3), BibleyPalettes.Light.background)
-        assertEquals(Color(0xFF141210), BibleyPalettes.Light.action)
-        assertEquals(Color(0xFFF3EFE7), BibleyPalettes.Light.pill)
-        assertEquals(Color(0xFF0F1420), BibleyPalettes.Dark.background)
-        assertEquals(Color(0xFFD4AF37), BibleyPalettes.Dark.gold)
-        assertEquals(Color(0xFFE27D78), BibleyPalettes.Dark.redLetter)
+        assertEquals(Color(0xFFFDFCFA), BibleyPalettes.Light.background)
+        assertEquals(Color(0xFF161416), BibleyPalettes.Light.action)
+        assertEquals(Color(0xFFF5F1EE), BibleyPalettes.Light.pill)
+        assertEquals(Color(0xFF100C09), BibleyPalettes.Dark.background)
+        assertEquals(Color(0xFFB28A57), BibleyPalettes.Dark.action)
+        assertEquals(Color(0xFFDC928A), BibleyPalettes.Dark.redLetter)
+    }
+
+    @Test fun sepiaKeepsItsColours() {
         assertEquals(Color(0xFFF3E7CE), BibleyPalettes.Sepia.background)
         assertEquals(Color(0xFF8C5E1A), BibleyPalettes.Sepia.gold)
     }
@@ -27,10 +30,9 @@ class PaletteTest {
     @Test fun textIsReadable() {
         BibleyLook.entries.map(BibleyPalettes::of).forEach { c ->
             listOf(
-                c.ink to c.background, c.inkSoft to c.background, c.ink to c.pill, c.onAction to c.action,
+                c.ink to c.background, c.inkSoft to c.background, c.ink to c.pill, c.gold to c.background,
+                c.onAction to c.action,
             ).forEach { (fg, bg) -> assertTrue("$fg on $bg", contrast(fg, bg) >= 4.5f) }
-            // the accent marks verse numbers and small icons
-            assertTrue(contrast(c.gold, c.background) >= 3f)
         }
     }
 }

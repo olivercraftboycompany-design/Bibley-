@@ -97,12 +97,16 @@ private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Com
     Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (onBack != null) Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
+                if (onBack != null && title != "Settings") Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
                     .semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
                     Icon(SIcons.Back, null, tint = c.ink, modifier = Modifier.size(22.dp))
                 }
             }
             Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Normal), maxLines = 1, modifier = Modifier.weight(1f).padding(start = 2.dp))
+            if (onBack != null && title == "Settings") Box(Modifier.padding(end = 8.dp).size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+                Icon(SIcons.Close, null, tint = c.ink, modifier = Modifier.size(20.dp))
+            }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), content = content)
     }
@@ -112,8 +116,8 @@ private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Com
 internal fun Group(label: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 0.9.sp),
-            color = c.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.6.sp),
+            color = c.gold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         // each row is its own rounded card, as in the mockups
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }

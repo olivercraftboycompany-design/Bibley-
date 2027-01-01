@@ -50,6 +50,7 @@ val BibleyTabs = listOf(
     Tab(Routes.MY_BIBLE, "My Bible", BibleyIcons.Bookmark),
     Tab(Routes.FELLOWSHIP, "Fellowship", BibleyIcons.Fellowship),
     Tab(Routes.PLANS, "Plans", BibleyIcons.Flame),
+    Tab(Routes.NOTES, "Notes", BibleyIcons.Notes),
     Tab(Routes.MORE, "More", BibleyIcons.More),
 )
 
@@ -80,7 +81,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
             // Labels shrink together until the longest fits its tab, whatever the screen, font or display size.
             val measurer = rememberTextMeasurer()
             val density = LocalDensity.current
-            val base = LocalTextStyle.current.merge(TextStyle(fontSize = 10.sp, letterSpacing = (-0.2).sp, fontFamily = BibleyFonts.Sans))
+            val base = LocalTextStyle.current.merge(TextStyle(fontSize = 9.5.sp, letterSpacing = (-0.2).sp, fontFamily = BibleyFonts.SourceSerif))
             BoxWithConstraints(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
                 val room = constraints.maxWidth.toFloat() / tabs.size.coerceAtLeast(1) - with(density) { 5.dp.toPx() }
                 val widest = tabs.maxOfOrNull { measurer.measure(it.label, base, maxLines = 1, softWrap = false).size.width } ?: 0
@@ -89,11 +90,12 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                 Row(horizontalArrangement = Arrangement.SpaceEvenly) {
                     tabs.forEach { t ->
                         val on = t.route == selected
-                        val tint = if (on) c.ink else c.inkSoft
-                        val iconTint = if (on) c.gold else tint
+                        val tint = if (on) c.onAction else if (c.isDark) c.inkSoft else c.ink
+                        // Plans carries the web's amber flame.
+                        val iconTint = if (on) tint else if (c.isDark) c.gold else if (t.route == Routes.PLANS) c.amber else tint
                         Box(
                             // Background by shape, no clip: a round clip cut the ends off long labels.
-                            Modifier.weight(1f).height(52.dp).background(if (on) c.gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(24.dp))
+                            Modifier.weight(1f).height(52.dp).background(if (on) c.action else Color.Transparent, RoundedCornerShape(24.dp))
                                 .clickable(role = Role.Tab) { onSelect(t.route) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -102,7 +104,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                                     Icon(t.icon, contentDescription = t.label, tint = iconTint, modifier = Modifier.size(20.dp))
                                     TabBadge(badges[t.route] ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
                                 }
-                                if (showLabels) Text(t.label, color = tint, style = if (on) labelStyle.copy(fontWeight = FontWeight.SemiBold) else labelStyle, maxLines = 1, softWrap = false,
+                                if (showLabels) Text(t.label, color = tint, style = labelStyle, maxLines = 1, softWrap = false,
                                     overflow = TextOverflow.Visible, modifier = Modifier.padding(top = 3.dp))
                             }
                         }

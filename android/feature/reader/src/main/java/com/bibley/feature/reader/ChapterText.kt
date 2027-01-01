@@ -42,8 +42,8 @@ import com.bibley.core.ui.nav.Playback
 /** Highlight fills, the web's (index.html / bibley-themes.css) for light/sepia and dark. */
 fun highlightColor(name: String, c: BibleyColors): Color {
     val base = when (name) {
-        "yellow" -> Color(0xFFFBE69F); "green" -> Color(0xFFB9F3D6); "blue" -> Color(0xFFC5E2FA)
-        "pink" -> Color(0xFFFAD3E4); "purple" -> Color(0xFFDDD5FA); else -> Color(0xFFFBE69F)
+        "yellow" -> Color(0xFFFDE68A); "green" -> Color(0xFFA7F3D0); "blue" -> Color(0xFFBFDBFE)
+        "pink" -> Color(0xFFFBCFE8); "purple" -> Color(0xFFDDD6FE); else -> Color(0xFFFDE68A)
     }
     return if (c.isDark) base.copy(alpha = 0.30f) else base.copy(alpha = 0.67f)
 }

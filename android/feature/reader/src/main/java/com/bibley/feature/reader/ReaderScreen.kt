@@ -1,5 +1,11 @@
 package com.bibley.feature.reader
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import android.content.Intent
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
@@ -137,6 +143,8 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             onBooks = { sheet = Sheet.BOOKS }, onVersion = { sheet = Sheet.VERSIONS },
             onCompare = rc::toggleCompare, onBookmark = { rc.toggleBookmark() }, onSearch = { sheet = Sheet.SEARCH },
             onOpen = { nav.open(it) },
+            onWeb = { rc.holdVersions(); nav.openWeb(webMenuScript(it)) },
+            onPlaces = { nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
         )
         Box(Modifier.weight(1f)) {
             val scroll = rememberScrollState()
@@ -228,7 +236,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                     nav.openWeb(webVerseScript(rc.bookIdx, rc.chapter, v, version))
                 },
                 onDismiss = { sheet = Sheet.NONE; rc.selected = null },
-                actions = verseActions(rc, v, nav) { sheet = Sheet.NONE; rc.selected = null },
+                actions = verseActions(rc, v, nav, LocalContext.current) { sheet = Sheet.NONE; rc.selected = null },
             )
         }
         Sheet.NONE -> Unit
@@ -240,31 +248,61 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
  * newFromVerse), the original Hebrew / Greek words (feature:reference), and the places this chapter names on the map.
  * Opened by route name only (core Routes), so the reader depends on no other feature.
  */
-internal fun verseActions(rc: ReaderController, v: Int, nav: Navigator, close: () -> Unit): List<Pair<String, () -> Unit>> {
-    val ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v"
+internal fun verseActions(rc: ReaderController, v: Int, nav: Navigator, context: Context, close: () -> Unit): List<Pair<String, () -> Unit>> {
+    val bookIdx = rc.bookIdx
+    val chapter = rc.chapter
+    val ref = "${Books[bookIdx].displayName} $chapter:$v"
     val text = rc.verseText(v)
     val version = rc.selectedVersion
+    val quote = "\u201c${text.orEmpty()}\u201d \u2014 $ref (${rc.catalog.shortName(version)})"
+    // Not native yet: open the web's verse sheet on this verse and press the same button there.
+    fun web(label: String): Pair<String, () -> Unit> = label to {
+        close()
+        rc.holdVersions()
+        nav.openWeb(webVerseScript(bookIdx, chapter, v, version, label))
+    }
+    // Same buttons, same order as the website's verse sheet.
     return listOf(
-        "Study note" to {
+        web("Bookmark"),
+        "Copy" to { close(); (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(ref, quote)) },
+        "Share" to { close(); context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, quote), ref)) },
+        "Image" to { close(); nav.open(Routes.IMAGE_MAKER, mapOf("text" to text.orEmpty(), "ref" to ref, "version" to version)) },
+        web("Memorize"),
+        web("Explain"),
+        web("Study"),
+        "Notebook" to {
             close()
             nav.open(Routes.NOTEBOOK, buildMap { put("tpl", "verse"); put("verseRef", ref); if (!text.isNullOrEmpty()) put("verseText", text) })
         },
+        web("Friends"),
+        web("Fellowship"),
+        web("Cross-refs"),
+        web("Fathers"),
+        web("Commentary"),
         "Original words" to {
             close()
-            nav.open(Routes.REF_WORDS, mapOf("b" to "${rc.bookIdx}", "c" to "${rc.chapter}", "v" to "$v", "version" to version))
+            nav.open(Routes.REF_WORDS, mapOf("b" to "$bookIdx", "c" to "$chapter", "v" to "$v", "version" to version))
         },
         "Places" to { close(); nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
     )
 }
 
+/** Opens the web's header menu and presses the item with this key, as the native More page does. */
+internal fun webMenuScript(key: String) = "(function(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
+    "if(!document.querySelector('.bn-menu'))b.click();setTimeout(function(){var i=document.querySelector('.bn-menu [data-k=\"$key\"]');" +
+    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true})()"
+
 /** Opens the web reader on this verse and taps it there, which shows the web's verse sheet. */
-fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String): String =
+fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String, press: String? = null): String =
     "(function(){var C=window.BibleyCore;" +
         // The page keeps its own version and would save it back over ours: switch it to the tapped one first.
         "var s=document.getElementById('versionSelect');if(s&&s.value!=='${version.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}')" +
         "{s.value='${version.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}';s.dispatchEvent(new Event('change'))}" +
         "if(C&&C.goTo){try{C.goTo($bookIdx,$chapter,$verse)}catch(e){}}" +
-        "setTimeout(function(){var s=document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"$verse\"]');if(s)s.click()},700)})()"
+        "setTimeout(function(){var s=document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"$verse\"]');if(s)s.click()" +
+        (if (press == null) "" else ";setTimeout(function(){var b=Array.prototype.filter.call(document.querySelectorAll('button')," +
+            "function(x){return x.textContent.trim()==='$press'&&x.getClientRects().length});if(b.length)b[b.length-1].click()},400)") +
+        "},700)})()"
 
 @Composable
 private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<String, com.bibley.core.model.store.Highlight>,
@@ -308,6 +346,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, marked: Boolean, onVersion: () -> Unit) {
     val c = Bibley.colors
@@ -315,17 +354,20 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
     Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
         Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(), style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.clickable(onClick = onVersion))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
-                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
-            Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = if (c.isDark) c.ink else c.amberInk))
-        }
-        if (!compact) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.weight(1f))
-            val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
-            Box(Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (marked) c.action else c.pill).pillOutline(CircleShape)
-                .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                Text(if (marked) "Bookmarked" else "Bookmark", color = if (marked) c.onAction else c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // Listen and Bookmark sit to the right of the title, where the website has them; a long title wraps them below.
+        FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.Bottom) {
+                Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
+                    style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
+                Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = if (c.isDark) c.ink else c.amberInk))
+            }
+            if (!compact) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.width(108.dp))
+                val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
+                Box(Modifier.height(48.dp).clip(CircleShape).background(if (marked) c.action else c.pill).pillOutline(CircleShape)
+                    .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(if (marked) "Bookmarked" else "Bookmark", color = if (marked) c.onAction else c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -342,7 +384,7 @@ private fun sourceLabel(rc: ReaderController, v: String): String = if (Manuscrip
 private fun ReaderHeader(
     title: String, version: String, compare: Boolean, marked: Boolean,
     onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
-    onOpen: (String) -> Unit,
+    onOpen: (String) -> Unit, onWeb: (String) -> Unit, onPlaces: () -> Unit,
 ) {
     val c = Bibley.colors
     var menu by remember { mutableStateOf(false) }
@@ -376,16 +418,24 @@ private fun ReaderHeader(
                 head("READ")
                 item("Scroll verses") { onOpen(Routes.SCROLL) }
                 item("Liked verses") { onOpen(Routes.LIKED) }
-                if (!compare) item(if (marked) "Remove chapter bookmark" else "Bookmark chapter", onBookmark)
-                if (!compare) item("Compare translations", onCompare)
+                item(if (marked) "Remove chapter bookmark" else "Bookmark chapter", onBookmark)
+                item("Compare translations", onCompare)
+                item("Print chapter") { onWeb("print") }
+                item("Fullscreen") { onOpen(Routes.FULLSCREEN) }
+                HorizontalDivider(color = c.border)
+                head("LISTEN")
+                item("Read this chapter aloud") { onWeb("tts") }
                 HorizontalDivider(color = c.border)
                 head("STUDY")
-                item("Study tools") { onOpen(Routes.REFERENCE) }
+                item("Commentary") { onWeb("comm") }
+                item("Church Fathers & Summa") { onOpen(Routes.REF_FATHERS) }
                 item("Prophecy Finder") { onOpen(Routes.PROPHECY) }
                 item("Bible dictionary") { onOpen(Routes.REF_DICTIONARY) }
                 item("Hebrew & Greek") { onOpen(Routes.REF_LEXICON) }
                 item("Family tree") { onOpen(Routes.REF_FAMILY) }
-                HorizontalDivider(color = c.border)
+                item("Highlight colours") { onWeb("hllegend") }
+                item("Places in this chapter") { onPlaces() }
+                item("Bible maps") { onOpen(Routes.REF_MAPS) }
                 item("All options") { onOpen(Routes.MORE) }
             }
         }

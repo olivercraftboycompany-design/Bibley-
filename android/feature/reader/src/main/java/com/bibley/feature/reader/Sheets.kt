@@ -1,5 +1,6 @@
 package com.bibley.feature.reader
 
+import com.bibley.core.ui.BibleyFonts
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -208,23 +209,27 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
                         BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         HighlightNames.forEach { n ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(36.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
                                     .border(if (n == color) 2.dp else 1.dp, if (n == color) c.action else c.border, CircleShape)
                                     .clickable { onColor(if (n == color) null else n) }
                                     .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
-                                Text(n.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                                Text(mapOf("yellow" to "Favorite", "green" to "Promise", "blue" to "Teaching", "pink" to "Prayer", "purple" to "Prophecy").getValue(n), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 3) {
-                        if (color != null) ActionTile("Remove highlight", Modifier.weight(1f)) { onColor(null) }
-                        actions.forEach { (label, go) -> ActionTile(label, Modifier.weight(1f), go) }
-                        ActionTile("More\u2026", Modifier.weight(1f), onMore)
+                    // five to a row, as on the website; the last row keeps the same column width
+                    val tiles = actions + listOfNotNull(("Remove highlight" to { onColor(null) }).takeIf { color != null }, "More\u2026" to onMore)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tiles.chunked(5).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { (label, go) -> ActionTile(label, Modifier.weight(1f), go) }
+                                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
             }
@@ -235,8 +240,8 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 @Composable
 private fun ActionTile(text: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    val shape = CircleShape
-    Box(modifier.height(44.dp).clip(shape).background(c.float).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink), textAlign = TextAlign.Center)
+    val shape = RoundedCornerShape(22.dp)
+    Box(modifier.height(48.dp).clip(shape).background(c.float).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink, fontFamily = BibleyFonts.Sans, fontSize = 11.sp, lineHeight = 13.sp), textAlign = TextAlign.Center, maxLines = 2)
     }
 }

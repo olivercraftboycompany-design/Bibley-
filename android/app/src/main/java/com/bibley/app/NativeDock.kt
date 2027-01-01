@@ -11,20 +11,19 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * The bottom bar from bibley_settings_v2 (dock, dockHidden, labels), with bibley-settings.js applyDock's rules. Five tabs fit
+ * The bottom bar from bibley_settings_v2 (dock, dockHidden, labels), with bibley-settings.js applyDock's rules. Six tabs fit
  * beside More; the rest are reached from More, as the web's narrow bar does (bibley-dockfit.js).
  */
 internal data class NativeDock(val tabs: List<Tab>, val labels: Boolean, val overflow: Set<String>) {
     companion object {
-        private const val SLOTS = 5
+        private const val SLOTS = 6
         private val DEF_ORDER = listOf("today", "scroll", "mb", "fellow", "plans", "notes", "writings", "progress", "calendar", "aa")
         private val DEF_HIDDEN = listOf("calendar")
 
         /** Web dock id -> native tab. */
         val ALL: Map<String, Tab> = BibleyTabs.filter { it.route != Routes.MORE }
             .associateBy { t -> mapOf(Routes.TODAY to "today", Routes.SCROLL to "scroll", Routes.MY_BIBLE to "mb",
-                Routes.FELLOWSHIP to "fellow", Routes.PLANS to "plans").getValue(t.route) } + mapOf(
-            "notes" to Tab(Routes.NOTES, "Notes", BibleyIcons.Notes),
+                Routes.FELLOWSHIP to "fellow", Routes.PLANS to "plans", Routes.NOTES to "notes").getValue(t.route) } + mapOf(
             "writings" to Tab(Routes.WRITINGS, "Writings", BibleyIcons.Writings),
             "progress" to Tab(Routes.web("progress"), "Progress", BibleyIcons.Progress),
             "calendar" to Tab(Routes.web("calendar"), "Calendar", BibleyIcons.Calendar),

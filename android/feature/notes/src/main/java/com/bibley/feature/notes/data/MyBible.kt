@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The five highlight colours, their hex (bibley-legend.js HEX) and the suggested names (DEF). */
 object HighlightColors {
     val ALL = listOf("yellow", "green", "blue", "pink", "purple")
-    val HEX = mapOf("yellow" to 0xFFFBE69FL, "green" to 0xFFB9F3D6L, "blue" to 0xFFC5E2FAL, "pink" to 0xFFFAD3E4L, "purple" to 0xFFDDD5FAL)
+    val HEX = mapOf("yellow" to 0xFFE9CF7AL, "green" to 0xFF9FCFAEL, "blue" to 0xFF9DBDE6L, "pink" to 0xFFE3A9C3L, "purple" to 0xFFB9ADDFL)
     val DEFAULT_NAMES = mapOf("yellow" to "Favorite", "green" to "Promise", "blue" to "Teaching", "pink" to "Prayer", "purple" to "Prophecy")
     const val LABELS_KEY = "bibley_hl_labels_v1"
     fun hex(c: String?): Long = HEX[c] ?: HEX.getValue("yellow")
