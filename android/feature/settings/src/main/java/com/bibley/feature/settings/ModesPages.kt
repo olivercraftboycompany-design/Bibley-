@@ -154,6 +154,6 @@ internal fun ModeDetailPage(c: SettingsController, nav: Navigator, id: String) {
             }
         }
         if (id == "prayer") BlockButton("Start Time with God now", SIcons.Moon, primary = true) { nav.openWeb(TIME_WITH_GOD_JS) }
-        if (id == "night") BlockButton("Schedule Night mode", SIcons.Sunset) { nav.back() }
+        if (id == "night") BlockButton("Schedule Night mode", SIcons.Sunset) { nav.open(SettingsRoutes.MODES) }
     }
 }

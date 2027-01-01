@@ -226,7 +226,7 @@ internal fun ChatViewPage(c: SettingsController, nav: Navigator, id: String) {
             }
         }
         BlockButton(if (view.kind == "call") "Continue in chat" else "Open in Study Assistant", SIcons.Chat, primary = true) {
-            nav.openWeb("(function(){try{window.BibleyCore.openConvo(" + (if (id.startsWith("\"") || id.first().isDigit() || id.first() == '-') id else "'" + id.replace("'", "\\'") + "'") + ")}catch(e){}return true})()")
+            nav.openWeb("(function(){try{window.BibleyCore.openConvo(" + (if (id.startsWith("\"") || id.firstOrNull()?.isDigit() == true || id.startsWith("-")) id else "'" + id.replace("'", "\\'") + "'") + ")}catch(e){}return true})()")
         }
         BlockButton("Delete this chat", SIcons.Trash) { del = true }
     }
