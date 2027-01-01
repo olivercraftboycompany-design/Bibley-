@@ -257,7 +257,7 @@ fun StreakPill(n: Int, onClick: (() -> Unit)? = null) {
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(PlanIcons.Flame, "Reading streak", tint = if (n > 0) Color(0xFFE8833A) else c.inkSoft, modifier = Modifier.size(16.dp))
+        Icon(PlanIcons.Flame, "Reading streak", tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
         Text("$n", color = if (n > 0) c.ink else c.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = BibleyFonts.SourceSerif)
     }
@@ -268,7 +268,7 @@ fun StreakPill(n: Int, onClick: (() -> Unit)? = null) {
 fun StreakRow(n: Int, readToday: Boolean) {
     val c = Bibley.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(PlanIcons.Flame, null, tint = if (n > 0) Color(0xFFE8833A) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(30.dp))
+        Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(10.dp))
         Column {
             Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, lineHeight = 28.sp, color = PlanColors.goldSoft())

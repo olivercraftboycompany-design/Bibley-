@@ -394,7 +394,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
         Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(64.dp)) {
                 val sw = 7.dp.toPx(); val inset = sw / 2; val sz = Size(size.width - sw, size.height - sw)
-                drawArc(PlanColors.goldBase.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(sw))
+                drawArc(c.border, 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(sw))
                 drawArc(c.gold, -90f, (360 * pct.coerceIn(0.0, 100.0) / 100).toFloat(), false, Offset(inset, inset), sz, style = Stroke(sw, cap = StrokeCap.Round))
             }
             Text(big, color = PlanColors.goldSoft(), fontFamily = BibleyFonts.Fraunces, fontSize = if (big.length > 5) 12.sp else 15.sp)
@@ -577,7 +577,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     val s = r.currentStreak(idx); val c = Bibley.colors
     PlanCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(PlanIcons.Flame, null, tint = if (s.n > 0) Color(0xFFE8833A) else c.inkSoft, modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
+            Icon(PlanIcons.Flame, null, tint = if (s.n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft, modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
             Column {
                 Text(if (s.n > 0) "${s.n}-day streak" else "No streak yet", color = c.ink, fontFamily = BibleyFonts.Fraunces, fontSize = 16.sp)
                 Muted(if (s.n > 0) (if (s.today) "You read today" else "Read today to keep it going") else "Mark a chapter read to start one")
