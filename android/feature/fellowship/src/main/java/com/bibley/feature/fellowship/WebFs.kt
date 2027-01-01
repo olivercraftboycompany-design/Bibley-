@@ -1,9 +1,10 @@
 package com.bibley.feature.fellowship
 
 /**
- * Scripts that open the parts of Fellowship that are not native yet in the web app (the app's one WebView), by
- * opening the web's Fellowship and pressing its own buttons. Calls (voice/video, voiceclean), friends, shared
- * notes, discover, servers' settings/invites/members, reactions/replies/edits and account setup all stay there.
+ * Scripts that open the web app (the app's one WebView) for what Fellowship still leaves to it, by opening the web's
+ * Fellowship and pressing its own buttons. Since round 2 that is only: the Bibley account's own settings (password,
+ * devices, Cloud Sync), the profile picture picker, and (through the call's own script) the call notebook in the
+ * web's Notebook. Everything else in Fellowship is native; the older helpers stay for links that still point here.
  */
 object WebFs {
     private fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -23,6 +24,8 @@ object WebFs {
     fun addFriend() = script("friends")
     fun addServer() = script("home", ".bf-rail [data-act=\"addserver\"]")
     fun settings() = script("settings")
+    /** My Account in the web's Fellowship settings (the profile picture picker lives there). */
+    fun myAccount() = script("settings", ".bf-root [data-act=\"settings\"][data-page=\"account\"]")
 
     /** The chat open in the web, then [action] (callchat = start a voice call, chatnote = shared note). */
     fun chat(id: String, action: String? = null): String {
