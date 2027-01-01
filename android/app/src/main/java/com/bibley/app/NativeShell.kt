@@ -68,6 +68,7 @@ class NativeShell(
     )
 
     fun install() {
+        com.bibley.feature.plans.PlansFeature.installPlayback(a)
         a.web.addJavascriptInterface(SheetBridge(), SHEET_JS_NAME)
         nativeView.setContent { BibleyTheme(look) { NativeStage() } }
         barView.setContent { BibleyTheme(look) { NativeBar() } }

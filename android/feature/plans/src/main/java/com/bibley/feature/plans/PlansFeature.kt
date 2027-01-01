@@ -1,12 +1,16 @@
 package com.bibley.feature.plans
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.bibley.core.data.BibleyData
 import com.bibley.core.model.store.ReadingHooks
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
+import com.bibley.core.ui.nav.Playback
 import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.plans.data.PlanReading
+import com.bibley.feature.plans.data.PlansRepository
 import com.bibley.feature.plans.platform.rememberAndroidPlansEnv
 import com.bibley.feature.plans.ui.LocalPlansEnvFactory
 import com.bibley.feature.plans.ui.MemoryCardScreen
@@ -24,6 +28,10 @@ import com.bibley.feature.plans.ui.WisdomPastScreen
  */
 object PlansFeature : Feature {
     init { ReadingHooks.plans = PlanReading() }
+    fun installPlayback(context: Context) {
+        val app = context.applicationContext
+        Playback.nextReading = { book, chapter -> PlansRepository(BibleyData.get(app).kv).nextReading(book, chapter) }
+    }
 
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(Routes.TODAY) { nav, _ -> WithEnv { TodayScreen(nav) } },
