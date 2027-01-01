@@ -78,10 +78,6 @@ import com.bibley.core.model.store.BibleyJson
 import com.bibley.core.model.store.WebKeys
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIconButton

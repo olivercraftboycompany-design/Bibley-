@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.SearchRow
 import com.bibley.core.ui.nav.SearchSources
 import androidx.compose.ui.graphics.Color
