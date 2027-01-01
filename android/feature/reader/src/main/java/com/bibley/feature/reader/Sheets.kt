@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.bibley.core.bible.HighlightLegend
 import com.bibley.core.bible.VersionCatalog
 import com.bibley.core.model.Books
 import com.bibley.core.ui.Bibley
@@ -180,19 +187,25 @@ fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore: () -> Unit, onDismiss: () -> Unit,
-                 actions: List<Pair<String, () -> Unit>> = emptyList()) {
+                 actions: List<Pair<String, () -> Unit>> = emptyList(),
+                 names: Map<String, String> = HighlightLegend.SUGGESTED, onLegend: () -> Unit = {}) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(10.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
             Column(Modifier.padding(18.dp)) {
                 Text(ref, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // The swatches with their names (the legend); tap a name to rename the colours, as on the web's verse bar.
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     HighlightNames.forEach { n ->
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
-                            .border(if (n == color) 2.dp else 1.dp, if (n == color) c.gold else c.border, CircleShape)
-                            .clickable { onColor(if (n == color) null else n) }
-                            .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
+                        Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(38.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
+                                .border(if (n == color) 2.dp else 1.dp, if (n == color) c.gold else c.border, CircleShape)
+                                .clickable { onColor(if (n == color) null else n) }
+                                .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
+                            Text(names[n].orEmpty(), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center, modifier = Modifier.clickable(onClickLabel = "Rename highlight colours", onClick = onLegend).padding(top = 4.dp))
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -202,6 +215,33 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
                     PillButton("More\u2026", onMore)
                 }
             }
+        }
+    }
+}
+
+/** "Highlight colours": name each colour, see how many verses use it. Names save as you type. */
+@Composable
+fun LegendSheet(names: Map<String, String>, counts: Map<String, Int>, onRename: (String, String) -> Unit, onSuggested: () -> Unit,
+                onShow: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = Bibley.colors
+    val typed = remember { mutableStateMapOf<String, String>() }
+    BibleySheet("Highlight colours", onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Give each colour a meaning. The names show when you highlight a verse and in My Bible.", style = MaterialTheme.typography.bodySmall)
+            HighlightNames.forEach { n ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false))))
+                    BasicTextField(
+                        typed[n] ?: names[n].orEmpty(), { typed[n] = it.take(HighlightLegend.MAX_NAME); onRename(n, typed.getValue(n)) }, singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink), cursorBrush = SolidColor(c.gold),
+                        modifier = Modifier.weight(1f).border(1.dp, c.border, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 9.dp)
+                            .semantics { contentDescription = "Name for $n" },
+                    )
+                    val count = counts[n] ?: 0
+                    PillButton("$count verse${if (count == 1) "" else "s"}") { onShow(n) }
+                }
+            }
+            PillButton("Use the suggested names") { typed.putAll(HighlightLegend.SUGGESTED); onSuggested() }
         }
     }
 }
