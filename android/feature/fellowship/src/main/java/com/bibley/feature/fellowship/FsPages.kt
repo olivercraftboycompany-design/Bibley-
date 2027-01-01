@@ -721,7 +721,6 @@ private fun MySettingsPage(c: FellowshipController, page: String, nav: Navigator
                     Spacer(Modifier.width(12.dp))
                     Column { Text(p.s("name").orEmpty(), fontFamily = BibleyFonts.Fraunces, fontSize = 18.sp, color = bc.ink); Text("@" + p.s("username").orEmpty(), color = bc.inkSoft, fontSize = 13.sp) }
                 }
-                AvatarPicker(c, p, fc)
                 FormSection("Profile") {
                     LabeledField("Display Name", name, { name = it }, max = 40, serif = true, tag = "profile-name")
                     Text("@USERNAME", fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces, modifier = Modifier.padding(top = 6.dp))

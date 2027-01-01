@@ -85,26 +85,14 @@ class Round3ScreenTest {
     private fun myAccount() {
         c.social.loadProfile(); c.ui.push(Page.SettingsPage("account"))
         compose.await { c.social.profile?.get("avatar") != null }
-        compose.onNodeWithTag("avatar-picker").assertExists()
+        compose.onNodeWithTag("avatar-picker").assertDoesNotExist()
     }
 
-    @Test fun pickerLight() { open(BibleyLook.LIGHT); myAccount(); shot("fellowship-avatar-picker-light"); done() }
-    @Test fun pickerDark() { open(BibleyLook.DARK); myAccount(); shot("fellowship-avatar-picker-dark"); done() }
+    @Test fun pickerLight() { open(BibleyLook.LIGHT); myAccount(); shot("fellowship-my-account-light"); done() }
+    @Test fun pickerDark() { open(BibleyLook.DARK); myAccount(); shot("fellowship-my-account-dark"); done() }
 
     @Test fun friendsWithPicturesLight() { open(BibleyLook.LIGHT); c.selectSection(Section.Friends); compose.await { AvatarBook.get("ruth") == "preset:lion" }; shot("fellowship-friends-pictures-light"); done() }
     @Test fun friendsWithPicturesDark() { open(BibleyLook.DARK); c.selectSection(Section.Friends); compose.await { AvatarBook.get("ruth") == "preset:lion" }; shot("fellowship-friends-pictures-dark"); done() }
-
-    @Test fun choosingAPictureSavesItAndRemembersIt() {
-        open(BibleyLook.LIGHT); myAccount()
-        compose.onNodeWithContentDescription("Lamb").performScrollTo().performClick()
-        compose.await { http.requests.any { it.method == "PATCH" && it.path == "/me" && it.body!!.contains("preset:lamb") } }
-        compose.await { AvatarBook.get("oliver") == "preset:lamb" }
-        compose.await { runBlocking { kv.get(AvatarBook.KEY) }?.contains("\"oliver\":\"preset:lamb\"") == true }
-        // Remove picture goes back to the initials
-        compose.onNodeWithTag("avatar-remove").performClick()
-        compose.await { AvatarBook.get("oliver") == "" && avatar == "" }
-        done()
-    }
 
     @Test fun learnKeepsOnlyKnownPictures() {
         AvatarBook.learn(BibleyJson.parseToJsonElement("""{"people":[{"username":"Ruth","avatar":"preset:harp"},{"username":"x","avatar":"javascript:1"},{"username":"y"}]}"""))
