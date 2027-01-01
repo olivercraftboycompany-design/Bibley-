@@ -137,8 +137,8 @@ class NativeShell(
         val native = enabled && screens.containsKey(stack.last().route)
         nativeOwnsReader = native
         nativeView.visibility = if (native) View.VISIBLE else View.GONE
-        // The website has no dock under Scroll, and its sheets cover the dock.
-        val noDock = native && (stack.last().route == Routes.SCROLL || stack.last().route in SHEET_ROUTES)
+        // The website has no dock under Scroll or Fellowship, and its sheets cover the dock.
+        val noDock = native && (stack.last().route == Routes.SCROLL || stack.last().route == Routes.FELLOWSHIP || stack.last().route in SHEET_ROUTES)
         barView.visibility = if (enabled && !noDock) View.VISIBLE else View.GONE
         a.web.visibility = if (native) View.INVISIBLE else View.VISIBLE
         if (native && webPageLoaded) storage.sync()
