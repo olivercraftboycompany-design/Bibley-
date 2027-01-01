@@ -90,9 +90,15 @@ class SettingsLogicTest {
     @Test fun moreMenuFollowsTheSettings() {
         val kv = InMemoryKvStore(mapOf(SettingsKeys.PROGRESS_PREFS to """{"on":false}""", SettingsKeys.EXPLORE to """{"maps":false}"""))
         val groups = moreGroups(runBlocking { SettingsRepository(kv).get() }).toMap()
-        assertEquals(listOf("Read", "Listen", "Study", "Grow", "App"), moreGroups(runBlocking { SettingsRepository(kv).get() }).map { it.first })
+        assertEquals(listOf("Read", "Listen", "Study", "Grow", "Go to", "App"), moreGroups(runBlocking { SettingsRepository(kv).get() }).map { it.first })
         assertFalse(groups["Grow"]!!.any { it.key == "pg" }); assertFalse(groups["Study"]!!.any { it.key == "bxmaps" })
         assertEquals(Routes.TODAY, groups["Grow"]!!.first { it.key == "today" }.route)
         assertTrue(moreScript("dict").contains("[data-k=\"dict\"]"))
+        // native screens where they exist (core Routes names), the web's own menu item otherwise
+        assertEquals(Routes.REF_DICTIONARY, groups["Study"]!!.first { it.key == "dict" }.route)
+        assertEquals(Routes.REFERENCE, groups["Study"]!!.first { it.key == "tools" }.route)
+        assertEquals(Routes.AUDIO, groups["Listen"]!!.first { it.key == "voice" }.route)
+        assertEquals(null, groups["Study"]!!.first { it.key == "bpf" }.route)
+        assertEquals(listOf(Routes.MY_BIBLE, Routes.NOTES, Routes.NOTEBOOK, Routes.WRITINGS, Routes.PLANS, Routes.FELLOWSHIP, Routes.AI), groups["Go to"]!!.map { it.route })
     }
 }

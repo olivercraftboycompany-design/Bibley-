@@ -49,6 +49,7 @@ import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Playback
+import com.bibley.core.ui.nav.Routes
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -124,10 +125,32 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                     nav.openWeb(webVerseScript(rc.bookIdx, rc.chapter, v, rc.versionA))
                 },
                 onDismiss = { sheet = Sheet.NONE; rc.selected = null },
+                actions = verseActions(rc, v, nav) { sheet = Sheet.NONE; rc.selected = null },
             )
         }
         Sheet.NONE -> Unit
     }
+}
+
+/**
+ * The verse sheet's native actions: a study note on this verse (feature:notebook's Verse Breakdown, as the web's
+ * newFromVerse), the original Hebrew / Greek words (feature:reference), and the places this chapter names on the map.
+ * Opened by route name only (core Routes), so the reader depends on no other feature.
+ */
+internal fun verseActions(rc: ReaderController, v: Int, nav: Navigator, close: () -> Unit): List<Pair<String, () -> Unit>> {
+    val ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v"
+    val text = (rc.paneA as? Pane.Ready)?.chapter?.verses?.firstOrNull { it.number == v }?.text
+    return listOf(
+        "Study note" to {
+            close()
+            nav.open(Routes.NOTEBOOK, buildMap { put("tpl", "verse"); put("verseRef", ref); if (!text.isNullOrEmpty()) put("verseText", text) })
+        },
+        "Original words" to {
+            close()
+            nav.open(Routes.REF_WORDS, mapOf("b" to "${rc.bookIdx}", "c" to "${rc.chapter}", "v" to "$v", "version" to rc.versionA))
+        },
+        "Places" to { close(); nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
+    )
 }
 
 /** Opens the web reader on this verse and taps it there, which shows the web's verse sheet. */
