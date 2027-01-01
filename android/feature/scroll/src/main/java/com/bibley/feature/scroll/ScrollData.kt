@@ -66,6 +66,20 @@ class ScrollStore(private val kv: KvStore, private val clock: () -> Long = Syste
     /** Newest first, like the web's likedSheet(). */
     fun liked(): Flow<List<LikedVerse>> = kv.observe(WebKeys.LIKES).map(::decodeLiked)
 
+    /** The liked verses as feed cards (the Liked chip), newest first. */
+    suspend fun likedItems(): List<ScrollItem> {
+        val all = parse(kv.get(WebKeys.LIKES))
+        return decodeLiked(kv.get(WebKeys.LIKES)).mapNotNull { x ->
+            val o = all[x.key] as? JsonObject ?: return@mapNotNull null
+            val b = x.bookIdx?.takeIf { it in Books.all.indices } ?: return@mapNotNull null
+            val c = x.chapter ?: return@mapNotNull null
+            val v = x.verseNum ?: return@mapNotNull null
+            val verses = (o["verses"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it.isNotEmpty() } ?: listOf(v)
+            val version = (o["version"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "kjv"
+            ScrollItem(b, c, v, verses, x.ref, x.text, version)
+        }
+    }
+
     /** Returns true when the verse is liked afterwards. [force] only ever likes (double tap). */
     suspend fun toggleLike(item: ScrollItem, force: Boolean = false): Boolean = lock.withLock {
         val all = parse(kv.get(WebKeys.LIKES))

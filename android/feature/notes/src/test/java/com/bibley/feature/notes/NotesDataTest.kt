@@ -160,4 +160,17 @@ class NotesDataTest {
         assertEquals("one\n- [ ] two", MdEdit.linePrefix(TextFieldValue("one\n- two", TextRange(8)), "- [ ] ").text)
         assertEquals("one\ntwo", MdEdit.linePrefix(TextFieldValue("one\n## two", TextRange(9)), "## ").text)
     }
+
+    @Test fun offlineListIsBuiltInPlusDownloadedBibles() {
+        fun v(id: String, source: com.bibley.core.model.TextSource) = com.bibley.core.model.BibleVersion(id, id.uppercase(), "g", "en", false, source, null)
+        val dir = java.nio.file.Files.createTempDirectory("bibles").toFile()
+        java.io.File(dir, "fra.json.gz").writeBytes(ByteArray(1))
+        java.io.File(dir, "deu.json.gz.part").writeBytes(ByteArray(1))
+        val catalog = listOf(v("kjv", com.bibley.core.model.TextSource.BUNDLED), v("fra", com.bibley.core.model.TextSource.REMOTE_FILE),
+            v("deu", com.bibley.core.model.TextSource.REMOTE_FILE))
+        assertEquals(
+            listOf(com.bibley.feature.notes.data.SavedBible("fra", "FRA", false), com.bibley.feature.notes.data.SavedBible("kjv", "KJV", true)),
+            com.bibley.feature.notes.data.savedBibles(catalog, dir),
+        )
+    }
 }

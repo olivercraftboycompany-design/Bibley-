@@ -66,6 +66,8 @@ object NotesIcons {
     private fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
     val Plus = line("M12 5v14M5 12h14")
+    val Download = line("M12 4v11M7.5 11l4.5 4.5L16.5 11M5 19.5h14")
+    val Upload = line("M12 15.5v-11M7.5 9L12 4.5 16.5 9M5 19.5h14")
     val Pin = line("M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7")
     val Edit = line("M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4")
     val Trash = line("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")

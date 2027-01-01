@@ -9,9 +9,11 @@ import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.notes.data.MyBibleRepository
 import com.bibley.feature.notes.data.StudyNotebookRepository
+import com.bibley.feature.notes.data.savedBibles
 import com.bibley.feature.notes.ui.MyBibleScreen
 import com.bibley.feature.notes.ui.NoteEditorScreen
 import com.bibley.feature.notes.ui.NotesScreen
+import java.io.File
 
 /** This module's own routes (opened from its screens only). */
 object NotesRoutes {
@@ -35,7 +37,11 @@ object NotesFeature : Feature {
         NativeScreen(Routes.NOTES) { nav, _ -> val r = repos(); NotesScreen(nav, r.first, r.second) },
         NativeScreen(NotesRoutes.NOTE) { nav, args -> NoteEditorScreen(nav, repos().first, args) },
         NativeScreen(Routes.MY_BIBLE) { nav, args ->
-            MyBibleScreen(nav, repos().second, args[NotesRoutes.ARG_FILTER] ?: "all", args[NotesRoutes.ARG_COLOR])
+            val context = LocalContext.current
+            val repo = repos().second
+            // Looked up on every visit, so a Bible downloaded since the last one shows up.
+            val saved = remember { savedBibles(BibleyData.get(context).bible.catalog.all, File(context.filesDir, "bibles")) }
+            MyBibleScreen(nav, repo, args[NotesRoutes.ARG_FILTER] ?: "all", args[NotesRoutes.ARG_COLOR], saved)
         },
     )
 

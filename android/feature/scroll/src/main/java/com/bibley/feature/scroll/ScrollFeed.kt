@@ -10,6 +10,11 @@ sealed interface CardSpec {
     data object AnyVerse : CardSpec
 }
 
+/** The chips above the feed (design spec 4.8). [books] limits a chip to those books; null = no limit. */
+enum class ScrollFilter(val label: String, val books: List<Int>? = null) {
+    ALL("All"), PSALMS("Psalms", listOf(18)), GOSPELS("Gospels", (39..42).toList()), WISDOM("Wisdom"), LIKED("Liked"),
+}
+
 data class Ref(val bookIdx: Int, val chapter: Int, val from: Int, val to: Int)
 
 private val REF = Regex("^(.+?)\\s+(\\d+):(\\d+)(?:\\s*[-\u2013]\\s*(\\d+))?$")
@@ -48,27 +53,44 @@ class ScrollFeed(
     private val day: () -> Long,
     private val chapterText: suspend (version: String, bookIdx: Int, chapter: Int) -> List<Pair<Int, String>>,
     private val random: Random = Random.Default,
+    private val filter: ScrollFilter = ScrollFilter.ALL,
 ) {
     private val popQueue = ArrayDeque<String>()
     private val wisdomOrder = ArrayDeque<Passage>()
     private var made = 0
+    private val popular: List<String> = filter.books?.let { books -> POPULAR.filter { parseScrollRef(it)!!.bookIdx in books } } ?: POPULAR
+    private val randomBooks: List<Int> = filter.books ?: RANDOM_BOOKS
+
+    /** The same sources, narrowed to one chip. */
+    fun filtered(filter: ScrollFilter): ScrollFeed = ScrollFeed(wisdom, day, chapterText, random, filter)
 
     fun nextSpec(): CardSpec {
         val n = made++
-        if (n == 0) Passage.today(wisdom, day())?.let { return CardSpec.Wisdom(it) }
-        if (wisdom.isNotEmpty() && n % 8 == 0) {
-            if (wisdomOrder.isEmpty()) wisdomOrder.addAll(wisdom.shuffled(random))
-            return CardSpec.Wisdom(wisdomOrder.removeLast())
+        if (filter == ScrollFilter.WISDOM) {
+            if (n == 0) Passage.today(wisdom, day())?.let { return CardSpec.Wisdom(it) }
+            return nextWisdom()
         }
+        if (filter.books != null) return if (n % 3 == 2) CardSpec.AnyVerse else nextPopular()
+        if (n == 0) Passage.today(wisdom, day())?.let { return CardSpec.Wisdom(it) }
+        if (wisdom.isNotEmpty() && n % 8 == 0) return nextWisdom()
         if (n % 3 == 2) return CardSpec.AnyVerse
-        if (popQueue.isEmpty()) popQueue.addAll(POPULAR.shuffled(random))
+        return nextPopular()
+    }
+
+    private fun nextWisdom(): CardSpec {
+        if (wisdomOrder.isEmpty()) wisdomOrder.addAll(wisdom.shuffled(random))
+        return CardSpec.Wisdom(wisdomOrder.removeLast())
+    }
+
+    private fun nextPopular(): CardSpec {
+        if (popQueue.isEmpty()) popQueue.addAll(popular.shuffled(random))
         return CardSpec.Popular(popQueue.removeLast())
     }
 
     /** The card's verse, or a popular one if it can't be loaded (3 tries, as the web). Null = couldn't load. */
     suspend fun load(spec: CardSpec, version: String): ScrollItem? {
         repeat(3) { attempt ->
-            val s = if (attempt == 0) spec else CardSpec.Popular(POPULAR[random.nextInt(POPULAR.size)])
+            val s = if (attempt == 0) spec else CardSpec.Popular(popular[random.nextInt(popular.size)])
             try {
                 return resolve(s, version)
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
@@ -96,7 +118,7 @@ class ScrollFeed(
         }
         for (tries in 0 until 4) {
             if (any) {
-                b = RANDOM_BOOKS[random.nextInt(RANDOM_BOOKS.size)]
+                b = randomBooks[random.nextInt(randomBooks.size)]
                 c = 1 + random.nextInt(Books[b].chapters)
             }
             val chapter = chapterText(version, b, c)

@@ -4,6 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,16 +44,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.BibleyIcons
+import com.bibley.core.ui.pillFill
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.feature.notes.WebLinks
 import com.bibley.feature.notes.data.HighlightColors
@@ -56,12 +66,16 @@ import com.bibley.feature.notes.data.MyBibleItem
 import com.bibley.feature.notes.data.MyBibleRepository
 import com.bibley.feature.notes.data.MyBibleState
 import com.bibley.feature.notes.data.Refs
+import com.bibley.feature.notes.data.SavedBible
 import com.bibley.feature.notes.openVerse
 import kotlinx.coroutines.launch
 
 /** My Bible (bibley-features.js myBible): highlights, verse notes and bookmarks in one searchable list. */
 @Composable
-fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String = "all", initialColor: String? = null) {
+fun MyBibleScreen(
+    nav: Navigator, repo: MyBibleRepository, initialFilter: String = "all", initialColor: String? = null,
+    saved: List<SavedBible> = emptyList(),
+) {
     val state by repo.observe().collectAsState(initial = null)
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
     var color by rememberSaveable { mutableStateOf(initialColor) }
@@ -76,23 +90,27 @@ fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
         item {
-            ScreenTitle("My Bible")
+            ScreenTitle("My Bible", trailing = { BibleyIconButton(BibleyIcons.Close, "Close", { nav.back() }, size = 36.dp) })
             SearchField(q, { q = it }, "Search highlights, notes, bookmarks\u2026 or type a reference")
-            ChipFlow {
-                listOf("all" to "All", "hl" to "Highlights", "notes" to "Notes", "bm" to "Bookmarks").forEach { (k, l) ->
-                    Chip(l, filter == k, { filter = k; color = null }, count = counts[k])
-                }
-            }
+            FilterRow(listOf("all" to "All", "hl" to "Highlights", "notes" to "Notes", "bm" to "Bookmarks", "offline" to "Offline"),
+                filter, counts + ("offline" to saved.size)) { filter = it; color = null }
             if (filter == "hl") Legend(s, color, onColor = { color = if (color == it) null else it }, onRename = { legend = true })
         }
         if (jump != null) item {
             BCard(onClick = { nav.openVerse(jump) }) { Text("\u21aa Go to ${jump.label}", style = MaterialTheme.typography.titleSmall) }
         }
-        if (items.isEmpty()) item {
+        if (filter == "offline") {
+            val shown = saved.filter { it.name.contains(q.trim(), ignoreCase = true) }
+            item {
+                SectionLabel("Bibles saved on this phone")
+                if (shown.isEmpty()) Empty(if (saved.isEmpty()) "No Bibles saved yet." else "Nothing matches \u201c$q\u201d.")
+            }
+            items(shown, key = { "bible:" + it.id }) { SavedBibleRow(it) }
+        } else if (items.isEmpty()) item {
             if (s.items.isEmpty()) Empty("Nothing saved yet.", "Tap any verse while you read to highlight it, add a note, or bookmark it.")
             else Empty("Nothing matches \u201c$q\u201d.")
         }
-        items(items, key = { it.key ?: "ch:${it.b}:${it.c}" }) { i -> MyBibleRow(i, s, onOpen = { nav.openVerse(i.readerRef, i.verses) }, onRemove = {
+        if (filter != "offline") items(items, key = { it.key ?: "ch:${it.b}:${it.c}" }) { i -> MyBibleRow(i, s, onOpen = { nav.openVerse(i.readerRef, i.verses) }, onRemove = {
             if (i.chapterOnly) scope.launch { repo.remove(i) } else remove = i
         }) }
         item {
@@ -100,7 +118,10 @@ fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String
             BCard {
                 Text("BACKUP", style = MaterialTheme.typography.labelMedium)
                 Text("Save or restore a backup file.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-                PillButton("Export or import a backup", { nav.openWeb(WebLinks.MY_BIBLE_BACKUP) }, icon = NotesIcons.Open)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Export backup", { nav.openWeb(WebLinks.MY_BIBLE_EXPORT) }, icon = NotesIcons.Download)
+                    PillButton("Import backup", { nav.openWeb(WebLinks.MY_BIBLE_BACKUP) }, icon = NotesIcons.Upload)
+                }
             }
         }
     }
@@ -110,6 +131,38 @@ fun MyBibleScreen(nav: Navigator, repo: MyBibleRepository, initialFilter: String
         val label = listOfNotNull(i.color?.let { "highlight" }, i.note?.let { "note" }, if (i.bookmarked) "bookmark" else null).joinToString(" + ")
         BibleyDialog("Remove $label?", "Remove the $label on ${i.ref}?", confirmLabel = "Remove", danger = true,
             onConfirm = { remove = null; scope.launch { repo.remove(i) } }, onDismiss = { remove = null })
+    }
+}
+
+/** Design spec 4.10: one scrollable row of pill chips; the picked one is solid. */
+@Composable
+private fun FilterRow(options: List<Pair<String, String>>, selected: String, counts: Map<String, Int>, onSelect: (String) -> Unit) {
+    val c = Bibley.colors
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (k, label) ->
+            val on = k == selected
+            Row(
+                Modifier.height(36.dp).clip(CircleShape).background(if (on) c.action else pillFill())
+                    .border(1.dp, if (on) c.actionRing else c.pillLine, CircleShape)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(k) }.testTag("mybible-chip-$k").padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, color = if (on) c.onAction else c.ink, fontFamily = BibleyFonts.Sans, fontSize = 13.sp, maxLines = 1,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                counts[k]?.let { Text(" $it", color = if (on) c.onAction else c.inkSoft, fontFamily = BibleyFonts.Sans, fontSize = 11.5.sp, maxLines = 1) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedBibleRow(b: SavedBible) {
+    BCard {
+        Text(b.name, style = MaterialTheme.typography.titleSmall)
+        Text(if (b.builtIn) "Built into the app \u00b7 works offline" else "Downloaded \u00b7 works offline", style = MaterialTheme.typography.bodySmall)
     }
 }
 

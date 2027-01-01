@@ -10,6 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,9 +66,9 @@ import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
-import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.scroll.ScrollCard
 import com.bibley.feature.scroll.ScrollController
+import com.bibley.feature.scroll.ScrollFilter
 import com.bibley.feature.scroll.ScrollItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,13 +93,12 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
     val marked by controller.store.markedKeys().collectAsState(emptySet())
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
+    var likedOpen by remember { mutableStateOf(false) }
     fun say(message: String) { toast = message; toastId++ }
 
-    val pager = rememberPagerState(initialPage = controller.page) { controller.cards.size }
-    LaunchedEffect(controller) {
-        controller.open()
-        snapshotFlow { pager.currentPage }.collect { controller.show(it) }
-    }
+    LaunchedEffect(controller) { controller.open() }
+    val filter = controller.filter
+    val deck = controller.deck(filter)
     LaunchedEffect(toastId) { if (toast != null) { delay(1800); toast = null } }
 
     val actions = Actions(
@@ -110,14 +114,23 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
     )
 
     Box(Modifier.fillMaxSize().background(c.background)) {
-        VerticalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("scroll-feed")) { index ->
-            val card = controller.cards[index]
-            val item = card.item
-            VerseCard(card, item != null && item.key in liked, item != null && item.key in marked, controller.versionName, actions)
+        key(filter, deck.generation) {
+            val pager = rememberPagerState(initialPage = deck.page) { deck.cards.size }
+            LaunchedEffect(pager, deck.cards.size) {
+                snapshotFlow { pager.currentPage }.collect { controller.show(it, filter) }
+            }
+            VerticalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("scroll-feed")) { index ->
+                val card = deck.cards[index]
+                val item = card.item
+                VerseCard(card, item != null && item.key in liked, item != null && item.key in marked, controller.versionName, actions)
+            }
         }
+        if (filter == ScrollFilter.LIKED && deck.cards.isEmpty()) {
+            Text("Verses you like show up here.", Modifier.align(Alignment.Center).padding(horizontal = 24.dp), color = c.inkSoft, fontSize = 15.sp)
+        }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0.8f to c.background, 1f to c.background.copy(alpha = 0f)))) {
         Row(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(0.55f to c.background, 1f to c.background.copy(alpha = 0f)))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderButton(ScrollIcons.Back, "Back") { nav.back() }
@@ -128,13 +141,45 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
                 modifier = Modifier.border(1.dp, c.border, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
             )
             Spacer(Modifier.width(6.dp))
-            HeaderButton(ScrollIcons.Heart, "Liked verses") { nav.open(Routes.LIKED) }
+            HeaderButton(ScrollIcons.Heart, "Liked verses") { likedOpen = true }
+        }
+        FilterChips(filter) { next -> scope.launch { controller.select(next) } }
+        }
+        // The web opens Liked verses as a sheet over Scroll.
+        if (likedOpen) LikedSheet(nav, controller) {
+            likedOpen = false
+            if (controller.filter == ScrollFilter.LIKED) scope.launch { controller.select(ScrollFilter.LIKED) }
         }
         toast?.let {
             Surface(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), shape = RoundedCornerShape(22.dp), color = c.surface,
                 border = BorderStroke(1.dp, c.border), shadowElevation = 6.dp,
             ) { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = c.ink, fontSize = 14.sp) }
+        }
+    }
+}
+
+/** Design spec 4.8: pill filter chips across the top; the picked one is solid. */
+@Composable
+private fun FilterChips(selected: ScrollFilter, onSelect: (ScrollFilter) -> Unit) {
+    val c = Bibley.colors
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 10.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ScrollFilter.entries.forEach { f ->
+            val on = f == selected
+            Box(
+                Modifier.height(36.dp).clip(CircleShape).background(if (on) c.action else c.pill)
+                    .border(1.dp, if (on) c.actionRing else c.pillLine, CircleShape)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(f) }.testTag("chip-" + f.name).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    f.label, color = if (on) c.onAction else c.ink, fontFamily = BibleyFonts.Sans, fontSize = 13.sp, lineHeight = 16.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -166,7 +211,7 @@ private fun VerseCard(card: ScrollCard, liked: Boolean, marked: Boolean, version
             }
             return@Box
         }
-        Box(Modifier.fillMaxSize().padding(top = 64.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxSize().padding(top = 112.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
             Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(start = 24.dp, end = 74.dp)) {
                 if (item.wisdom) {
                     Text(
