@@ -87,7 +87,10 @@ class ScreenshotTest(private val look: BibleyLook) {
     @Test fun dictionary() = shot("02-dictionary", "Look up a word") { DictionaryScreen(nav) }
     @Test fun dictionaryEntry() = shot("03-dictionary-entry", "eldest son of Amram") { DictionaryEntryScreen(nav, "Aaron") }
     @Test fun lexiconWords() = shot("04-lexicon", "Find the words behind") { LexiconScreen(nav, "words") }
-    @Test fun lexiconWord() = shot("05-lexicon-word", "KJV renders it") { LexiconWordScreen(nav, "G26") }
+    // Load the dictionaries first: a load that resumes from a background thread mid-frame made this test fail at random.
+    @Test fun lexiconWord() = shot("05-lexicon-word", "KJV renders it", setup = { g ->
+        kotlinx.coroutines.runBlocking { g.lexicon.word("G", 26)?.let { g.lexicon.usage(it) } }
+    }) { LexiconWordScreen(nav, "G26") }
     @Test fun alphabet() = shot("06-alphabet", "Alef", InMemoryKvStore(mapOf(RefKeys.ALPHA to """{"he0":{"id":"he0","state":"review","ivl":30,"due":1,"firstDay":"2026-12-01"}}"""))) { LexiconScreen(nav, "alpha") }
     @Test fun family() = shot("07-family-tree", "Line to Jesus") { FamilyTreeScreen(nav, "david") }
     @Test fun fathers() = shot("08-fathers", "Justin Martyr") { FathersHomeScreen(nav) }
