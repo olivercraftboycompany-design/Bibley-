@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -126,8 +127,9 @@ private fun scheme(c: BibleyColors): ColorScheme =
     )
 
 private fun typography(c: BibleyColors): Typography {
-    val body = TextStyle(fontFamily = BibleyFonts.SourceSerif, color = c.ink)
-    val head = TextStyle(fontFamily = BibleyFonts.SourceSerif, color = c.ink, fontWeight = FontWeight.SemiBold)
+    // No colour on the base styles: a style colour beats the content colour, which left button labels ink on black.
+    val body = TextStyle(fontFamily = BibleyFonts.SourceSerif)
+    val head = TextStyle(fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold)
     return Typography(
         displaySmall = head.copy(fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.02).em),
         headlineMedium = head.copy(fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.02).em),
@@ -145,7 +147,7 @@ private fun typography(c: BibleyColors): Typography {
 @Composable
 fun BibleyTheme(look: BibleyLook = BibleyLook.SEPIA, content: @Composable () -> Unit) {
     val c = BibleyPalettes.of(look)
-    CompositionLocalProvider(LocalBibleyColors provides c) {
+    CompositionLocalProvider(LocalBibleyColors provides c, LocalContentColor provides c.ink) {
         MaterialTheme(colorScheme = scheme(c), shapes = BibleyShapes, typography = typography(c), content = content)
     }
 }
