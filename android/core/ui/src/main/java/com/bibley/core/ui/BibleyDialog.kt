@@ -31,7 +31,7 @@ fun BibleyDialog(
 ) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(32.dp), color = c.background, border = BorderStroke(1.dp, c.border)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = c.background, border = BorderStroke(1.dp, c.border)) {
             Column(Modifier.padding(20.dp).fillMaxWidth()) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))

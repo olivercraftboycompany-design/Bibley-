@@ -93,7 +93,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                         val iconTint = if (on) c.gold else tint
                         Box(
                             // Background by shape, no clip: a round clip cut the ends off long labels.
-                            Modifier.weight(1f).height(52.dp).background(if (on) c.gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(28.dp))
+                            Modifier.weight(1f).height(52.dp).background(if (on) c.gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(24.dp))
                                 .clickable(role = Role.Tab) { onSelect(t.route) },
                             contentAlignment = Alignment.Center,
                         ) {

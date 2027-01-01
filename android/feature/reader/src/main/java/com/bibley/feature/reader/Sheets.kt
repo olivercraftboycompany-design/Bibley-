@@ -65,7 +65,7 @@ import com.bibley.core.ui.BibleyIcons
 fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.92f), color = c.background, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.92f), color = c.background, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
             Column {
                 // the web sheet's grab bar (looks only)
                 Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.inkSoft.copy(alpha = 0.35f)))
@@ -199,7 +199,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {},
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), color = if (c.isDark) c.surface else c.background, border = BorderStroke(1.dp, c.border)) {
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = if (c.isDark) c.surface else c.background, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ref, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

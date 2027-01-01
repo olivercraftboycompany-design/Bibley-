@@ -167,7 +167,7 @@ val LocalInCard = staticCompositionLocalOf { false }
 @Composable
 fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, tinted: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(if (tinted) c.gold.copy(alpha = 0.08f).compositeOver(c.surface) else c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -285,7 +285,7 @@ fun StreakRow(n: Int, readToday: Boolean) {
 @Composable
 fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolean = false, lead: @Composable BoxScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill()).pillOutline(shape)
             .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)

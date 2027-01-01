@@ -258,7 +258,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
 @Composable
 fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: Color? = null, content: @Composable () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).height(IntrinsicSize.Min),
@@ -293,7 +293,7 @@ fun SectionLabel(text: String) {
 fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(32.dp), color = c.background, border = BorderStroke(1.dp, c.border),
+        Surface(shape = RoundedCornerShape(24.dp), color = c.background, border = BorderStroke(1.dp, c.border),
             modifier = Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().clickable(interactionSource = null, indication = null) {}.semantics { contentDescription = title }) {
             Column(Modifier.padding(vertical = 14.dp).fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

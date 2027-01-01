@@ -197,8 +197,8 @@ private fun Legend(modifier: Modifier) {
 private fun PersonSheet(tree: FamilyTree, n: FamilyTree.Person, modifier: Modifier, onClose: () -> Unit, onPerson: (String) -> Unit, onVerse: (VerseRef) -> Unit, onDict: () -> Unit) {
     val c = Bibley.colors
     Column(
-        modifier.fillMaxWidth().heightIn(max = 420.dp).background(c.surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-            .border(1.dp, c.border, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.fillMaxWidth().heightIn(max = 420.dp).background(c.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .border(1.dp, c.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)

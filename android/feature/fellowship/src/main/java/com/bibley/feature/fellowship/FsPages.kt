@@ -395,7 +395,7 @@ private fun JoinInvitePage(c: FellowshipController, code: String, back: () -> Un
                 val k = j["community"].obj() ?: JsonObject(emptyMap())
                 val kid = k.s("id").orEmpty(); val nm = k.s("name") ?: "Server"; val members = (k.l("members") ?: 0).toInt()
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ServerIcon(kid, nm, Modifier.size(72.dp).clip(RoundedCornerShape(28.dp)))
+                    ServerIcon(kid, nm, Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)))
                     Spacer(Modifier.height(10.dp))
                     Text("YOU HAVE BEEN INVITED TO JOIN", fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces)
                     Text(nm, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = bc.ink, textAlign = TextAlign.Center)

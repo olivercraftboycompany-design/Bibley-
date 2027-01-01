@@ -84,7 +84,7 @@ internal fun Scroller(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun Card(modifier: Modifier = Modifier, edge: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.pillLine)) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.pillLine)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }

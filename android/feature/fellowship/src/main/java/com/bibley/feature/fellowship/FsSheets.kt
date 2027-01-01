@@ -66,8 +66,8 @@ internal fun SheetFrame(title: String, onClose: () -> Unit, tag: String = "sheet
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onClose))
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(bc.surface)
-                .border(1.dp, bc.border, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.testTag(tag),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(bc.surface)
+                .border(1.dp, bc.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.testTag(tag),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).width(38.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(bc.border))
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {

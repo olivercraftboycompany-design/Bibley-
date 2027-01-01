@@ -122,7 +122,7 @@ fun DateField(day: String, clock: PlansClock, label: String, modifier: Modifier 
         val state = rememberDatePickerState(initialSelectedDateMillis = toMs(day),
             selectableDates = object : androidx.compose.material3.SelectableDates { override fun isSelectableDate(utcTimeMillis: Long) = (minMs == null || utcTimeMillis >= minMs) && (maxMs == null || utcTimeMillis <= maxMs) })
         Dialog(onDismissRequest = { open = false }) {
-            Surface(shape = RoundedCornerShape(32.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
+            Surface(shape = RoundedCornerShape(24.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     DatePicker(state, title = { Text(label, Modifier.padding(start = 20.dp, top = 16.dp), color = c.ink, fontFamily = BibleyFonts.Fraunces) }, showModeToggle = false,
                         colors = DatePickerDefaults.colors(containerColor = c.surface, selectedDayContainerColor = c.action, selectedDayContentColor = c.onGold, todayDateBorderColor = c.action,

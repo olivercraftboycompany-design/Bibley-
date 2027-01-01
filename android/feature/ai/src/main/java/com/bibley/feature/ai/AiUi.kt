@@ -90,7 +90,7 @@ internal fun ScreenHeader(title: String, onBack: () -> Unit, subtitle: String? =
 @Composable
 internal fun AiCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val col = Bibley.colors
-    Surface(shape = RoundedCornerShape(32.dp), color = col.surface, border = BorderStroke(1.dp, col.pillLine),
+    Surface(shape = RoundedCornerShape(24.dp), color = col.surface, border = BorderStroke(1.dp, col.pillLine),
         modifier = modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }) {
         CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content) }
     }

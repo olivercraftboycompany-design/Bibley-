@@ -119,7 +119,7 @@ fun MemoryListScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
     PlanPage("Memory verses", onBack = { nav.back() }, toast = toast) {
         if (cs.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(32.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(24.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                     Icon(PlanIcons.Brain, null, tint = c.gold, modifier = Modifier.size(28.dp))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -159,7 +159,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
             Muted(sub)
         }
         val tag = when (kind) { "new" -> "New"; "learning" -> "Learning"; "mastered" -> "Mastered"; else -> "Learned" }
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape(24.dp)
         Text(tag, Modifier.clip(shape).background(if (kind == "mastered") c.action else Color.Transparent)
             .border(1.dp, if (kind == "new" || kind == "mastered") c.gold.copy(alpha = 0.5f) else c.border, shape).padding(horizontal = 8.dp, vertical = 3.dp),
             fontSize = 11.sp, fontFamily = BibleyFonts.SourceSerif,
@@ -172,7 +172,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
 @Composable
 internal fun BibleyField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, onDone: (() -> Unit)? = null) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
     BasicTextField(value, onChange, modifier.clip(shape).background(pillFill()).pillOutline(shape).padding(horizontal = 12.dp, vertical = 10.dp),
         textStyle = TextStyle(color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(c.gold), minLines = minLines,
         singleLine = minLines == 1,
@@ -456,7 +456,7 @@ private fun ReviewDone(nav: Navigator, env: PlansEnv, sess: ReviewSession) {
     val now = env.clock.now()
     val s = env.memory.stats(MemoryVerses.deck(deckRaw), MemoryVerses.prefs(prefsRaw), now)
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(32.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(24.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             Icon(PlanIcons.Check, null, tint = c.gold, modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.height(10.dp))

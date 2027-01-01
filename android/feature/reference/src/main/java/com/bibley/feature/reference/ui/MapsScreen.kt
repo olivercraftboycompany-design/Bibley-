@@ -170,8 +170,8 @@ internal fun Overlay(title: String?, onClose: () -> Unit, header: (@Composable (
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(28.dp)).background(c.surface)
-                .border(1.dp, c.border, RoundedCornerShape(28.dp)).pointerInput(Unit) { detectTapGestures { } },
+            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(24.dp)).background(c.surface)
+                .border(1.dp, c.border, RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures { } },
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (header != null) Box(Modifier.weight(1f)) { header() }

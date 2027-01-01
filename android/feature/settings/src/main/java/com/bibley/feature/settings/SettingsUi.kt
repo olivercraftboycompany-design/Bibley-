@@ -125,7 +125,7 @@ internal fun RowDivider() = Unit
 @Composable
 private fun RowBody(icon: ImageVector?, title: String, sub: String?, titleColor: Color? = null, subLines: Int = Int.MAX_VALUE, trailing: @Composable RowScope.() -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(32.dp)).background(c.surface)
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(24.dp)).background(c.surface)
         .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(c.background), contentAlignment = Alignment.Center) {

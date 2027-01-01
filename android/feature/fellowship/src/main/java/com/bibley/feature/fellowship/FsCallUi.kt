@@ -178,7 +178,7 @@ private fun CallDock(c: FellowshipController, fc: FsColors) {
     val k = c.calls
     val bc = Bibley.colors
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(RoundedCornerShape(28.dp)).background(fc.rail).padding(horizontal = 8.dp, vertical = 8.dp).testTag("call-dock"),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(RoundedCornerShape(24.dp)).background(fc.rail).padding(horizontal = 8.dp, vertical = 8.dp).testTag("call-dock"),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (k.media.available) DockBtn(if (k.camOn) FsIcons.Cam else FsIcons.CamOff, if (k.camOn) "Turn Off Camera" else "Turn On Camera", on = k.camOn, pressed = k.camOn) { k.toggleCamera() }
@@ -225,7 +225,7 @@ internal fun IncomingCard(c: FellowshipController, fc: FsColors) {
     val u = k.caller
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.TopCenter) {
         Row(
-            Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(28.dp)).padding(14.dp)
+            Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(24.dp)).padding(14.dp)
                 .semantics { contentDescription = "Incoming call" }.testTag("ring-card"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
