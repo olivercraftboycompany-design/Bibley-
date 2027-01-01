@@ -73,6 +73,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
             }
         }
     }
+    }
 }
 
 /** The web dock's red count (.bf-dockn): 16 dp pill, "99+" above 99. */
