@@ -434,7 +434,7 @@ private fun ReaderHeader(
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // the spec's badge: a dark circle with a gold book
         Box(Modifier.size(38.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).pillOutline(CircleShape).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
-            Icon(BibleyIcons.Book, contentDescription = "Books", tint = c.gold, modifier = Modifier.size(20.dp))
+            Icon(BibleyIcons.Book, contentDescription = "Books", tint = if (c.isDark) c.gold else c.onAction, modifier = Modifier.size(20.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
