@@ -13,6 +13,7 @@ import com.bibley.feature.plans.ui.PlanRoutes
 import com.bibley.feature.plans.ui.PlansScreen
 import com.bibley.feature.plans.ui.ReviewScreen
 import com.bibley.feature.plans.ui.TodayScreen
+import com.bibley.feature.plans.ui.WISDOM_HUB_ROUTE
 import com.bibley.feature.plans.ui.WisdomPastScreen
 
 /**
@@ -27,6 +28,8 @@ object PlansFeature : Feature {
         NativeScreen(PlanRoutes.MEMORY_CARD) { nav, args -> WithEnv { MemoryCardScreen(nav, args["id"].orEmpty()) } },
         NativeScreen(PlanRoutes.REVIEW) { nav, args -> WithEnv { ReviewScreen(nav, args) } },
         NativeScreen(PlanRoutes.WISDOM) { nav, _ -> WithEnv { WisdomPastScreen(nav) } },
+        // The Study tools' "Daily dose of wisdom" (feature:reference's route) opens this same screen, with a Today tab.
+        NativeScreen(WISDOM_HUB_ROUTE) { nav, args -> WithEnv { WisdomPastScreen(nav, startTab = args["tab"] ?: "today", showToday = true) } },
     )
 }
 

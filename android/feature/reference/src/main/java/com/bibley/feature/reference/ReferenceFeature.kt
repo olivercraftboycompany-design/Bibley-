@@ -21,12 +21,13 @@ import com.bibley.feature.reference.ui.LostBooksAboutScreen
 import com.bibley.feature.reference.ui.LostBooksScreen
 import com.bibley.feature.reference.ui.LostReadScreen
 import com.bibley.feature.reference.ui.ReferenceHubScreen
-import com.bibley.feature.reference.ui.WisdomScreen
+import com.bibley.feature.reference.ui.AlphaQuizScreen
+import com.bibley.feature.reference.ui.BibleMapsScreen
 import com.bibley.feature.reference.ui.WordsScreen
 
 /**
  * Routes of the native reference tools. Top-level ones (the hub and each tool) also have a web fallback script in the
- * app's WebFallbacks, so they still open when the native shell is switched off. Bible maps stay on the web.
+ * app's WebFallbacks, so they still open when the native shell is switched off.
  */
 object RefRoutes {
     val HUB = Routes.web("reference")
@@ -47,9 +48,11 @@ object RefRoutes {
     val LOST_BOOK = Routes.web("reference-lostbooks-book")                // id
     val LOST_READ = Routes.web("reference-lostbooks-read")                // id, c
     val LOST_ABOUT = Routes.web("reference-lostbooks-about")
+    /** Daily dose of wisdom: drawn by feature:plans (the app's one wisdom screen, with a Today tab when opened from here). */
     val WISDOM = Routes.web("reference-wisdom")                           // tab = today | past | saved
     val WORDS = Routes.web("reference-words")                             // b, c, v (0-based book, KJV numbering), version
-    /** Not native: Bible maps open in the web app. */
+    val ALPHA_QUIZ = Routes.web("reference-lexicon-quiz")                 // lang = he | gr
+    /** Bible maps and timelines: view = map | time, mode = all | chapter | route, route (id), tab (timeline). */
     val MAPS = Routes.web("reference-maps")
 
     /** Web scripts for the top-level routes (registered in the app's WebFallbacks). */
@@ -88,6 +91,7 @@ object ReferenceFeature : Feature {
         NativeScreen(RefRoutes.WORDS) { nav, a ->
             WordsScreen(nav, a["b"]?.toIntOrNull() ?: 0, a["c"]?.toIntOrNull() ?: 1, a["v"]?.toIntOrNull() ?: 1, a["version"] ?: "kjv")
         },
-        NativeScreen(RefRoutes.WISDOM) { nav, a -> WisdomScreen(nav, a["tab"] ?: "today") },
+        NativeScreen(RefRoutes.MAPS) { nav, a -> BibleMapsScreen(nav, a["view"] ?: "map", a["mode"] ?: "all", a["route"], a["tab"]) },
+        NativeScreen(RefRoutes.ALPHA_QUIZ) { nav, a -> AlphaQuizScreen(nav, a["lang"] ?: "he") },
     )
 }

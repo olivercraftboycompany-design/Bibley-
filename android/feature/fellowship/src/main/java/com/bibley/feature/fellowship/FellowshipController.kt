@@ -23,6 +23,10 @@ enum class Gate { NO_ACCOUNT, MOVING, EXPIRED }
 
 sealed interface Section {
     data object Home : Section
+    data object Friends : Section
+    data object Notes : Section
+    data object Discover : Section
+    data object Settings : Section
     data class Server(val id: String) : Section
 }
 
@@ -53,15 +57,28 @@ data class Room(
  * All state changes run on [scope] (the main thread in the app).
  */
 class FellowshipController(
-    private val scope: CoroutineScope,
-    private val api: FsApi,
-    private val kv: KvStore,
+    internal val scope: CoroutineScope,
+    internal val api: FsApi,
+    internal val kv: KvStore,
     private val live: LiveRooms,
     private val clock: () -> Long = System::currentTimeMillis,
     private val jitter: () -> Long = { Random.nextLong(400) },
     private val mentionsFlow: MutableStateFlow<Mentions?> = MutableStateFlow(null),
+    media: CallMedia = NoCallMedia,
 ) {
-    private val cache = FsCache(kv)
+    internal val cache = FsCache(kv)
+    internal val now: () -> Long get() = clock
+
+    /** Pages, sheets, confirms, toasts and the inline status lines (the web's S.view, xsheet, BibleyDialog, toast, flash). */
+    val ui = FsUi(scope, clock)
+    /** Friends, shared notes, Discover, server admin and account setup (round 2). */
+    val social = FsSocial(this)
+    /** Voice and video calls over the web's signalling, with WebRTC behind [CallMedia]. */
+    val calls = CallController(this, media)
+    /** The reply or edit being written in the open room (the web's S.compose). */
+    var compose by mutableStateOf<Compose?>(null)
+    /** Clipboard, share sheet and the like (set by the platform seam). */
+    var platform: FsPlatform = FsPlatform.None
     private val seenStore = FsSeen(kv)
 
     var account by mutableStateOf<FsAccount?>(null); private set
@@ -125,16 +142,22 @@ class FellowshipController(
         }
     }
 
-    /** Off screen (another tab, a web screen, the app in the background): the socket and the poll stop; the web's own poll carries badges. */
+    /**
+     * Off screen (another tab, a web screen, the app in the background): the socket and the poll stop; the web's own poll
+     * carries badges. A call keeps its poll (signals, people joining) going, like the web's wanted() while S.call is set.
+     */
     fun pause() {
         if (!active) return
         active = false
-        pollJob?.cancel(); pollJob = null
+        if (!calls.busy) { pollJob?.cancel(); pollJob = null }
         wsClose()
         scope.launch { flushSave() }
     }
 
-    private fun fromCache() {
+    /** The open room has the screen (true) or a page / the call room covers it. */
+    val isActive: Boolean get() = active
+
+    internal fun fromCache() {
         val m = cache["me"].obj()
         me = m?.get("user").obj()?.let(FsUser::of) ?: account?.let { FsUser(it.id, it.username, it.name, true) }
         status = m?.get("profile").obj()?.s("status")?.takeIf { it.isNotBlank() }
@@ -146,7 +169,7 @@ class FellowshipController(
         unread = chats?.sumOf { it.unread } ?: 0
     }
 
-    private suspend fun boot() {
+    internal suspend fun boot() {
         try {
             val j = api.bootstrap()
             offline = false; loadFailed = false; gate = null
@@ -169,7 +192,7 @@ class FellowshipController(
         if (v == "true" || v == "false") kv.put(FsKeys.SHARE_READING, if (v == "true") "1" else "0")
     }
 
-    private fun failed(e: FsError) {
+    internal fun failed(e: FsError) {
         when {
             e.signedOut -> { gate = if (e.moving) Gate.MOVING else Gate.EXPIRED; wsClose() }
             e.offline -> offline = true
@@ -177,11 +200,31 @@ class FellowshipController(
         }
     }
 
+    /** After setting up an account here: load it and start as if Fellowship had just opened. */
+    internal suspend fun restart() {
+        start()
+        if (gate != null) return
+        if (kv.get(FsKeys.ON) == null) kv.put(FsKeys.ON, onFlag())
+        boot(); pollSoon(300); wsSync()
+    }
+
     fun retry() { loadFailed = false; offline = false; scope.launch { boot(); room?.let { reloadRoom(it) } } }
 
     // ---- navigation ----
 
     fun selectHome() { section = Section.Home; community = null }
+
+    /** Friends, Shared Notes, Discover or Settings in the list column (the web's setSec). */
+    fun selectSection(s: Section) {
+        if (s is Section.Server) { selectServer(s.id); return }
+        section = s; community = null
+        when (s) {
+            Section.Friends -> social.loadFriends()
+            Section.Notes -> social.loadNotes()
+            Section.Discover -> social.loadDiscover()
+            else -> Unit
+        }
+    }
 
     fun selectServer(id: String) {
         section = Section.Server(id)
@@ -272,29 +315,254 @@ class FellowshipController(
     fun send() {
         val text = draft.trim().take(2000)
         val r = room ?: return
-        if (text.isEmpty() || !r.canPost || sending) return
+        if (!r.canPost || sending) return
+        val cp = compose?.takeIf { it.key == r.key }
+        if (cp?.edit != null) { saveEdit(r, cp, text); return }
+        if (text.isEmpty()) return
+        val rp = cp?.reply
         draft = ""; sending = true
+        if (rp != null) compose = null
         scope.launch {
             try {
-                val m = if (r.isChat) api.sendMessage(r.id, text) else api.postToChannel(r.serverId!!, r.id, text)
+                val m = if (r.isChat) api.sendMessage(r.id, text, rp?.id, cp?.ping ?: true) else api.postToChannel(r.serverId!!, r.id, text, rp?.id, cp?.ping ?: true)
                 sendError = null
                 if (m != null) appendMessages(listOf(m), r.key)
                 if (r.isChat) refreshChats() else refreshComs()
             } catch (e: FsError) {
                 if (draft.isEmpty()) draft = text
+                if (rp != null && compose == null) compose = cp // the reply comes back if sending fails
                 sendError = e.message
                 if (e.signedOut) failed(e)
             } finally { sending = false }
         }
     }
 
-    private suspend fun refreshChats() = runCatching { val c = api.chats(); if (cache.set("chats", c)) { fromCache(); saveSoon() } }
-    private suspend fun refreshComs() = runCatching { val c = api.communities(); if (cache.set("coms", c)) { fromCache(); saveSoon() } }
-    private suspend fun refreshFriends() = runCatching {
+    internal suspend fun refreshChats() = runCatching { val c = api.chats(); if (cache.set("chats", c)) { fromCache(); saveSoon() } }
+    internal suspend fun refreshComs() = runCatching { val c = api.communities(); if (cache.set("coms", c)) { fromCache(); saveSoon() } }
+    internal suspend fun refreshFriends() = runCatching {
         val f = api.get("/friends")
         cache.set("friends", JsonObject(mapOf("friends" to (f["friends"] ?: JsonArray(emptyList())), "requests" to (f["requests"] ?: JsonArray(emptyList())), "blocked" to (f["blocked"] ?: JsonArray(emptyList())))))
         fromCache(); saveSoon()
     }
+
+
+    // ---- message actions (the web's openMsgSheet, toggleReaction, deleteMsg, startReply / startEdit / saveEdit, openReport) ----
+
+    /** The web's whereNow(): the open chat, or the open server channel. */
+    internal fun whereNow(): Where? {
+        val r = room ?: return null
+        return if (r.isChat) Where(chat = r.id) else Where(community = r.serverId, channel = r.id)
+    }
+
+    internal fun findMsg(id: String): FsMessage? = room?.messages?.firstOrNull { it.id == id }
+
+    /** Replaces one message in the open room and its cache (an edit, a reaction change), like the web's patchMsg. */
+    internal fun patchMsg(m: JsonObject) {
+        val key = room?.key ?: return
+        applyChange(JsonObject(mapOf("t" to JsonPrimitive("edit"), "room" to JsonPrimitive(key), "message" to m)))
+    }
+
+    fun startReply(id: String) {
+        val m = findMsg(id) ?: return
+        val r = room ?: return
+        if (m.deleted) return
+        val text = (m.text.ifEmpty { m.verse?.ref ?: if (m.hasAtt) "Shared note" else "" }).take(120)
+        compose = Compose(r.key, ComposeReply(m.id, m.sender.name, m.sender.username, text), null, ping = m.sender.username != me?.username)
+    }
+
+    fun startEdit(id: String) {
+        val m = findMsg(id) ?: return
+        val r = room ?: return
+        if (m.deleted || m.hasAtt) return
+        compose = Compose(r.key, null, ComposeEdit(m.id, draft), ping = true)
+        draft = m.text
+    }
+
+    fun cancelCompose() {
+        val cp = compose; compose = null
+        if (cp?.edit != null) draft = cp.edit.draft
+    }
+
+    fun togglePing() { compose = compose?.let { it.copy(ping = !it.ping) } }
+
+    private fun saveEdit(r: Room, cp: Compose, text: String) {
+        val e = cp.edit ?: return
+        val w = whereNow() ?: return
+        val m = findMsg(e.id)
+        if (m != null && text == m.text) { cancelCompose(); return }
+        if (text.isEmpty() && m?.verse == null) { deleteMessage(e.id, confirm = true); return }
+        sending = true
+        scope.launch {
+            try {
+                val upd = api.editMessage(w, e.id, text)
+                if (compose === cp) { compose = null; draft = e.draft }
+                sendError = null
+                if (upd != null && room?.key == r.key) patchMsg(upd)
+            } catch (x: FsError) { sendError = x.message; if (x.signedOut) failed(x) } finally { sending = false }
+        }
+    }
+
+    /** Adds or takes back my reaction at once, then settles on what the Worker says (undone if it fails). */
+    fun toggleReaction(id: String, emoji: String) {
+        val m = findMsg(id) ?: return
+        val w = whereNow() ?: return
+        if (m.deleted) return
+        val meU = me?.username.orEmpty()
+        val had = m.reactions.firstOrNull { it.emoji == emoji }?.users?.contains(meU) == true
+        val next = m.reactions.map { it.copy(users = it.users.toList()) }.toMutableList()
+        val t = next.indexOfFirst { it.emoji == emoji }
+        if (had) { val x = next[t]; next[t] = x.copy(count = x.count - 1, users = x.users - meU) }
+        else if (t >= 0) { val x = next[t]; next[t] = x.copy(count = x.count + 1, users = x.users + meU) }
+        else next += FsReaction(emoji, 1, listOf(meU))
+        val oldRx = m.raw["reactions"] ?: JsonArray(emptyList())
+        patchMsg(JsonObject(m.raw + ("reactions" to reactionsJson(next.filter { it.count > 0 }))))
+        scope.launch {
+            try {
+                val j = api.react(w, id, emoji, !had)
+                findMsg(id)?.let { now -> patchMsg(JsonObject(now.raw + ("reactions" to (j["reactions"] ?: JsonArray(emptyList()))))) }
+            } catch (x: FsError) {
+                findMsg(id)?.let { now -> patchMsg(JsonObject(now.raw + ("reactions" to oldRx))) }
+                ui.toast(x.message ?: "Something went wrong.")
+                if (x.signedOut) failed(x)
+            }
+        }
+    }
+
+    /** Whether I can delete someone else's message here (the web's canModDelete: the del permission, and a higher rank). */
+    fun canModDelete(m: FsMessage): Boolean {
+        val r = room ?: return false
+        if (r.isChat) return false
+        val k = community?.takeIf { it.id == r.serverId } ?: Community.of(cache["com:${r.serverId}"]) ?: return false
+        if (!k.me.can("del")) return false
+        val ms = Members.of(cache["mem:${r.serverId}"])
+        val t = ms?.members?.firstOrNull { it.username == m.sender.username }
+        return t == null || k.me.rank > t.rank
+    }
+
+    /** Deletes a message (mine, or as a moderator) after the web's confirm. */
+    fun deleteMessage(id: String, confirm: Boolean = true) {
+        val m = findMsg(id) ?: return
+        val w = whereNow() ?: return
+        if (m.deleted) return
+        val key = room?.key ?: return
+        val mine = m.sender.username == me?.username
+        val go = {
+            scope.launch {
+                try {
+                    api.deleteMessage(w, id)
+                    applyChange(JsonObject(mapOf("t" to JsonPrimitive("delete"), "room" to JsonPrimitive(key), "id" to JsonPrimitive(id), "n" to JsonPrimitive(m.n))))
+                    ui.toast("Message deleted")
+                } catch (x: FsError) { ui.toast(x.message ?: "Something went wrong."); if (x.signedOut) failed(x) }
+            }
+            Unit
+        }
+        if (!confirm) { go(); return }
+        ui.confirm(
+            "Delete message?",
+            if (mine) "Delete this message? Everyone here will see \u201cMessage deleted\u201d in its place."
+            else "Delete @${m.sender.username}\u2019s message? Everyone here will see \u201cMessage deleted\u201d, and the deletion is logged for Bibley\u2019s moderators.",
+            "Delete", danger = true,
+        ) { if (compose?.edit?.id == id) cancelCompose(); go() }
+    }
+
+    /** "Mention @name": puts @name in the composer (the web's insertMention, at the end on a phone keyboard). */
+    fun insertMention(username: String) {
+        val d = draft
+        draft = d + (if (d.isNotEmpty() && !d.last().isWhitespace()) " " else "") + "@" + username + " "
+    }
+
+    /** The reactions and who gave them (GET …/reactions), for the "who reacted" sheet. */
+    suspend fun whoReacted(id: String): List<Pair<String, List<FsUser>>> {
+        val w = whereNow() ?: return emptyList()
+        val j = api.reactions(w, id)
+        return j["reactions"].arr()?.mapNotNull { x ->
+            x.obj()?.let { r -> r.s("e")?.let { e -> e to r["users"].arr()?.mapNotNull { u -> u.obj()?.let(FsUser::of) }.orEmpty() } }
+        }.orEmpty()
+    }
+
+    /** POST /reports: a message or a person (optionally in a server). Returns whether it was already reported. */
+    suspend fun report(reason: String, note: String, messageId: String?, username: String?, community: String?): Boolean {
+        val body = JsonObject(buildMap {
+            put("reason", JsonPrimitive(reason)); put("note", JsonPrimitive(note.trim()))
+            if (messageId != null) put("message", JsonPrimitive(messageId)) else {
+                put("username", JsonPrimitive(username.orEmpty()))
+                if (community != null) put("community", JsonPrimitive(community))
+            }
+        })
+        return api.report(body).b("already")
+    }
+
+    // ---- @ autocomplete (the web's acCandidates / acUpdate / acPick) ----
+
+    /** The people the composer can @mention here; a server's list comes from its members (cached like mem:<id>). */
+    var acItems by mutableStateOf<List<AcItem>>(emptyList()); private set
+    private var acJob: Job? = null
+
+    fun updateDraft(v: String) {
+        draft = v.take(2000)
+        acJob?.cancel()
+        val mm = Regex("(^|\\s)@([A-Za-z0-9_-]{0,24})$").find(draft)
+        if (mm == null) { acItems = emptyList(); return }
+        val q = mm.groupValues[2].lowercase()
+        acJob = scope.launch {
+            val list = acCandidates()
+            acItems = list.filter { x -> q.isEmpty() || x.username.lowercase().startsWith(q) || x.name.lowercase().split(Regex("\\s+")).any { it.startsWith(q) } }.take(8)
+        }
+    }
+
+    fun pickMention(x: AcItem) {
+        val mm = Regex("(^|\\s)@([A-Za-z0-9_-]{0,24})$").find(draft) ?: return
+        draft = draft.substring(0, mm.range.first + mm.groupValues[1].length) + "@" + x.username + " "
+        acItems = emptyList()
+    }
+
+    fun closeAc() { acItems = emptyList() }
+
+    private suspend fun acCandidates(): List<AcItem> {
+        val r = room ?: return emptyList()
+        if (r.isChat) return r.username?.let { listOf(AcItem(it, r.title)) }.orEmpty()
+        val kid = r.serverId ?: return emptyList()
+        val ms = Members.of(cache["mem:$kid"]) ?: runCatching { api.members(kid).also { cache.set("mem:$kid", it) } }.getOrNull()?.let(Members::of)
+        val meU = me?.username
+        val out = ms?.members.orEmpty().filter { it.username != meU }.map { AcItem(it.username, it.name, it.color, it.role) }.toMutableList()
+        val perms = ms?.me?.perms?.takeIf { it.isNotEmpty() } ?: (community?.takeIf { it.id == kid }?.me?.perms ?: emptyList())
+        if ("everyone" in perms) { out += AcItem("everyone", "Notify everyone in this server", special = true); out += AcItem("here", "Notify everyone online now", special = true) }
+        return out
+    }
+
+    /** The web's markSeen/readLine helpers need the clock; the UI's "ago" too. */
+    internal fun clockNow(): Long = clock()
+
+    /** Opens the direct chat with [username] (the web's fmsg): known chat, else POST /chats/direct. */
+    fun messageFriend(username: String) {
+        val known = chats?.firstOrNull { it.kind == "direct" && it.username == username }
+        ui.closeAll()
+        if (known != null) { section = Section.Home; community = null; openChat(known.id); return }
+        scope.launch {
+            try {
+                val c = api.openDirectChat(username)
+                val id = c.s("id") ?: return@launch
+                section = Section.Home; community = null
+                refreshChats()
+                openChat(id)
+            } catch (x: FsError) { ui.toast(x.message ?: "Something went wrong."); if (x.signedOut) failed(x) }
+        }
+    }
+
+    /** Opens [serverId] with [channelId] from outside the rail (Discover preview, an accepted invite). */
+    fun openServer(serverId: String, channelId: String? = null) {
+        ui.closeAll()
+        selectServer(serverId)
+        if (channelId != null) openChannel(serverId, channelId)
+    }
+
+    /** After leaving or deleting a server: back to Direct Messages. */
+    internal fun dropServer(id: String) {
+        if (section == Section.Server(id)) { section = Section.Home; community = null }
+        if (room?.serverId == id) closeRoom()
+    }
+
+    internal fun showCommunity(k: Community?) { community = k }
 
     // ---- messages arriving (socket or poll) ----
 
@@ -308,7 +576,7 @@ class FellowshipController(
         } else cacheMessages(key, msgs)
     }
 
-    private fun cacheKey(room: String) = if (room.startsWith("chat:")) room else "ch:" + room.removePrefix("channel:")
+    internal fun cacheKey(room: String) = if (room.startsWith("chat:")) room else "ch:" + room.removePrefix("channel:")
 
     private fun cacheMessages(key: String, msgs: List<JsonObject>, replace: Boolean = false) {
         val dk = cacheKey(key)
@@ -336,6 +604,7 @@ class FellowshipController(
         if (list.none { it.s("id") == id }) return
         if (r != null) room = r.copy(raw = r.raw.map { if (it.s("id") == id) msg else it })
         cacheMessages(key, listOf(msg), replace = true)
+        if (t == "delete") compose?.let { cp -> if (cp.reply?.id == id || cp.edit?.id == id) cancelCompose() }
     }
 
     // ---- poll (the web's pollNow / handlePoll) ----
@@ -352,29 +621,34 @@ class FellowshipController(
 
     internal fun pollDelay(): Long = when {
         fails > 0 -> minOf(60_000L, 2000L * (1L shl fails))
+        calls.pollDelay() != null -> calls.pollDelay()!!
         incomingCall != null -> 2000
         room != null -> if (isLive && wsRoom == room?.key) 8000 else 2500
         else -> 8000
     }
 
+    /** For the call controller: poll again now-ish (a call started, joined or ended). */
+    internal fun pollAgain(ms: Long? = null) = pollSoon(ms)
+
     internal fun pollSoon(ms: Long? = null) {
         pollJob?.cancel(); pollJob = null
-        if (!active || gate != null || account == null) return
+        if ((!active && !calls.busy) || gate != null || account == null) return
         val wait = ms ?: pollDelay()
         pollJob = scope.launch { delay(wait); pollNow() }
     }
 
     private suspend fun pollNow() {
-        if (polling || !active) return
+        if (polling || (!active && !calls.busy)) return
         polling = true
-        val r = room
+        val started = clock()
+        val r = room?.takeIf { active }
         val q = linkedMapOf<String, Any?>("s" to sig)
         if (r != null) { q[if (r.isChat) "chat" else "channel"] = r.id; q["m"] = r.lastN; edits?.let { q["e"] = it } }
         try {
             val p = api.poll(q)
             fails = 0
             if (offline) offline = false
-            handlePoll(p, r?.key)
+            handlePoll(p, r?.key, started)
         } catch (e: FsError) {
             if (e.signedOut) { polling = false; failed(e); return }
             fails = minOf(fails + 1, 5)
@@ -383,10 +657,11 @@ class FellowshipController(
         pollSoon()
     }
 
-    private suspend fun handlePoll(p: JsonObject, key: String?) {
+    private suspend fun handlePoll(p: JsonObject, key: String?, started: Long = clock()) {
         p.s("s")?.let { sig = it } ?: p.l("s")?.let { sig = it.toString() }
         val call = p["call"].obj()
         incomingCall = call?.takeIf { it.s("myState") == "ringing" }?.let { it["callerUser"].obj()?.s("name") ?: it.s("title") ?: "Someone" }
+        calls.onPoll(p["signals"].arr()?.mapNotNull { it.obj() }.orEmpty(), call, started)
         val u = (p.l("unread") ?: 0).toInt(); val rq = (p.l("requests") ?: 0).toInt()
         val st = p.l("stamp") ?: 0; val ks = p.l("kstamp")
         val chatsChanged = stamp != null && (stamp != st || lastUnread != u)
@@ -500,7 +775,7 @@ class FellowshipController(
     // ---- saving the web's cache ----
 
     private var saveJob: Job? = null
-    private fun saveSoon() {
+    internal fun saveSoon() {
         saveJob?.cancel()
         saveJob = scope.launch { delay(500); cache.save(clock()) }
     }

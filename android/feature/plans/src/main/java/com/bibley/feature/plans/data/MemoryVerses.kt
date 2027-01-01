@@ -2,7 +2,7 @@ package com.bibley.feature.plans.data
 
 import com.bibley.core.model.Books
 import com.bibley.core.model.store.KvStore
-import com.bibley.feature.plans.data.MemSched.Companion.n
+import com.bibley.core.model.memory.MemSched.Companion.n
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
