@@ -9,14 +9,14 @@ import com.bibley.core.ui.nav.Routes
  * e.g. the reader's verse actions: nav.open("ai-study", mapOf("tool" to "xref", "b" to "42", "c" to "3", "v" to "16")).
  */
 object AiRoutes {
-    const val CALL = "ai-call"
-    const val MODELS = "ai-models"
+    const val CALL = Routes.AI_CALL
+    const val MODELS = Routes.AI_MODELS
     /** tool = words | xref | fathers | comm, b (0-based book), c, v, version. */
-    const val STUDY = "ai-study"
+    const val STUDY = Routes.AI_STUDY
     /** version = hebmss | grkmss, b, c. */
-    const val DEEP_STUDY = "ai-deep-study"
+    const val DEEP_STUDY = Routes.AI_DEEP_STUDY
     /** mode = feedback | proverb, text, title, sel = "1" for a selection, where = notes | writings. */
-    const val WRITE = "ai-write"
+    const val WRITE = Routes.AI_WRITE
 
     /** Web fallbacks (native shell off) for the routes that have a web screen of their own. */
     val webScripts: Map<String, String> = mapOf(
