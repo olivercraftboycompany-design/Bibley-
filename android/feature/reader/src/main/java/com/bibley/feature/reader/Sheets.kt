@@ -199,18 +199,19 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {},
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = if (c.isDark) c.surface else c.background, border = BorderStroke(1.dp, c.border)) {
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.float, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp)) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.inkSoft.copy(alpha = 0.35f)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ref, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(ref, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), modifier = Modifier.weight(1f))
                         BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         HighlightNames.forEach { n ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(40.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
-                                    .border(if (n == color) 3.dp else 1.dp, if (n == color) c.ink else c.border, CircleShape)
+                                Box(Modifier.size(36.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
+                                    .border(if (n == color) 2.dp else 1.dp, if (n == color) c.action else c.border, CircleShape)
                                     .clickable { onColor(if (n == color) null else n) }
                                     .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
                                 Text(n.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
@@ -233,8 +234,8 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 @Composable
 private fun ActionTile(text: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(24.dp)
-    Box(modifier.height(52.dp).clip(shape).background(c.pill).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+    val shape = CircleShape
+    Box(modifier.height(44.dp).clip(shape).background(c.float).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink), textAlign = TextAlign.Center)
     }
 }
