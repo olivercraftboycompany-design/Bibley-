@@ -111,6 +111,16 @@ private fun TodayPage(nav: Navigator, env: PlansEnv) {
             ProgressCard(nav, env)
         }
         RecapStoryTodayCard(nav, env)
+        // Not on the web page: the spec's quick actions sit with the web's row of shortcuts. "Continue Reading" is the
+        // web's own button higher up, so it isn't repeated here.
+        QuickChips(
+            listOf(
+                "Make a Plan" to { nav.open(PlanRoutes.PLAN_MAKER) },
+                "Study Notes" to { nav.open(Routes.NOTEBOOK, mapOf("nb" to "all")) },
+                "Ask AI" to { nav.open(Routes.AI) },
+            ),
+            Modifier.padding(bottom = 8.dp),
+        )
         ButtonRow {
             PlanButton("My Bible", { nav.open(Routes.MY_BIBLE) }, icon = PlanIcons.Bookmark, small = true)
             PlanButton("Plans", { nav.open(Routes.PLANS) }, icon = PlanIcons.Flame, small = true)

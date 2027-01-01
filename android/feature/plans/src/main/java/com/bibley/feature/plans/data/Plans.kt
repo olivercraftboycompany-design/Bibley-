@@ -240,6 +240,14 @@ object PlanLogic {
         return if (i >= 0 && i < st.today.size - 1) st.today[i + 1].let { it.b to it.c } else null
     }
 
+    /** Every day of [def] is marked done in the progress kept for it (the current plan, or one set aside). */
+    fun isCompleted(s: PlansSnapshot, def: PlanDef): Boolean {
+        val current = state(s)
+        if (current != null && current.def.id == def.id) return current.complete
+        val done = (stash(s)[def.id] as? JsonObject)?.get("done") as? JsonObject ?: return false
+        return def.days.isNotEmpty() && def.days.indices.all { done[it.toString()].truthy() }
+    }
+
     /** "paused at day N" for a plan the user switched away from, or 0. */
     fun pausedDays(s: PlansSnapshot, id: String): Int = ((stash(s)[id] as? JsonObject)?.get("done") as? JsonObject)?.size ?: 0
 }

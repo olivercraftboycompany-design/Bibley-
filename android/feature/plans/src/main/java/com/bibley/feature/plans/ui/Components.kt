@@ -11,6 +11,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -376,4 +379,38 @@ fun PlanPage(
 @Composable
 fun ButtonRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
+
+/** Full-pill segmented tabs (design spec 4.9): a soft pill track, the chosen segment a solid primary pill. */
+@Composable
+fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = Bibley.colors
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(c.pill).border(1.dp, c.border, CircleShape).padding(4.dp).selectableGroup()) {
+        labels.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).heightIn(min = 40.dp).clip(CircleShape).background(if (on) c.action else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(i) }.padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) c.onAction else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.Sans,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** One horizontally scrolling line of quick-action pills (design spec 4.7). */
+@Composable
+fun QuickChips(chips: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
+    val c = Bibley.colors
+    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips.forEach { (label, onClick) ->
+            Box(
+                Modifier.heightIn(min = 38.dp).clip(CircleShape).background(c.pill).border(1.dp, c.border, CircleShape)
+                    .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.Sans, maxLines = 1) }
+        }
+    }
 }
