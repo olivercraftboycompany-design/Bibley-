@@ -87,6 +87,18 @@ fun ReaderRoute(nav: Navigator, args: Map<String, String> = emptyMap()) {
     LaunchedEffect(imported > 0L) { rc.start(args) }
     LaunchedEffect(args) { rc.open(args) }
     LaunchedEffect(rc) { data.position.observe().distinctUntilChanged().collect { rc.follow(it) } }
+    // Fellowship's "Currently on": the verse last tapped in this chapter, else the saved one, else 1.
+    var tapped by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
+    LaunchedEffect(rc.selected) { rc.selected?.let { tapped = Triple(rc.bookIdx, rc.chapter, it) } }
+    val saved by data.position.observe().collectAsState(initial = null)
+    val here = tapped?.takeIf { it.first == rc.bookIdx && it.second == rc.chapter }?.third
+    val verse = here ?: saved?.takeIf { it.bookIdx == rc.bookIdx && it.chapter == rc.chapter }?.verse ?: 1
+    val shown = rc.paneA is Pane.Ready
+    LaunchedEffect(rc.bookIdx, rc.chapter, rc.versionA, verse, shown) {
+        if (!shown) return@LaunchedEffect
+        delay(if (here != null) 600L else 2500L)
+        data.readingShare.report(rc.versionA, rc.bookIdx, rc.chapter, verse)
+    }
     ReaderScreen(rc, nav)
 }
 

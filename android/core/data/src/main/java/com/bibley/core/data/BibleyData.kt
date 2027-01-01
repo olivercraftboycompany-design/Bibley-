@@ -9,6 +9,7 @@ import com.bibley.core.model.store.ReadingPositionRepository
 import com.bibley.core.model.store.VerseBookmarksRepository
 import com.bibley.core.network.BibleyApi
 import com.bibley.core.network.JvmHttp
+import com.bibley.core.network.ReadingShare
 
 /**
  * The app's data graph, built once (manual DI: no framework to learn, nothing generated).
@@ -28,6 +29,7 @@ class BibleyData(context: Context, userAgent: String) {
     val bookmarks by lazy { BookmarksRepository(kv) }
     val verseBookmarks by lazy { VerseBookmarksRepository(kv) }
     val position by lazy { ReadingPositionRepository(kv) }
+    val readingShare by lazy { ReadingShare(api, kv) }
 
     companion object {
         @Volatile private var instance: BibleyData? = null
