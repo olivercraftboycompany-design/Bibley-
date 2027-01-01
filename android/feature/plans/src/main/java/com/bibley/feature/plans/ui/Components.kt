@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -166,7 +167,7 @@ fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, onClick: (() 
     val c = Bibley.colors
     val shape = RoundedCornerShape(28.dp)
     Column(
-        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(c.surface)
+        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(18.dp),
     ) { CompositionLocalProvider(LocalInCard provides true) { content() } }
@@ -208,7 +209,7 @@ fun PlanButton(
     val ink = when { filled -> c.onAction; danger -> c.danger; else -> c.ink }
     Row(
         modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 38.dp else 48.dp).clip(shape)
-            .background(if (filled) c.action else pillFill())
+            .background(if (filled) c.action else pillFill()).pillOutline(shape)
             .then(if (filled) Modifier.border(1.dp, c.actionRing, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (small) 14.dp else 18.dp, vertical = 6.dp),
@@ -229,7 +230,7 @@ fun ChapterChip(text: String, done: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     Text(
         (if (done) "✓ " else "") + text,
-        Modifier.clip(shape).background(if (done) PlanColors.doneBg() else pillFill())
+        Modifier.clip(shape).background(if (done) PlanColors.doneBg() else pillFill()).pillOutline(shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         color = if (done) PlanColors.doneInk() else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif,
     )
@@ -282,7 +283,7 @@ fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolea
     val c = Bibley.colors
     val shape = RoundedCornerShape(28.dp)
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill())
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill()).pillOutline(shape)
             .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,6 @@
 package com.bibley.feature.audio
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -93,7 +94,7 @@ internal fun VoiceSheetBody(
         }
         BibleyVoices.forEach { v ->
             val on = v.id == prefs.voice
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg).pillOutline(RoundedCornerShape(12.dp))
                 .border(1.dp, if (on) c.gold else c.border, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 9.dp).testTag("voice-${v.id}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(if (on) c.gold else c.inkSoft.copy(alpha = 0.6f)))

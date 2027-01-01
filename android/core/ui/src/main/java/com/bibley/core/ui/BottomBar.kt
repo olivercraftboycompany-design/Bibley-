@@ -1,5 +1,6 @@
 package com.bibley.core.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
@@ -49,13 +50,13 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
     val c = Bibley.colors
     // Ember: one floating pill, no bar behind it; the selected tab is a filled pill.
     Box(Modifier.fillMaxWidth().background(c.background).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
-        Surface(Modifier.widthIn(max = 860.dp).fillMaxWidth(), shape = CircleShape, color = c.float, shadowElevation = 4.dp) {
+        Surface(Modifier.widthIn(max = 860.dp).fillMaxWidth(), shape = CircleShape, color = c.float, border = BorderStroke(1.dp, c.pillLine), shadowElevation = 4.dp) {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 tabs.forEach { t ->
                     val on = t.route == selected
-                    val tint = if (on) c.onAction else c.ink
+                    val tint = if (on) c.onAction else if (c.isDark) c.inkSoft else c.ink
                     // Plans carries the web's amber flame.
-                    val iconTint = if (!on && t.route == Routes.PLANS) c.amber else tint
+                    val iconTint = if (on) tint else if (c.isDark) c.gold else if (t.route == Routes.PLANS) c.amber else tint
                     Box(
                         Modifier.weight(1f).height(52.dp).clip(CircleShape).background(if (on) c.action else Color.Transparent)
                             .clickable(role = Role.Tab) { onSelect(t.route) },
@@ -80,9 +81,10 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
 @Composable
 private fun TabBadge(n: Int, modifier: Modifier) {
     if (n <= 0) return
+    val c = Bibley.colors
     Box(
-        modifier.heightIn(min = 16.dp).widthIn(min = 16.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE5484D)).padding(horizontal = 4.dp)
+        modifier.heightIn(min = 16.dp).widthIn(min = 16.dp).clip(RoundedCornerShape(8.dp)).background(if (c.isDark) c.gold else Color(0xFFE5484D)).padding(horizontal = 4.dp)
             .semantics { contentDescription = "$n unread" },
         contentAlignment = Alignment.Center,
-    ) { Text(if (n > 99) "99+" else n.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp) }
+    ) { Text(if (n > 99) "99+" else n.toString(), color = if (c.isDark) c.onGold else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp) }
 }

@@ -17,9 +17,9 @@ class PaletteTest {
         assertEquals(Color(0xFFFDFCFA), BibleyPalettes.Light.background)
         assertEquals(Color(0xFF161416), BibleyPalettes.Light.action)
         assertEquals(Color(0xFFF5F1EE), BibleyPalettes.Light.pill)
-        assertEquals(Color(0xFF101011), BibleyPalettes.Dark.background)
-        assertEquals(Color(0xFF000000), BibleyPalettes.Dark.action)
-        assertEquals(Color(0xFF222224), BibleyPalettes.Dark.pill)
+        assertEquals(Color(0xFF100C09), BibleyPalettes.Dark.background)
+        assertEquals(Color(0xFFB28A57), BibleyPalettes.Dark.action)
+        assertEquals(Color(0xFFDC928A), BibleyPalettes.Dark.redLetter)
     }
 
     @Test fun sepiaKeepsItsColours() {

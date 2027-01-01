@@ -1,5 +1,6 @@
 package com.bibley.feature.reader
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +76,7 @@ fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () ->
 @Composable
 private fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit, onGo: () -> Unit = {}) {
     val c = Bibley.colors
-    Box(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(50)).background(c.pill)
+    Box(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(50)).background(c.pill).pillOutline(RoundedCornerShape(50))
         .padding(horizontal = 16.dp, vertical = 11.dp)) {
         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
         BasicTextField(value, onChange, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink),
@@ -124,7 +125,7 @@ fun BookPicker(currentBook: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Un
             LazyColumn(Modifier.fillMaxSize()) {
                 items(Books.all.indices.toList()) { i ->
                     val b = Books[i]
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (i == currentBook) c.pill else c.background).clickable { book = i }.padding(horizontal = 12.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (i == currentBook) c.pill else c.background).pillOutline(CircleShape).clickable { book = i }.padding(horizontal = 12.dp, vertical = 12.dp)) {
                         Text(b.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Text("${b.chapters}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -134,7 +135,7 @@ fun BookPicker(currentBook: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Un
         } else {
             FlowRow(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (1..Books[book].chapters).forEach { ch ->
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(c.pill)
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape)
                         .clickable { onPick(book, ch) }, contentAlignment = Alignment.Center) {
                         Text("$ch", style = MaterialTheme.typography.bodyMedium)
                     }
@@ -208,7 +209,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 @Composable
 private fun PillButton(text: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.clip(CircleShape).background(c.pill).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
+    Box(Modifier.clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

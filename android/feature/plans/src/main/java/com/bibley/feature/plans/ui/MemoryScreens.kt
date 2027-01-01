@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -172,7 +173,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
 internal fun BibleyField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, onDone: (() -> Unit)? = null) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(24.dp)
-    BasicTextField(value, onChange, modifier.clip(shape).background(pillFill()).padding(horizontal = 12.dp, vertical = 10.dp),
+    BasicTextField(value, onChange, modifier.clip(shape).background(pillFill()).pillOutline(shape).padding(horizontal = 12.dp, vertical = 10.dp),
         textStyle = TextStyle(color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(c.gold), minLines = minLines,
         singleLine = minLines == 1,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default),

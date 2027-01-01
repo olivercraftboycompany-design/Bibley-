@@ -1,5 +1,6 @@
 package com.bibley.feature.audio
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +48,7 @@ internal fun HymnsRowContent(s: HymnState, onPlay: () -> Unit, onNext: () -> Uni
     val c = Bibley.colors
     val bc = barColors(c)
     val t = s.track
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg)
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg).pillOutline(RoundedCornerShape(12.dp))
         .border(1.dp, if (s.playing) c.gold else c.border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp).testTag("hymns"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(AudioIcons.Music, contentDescription = null, tint = c.gold, modifier = Modifier.size(20.dp))

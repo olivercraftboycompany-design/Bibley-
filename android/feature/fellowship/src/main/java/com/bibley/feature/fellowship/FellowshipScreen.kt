@@ -1,5 +1,6 @@
 package com.bibley.feature.fellowship
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -259,7 +260,7 @@ internal fun RailItem(
         val shape = if (on) RoundedCornerShape(16.dp) else CircleShape
         val bg = if (on && onBg != null) onBg else fc.surf2
         Box(
-            Modifier.align(Alignment.Center).size(48.dp).clip(shape).background(bg)
+            Modifier.align(Alignment.Center).size(48.dp).clip(shape).background(bg).pillOutline(shape)
                 .clickable(role = Role.Tab, onClickLabel = label, onClick = onClick)
                 .semantics { contentDescription = desc }.let { if (tag != null) it.testTag(tag) else it },
             contentAlignment = Alignment.Center,

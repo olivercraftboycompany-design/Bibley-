@@ -1,5 +1,6 @@
 package com.bibley.feature.reference.ui
 
+import com.bibley.core.ui.pillOutline
 import com.bibley.core.ui.pillFill
 import com.bibley.core.ui.LocalInCard
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,7 +100,7 @@ fun RefScreen(
 
 @Composable
 fun HeadButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(pillFill()).clickable(onClickLabel = label, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(pillFill()).pillOutline(CircleShape).clickable(onClickLabel = label, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = Bibley.colors.ink, modifier = Modifier.size(20.dp))
     }
 }
@@ -116,7 +117,7 @@ fun RefList(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
 fun SearchBox(value: String, placeholder: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Row(
-        modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).pillOutline(CircleShape).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BibleyIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(20.dp))
@@ -136,7 +137,7 @@ fun SearchBox(value: String, placeholder: String, onChange: (String) -> Unit, mo
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).pillOutline(CircleShape).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (k, label) ->
             val on = k == selected
             Box(
@@ -153,7 +154,7 @@ fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (
 fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
     val c = Bibley.colors
     Box(
-        Modifier.clip(CircleShape).background(if (on) c.action else pillFill())
+        Modifier.clip(CircleShape).background(if (on) c.action else pillFill()).pillOutline(CircleShape)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, color = if (on) c.onAction else c.ink, maxLines = 1) }
 }
@@ -191,7 +192,7 @@ fun ItemRow(title: String, sub: String? = null, right: String? = null, leading: 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, c.pillLine)) {
         CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(padding), content = content) }
     }
 }
@@ -235,7 +236,7 @@ fun RefButton(label: String, primary: Boolean = false, enabled: Boolean = true, 
     val c = Bibley.colors
     val bg = if (primary) c.action else pillFill()
     Box(
-        modifier.clip(CircleShape).background(if (enabled) bg else bg.copy(alpha = 0.5f))
+        modifier.clip(CircleShape).background(if (enabled) bg else bg.copy(alpha = 0.5f)).pillOutline(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = if (primary) c.onAction else if (enabled) c.ink else c.inkSoft) }

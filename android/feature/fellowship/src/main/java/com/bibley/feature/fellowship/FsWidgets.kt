@@ -1,5 +1,6 @@
 package com.bibley.feature.fellowship
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,13 +119,13 @@ internal fun FsButton(label: String, kind: BtnKind = BtnKind.PLAIN, small: Boole
     val shape = CircleShape
     val (bg, fg, line) = when (kind) {
         BtnKind.GOLD -> Triple(bc.action, bc.onAction, bc.actionRing)
-        BtnKind.GOLDLINE -> Triple(bc.pill, bc.ink, Color.Transparent)
-        BtnKind.PLAIN -> Triple(bc.pill, bc.ink, Color.Transparent)
+        BtnKind.GOLDLINE -> Triple(bc.pill, bc.ink, if (bc.isDark) bc.gold.copy(alpha = 0.6f) else Color.Transparent)
+        BtnKind.PLAIN -> Triple(bc.pill, bc.ink, bc.pillLine)
         BtnKind.QUIET -> Triple(Color.Transparent, bc.inkSoft, Color.Transparent)
         BtnKind.CRIMSON -> Triple(Color.Transparent, bc.danger, bc.danger.copy(alpha = 0.55f))
     }
     Box(
-        modifier.heightIn(min = if (small) 36.dp else 44.dp).clip(shape).background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.5f)).border(1.dp, line, shape)
+        modifier.heightIn(min = if (small) 36.dp else 44.dp).clip(shape).background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.5f)).pillOutline(shape).border(1.dp, line, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (small) 12.dp else 16.dp)
             .let { if (tag != null) it.testTag(tag) else it },
         contentAlignment = Alignment.Center,

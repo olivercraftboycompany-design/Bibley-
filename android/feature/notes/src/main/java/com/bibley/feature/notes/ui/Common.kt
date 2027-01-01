@@ -1,5 +1,6 @@
 package com.bibley.feature.notes.ui
 
+import com.bibley.core.ui.pillOutline
 import com.bibley.core.ui.pillFill
 import com.bibley.core.ui.LocalInCard
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,7 +117,7 @@ fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, dan
     val fg = when { primary -> c.onAction; danger -> c.danger; else -> c.ink }
     Surface(
         onClick = onClick, shape = RoundedCornerShape(999.dp), color = bg,
-        border = if (primary) BorderStroke(1.dp, c.actionRing) else null, modifier = modifier,
+        border = BorderStroke(1.dp, if (primary) c.actionRing else c.pillLine), modifier = modifier,
     ) {
         Row(Modifier.padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 7.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
@@ -141,6 +142,7 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit, dot: Color? = null, co
     val c = Bibley.colors
     Surface(
         onClick = onClick, shape = RoundedCornerShape(999.dp), color = if (on) c.action else pillFill(),
+        border = BorderStroke(1.dp, if (on) c.actionRing else c.pillLine),
     ) {
         Row(Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dot != null) { Box(Modifier.size(10.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(6.dp)) }
@@ -168,7 +170,7 @@ fun ChipRow(content: @Composable () -> Unit) {
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    Row(modifier.clip(RoundedCornerShape(999.dp)).background(pillFill()).padding(4.dp)) {
+    Row(modifier.clip(RoundedCornerShape(999.dp)).background(pillFill()).pillOutline(RoundedCornerShape(999.dp)).padding(4.dp)) {
         options.forEach { (k, l) ->
             val on = k == selected
             Box(
@@ -185,7 +187,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
     val c = Bibley.colors
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(999.dp))
-            .background(pillFill()).padding(horizontal = 14.dp, vertical = 10.dp),
+            .background(pillFill()).pillOutline(RoundedCornerShape(999.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BibleyIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(18.dp))
@@ -205,7 +207,7 @@ fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: 
     val c = Bibley.colors
     val shape = RoundedCornerShape(24.dp)
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(c.surface)
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).height(IntrinsicSize.Min),
     ) {
         if (stripe != null) Box(Modifier.width(4.dp).fillMaxHeight().background(stripe))

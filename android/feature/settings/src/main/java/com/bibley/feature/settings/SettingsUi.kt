@@ -1,5 +1,6 @@
 package com.bibley.feature.settings
 
+import com.bibley.core.ui.pillOutline
 import com.bibley.core.ui.pillFill
 import com.bibley.core.ui.LocalInCard
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,7 +115,7 @@ internal fun Group(label: String? = null, content: @Composable ColumnScope.() ->
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.2.sp),
             color = c.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Surface(shape = RoundedCornerShape(28.dp), color = c.surface, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, c.pillLine), modifier = Modifier.fillMaxWidth()) {
             CompositionLocalProvider(LocalInCard provides true) { Column(content = content) }
         }
     }
@@ -182,7 +183,7 @@ internal fun InfoRow(icon: ImageVector?, title: String, sub: String? = null, tra
 @Composable
 internal fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(4.dp),
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).pillOutline(CircleShape).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
@@ -229,7 +230,7 @@ internal fun Banner(icon: ImageVector, text: String, action: String, onAction: (
 @Composable
 internal fun SmallButton(label: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(modifier.clip(CircleShape).background(if (primary) c.action else pillFill()).then(if (primary) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
+    Box(modifier.clip(CircleShape).background(if (primary) c.action else pillFill()).pillOutline(CircleShape).then(if (primary) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
         Text(label, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, color = if (primary) c.onAction else c.ink)
     }
@@ -238,7 +239,7 @@ internal fun SmallButton(label: String, primary: Boolean = false, enabled: Boole
 @Composable
 internal fun BlockButton(label: String, icon: ImageVector? = null, primary: Boolean = false, onClick: () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(CircleShape).background(if (primary) c.action else pillFill())
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(CircleShape).background(if (primary) c.action else pillFill()).pillOutline(CircleShape)
         .then(if (primary) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = if (primary) c.onAction else c.ink, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
@@ -250,7 +251,7 @@ internal fun BlockButton(label: String, icon: ImageVector? = null, primary: Bool
 @Composable
 internal fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(CircleShape).background(pillFill())
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(CircleShape).background(pillFill()).pillOutline(CircleShape)
         .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(SIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))

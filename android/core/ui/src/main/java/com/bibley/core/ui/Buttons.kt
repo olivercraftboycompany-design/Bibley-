@@ -1,5 +1,6 @@
 package com.bibley.core.ui
 
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +43,7 @@ fun BibleySecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier
     Button(
         onClick, modifier.heightIn(min = 44.dp), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = c.pill, contentColor = c.ink),
+        border = BorderStroke(1.dp, c.pillLine),
     ) { Text(label, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold) }
 }
 
@@ -49,10 +51,10 @@ fun BibleySecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier
 @Composable
 fun BibleyIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, size: Dp = 40.dp) {
     val c = Bibley.colors
-    Box(modifier.size(size).clip(CircleShape).background(if (on) c.action else c.pill)
+    Box(modifier.size(size).clip(CircleShape).background(if (on) c.action else if (c.isDark) Color.Transparent else c.pill)
         .then(if (on) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = if (on) c.onAction else c.ink, modifier = Modifier.size(size / 2))
+        Icon(icon, contentDescription = label, tint = if (on) c.onAction else if (c.isDark) c.gold else c.ink, modifier = Modifier.size(size / 2))
     }
 }
 
@@ -62,3 +64,7 @@ val LocalInCard = staticCompositionLocalOf { false }
 /** The fill for secondary pills, chips and fields. */
 @Composable
 fun pillFill(): Color = if (LocalInCard.current) Bibley.colors.background else Bibley.colors.pill
+
+/** The thin outline around secondary pills and cards (visible in Dark only). */
+@Composable
+fun Modifier.pillOutline(shape: Shape = CircleShape): Modifier = border(1.dp, Bibley.colors.pillLine, shape)

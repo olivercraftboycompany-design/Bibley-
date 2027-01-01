@@ -90,7 +90,7 @@ internal fun ScreenHeader(title: String, onBack: () -> Unit, subtitle: String? =
 @Composable
 internal fun AiCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val col = Bibley.colors
-    Surface(shape = RoundedCornerShape(28.dp), color = col.surface,
+    Surface(shape = RoundedCornerShape(28.dp), color = col.surface, border = BorderStroke(1.dp, col.pillLine),
         modifier = modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }) {
         CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content) }
     }
@@ -125,7 +125,7 @@ internal fun Loading(text: String = "Opening\u2026") {
 internal fun SmallButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false, enabled: Boolean = true) {
     val col = Bibley.colors
     Surface(shape = CircleShape, color = if (primary) col.action else pillFill(),
-        border = if (primary) BorderStroke(1.dp, col.actionRing) else null,
+        border = BorderStroke(1.dp, if (primary) col.actionRing else col.pillLine),
         modifier = modifier.clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label }) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, tint = if (primary) col.onAction else col.ink, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)) }

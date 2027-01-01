@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -165,7 +166,7 @@ fun PlanMakerScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = r
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PlanMaker.ALLWD.forEach { i ->
                 val on = i in wd; val cc = Bibley.colors
-                Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) cc.action else pillFill())
+                Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) cc.action else pillFill()).pillOutline(CircleShape)
                     .clickable(role = Role.Checkbox) {
                         if (on && wd.size == 1) { toast.show("Keep at least one reading day"); return@clickable }
                         set { it.copy(weekdays = if (on) wd - i else (wd + i).sorted()) }
@@ -353,7 +354,7 @@ fun PlanQuizScreen(nav: Navigator, firstRun: Boolean, env: PlansEnv = rememberPl
         @Composable fun q(t: String) { Text(t, Modifier.padding(vertical = 10.dp), color = cc.ink, fontSize = 19.sp, fontFamily = BibleyFonts.Fraunces) }
         @Composable fun opt(t: String, on: Boolean, onClick: () -> Unit) {
             val shape = CircleShape
-            Text(t, Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(if (on) cc.action else pillFill())
+            Text(t, Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(if (on) cc.action else pillFill()).pillOutline(shape)
                .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
                 color = if (on) cc.onAction else cc.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
         }

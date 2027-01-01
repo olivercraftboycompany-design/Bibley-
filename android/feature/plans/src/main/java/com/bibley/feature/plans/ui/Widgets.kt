@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,7 +69,7 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SegRow(options: List<Pair<String, String>>, selected: String?, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(5.dp)) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).pillOutline(CircleShape).padding(5.dp)) {
         options.forEach { (v, l) ->
             val on = v == selected
             Box(Modifier.weight(1f).clip(CircleShape).background(if (on) c.action else Color.Transparent)
@@ -84,7 +85,7 @@ fun SegRow(options: List<Pair<String, String>>, selected: String?, modifier: Mod
 fun ToggleChip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(999.dp)
-    Text(text, modifier.clip(shape).background(if (on) c.action else pillFill())
+    Text(text, modifier.clip(shape).background(if (on) c.action else pillFill()).pillOutline(shape)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         color = if (on) c.onAction else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
 }
@@ -100,7 +101,7 @@ fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun NumberField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors; val shape = CircleShape
     BasicTextField(value, { t -> onChange(t.filter { it.isDigit() || it == '.' }.take(6)) },
-        modifier.width(92.dp).clip(shape).background(pillFill()).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.width(92.dp).clip(shape).background(pillFill()).pillOutline(shape).padding(horizontal = 12.dp, vertical = 10.dp),
         textStyle = TextStyle(color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(c.gold), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
@@ -112,7 +113,7 @@ fun DateField(day: String, clock: PlansClock, label: String, modifier: Modifier 
     val c = Bibley.colors; val shape = CircleShape
     var open by remember { mutableStateOf(false) }
     Text(if (Days.isDay(day)) com.bibley.feature.plans.data.PlanMaker.fmtDay(clock, day, long = true) else "Pick a date",
-        modifier.clip(shape).background(pillFill()).clickable(role = Role.Button) { open = true }
+        modifier.clip(shape).background(pillFill()).pillOutline(shape).clickable(role = Role.Button) { open = true }
             .padding(horizontal = 12.dp, vertical = 10.dp), color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
     if (open) {
         val utc = TimeZone.getTimeZone("UTC")

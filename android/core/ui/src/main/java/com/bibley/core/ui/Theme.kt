@@ -26,7 +26,7 @@ enum class BibleyLook { LIGHT, SEPIA, DARK }
 
 /**
  * Bibley's colours in the Ember design (web: bibley-modern.css): warm cream or near-black paper, ink pills, flat.
- * Light is measured from Oliver's screenshot (off-white sheets, soft-grey pills); Dark follows the Ember CSS.
+ * Light is measured from Oliver's screenshot (off-white sheets, soft-grey pills); Dark is measured from his phone's Night mode.
  * Ember replaces Light and Dark; Sepia keeps its own colours and takes Ember's shapes.
  * `gold` keeps its old name: it is the accent, which in Ember Light and Dark is the ink colour.
  */
@@ -55,6 +55,8 @@ data class BibleyColors(
     /** Flame amber (streak, icons) and its readable text shade (web --mh-amber / --mh-amber-ink). */
     val amber: Color,
     val amberInk: Color,
+    /** Hairline around secondary pills and cards; only Dark draws one. */
+    val pillLine: Color = Color.Transparent,
 )
 
 object BibleyPalettes {
@@ -74,13 +76,14 @@ object BibleyPalettes {
         action = Color(0xFF7A5921), onAction = Color(0xFFF5E8C7), actionRing = Color.Transparent,
         amber = Color(0xFF7A5921), amberInk = Color(0xFF7A5921),
     )
+    /** Measured from Oliver's phone (John 16): the web's warm Night mode, gold on near-black. */
     val Dark = BibleyColors(
-        background = Color(0xFF101011), surface = Color(0xFF19191B), border = Color(0xFF2E2E31),
-        ink = Color(0xFFF4F2EF), inkSoft = Color(0xFFB4B3B1), gold = Color(0xFFF4F2EF), onGold = Color(0xFF101011),
-        danger = Color(0xFFE07A74), redLetter = Color(0xFFE8766E), isDark = true,
-        pill = Color(0xFF222224), float = Color(0xFF19191B),
-        action = Color(0xFF000000), onAction = Color(0xFFFFFFFF), actionRing = Color(0x3DFFFFFF),
-        amber = Color(0xFFFBAE3C), amberInk = Color(0xFFFFC56B),
+        background = Color(0xFF100C09), surface = Color(0xFF15100B), border = Color(0xFF2C2721),
+        ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF100C09),
+        danger = Color(0xFFE07A74), redLetter = Color(0xFFDC928A), isDark = true,
+        pill = Color(0xFF15120D), float = Color(0xFF13100B),
+        action = Color(0xFFB28A57), onAction = Color(0xFF100C09), actionRing = Color.Transparent,
+        amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF2C2721),
     )
 
     fun of(look: BibleyLook) = when (look) { BibleyLook.LIGHT -> Light; BibleyLook.SEPIA -> Sepia; BibleyLook.DARK -> Dark }

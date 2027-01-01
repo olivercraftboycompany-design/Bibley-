@@ -1,5 +1,6 @@
 package com.bibley.feature.reader
 
+import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -325,12 +326,12 @@ private fun ReaderHeader(
     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // Ember's book button: black circle, amber book
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).pillOutline(CircleShape).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
             Icon(BibleyIcons.Book, contentDescription = "Books", tint = c.amber, modifier = Modifier.size(20.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
             modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 6.dp))
-        Row(Modifier.height(40.dp).clip(CircleShape).background(c.pill).clickable(onClick = onVersion).padding(start = 14.dp, end = 10.dp),
+        Row(Modifier.height(40.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onVersion).padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(version, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, letterSpacing = 0.5.sp, color = c.ink)
             Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(90f))
