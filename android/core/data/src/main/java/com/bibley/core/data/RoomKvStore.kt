@@ -15,9 +15,12 @@ import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.MirrorMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+private const val IMPORT_MARKER = "@native/imported"
 
 /** One localStorage key, mirrored. `value` null = removed. */
 @Entity(tableName = "web_kv")
@@ -26,6 +29,8 @@ data class KvRow(@PrimaryKey val key: String, val value: String?, val rev: Long,
 @Dao
 interface KvDao {
     @Query("SELECT * FROM web_kv WHERE dirty = 1") fun observeDirty(): Flow<List<KvRow>>
+    @Query("SELECT EXISTS(SELECT 1 FROM web_kv WHERE dirty = 0 AND value IS NOT NULL AND substr(`key`, 1, 8) <> '@native/')")
+    fun hasLegacyMirrorData(): Flow<Boolean>
     @Query("DELETE FROM web_kv WHERE `key` = :key") suspend fun delete(key: String)
     @Query("SELECT value FROM web_kv WHERE `key` = :key") fun observe(key: String): Flow<String?>
     @Query("SELECT * FROM web_kv WHERE `key` = :key") suspend fun row(key: String): KvRow?
@@ -63,6 +68,8 @@ interface KvDao {
                 upsert(KvRow(c.key, c.value, (current[c.key]?.rev ?: 0) + 1, true, now))
             }
         }
+        // The marker must be committed in the same Room transaction as the first complete snapshot.
+        if (complete && row(IMPORT_MARKER) == null) upsert(KvRow(IMPORT_MARKER, "1", 0, false, now))
     }
 }
 
@@ -84,19 +91,24 @@ class RoomKvStore(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : KvStore {
     internal val mirrorLock = Mutex()
+    // The old DataStore marker is safe only together with evidence that its Room mirror still exists.
+    // A valid empty import is recorded too, so deleting the last data key doesn't lock out native screens.
+    val importReady: Flow<Boolean> = combine(dao.observe(IMPORT_MARKER), dao.hasLegacyMirrorData(), settings.webImportedAt) {
+        marker, legacyData, timestamp -> marker != null || (legacyData && timestamp > 0L)
+    }.distinctUntilChanged()
     internal val dirtyRows = dao.observeDirty().distinctUntilChanged()
     internal suspend fun baseline(entry: KvEntry): KvRow? = dao.row(baseKey(entry.key))
     internal suspend fun acceptPush(entry: KvEntry, value: String?) = dao.acceptPush(entry, value, clock())
 
     override fun observe(key: String): Flow<String?> = dao.observe(key).distinctUntilChanged()
     override suspend fun get(key: String): String? {
-        settings.webImportedAt.first { it > 0L }
+        importReady.first { it }
         return dao.row(key)?.value
     }
     override suspend fun put(key: String, value: String?) = edit(key) { value }
     override suspend fun edit(key: String, update: (String?) -> String?) {
         // Wait BEFORE evaluating the edit against current data, not after reading an empty mirror.
-        settings.webImportedAt.first { it > 0L }
+        importReady.first { it }
         mirrorLock.withLock { dao.nativeWrite(key, update(dao.row(key)?.value), clock()) }
     }
     override suspend fun pending(): List<KvEntry> = dao.dirty().map { KvEntry(it.key, it.value, it.rev, it.dirty) }
