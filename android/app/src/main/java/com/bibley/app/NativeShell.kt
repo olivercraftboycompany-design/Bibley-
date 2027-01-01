@@ -28,7 +28,10 @@ import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
+import com.bibley.feature.fellowship.FellowshipCallOverlay
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,10 +52,10 @@ class NativeShell(
     private val data = BibleyData.get(a, "BibleyAndroid/${BuildConfig.VERSION_NAME}")
     private val screens: Map<String, NativeScreen> = Features.all.flatMap { it.screens }.associateBy { it.route }
 
-    private data class Entry(val route: String, val args: Map<String, String>)
-    private val stack = mutableStateListOf(Entry(Routes.READER, emptyMap()))
+    private val stack = mutableStateListOf(ShellEntry(Routes.READER))
     private var look by mutableStateOf(look(AppThemeTokens.current(a).mode))
-    private var tab by mutableStateOf<String?>(null)
+    /** Done once [enabled] is known; intents that arrive earlier wait for it. */
+    private val ready = CompletableDeferred<Unit>()
     private val badges = mutableStateMapOf<String, Int>()
     private var webPageLoaded = false
     @Volatile private var nativeOwnsReader = false
@@ -76,9 +79,11 @@ class NativeShell(
         a.lifecycleScope.launch {
             enabled = data.settings.nativeShellEnabled.first()
             barView.visibility = if (enabled) View.VISIBLE else View.GONE
+            ready.complete(Unit)
             show()
             if (!enabled) watchReEnable()
         }
+        a.lifecycleScope.launch { watchWidgetData() }
     }
 
     /** Classic mode: the web's More menu offers "Use Bibley's native screens"; it leaves a key the mirror brings here. */
@@ -98,7 +103,7 @@ class NativeShell(
         // A tab that didn't fit lives under More, so its count does too.
         val shown = dock.tabs.map { it.route }.toSet()
         val hiddenCount = badges.filterKeys { it in dock.overflow && it !in shown }.values.sum()
-        BibleyBottomBar(selected = tab, onSelect = ::onTab, tabs = dock.tabs, showLabels = dock.labels,
+        BibleyBottomBar(selected = stack.last().tab, onSelect = ::onTab, tabs = dock.tabs, showLabels = dock.labels,
             badges = badges + (Routes.MORE to (badges[Routes.MORE] ?: 0) + hiddenCount))
     }
 
@@ -110,6 +115,8 @@ class NativeShell(
         Box(Modifier.fillMaxSize().background(Bibley.colors.background), contentAlignment = Alignment.Center) {
             if (imported) screen?.content?.invoke(this@NativeShell, top.args)
             else Text("Loading your Bibley data…")
+            // A call must ring on the other native screens too (a web screen shows the web's own ring card).
+            if (imported && screen != null && top.route != Routes.FELLOWSHIP) FellowshipCallOverlay(this@NativeShell)
         }
     }
 
@@ -123,21 +130,28 @@ class NativeShell(
     }
 
     private fun onTab(route: String) {
-        tab = route
+        // A tab replaces what was open, so Back returns to the reader instead of replaying every tab visited.
+        val next = ShellStack.tab(route, web = !enabled || !screens.containsKey(route))
+        stack.clear(); stack.addAll(next)
         open(route)
     }
 
     override fun open(route: String, args: Map<String, String>) {
+        if (route == Routes.FULLSCREEN) {
+            a.toggleImmersive()
+            open(Routes.READER)
+            return
+        }
         if (!enabled || !screens.containsKey(route)) {
             openWeb(WebFallbacks.script(route).orEmpty())
             return
         }
-        when {
-            route == Routes.READER -> { stack.clear(); stack += Entry(route, args); tab = null }
-            stack.last().route == route -> stack[stack.size - 1] = Entry(route, args)
-            else -> stack += Entry(route, args)
-        }
+        replaceStack(ShellStack.open(stack, route, args))
         show()
+    }
+
+    private fun replaceStack(next: List<ShellEntry>) {
+        stack.clear(); stack.addAll(next)
     }
 
     override fun openWeb(script: String) {
@@ -151,9 +165,68 @@ class NativeShell(
                 return@launch
             }
             if (stack.last() !== from) return@launch
-            if (screens.containsKey(from.route)) stack += Entry(WEB, emptyMap())
+            if (screens.containsKey(from.route)) stack += ShellEntry(ShellStack.WEB, tab = from.tab)
             show()
             if (script.isNotEmpty()) a.js(script)
+            // Web screens that are not .fx-sheet (Move my account, notebook...) report closing through this.
+            if (enabled && webPageLoaded) a.js(WATCH_WEB_OVERLAY_JS)
+        }
+    }
+
+    /** A widget, shortcut or notification tap ([action] is runAction's name in bibley-device.js). */
+    fun onAction(action: String) {
+        a.lifecycleScope.launch {
+            ready.await()
+            if (!enabled) { a.handActionToPage(action); return@launch }
+            when (val target = ShellStack.target(action)) {
+                is ActionTarget.Screen -> open(target.route, target.args)
+                ActionTarget.VerseOfDay -> openVerseOfDay()
+                null -> a.handActionToPage(action).also { openWeb("") }
+            }
+        }
+    }
+
+    /** A tap whose target only the web app knows (a page notification, a link): shows the web view. */
+    fun showPage(script: String = "") {
+        a.lifecycleScope.launch {
+            ready.await()
+            if (enabled) openWeb(script) else if (script.isNotEmpty()) a.js(script)
+        }
+    }
+
+    private suspend fun openVerseOfDay() {
+        val verse = ShellStack.parseRef(Votd.refFor(Votd.today()))
+        if (verse != null) {
+            data.kv.importReady.first { it }
+            val pos = data.position
+            val version = pos.versionA()?.trim('"')?.takeIf { it.isNotEmpty() } ?: pos.get()?.version ?: "kjv"
+            pos.save(verse.first, verse.second, version, verse.third, System.currentTimeMillis())
+        }
+        open(Routes.READER)
+    }
+
+    // ---------- widgets ----------
+
+    /** Native edits never pass through the page's setWidgetData, so the widgets follow the saved data directly. */
+    private suspend fun watchWidgetData() {
+        data.kv.importReady.first { it }
+        combine(WidgetData.KEYS.map { data.kv.observe(it) }) { it.toList() }.distinctUntilChanged().collect { writeWidgetData() }
+    }
+
+    fun refreshWidgetData() {
+        a.lifecycleScope.launch { if (data.kv.importReady.first()) writeWidgetData() }
+    }
+
+    private suspend fun writeWidgetData() {
+        if (!enabled) return
+        WidgetData.write(a, data.kv)
+    }
+
+    /** Leaving the app: send pending native edits to the page and redraw the widgets from them. */
+    fun flush() {
+        a.lifecycleScope.launch {
+            storage.pushPending()
+            if (data.kv.importReady.first()) writeWidgetData()
         }
     }
 
@@ -177,13 +250,12 @@ class NativeShell(
     override fun back(): Boolean {
         if (stack.size <= 1) return false
         stack.removeAt(stack.size - 1)
-        if (stack.size == 1) tab = null
         show()
         return true
     }
 
     fun onWebSheetClosed() {
-        if (stack.last().route == WEB && stack.size > 1) back()
+        if (stack.last().route == ShellStack.WEB && stack.size > 1) back()
     }
 
     /** The page tells the shell when the web sheet a tab opened has closed (X, scrim, swipe, back, or a jump to a verse). */
@@ -196,9 +268,7 @@ class NativeShell(
     fun handleBack(webCanGoBack: Boolean): Boolean {
         val onWeb = !screens.containsKey(stack.last().route)
         if (onWeb && webCanGoBack) return false
-        if (back()) return true
-        if (tab != null) { tab = null; return true }
-        return false
+        return back()
     }
 
     fun onPageStarted() {
@@ -223,7 +293,6 @@ class NativeShell(
     }
 
     companion object {
-        private const val WEB = "web:"
         private const val SHEET_JS_NAME = "BibleyNativeShell"
 
         /** Calls BibleyNativeShell.closed() when the web's .fx-sheet goes from open to closed. */
@@ -233,6 +302,16 @@ class NativeShell(
             "var s=document.querySelector('.fx-sheet');if(s){hook(s);return}" +
             "var mo=new MutationObserver(function(){var s=document.querySelector('.fx-sheet');if(s){mo.disconnect();hook(s)}});" +
             "mo.observe(document.body,{childList:true});})()"
+        /**
+         * For any web screen opened from native: waits for something fixed that covers the page, and calls
+         * BibleyNativeShell.closed() once it is gone. Gives up if nothing shows up within 10 seconds.
+         */
+        const val WATCH_WEB_OVERLAY_JS = "(function(){var S=window.$SHEET_JS_NAME;if(!S)return;clearInterval(window.__bibleyOverlay);var seen=false,miss=0,n=0;" +
+            "function over(){var w=innerWidth,h=innerHeight,p=[h*0.5,h*0.85];for(var i=0;i<p.length;i++){var e=document.elementFromPoint(w/2,p[i]);" +
+            "while(e&&e!==document.body&&e!==document.documentElement&&e.id!=='app'){if(getComputedStyle(e).position==='fixed'){var r=e.getBoundingClientRect();" +
+            "if(r.width*r.height>=w*h*0.5)return true}e=e.parentElement}}return false}" +
+            "window.__bibleyOverlay=setInterval(function(){if(over()){seen=true;miss=0}else if(seen){if(++miss>=2){clearInterval(window.__bibleyOverlay);try{S.closed()}catch(e){}}}" +
+            "else if(++n>25)clearInterval(window.__bibleyOverlay)},400)})()"
         private const val REENABLE_KEY = "bibley_native_shell_on"
 
         /** Settings > Native screens turned off: a More-menu item turns them back on (the key reaches Room via the mirror). */

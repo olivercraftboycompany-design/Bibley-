@@ -21,7 +21,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
         "Read" to listOf(
             MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart),
             MoreItem("bm", "Bookmark this chapter", SIcons.Bookmark), MoreItem("cmp", "Compare translations", SIcons.Compare),
-            MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full), MoreItem("focus", "Focus mode", SIcons.Focus),
+            MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full, Routes.FULLSCREEN), MoreItem("focus", "Focus mode", SIcons.Focus),
         ),
         "Listen" to listOf(MoreItem("tts", "Read this chapter aloud", SIcons.Audio), MoreItem("voice", "Voice", SIcons.Audio, Routes.AUDIO)),
         "Study" to listOfNotNull(

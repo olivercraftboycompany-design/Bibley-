@@ -27,6 +27,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -221,12 +223,10 @@ class CallService : Service() {
     }
 }
 
+/** Gives the controller its Android platform, with a permission launcher that lives as long as this composition. */
 @Composable
-fun FellowshipRoute(nav: Navigator) {
+private fun AttachPlatform(c: FellowshipController, nav: Navigator) {
     val ctx = LocalContext.current
-    val c = remember { FellowshipHolder.get(ctx) }
-    val data = remember { BibleyData.get(ctx) }
-    val scope = rememberCoroutineScope()
     val pending = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> pending[0]?.complete(ok); pending[0] = null }
     DisposableEffect(c) {
@@ -236,6 +236,39 @@ fun FellowshipRoute(nav: Navigator) {
             runCatching { launcher.launch(perm) }.onFailure { d.complete(false) }
             d.await()
         }
+        onDispose { }
+    }
+}
+
+/**
+ * Calls on the other native screens: the shell draws this over them, so a friend's call rings there with the same
+ * card as on the Fellowship tab, and a running call keeps its pill.
+ */
+@Composable
+fun FellowshipCallOverlay(nav: Navigator) {
+    val ctx = LocalContext.current
+    val c = remember { FellowshipHolder.get(ctx) }
+    AttachPlatform(c, nav)
+    LifecycleStartEffect(c) {
+        c.watch()
+        onStopOrDispose { c.unwatch() }
+    }
+    // Answering or tapping the pill asks for the call room, which lives on the Fellowship tab.
+    LaunchedEffect(c) {
+        c.calls.minimize()
+        snapshotFlow { c.ui.page }.collect { if (it == Page.Call) nav.open(Routes.FELLOWSHIP) }
+    }
+    CallOverlayContent(c)
+}
+
+@Composable
+fun FellowshipRoute(nav: Navigator) {
+    val ctx = LocalContext.current
+    val c = remember { FellowshipHolder.get(ctx) }
+    val data = remember { BibleyData.get(ctx) }
+    val scope = rememberCoroutineScope()
+    AttachPlatform(c, nav)
+    DisposableEffect(c) {
         scope.launch { c.social.loadPrefs() }
         onDispose { }
     }
