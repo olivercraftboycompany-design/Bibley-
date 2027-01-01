@@ -22,6 +22,29 @@ object Routes {
     const val MORE = "more"
     const val AI = "ai"
 
+    // Routes other modules own, for menus and sheets that open them without depending on those modules.
+    // The app's RoutesTest checks each one against its owner's constant.
+    /** feature:audio: the Voice screen. */
+    const val AUDIO = "audio"
+    /** feature:plans: Memory verses. */
+    const val MEMORY_VERSES = "memverses"
+    /** feature:notebook: the Study Notebook (args nb, id, tpl, verseRef, verseText) and Writings. */
+    val NOTEBOOK = web("notebook")
+    val WRITINGS = web("writings")
+    /** feature:account: Friends & groups. */
+    val FRIENDS = web("friends")
+    /** feature:reference: the Study tools list and each tool. Maps: view = map | time, mode = all | chapter | route. */
+    val REFERENCE = web("reference")
+    val REF_DICTIONARY = web("reference-dictionary")
+    val REF_LEXICON = web("reference-lexicon")
+    val REF_FAMILY = web("reference-family")
+    val REF_FATHERS = web("reference-fathers")
+    val REF_LOST_BOOKS = web("reference-lostbooks")
+    val REF_WISDOM = web("reference-wisdom")
+    val REF_MAPS = web("reference-maps")
+    /** Original words of one verse: b (0-based book), c, v, version. */
+    val REF_WORDS = web("reference-words")
+
     /** Any web screen by script, e.g. web("settings") with a script registered in WebFallbacks. */
     fun web(name: String) = "web:$name"
 }

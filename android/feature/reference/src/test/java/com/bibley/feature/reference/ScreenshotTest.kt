@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
@@ -20,7 +22,7 @@ import com.bibley.feature.reference.ui.LexiconWordScreen
 import com.bibley.feature.reference.ui.LostBooksScreen
 import com.bibley.feature.reference.ui.LostReadScreen
 import com.bibley.feature.reference.ui.ReferenceHubScreen
-import com.bibley.feature.reference.ui.WisdomScreen
+import com.bibley.feature.reference.ui.AlphaQuizScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -81,7 +83,27 @@ class ScreenshotTest(private val look: BibleyLook) {
     @Test fun lostLibrary() = shot("11-lostbooks-library", "Tobit", setup = { it.lostWarningAccepted = true }) { LostBooksScreen(nav) }
     @Test fun lostRead() = shot("12-lostbooks-read", "But of the Jews") { LostReadScreen(nav, "gospelpeter", 0) }
     @Test fun words() = shot("14-words", "Thus") { com.bibley.feature.reference.ui.WordsScreen(nav, 42, 3, 16, "kjv") }
-    @Test fun wisdom() = shot("13-wisdom", "Proverbs 19:20", InMemoryKvStore(mapOf(RefKeys.WISDOM_DAYS to """["2026-12-29","2026-12-30"]"""))) {
-        WisdomScreen(nav, "today", LocalDate.parse("2026-12-31"))
+    @Test fun alphaQuiz() = shot("13-alphabet-quiz", "1 of 6") {
+        AlphaQuizScreen(nav, "he", com.bibley.feature.reference.data.DeviceSchedClock { java.util.TimeZone.getTimeZone("UTC") }, { 1_798_675_200_000L }, kotlin.random.Random(3))
     }
+    @Test fun alphaQuizAnswered() {
+        val dir = File(System.getProperty("bibley.shots") ?: "build/test-results/roborazzi").also { it.mkdirs() }
+        val g = graph()
+        // A new learner's first letter is Alef; it is always among the four choices.
+        rule.setContent {
+            CompositionLocalProvider(LocalRefGraph provides g) { BibleyTheme(look) {
+                AlphaQuizScreen(nav, "he", com.bibley.feature.reference.data.DeviceSchedClock { java.util.TimeZone.getTimeZone("UTC") }, { 1_798_675_200_000L }, kotlin.random.Random(3))
+            } }
+        }
+        rule.waitUntil(30_000) { rule.onAllNodesWithText("1 of 6").fetchSemanticsNodes().isNotEmpty() }
+        val byName = rule.onAllNodesWithText("What is this letter called?").fetchSemanticsNodes().isNotEmpty()
+        rule.onAllNodesWithText(if (byName) "Alef" else "\u05d0").onFirst().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Next").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "13b-alphabet-quiz-answered-${if (look == BibleyLook.LIGHT) "light" else "dark"}.png").path)
+    }
+    @Test fun maps() = shot("15-maps", "Places of the Bible") { com.bibley.feature.reference.ui.BibleMapsScreen(nav) }
+    @Test fun mapsRoute() = shot("16-maps-route", "Abraham") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "map", "route", "abraham") }
+    @Test fun timelineKings() = shot("17-timeline-kings", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
+    @Test fun timelineJesus() = shot("18-timeline-jesus", "Jesus") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time", startTab = "jesus") }
 }
