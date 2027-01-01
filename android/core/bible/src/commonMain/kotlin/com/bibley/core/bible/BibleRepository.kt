@@ -100,7 +100,7 @@ class BibleRepository(
      * Keyword search over a whole Bible, like the web's: every word must appear, case- and accent-insensitive.
      * Returns (bookIdx, chapter, verse, text).
      */
-    suspend fun search(version: String, query: String, limit: Int = 300): List<SearchHit> {
+    suspend fun search(version: String, query: String, limit: Int = 300, bookRange: IntRange = 0..65): List<SearchHit> {
         val words = normalize(query).split(' ').filter { it.isNotBlank() }
         if (words.isEmpty() || !searchable(version)) return emptyList()
         val d = wholeBible(version)
@@ -108,6 +108,7 @@ class BibleRepository(
             val out = ArrayList<SearchHit>()
             val books = d["b"] as JsonArray
             loop@ for (b in books.indices) {
+                if (b !in bookRange) continue
                 val chs = books[b] as? JsonArray ?: continue
                 for (c in chs.indices) {
                     val vs = chs[c] as? JsonArray ?: continue

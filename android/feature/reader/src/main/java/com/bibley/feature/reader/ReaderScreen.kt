@@ -3,6 +3,7 @@ package com.bibley.feature.reader
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import com.bibley.core.ui.DockArrows
@@ -67,6 +68,14 @@ import com.bibley.core.data.BibleyData
 import com.bibley.core.model.Books
 import com.bibley.core.model.Chapter
 import com.bibley.core.model.store.verseKey
+import com.bibley.core.model.store.BibleyJson
+import com.bibley.core.model.store.WebKeys
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIconButton
@@ -111,7 +120,7 @@ fun ReaderRoute(nav: Navigator, args: Map<String, String> = emptyMap()) {
     ReaderScreen(rc, nav)
 }
 
-private enum class Sheet { NONE, VERSIONS, VERSIONS_B, BOOKS, SEARCH, VERSE }
+private enum class Sheet { NONE, VERSIONS, VERSIONS_B, BOOKS, SEARCH }
 
 @Composable
 fun ReaderScreen(rc: ReaderController, nav: Navigator) {
@@ -142,9 +151,19 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             val scroll = rememberScrollState()
             var top by remember { mutableStateOf(0f) }
             var focusAt by remember { mutableStateOf<Float?>(null) }
+            val density = LocalDensity.current
             var height by remember { mutableStateOf(0) }
             var readingAt by remember { mutableStateOf<Float?>(null) }
-            val density = LocalDensity.current
+            var panelHeight by remember { mutableStateOf(0) }
+            var tappedAt by remember { mutableStateOf<Float?>(null) }
+            // A verse tapped low on the page moves up so the panel does not cover it.
+            LaunchedEffect(tappedAt, panelHeight, rc.selected) {
+                val y = tappedAt ?: return@LaunchedEffect
+                if (rc.selected == null || panelHeight == 0) return@LaunchedEffect
+                val over = y - (top + height - panelHeight) + with(density) { 12.dp.toPx() }
+                if (over > 0) scroll.animateScrollTo((scroll.value + over).toInt())
+                tappedAt = null
+            }
             // The web's scrollToVerse: a jump lands a little below the top of the page.
             LaunchedEffect(focusAt) {
                 val y = focusAt ?: return@LaunchedEffect
@@ -184,16 +203,22 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                 .verticalScroll(scroll).padding(horizontal = 20.dp)) {
                 if (rc.compare) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }, onReading = { readingAt = it }) { sheet = Sheet.VERSIONS }
-                        PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true, onWord = openWord, isB = true, onReading = { readingAt = it }) { sheet = Sheet.VERSIONS_B }
+                        PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }, onReading = { readingAt = it }, onTapAt = { tappedAt = it }) { sheet = Sheet.VERSIONS }
+                        PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true, onWord = openWord, isB = true, onReading = { readingAt = it }, onTapAt = { tappedAt = it }) { sheet = Sheet.VERSIONS_B }
                     }
                 } else {
                     PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, marked = marked, focus = rc.focusVerse, onFocus = { focusAt = it },
-                        onReading = { readingAt = it }) { sheet = Sheet.VERSIONS }
+                        onReading = { readingAt = it }, onTapAt = { tappedAt = it }) { sheet = Sheet.VERSIONS }
                 }
                 if (readyA != null) MarkRead(rc.done, rc::toggleRead)
                 ChapterNav(onPrev = rc::prev, onNext = rc::next)
                 Spacer(Modifier.height(24.dp))
+                // Room to scroll the last verses above the panel.
+                if (rc.selected != null) Spacer(Modifier.height(with(density) { panelHeight.toDp() }))
+            }
+            rc.selected?.let { v ->
+                VerseDock(rc, v, hl[verseKey(rc.bookIdx, rc.chapter, v)]?.color, nav,
+                    Modifier.align(Alignment.BottomCenter).onGloballyPositioned { panelHeight = it.size.height })
             }
             rc.notice?.let { line ->
                 LaunchedEffect(line) { delay(2600); rc.notice = null }
@@ -205,72 +230,118 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
         Playback.Bar(nav)
     }
 
-    // Verse tapped: open the action sheet.
-    LaunchedEffect(rc.selected) { if (rc.selected != null && sheet == Sheet.NONE) sheet = Sheet.VERSE }
+    // Back closes the verse card before leaving the reader.
+    BackHandler(enabled = rc.selected != null) { rc.selected = null }
 
     when (sheet) {
         Sheet.VERSIONS, Sheet.VERSIONS_B -> VersionPicker(
             catalog = rc.catalog, current = if (sheet == Sheet.VERSIONS) rc.versionA else rc.versionB,
             onPick = { rc.setVersion(it, paneB = sheet == Sheet.VERSIONS_B); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
         Sheet.BOOKS -> BookPicker(rc.bookIdx, onPick = { b, ch -> rc.go(b, ch); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
-        Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> rc.go(b, ch, v); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE })
-        Sheet.VERSE -> {
-            val v = rc.selected
-            if (v != null) VerseActions(
-                ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v",
-                color = hl[verseKey(rc.bookIdx, rc.chapter, v)]?.color,
-                onColor = { rc.highlight(v, it) },
-                onMore = {
-                    // Everything else a verse offers (notes, share, study, AI…) is still the web's verse sheet.
-                    val version = rc.selectedVersion
-                    sheet = Sheet.NONE; rc.selected = null
-                    rc.holdVersions()
-                    nav.openWeb(webVerseScript(rc.bookIdx, rc.chapter, v, version))
-                },
-                onDismiss = { sheet = Sheet.NONE; rc.selected = null },
-                actions = verseActions(rc, v, nav) { sheet = Sheet.NONE; rc.selected = null },
-            )
-        }
+        Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> rc.go(b, ch, v); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE },
+            onOpenRow = { rc.clearSearch(); sheet = Sheet.NONE; it.open(nav) })
         Sheet.NONE -> Unit
     }
 }
 
-/**
- * The verse sheet's native actions: a study note on this verse (feature:notebook's Verse Breakdown, as the web's
- * newFromVerse), the original Hebrew / Greek words (feature:reference), and the places this chapter names on the map.
- * Opened by route name only (core Routes), so the reader depends on no other feature.
- */
-internal fun verseActions(rc: ReaderController, v: Int, nav: Navigator, close: () -> Unit): List<Pair<String, () -> Unit>> {
-    val ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v"
-    val text = rc.verseText(v)
-    val version = rc.selectedVersion
-    return listOf(
-        "Study note" to {
-            close()
-            nav.open(Routes.NOTEBOOK, buildMap { put("tpl", "verse"); put("verseRef", ref); if (!text.isNullOrEmpty()) put("verseText", text) })
-        },
-        "Original words" to {
-            close()
-            nav.open(Routes.REF_WORDS, mapOf("b" to "${rc.bookIdx}", "c" to "${rc.chapter}", "v" to "$v", "version" to version))
-        },
-        "Places" to { close(); nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
+/** The tapped verse's panel: the website's buttons in the website's order, then the two the app adds. */
+@Composable
+private fun VerseDock(rc: ReaderController, v: Int, color: String?, nav: Navigator, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val saved by remember(rc) { rc.observe(WebKeys.VERSE_BOOKMARKS) }.collectAsState(initial = null)
+    val labels by remember(rc) { rc.observe("bibley_hl_labels_v1") }.collectAsState(initial = null)
+    VersePanel(
+        ref = "${Books[rc.bookIdx].displayName} ${rc.chapter}:$v",
+        version = rc.catalog.shortName(rc.selectedVersion),
+        color = color,
+        names = colorNames(labels),
+        onColor = { rc.highlight(v, it) },
+        tiles = verseTiles(rc, v, nav, ctx, bookmarked = isBookmarked(saved, verseKey(rc.bookIdx, rc.chapter, v))),
+        onDismiss = { rc.selected = null },
+        modifier = modifier,
     )
 }
 
-/** Opens the web reader on this verse and taps it there, which shows the web's verse sheet. */
-fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String): String =
-    "(function(){var C=window.BibleyCore;" +
+internal fun colorNames(raw: String?): Map<String, String> {
+    val o = raw?.let { runCatching { BibleyJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+    return DefaultColorNames.mapValues { (color, name) -> (o?.get(color) as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.ifEmpty { null } ?: name }
+}
+
+private fun isBookmarked(raw: String?, key: String): Boolean =
+    raw?.let { runCatching { BibleyJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }?.containsKey(key) == true
+
+/**
+ * Native where Bibley has the screen (verse bookmark, copy, share, image, notebook, cross-refs, Fathers, commentary,
+ * original words, places); the rest press the same button on the web's panel. Opened by route name only, so the reader
+ * depends on no other feature.
+ */
+internal fun verseTiles(rc: ReaderController, v: Int, nav: Navigator, ctx: Context, bookmarked: Boolean): List<VerseTile> {
+    val b = rc.bookIdx
+    val ch = rc.chapter
+    val ref = "${Books[b].displayName} $ch:$v"
+    val text = rc.verseText(v).orEmpty()
+    val version = rc.selectedVersion
+    val quote = "\"$text\" \u2014 ${Books[b].name} $ch:$v (${rc.catalog.shortName(version)})"
+    fun close() { rc.selected = null }
+    fun web(action: String) {
+        close()
+        rc.holdVersions()
+        nav.openWeb(webVerseScript(b, ch, v, version, action))
+    }
+    fun study(tool: String) {
+        close()
+        nav.open(Routes.AI_STUDY, mapOf("tool" to tool, "b" to "$b", "c" to "$ch", "v" to "$v", "version" to version))
+    }
+    return listOf(
+        VerseTile(if (bookmarked) "Saved" else "Bookmark", VerseIcons.bookmark, on = bookmarked) { rc.toggleVerseBookmark(v) },
+        VerseTile("Copy", VerseIcons.copy) {
+            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Bibley", quote))
+            rc.notice = "Copied"
+        },
+        VerseTile("Share", VerseIcons.share) {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, quote).putExtra(Intent.EXTRA_TITLE, ref)
+            ctx.startActivity(Intent.createChooser(send, ref).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
+        VerseTile("Image", VerseIcons.image) { close(); nav.open(Routes.IMAGE_MAKER, mapOf("text" to text, "ref" to ref, "version" to version)) },
+        VerseTile("Memorize", VerseIcons.memorize) { web("mem") },
+        VerseTile("Explain", VerseIcons.explain) { web("ai") },
+        VerseTile("Study", VerseIcons.study) { web("study") },
+        VerseTile("Notebook", VerseIcons.notebook) {
+            close()
+            nav.open(Routes.NOTEBOOK, buildMap { put("tpl", "verse"); put("verseRef", ref); if (text.isNotEmpty()) put("verseText", text) })
+        },
+        VerseTile("Friends", VerseIcons.friends) { web("bxfr") },
+        VerseTile("Fellowship", VerseIcons.fellowship) { web("bffs") },
+        VerseTile("Cross-refs", VerseIcons.xref) { study("xref") },
+        VerseTile("Fathers", VerseIcons.fathers) { study("fathers") },
+        VerseTile("Commentary", VerseIcons.commentary) { study("comm") },
+        VerseTile("Original", VerseIcons.words) {
+            close()
+            nav.open(Routes.REF_WORDS, mapOf("b" to "$b", "c" to "$ch", "v" to "$v", "version" to version))
+        },
+        VerseTile("Places", VerseIcons.places) { close(); nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
+    )
+}
+
+/** Opens the web reader on this verse, taps it there and presses [action] (a data-a of the web's verse panel). */
+fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String, action: String = ""): String {
+    val ver = version.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+    val act = action.filter { it.isLetterOrDigit() }
+    return "(function(){var C=window.BibleyCore;" +
         // The page keeps its own version and would save it back over ours: switch it to the tapped one first.
-        "var s=document.getElementById('versionSelect');if(s&&s.value!=='${version.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}')" +
-        "{s.value='${version.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}';s.dispatchEvent(new Event('change'))}" +
+        "var s=document.getElementById('versionSelect');if(s&&s.value!=='$ver'){s.value='$ver';s.dispatchEvent(new Event('change'))}" +
+        // A verse still selected there would turn the tap into a two-verse selection.
+        "var x=document.querySelector('.fx-selbar.open .fx-selbar-x');if(x)x.click();" +
         "if(C&&C.goTo){try{C.goTo($bookIdx,$chapter,$verse)}catch(e){}}" +
-        "setTimeout(function(){var s=document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"$verse\"]');if(s)s.click()},700)})()"
+        "setTimeout(function(){var s=document.querySelector('.pane[data-pane=\"a\"] .verses-text span[data-verse=\"$verse\"]');if(!s)return;s.click();" +
+        "var n=0,t=setInterval(function(){var b=document.querySelector('.fx-selbar [data-a=\"$act\"]');if(b){clearInterval(t);b.click()}else if(++n>30)clearInterval(t)},150)},700)})()"
+}
 
 @Composable
 private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<String, com.bibley.core.model.store.Highlight>,
                      modifier: Modifier, compact: Boolean,
                      onWord: (String, OriginalWord) -> Unit = { _, _ -> }, isB: Boolean = false,
-                     marked: Boolean = false, focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}, onVersion: () -> Unit) {
+                     marked: Boolean = false, focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}, onTapAt: (Float) -> Unit = {}, onVersion: () -> Unit) {
     val c = Bibley.colors
     Column(modifier) {
         when (pane) {
@@ -297,8 +368,8 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
                     modifier = Modifier.padding(bottom = 6.dp))
                 val dir = if (entry?.rtl == true || Manuscripts.isRtl(ch.version)) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
-                    ChapterText(ch, decor, onVerse = { rc.select(it, isB) }, onWord = { onWord(ch.version, it) },
-                        focus = focus.takeIf { ch.bookIdx == rc.bookIdx && ch.chapter == rc.chapter }, onFocus = onFocus, onReading = onReading)
+                    ChapterText(ch, decor, onVerse = { if (rc.selected == it && rc.selectedB == isB) rc.selected = null else rc.select(it, isB) }, onWord = { onWord(ch.version, it) },
+                        focus = focus.takeIf { ch.bookIdx == rc.bookIdx && ch.chapter == rc.chapter }, onFocus = onFocus, onReading = onReading, onTapAt = onTapAt)
                 }
                 rc.catalog.notice(ch.version)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 18.dp))

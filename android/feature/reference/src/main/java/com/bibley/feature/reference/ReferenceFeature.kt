@@ -3,6 +3,8 @@ package com.bibley.feature.reference
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Routes
+import com.bibley.core.ui.nav.SearchRow
+import com.bibley.core.ui.nav.SearchSources
 import com.bibley.feature.reference.ui.DictionaryEntryScreen
 import com.bibley.feature.reference.ui.DictionaryScreen
 import com.bibley.feature.reference.ui.FamilyTreeScreen
@@ -69,6 +71,14 @@ object RefRoutes {
 }
 
 object ReferenceFeature : Feature {
+    init {
+        // The reader's Search, "Dictionary" chip: Easton's entry names.
+        SearchSources.dictionary = { ctx, query ->
+            AndroidRefPlatform(ctx.applicationContext).graph().easton.search(query).take(30)
+                .map { SearchRow(it.term, it.kindLabel.ifEmpty { "Easton's Bible Dictionary" }, RefRoutes.DICTIONARY_ENTRY, mapOf("term" to it.term)) }
+        }
+    }
+
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(RefRoutes.HUB) { nav, _ -> ReferenceHubScreen(nav) },
         NativeScreen(RefRoutes.DICTIONARY) { nav, _ -> DictionaryScreen(nav) },

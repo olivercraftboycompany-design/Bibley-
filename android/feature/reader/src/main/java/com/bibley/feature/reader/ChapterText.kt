@@ -95,7 +95,8 @@ private fun blocks(ch: Chapter, sections: List<Pair<Int, String>>): List<Block> 
 
 @Composable
 fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, modifier: Modifier = Modifier, onWord: (OriginalWord) -> Unit = {},
-                focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}) {
+                focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {},
+                onTapAt: (Float) -> Unit = {}) {
     val c = Bibley.colors
     val body = MaterialTheme.typography.bodyLarge
     val bl = remember(chapter, decor.sections) { blocks(chapter, decor.sections) }
@@ -136,7 +137,12 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                     ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
                         modifier = width.padding(vertical = 2.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
                         val word = p.words.firstOrNull { off in it.first }?.second
-                        if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let { onVerse(it.second) }
+                        if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let {
+                            val l = layout
+                            val y = paraTop
+                            if (l != null && y != null) onTapAt(y + l.getLineBottom(l.getLineForOffset(off.coerceIn(0, l.layoutInput.text.length))))
+                            onVerse(it.second)
+                        }
                     }
                 }
             }

@@ -36,6 +36,10 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import com.bibley.core.ui.nav.Routes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -155,14 +159,30 @@ class ReaderInteractionTest {
         assertEquals(JsonObject(mapOf("v" to JsonPrimitive(2))), all["x-web-meta"])
         shot("verse-highlighted", look)
 
-        compose.onNodeWithText("Remove highlight").performClick()
+        compose.onNodeWithContentDescription("Remove highlight").performClick()
         compose.await(5_000) { json(WebKeys.HIGHLIGHTS)?.jsonObject?.containsKey("John-3-18") == false }
         assertNotNull(json(WebKeys.HIGHLIGHTS)!!.jsonObject["John-3-16"])
 
-        // "More…" hands the verse to the web's full verse sheet.
-        compose.onNodeWithText("More\u2026").performClick()
+        // The website's buttons, in its order.
+        listOf("Bookmark", "Copy", "Share", "Image", "Memorize", "Explain", "Study", "Notebook", "Friends", "Fellowship", "Cross-refs", "Fathers", "Commentary",
+            "Original", "Places").forEach { compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("versePanel"))).assertIsDisplayed() }
+        compose.onNode(hasText("Bookmark") and hasAnyAncestor(hasTestTag("versePanel"))).performClick()
+        compose.await(5_000) { json(WebKeys.VERSE_BOOKMARKS)?.jsonObject?.containsKey("John-3-18") == true }
+        val saved = json(WebKeys.VERSE_BOOKMARKS)!!.jsonObject["John-3-18"]!!.jsonObject
+        assertEquals("John 3:18", saved["ref"]!!.jsonPrimitive.content)
+        assertEquals("kjv", saved["version"]!!.jsonPrimitive.content)
+        compose.await(5_000) { compose.onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Saved").performClick()
+        compose.await(5_000) { json(WebKeys.VERSE_BOOKMARKS)?.jsonObject?.containsKey("John-3-18") == false }
+
+        // A button Bibley has no screen for presses the same button on the web's panel.
+        compose.onNodeWithText("Explain").performClick()
         compose.waitForIdle()
-        assertTrue(nav.scripts.single().contains("goTo(42,3,18)"))
+        assertTrue(nav.scripts.single().contains("goTo(42,3,18)") && nav.scripts.single().contains("data-a=\"ai\""))
+        assertNull(rc.selected)
+        compose.runOnIdle { rc.selected = 18 }
+        compose.onNodeWithText("Cross-refs").performClick()
+        assertEquals(Routes.AI_STUDY, nav.opened.last())
         assertNull(rc.selected)
     }
 
