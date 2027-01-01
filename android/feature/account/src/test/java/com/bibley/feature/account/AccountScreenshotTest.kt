@@ -90,10 +90,9 @@ class AccountScreenshotTest {
         http.on("GET /api/auth/me", 200, """{"ok":true,"user":{"id":"u1","username":"oliver_reads"},"synced_keys":1,"is_admin":true}""")
         val c = account(InMemoryKvStore(signedIn), BibleyLook.LIGHT)
         compose.waitUntil(5_000) { c.isAdmin }
-        compose.onNodeWithContentDescription("Restore from a backup").performClick()
         compose.onNodeWithContentDescription("Request unlimited").performClick()
         compose.onNodeWithContentDescription("Admin dashboard").performClick()
-        assertEquals(listOf(AccountWeb.RESTORE, AccountWeb.UNLIMITED, AccountWeb.ADMIN), nav.shown)
+        assertEquals(listOf(AccountWeb.UNLIMITED, AccountWeb.ADMIN), nav.shown)
     }
 
     private fun friends(look: BibleyLook, name: String) {

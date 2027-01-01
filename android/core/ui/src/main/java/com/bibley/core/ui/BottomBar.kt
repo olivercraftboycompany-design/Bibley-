@@ -44,7 +44,7 @@ val BibleyTabs = listOf(
 )
 
 @Composable
-fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Tab> = BibleyTabs, badges: Map<String, Int> = emptyMap()) {
+fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Tab> = BibleyTabs, badges: Map<String, Int> = emptyMap(), showLabels: Boolean = true) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().background(c.background)) {
         HorizontalDivider(color = c.border, thickness = 1.dp)
@@ -61,7 +61,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                             Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.size(20.dp))
                             TabBadge(badges[t.route] ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
                         }
-                        Text(t.label, color = tint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Clip,
+                        if (showLabels) Text(t.label, color = tint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Clip,
                             fontFamily = BibleyFonts.SourceSerif, modifier = Modifier.padding(top = 3.dp))
                     }
                 }

@@ -2,6 +2,10 @@ package com.bibley.feature.audio
 
 import com.bibley.core.model.Verse
 import com.bibley.core.model.store.InMemoryKvStore
+import com.bibley.core.model.store.KvStore
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +22,7 @@ class FakeRecorded : RecordedAudio {
     val plays = mutableListOf<Play>()
     val rates = mutableListOf<Float>()
     val prefetched = mutableListOf<String>()
-    var pos = 12.5
+    var pos: Double? = 12.5
     var stops = 0
     override fun play(url: String, atSec: Double?, frac: Double, rate: Float) { plays += Play(url, atSec, frac, rate) }
     override fun pause(): Double? = pos
@@ -96,6 +100,63 @@ class EnginesTest {
         n.pause(); n.seek(2); n.toggle()
         assertNull(rec.plays.last().at)
         assertEquals(Recordings.starts(john3.map { it.text })[2], rec.plays.last().frac, 1e-9)
+    }
+
+    @Test fun pauseBeforeRecordingStartsKeepsTheRequestedVerse() {
+        val rec = FakeRecorded().apply { pos = null }
+        val n = narrator(rec = rec)
+        n.play("bsb", 42, 3, from = 2)
+        val frac = rec.plays.last().frac
+        assertTrue(frac > 0.0)
+        n.pause(); n.resume()
+        assertNull(rec.plays.last().at)
+        assertEquals(frac, rec.plays.last().frac, 0.0)
+        rec.listener!!.onSystemPause(null)
+        n.resume()
+        assertNull(rec.plays.last().at)
+        assertEquals(frac, rec.plays.last().frac, 0.0)
+    }
+
+    @Test fun stopOrDismissDuringRecordingLookupDoesNotRestartAudio() {
+        for (resume in listOf(false, true)) {
+            val rec = FakeRecorded()
+            val dev = FakeSpeaker()
+            var delayed: Continuation<Unit>? = null
+            var block = false
+            val base = InMemoryKvStore()
+            val kv = object : KvStore by base {
+                override suspend fun get(key: String): String? {
+                    if (block && key == AudioKeys.NARRATION) suspendCoroutine<Unit> { delayed = it }
+                    return base.get(key)
+                }
+            }
+            val n = Narrator(CoroutineScope(Dispatchers.Unconfined), dev, AudioPrefs(kv),
+                loadChapter = { _, _, _ -> john3 }, recorded = rec)
+            n.play("bsb", 42, 3)
+            block = true
+            if (resume) { n.pause(); n.resume() } else n.seek(2)
+            assertEquals(PlayStatus.LOADING, n.state.value.status)
+            if (resume) n.dismiss() else n.stop()
+            block = false
+            delayed!!.resume(Unit)
+            assertEquals(1, rec.plays.size)
+            assertTrue(dev.spoken.isEmpty())
+            assertEquals(PlayStatus.STOPPED, n.state.value.status)
+        }
+    }
+
+    @Test fun seekingWithoutARecordingHonorsBibleyVoice() {
+        val rec = FakeRecorded(); val nat = FakeNatural(); val dev = FakeSpeaker()
+        var online = true
+        val n = Narrator(CoroutineScope(Dispatchers.Unconfined), dev, AudioPrefs(InMemoryKvStore()),
+            loadChapter = { _, _, _ -> john3 }, natural = nat, recorded = rec, online = { online })
+        n.play("bsb", 42, 3)
+        online = false
+        n.seek(2)
+        assertEquals(Engine.NATURAL, n.state.value.engine)
+        assertEquals(2, n.state.value.idx)
+        assertEquals(1, rec.plays.size)
+        assertTrue(dev.spoken.isEmpty())
     }
 
     @Test fun otherVersionsOfflineOrSwitchedOffUseAVoice() {

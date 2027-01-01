@@ -49,6 +49,9 @@ import com.bibley.core.ui.nav.Navigator
 import com.bibley.feature.settings.data.AppBackground
 import com.bibley.feature.settings.data.Backup
 import com.bibley.feature.settings.data.Tester
+import com.bibley.feature.settings.data.bool
+import com.bibley.feature.settings.data.num
+import com.bibley.feature.settings.data.str
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,6 +84,7 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
     val col = Bibley.colors
     val raw by c.raw(AppBackground.KEY).collectAsState(initial = null)
     val bg = AppBackground.get(raw)
+    val photo = rememberAppBgPhoto(c, nav, enabled = s.testerUnlocked)
     SettingsPage("Tester", onBack = { nav.back() }) {
         if (!s.testerUnlocked) { Note("Turn on the Tester menu to see this group."); return@SettingsPage }
         Experimental("Test versions of new designs. Each can be turned back off, and none of them touch your notes or highlights.")
@@ -98,16 +102,20 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
                     val on = p.id == bg.id
                     Column(Modifier.width(74.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
                         .clickable(role = Role.RadioButton) {
-                            if (p.id == "custom") nav.openWeb(WebScripts.settings("potter", "bgpick"))
+                            if (p.id == "custom" && photo.has != true) photo.pick()
                             else c.writeThen(nav, AppBackground.APPLY_JS) { AppBackground.set(c.kv, id = p.id) }
                         }.semantics { contentDescription = p.name }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(6.dp)).background(presetBrush(p)))
+                        val th = photo.thumb
+                        if (p.id == "custom" && th != null) androidx.compose.foundation.Image(th, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(6.dp)))
+                        else Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(6.dp)).background(presetBrush(p)))
                         Text(p.name, fontSize = 11.5.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) col.gold else col.ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
         }
-        BlockButton("Choose a photo from this device", SIcons.Palette) { nav.openWeb(WebScripts.settings("potter", "bgpick")) }
+        BlockButton("Choose a photo from this device", SIcons.Palette) { photo.pick() }
+        if (photo.has == true) BlockButton("Remove my photo", SIcons.Trash) { photo.askRemove = true }
         var dim by remember(bg.dim) { mutableFloatStateOf((bg.dim * 100).toFloat()) }
         Field("Overlay", "${dim.roundToInt()}%") {
             Slider(dim, { dim = (it / 2f).roundToInt() * 2f }, valueRange = 40f..92f, steps = 25,
@@ -115,8 +123,63 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
                 colors = SliderDefaults.colors(thumbColor = col.gold, activeTrackColor = col.gold, inactiveTrackColor = col.border, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 modifier = Modifier.semantics { contentDescription = "Overlay strength" })
         }
-        Note("Your own photo is chosen, shrunk and kept in the web part of Bibley; Choose a photo opens it there.")
+        photo.status?.let { Note(it) }
     }
+    AppBgPhotoDialogs(photo, c, nav)
+}
+
+/** pwAppBg's photo: the system photo picker, shrunk like setPhoto (1600 px, JPEG 85%), kept in the web's own store. */
+internal class AppBgPhoto {
+    var has by mutableStateOf<Boolean?>(null)
+    var thumb by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    var status by mutableStateOf<String?>(null)
+    var error by mutableStateOf<String?>(null)
+    var askRemove by mutableStateOf(false)
+    var pick: () -> Unit = {}
+}
+
+@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+@Composable
+internal fun rememberAppBgPhoto(c: SettingsController, nav: Navigator, enabled: Boolean): AppBgPhoto {
+    val st = remember { AppBgPhoto() }
+    val b64 = kotlin.io.encoding.Base64
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        val a = c.webQuery(nav, { n -> AppBackground.hasPhotoJs(n) }) ?: return@LaunchedEffect
+        st.has = a.bool("has") == true
+        st.thumb = a.str("thumb")?.substringAfter("base64,", "")?.takeIf { it.isNotEmpty() }?.let { runCatching { c.platform.decodeImage(b64.decode(it)) }.getOrNull() }
+        st.status = if (st.has == true) "Your photo is saved on this phone." else null
+    }
+    st.pick = c.platform.rememberPickPhoto { bytes ->
+        if (bytes == null) return@rememberPickPhoto
+        st.status = "Shrinking your photo\u2026"
+        c.scope.launch {
+            val p = c.platform.shrinkPhoto(bytes)
+            if (p == null) { st.status = null; st.error = "Couldn\u2019t open that picture"; return@launch }
+            val a = c.webQuery(nav, { n -> AppBackground.setPhotoJs(n, b64.encode(p.jpeg)) }, timeoutMs = 20_000)
+            val err = if (a == null) "Bibley couldn\u2019t save it just now. Try again in a moment." else a.str("err")
+            if (err != null) { st.status = if (st.has == true) "Your photo is saved on this phone." else null; st.error = err; return@launch }
+            st.has = true; st.thumb = c.platform.decodeImage(p.jpeg)
+            st.status = AppBackground.savedLine(a!!.num("w")?.toInt(), a.num("h")?.toInt(), a.num("bytes")?.toLong())
+            Notice.show("Background set")
+        }
+    }
+    return st
+}
+
+@Composable
+private fun AppBgPhotoDialogs(st: AppBgPhoto, c: SettingsController, nav: Navigator) {
+    st.error?.let { e -> BibleyDialog("Couldn\u2019t use that picture", e, dismissLabel = null, onConfirm = { st.error = null }, onDismiss = { st.error = null }) }
+    if (st.askRemove) BibleyDialog("Remove photo?", "Remove your photo from this phone? The background goes back to none.", confirmLabel = "Remove", danger = true,
+        onConfirm = {
+            st.askRemove = false
+            c.scope.launch {
+                val a = c.webQuery(nav, { n -> AppBackground.removePhotoJs(n) })
+                if (a == null || a.str("err") != null) { st.error = a?.str("err") ?: "Bibley couldn\u2019t remove it just now. Try again in a moment."; return@launch }
+                st.has = false; st.thumb = null; st.status = null
+                Notice.show("Photo removed")
+            }
+        }, onDismiss = { st.askRemove = false })
 }
 
 /** PAGES.tester: tools, build info, reset and hide. */
@@ -135,7 +198,7 @@ internal fun TesterPage(c: SettingsController, nav: Navigator) {
         Group("Tools") {
             NavRow(SIcons.Palette, "UI playground", "Every component in the current theme") { nav.open(SettingsRoutes.PLAYGROUND) }
             RowDivider()
-            NavRow(SIcons.Star, "Show What's new again") { nav.openWeb("(function(){try{window.BibleyStudio.whatsNew()}catch(e){}return true})()") }
+            NavRow(SIcons.Star, "Show What's new again") { nav.open(SettingsRoutes.WHATS_NEW) }
             RowDivider()
             NavRow(SIcons.Data, "Storage keys", "Read-only list with sizes") { nav.open(SettingsRoutes.KEYS) }
             RowDivider()

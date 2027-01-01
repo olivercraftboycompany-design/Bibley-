@@ -21,6 +21,8 @@ object Routes {
     const val NOTES = "notes"
     const val MORE = "more"
     const val AI = "ai"
+    /** Handled by the shell itself: hides or shows the system bars over the reader. */
+    const val FULLSCREEN = "app:fullscreen"
 
     // Routes other modules own, for menus and sheets that open them without depending on those modules.
     // The app's RoutesTest checks each one against its owner's constant.
@@ -49,6 +51,8 @@ object Routes {
     val REF_MAPS = web("reference-maps")
     /** Original words of one verse: b (0-based book), c, v, version. */
     val REF_WORDS = web("reference-words")
+    /** One Strong's dictionary entry: id (H430 / G26). */
+    val REF_WORD = web("reference-lexicon-word")
     /** feature:ai: Call Bibley, On-device models, study tools (tool = words|xref|fathers|comm, b, c, v, version), deep study (version, b, c), writing helper (mode, text, title, sel, where). */
     const val AI_CALL = "ai-call"; const val AI_MODELS = "ai-models"; const val AI_STUDY = "ai-study"; const val AI_DEEP_STUDY = "ai-deep-study"; const val AI_WRITE = "ai-write"
 

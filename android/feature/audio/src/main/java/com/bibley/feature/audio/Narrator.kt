@@ -4,6 +4,7 @@ import com.bibley.core.model.Books
 import com.bibley.core.model.Verse
 import com.bibley.core.ui.nav.NowReading
 import com.bibley.core.ui.nav.Playback
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,7 +51,10 @@ interface NaturalVoice : Speaker {
     fun download()
 }
 
-enum class PlayStatus { STOPPED, LOADING, PLAYING, PAUSED }
+enum class PlayStatus {
+    STOPPED, LOADING, PLAYING, PAUSED;
+    internal val wantsAudio: Boolean get() = this == PLAYING || this == LOADING
+}
 
 /** Which voice is reading (the web's engLabel): the recorded human narration, Bibley Voice, or the device voice. */
 enum class Engine { DEVICE, NATURAL, RECORDED }
@@ -119,6 +123,7 @@ class Narrator(
     private val natural: NaturalVoice? = null,
     private val recorded: RecordedAudio? = null,
     private val online: () -> Boolean = { true },
+    private val preparePlayback: suspend () -> Boolean = { true },
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
@@ -127,6 +132,7 @@ class Narrator(
     private var lines: List<DramaLine> = emptyList()
     private var token = 0
     private var loading: Job? = null
+    private var moveReader = false
     /** Where a paused recording goes on from (seconds), null to start at the verse. */
     private var recAt: Double? = null
     /** Bibley Voice holds its sound (pause that goes on mid-sentence). */
@@ -143,7 +149,6 @@ class Narrator(
         }
         speaker.listener = l
         natural?.listener = l
-        recorded?.listener = RecListener()
         scope.launch { val r = prefs.rateNow(); set { copy(rate = r) } }
         natural?.let { nv -> scope.launch { nv.model.collect { waitLine(it) } } }
     }
@@ -178,30 +183,46 @@ class Narrator(
     }
 
     /** Listen: reads this chapter from verse index [from]. */
-    fun play(version: String, bookIdx: Int, chapter: Int, from: Int = 0) = start(version, bookIdx, chapter, from, null)
+    fun play(version: String, bookIdx: Int, chapter: Int, from: Int = 0) = start(version, bookIdx, chapter, from)
 
-    private fun start(version: String, bookIdx: Int, chapter: Int, from: Int, at: Double?) {
+    private fun start(version: String, bookIdx: Int, chapter: Int, from: Int, move: Boolean = false) {
         val t = ++token
-        halt()
         loading?.cancel()
-        recAt = null; soft = false
+        halt()
+        verses = emptyList(); lines = emptyList()
+        recAt = null; soft = false; moveReader = move
         set { PlayerState(PlayStatus.LOADING, version, bookIdx, chapter, from, 0, 0, rate, null) }
         loading = scope.launch {
-            val r = prefs.rateNow()
-            val vs = runCatching { loadChapter(version, bookIdx, chapter) }.getOrDefault(emptyList())
+            val ready = preparePlayback()
             if (t != token) return@launch
-            verses = vs
+            if (!ready) { pause(); return@launch }
+            if (move) {
+                onChapter(version, bookIdx, chapter)
+                if (t != token) return@launch
+                moveReader = false
+            }
+            val r = prefs.rateNow()
+            val vs = try { loadChapter(version, bookIdx, chapter) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { emptyList() }
+            if (t != token) return@launch
             if (vs.isEmpty()) {
                 set { copy(status = PlayStatus.STOPPED, rate = r, error = "This chapter couldn't load, so it can't be read aloud right now") }
                 return@launch
             }
-            set { copy(count = vs.size, rate = r) }
-            val i = from.coerceIn(0, vs.size - 1)
+            val i = from.coerceIn(0, vs.lastIndex)
             val url = recordingFor(version, bookIdx, chapter)
+            val ask = url == null && needsAsk()
+            val engine = if (url == null && !ask && naturalOk(version)) Engine.NATURAL else Engine.DEVICE
+            if (t != token) return@launch
             when {
-                url != null -> playRecording(url, i, at)
-                needsAsk() -> set { copy(status = PlayStatus.STOPPED, idx = i, ask = true) }
-                else -> speakFrom(i, if (naturalOk(version)) Engine.NATURAL else Engine.DEVICE)
+                ask -> { verses = vs; set { copy(status = PlayStatus.STOPPED, count = vs.size, rate = r, idx = i, ask = true) } }
+                else -> {
+                    verses = vs
+                    set { copy(count = vs.size, rate = r) }
+                    if (t != token) return@launch
+                    if (url != null) playRecording(url, i, null) else speakFrom(i, engine)
+                }
             }
         }
     }
@@ -209,10 +230,11 @@ class Narrator(
     /** The answer to "Use Bibley Voice?": download it, or keep the device voice (saved for the web too). */
     fun answerAsk(download: Boolean) {
         val s = _state.value
+        val t = token
         set { copy(ask = false) }
         scope.launch {
             prefs.setVoicePrefs(asked = true, device = !download)
-            if (s.active) play(s.version, s.bookIdx, s.chapter, s.idx)
+            if (s.active && t == token) play(s.version, s.bookIdx, s.chapter, s.idx)
         }
     }
 
@@ -221,42 +243,45 @@ class Narrator(
     private fun playRecording(url: String, i: Int, at: Double?) {
         val rec = recorded ?: return
         val t = ++token
-        recToken = t; recFrom = i
+        rec.listener = RecListener(t)
+        recFrom = i
         starts = Recordings.starts(verses.map { it.text })
         val s = _state.value
         set { copy(status = PlayStatus.PLAYING, engine = Engine.RECORDED, reader = Recordings.reader(s.version), started = false, speaker = "", wait = null,
             idx = i, verse = verses[i].number, error = null) }
+        if (t != token) return
         rec.play(url, at, if (i > 0) starts[i] else 0.0, Recordings.playbackRate(s.rate))
     }
 
-    private var recToken = 0
     private var recFrom = 0
     private var starts = DoubleArray(0)
 
-    private inner class RecListener : RecordedAudio.Listener {
-        private fun live(): Boolean = recToken == token && _state.value.engine == Engine.RECORDED && _state.value.status == PlayStatus.PLAYING
+    private inner class RecListener(private val t: Int) : RecordedAudio.Listener {
+        private fun live(): Boolean = t == token && _state.value.engine == Engine.RECORDED && _state.value.status == PlayStatus.PLAYING
         override fun onStart() { scope.launch {
             if (!live()) return@launch
             set { copy(started = true) }
             val s = _state.value
             val nx = if (prefs.keepPlaying()) nextTarget(s.bookIdx, s.chapter) else null
-            if (nx != null && prefs.recordingsOn() && online()) Recordings.url(s.version, nx.first, nx.second)?.let { recorded?.prefetch(it) }
+            if (nx != null && prefs.recordingsOn() && online() && live()) Recordings.url(s.version, nx.first, nx.second)?.let { recorded?.prefetch(it) }
         } }
         override fun onTime(frac: Double) { scope.launch {
             if (!live() || verses.isEmpty()) return@launch
             val i = maxOf(recFrom, Recordings.verseAt(starts, frac)).coerceIn(0, verses.lastIndex)
             if (i != _state.value.idx) set { copy(idx = i, verse = verses[i].number) }
         } }
-        override fun onEnd() { scope.launch { if (live()) chapterDone() } }
+        override fun onEnd() { scope.launch { if (live()) chapterDone(t) } }
         override fun onFail(message: String, frac: Double) { scope.launch {
             if (!live()) return@launch
             val s = _state.value
             failedRec += recKey(s.version, s.bookIdx, s.chapter)
             val from = if (frac > 0) Recordings.verseAt(starts, frac) else recFrom
-            notice("The recorded reading couldn't play, so ${if (naturalOk(s.version)) "Bibley Voice" else "your device's voice"} is reading instead")
-            speakFrom(from.coerceIn(0, verses.lastIndex), if (naturalOk(s.version)) Engine.NATURAL else Engine.DEVICE)
+            val useNatural = naturalOk(s.version)
+            if (!live()) return@launch
+            notice("The recorded reading couldn't play, so ${if (useNatural) "Bibley Voice" else "your device's voice"} is reading instead")
+            speakFrom(from.coerceIn(0, verses.lastIndex), if (useNatural) Engine.NATURAL else Engine.DEVICE)
         } }
-        override fun onSystemPause(atSec: Double) { scope.launch {
+        override fun onSystemPause(atSec: Double?) { scope.launch {
             if (!live()) return@launch
             token++
             recAt = atSec
@@ -278,7 +303,8 @@ class Narrator(
         set { copy(status = PlayStatus.PLAYING, engine = engine, idx = i, verse = verses[i].number, error = null, reader = "", started = true,
             speaker = first?.speaker ?: "", wait = if (engine == Engine.NATURAL) waitText(natural?.model?.value) else null,
             voiceName = BibleyVoices.firstOrNull { it.id == currentVoice }?.name ?: "Heart") }
-        if (lines.isEmpty()) { scope.launch { chapterDone() }; return }
+        if (t != token || _state.value.status != PlayStatus.PLAYING) return
+        if (lines.isEmpty()) { scope.launch { chapterDone(t) }; return }
         val rate = s.rate.toFloat()
         if (engine == Engine.NATURAL) { natural!!.voice = currentVoice; scope.launch { prefs.markUsed() } }
         voiceFor(engine).speak(lines.mapIndexed { k, l -> "$t:$k" to l.text }, rate)
@@ -304,7 +330,7 @@ class Narrator(
     /** The download pill's "Use device voice": stop waiting for Bibley Voice and read on with the device voice. */
     fun useDeviceVoice() {
         val s = _state.value
-        if (s.engine != Engine.NATURAL || verses.isEmpty()) return
+        if (s.status != PlayStatus.PLAYING || s.engine != Engine.NATURAL || verses.isEmpty()) return
         natural?.stop()
         speakFrom(s.idx.coerceIn(0, verses.lastIndex), Engine.DEVICE)
     }
@@ -324,7 +350,7 @@ class Narrator(
     private fun done(id: String) {
         val (t, k) = parse(id) ?: return
         if (t != token || _state.value.status != PlayStatus.PLAYING || k != lines.lastIndex) return
-        scope.launch { chapterDone() }
+        scope.launch { chapterDone(t) }
     }
 
     private fun failed(id: String) {
@@ -334,6 +360,11 @@ class Narrator(
         if (s.engine == Engine.NATURAL) {
             // Bibley Voice couldn't play: the device voice reads on from that line (bibley-drama.js fallback)
             natural?.stop()
+            if (s.status != PlayStatus.PLAYING) {
+                soft = false
+                set { copy(engine = Engine.DEVICE, wait = null) }
+                return
+            }
             notice("Bibley Voice couldn't play here, so your device's voice is reading")
             val from = lines.getOrNull(k)?.verseIdx ?: s.idx
             speakFrom(from.coerceIn(0, verses.lastIndex), Engine.DEVICE)
@@ -346,6 +377,8 @@ class Narrator(
 
     /** The voice could not start at all (no text-to-speech engine on the device). */
     fun unavailable() {
+        val s = _state.value
+        if (s.status != PlayStatus.PLAYING || s.engine != Engine.DEVICE) return
         token++
         set { copy(status = PlayStatus.STOPPED, error = "Read-aloud isn't available on this device") }
     }
@@ -357,14 +390,14 @@ class Narrator(
     }
 
     /** The next chapter, or the next reading in today's plan when this chapter is one of them (bibley-drama.js nextTarget). */
-    private fun nextTarget(b: Int, c: Int): Pair<Int, Int>? = Playback.nextReading?.invoke(b, c) ?: nextChapter(b, c)
+    private suspend fun nextTarget(b: Int, c: Int): Pair<Int, Int>? = Playback.nextReading?.invoke(b, c) ?: nextChapter(b, c)
 
-    private suspend fun chapterDone() {
+    private suspend fun chapterDone(t: Int) {
+        if (t != token || _state.value.status != PlayStatus.PLAYING) return
         val s = _state.value
         val nx = if (prefs.keepPlaying()) nextTarget(s.bookIdx, s.chapter) else null
-        if (nx == null) { stop(); return }
-        onChapter(s.version, nx.first, nx.second)
-        play(s.version, nx.first, nx.second, 0)
+        if (t != token || _state.value.status != PlayStatus.PLAYING) return
+        if (nx == null) stop() else start(s.version, nx.first, nx.second, 0, move = true)
     }
 
     /** Silences every engine (the web's ttsStop). */
@@ -374,6 +407,14 @@ class Narrator(
 
     fun pause() {
         val s = _state.value
+        if (s.status == PlayStatus.LOADING) {
+            token++
+            loading?.cancel()
+            halt()
+            soft = false
+            set { copy(status = PlayStatus.PAUSED) }
+            return
+        }
         if (s.status != PlayStatus.PLAYING) return
         if (s.engine == Engine.NATURAL && natural?.pauseAudio() == true) {
             // the sound is held, so its callbacks stay valid for Play (a held line can't start or end)
@@ -388,24 +429,43 @@ class Narrator(
 
     fun resume(): Boolean {
         val s = _state.value
-        if (s.status != PlayStatus.PAUSED || verses.isEmpty()) return false
-        if (soft && natural?.resumeAudio() == true) {
-            // the held sound goes on; its callbacks carry the old token, so take it back
-            soft = false
-            set { copy(status = PlayStatus.PLAYING) }
-            return true
-        }
-        soft = false
-        val i = s.idx.coerceIn(0, verses.lastIndex)
-        if (s.engine == Engine.RECORDED) {
-            val at = recAt
+        if (s.status != PlayStatus.PAUSED) return false
+        if (verses.isEmpty()) {
+            start(s.version, s.bookIdx, s.chapter, s.idx, moveReader)
+        } else if (s.engine == Engine.RECORDED) {
+            restartRecording(s, s.idx, recAt)
+        } else {
+            val t = token
             set { copy(status = PlayStatus.LOADING) }
-            scope.launch {
-                val url = recordingFor(s.version, s.bookIdx, s.chapter)
-                if (url != null) playRecording(url, i, at) else speakFrom(i, if (naturalOk(s.version)) Engine.NATURAL else Engine.DEVICE)
+            loading = scope.launch {
+                val ready = preparePlayback()
+                if (t != token) return@launch
+                if (!ready) { pause(); return@launch }
+                if (soft && natural?.resumeAudio() == true) {
+                    soft = false
+                    set { copy(status = PlayStatus.PLAYING) }
+                } else speakFrom(s.idx, _state.value.engine)
             }
-        } else speakFrom(i, s.engine)
+        }
         return true
+    }
+
+    /** Resolve the recording and fallback before launching either, and only if this request is still current. */
+    private fun restartRecording(s: PlayerState, i: Int, at: Double?) {
+        val t = ++token
+        loading?.cancel()
+        recorded?.stop()
+        recAt = at
+        set { copy(status = PlayStatus.LOADING, idx = i, verse = verses[i].number) }
+        loading = scope.launch {
+            val ready = preparePlayback()
+            if (t != token) return@launch
+            if (!ready) { pause(); return@launch }
+            val url = recordingFor(s.version, s.bookIdx, s.chapter)
+            val engine = if (url == null && naturalOk(s.version)) Engine.NATURAL else Engine.DEVICE
+            if (t != token) return@launch
+            if (url != null) playRecording(url, i, at) else speakFrom(i, engine)
+        }
     }
 
     /** The big button: pause, go on, or start the chapter again. */
@@ -415,13 +475,14 @@ class Narrator(
             PlayStatus.PLAYING -> pause()
             PlayStatus.PAUSED -> resume()
             PlayStatus.STOPPED -> if (s.active) play(s.version, s.bookIdx, s.chapter, if (s.ask) s.idx else 0)
-            PlayStatus.LOADING -> Unit
+            PlayStatus.LOADING -> pause()
         }
     }
 
     fun seek(i: Int) {
         val s = _state.value
-        if (verses.isEmpty() || s.status == PlayStatus.LOADING || s.status == PlayStatus.STOPPED) return
+        if (verses.isEmpty() || s.status == PlayStatus.STOPPED ||
+            (s.status == PlayStatus.LOADING && s.engine != Engine.RECORDED)) return
         val n = i.coerceIn(0, verses.lastIndex)
         if (s.status == PlayStatus.PAUSED) {
             if (soft) { natural?.stop(); soft = false }
@@ -429,12 +490,7 @@ class Narrator(
             set { copy(idx = n, verse = verses[n].number) }
             return
         }
-        if (s.engine == Engine.RECORDED) {
-            scope.launch {
-                val url = recordingFor(s.version, s.bookIdx, s.chapter)
-                if (url != null) playRecording(url, n, null) else speakFrom(n, Engine.DEVICE)
-            }
-        } else speakFrom(n, s.engine)
+        if (s.engine == Engine.RECORDED) restartRecording(s, n, null) else speakFrom(n, s.engine)
     }
 
     fun prevVerse() = seek(_state.value.idx - 1)
@@ -445,8 +501,7 @@ class Narrator(
         val s = _state.value; if (!s.active) return
         val to = if (dir < 0) prevChapter(s.bookIdx, s.chapter) else nextChapter(s.bookIdx, s.chapter)
         if (to == null) return
-        scope.launch { onChapter(s.version, to.first, to.second) }
-        play(s.version, to.first, to.second, 0)
+        start(s.version, to.first, to.second, 0, move = true)
     }
 
     /** The speed button: next speed, saved for the web too. A recording changes speed in place; a voice starts the verse again. */

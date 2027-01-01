@@ -69,13 +69,15 @@ object Wisdom {
 
     /** Redraw shortly after midnight. Non-waking and inexact, so no extra permission or battery cost. */
     fun scheduleRollover(c: Context) {
-        val next = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 1); set(Calendar.MILLISECOND, 0)
-        }
         c.getSystemService(AlarmManager::class.java)
-            .setWindow(AlarmManager.RTC, next.timeInMillis, 10 * 60_000L, rolloverIntent(c))
+            .setWindow(AlarmManager.RTC, nextRollover(), 10 * 60_000L, rolloverIntent(c))
     }
+
+    /** One second past the next local midnight. */
+    fun nextRollover(now: Calendar = Calendar.getInstance()): Long = (now.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 1); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
     fun cancelRollover(c: Context) {
         c.getSystemService(AlarmManager::class.java).cancel(rolloverIntent(c))

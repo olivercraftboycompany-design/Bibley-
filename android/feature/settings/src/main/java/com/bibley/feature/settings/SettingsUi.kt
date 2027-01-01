@@ -75,6 +75,10 @@ private fun NoticeBar(modifier: Modifier) {
     }
 }
 
+/** The notice line for full-screen pages that don't use [SettingsPage]. */
+@Composable
+internal fun NoticeHost(modifier: Modifier) = NoticeBar(modifier)
+
 @Composable
 internal fun SettingsPage(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {

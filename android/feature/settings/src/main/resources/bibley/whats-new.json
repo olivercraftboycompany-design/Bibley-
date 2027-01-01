@@ -1,0 +1,1401 @@
+{
+ "source": "bibley-studio.js",
+ "appVersion": "10.10.20",
+ "seenKey": "bibley_seen_version",
+ "log": [
+  {
+   "v": "10.10.20",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "A new voice for Bibley AI",
+     "d": "The chat and Study Assistant now talk like a real person, give the verses behind every answer, stay truthful and fair when Christians disagree, and use only the Bible plus six approved sources: Strong's Concordance, the Treasury of Scripture Knowledge, Easton's Bible Dictionary, Josephus, the Nicene Creed and Matthew Henry."
+    }
+   ]
+  },
+  {
+   "v": "10.10.19",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "A more lifelike loader",
+     "d": "The loading Bible now has a leather cover, page thickness, shading at the spine, a soft shadow, light rays and three pages that curl as they turn."
+    }
+   ]
+  },
+  {
+   "v": "10.10.18",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "New loading animation",
+     "d": "While a chapter opens, the Bibley book now opens, turns a page and the cross glows, instead of grey flickering bars."
+    }
+   ]
+  },
+  {
+   "v": "10.10.17",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bottom bar stays put",
+     "d": "The tabs at the bottom no longer swap places as you use the app. They always follow your order from The Potter’s Wheel, and whatever doesn’t fit goes under More."
+    }
+   ]
+  },
+  {
+   "v": "10.10.16",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Thinner side lines",
+     "d": "The thick coloured bar on the left of notes, quotes and warning boxes is gone. Every box now has the same thin line all the way round, so nothing covers the words."
+    }
+   ]
+  },
+  {
+   "v": "10.10.15",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Meet Bibley Xeon",
+     "d": "A new pick in the AI picker under Bibley Cloud: Bibley Xeon, Bibley's own small AI, made for fast answers."
+    }
+   ]
+  },
+  {
+   "v": "10.10.14",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "A tidier Potter’s Wheel",
+     "d": "The Potter’s Wheel now opens to a short list: Colours & theme, Text & reading, Home screen, and Opening & wallpaper, each showing what you have set right now. Tap one to open it, and Back brings you to the list. Search in Settings still takes you straight to any setting."
+    }
+   ]
+  },
+  {
+   "v": "10.10.13",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Tidier book search",
+     "d": "Type in the Books search and everything it could mean shows in one list: Go to the verse or chapter first, then matching books, then search the verse text or find verses with AI. The Old / New tabs and bookmarks step aside while you type, and Enter opens the top row."
+    }
+   ]
+  },
+  {
+   "v": "10.10.12",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley-styled time picker",
+     "d": "Every time setting, like the Night mode schedule, quiet hours, the daily verse and calendar events, now opens Bibley's own time picker in your theme: scroll wheels for the hour and minutes, AM or PM, and a keyboard button to type the time instead."
+    },
+    {
+     "t": "Study Assistant: more accurate answers",
+     "d": "Questions about a Hebrew or Greek word now use Bibley's own Strong's dictionary and original-language text for the verses you ask about, so John 21's two words for love come out right. Answers with no verses are no longer marked “Unchecked”, a made-up reference like “Hezekiah 4:2” gets a plain “there's no such book”, and quotes from Bibley API's smaller backup model that don't match the Bible are removed."
+    },
+    {
+     "t": "Faster answers when the cloud is down",
+     "d": "If Bibley API can't be reached and you're signed in, Bibley Cloud on Bibley's own server answers instead; if that can't either (or you're signed out), Bibley 3.0 on your phone answers. Either way it takes at most about 20 seconds (it used to take nearly a minute), and the answer says so."
+    },
+    {
+     "t": "Small Study Assistant fixes",
+     "d": "Type “Open Romans 8” (or go to / read) in the chat to jump there, like on a call. Passages that run into the next chapter, like John 7:53–8:11, show in full. Related verses no longer match parts of words (“sons” in “seasons”). The Android download banner stays out of the way of the chat box and Send."
+    }
+   ]
+  },
+  {
+   "v": "10.10.11",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "ESV and more English Bibles",
+     "d": "The ESV is back with no key or setup needed, joined by seven more English Bibles, including the Septuagint, the Peshitta and the Good News Translation."
+    },
+    {
+     "t": "New translation picker",
+     "d": "Tap the translation button for a clean, searchable list that matches your theme, with a check on the one you're reading."
+    }
+   ]
+  },
+  {
+   "v": "10.10.10",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "More translations are back",
+     "d": "The NKJV, NLT, NASB, CSB, The Message, the Amplified Bible and the other popular translations are back in the version picker, so you can read them again (the ESV is no longer offered; if you were reading it, Bibley opens the KJV instead)."
+    }
+   ]
+  },
+  {
+   "v": "10.10.9",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Cleaner Bible text",
+     "d": "Psalm titles are back (including Psalm 51 in the KJV), Song of Songs speaker names and \"Selah\" are set apart from the verses, missing spaces and stray ¶ marks are gone, and verses a translation leaves out now say so instead of vanishing."
+    }
+   ]
+  },
+  {
+   "v": "10.10.8",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Hebrew and Greek words match your verse",
+     "d": "The Hebrew and Greek words in \"In this verse\" now match the verse you're reading in any translation, including the Douay-Rheims Psalms and the Hebrew numbering of Malachi and Joel. They show each word's grammar, say the Greek comes from the Scrivener 1894 Textus Receptus, and note where your translation's Greek differs. Deuteronomy 6:5 now reads \"you will love\", not \"lover\"."
+    }
+   ]
+  },
+  {
+   "v": "10.10.7",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bible verses in AI answers are always real",
+     "d": "AI answers now show Bible verses straight from Bibley's own Bibles. The AI only names the verses, Bibley checks they exist and shows the real words, and anything it can't check is clearly marked \"Unchecked AI answer\"."
+    }
+   ]
+  },
+  {
+   "v": "10.10.6",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "A Privacy page that tells you everything",
+     "d": "Settings > Privacy now says, in plain words, exactly what leaves your phone, where it goes and when: for reading, each way of asking the AI, Call Bibley, your account, Friends and notifications."
+    },
+    {
+     "t": "Memory is your choice",
+     "d": "What Bibley remembers about you now has an on/off switch. It starts off when you're not signed in. When it's off, nothing about you is sent with your questions."
+    },
+    {
+     "t": "Backup AI services get less",
+     "d": "If Bibley's main AI is busy, the free public backup services now only get your current question, never what Bibley remembers about you or your earlier messages."
+    },
+    {
+     "t": "For everyone",
+     "d": "Bibley's AI no longer assumes who you are or how old you are. It just stays kind and clear for everyone."
+    }
+   ]
+  },
+  {
+   "v": "10.10.5",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley Cloud stays Bibley",
+     "d": "Bibley Cloud now always answers as Bibley, the Bible study helper, whatever a message asks it to become. It kindly says no to things like writing code or doing homework for you, and offers to help you understand instead."
+    },
+    {
+     "t": "Fair for everyone",
+     "d": "Bibley Cloud's free daily answers are shared more fairly, so one person can't use them all up. If a lot of questions come from your network in one day, Bibley on your phone answers until the next day."
+    }
+   ]
+  },
+  {
+   "v": "10.10.4",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibles you can trust to be shared fairly",
+     "d": "Bibley now only offers translations it is allowed to show. The 15 Bibles you can save on your phone are public domain or openly licensed, and every translation now shows its licence. Some copyrighted translations (like the NKJV, NLT and NASB) came from a site that had no permission to share them, so they're gone."
+    },
+    {
+     "t": "If you were reading one of those",
+     "d": "Bibley switches you to a free translation that's close to it (for example the KJV for the NKJV) and tells you once. Your highlights, notes and bookmarks are all still there."
+    },
+    {
+     "t": "ESV and NET",
+     "d": "The ESV still works with your own free key from api.esv.org, and the NET Bible reads online with its publisher's permission. Neither is saved on your phone, and the ESV's words are never sent to an AI, as Crossway asks."
+    }
+   ]
+  },
+  {
+   "v": "10.10.3",
+   "date": "December 2026",
+   "phase": {
+    "n": 2,
+    "title": "More dependable, Scripture first",
+    "intro": "Phase 2 is complete: Bibley is more dependable and puts Scripture first. Growth comes next, now that the basics work well.",
+    "steps": [
+     {
+      "t": "Questions go to the right AI tool",
+      "done": true
+     },
+     {
+      "t": "Offline saves tell the truth",
+      "done": true
+     },
+     {
+      "t": "Answers cite Scripture and mark interpretation",
+      "done": true
+     },
+     {
+      "t": "Reading fixes and simpler navigation",
+      "done": true
+     },
+     {
+      "t": "Hebrew and Greek meaning in the verse",
+      "done": true
+     }
+    ]
+   },
+   "items": [
+    {
+     "t": "A check means the words are right",
+     "d": "When an AI answer quotes the Bible, Bibley now checks the quoted words against the Bibles on your phone. The green check only appears when the words really match the verse. A reference on its own is a plain chip you can tap to read, and words that don’t match are marked “not found” or “not the exact words”."
+    },
+    {
+     "t": "Made-up verses are called out",
+     "d": "Verses or books that don’t exist (like John 22 or 2 Hezekiah) are marked in red, and an answer with Scripture that doesn’t check out now says Unchecked AI answer at the top, so you know to read the verses yourself."
+    },
+    {
+     "t": "More honest answers",
+     "d": "Bibley’s AI is now told to say so when a question assumes a verse that isn’t in the Bible, to mention when the earliest manuscripts don’t include a passage (like the end of Mark), and to admit when it isn’t sure."
+    }
+   ]
+  },
+  {
+   "v": "10.10.2",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Safer chats",
+     "d": "Everything you type in the Study Assistant now always shows exactly as you typed it, and saved chats, call transcripts and answers are cleaned before they appear, so nothing hidden in a message can run in the app. Follow-up suggestions are checked the same way."
+    },
+    {
+     "t": "Nothing changes for you",
+     "d": "Your chats, calls and history are all still there and look the same."
+    }
+   ]
+  },
+  {
+   "v": "10.10.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Help comes first",
+     "d": "If you ever tell Bibley you might hurt yourself or someone else, that someone is hurting you, or that there’s a medical emergency, Bibley stops and puts people first: it asks if you’re safe right now and shows how to reach help straight away (call or text 988, call 911, or text HOME to 741741), and encourages you to tell a trusted adult. It works the same in every AI mode, on calls with Bibley, and even offline. A verse of comfort is there if you want it, after that."
+    },
+    {
+     "t": "Still answers your questions",
+     "d": "Questions about the Bible’s hard stories, like why Judas or Saul died, are answered as before. A question like “is suicide a sin?” gets a real answer, with a short note about where to find help first."
+    }
+   ]
+  },
+  {
+   "v": "10.10",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Hebrew and Greek in every verse",
+     "d": "Tap a verse, then Study. Right under the verse, In this verse shows the words it was first written in, in order: the English meaning, the Hebrew or Greek word, how to say it, its Strong’s number and what it means right here. In John 3:16, “loved” is ἠγάπησεν (ēgapēsen), from agapaō, to love."
+    },
+    {
+     "t": "Tap a word to go deeper",
+     "d": "Tap any word for its full dictionary entry: what it means, how the King James renders it and the other verses that use it. Back brings you right to your verse. It works in every translation, the Psalm titles are there with verse 1, and once you’ve looked at a book it works offline too."
+    },
+    {
+     "t": "Thank you, STEPBible",
+     "d": "The Hebrew and Greek data comes from STEPBible.org (Tyndale House), shared under CC BY 4.0."
+    }
+   ]
+  },
+  {
+   "v": "10.9.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "The Potter’s Wheel",
+     "d": "Every way to make Bibley yours is now in one place: themes and colours, fonts and text size, verse numbers and red letters, the bottom bar and Today cards, your welcome screen and verse wallpapers. Find it in Settings or More > The Potter’s Wheel. Your choices are all kept just as they were."
+    }
+   ]
+  },
+  {
+   "v": "10.9",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Go straight to any verse",
+     "d": "Tap the search icon (or the search box in Books) and type a reference the way you'd jot it down: “rom 8 28”, “ps23”, “1 cor 13”, “jn3:16” or “song 2”. Bibley shows Go to Romans 8:28 at the top; tap it or press Enter and you're there, right at the verse. Short names and small typos are fine, and typing words still searches the Bible as before."
+    },
+    {
+     "t": "Each translation keeps your place",
+     "d": "Reading Romans in the KJV and Psalms in the WEB? Switch translation and Bibley takes you back to where you were in that one, with a Stay button if you'd rather keep the chapter you're on. Switching to a translation you haven't read yet keeps you on the same verse instead of jumping to the top."
+    },
+    {
+     "t": "Back to the verse you were reading",
+     "d": "Close Bibley and open it again and you land on the verse you were reading, not just the chapter. Continue reading on Today works the same as before."
+    },
+    {
+     "t": "A tidier More menu",
+     "d": "The three-dots menu is now in groups (Read, Listen, Study, Grow and App), so things are easier to find. Everything that was there is still there."
+    },
+    {
+     "t": "Reading fixes",
+     "d": "Fixed: tapping through chapters quickly or switching translation while a chapter was still loading could show the wrong chapter's words under the title. In Compare, the second translation now follows when you go to the next or previous chapter."
+    },
+    {
+     "t": "Answers that talk with you",
+     "d": "Ask the Study Assistant a question and it now answers like a friend first, then shows Scripture (the verses behind it), Interpretation, and For your life, a few practical, kind steps for you. Answers that used headings or bold labels are now split into the right parts, and a quoted passage like Matthew 7:21-23 counts as cited."
+    }
+   ]
+  },
+  {
+   "v": "10.8",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Questions go to the right place",
+     "d": "Ask “can you explain John 3:16?”, “tell me about Psalm 23”, “break down Romans 8” or “what does this chapter mean?” and Bibley now explains the passage instead of only showing it. “What does love mean in 1 John 4:8?” opens the word in that verse, “what does it mean to fear God?” gets a real answer, and books with a number (1 John, 2 Timothy, 1 Corinthians) are found in any question, where before “what does 1 John 4:8 say” showed John 4:8."
+    },
+    {
+     "t": "Offline Bibles you can trust",
+     "d": "Settings > Reading > Offline Bibles shows what is really on your phone, checked right then: Saved, Partly saved (how many chapters), or Not saved with the reason. Save any of the 15 whole-Bible files (public domain or openly licensed) for offline with one tap, or remove it. If a Bible can't be saved (for example when your phone's storage is full) Bibley now tells you instead of quietly saying it's saved, and Bibley 3.0's Download for offline and Bibley Search only say “saved” once every file is really there."
+    },
+    {
+     "t": "Scripture first in every answer",
+     "d": "Study Assistant answers now keep what the Bible says apart from what it means: a green “Scripture says” part with a verse for each point, then “Interpretation”, which says whose reading it is (for example many Protestants, Catholic teaching or Augustine) or that it's Bibley's own summary. Every verse is a button you can tap to read it, and it is checked: ✓ real, ⚠ made up or a quote that isn't in that verse, ? couldn't be checked yet (now checked against the King James text on your phone when you're offline). A claim with no verse behind it is marked “no verse cited”."
+    }
+   ]
+  },
+  {
+   "v": "10.5",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Dramatized Audio Bible",
+     "d": "Tap Listen on a chapter and it is read like an audio drama: a narrator for the story, and a different voice for God, Jesus, Moses, David, Paul, Peter, the women of the Bible, crowds and everyone else who speaks. Bibley works out who is speaking in each verse, and every character keeps the same voice across the whole Bible."
+    },
+    {
+     "t": "A player in the reader",
+     "d": "Play and pause, go back or forward a verse, change the speed, switch between dramatized and one narrator, and open Voices to hear each character and pick a different voice. The verse being read is highlighted and kept on screen, and reading carries on into the next chapter (or the next reading in today's plan)."
+    },
+    {
+     "t": "Voices on your phone or online",
+     "d": "Bibley Voice gives each character their own natural voice right on your phone. Turn on Studio voices in Settings > Audio for online voices; if they can't be reached, Bibley Voice or your device's voice carries on by itself."
+    },
+    {
+     "t": "Call Bibley works in the Android app again",
+     "d": "Calls no longer stop at “Didn't catch that because of a connection problem.” If Bibley's server can't be reached, Bibley quietly tries a backup server and tries again before telling you anything, and if it still can't hear you, your phone's own speech recognition listens for that turn. When something does go wrong, the message now says what happened, with a small code you can send us."
+    }
+   ]
+  },
+  {
+   "v": "10.2.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Faster, safer sign-in",
+     "d": "Your password is now scrambled on your phone before it is sent, so Bibley's server does far less work and keeps answering when lots of people sign in at once. Signing in takes a moment longer on the phone (you'll see Signing in…). Nothing changes for you: same username, same password. The first time you sign in after updating, Bibley quietly switches your account to the new kind of sign-in."
+    }
+   ]
+  },
+  {
+   "v": "10.2",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Your welcome screen",
+     "d": "Bibley now says hello each time you open it, with soft music made right on your phone. Make it yours in Settings > Welcome screen: write your own greeting, pick the colours (Navy & gold, Sunrise, Ocean, Forest, Royal purple, Rose or Midnight) with a live preview, and choose how long it shows. Tap anywhere for music, or turn the sound or the whole screen off there."
+    },
+    {
+     "t": "A quick tour",
+     "d": "New to Bibley? The welcome offers a short tour of Read, the Study Assistant, Today, Writings, Friends and Settings. Take it again any time from Settings > Welcome screen."
+    },
+    {
+     "t": "Bibley Cloud",
+     "d": "The AI picker in the Study Assistant now has three parts. Offline: Bibley 4.0 and 3.0 on your phone, used by themselves whenever you're offline. Bibley Cloud: Bibley Cloud 4.0 (fuller answers) and 3.0 (quick answers) on Bibley's own server, 100 replies a day for everyone with an account on the new server. Bibley API: Bibley Pro, Bibley Flash and Bibley Plus. Need more Bibley Cloud? Settings > Account & Cloud Sync > Request unlimited."
+    }
+   ]
+  },
+  {
+   "v": "10.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley has its own server",
+     "d": "Accounts, Cloud Sync and Writings now live on Bibley's own server. If you already have an account, tap Move my account (in the banner or in Settings > Account & Cloud Sync) before Sunday, December 20. Type your password once and Bibley copies everything over, checks it all arrived, then switches. It takes about a minute and nothing is lost. Your other phones and tablets switch by themselves the next time Bibley opens on them, with no password to type."
+    },
+    {
+     "t": "A welcome on the new server",
+     "d": "After the move, Bibley says hello: a short welcome in navy and gold with a soft chime. Tap to skip it, or use the speaker button to turn the sound off. It shows once on each device, and with Reduce motion on it's a simple fade."
+    },
+    {
+     "t": "Download my backup",
+     "d": "Settings > Account & Cloud Sync > Download my backup saves a file with your synced data and Writings. Restore from a backup puts it back into your account."
+    },
+    {
+     "t": "Cloud AI with follow-up questions",
+     "d": "Signed in on the new server, the Study Assistant answers with Bibley Cloud and suggests 2-3 follow-up questions you can tap. Everyone gets 50 Cloud AI replies a day; after that Bibley 3.0 on your device answers until the count resets. Need more? Settings > Account & Cloud Sync > Request unlimited."
+    }
+   ]
+  },
+  {
+   "v": "10.0.2",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley-styled pop-ups",
+     "d": "Questions like “Switch reading plan?” or “Delete this note?” now open in Bibley's own dialog, with your theme's colours, a clear title and gold buttons, instead of the plain gray browser box that showed a web address. Back, Esc or tapping outside cancels, the same as before."
+    }
+   ]
+  },
+  {
+   "v": "10.0.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Everything fits on your phone",
+     "d": "The bottom bar shows only the tabs that fit with their names on one line; the rest are under a new More tab (the ones you use most stay in the bar). The verse bar lays out its buttons so every name shows in full (Commentary, Cross-refs...), never scrolls sideways, and no longer covers the verses you picked. The chapter arrows are easier to tap when there's room, and the translation name in the top bar no longer gets cut off with large text."
+    }
+   ]
+  },
+  {
+   "v": "10.0",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "A smarter Bibley 3.0 chat",
+     "d": "Bibley 3.0 now talks with you: it remembers the conversation and understands follow-ups (“who was her husband?”, “what about verse 17”, “explain it simpler”), and it knows about 3,000 people in the Bible – their families, where they appear and whether the Bible records their death, always with the verse."
+    },
+    {
+     "t": "Progress and Calendar",
+     "d": "A new Progress tab shows your reading time, chapters, books finished, streaks and a year heatmap. The Calendar follows the church year (Advent to Pentecost), your plan's readings and your own events and reminders. Add Calendar to the bottom bar in Settings > Home & navigation."
+    },
+    {
+     "t": "Study deeper",
+     "d": "Name your highlight colours, read with your notes side by side (More > Split screen notes), look things up in the Bible dictionary, browse Hebrew and Greek words, learn the Hebrew and Greek alphabets, and explore the family tree from Adam to Jesus. In the Notebook, insert verses from the KJV or the ASV."
+    },
+    {
+     "t": "Fasting, wallpapers and more",
+     "d": "Track a fast with a timer, history and prayer focus. Make a phone wallpaper from any verse, sized for your screen with room for the clock. Your Recap now shows top verses, themes and time, with calm hymn music to play. Read aloud shows its controls on the lock screen where your browser allows."
+    }
+   ]
+  },
+  {
+   "v": "9.9.2",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley 3.0 talks with you",
+     "d": "The Study Assistant now remembers what you said earlier and understands follow-ups: ask “who was Ruth?”, then “who was her husband?”, “what about verse 17”, “what does it mean?”, “explain it simpler”, “the Greek?” or just “tell me more”."
+    },
+    {
+     "t": "Friendlier answers",
+     "d": "Replies read like a friend talking, not a printout, and often end with a suggestion you can tap. Say “yes” to take it. If a name could mean more than one thing (“John”), Bibley asks which you mean."
+    },
+    {
+     "t": "Gets people right",
+     "d": "Questions about people in the Bible (who someone was, who they married, their parents, brothers and sisters) are answered from notes checked against the King James text, with the verse. Conversations work in Lite mode too, and + New chat starts fresh."
+    },
+    {
+     "t": "Knows 3,000 Bible people",
+     "d": "Bibley 3.0 now knows about 3,000 people in the Bible: their families (in-laws and grandchildren too), where they're first and last mentioned, and whether the Bible records their death. Ask “who was Ruth’s mother-in-law?”, “did Naomi die?” or “how many sons did Jacob have?”. If a name belongs to several people (Mary, Judas, Saul), Bibley uses your conversation or asks which one."
+    }
+   ]
+  },
+  {
+   "v": "9.9.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Advent: Road to Christmas",
+     "d": "A 27-day reading plan from the First Sunday of Advent to Christmas Day: the first promise, the prophets, John the Baptist, Mary, Joseph and the manger. Each Sunday has its theme: Hope, Peace, Joy and Love. Find it first in Reading plans. Starting late? It can jump you to today's reading."
+    },
+    {
+     "t": "Bibley Voice",
+     "d": "Read aloud now sounds like a real person. Bibley Voice is made right on your phone, so it needs no account and works offline after a one-time download (about 92 MB). Pick your reader (Grace, Michael, Emma, George, Bella or Caleb) and the speed in Settings > Audio."
+    }
+   ]
+  },
+  {
+   "v": "9.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley 4.0",
+     "d": "A smarter Bibley Agent with a bigger language model. It gives fuller, more accurate answers to open questions like “Who was Moses?” or “What is grace?” and keeps everything Bibley 3.0 knows: verse look-ups, Hebrew, Greek and English word meanings and Bibley Search."
+    },
+    {
+     "t": "Your choice",
+     "d": "Pick Bibley 4.0 in the Bibley Agents menu (tap the engine button in the Study Assistant) or in Settings > AI Engine. It downloads about 1.1 GB once, shows its progress, then works offline. Nothing changes until you pick it: Bibley 3.0 stays the lighter choice that runs on any phone, and you can switch back any time."
+    },
+    {
+     "t": "Talks like a normal AI",
+     "d": "Ask Bibley anything and it answers you directly and honestly, and says when it isn't sure. Ask about the Bible and it finds the verse, quotes it, tells you who said it, when and what was happening around it, and breaks it down in plain words. “Find me a verse about…” still lists verses with their references. Works with Bibley 3.0 and Bibley 4.0."
+    }
+   ]
+  },
+  {
+   "v": "9.0",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Smart verse search",
+     "d": "Find a verse by what it means, not only by its words. Describe it your own way, like “verse about not worrying” or “David kills the giant”, and Bibley Search finds Matthew 6 and 1 Samuel 17, blending meaning with Bibley's keyword search."
+    },
+    {
+     "t": "Off until you turn it on",
+     "d": "Turn it on in Settings > AI Engine > Bibley Search. It downloads about 38 MB once, shows its progress, then works offline. It runs in the background so Bibley stays smooth, and it's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0. Turn it off and the download is removed; keyword search works just as before."
+    }
+   ]
+  },
+  {
+   "v": "8.9.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley 3.0 uses all its speed from the start",
+     "d": "On your first visit and right after an update, Bibley now gets ready to use several cores by itself while it loads, so there's no need to close and reopen it for full speed."
+    }
+   ]
+  },
+  {
+   "v": "8.9",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Memory verses",
+     "d": "Tap a verse (or a few), then Memorize. Bibley turns it into a flashcard and brings it back right before you'd forget it: often at first, then days, weeks and months apart as it sticks."
+    },
+    {
+     "t": "Review in a minute a day",
+     "d": "More > Memory verses, or the “due today” card on Today. See the reference, say the verse, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back."
+    },
+    {
+     "t": "Four ways to practise",
+     "d": "Flashcard, First letters, Fill in (more words hide as you learn it) and Type it, which forgives capitals, punctuation and small typos. Your verses show in the translation you're reading, and sync with your account."
+    }
+   ]
+  },
+  {
+   "v": "8.8",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Faster Bibley 3.0",
+     "d": "Bibley 3.0's language model now runs on a new engine built for phone processors. It uses several cores at once, starts answering sooner and writes faster, and still works offline once it's downloaded (about 400 MB, one time)."
+    },
+    {
+     "t": "Stops right away",
+     "d": "Closing the Study Assistant stops the answer being written immediately. If the new engine can't start on a device, Bibley 3.0 uses WebGPU instead, and otherwise answers with look-ups in Lite mode."
+    }
+   ]
+  },
+  {
+   "v": "8.7.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Bibley Agents: just Bibley 3.0",
+     "d": "Bibley 3.0 is now the one AI in Bibley. The Study Assistant, verse finder, writing helper, proverb maker, grammar fix, study guides and calls all use it, right on your device. The older models and Cloud AI are gone, and your setting moved to Bibley 3.0 on its own."
+    },
+    {
+     "t": "No more lag",
+     "d": "Bibley 3.0's language model now thinks in the background, so you can keep scrolling and tapping while it writes. Answers appear smoothly, they're kept short, and closing the panel stops it."
+    },
+    {
+     "t": "Lite mode or full model",
+     "d": "Look-ups (verses, word meanings, Hebrew and Greek) never load the language model. On phones without WebGPU or with 4 GB of memory or less, Bibley starts in Lite mode; tap Use full model whenever you want conversation too."
+    }
+   ]
+  },
+  {
+   "v": "8.7",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Meet Bibley 3.0",
+     "d": "A new on-device AI, now the recommended model. Before it answers, it works out what you're asking: to read a verse, find one you half-remember, explain a word, show a verse's Hebrew or Greek, or just talk."
+    },
+    {
+     "t": "Hebrew and Greek",
+     "d": "Ask “what is the Hebrew in Genesis 1:1” or “Greek word for word in John 1:1” for the original words with their Strong's numbers and meanings. Type a Strong's number (H430, G26), a Hebrew or Greek word (אהבה, λόγος) or a spelling like agape or chesed."
+    },
+    {
+     "t": "A real dictionary",
+     "d": "“Define righteousness” gives Webster's 1913 meaning plus the Hebrew and Greek words the King James Bible uses for it, with a verse."
+    },
+    {
+     "t": "Honest answers",
+     "d": "Bibley 3.0 quotes only real verses and says plainly when something isn't in its dictionaries. Its look-ups work on almost any device, even offline once saved, and Lite mode skips the language model download. Settings > AI Engine."
+    }
+   ]
+  },
+  {
+   "v": "8.6.1",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Fits Samsung DeX and big screens",
+     "d": "On a wide window (Samsung DeX, a tablet in landscape, or a computer) the Bible text stays in a comfortable centred column, the Books list stays open as a sidebar, the tab bar turns into a rail down the left, and sheets, Today and your Recap open as centred cards instead of stretching edge to edge."
+    },
+    {
+     "t": "Mouse and keyboard",
+     "d": "Buttons light up when you point at them, the mouse wheel scrolls every list and menu, the left and right arrow keys go to the previous and next chapter, and Esc closes whatever is open."
+    },
+    {
+     "t": "Resize freely",
+     "d": "Bibley re-fits as soon as you resize the window, and menus scroll in short windows. Phones look the same as before."
+    }
+   ]
+  },
+  {
+   "v": "8.6",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "Your year in Bibley",
+     "d": "Open More > Recap and tap Year. See the chapters and verses you read, how much of the Bible that is, your top books, your longest streak, your best month, the verse you kept most, your notes and writings, time with the Church Fathers and the plans you finished. Tap the year to pick another one."
+    },
+    {
+     "t": "Play your recap",
+     "d": "Tap Play to see your day, week, month or year as full-screen cards. Tap or swipe to move through them. The last card has a verse and Share image."
+    },
+    {
+     "t": "Share an image",
+     "d": "Share image makes a picture of your recap in your theme's colours. Share it, or it's saved to Downloads."
+    },
+    {
+     "t": "Recap on Today",
+     "d": "A small Recap card on Today shows Today so far (or Yesterday), last month in the first week of a new month, and your year from December 1 to January 15. Turn it off in Settings > Study & notes."
+    },
+    {
+     "t": "The More menu scrolls",
+     "d": "The More (⋮) menu now stops above the bottom bar and scrolls, so every item can be reached on small phones."
+    }
+   ]
+  },
+  {
+   "v": "8.5",
+   "date": "December 2026",
+   "items": [
+    {
+     "t": "See how much of the Bible you've read",
+     "d": "Open Reading progress from the top of the Books list, More, or the card on Today. It shows the percent of the Bible you've read (counted by verses), chapters out of 1,189, the Old and New Testament, and every book."
+    },
+    {
+     "t": "Mark what you read outside Bibley",
+     "d": "Open More > Mark what I've read (also on the Reading progress screen) to add books, chapters or verses you read elsewhere. Tap the circle next to a book to mark the whole book, or tap a book and tap each chapter you've read. Hold a chapter, or switch to Verses, to tick single verses; that chapter shows as part read."
+    },
+    {
+     "t": "Counts what you already did",
+     "d": "Chapters you marked read, finished plan days and group days you marked done all count. Turn it off or reset it in Settings > Study & notes."
+    }
+   ]
+  },
+  {
+   "v": "8.4.1",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Share a link to your writing",
+     "d": "Open one of your writings (or one you can edit) and tap the link button at the top, or More > Share link. Bibley makes a link you can copy or send with your phone's share sheet. You'll also find Share link right after you Post from the Study Notebook."
+    },
+    {
+     "t": "Anyone can read it",
+     "d": "People who open the link see a clean page with the title, author, date and your writing, even without Bibley or an account. They can't edit it or see the comments. Each time you save, the link shows your latest version."
+    },
+    {
+     "t": "Turn it off any time",
+     "d": "Tap Share link again and choose Turn off link. Anyone who opens it after that sees “This writing isn't shared anymore.” Deleting a writing turns its link off too."
+    }
+   ]
+  },
+  {
+   "v": "8.4",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "A writing helper",
+     "d": "Tap Feedback in the Study Notebook toolbar or the Writings editor and Bibley's AI gives you its honest take: what's strong, what's unclear or weak, concrete suggestions, and verses that support or challenge your point (tap one to read it). Pick General, Clarity, Theology check, Tone or Grammar. It only suggests: your words never change unless you tap Insert."
+    },
+    {
+     "t": "Proverb maker",
+     "d": "In the notebook, put your cursor in a paragraph (or select some text) and tap Proverb. Bibley finds related verses and writes one short saying in the style of Proverbs that draws them together, with the verses listed underneath. Regenerate, copy it, or insert it into your note. It's clearly marked as an AI-written saying inspired by those verses, not Scripture."
+    },
+    {
+     "t": "Uses your AI engine",
+     "d": "Both follow Settings > AI Engine: an on-device model you've already downloaded answers right on your phone; otherwise Cloud AI does. Turn either one off in Settings > Study & notes."
+    }
+   ]
+  },
+  {
+   "v": "8.3.1",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Study tools, tidied up",
+     "d": "Cross-refs, Fathers and Commentary are now tiles in the verse actions, right after Friends, matching the rest. The separate row of buttons under them is gone. Word study (KJV) now lives in Study: tap a verse, then Study, then Word study."
+    }
+   ]
+  },
+  {
+   "v": "8.3",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "The Golden Chain",
+     "d": "St. Thomas Aquinas's Catena Aurea is now in the library, beside the Summa: his verse-by-verse commentary on Matthew, Mark, Luke and John, woven from the words of some eighty Church Fathers. Every Gospel chapter is there, with each excerpt headed by the Father who wrote it, from Chrysostom, Augustine and Jerome to Bede and Theophylact."
+    },
+    {
+     "t": "First on every Gospel verse",
+     "d": "Tap a verse in a Gospel, then Fathers: the Catena Aurea comes first, showing what each Father says about that passage with his portrait. Tap an excerpt to read it in the library, right at that spot."
+    },
+    {
+     "t": "Under the Summa switch",
+     "d": "The Catena follows Settings > Reading > Libraries > Summa Theologica, so turning the Summa off hides it too. It's the public-domain Oxford translation edited by John Henry Newman (1841–1845), credited in the app, and each Gospel downloads only when you open it."
+    }
+   ]
+  },
+  {
+   "v": "8.2",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "All of Saint Augustine",
+     "d": "The Church Fathers library now has 45 more works by Augustine, everything of his in the Nicene and Post-Nicene Fathers: On the Trinity, the Tractates on John's Gospel, the Homilies on 1 John, the Expositions on all 150 Psalms, the Sermon on the Mount, the Harmony of the Gospels, 161 letters, 97 sermons, the Soliloquies, and his writings on grace and free will and against the Manichaeans, Donatists and Pelagians. 49 works in all."
+    },
+    {
+     "t": "Grouped so it's easy to find",
+     "d": "Augustine's page lists his works in groups you can open and close: Confessions & City of God, Doctrine, Scripture commentary, Grace & Pelagian, Manichaean, Donatist, Moral & pastoral, and Letters & Sermons. Library search finds them by title, chapter, psalm, letter or group."
+    },
+    {
+     "t": "More Fathers on each verse",
+     "d": "Tap a verse, then Fathers: Augustine's commentaries now show up there too, like his Tractates on John 1:1 and his Expositions on the Psalms. Each big work still downloads only when you open it."
+    }
+   ]
+  },
+  {
+   "v": "8.1.1",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Fathers tab in the Books menu",
+     "d": "Church Fathers & Summa now has its own tab in the Books menu, next to Old, New and Lost. Tap it to see all 18 Fathers with their portraits and the Summa Theologica, and tap one to open it. The tabs have shorter names so all four fit on a phone."
+    }
+   ]
+  },
+  {
+   "v": "8.1",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Bible maps",
+     "d": "More > Bible maps: the Bible lands with 1,262 places. Pinch to zoom, drag to move, and tap a pin to see every verse that names it. Find a place by name, or follow a route: Abraham's journey, the Exodus, Jesus' ministry, Paul's three journeys and his voyage to Rome, each with numbered stops that open their passages."
+    },
+    {
+     "t": "Places in this chapter",
+     "d": "When the chapter you're reading names places, More > Places in this chapter maps them, with the verse numbers."
+    },
+    {
+     "t": "Timelines",
+     "d": "More > Timelines: the patriarchs, the judges, the kings of Israel and Judah side by side (green did right, red did evil, amber mixed), the prophets, Jesus' life and the early church. Tap anything to read it."
+    },
+    {
+     "t": "Verse images: text colour and new patterns",
+     "d": "Make image in the verse bar now lets you choose Light or Dark text (or Auto), and adds two new backgrounds, Tiles and Olive. Export a square or wallpaper picture and share or save it."
+    },
+    {
+     "t": "Friends & reading groups",
+     "d": "More > Friends & groups (or Friends in the Writings tab): add friends by username, see notes they share, send a friend encouragement or a verse, and read together in a group with a daily reading, Done ticks and a discussion for each day. Needs a Bibley account."
+    },
+    {
+     "t": "Private by default",
+     "d": "Nothing is shared unless you share it. Turn on Share my reading with friends in Settings > Maps, images & friends if you'd like friends to see the chapters you read. Each feature has its own switch there."
+    }
+   ]
+  },
+  {
+   "v": "8.0",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Study the original words",
+     "d": "Reading the KJV, tap a verse, then Words, and tap any underlined word. You'll see the Greek or Hebrew word behind it (like “loved” in John 3:16: G25 agapaō), its Strong's number, how to say it, what it means, how many times it appears and the other verses that use it. In other translations Bibley offers to open the KJV."
+    },
+    {
+     "t": "Cross-references",
+     "d": "Tap a verse, then Cross-refs, for related verses across the Bible with a preview of each, most relevant first. Tap one to go there. From the Treasury of Scripture Knowledge via OpenBible.info."
+    },
+    {
+     "t": "Fathers on this verse",
+     "d": "Tap a verse, then Fathers, to see where the Church Fathers and St. Thomas Aquinas quote it: a short excerpt with each writer's portrait. Tap one to open that spot in the library. Follows your Church Fathers and Summa switches."
+    },
+    {
+     "t": "Red letters",
+     "d": "The words of Jesus are now in red, word by word in the KJV and verse by verse in other translations where a verse is all His words. A softer red in dark mode keeps it easy to read."
+    },
+    {
+     "t": "Commentaries",
+     "d": "Matthew Henry's Concise Commentary and Jamieson-Fausset-Brown for every chapter: More > Commentary, or tap a verse, then Commentary, to jump to the notes on that verse."
+    },
+    {
+     "t": "Your choice",
+     "d": "Settings > Reading > Study tools has a switch for each one. All public-domain sources, credited in the app."
+    }
+   ]
+  },
+  {
+   "v": "7.9",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Church Fathers library",
+     "d": "A new library of 18 Church Fathers, each with a portrait from an old icon, mosaic or painting and a short introduction: Justin Martyr, Irenaeus, Clement of Alexandria, Tertullian, Origen, Cyprian, Athanasius, Cyril of Jerusalem, Basil, Gregory of Nazianzus, Gregory of Nyssa, Ambrose, John Chrysostom, Jerome, Augustine, Leo the Great, Gregory the Great and John of Damascus. 23 complete works, including Augustine's Confessions and City of God, Athanasius's On the Incarnation and Irenaeus's Against Heresies."
+    },
+    {
+     "t": "The whole Summa Theologica",
+     "d": "St. Thomas Aquinas's Summa, complete: Parts I, I-II, II-II, III and the Supplement, 614 questions and 3,125 articles. Go Part > Question > Article, with each article's objections, “On the contrary”, “I answer that” and replies set out clearly. Search for a topic or a reference like I q2 a3."
+    },
+    {
+     "t": "Find it in the Books menu",
+     "d": "Tap the new Fathers tab beside Lost in the Books menu, or More > Church Fathers & Summa. Continue reading picks up where you stopped."
+    },
+    {
+     "t": "Turn either one off",
+     "d": "Settings > Reading > Libraries has a switch for Church Fathers and one for Summa Theologica. Turned off, it leaves the Books menu, More and search."
+    },
+    {
+     "t": "Real, credited texts",
+     "d": "Public-domain translations (Ante-Nicene and Nicene & Post-Nicene Fathers, 1885-1900; the 1920 English Dominican Summa), credited on every page, with the portrait sources listed under Sources & image credits."
+    }
+   ]
+  },
+  {
+   "v": "7.8",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "AI that understands context",
+     "d": "Ask what a word means (“what does virtue mean?”), ask a follow-up like “explain that simpler”, or ask a general question: Cloud AI and every on-device model now answer it, using the verse or chapter you're reading and your conversation so far. No more “did not find a passage” replies."
+    },
+    {
+     "t": "Smarter verse lookup",
+     "d": "Question words like “what does ... mean” are skipped when Bibley searches the King James text, so it finds the verses about the word you asked about (virtue: 2 Peter 1:5, Philippians 4:8). Verses are quoted only when they really help."
+    },
+    {
+     "t": "Writings on Bibley's own database",
+     "d": "Writings, comments and editors now live in Bibley's SQLite database right next to your account and Cloud Sync. Posts already shared were moved over."
+    }
+   ]
+  },
+  {
+   "v": "7.7",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Writings",
+     "d": "A new Writings tab in the bottom bar. Read studies and reflections from people on Bibley, search them, and switch between All, Mine and Shared with me. Writings need your Bibley account (Settings > Account & Cloud Sync)."
+    },
+    {
+     "t": "Post from your notebook",
+     "d": "In the Study Notebook, tap Post to share a note as a writing. Anyone with Bibley can read it. Changed the note later? Tap Post again to update it."
+    },
+    {
+     "t": "Comments",
+     "d": "Leave a comment on any writing, and delete your own. Authors can remove comments on their writings."
+    },
+    {
+     "t": "Write together",
+     "d": "Add friends by their username so they can edit your writing too. Edits show formatting as you type, and if two people save at once Bibley asks whose version to keep."
+    }
+   ]
+  },
+  {
+   "v": "7.6",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Ten new on-device AI models",
+     "d": "Bibley 2.3 to 2.12 join Bibley 2.1 and 2.2, all under 1B parameters, from the strongest small reasoner (Bibley 2.3) down to the smallest (Bibley 2.12). Pick one from the pill at the top of the AI panel or in Settings > AI Engine; each downloads once and works offline."
+    },
+    {
+     "t": "Every model looks up real verses",
+     "d": "All twelve on-device models use the same King James verse lookup, quote the verses word for word and show tappable Referenced Verses."
+    },
+    {
+     "t": "Teachings in on-device answers",
+     "d": "Ask about a teaching or doctrine and on-device answers can also draw on a short passage from Augustine's Confessions or Calvin's Institutes, clearly labelled as that writer's words, never Scripture. The full passages show under the answer with a link to the source. Offline, answers use the verses alone."
+    },
+    {
+     "t": "Runs where it can",
+     "d": "Some models need WebGPU and some run only on your CPU: each model card says whether it runs on this device. CPU mode for Bibley 2.1 and 2.2 now uses builds that load reliably in the browser."
+    }
+   ]
+  },
+  {
+   "v": "7.5",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Find a verse with AI",
+     "d": "Describe a verse in your own words, like “the one about not worrying about tomorrow”, and Bibley finds it. Type it in the Books search or the Study Notebook search. Every verse is checked against the Bible text before it's shown; tap one to open it."
+    },
+    {
+     "t": "Notes look like notes",
+     "d": "In the Study Notebook, Write mode now shows your formatting as you type: bold is bold, headings, lists, checklists, quotes and dividers look finished, with no ** marks. New: code blocks."
+    }
+   ]
+  },
+  {
+   "v": "7.4",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Your recap: day, week and month",
+     "d": "More > Recap (or “Your recap” on Today's streak card) shows what you read and studied: chapters, time in Bibley, active days, your best streak, most-read books, notes, highlights and saved verses. Look back day by day, week by week or month by month, tap any day to open it, and copy or share it as text."
+    },
+    {
+     "t": "This week at a glance",
+     "d": "The streak card on Today and in Reading plans now shows the days you've been in the Word this week."
+    },
+    {
+     "t": "Honest numbers",
+     "d": "Recaps only count what Bibley recorded on your devices; days with nothing recorded stay empty. Time in Bibley is counted from this version on, while Bibley is open and in use, and syncs with your account."
+    }
+   ]
+  },
+  {
+   "v": "7.3",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Back and forward",
+     "d": "New arrows next to Books in the top bar take you back to the chapters you just read, and forward again, like a web browser. Your phone's Back button steps back through them too."
+    },
+    {
+     "t": "See what's different in Compare",
+     "d": "Open Compare and the words that differ between the two translations are underlined in both panes. The chip in the second pane shows how different the chapter is, like “23%”. Tap it to turn the marks off."
+    },
+    {
+     "t": "Print a chapter",
+     "d": "More > Print chapter gives a clean page to print or save as PDF: section headings, your highlights and notes, and both translations side by side when Compare is open."
+    }
+   ]
+  },
+  {
+   "v": "7.1",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "AI Grammar Fix",
+     "d": "Tap Grammar in any note to fix spelling, punctuation and grammar in your selection or the whole note. Your voice, Markdown and quoted Bible verses stay as they are, you review every change first, and Undo reverts it."
+    },
+    {
+     "t": "Notebook made for phones",
+     "d": "Switch notebooks with one tap from the pills under the header, clean note cards, a tidy top bar with Grammar, Verse and a ⋯ menu, Write | Preview tabs and a one-row formatting bar with bigger buttons."
+    },
+    {
+     "t": "Tips in Settings",
+     "d": "A new searchable Tips section with guides for the AI models, the Notebook, reading, Lost Books, sync and appearance. The long help text at the bottom of pages has moved there."
+    },
+    {
+     "t": "Cleaner borders",
+     "d": "Every card, quote and highlight now uses the same thin border all the way around."
+    }
+   ]
+  },
+  {
+   "v": "7.0",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Full-page Study Notebook",
+     "d": "Notes now open as a full-page workspace: notebooks, pinned notes, highlights and tags in a sidebar on tablets and computers, and clean full-screen pages on your phone. Focus mode hides everything but your writing, with Clean, Warm Parchment or Lined paper."
+    },
+    {
+     "t": "Insert any verse",
+     "d": "Tap Verse in the editor, type John 3:16, Psalm 23:1-3 or a word like peace, and the real King James text drops into your note. Tap any verse reference in a note to preview it, copy it or jump to the chapter."
+    },
+    {
+     "t": "Richer study tools",
+     "d": "Headings, quotes, callout boxes, numbered lists, tappable checklists, dividers, undo and redo, Write / Split / Preview, word count and read time, autosave, voice dictation, 9 study templates (SOAP, Sermon Notes, Verse Breakdown, Chapter Summary, Devotional and more), and export to Markdown, text or PDF."
+    },
+    {
+     "t": "Second on-device AI: Bibley 2.2",
+     "d": "Bibley 2.2 gives fuller explanations right on your device, alongside the smaller, faster Bibley 2.1. Both look up real KJV verses for every answer and show tappable Referenced Verses. Switch between Cloud AI, Model 1 and Model 2 from the pill at the top of the AI panel."
+    }
+   ]
+  },
+  {
+   "v": "6.9",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Lost Books: 71 more texts",
+     "d": "71 more ancient writings in Lost Books (now 118 full texts): the Martyrdom of Polycarp, Epistle to Diognetus, Apostolic Constitutions, 2 Baruch, Psalms and Odes of Solomon, the Sibylline Oracles, Testament of Solomon, Pseudo-Matthew, the Acts of Thomas (with the Hymn of the Pearl), Andrew, Philip and more, the Pilate letters, Pistis Sophia, and public-domain translations of the Gospels of Thomas, Mary, Judas and Philip. Every one is a public domain translation, credited on its page."
+    },
+    {
+     "t": "Lost to History guide",
+     "d": "A new reference shelf for 39 books that no longer survive: the books the Bible itself names (like the Book of Jasher and Paul's earlier letter to the Corinthians) and lost gospels known only from early church writers. Each is clearly badged, so nobody mistakes it for an ancient text."
+    },
+    {
+     "t": "Find any book fast",
+     "d": "Search and shelf filters at the top of Lost Books, plus new shelves for Old Testament Pseudepigrapha, New Testament Apocrypha and Gnostic texts."
+    }
+   ]
+  },
+  {
+   "v": "6.8",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "Accounts & Cloud Sync",
+     "d": "Make a free Bibley account in Settings > Account & Cloud Sync and your highlights, notes, bookmarks, Study Notebook, reading plans, streak and settings sync across your phone, tablet and computer. Signing in never wipes what's already on your device: both sides are merged."
+    },
+    {
+     "t": "Safe in the cloud",
+     "d": "Your study data is saved in Bibley's own database, so a new phone gets it all back the moment you sign in. Works offline too: changes sync as soon as you're back online."
+    }
+   ]
+  },
+  {
+   "v": "6.7",
+   "date": "November 2026",
+   "items": [
+    {
+     "t": "On-Device AI: Bibley 2.1",
+     "d": "Bibley's own AI can now run right on your device, even offline. Turn it on in Settings > AI Engine. It finds the real King James verses for your question, quotes them word for word and explains them in plain words. One-time download of about 335-395 MB. Cloud AI stays the default."
+    }
+   ]
+  },
+  {
+   "v": "6.6",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Focus mode",
+     "d": "Turn on Focus mode and your phone goes into Do Not Disturb and Bibley goes full screen. Leave Bibley and Do Not Disturb turns back off. Find it in Settings or the More menu in the reader. Needs the Bibley app 2.3."
+    }
+   ]
+  },
+  {
+   "v": "6.5",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Section headings",
+     "d": "Chapters are now split into sections, with a heading above each one, like \"The Lord Is My Shepherd\" in Psalm 23 or \"Jesus and Nicodemus\" in John 3. They show in every Bible version."
+    },
+    {
+     "t": "Section context",
+     "d": "Tap a heading to see a short note on what's happening in that section, who's speaking and the background. Once a note has loaded, it opens instantly next time."
+    },
+    {
+     "t": "Turn them off",
+     "d": "Settings > Reading has a switch for section headings and another for section context."
+    }
+   ]
+  },
+  {
+   "v": "6.4",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Bibley remembers you",
+     "d": "Your chats and calls are saved on this phone, and Bibley remembers a few things you tell it, like your name, favourite verses and what you're studying. Next time you chat or call, it picks up where you left off."
+    },
+    {
+     "t": "Chat history",
+     "d": "Settings > Chat history shows your past chats and calls. Open one to read it or keep going, or delete it."
+    },
+    {
+     "t": "What Bibley remembers",
+     "d": "Settings > What Bibley remembers shows everything it remembers about you. Edit it, remove a line, or clear it. On a call, say \"forget that\" or \"forget everything\" and Bibley asks you to say yes first."
+    }
+   ]
+  },
+  {
+   "v": "6.3",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Voice control on calls",
+     "d": "While you're on a call, just say what you want: \"open Psalm 23\", \"bookmark verse 1\", \"read this chapter\", \"explain verse 4\", \"highlight verse 3 in blue\", \"add a note\", \"search shepherd\", \"dark mode\", \"bigger text\", \"set my reminder to 7\", \"open settings\", \"switch to KJV\" or \"go back\". Bibley does it and tells you what it did. Removing a bookmark, highlight or note asks you to say yes first."
+    },
+    {
+     "t": "Minimize the call",
+     "d": "Tap the arrow at the top of the call to shrink it to a small bar so you can see the page. The call keeps going, with the timer, mute and hang up on the bar. Tap the bar to open the call again. It shrinks on its own when Bibley changes the page for you."
+    }
+   ]
+  },
+  {
+   "v": "6.2",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Call Bibley",
+     "d": "Talk to Bibley out loud. Open the Study Assistant and tap Call, ask your question, and Bibley answers with its voice, then listens again, back and forth until you hang up. Captions show both sides. Tap the screen while Bibley talks to cut in. In the Android app this needs Bibley 2.2 or newer."
+    }
+   ]
+  },
+  {
+   "v": "6.1",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Faster answers",
+     "d": "Explain, Simple, Ask, Related, Prayer, Words and the other study tools now run on a much faster AI, so answers start appearing almost right away. If it is ever busy, Bibley switches to the backup automatically."
+    }
+   ]
+  },
+  {
+   "v": "6.0",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Scroll",
+     "d": "Swipe through verses one at a time, starting with today's Daily Wisdom. Like, bookmark, share or copy any verse, and double tap to like. Open it from the top bar or the More menu."
+    },
+    {
+     "t": "Verse study helper",
+     "d": "Explain, Simple, Ask, Related, Prayer and Words for any verse, from Scroll or by selecting a verse and tapping Explain. Answers appear as they are written and open instantly the next time."
+    }
+   ]
+  },
+  {
+   "v": "5.9.1",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Daily verse notifications on iPhone",
+     "d": "Add Bibley to your Home Screen, then turn on Daily verse in Settings, Notifications & device. Pick a time and the verse of the day arrives once a day. Tap it to open Bibley at that verse. Works in Chrome on Android too."
+    }
+   ]
+  },
+  {
+   "v": "5.9",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Settings overhaul: modes, customization, Tester menu",
+     "d": "Settings is now one screen with search and clear sections: Appearance, Reading, Modes, Home & navigation, Widgets, Notifications & device, Study, Audio, Data & backup, Privacy and About. Every setting you had is still there."
+    },
+    {
+     "t": "Modes",
+     "d": "One tap to change the whole app: Focus, Night (warm and dim, can turn on by itself at sunset or a set time), Simple, Study, Prayer, Low data and Accessibility. Each mode can be customized, and turning it off puts everything back."
+    },
+    {
+     "t": "Make it yours",
+     "d": "Themes including True black and System, calm accent colours, five fonts, text size, line spacing, text width, margins, verse number style, verse-per-line layout, compact cards, corner style and animations, with a live preview. Reorder or hide bottom-bar tabs and Today cards."
+    },
+    {
+     "t": "A cleaner Books menu and top bar",
+     "d": "Books sits in the top-left corner and verse search in the top-right. The Books menu has one search, Old and New Testament tabs, your bookmarks as chips, and a chapter view for each book. Compare, fullscreen and read aloud moved into the More menu."
+    },
+    {
+     "t": "Widgets and the Tester menu",
+     "d": "Two new home-screen widgets, Time with God and Streak & plan, plus an Add widgets card on Today. Tap the version in About 7 times to unlock the Tester menu with experimental designs and a UI playground."
+    }
+   ]
+  },
+  {
+   "v": "5.8",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Device settings: widgets, quiet hours, Time with God mode",
+     "d": "A new Device section in Settings. Add a Verse of the Day widget or a Bibley Quick widget (continue reading, streak, Today, Notes) to your home screen. Set quiet hours so Bibley's notifications stay silent at night, pause them all, or get the verse of the day as a daily notification."
+    },
+    {
+     "t": "Time with God",
+     "d": "Do not disturb my relationship with God: a calm full-screen mode with today's verse and a prayer timer (10, 20, 30 or 60 minutes, or your own), with an optional gentle chime at the end. In the Android app it can turn on your phone's Do Not Disturb for the session and switch it back off when it ends. Start it from Today, Settings, the widget or a Quick Settings tile."
+    }
+   ]
+  },
+  {
+   "v": "5.7",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Study Notebook",
+     "d": "Notes is now a full study notebook. Make notebooks with a colour, write notes with bold, italics, headings, bullets and checklists, pin and tag them, and start from a template: SOAP, Sermon notes, Character study, Word study or Prayer Notes. Verse references like John 3:16 turn into links that open the reader."
+    },
+    {
+     "t": "Everything in one place",
+     "d": "Your highlights and bookmarks are in the notebook too, with search, sorting (recent, title, book order) and filters. Share or copy a note or a whole notebook. Tap a verse and choose Notebook to start a note on it. All your earlier notes are here, untouched."
+    }
+   ]
+  },
+  {
+   "v": "5.6",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "A fresh, cleaner look",
+     "d": "A tidier top bar with simple line icons, a new bottom bar with labels (Today, My Bible, Plans, Notes, Text), calmer cards and sheets, and clearer type. Everything works the same, and your notes, highlights, bookmarks, plans and saved wisdom are all still here."
+    }
+   ]
+  },
+  {
+   "v": "5.5",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Daily dose of wisdom",
+     "d": "A new card on the Today screen: one short passage of wisdom a day, mostly from Proverbs, plus Ecclesiastes, James and the Psalms, with a one-line reflection under it. Share it, save it, look back at the past 7 days, and keep a streak going for the days you open it."
+    }
+   ]
+  },
+  {
+   "v": "5.4",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "15 Bibles as offline JSON",
+     "d": "BSB, WEB, KJV, ASV, YLT, LSV, Darby, Douay-Rheims and Geneva now load as one full-Bible file the first time you pick them, then read, search and do verse of the day with no internet. New: Majority Standard Bible, Free Bible Version, Translation for Translators, Unlocked Literal Bible, Webster 1833 and Revised Version 1885. Look for the Offline JSON groups at the top of the version menu."
+    },
+    {
+     "t": "Study AI checks its verses",
+     "d": "When the AI quotes a verse, Bibley checks the words against the real text. A wrong label gets corrected right on the chip, a quote that isn't there gets flagged, and every answer lists the real verse text it cited."
+    },
+    {
+     "t": "New Explore tab",
+     "d": "In Study: Explain, Cross-references, Background and Quiz me for the chapter or the verse you tapped. Pick Simple, Normal or Deep, and ask follow-up questions that remember the passage."
+    },
+    {
+     "t": "Steadier AI",
+     "d": "A seconds counter while it thinks, and a Try again button whenever an answer fails."
+    }
+   ]
+  },
+  {
+   "v": "5.3",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "6 more Lost Books",
+     "d": "Acts of Peter, Acts of John, the Letter to the Laodiceans, 3 Corinthians, 2 Enoch and the Apocalypse of Abraham are now in Lost Books. Same warning as before."
+    }
+   ]
+  },
+  {
+   "v": "5.2",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Lost Books",
+     "d": "A new section with ancient writings that are not in the Protestant Bible: the Apocrypha, 1 Enoch, Jubilees, early church letters, lost gospels and apocalypses. Open the Books menu and tap Lost Books."
+    },
+    {
+     "t": "Kept separate, with a warning",
+     "d": "Lost Books stays apart from the Bible: not in the book list, search, verse of the day or plans. A warning reminds you these are not Scripture."
+    }
+   ]
+  },
+  {
+   "v": "5.1",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Select multiple verses at once",
+     "d": "Tap a verse, then tap more to add them. Highlight, copy, share, bookmark, add a note, make an image or memorize the whole passage at once. Tap the X to clear."
+    },
+    {
+     "t": "Verse bookmarks jump straight to the verse",
+     "d": "Tap a verse bookmark and Bibley opens the chapter, scrolls right to the verse and makes it glow. A bookmarked passage glows all the way through."
+    }
+   ]
+  },
+  {
+   "v": "5.0",
+   "date": "October 2026",
+   "release": true,
+   "items": [
+    {
+     "t": "Bibley is officially out of beta",
+     "d": "Bibley is officially out of beta: full release. Thanks for reading with it."
+    },
+    {
+     "t": "Removed the page-turn animation",
+     "d": "Chapters switch the simple way again: a quick slide when you swipe, an instant change with the buttons."
+    },
+    {
+     "t": "Open chapter jumps to the verse",
+     "d": "Tap Open chapter under a verse in the Study Assistant: Bibley opens that chapter, scrolls straight to the verse and makes it glow."
+    },
+    {
+     "t": "Study Assistant: removed the mode buttons",
+     "d": "No more Scholar / Scripture Only / Cross-Centered / Conversational. It now answers in one clear, friendly, scripture-grounded voice."
+    }
+   ]
+  },
+  {
+   "v": "4.1",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Image Maker backgrounds",
+     "d": "Image Maker: classic Night, Dawn and Parchment backgrounds are back + 6 new backgrounds: Moonlight, Lakeside, Golden Field, Neon, Marble and Heaven."
+    },
+    {
+     "t": "Text shadow switch",
+     "d": "Turn the soft shadow behind the words on or off in the Image Maker."
+    }
+   ]
+  },
+  {
+   "v": "4.0",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "AI study help fixed",
+     "d": "Verse and chapter summaries now come back complete (Summary, In Context and Application), retry on their own if an answer gets cut off, and no longer make up Hebrew or Greek words."
+    },
+    {
+     "t": "Verse Image Maker",
+     "d": "Tap a verse, then Image: 12 backgrounds, 4 fonts, alignment and size. Make a phone wallpaper or a square post, then download or share it."
+    },
+    {
+     "t": "Memorize mode",
+     "d": "Tap a verse, then Memorize. Words disappear step by step, tap a blank to peek, then type it from memory for a score. Find them all under My memory verses."
+    },
+    {
+     "t": "Page turn animation",
+     "d": "Chapters turned like real pages. (Removed in 4.2.)"
+    },
+    {
+     "t": "More Bible versions",
+     "d": "Added NRSV, ISV, CEV, plus a Catholic group with NABRE, RSV-CE and NJB."
+    },
+    {
+     "t": "What's new",
+     "d": "This updates log. It shows once after each update."
+    }
+   ]
+  },
+  {
+   "v": "3.0",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "Notes notebook",
+     "d": "Paged notes you can name, flip through and export."
+    },
+    {
+     "t": "Add to notes",
+     "d": "Save any AI verse or chapter summary straight into your notes."
+    }
+   ]
+  },
+  {
+   "v": "2.0",
+   "date": "October 2026",
+   "items": [
+    {
+     "t": "40+ Bible versions",
+     "d": "Popular, easy-to-read, classic and other languages, plus Compare."
+    },
+    {
+     "t": "Install as an app",
+     "d": "Add Bibley to your home screen. Chapters you've opened work offline."
+    }
+   ]
+  }
+ ]
+}

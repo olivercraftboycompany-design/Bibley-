@@ -16,6 +16,9 @@ interface KvStore {
     /** A native write. `null` removes the key. Marked dirty until the WebView has it. */
     suspend fun put(key: String, value: String?)
 
+    /** Atomic read/edit for mirrors that implement it; use for entries shared with the web. */
+    suspend fun edit(key: String, update: (String?) -> String?) = put(key, update(get(key)))
+
     /** Native writes the WebView does not have yet. */
     suspend fun pending(): List<KvEntry>
 

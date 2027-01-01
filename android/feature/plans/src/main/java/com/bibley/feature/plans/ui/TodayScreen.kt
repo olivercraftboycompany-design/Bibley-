@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bibley.core.model.Books
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
@@ -60,15 +62,29 @@ internal fun rememberPlansSnapshot(env: PlansEnv): PlansSnapshot {
     return PlansSnapshot(plan, read, act, my, stash)
 }
 
+private fun greeting(hour: Int) = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
+
 /** The Today tab (todaySheet in bibley-features.js), native. */
 @Composable
 fun TodayScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
+    // The day and the greeting come from the clock, which nothing observes: look again each time the app comes back,
+    // and rebuild the page (verse, wisdom, streak, greeting) when either one has moved on.
+    fun stamp() = env.clock.day() + "|" + greeting(env.clock.hour())
+    var shown by remember { mutableStateOf(stamp()) }
+    LifecycleResumeEffect(env) {
+        shown = stamp()
+        onPauseOrDispose {}
+    }
+    key(shown) { TodayPage(nav, env) }
+}
+
+@Composable
+private fun TodayPage(nav: Navigator, env: PlansEnv) {
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
     val snap = rememberPlansSnapshot(env)
     val streak = PlanLogic.streak(snap, env.clock)
-    val hr = env.clock.hour()
-    val greet = if (hr < 12) "Good morning" else if (hr < 18) "Good afternoon" else "Good evening"
+    val greet = greeting(env.clock.hour())
     val today = env.clock.day()
     LaunchedEffect(today) {
         // the web opens its own Today sheet once a day unless this is set; it is seen now
