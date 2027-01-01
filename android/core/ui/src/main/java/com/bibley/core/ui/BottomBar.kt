@@ -1,6 +1,15 @@
 package com.bibley.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +44,7 @@ val BibleyTabs = listOf(
 )
 
 @Composable
-fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Tab> = BibleyTabs) {
+fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Tab> = BibleyTabs, badges: Map<String, Int> = emptyMap()) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().background(c.background)) {
         HorizontalDivider(color = c.border, thickness = 1.dp)
@@ -48,7 +57,10 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.size(20.dp))
+                        Box {
+                            Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.size(20.dp))
+                            TabBadge(badges[t.route] ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                        }
                         Text(t.label, color = tint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Clip,
                             fontFamily = BibleyFonts.SourceSerif, modifier = Modifier.padding(top = 3.dp))
                     }
@@ -56,4 +68,15 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
             }
         }
     }
+}
+
+/** The web dock's red count (.bf-dockn): 16 dp pill, "99+" above 99. */
+@Composable
+private fun TabBadge(n: Int, modifier: Modifier) {
+    if (n <= 0) return
+    Box(
+        modifier.heightIn(min = 16.dp).widthIn(min = 16.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE5484D)).padding(horizontal = 4.dp)
+            .semantics { contentDescription = "$n unread" },
+        contentAlignment = Alignment.Center,
+    ) { Text(if (n > 99) "99+" else n.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp) }
 }
