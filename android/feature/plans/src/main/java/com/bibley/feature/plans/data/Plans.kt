@@ -28,6 +28,7 @@ object PlanKeys {
     const val MEMVERSES = "bibley_memverses_v1"
     const val MEMVERSES_PREFS = "bibley_memverses_prefs_v1"
     const val MEMORIZE_OLD = "bibley_memorize_v1"
+    const val FOCUS = "bibley_focus_v1"
 }
 
 /** One chapter of a plan day; [part] = only some verses of it (not counted as a whole chapter read). */

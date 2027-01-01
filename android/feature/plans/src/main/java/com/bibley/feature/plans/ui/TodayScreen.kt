@@ -99,6 +99,8 @@ private fun TodayPage(nav: Navigator, env: PlansEnv) {
         WisdomCard(nav, env, toast)
         ContinueReading(nav, env)
         Spacer(Modifier.height(12.dp))
+        TimeWithGodCard(nav, env)
+        Spacer(Modifier.height(12.dp))
         PlanCard {
             StreakRow(streak.n, streak.today)
             val st = PlanLogic.state(snap)

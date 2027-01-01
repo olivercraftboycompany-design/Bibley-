@@ -29,6 +29,8 @@ object Routes {
     // The app's RoutesTest checks each one against its owner's constant.
     /** feature:audio: the Voice screen. */
     const val AUDIO = "audio"
+    /** feature:settings: the Time with God screen. */
+    const val TIME_WITH_GOD = "settings:time-with-god"
     /** feature:plans: Memory verses. */
     const val MEMORY_VERSES = "memverses"
     /** feature:plans: Recap (args tab, day, month, year, story), Reading progress (args mark, book, chapter), Plan maker, verse image maker (args text, ref, version). */
