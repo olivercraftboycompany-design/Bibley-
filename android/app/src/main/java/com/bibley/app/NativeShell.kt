@@ -155,7 +155,10 @@ class NativeShell(
         stack.clear(); stack.addAll(next)
     }
 
-    override fun openWeb(script: String) {
+    override fun openWeb(script: String) = openWeb(script, handOver = true)
+
+    /** [handOver] is false for taps from outside the app: the link or action picks the place, not the native reader. */
+    private fun openWeb(script: String, handOver: Boolean) {
         val from = stack.last()
         a.lifecycleScope.launch {
             storage.pushPending()
@@ -165,7 +168,7 @@ class NativeShell(
             val entry = stack.last()
             // Show the page at once: on a cold start it may still be loading.
             show()
-            if (owned) {
+            if (owned && handOver) {
                 // The page must not save over the native reading position until it has been handed that position.
                 nativeOwnsReader = true
                 val handedOver = withTimeoutOrNull(20_000) {
@@ -196,7 +199,7 @@ class NativeShell(
             when (val target = ShellStack.target(action)) {
                 is ActionTarget.Screen -> open(target.route, target.args)
                 ActionTarget.VerseOfDay -> openVerseOfDay()
-                null -> a.handActionToPage(action).also { openWeb("") }
+                null -> a.handActionToPage(action).also { openWeb("", handOver = false) }
             }
         }
     }
@@ -205,7 +208,7 @@ class NativeShell(
     fun showPage(script: String = "") {
         a.lifecycleScope.launch {
             ready.await()
-            if (enabled) openWeb(script) else if (script.isNotEmpty()) a.js(script)
+            if (enabled) openWeb(script, handOver = false) else if (script.isNotEmpty()) a.js(script)
         }
     }
 
@@ -214,7 +217,7 @@ class NativeShell(
         if (verse != null) {
             data.kv.importReady.first { it }
             val pos = data.position
-            val version = pos.versionA()?.trim('"')?.takeIf { it.isNotEmpty() } ?: pos.get()?.version ?: "kjv"
+            val version = pos.versionA()?.trim('"')?.takeIf { it.isNotEmpty() } ?: pos.get()?.version ?: "web"
             pos.save(verse.first, verse.second, version, verse.third, System.currentTimeMillis())
         }
         open(Routes.READER)
