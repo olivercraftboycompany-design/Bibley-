@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
+import com.bibley.core.ui.BibleyColors
+import com.bibley.core.ui.BibleyPalettes
 import kotlin.math.abs
 
 enum class BibleyThemeMode { LIGHT, SEPIA, DARK }
@@ -26,22 +29,13 @@ object AppThemeTokens {
     private const val KEY_MODE = "themeMode"
     private const val KEY_BG = "themeBgColor"
 
-    private const val CORNER_RADIUS_DP = 6f
-    private const val BUTTON_RADIUS_DP = 4f
+    /** Dialog sheets and buttons: Ember's 28 dp corners and full pills. */
+    private const val CORNER_RADIUS_DP = 28f
+    private const val BUTTON_RADIUS_DP = 999f
     private const val BORDER_WIDTH_PX = 1
 
-    val LIGHT = EditorialPalette(
-        mode = BibleyThemeMode.LIGHT,
-        background = Color.parseColor("#FAF8F4"),
-        surface = Color.parseColor("#FFFFFF"),
-        border = Color.parseColor("#DDD7CC"),
-        textPrimary = Color.parseColor("#1E1B16"),
-        textSecondary = Color.parseColor("#655E53"),
-        accent = Color.parseColor("#8A6A28"),
-        onAccent = Color.parseColor("#FAF8F4"),
-        danger = Color.parseColor("#9B2C2C"),
-        isDarkBars = false,
-    )
+    // Ember (web: bibley-modern.css). Colours come from core:ui so views and Compose cannot drift apart.
+    val LIGHT = from(BibleyThemeMode.LIGHT, BibleyPalettes.Light)
 
     val SEPIA = EditorialPalette(
         mode = BibleyThemeMode.SEPIA,
@@ -56,17 +50,19 @@ object AppThemeTokens {
         isDarkBars = false,
     )
 
-    val DARK = EditorialPalette(
-        mode = BibleyThemeMode.DARK,
-        background = Color.parseColor("#0D1526"),
-        surface = Color.parseColor("#131E33"),
-        border = Color.parseColor("#263552"),
-        textPrimary = Color.parseColor("#EFEAE0"),
-        textSecondary = Color.parseColor("#A7B0C0"),
-        accent = Color.parseColor("#D4AF5F"),
-        onAccent = Color.parseColor("#0D1526"),
-        danger = Color.parseColor("#E07A74"),
-        isDarkBars = true,
+    val DARK = from(BibleyThemeMode.DARK, BibleyPalettes.Dark)
+
+    private fun from(mode: BibleyThemeMode, c: BibleyColors) = EditorialPalette(
+        mode = mode,
+        background = c.background.toArgb(),
+        surface = c.pill.toArgb(),
+        border = c.border.toArgb(),
+        textPrimary = c.ink.toArgb(),
+        textSecondary = c.inkSoft.toArgb(),
+        accent = c.gold.toArgb(),
+        onAccent = c.onGold.toArgb(),
+        danger = c.danger.toArgb(),
+        isDarkBars = c.isDark,
     )
 
     /** Remembers the palette that matches the page's background, and returns it. */
@@ -106,19 +102,20 @@ object AppThemeTokens {
     fun sansTypeface(bold: Boolean = false): Typeface =
         Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
 
-    /** Bibley's web fonts, bundled (SIL OFL 1.1): Fraunces for headings, Source Serif 4 for text. Falls back to the system serif. */
+    /** Ember uses Source Serif 4 (bundled, SIL OFL 1.1) for headings and text. Falls back to the system serif. */
     private val fontCache = HashMap<Int, Typeface>()
     private fun font(context: Context, res: Int, fallbackBold: Boolean): Typeface = fontCache.getOrPut(res) {
         runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, res) }.getOrNull() ?: serifTypeface(fallbackBold)
     }
-    fun headingTypeface(context: Context): Typeface = font(context, com.bibley.core.ui.R.font.bibley_fraunces, true)
+    fun headingTypeface(context: Context): Typeface = bodyTypeface(context, bold = true)
     fun bodyTypeface(context: Context, bold: Boolean = false): Typeface =
         font(context, if (bold) com.bibley.core.ui.R.font.bibley_serif_semibold else com.bibley.core.ui.R.font.bibley_serif, bold)
 
+    /** A dialog (default radius) sits on the page colour, like the web's sheets; cards use the panel colour. */
     fun panelDrawable(context: Context, palette: EditorialPalette, radiusDp: Float = CORNER_RADIUS_DP): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(palette.surface)
+            setColor(if (radiusDp == CORNER_RADIUS_DP) palette.background else palette.surface)
             cornerRadius = dp(context, radiusDp)
             setStroke(BORDER_WIDTH_PX, palette.border)
         }

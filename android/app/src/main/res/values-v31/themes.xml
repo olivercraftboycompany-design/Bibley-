@@ -6,7 +6,8 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/navy</item>
         <item name="android:colorPrimary">@color/navy_dark</item>
-        <item name="android:colorAccent">@color/gold</item>
+        <!-- Ember's amber. Bars and splash stay navy to match the unchanged logo artwork. -->
+        <item name="android:colorAccent">#FFFBAE3C</item>
         <item name="android:statusBarColor">@color/navy_dark</item>
         <item name="android:navigationBarColor">@color/navy_dark</item>
         <item name="android:windowLightStatusBar">false</item>

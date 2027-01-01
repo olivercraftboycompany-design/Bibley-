@@ -85,6 +85,21 @@ class ThemeGalleryTest {
         compose.onNode(isDialog()).captureRoboImage("build/reports/tests/roborazzi/$name.png")
     }
 
+    private fun buttons(look: BibleyLook, name: String) {
+        compose.setContent {
+            BibleyTheme(look) {
+                Row(Modifier.fillMaxWidth().background(Bibley.colors.background).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BibleyPrimaryButton("Listen", {})
+                    BibleySecondaryButton("Compare", {})
+                    BibleyPrimaryButton("Delete", {}, danger = true)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/reports/tests/roborazzi/$name.png")
+    }
+
+    @Test fun buttonsLight() = buttons(BibleyLook.LIGHT, "theme_buttons_light")
+    @Test fun buttonsDark() = buttons(BibleyLook.DARK, "theme_buttons_dark")
     @Test fun galleryLight() = gallery(BibleyLook.LIGHT, "theme_gallery_light")
     @Test fun galleryDark() = gallery(BibleyLook.DARK, "theme_gallery_dark")
     @Test fun gallerySepia() = gallery(BibleyLook.SEPIA, "theme_gallery_sepia")
