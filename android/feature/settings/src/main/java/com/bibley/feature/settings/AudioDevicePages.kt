@@ -45,7 +45,7 @@ import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
 
 /** feature:audio's Voice screen (AudioFeature.ROUTE): the voice download and Play previews live there, with the Bibley Voice engine. */
-internal const val VOICE_ROUTE = "audio"
+internal const val VOICE_ROUTE = com.bibley.core.ui.nav.Routes.AUDIO
 
 /** PAGES.audio. The voice download and the Play previews open the Voice screen (feature:audio). */
 @Composable
