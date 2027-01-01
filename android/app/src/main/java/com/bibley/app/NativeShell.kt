@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ class NativeShell(
     private val stack = mutableStateListOf(Entry(Routes.READER, emptyMap()))
     private var look by mutableStateOf(look(AppThemeTokens.current(a).mode))
     private var tab by mutableStateOf<String?>(null)
+    private val badges = mutableStateMapOf<String, Int>()
     var enabled = true
         private set
 
@@ -58,7 +60,8 @@ class NativeShell(
     fun install() {
         a.web.addJavascriptInterface(SheetBridge(), SHEET_JS_NAME)
         nativeView.setContent { BibleyTheme(look) { NativeStage() } }
-        barView.setContent { BibleyTheme(look) { BibleyBottomBar(selected = tab, onSelect = ::onTab) } }
+        barView.setContent { BibleyTheme(look) { BibleyBottomBar(selected = tab, onSelect = ::onTab, badges = badges) } }
+        Features.all.forEach { f -> a.lifecycleScope.launch { f.tabBadges(a).collect { badges.putAll(it) } } }
         a.lifecycleScope.launch {
             enabled = data.settings.nativeShellEnabled.first()
             barView.visibility = if (enabled) View.VISIBLE else View.GONE

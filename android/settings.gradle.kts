@@ -28,5 +28,6 @@ include(":core:ui")
 // One module per native feature (see NATIVE.md). Add yours on its own line.
 include(":feature:reader")
 include(":feature:account")
+include(":feature:fellowship")
 include(":feature:plans")
 include(":feature:audio")

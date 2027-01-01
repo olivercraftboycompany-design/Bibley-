@@ -1,7 +1,10 @@
 package com.bibley.core.ui.nav
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Screens are addressed by a route string. A route is either native (a composable from a feature module) or a
@@ -43,6 +46,9 @@ class NativeScreen(
 /** What a feature module gives the app: its native screens. One object per module, listed in the app's Features.kt. */
 interface Feature {
     val screens: List<NativeScreen>
+
+    /** Red counts on bottom-bar tabs (route -> n), e.g. Fellowship's unread. Collected by the shell for the app's life. */
+    fun tabBadges(context: Context): Flow<Map<String, Int>> = emptyFlow()
 }
 
 /** A bottom-bar tab, in the web dock's order. */

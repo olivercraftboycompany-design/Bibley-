@@ -121,6 +121,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:account"))
+    implementation(project(":feature:fellowship"))
     implementation(project(":feature:plans"))
     implementation(project(":feature:audio"))
 
