@@ -24,12 +24,7 @@ import androidx.compose.ui.unit.sp
 /** The web's three looks (Settings > Theme). The app learns which one the page uses from its theme colour. */
 enum class BibleyLook { LIGHT, SEPIA, DARK }
 
-/**
- * Bibley's colours in the Ember design (web: bibley-modern.css): warm cream or near-black paper, ink pills, flat.
- * Light is measured from Oliver's screenshot (off-white sheets, soft-grey pills); Dark is measured from his phone's Night mode.
- * Ember replaces Light and Dark; Sepia keeps its own colours and takes Ember's shapes.
- * `gold` keeps its old name: it is the accent, which in Ember Light and Dark is the ink colour.
- */
+/** Bibley's colours, as the website names them. `gold` is the accent. */
 @Immutable
 data class BibleyColors(
     val background: Color,
@@ -57,45 +52,49 @@ data class BibleyColors(
     val amberInk: Color,
     /** Hairline around secondary pills and cards; only Dark draws one. */
     val pillLine: Color = Color.Transparent,
+    /** The top bar and the bottom bar (web --bg-header). */
+    val header: Color = background,
+    /** Text on secondary buttons (web --gold-soft). */
+    val goldSoft: Color = ink,
 )
 
 object BibleyPalettes {
-    // Light and Dark follow the approved mockups; Sepia, which they don't show, uses the design spec's tokens.
+    // The live website's own tokens (--bg, --bg-panel, --bg-header, --ink, --gold...). Dark is its default.
     val Light = BibleyColors(
-        background = Color(0xFFF6F2EF), surface = Color(0xFFEEEAE6), border = Color(0xFFE2DDD8),
-        ink = Color(0xFF161416), inkSoft = Color(0xFF504E4E), gold = Color(0xFF161416), onGold = Color(0xFFFFFFFF),
-        danger = Color(0xFF9B2C2C), redLetter = Color(0xFFB0302A), isDark = false,
-        pill = Color(0xFFEEEAE6), float = Color(0xFFFAF8F6),
-        action = Color(0xFF161416), onAction = Color(0xFFFFFFFF), actionRing = Color.Transparent,
-        amber = Color(0xFFFBAE3C), amberInk = Color(0xFFA26300),
+        background = Color(0xFFFBFAF7), surface = Color(0xFFF6F3EC), border = Color(0x268A6420),
+        ink = Color(0xFF1D2230), inkSoft = Color(0xFF62656E), gold = Color(0xFF8A6420), onGold = Color(0xFFFBFAF7),
+        danger = Color(0xFFB3261E), redLetter = Color(0xFFB3261E), isDark = false,
+        pill = Color(0xFFFDFCFB), float = Color(0xFFF6F3EC),
+        action = Color(0xFF8A6420), onAction = Color(0xFFFBFAF7), actionRing = Color.Transparent,
+        amber = Color(0xFF8A6420), amberInk = Color(0xFF8A6420), pillLine = Color(0x268A6420),
+        header = Color(0xFFF1EDE4), goldSoft = Color(0xFF6B4B14),
     )
     val Sepia = BibleyColors(
-        background = Color(0xFFF3E7CE), surface = Color(0xFFEBDCC0), border = Color(0x1F2B2118),
-        ink = Color(0xFF2B2118), inkSoft = Color(0xFF6E5A44), gold = Color(0xFF8C5E1A), onGold = Color(0xFFFAF2E1),
-        danger = Color(0xFF9F241C), redLetter = Color(0xFF8B2626), isDark = false,
-        pill = Color(0xFFEBDCC0), float = Color(0xFFFAF2E1),
-        action = Color(0xFF2B2118), onAction = Color(0xFFFAF2E1), actionRing = Color.Transparent,
-        amber = Color(0xFF8C5E1A), amberInk = Color(0xFF8C5E1A), pillLine = Color(0x1F2B2118),
+        background = Color(0xFFF4ECD8), surface = Color(0xFFEFE4C9), border = Color(0x268A6420),
+        ink = Color(0xFF3B2F22), inkSoft = Color(0xFF6F6455), gold = Color(0xFF8A6420), onGold = Color(0xFFF4ECD8),
+        danger = Color(0xFFB3261E), redLetter = Color(0xFFB3261E), isDark = false,
+        pill = Color(0xFFF9F5EA), float = Color(0xFFEFE4C9),
+        action = Color(0xFF8A6420), onAction = Color(0xFFF4ECD8), actionRing = Color.Transparent,
+        amber = Color(0xFF8A6420), amberInk = Color(0xFF8A6420), pillLine = Color(0x268A6420),
+        header = Color(0xFFEBDFC3), goldSoft = Color(0xFF6B4B14),
     )
     val Dark = BibleyColors(
-        background = Color(0xFF0D0906), surface = Color(0xFF0F0C08), border = Color(0xFF211C16),
-        ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF0D0906),
-        danger = Color(0xFFE07A74), redLetter = Color(0xFFDC928A), isDark = true,
-        pill = Color(0xFF0F0C08), float = Color(0xFF120F0C),
-        action = Color(0xFFB28A57), onAction = Color(0xFF0D0906), actionRing = Color.Transparent,
-        amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF17130E),
+        background = Color(0xFF141B2E), surface = Color(0xFF111A2F), border = Color(0x26C9A867),
+        ink = Color(0xFFE8E1D0), inkSoft = Color(0xFF9E9C97), gold = Color(0xFFC9A867), onGold = Color(0xFF141B2E),
+        danger = Color(0xFFFF8A80), redLetter = Color(0xFFFF8A80), isDark = true,
+        pill = Color(0xFF1B2234), float = Color(0xFF111A2F),
+        action = Color(0xFFC9A867), onAction = Color(0xFF141B2E), actionRing = Color.Transparent,
+        amber = Color(0xFFC9A867), amberInk = Color(0xFFC9A867), pillLine = Color(0x26C9A867),
+        header = Color(0xFF0F1524), goldSoft = Color(0xFFE8D9A8),
     )
 
     fun of(look: BibleyLook) = when (look) { BibleyLook.LIGHT -> Light; BibleyLook.SEPIA -> Sepia; BibleyLook.DARK -> Dark }
 }
 
-/**
- * Ember sets everything in the scripture face, Source Serif 4 (bundled, SIL OFL 1.1).
- * `Fraunces` is kept as a name so screens that ask for the heading font get the same face without edits.
- */
+/** The website's two faces: Fraunces for headings and buttons, Source Serif 4 for text (both bundled, SIL OFL 1.1). */
 object BibleyFonts {
     val SourceSerif = FontFamily(Font(R.font.bibley_serif, FontWeight.Normal), Font(R.font.bibley_serif_semibold, FontWeight.SemiBold))
-    val Fraunces = SourceSerif
+    val Fraunces = FontFamily(Font(R.font.bibley_fraunces, FontWeight.Medium))
     /** Buttons, chips and labels. The mockups set them in the serif too. */
     val Sans = SourceSerif
 }

@@ -8,23 +8,19 @@ import org.junit.Test
 import kotlin.math.max
 import kotlin.math.min
 
-/** Light matches Oliver's screenshot, Dark matches the Ember CSS, and all stay readable. */
+/** The website's colours, and all stay readable. */
 class PaletteTest {
     private fun contrast(a: Color, b: Color) =
         (max(a.luminance(), b.luminance()) + 0.05f) / (min(a.luminance(), b.luminance()) + 0.05f)
 
-    @Test fun matchesTheReference() {
-        assertEquals(Color(0xFFF6F2EF), BibleyPalettes.Light.background)
-        assertEquals(Color(0xFF161416), BibleyPalettes.Light.action)
-        assertEquals(Color(0xFFEEEAE6), BibleyPalettes.Light.pill)
-        assertEquals(Color(0xFF0D0906), BibleyPalettes.Dark.background)
-        assertEquals(Color(0xFFB28A57), BibleyPalettes.Dark.action)
-        assertEquals(Color(0xFFDC928A), BibleyPalettes.Dark.redLetter)
-    }
-
-    @Test fun sepiaKeepsItsColours() {
-        assertEquals(Color(0xFFF3E7CE), BibleyPalettes.Sepia.background)
-        assertEquals(Color(0xFF8C5E1A), BibleyPalettes.Sepia.gold)
+    @Test fun matchesTheWebsite() {
+        assertEquals(Color(0xFF141B2E), BibleyPalettes.Dark.background)
+        assertEquals(Color(0xFF0F1524), BibleyPalettes.Dark.header)
+        assertEquals(Color(0xFFC9A867), BibleyPalettes.Dark.gold)
+        assertEquals(Color(0xFFFF8A80), BibleyPalettes.Dark.redLetter)
+        assertEquals(Color(0xFFFBFAF7), BibleyPalettes.Light.background)
+        assertEquals(Color(0xFFF4ECD8), BibleyPalettes.Sepia.background)
+        assertEquals(Color(0xFF8A6420), BibleyPalettes.Sepia.gold)
     }
 
     @Test fun textIsReadable() {

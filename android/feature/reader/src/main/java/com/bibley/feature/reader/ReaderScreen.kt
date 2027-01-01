@@ -1,27 +1,18 @@
 package com.bibley.feature.reader
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import android.content.Intent
-import android.content.Context
-import android.content.ClipboardManager
 import android.content.ClipData
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
-import com.bibley.core.ui.DockArrows
-import com.bibley.core.model.store.AppSettings
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,71 +20,89 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.bibley.core.bible.Manuscripts
 import com.bibley.core.bible.OriginalWord
 import com.bibley.core.data.BibleyData
 import com.bibley.core.model.Books
 import com.bibley.core.model.Chapter
-import com.bibley.core.model.store.verseKey
+import com.bibley.core.model.store.AppSettings
 import com.bibley.core.model.store.BibleyJson
 import com.bibley.core.model.store.WebKeys
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import com.bibley.core.model.store.verseKey
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.BibleyIcons
+import com.bibley.core.ui.DockArrows
+import com.bibley.core.ui.WebIcons
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Playback
 import com.bibley.core.ui.nav.Routes
+import com.bibley.core.ui.pillOutline
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
 fun ReaderRoute(nav: Navigator, args: Map<String, String> = emptyMap()) {
@@ -132,6 +141,9 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
     val hl by rc.highlights.observe().collectAsState(initial = emptyMap())
     val bms by rc.bookmarks.observe().collectAsState(initial = emptyList())
     var sheet by remember { mutableStateOf(Sheet.NONE) }
+    // Where a jump (Books, Search) came from: the website shows a back arrow that returns there.
+    var cameFrom by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    fun jumpFrom() { cameFrom = rc.bookIdx to rc.chapter }
     val marked = bms.any { it.bookIdx == rc.bookIdx && it.chapter == rc.chapter }
     val openWord: (String, OriginalWord) -> Unit = { version, w ->
         nav.open(Routes.REF_WORD, mapOf("id" to Manuscripts.strongId(version, w.strong)))
@@ -147,6 +159,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             title = "${Books[rc.bookIdx].displayName} ${rc.chapter}",
             version = rc.catalog.shortName(rc.versionA),
             compare = rc.compare, marked = marked,
+            onBack = cameFrom?.let { (b, ch) -> { cameFrom = null; rc.selected = null; rc.go(b, ch) } },
             onBooks = { sheet = Sheet.BOOKS }, onVersion = { sheet = Sheet.VERSIONS },
             onCompare = rc::toggleCompare, onBookmark = { rc.toggleBookmark() }, onSearch = { sheet = Sheet.SEARCH },
             settings = settings,
@@ -206,7 +219,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             DisposableEffect(scroll) { onDispose { rc.keepPlace() } }
             Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y; height = it.size.height }
                 .pointerInput(rc) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); rc.dayLog.poke() } } }
-                .verticalScroll(scroll).padding(horizontal = 20.dp)) {
+                .verticalScroll(scroll).padding(horizontal = 22.dp)) {
                 if (rc.compare) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }, onReading = { readingAt = it }, onTapAt = { tappedAt = it }) { sheet = Sheet.VERSIONS }
@@ -216,8 +229,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                     PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, marked = marked, focus = rc.focusVerse, onFocus = { focusAt = it },
                         onReading = { readingAt = it }, onTapAt = { tappedAt = it }) { sheet = Sheet.VERSIONS }
                 }
-                if (readyA != null) MarkRead(rc.done, rc::toggleRead)
-                ChapterNav(onPrev = rc::prev, onNext = rc::next)
+                if (readyA != null) MarkRead(rc.done, rc::toggleRead, { rc.next(); Unit }.takeUnless { rc.bookIdx == Books.all.lastIndex && rc.chapter == Books[rc.bookIdx].chapters })
                 Spacer(Modifier.height(24.dp))
                 // Room to scroll the last verses above the panel.
                 if (rc.selected != null) Spacer(Modifier.height(with(density) { panelHeight.toDp() }))
@@ -243,8 +255,8 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
         Sheet.VERSIONS, Sheet.VERSIONS_B -> VersionPicker(
             catalog = rc.catalog, current = if (sheet == Sheet.VERSIONS) rc.versionA else rc.versionB,
             onPick = { rc.setVersion(it, paneB = sheet == Sheet.VERSIONS_B); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
-        Sheet.BOOKS -> BookPicker(rc.bookIdx, onPick = { b, ch -> rc.go(b, ch); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
-        Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> rc.go(b, ch, v); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE },
+        Sheet.BOOKS -> BookPicker(rc.bookIdx, onPick = { b, ch -> jumpFrom(); rc.go(b, ch); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
+        Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> jumpFrom(); rc.go(b, ch, v); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE },
             onOpenRow = { rc.clearSearch(); sheet = Sheet.NONE; it.open(nav) })
         Sheet.NONE -> Unit
     }
@@ -393,70 +405,82 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, marked: Boolean, onVersion: () -> Unit) {
     val c = Bibley.colors
     val book = Books[ch.bookIdx]
-    Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
-        Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(), style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.clickable(onClick = onVersion))
-        // Listen and Bookmark sit to the right of the title, where the website has them; a long title wraps them below.
-        FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.Bottom) {
-                Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
-                    style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
-                Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = if (c.isDark) c.ink else c.amberInk))
-            }
-            if (!compact) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.width(108.dp))
-                val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
-                Box(Modifier.height(48.dp).clip(CircleShape).background(if (marked) c.action else c.pill).pillOutline(CircleShape)
-                    .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                    Text(if (marked) "Bookmarked" else "Bookmark", color = if (marked) c.onAction else c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
+    val size = if (compact) 24.sp else 34.sp
+    val title = TextStyle(fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.05f,
+        letterSpacing = (-0.01).em, color = c.ink)
+    Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(),
+                style = TextStyle(fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 2.2.sp, color = c.gold),
+                modifier = Modifier.padding(bottom = 6.dp).clickable(onClick = onVersion))
+            Text(buildAnnotatedString {
+                append(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name)
+                append(" ")
+                withStyle(SpanStyle(color = c.gold)) { append(ch.chapter.toString()) }
+            }, style = title)
+        }
+        if (!compact) Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter)
+            val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
+            Box(Modifier.height(34.dp).clip(CircleShape).background(if (marked) c.gold else c.pill).border(1.dp, c.pillLine, CircleShape)
+                .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center) {
+                Text(if (marked) "Bookmarked" else "Bookmark", fontFamily = BibleyFonts.Fraunces, fontSize = 12.5.sp, color = if (marked) c.onGold else c.goldSoft)
             }
         }
     }
 }
 
-private fun sourceLabel(rc: ReaderController, v: String): String = if (Manuscripts.isManuscript(v)) "original" else when (rc.catalog[v]?.source) {
-    com.bibley.core.model.TextSource.BUNDLED -> "offline"
-    com.bibley.core.model.TextSource.REMOTE_FILE -> "downloads once"
-    com.bibley.core.model.TextSource.BOLLS -> "live"
-    else -> "live"
+/** The small line over the title, worded as the website's sourceLabel(). */
+private fun sourceLabel(rc: ReaderController, v: String): String {
+    if (v == "hebmss") return "Open Scriptures Hebrew Bible / WLC \u00b7 CC BY 4.0"
+    if (v == "grkmss") return "Robinson-Pierpont Byzantine Textform 2018 \u00b7 public domain"
+    val version = rc.catalog[v]
+    val licence = version?.license ?: "public domain"
+    return when {
+        version?.source == com.bibley.core.model.TextSource.BUNDLED || version?.source == com.bibley.core.model.TextSource.REMOTE_FILE ->
+            "$licence \u00b7 offline JSON (saved on this device)"
+        v == "ylt" || v == "gnv" || v == "lxxe" -> "public domain \u00b7 via bolls.life"
+        v == "esv" -> "\u00a9 Crossway \u00b7 via bolls.life"
+        v == "bsb" -> "Berean Bible \u00b7 public domain"
+        v == "net" -> "\u00a9 Biblical Studies Press \u00b7 used by permission \u00b7 not kept offline"
+        version?.source == com.bibley.core.model.TextSource.BOLLS -> "\u00a9 publisher \u00b7 via bolls.life"
+        else -> "$licence \u00b7 via Free Use Bible API"
+    }
 }
 
 @Composable
 private fun ReaderHeader(
     title: String, version: String, compare: Boolean, marked: Boolean, settings: AppSettings?,
-    onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
+    onBack: (() -> Unit)?, onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
     onOpen: (String, Map<String, String>) -> Unit, onWeb: (String) -> Unit,
 ) {
     val c = Bibley.colors
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        // the spec's badge: a dark circle with a gold book
-        Box(Modifier.size(38.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).pillOutline(CircleShape).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
-            Icon(BibleyIcons.Book, contentDescription = "Books", tint = if (c.isDark) c.gold else c.onAction, modifier = Modifier.size(20.dp))
-        }
-        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
-        if (!compare) BibleyIconButton(BibleyIcons.Sparkle, "Study Assistant", { onOpen(Routes.AI, emptyMap()) }, size = 38.dp)
-        Row(Modifier.height(34.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onVersion).padding(start = 12.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(version, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = c.ink)
-            Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 3.dp).size(12.dp).rotate(90f))
+    Column(Modifier.fillMaxWidth().background(c.header)) {
+    Row(Modifier.fillMaxWidth().height(55.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeaderButton(WebIcons.Books, "Books", onBooks)
+        if (onBack != null) HeaderButton(WebIcons.Back, "Back", onBack)
+        Text(title, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.Medium, fontSize = 17.sp, letterSpacing = 0.085.sp, color = c.ink,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
+        if (!compare) HeaderButton(WebIcons.Study, "Study Assistant") { onOpen(Routes.AI, emptyMap()) }
+        Row(Modifier.padding(start = 4.dp).height(32.dp).clip(CircleShape).background(c.pill).border(1.dp, c.pillLine, CircleShape)
+            .clickable(onClick = onVersion).padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(version, fontFamily = BibleyFonts.Fraunces, fontSize = 12.5.sp, letterSpacing = 0.5.sp, color = c.goldSoft)
+            Icon(WebIcons.ChevronDown, contentDescription = null, tint = c.gold, modifier = Modifier.padding(start = 8.dp).size(10.dp))
         }
         // One-column reading has a Bookmark pill under the title and Compare in the menu; compare keeps both here.
         if (compare) {
             BibleyIconButton(BibleyIcons.Compare, "Compare translations", onCompare, on = true, size = 38.dp)
             BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked, size = 38.dp)
         }
-        BibleyIconButton(BibleyIcons.Search, "Search verses", onSearch, size = 38.dp)
+        HeaderButton(WebIcons.Search, "Search verses", onSearch)
         Box {
-            BibleyIconButton(BibleyIcons.More, "More options", { menu = true }, size = 38.dp)
+            HeaderButton(WebIcons.Menu, "More options") { menu = true }
             DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
                 readerMenu(settings, marked, compare).forEachIndexed { g, (group, items) ->
                     if (g > 0) HorizontalDivider(color = c.border)
@@ -481,19 +505,41 @@ private fun ReaderHeader(
             }
         }
     }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+    }
 }
 
-/** The web's end-of-chapter box: "Mark chapter read" and what it counts toward. */
+/** A header icon button, sized as the website's (36 x 40). */
 @Composable
-private fun MarkRead(state: DoneState, onToggle: () -> Unit) {
+private fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(width = 36.dp, height = 40.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = Bibley.colors.gold, modifier = Modifier.size(21.dp))
+    }
+}
+
+/** The web's end-of-chapter box (.fx-done): "Mark chapter read", "Next chapter" and what reading counts toward. */
+@Composable
+private fun MarkRead(state: DoneState, onToggle: () -> Unit, onNext: (() -> Unit)?) {
     val c = Bibley.colors
-    Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.clip(RoundedCornerShape(50)).background(if (state.read) c.action else c.surface).clickable(role = Role.Button, onClick = onToggle)
-            .padding(horizontal = 22.dp, vertical = 12.dp)) {
-            Text(if (state.read) "\u2713 Chapter read" else "\u2713 Mark chapter read", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (state.read) c.background else c.ink)
+    val green = if (c.isDark) Color(0xFFA8E0B4) else Color(0xFF2F6B3C)
+    Column(Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DoneButton(if (state.read) "\u2713 Chapter read" else "\u2713 Mark chapter read", if (state.read) green else c.goldSoft,
+                if (state.read) Color(0x337FBF8E) else c.gold.copy(alpha = 0.07f), onToggle, Modifier.weight(1f))
+            if (onNext != null) DoneButton("Next chapter \u2192", c.goldSoft, c.gold.copy(alpha = 0.07f), onNext, Modifier.weight(1f))
         }
-        Text(state.hint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        Text(state.hint, fontSize = 12.5.sp, color = c.inkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun DoneButton(label: String, ink: Color, fill: Color, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(modifier.clip(shape).background(fill).border(1.dp, Bibley.colors.border, shape).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = ink)
     }
 }
 
@@ -514,13 +560,3 @@ private fun CountReadingTime(rc: ReaderController) {
     }
 }
 
-@Composable
-private fun ChapterNav(onPrev: () -> Unit, onNext: () -> Unit) {
-    val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf("\u2039 Previous" to onPrev, "Next \u203a" to onNext).forEach { (t, f) ->
-            Box(Modifier.widthIn(min = 120.dp).clip(RoundedCornerShape(50)).background(c.surface).clickable(onClick = f).padding(horizontal = 18.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center) { Text(t, style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
-}

@@ -1,12 +1,23 @@
 package com.bibley.feature.reader
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.WebKeys
+import com.bibley.core.ui.BibleyBottomBar
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
+import com.bibley.core.ui.ListenPill
+import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Playback
+import com.bibley.core.ui.nav.PlaybackUi
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +27,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** The native reader at phone width (411 dp), light and dark, on the real bundled KJV and the web's data files. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +53,40 @@ class ReaderScreenshotTest {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
     }
+
+    /** The whole page as on the phone (reader, speaker button, dock), at the size the website was captured. */
+    private fun page(name: String, look: BibleyLook, position: String) {
+        Playback.ui = object : PlaybackUi {
+            @Composable override fun ListenButton(version: String, bookIdx: Int, chapter: Int, modifier: Modifier) = ListenPill({}, modifier)
+            @Composable override fun Bar(nav: Navigator) {}
+        }
+        try {
+            val rc = testController(CoroutineScope(SupervisorJob() + Dispatchers.Main), InMemoryKvStore(mapOf(WebKeys.LAST_POSITION to position, WebKeys.VERSION_A to "web")))
+            compose.setContent {
+                BibleyTheme(look) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { ReaderScreen(rc, RecordingNav()) }
+                        BibleyBottomBar(selected = null, onSelect = {})
+                    }
+                }
+            }
+            rc.start()
+            compose.await(20_000) { rc.paneA !is Pane.Loading }
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
+        } finally {
+            Playback.ui = null
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webGenesisDark() = page("web-match-genesis-dark", BibleyLook.DARK, """{"bookIdx":0,"chapter":1,"version":"web"}""")
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webJohnDark() = page("web-match-john3-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"web"}""")
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webGenesisLight() = page("web-match-genesis-light", BibleyLook.LIGHT, """{"bookIdx":0,"chapter":1,"version":"web"}""")
 
     @Test fun johnLight() = shot("reader-john3-kjv-light", BibleyLook.LIGHT, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
     @Test fun johnDark() = shot("reader-john3-kjv-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")

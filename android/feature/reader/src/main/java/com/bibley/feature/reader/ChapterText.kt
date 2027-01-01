@@ -1,25 +1,29 @@
 package com.bibley.feature.reader
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.ClickableText
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +41,7 @@ import com.bibley.core.model.Verse
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyColors
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.WebIcons
 import com.bibley.core.ui.nav.Playback
 
 /** Highlight fills, the web's (index.html / bibley-themes.css) for light/sepia and dark. */
@@ -98,12 +103,19 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                 focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {},
                 onTapAt: (Float) -> Unit = {}) {
     val c = Bibley.colors
-    val body = MaterialTheme.typography.bodyLarge
+    val body = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 30.26.sp)
     val bl = remember(chapter, decor.sections) { blocks(chapter, decor.sections) }
     Column(modifier) {
         bl.forEach { b ->
             when (b) {
-                is Block.Heading -> Text(
+                is Block.Heading -> if (b.kind == "s") {
+                    // The website's section head (.bx-sec-h): the title with a small chevron after it.
+                    Row(Modifier.fillMaxWidth().padding(top = if (b === bl.first()) 0.dp else 19.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(b.text, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 15.3.sp, lineHeight = 20.6.sp,
+                            letterSpacing = 0.08.sp, color = c.ink, modifier = Modifier.weight(1f, fill = false))
+                        Icon(WebIcons.SectionChevron, contentDescription = null, tint = c.ink.copy(alpha = 0.4f), modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    }
+                } else Text(
                     b.text,
                     style = if (b.kind == "ptitle") MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic, color = c.inkSoft)
                         else MaterialTheme.typography.titleMedium.copy(fontFamily = BibleyFonts.Fraunces),
@@ -135,7 +147,7 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                         onReading(y + (l.getCursorRect(from.coerceIn(0, last)).top + l.getCursorRect(to.coerceIn(0, last)).bottom) / 2)
                     }
                     ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
-                        modifier = width.padding(vertical = 2.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
+                        modifier = width.onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
                         val word = p.words.firstOrNull { off in it.first }?.second
                         if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let {
                             val l = layout
@@ -166,7 +178,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             val bg = if (d.reading == v.number) Playback.readingColor(c) else if (v.number in d.flash) c.gold.copy(alpha = 0.4f) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
-            withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.amberInk, fontWeight = FontWeight.SemiBold)) {
+            withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold, fontWeight = FontWeight.SemiBold, fontFamily = BibleyFonts.Fraunces)) {
                 append(label)
             }
             append("\u2009")

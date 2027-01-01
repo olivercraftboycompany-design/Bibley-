@@ -44,6 +44,7 @@ import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyColors
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyPalettes
+import com.bibley.core.ui.ListenPill
 import com.bibley.core.ui.nav.Navigator
 
 /** The player's own icons, from bibley-drama.js IC (24x24, 1.8 stroke; play / pause / skip heads filled). */
@@ -79,20 +80,9 @@ internal fun barColors(c: BibleyColors): BarColors = when (c) {
 /** The chapter heading's "Listen" button (bibley-drama.js .bd-listen; icon-only at phone width, as the web at < 560 px). */
 @Composable
 fun ListenButton(narrator: Narrator, version: String, bookIdx: Int, chapter: Int, modifier: Modifier = Modifier) {
-    val c = Bibley.colors
-    val bc = barColors(c)
     val s by narrator.state.collectAsState()
     val here = s.active && s.version == version && s.bookIdx == bookIdx && s.chapter == chapter && s.status != PlayStatus.STOPPED
-    // Ember: a full pill with its label, beside Bookmark under the chapter title.
-    Row(
-        modifier.height(48.dp).clip(CircleShape).background(c.action)
-            .clickable { if (here) narrator.toggle() else narrator.play(version, bookIdx, chapter, 0) }
-            .testTag("listen"),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(AudioIcons.Listen, contentDescription = "Listen to this chapter", tint = c.onAction, modifier = Modifier.size(18.dp))
-        Text("Listen", color = c.onAction, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-    }
+    ListenPill({ if (here) narrator.toggle() else narrator.play(version, bookIdx, chapter, 0) }, modifier.testTag("listen"))
 }
 
 /** The player bar under the reader (bibley-drama.js .bd-bar): progress, who/where/engine, then the controls. */
