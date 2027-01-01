@@ -83,12 +83,15 @@ fun ListenButton(narrator: Narrator, version: String, bookIdx: Int, chapter: Int
     val bc = barColors(c)
     val s by narrator.state.collectAsState()
     val here = s.active && s.version == version && s.bookIdx == bookIdx && s.chapter == chapter && s.status != PlayStatus.STOPPED
-    Box(modifier, contentAlignment = Alignment.BottomEnd) {
-        Box(Modifier.padding(bottom = 4.dp).size(38.dp).clip(CircleShape).background(bc.btn).border(1.dp, c.border, CircleShape)
+    // Ember: a full pill with its label, beside Bookmark under the chapter title.
+    Row(
+        modifier.height(48.dp).clip(CircleShape).background(c.action)
             .clickable { if (here) narrator.toggle() else narrator.play(version, bookIdx, chapter, 0) }
-            .testTag("listen"), contentAlignment = Alignment.Center) {
-            Icon(AudioIcons.Listen, contentDescription = "Listen to this chapter", tint = c.gold, modifier = Modifier.size(18.dp))
-        }
+            .testTag("listen"),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AudioIcons.Listen, contentDescription = "Listen to this chapter", tint = c.onAction, modifier = Modifier.size(18.dp))
+        Text("Listen", color = c.onAction, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

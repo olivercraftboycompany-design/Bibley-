@@ -421,7 +421,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
             val l = r.lvlOf(d); val shape = RoundedCornerShape(10.dp)
             Column(Modifier.weight(1f).clip(shape).background(lvlColor(l)).border(if (d.day == sel || d.day == today) 1.5.dp else 0.dp, if (d.day == sel) c.ink else if (d.day == today) c.gold else Color.Transparent, shape)
                 .clickable(enabled = !d.future) { onDay(d.day) }.semantics { contentDescription = r.dayTip(d) }.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(r.fmtDay(d.day, "EEEEE"), color = if (l >= 3) c.onGold else c.inkSoft, fontSize = 10.sp)
+                Text(r.fmtDay(d.day, "EEE").take(1), color = if (l >= 3) c.onGold else c.inkSoft, fontSize = 10.sp)
                 Text(if (d.n > 0) "${d.n}" else if (d.active) "\u2713" else "", color = if (l >= 3) c.onGold else c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(d.day.takeLast(2).toInt().toString(), color = if (l >= 3) c.onGold else c.inkSoft, fontSize = 10.sp)
             }
@@ -533,7 +533,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     val end = r.addDays(r.weekOf(a.to, ws), 6); val start = r.addDays(r.weekOf(a.to, ws), -7 * (weeks - 1)); val h = r.aggregate(idx, start, end); val today = r.today()
     val c = Bibley.colors
     Row(Modifier.fillMaxWidth()) {
-        Column(Modifier.width(16.dp)) { (0 until 7).forEach { i -> Box(Modifier.height(14.dp)) { if (i % 2 == 0) Text(r.fmtDay(r.addDays(start, i), "EEEEE"), color = c.inkSoft, fontSize = 9.sp) } } }
+        Column(Modifier.width(16.dp)) { (0 until 7).forEach { i -> Box(Modifier.height(14.dp)) { if (i % 2 == 0) Text(r.fmtDay(r.addDays(start, i), "EEE").take(1), color = c.inkSoft, fontSize = 9.sp) } } }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             h.list.chunked(7).forEach { wk ->
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -622,7 +622,7 @@ internal fun RecapTodayDots(nav: Navigator, env: PlansEnv) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             a.list.forEach { d -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(12.dp).clip(CircleShape).background(if (d.active) c.gold else Color.Transparent).border(1.dp, if (d.day == today) c.gold else c.border, CircleShape))
-                Text(r.fmtDay(d.day, "EEEEE"), color = if (d.future) c.inkSoft.copy(alpha = 0.4f) else c.inkSoft, fontSize = 10.sp)
+                Text(r.fmtDay(d.day, "EEE").take(1), color = if (d.future) c.inkSoft.copy(alpha = 0.4f) else c.inkSoft, fontSize = 10.sp)
             } }
         }
         PlanButton("Your recap", { nav.open(PlanRoutes.RECAP, mapOf("tab" to "week")) }, icon = PlanIcons.Recap, small = true)

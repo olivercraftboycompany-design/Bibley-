@@ -1,5 +1,11 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -106,7 +112,7 @@ fun VersionPicker(catalog: VersionCatalog, current: String, onPick: (String) -> 
                     val on = v.id == current
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (on) c.action else c.background).clickable { onPick(v.id) }.padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(v.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.onAction else c.ink), modifier = Modifier.weight(1f))
+                        Text(versionLabel(v.label, if (on) c.onAction else c.gold), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.onAction else c.ink), modifier = Modifier.weight(1f))
                         if (on) Text("\u2713", color = c.onAction)
                     }
                 }
@@ -177,29 +183,47 @@ fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss
  * Tapped verse: highlight colours (same five as the web), native actions ([actions]: label to action, e.g. a study
  * note, the original words, the places on the map), and "More" for the web's full verse sheet.
  */
+/** "KJV — King James Version" with the short name picked out, as in the Ember translation list. */
+private fun versionLabel(label: String, accent: Color): AnnotatedString = buildAnnotatedString {
+    val cut = label.indexOf(" \u2014 ")
+    if (cut > 0) withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append(label.substring(0, cut)) }
+    append(if (cut > 0) label.substring(cut) else label)
+}
+
+/** The verse sheet: docked at the bottom, colour dots with their names, then a grid of actions. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore: () -> Unit, onDismiss: () -> Unit,
                  actions: List<Pair<String, () -> Unit>> = emptyList()) {
     val c = Bibley.colors
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = c.background, border = BorderStroke(1.dp, c.border)) {
-            Column(Modifier.padding(18.dp)) {
-                Text(ref, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HighlightNames.forEach { n ->
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
-                            .border(if (n == color) 2.dp else 1.dp, if (n == color) c.gold else c.border, CircleShape)
-                            .clickable { onColor(if (n == color) null else n) }
-                            .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+            Surface(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {},
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(ref, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
                     }
-                }
-                Spacer(Modifier.height(14.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (color != null) PillButton("Remove highlight") { onColor(null) }
-                    actions.forEach { (label, go) -> PillButton(label, go) }
-                    PillButton("More\u2026", onMore)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HighlightNames.forEach { n ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
+                                    .border(if (n == color) 3.dp else 1.dp, if (n == color) c.ink else c.border, CircleShape)
+                                    .clickable { onColor(if (n == color) null else n) }
+                                    .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
+                                Text(n.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        maxItemsInEachRow = 3) {
+                        if (color != null) ActionTile("Remove highlight", Modifier.weight(1f)) { onColor(null) }
+                        actions.forEach { (label, go) -> ActionTile(label, Modifier.weight(1f), go) }
+                        ActionTile("More\u2026", Modifier.weight(1f), onMore)
+                    }
                 }
             }
         }
@@ -207,9 +231,10 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 }
 
 @Composable
-private fun PillButton(text: String, onClick: () -> Unit) {
+private fun ActionTile(text: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+    val shape = RoundedCornerShape(16.dp)
+    Box(modifier.height(52.dp).clip(shape).background(c.pill).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink), textAlign = TextAlign.Center)
     }
 }

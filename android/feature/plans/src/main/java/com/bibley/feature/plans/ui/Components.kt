@@ -141,7 +141,8 @@ object PlanIcons {
 /** Colours the web uses on these screens on top of the theme tokens (done chips, grade buttons). */
 object PlanColors {
     val goldBase = Color(0xFFC9A867)
-    @Composable fun goldSoft(): Color = Bibley.colors.gold
+    /** Headings: plain ink in Night as in the mockups; the other looks keep the accent. */
+    @Composable fun goldSoft(): Color = if (Bibley.colors.isDark) Bibley.colors.ink else Bibley.colors.gold
     @Composable fun doneBg(): Color = Color(0x337FBF8E)
     @Composable fun doneInk(): Color = if (Bibley.colors.isDark) Color(0xFFA8E0B4) else Color(0xFF2F6B3C)
     @Composable fun grade(g: Int): Color {

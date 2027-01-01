@@ -1,5 +1,10 @@
 package com.bibley.core.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
@@ -51,29 +56,40 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
     // Ember: one floating pill, no bar behind it; the selected tab is a filled pill.
     Box(Modifier.fillMaxWidth().background(c.background).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
         Surface(Modifier.widthIn(max = 860.dp).fillMaxWidth(), shape = CircleShape, color = c.float, border = BorderStroke(1.dp, c.pillLine), shadowElevation = 4.dp) {
-            Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                tabs.forEach { t ->
-                    val on = t.route == selected
-                    val tint = if (on) c.onAction else if (c.isDark) c.inkSoft else c.ink
-                    // Plans carries the web's amber flame.
-                    val iconTint = if (on) tint else if (c.isDark) c.gold else if (t.route == Routes.PLANS) c.amber else tint
-                    Box(
-                        Modifier.weight(1f).height(52.dp).clip(CircleShape).background(if (on) c.action else Color.Transparent)
-                            .clickable(role = Role.Tab) { onSelect(t.route) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box {
-                                Icon(t.icon, contentDescription = t.label, tint = iconTint, modifier = Modifier.size(20.dp))
-                                TabBadge(badges[t.route] ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+            // Labels shrink together until the longest fits its tab, whatever the screen, font or display size.
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val base = LocalTextStyle.current.merge(TextStyle(fontSize = 9.5.sp, letterSpacing = (-0.2).sp, fontFamily = BibleyFonts.SourceSerif))
+            BoxWithConstraints(Modifier.padding(5.dp)) {
+                val room = constraints.maxWidth.toFloat() / tabs.size.coerceAtLeast(1) - with(density) { 5.dp.toPx() }
+                val widest = tabs.maxOfOrNull { measurer.measure(it.label, base, maxLines = 1, softWrap = false).size.width } ?: 0
+                val fit = if (widest > room && widest > 0) room / widest else 1f
+                val labelStyle = base.copy(fontSize = base.fontSize * fit, letterSpacing = base.letterSpacing * fit)
+                Row(horizontalArrangement = Arrangement.SpaceEvenly) {
+                    tabs.forEach { t ->
+                        val on = t.route == selected
+                        val tint = if (on) c.onAction else if (c.isDark) c.inkSoft else c.ink
+                        // Plans carries the web's amber flame.
+                        val iconTint = if (on) tint else if (c.isDark) c.gold else if (t.route == Routes.PLANS) c.amber else tint
+                        Box(
+                            // Background by shape, no clip: a round clip cut the ends off long labels.
+                            Modifier.weight(1f).height(52.dp).background(if (on) c.action else Color.Transparent, RoundedCornerShape(20.dp))
+                                .clickable(role = Role.Tab) { onSelect(t.route) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box {
+                                    Icon(t.icon, contentDescription = t.label, tint = iconTint, modifier = Modifier.size(20.dp))
+                                    TabBadge(badges[t.route] ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                                }
+                                if (showLabels) Text(t.label, color = tint, style = labelStyle, maxLines = 1, softWrap = false,
+                                    overflow = TextOverflow.Visible, modifier = Modifier.padding(top = 3.dp))
                             }
-                            if (showLabels) Text(t.label, color = tint, fontSize = 9.5.sp, letterSpacing = (-0.2).sp, maxLines = 1, softWrap = false,
-                                overflow = TextOverflow.Visible, fontFamily = BibleyFonts.SourceSerif, modifier = Modifier.padding(top = 3.dp))
+                        }
                     }
                 }
             }
         }
-    }
     }
 }
 

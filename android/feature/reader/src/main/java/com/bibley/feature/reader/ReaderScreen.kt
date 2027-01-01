@@ -1,5 +1,7 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.bibley.core.ui.pillOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -174,7 +176,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                         PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true, onWord = openWord, isB = true, onReading = { readingAt = it }) { sheet = Sheet.VERSIONS_B }
                     }
                 } else {
-                    PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it },
+                    PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, marked = marked, focus = rc.focusVerse, onFocus = { focusAt = it },
                         onReading = { readingAt = it }) { sheet = Sheet.VERSIONS }
                 }
                 if (readyA != null) MarkRead(rc.done, rc::toggleRead)
@@ -256,7 +258,7 @@ fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String): Str
 private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<String, com.bibley.core.model.store.Highlight>,
                      modifier: Modifier, compact: Boolean,
                      onWord: (String, OriginalWord) -> Unit = { _, _ -> }, isB: Boolean = false,
-                     focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}, onVersion: () -> Unit) {
+                     marked: Boolean = false, focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}, onVersion: () -> Unit) {
     val c = Bibley.colors
     Column(modifier) {
         when (pane) {
@@ -264,7 +266,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
             is Pane.Failed -> Text(pane.message, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.padding(vertical = 40.dp))
             is Pane.Ready -> {
                 val ch = pane.chapter
-                ChapterHeading(rc, ch, compact, onVersion)
+                ChapterHeading(rc, ch, compact, marked, onVersion)
                 val entry = rc.catalog[version]
                 val decor = ChapterDecor(
                     highlights = hl.values.filter { it.bookIdx == ch.bookIdx && it.chapter == ch.chapter && it.verse != null }.associate { it.verse!! to it.color }
@@ -295,7 +297,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
 }
 
 @Composable
-private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, onVersion: () -> Unit) {
+private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, marked: Boolean, onVersion: () -> Unit) {
     val c = Bibley.colors
     val book = Books[ch.bookIdx]
     Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
@@ -305,7 +307,14 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
             Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
             Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = c.gold))
-            if (!compact) Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.weight(1f))
+        }
+        if (!compact) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.weight(1f))
+            val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
+            Box(Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (marked) c.action else c.pill).pillOutline(CircleShape)
+                .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+                Text(if (marked) "Bookmarked" else "Bookmark", color = if (marked) c.onAction else c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -337,7 +346,8 @@ private fun ReaderHeader(
             Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(90f))
         }
         BibleyIconButton(BibleyIcons.Compare, "Compare translations", onCompare, on = compare)
-        BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked)
+        // One-column reading has a Bookmark pill under the title; compare keeps it here.
+        if (compare) BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked)
         BibleyIconButton(BibleyIcons.Search, "Search verses", onSearch)
     }
 }
