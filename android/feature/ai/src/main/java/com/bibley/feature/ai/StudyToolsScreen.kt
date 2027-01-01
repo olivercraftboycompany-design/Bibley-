@@ -117,7 +117,10 @@ private fun WordStudy(v: StudyVerse, host: StudyHost) {
                     Eyebrow("KJV \u00b7 tap a word")
                     FlowRow(Modifier.padding(top = 6.dp).testTag("word-verse")) {
                         s.v.forEach { p ->
-                            if (p.nums.isEmpty()) Text(p.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = BibleyFonts.SourceSerif))
+                            // Plain text is split into words so the line wraps between words, not as one block.
+                            if (p.nums.isEmpty()) Regex("\\S+\\s*|\\s+").findAll(p.text).forEach { w ->
+                                Text(w.value, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = BibleyFonts.SourceSerif))
+                            }
                             else Text(p.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = BibleyFonts.SourceSerif,
                                 textDecoration = TextDecoration.Underline, fontWeight = if (picked == p) FontWeight.Bold else FontWeight.Normal),
                                 color = if (picked == p) col.gold else col.ink, modifier = Modifier.clickable { picked = p }.testTag("word"))
