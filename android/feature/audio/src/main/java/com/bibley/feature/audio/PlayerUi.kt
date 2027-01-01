@@ -121,7 +121,7 @@ internal fun PlayerBarContent(
         }
         HorizontalDivider(color = c.border)
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val status = when {
                     s.error != null -> s.error
                     s.notice != null -> s.notice
@@ -135,7 +135,7 @@ internal fun PlayerBarContent(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(s.ref, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, color = c.inkSoft, maxLines = 1)
                 Text(engineLabel(s, voicePrefs).uppercase(), fontFamily = BibleyFonts.SourceSerif, fontSize = 11.sp, letterSpacing = 0.66.sp,
-                    color = c.gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+                    color = c.gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

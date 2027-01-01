@@ -359,6 +359,9 @@ object NativeAudio {
     /** The player if one was made (the service must not create one just to show nothing). */
     fun peek(): Narrator? = narrator
 
+    /** Bibley Voice runs where ONNX Runtime ships: 64-bit ARM phones (others keep the device voice, as the web does where it can't run). */
+    val naturalSupported: Boolean get() = Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a")
+
     private fun build(app: Context): Narrator {
         val data = BibleyData.get(app)
         val prefs = AudioPrefs(data.kv)
@@ -369,7 +372,7 @@ object NativeAudio {
         n = Narrator(scope, speaker, prefs,
             loadChapter = { v, b, c -> data.bible.chapter(v, b, c).verses },
             onChapter = { v, b, c -> data.position.save(b, c, v, null, System.currentTimeMillis()) },
-            natural = kokoro,
+            natural = if (naturalSupported) kokoro else null,
             recorded = ExoRecordedAudio(app) { isOnline(app) },
             online = { isOnline(app) })
         val focus = Focus(app, n)
@@ -386,7 +389,7 @@ object NativeAudio {
         scope.launch {
             delay(2500)
             val p = prefs.voiceNow()
-            if (p.natural && model.isCached() && usedBefore(prefs)) kokoro.download()
+            if (naturalSupported && p.natural && model.isCached() && usedBefore(prefs)) kokoro.download()
         }
         return n
     }

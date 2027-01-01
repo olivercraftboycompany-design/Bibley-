@@ -51,7 +51,6 @@ android {
         targetSdk = 36
         versionCode = vCode
         versionName = "3.0.$vCode"
-        ndk { abiFilters += "arm64-v8a" } // the app's native libs (Phone AI, Bibley Voice's ONNX Runtime) are arm64 only
         buildConfigField("String", "SITE_URL", "\"https://olivercraftboycompany-design.github.io/Bibley-/\"")
         buildConfigField("String", "RELEASES_API", "\"https://api.github.com/repos/olivercraftboycompany-design/Bibley-/releases?per_page=30\"")
     }
@@ -95,6 +94,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             keepDebugSymbols += setOf("**/*.so")
+            excludes += setOf("lib/armeabi-v7a/libonnxruntime*.so", "lib/x86/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so") // Bibley Voice: arm64 only
         }
     }
 

@@ -63,7 +63,7 @@ internal fun VoiceList(narrator: Narrator, prefs: AudioPrefs) {
     var previewing by remember { mutableStateOf<String?>(null) }
     val p = vp ?: return
     VoiceSheetBody(
-        prefs = p, model = model, previewing = previewing,
+        prefs = p, model = model, previewing = previewing, supported = NativeAudio.naturalSupported,
         onUse = { id -> scope.launch { prefs.useVoice(id); narrator.voiceChanged() } },
         onTry = { id -> previewing = id; narrator.sample(voice = id) { scope.launch { if (previewing == id) previewing = null } } },
         onDownload = { voice.download() },
@@ -73,14 +73,14 @@ internal fun VoiceList(narrator: Narrator, prefs: AudioPrefs) {
 @Composable
 internal fun VoiceSheetBody(
     prefs: VoicePrefs, model: VoiceModelState, previewing: String?,
-    onUse: (String) -> Unit, onTry: (String) -> Unit, onDownload: () -> Unit,
+    onUse: (String) -> Unit, onTry: (String) -> Unit, onDownload: () -> Unit, supported: Boolean = true,
 ) {
     val c = Bibley.colors
     val bc = barColors(c)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Note("One voice reads the narration and every character, made right here on your device.")
-        Note(stateLine(prefs, model))
-        if (prefs.natural && !model.cached && !model.ready) {
+        Note(if (supported) stateLine(prefs, model) else "Bibley Voice can't run on this device, so your device's best English voice reads everything.")
+        if (supported && prefs.natural && !model.cached && !model.ready) {
             if (model.stage == VoiceStage.DOWNLOADING || model.stage == VoiceStage.LOADING) {
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(bc.track).testTag("voice-progress")) {
                     Box(Modifier.fillMaxWidth(model.pct / 100f).height(4.dp).background(c.gold))
