@@ -71,6 +71,8 @@ val NOTEBOOK_COLORS: List<Pair<String, Long>> = listOf(
     "gold" to 0xFFC9A867, "sage" to 0xFF8FA58A, "sky" to 0xFF7FA3B8, "slate" to 0xFF8590A8,
     "clay" to 0xFFB98A6E, "rose" to 0xFFB88A96, "lavender" to 0xFF9C90B8,
 )
+/** The web's PAPERS (editor backgrounds). */
+val PAPERS: List<Pair<String, String>> = listOf("clean" to "Clean", "parchment" to "Parchment", "lined" to "Lined")
 fun notebookColor(name: String?): Long = (NOTEBOOK_COLORS.firstOrNull { it.first == name } ?: NOTEBOOK_COLORS[0]).second
 
 /** A note template (bibley-study-notebook.js TPL), with the same bodies so a native note matches a web one. */
@@ -93,7 +95,13 @@ object Templates {
 }
 
 /** Everything the Notes screen shows, read in one go. */
-data class NotebookState(val notebooks: List<Notebook>, val virtual: List<Notebook>, val notes: List<StudyNote>, val sort: String, val mode: String = "write") {
+data class NotebookState(
+    val notebooks: List<Notebook>, val virtual: List<Notebook>, val notes: List<StudyNote>, val sort: String, val mode: String = "write",
+    /** meta.paper: "clean", "parchment" or "lined" (the web's PAPERS). */
+    val paper: String = "clean",
+    /** meta.insTr: the Insert verse translation, "kjv" or "asv". */
+    val insTr: String = "kjv",
+) {
     val allNotebooks: List<Notebook> get() = notebooks + virtual
     fun notebookName(id: String): String = allNotebooks.firstOrNull { it.id == id }?.name ?: "No notebook"
     fun notebook(id: String): Notebook? = allNotebooks.firstOrNull { it.id == id }
@@ -105,7 +113,7 @@ data class NotebookState(val notebooks: List<Notebook>, val virtual: List<Notebo
  * Reads and writes the Study Notebook exactly as bibley-study-notebook.js does (same keys, same JSON, tombstones kept,
  * unknown fields kept). Pure Kotlin on [KvStore]: the WebView sees every change before its next screen opens.
  */
-class StudyNotebookRepository(private val kv: KvStore, private val clock: () -> Long = System::currentTimeMillis) {
+class StudyNotebookRepository(val kv: KvStore, private val clock: () -> Long = System::currentTimeMillis) {
 
     fun observe(): Flow<NotebookState> = combine(
         kv.observe(NotebookKeys.NOTEBOOKS), kv.observe(NotebookKeys.NOTES), kv.observe(NotebookKeys.META),
@@ -335,8 +343,80 @@ class StudyNotebookRepository(private val kv: KvStore, private val clock: () -> 
         return save(null, nb, title.ifEmpty { "Untitled" }, body, emptyList(), false, "blank", null)
     }
 
+    // ---- passcode lock (NoteLock): the same fields the web writes ----------------------------------------------------
+
+    suspend fun rawNote(id: String): JsonObject? =
+        arr(kv.get(NotebookKeys.NOTES)).firstOrNull { (it as? JsonObject)?.str("id") == id && !(it as JsonObject).truthy("purged") } as? JsonObject
+
+    /**
+     * Saves an open locked note (the web's commit + queueSeal): the words are sealed with the note's key, `body` stays ""
+     * and `updated` always moves forward. Returns the id.
+     */
+    suspend fun saveLocked(id: String, key: NoteLock.Key, notebook: String, title: String, body: String, tags: List<String>, pinned: Boolean, links: List<String>): String {
+        val raw = arr(kv.get(NotebookKeys.NOTES)).toMutableList()
+        val i = raw.indexOfFirst { (it as? JsonObject)?.str("id") == id }
+        val prev = raw.getOrNull(i) as? JsonObject ?: error("Note not found")
+        val lock = NoteLock.seal(key, body.trimEnd(), id, links)
+        val cleanTags = tags.map { it.trim().removePrefix("#").lowercase() }.filter { it.isNotEmpty() }.distinct().take(12)
+        raw[i] = prev.with(
+            "nb" to p(notebook), "title" to p(title.trim().take(100)), "body" to p(""), "tags" to JsonArray(cleanTags.map { p(it) }),
+            "pinned" to p(pinned), "lock" to lock, "updated" to p(maxOf(clock(), (prev.long("updated") ?: 0) + 1)),
+        )
+        putNotes(raw)
+        return id
+    }
+
+    /** "Lock with a passcode": the words move into the sealed lock, the body becomes "". */
+    suspend fun lockNote(id: String, key: NoteLock.Key, body: String, links: List<String>) =
+        change(id, "lock" to NoteLock.seal(key, body.trimEnd(), id, links), "body" to p(""))
+
+    /** "Remove passcode lock": the words go back into the body. */
+    suspend fun unlockNote(id: String, body: String) = change(id, "lock" to null, "body" to p(body))
+
+    /** The web's duplicateNote for a locked v2 note: the copy is sealed again with the same key under its own id. */
+    suspend fun duplicateLocked(n: StudyNote, key: NoteLock.Key, body: String, links: List<String>): String {
+        val now = clock()
+        val id = newId()
+        val o = JsonObject(buildMap {
+            put("id", p(id)); put("nb", p(n.notebook)); put("title", p(n.title.ifEmpty { "Untitled" }.take(93) + " (copy)")); put("body", p(""))
+            put("tags", JsonArray(n.tags.map { p(it) })); n.color?.let { put("color", p(it)) }; put("pinned", p(false)); put("tpl", p(n.template))
+            put("created", p(now)); put("updated", p(now)); put("lock", NoteLock.seal(key, body, id, links))
+        })
+        putNotes(listOf<JsonElement>(o) + arr(kv.get(NotebookKeys.NOTES)))
+        return id
+    }
+
+    /** Writes whole fields of a note as given (live editing's base, a shared-note mirror). */
+    suspend fun putFields(id: String, vararg fields: Pair<String, JsonElement?>) {
+        val raw = arr(kv.get(NotebookKeys.NOTES)).toMutableList()
+        val i = raw.indexOfFirst { (it as? JsonObject)?.str("id") == id && !(it as JsonObject).truthy("purged") }
+        if (i < 0) return
+        raw[i] = (raw[i] as JsonObject).with(*fields)
+        putNotes(raw)
+    }
+
+    /** Adds notes at the top of the list (imports, shared-note mirrors). */
+    suspend fun addRaw(notes: List<JsonObject>) { if (notes.isNotEmpty()) putNotes(notes + arr(kv.get(NotebookKeys.NOTES))) }
+
+    /** The "Shared with me" notebook (the web's sharedBook()). */
+    suspend fun sharedBook(): String {
+        val a = arr(kv.get(NotebookKeys.NOTEBOOKS))
+        if (a.none { (it as? JsonObject)?.str("id") == SHARED_NB }) {
+            kv.put(NotebookKeys.NOTEBOOKS, JsonArray(a + JsonObject(mapOf("id" to p(SHARED_NB), "name" to p("Shared with me"), "color" to p("sky"), "created" to p(clock()))))).enc())
+        }
+        return SHARED_NB
+    }
+
+    /** meta.paper ("clean" | "parchment" | "lined") and meta.insTr ("kjv" | "asv"), as the web keeps them. */
+    suspend fun setMeta(key: String, value: String) {
+        val m = obj(kv.get(NotebookKeys.META))
+        if (m.str(key) != value) kv.put(NotebookKeys.META, m.with(key to p(value)).enc())
+    }
+    suspend fun meta(key: String): String? = obj(kv.get(NotebookKeys.META)).str(key)
+
     companion object {
         const val TRASH_DAYS = 30
+        const val SHARED_NB = "nb_shared"
         const val TOMBSTONE_DAYS = 400
         const val DAY = 86_400_000L
         fun trashedAt(n: StudyNote): Long = n.raw.long("trashedAt") ?: n.updated
@@ -424,7 +504,8 @@ class StudyNotebookRepository(private val kv: KvStore, private val clock: () -> 
                 source = NoteSource.OLD, verseText = n.str("verseText") ?: "", version = n.str("version"), ref0 = r, raw = n)
         }
         for (pg in pages) { val pid = pg.str("id")!!; if (pid in usedPages) virtual += Notebook("old:$pid", pg.str("name") ?: "Notes", "slate", true, "From your earlier notebook pages") }
-        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent", if (m.str("mode") == "preview") "preview" else "write")
+        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent", if (m.str("mode") == "preview") "preview" else "write",
+            m.str("paper")?.takeIf { it in PAPERS.map { p -> p.first } } ?: "clean", if (m.str("insTr") == "asv") "asv" else "kjv")
     }
 }
 

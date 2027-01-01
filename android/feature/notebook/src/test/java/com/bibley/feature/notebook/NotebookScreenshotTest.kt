@@ -101,11 +101,12 @@ class NotebookScreenshotTest {
         shot("notebook-new-prayer-sepia")
     }
 
-    @Test fun lockedNotesOpenTheWebEditor() {
+    @Test fun lockedNotesAskForThePasscode() {
         notebook(BibleyLook.LIGHT)
         compose.onNodeWithContentDescription("Note: Prayer list").performClick()
-        compose.waitUntil(5_000) { nav.shown.isNotEmpty() }
-        assertTrue(nav.shown.single().contains("sn_4"))
+        compose.waitUntil(5_000) { compose.onAllNodesCount("Enter note passcode") > 0 }
+        assertTrue(nav.shown.isEmpty())
+        shot("notebook-passcode-light")
     }
 
     @Test fun newNotebookIsCreatedAndOpened() {
