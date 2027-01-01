@@ -79,6 +79,21 @@ class AudioPrefs(private val kv: KvStore) {
         kv.put(AudioKeys.VOICE, obj(kv.get(AudioKeys.VOICE)).merged("voice" to JsonPrimitive(id), "asked" to JsonPrimitive(true)))
     }
 
+    /** The answer to "Use Bibley Voice?" (bibley-voice.js askNatural): asked, and the device voice if they said no. */
+    suspend fun setVoicePrefs(asked: Boolean, device: Boolean) {
+        val o = obj(kv.get(AudioKeys.VOICE))
+        kv.put(AudioKeys.VOICE, if (device) o.merged("asked" to JsonPrimitive(asked), "mode" to JsonPrimitive("device")) else o.merged("asked" to JsonPrimitive(asked)))
+    }
+
+    /** bibley-voice.js read(): the first time Bibley Voice reads, {used: true} (the web then warms the model at start). */
+    suspend fun markUsed() {
+        val o = obj(kv.get(AudioKeys.VOICE))
+        if ((o["used"] as? JsonPrimitive)?.booleanOrNull == true) return
+        kv.put(AudioKeys.VOICE, o.merged("used" to JsonPrimitive(true)))
+    }
+
+    suspend fun usedNow(): Boolean = (obj(kv.get(AudioKeys.VOICE))["used"] as? JsonPrimitive)?.booleanOrNull == true
+
     fun rate(): Flow<Double> = kv.observe(AudioKeys.SETTINGS).map(::decodeRate)
     suspend fun rateNow(): Double = decodeRate(kv.get(AudioKeys.SETTINGS))
 

@@ -107,7 +107,12 @@ class NarrationService : Service() {
         }
         val ms = session ?: return
         val title = "${s.book} ${s.chapter}"
-        val artist = "Read aloud \u00b7 ${s.version.uppercase()}"
+        val who = when (s.engine) {
+            Engine.RECORDED -> "Read by " + s.reader.ifEmpty { "a narrator" }
+            Engine.NATURAL -> "Bibley Voice \u00b7 " + s.voiceName.ifEmpty { "Heart" }
+            Engine.DEVICE -> "Device voice"
+        }
+        val artist = "$who \u00b7 ${s.version.uppercase()}"
         val icon = resources.getIdentifier("ic_notify", "drawable", packageName).takeIf { it != 0 } ?: android.R.drawable.ic_media_play
         val logo = resources.getIdentifier("splash_logo", "drawable", packageName).takeIf { it != 0 }
             ?.let { runCatching { BitmapFactory.decodeResource(resources, it) }.getOrNull() }
@@ -125,7 +130,7 @@ class NarrationService : Service() {
 
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         b.setSmallIcon(icon).setColor(0xFFC9A867.toInt()).setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(false)
-            .setContentTitle(title).setContentText("${s.ref} \u00b7 Device voice")
+            .setContentTitle(title).setContentText("${s.ref} \u00b7 $who")
         open(this)?.let { b.setContentIntent(it) }
         logo?.let { b.setLargeIcon(it) }
         b.addAction(Notification.Action.Builder(android.R.drawable.ic_media_previous, "Previous verse", pending("seekbackward")).build())
