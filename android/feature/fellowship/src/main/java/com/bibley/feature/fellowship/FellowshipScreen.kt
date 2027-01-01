@@ -461,7 +461,7 @@ internal fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc:
                 Spacer(Modifier.width(6.dp))
                 Text((if (k.inviteOnly) "Invite only" else "Public") + " · " + "%,d".format(k.members) + if (k.members == 1) " member" else " members", fontSize = 12.5.sp, color = bc.inkSoft)
             }
-            if (k.joined) GoldButton("Invite People", Modifier.fillMaxWidth().padding(bottom = 12.dp)) { c.social.openInvite(id) }
+            if (k.joined) FsButton("Invite People", modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) { c.social.openInvite(id) }
             else Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).background(fc.press).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("You are previewing this server.", fontSize = 13.5.sp, color = bc.inkSoft, modifier = Modifier.weight(1f))
                 GoldButton("Join Server") { c.social.joinServer(id) }

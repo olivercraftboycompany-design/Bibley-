@@ -172,7 +172,7 @@ internal fun ReadingLine(name: String, r: Reading, now: Long, onRead: (Reading) 
 internal fun NotesList(c: FellowshipController, fc: FsColors, now: () -> Long) {
     val s = c.social
     Column(Modifier.fillMaxSize().testTag("notes")) {
-        SideHeaderBar("Shared Notes") { SquareIcon(FsIcons.Plus, "New Shared Note", fc, gold = true) { c.ui.flash("newnote", null); c.ui.push(Page.NewNote()) } }
+        SideHeaderBar("Shared Notes") { SquareIcon(FsIcons.Plus, "New Shared Note", fc) { c.ui.flash("newnote", null); c.ui.push(Page.NewNote()) } }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             FlashRow(c.ui, "notes")
             val ns = s.notes
