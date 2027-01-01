@@ -5,6 +5,7 @@ import com.bibley.feature.account.AccountFeature
 import com.bibley.feature.fellowship.FellowshipFeature
 import com.bibley.feature.plans.PlansFeature
 import com.bibley.feature.audio.AudioFeature
+import com.bibley.feature.notebook.NotebookFeature
 import com.bibley.feature.notes.NotesFeature
 import com.bibley.feature.ai.AiFeature
 import com.bibley.feature.reader.ReaderFeature
@@ -19,6 +20,7 @@ object Features {
         FellowshipFeature,
         PlansFeature,
         AudioFeature,
+        NotebookFeature,
         SettingsFeature,
         NotesFeature,
         AiFeature.with(AppAiHost),

@@ -215,6 +215,7 @@ object WebFallbacks {
         Routes.NOTES to dock("notes"),
         Routes.MORE to "(function(){var b=document.getElementById('bnMoreBtn');if(b){b.click();return true}return false})()",
         Routes.web("writings") to dock("writings"),
+        Routes.web("notebook") to "(function(){var go=function(){var N=window.BibleyStudyNB;if(!N)return false;N.open({nb:'all'});return true};if(!go()&&window.BibleyLazy){window.BibleyLazy.load().then(go)}})()",
         Routes.web("progress") to dock("progress"),
         Routes.web("settings") to dock("aa"),
         Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
