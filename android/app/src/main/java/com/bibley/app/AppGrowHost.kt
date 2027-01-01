@@ -3,7 +3,7 @@ package com.bibley.app
 import android.content.Context
 import com.bibley.core.data.BibleyData
 import com.bibley.feature.ai.AiConfig
-import com.bibley.feature.ai.AnswerFormat
+import com.bibley.feature.ai.Safety
 import com.bibley.feature.ai.CloudAi
 import com.bibley.feature.ai.JvmAiHttp
 import com.bibley.feature.ai.LocalLlm
@@ -32,13 +32,13 @@ object AppGrowHost : GrowHost {
         return PlanInfo(st.def.name, started, st.def.weekdays, days, done)
     }
 
-    /** The page's own BibleySafety (the full check); the short built-in pattern when the page can't answer. */
+    /** The page's own BibleySafety (the full check); the native check too, so it holds when the page can't answer. */
     override suspend fun crisis(context: Context, text: String): Boolean {
         val q = JsonPrimitive(text).toString()
         val page = runCatching {
             AppAiHost.runInPage(context, "window.BibleySafety?(window.BibleySafety.isCrisis($q)?'yes':'no'):'unknown'")
         }.getOrNull()
-        return page == "yes" || AnswerFormat.CRISIS_RE.containsMatchIn(text)
+        return page == "yes" || Safety.crisis(text) != null
     }
 
     override suspend fun ask(context: Context, system: String, user: String, maxTokens: Int, accept: (String) -> Boolean): AiAnswer {
