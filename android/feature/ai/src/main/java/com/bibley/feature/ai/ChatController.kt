@@ -176,28 +176,52 @@ class ChatController(
 
     private fun ask(q: String, retry: Boolean) {
         val convo = activeId ?: return
+        // Safety first, before any mode, command or model: a crisis or abuse message only ever gets the help card.
+        val safety = Safety.check(q)
+        if (safety?.level == "crisis") { showHelp(convo, q, safety.kind, retry); return }
+        val topic = if (safety != null) Safety.TOPIC_NOTE else ""
         if (mode == ChatMode.ON_DEVICE && onDevice == null && bibley3 == null) { effects.askOnWeb(q, convo); return }
         busy = true; stopped = false
         job = scope.launch {
             try {
                 if (!retry) addSaved(convo, "user", q)
-                if (AnswerFormat.CRISIS_RE.containsMatchIn(q)) { addSaved(convo, "ai", AnswerFormat.CRISIS_NOTE); return@launch }
                 Refs.navTarget(q)?.let { nav ->
                     val name = nav.label.substringBefore(":") + if (nav.from > 0) ":${nav.from}" else ""
                     addSaved(convo, "ai", "Opened ${AnswerFormat.esc(name)}.")
                     effects.openRef(nav)
                     return@launch
                 }
+                // Earlier crisis turns and their help cards are never sent on to a model (bibley-app.js aiHist()).
                 val history = store.messages(convo).let { if (it.lastOrNull()?.role == "user") it.dropLast(1) else it }
+                    .filterNot { Safety.isSafetyTurn(it.role, it.text) }
                 when (mode) {
-                    ChatMode.PHONE -> askPhone(convo, q, history)
-                    ChatMode.ON_DEVICE -> askOnDevice(convo, q, history)
-                    else -> askCloud(convo, q, history)
+                    ChatMode.PHONE -> askPhone(convo, q, history, topic)
+                    ChatMode.ON_DEVICE -> askOnDevice(convo, q, history, topic)
+                    else -> askCloud(convo, q, history, topic)
                 }
             } finally {
                 live = null; status = null; busy = false; job = null; phoneStop = null
             }
         }
+    }
+
+    private fun showHelp(convo: String, q: String, kind: String, retry: Boolean) {
+        busy = true
+        job = scope.launch {
+            try {
+                if (!retry) addHelp(convo, "user", q)
+                addHelp(convo, "ai", Safety.cardHtml(kind))
+            } finally { busy = false; job = null }
+        }
+    }
+
+    /** On screen first, saved second: a history error must never keep the help card from showing. */
+    private suspend fun addHelp(convo: String, role: String, text: String) {
+        messages += UiMessage(++keySeq, role, if (role == "user") HtmlView.user(text) else HtmlView.parse(text))
+        try {
+            store.add(convo, role, text, emptyList())
+            if (role == "user") autoTitle(convo, text)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
     }
 
     private suspend fun addSaved(convo: String, role: String, text: String, sources: List<Source> = emptyList()) {
@@ -224,7 +248,7 @@ class ChatController(
         while (true) { delay(1000); val s = ((clock() - t0) / 1000).toInt(); if (live == null && s >= 6) status = "Thinking (${s}s)" }
     }
 
-    private suspend fun askCloud(convo: String, q: String, history: List<StoredMessage>) {
+    private suspend fun askCloud(convo: String, q: String, history: List<StoredMessage>, topic: String) {
         val r = reading(); val depth = config.depth(); val eng = config.engine()
         val tick = thinkingTicker()
         var extra = ""
@@ -234,7 +258,9 @@ class ChatController(
                 try {
                     val rep = cloud.askCloud(token, eng.bc, Prompts.cloudContext(r, depth), Prompts.cloudMessages(history, q))
                     tick.cancel()
-                    addSaved(convo, "ai", AnswerFormat.toHtml(AnswerFormat.displayText(rep.text)) + AnswerFormat.note(rep.note) + AnswerFormat.chips(rep.suggest))
+                    // The server runs the same safety check; when it answers with help options, show the card.
+                    rep.safety?.let { addSaved(convo, "ai", Safety.cardHtml(it)); return }
+                    addSaved(convo, "ai", topic + AnswerFormat.toHtml(AnswerFormat.displayText(rep.text)) + AnswerFormat.note(rep.note) + AnswerFormat.chips(rep.suggest))
                     return
                 } catch (e: CloudError) {
                     if (e.fallbackLocal) {
@@ -250,12 +276,12 @@ class ChatController(
             }
             tick.cancel()
             val shown = AnswerFormat.displayText(text)
-            addSaved(convo, "ai", AnswerFormat.toHtml(shown) + AnswerFormat.note("${eng.apiName} \u00b7 Bibley API") +
+            addSaved(convo, "ai", topic + AnswerFormat.toHtml(shown) + AnswerFormat.note("${eng.apiName} \u00b7 Bibley API") +
                 (if (extra.isNotEmpty()) AnswerFormat.note(extra) else "") + (if (stopped) AnswerFormat.note("Stopped.") else ""))
         } catch (e: kotlinx.coroutines.CancellationException) {
             tick.cancel()
             val partial = live
-            if (stopped && !partial.isNullOrBlank()) scope.launch { addSaved(convo, "ai", AnswerFormat.toHtml(partial) + AnswerFormat.note("Stopped.")) }
+            if (stopped && !partial.isNullOrBlank()) scope.launch { addSaved(convo, "ai", topic + AnswerFormat.toHtml(partial) + AnswerFormat.note("Stopped.")) }
             throw e
         } catch (e: CloudError) {
             tick.cancel()
@@ -264,7 +290,7 @@ class ChatController(
         } finally { tick.cancel() }
     }
 
-    private suspend fun askPhone(convo: String, q: String, history: List<StoredMessage>) {
+    private suspend fun askPhone(convo: String, q: String, history: List<StoredMessage>, topic: String) {
         val ph = phone ?: return note("Phone AI is only in the Bibley Android app.")
         val ready = ph.readyModels()
         if (ready.isEmpty()) {
@@ -298,11 +324,11 @@ class ChatController(
                 (if (d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") +
                 " \u00b7 nothing was sent to a server"
         } ?: "${pm.name} \u00b7 on this phone \u00b7 nothing was sent to a server"
-        addSaved(convo, "ai", AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+        addSaved(convo, "ai", topic + AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
     }
 
     /** bibley-gemma.js ask(): the picked On-device model, natively; with none downloaded, Bibley 3.0's look-ups. */
-    private suspend fun askOnDevice(convo: String, q: String, history: List<StoredMessage>) {
+    private suspend fun askOnDevice(convo: String, q: String, history: List<StoredMessage>, topic: String) {
         val m = onDeviceModel()
         val e = onDevice
         if (m == null || e == null) {
@@ -317,7 +343,7 @@ class ChatController(
                 return
             }
             val sources = a.refs.take(3).map { Source(it.nice, it.text) }
-            addSaved(convo, "ai", AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
+            addSaved(convo, "ai", topic + AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
             return
         }
         config.markPrivate(convo)
@@ -352,7 +378,7 @@ class ChatController(
         val d = end as? PhoneEvent.Done
         val engine = "${m.name} \u00b7 on this phone (processor)" +
             (if (d != null && d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") + " \u00b7 nothing was sent to a server"
-        addSaved(convo, "ai", AnswerFormat.toHtml(text.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+        addSaved(convo, "ai", topic + AnswerFormat.toHtml(text.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
     }
 
     private fun resetText(t: Long?): String =

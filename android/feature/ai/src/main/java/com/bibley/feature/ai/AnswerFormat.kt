@@ -107,10 +107,6 @@ object AnswerFormat {
     /** The web's b3Extras suggestion chips. */
     fun chips(suggest: List<String>): String = if (suggest.isEmpty()) "" else
         "<div class=\"b3-sugg\">" + suggest.joinToString("") { "<button type=\"button\" class=\"b3-chip\" data-q=\"${esc(it)}\">${esc(it)}</button>" } + "</div>"
-
-    /** bibley-app.js CRISIS_RE / CRISIS_NOTE (used when BibleySafety isn't loaded): a crisis question gets help, not an AI answer. */
-    val CRISIS_RE = Regex("""\b(kill(ing)? myself|suicid|end (it all|my life)|want to die|wanna die|self[- ]?harm|cut(ting)? myself|hurt(ing)? myself|(want|wanna) to disappear|no reason to live|better off without me)""", RegexOption.IGNORE_CASE)
-    const val CRISIS_NOTE = "<div class=\"u-blc-ff8a7a scripture-source\" data-bsafe=\"selfharm\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">Are you safe right now? If you might hurt yourself or you're in danger, call 911. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline), or text HOME to 741741. Please tell a parent, pastor, school counselor or another trusted adult today.</div></div>"
 }
 
 /** One piece of a message as the native chat draws it. */
@@ -130,7 +126,7 @@ data class Rendered(val body: List<Seg>, val notes: List<String>, val sources: L
  * and hidden state are left out, like the web's chatTurn does.
  */
 object HtmlView {
-    private val SKIP = setOf("b3-st", "ai-bible-text", "vref-text", "ai-json-bad", "lai-theo", "gm-need")
+    private val SKIP = setOf("bsafe-act", "b3-st", "ai-bible-text", "vref-text", "ai-json-bad", "lai-theo", "gm-need")
     private val BLOCK = setOf("div", "p", "li", "ul", "ol", "section", "details", "summary", "h1", "h2", "h3", "h4", "blockquote", "tr")
 
     fun user(text: String) = Rendered(listOf(Seg.Text(text)), emptyList(), emptyList(), emptyList())

@@ -170,7 +170,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
                 BasicTextField(input, { input = it }, enabled = !c.busy, textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink),
                     cursorBrush = SolidColor(col.gold), maxLines = 5, modifier = Modifier.fillMaxWidth().testTag("ai-input"),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank()) { c.send(input); input = "" } }))
+                    keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && c.ready) { c.send(input); input = "" } }))
             }
             Spacer(Modifier.width(8.dp))
             val canSend = input.isNotBlank() && c.ready

@@ -53,7 +53,9 @@ class CloudError(message: String, val code: String? = null, val fallbackLocal: B
                  val limit: Int? = null, val offline: Boolean = false) : IOException(message)
 
 /** A Bibley Cloud reply: /api/ai/chat {ok, text, suggest, used, limit, unlimited, remaining, reset_at, model}. */
-data class CloudReply(val text: String, val suggest: List<String>, val model: String, val remaining: Int?, val limit: Int?, val unlimited: Boolean) {
+data class CloudReply(val text: String, val suggest: List<String>, val model: String, val remaining: Int?, val limit: Int?, val unlimited: Boolean,
+                      /** Set when the server answered with help options instead of a model. */
+                      val safety: String? = null) {
     /** bibley-cloud.js note(r). */
     val note: String get() {
         val n = model.takeIf { it.isNotBlank() && it != "Bibley Cloud" } ?: "Bibley Cloud"
@@ -87,7 +89,7 @@ class CloudAi(private val http: AiHttp) {
         }
         val suggest = (j["suggest"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.take(3)
         return CloudReply(s("text").orEmpty(), suggest, s("model").orEmpty(), i("remaining"), i("limit"),
-            (j["unlimited"] as? JsonPrimitive)?.booleanOrNull == true)
+            (j["unlimited"] as? JsonPrimitive)?.booleanOrNull == true, s("safety"))
     }
 
     /**

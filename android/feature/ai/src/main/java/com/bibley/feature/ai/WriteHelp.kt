@@ -156,6 +156,9 @@ object WriteHelp {
         "when", "your", "were", "been", "because", "into", "than", "then", "them", "these", "those", "some", "just", "like", "only", "even", "also",
         "very", "much", "more", "most", "such", "each", "every", "other", "over", "after", "before", "where", "while", "should", "could", "shall")
 
+    /** Throws the help options when [text] needs them, before anything is looked up or sent. */
+    fun requireSafe(text: String) { Safety.crisis(text)?.let { throw SafetyStop(it) } }
+
     /** The paragraph's strongest words for the KJV keyword search (the web's VerseFind is semantic; this is its keyword half). */
     fun keywords(text: String, n: Int = 4): List<String> =
         Regex("[A-Za-z']{4,}").findAll(plain(text).lowercase()).map { it.value.trim('\'') }.filter { it.length >= 4 && it !in STOP }
@@ -173,7 +176,7 @@ class TextAi(
     private val local: (suspend (String, String, Int) -> AiText?)? = null,
 ) {
     suspend fun ask(system: String, user: String, maxTokens: Int, accept: (String) -> Boolean = { true }): AiText {
-        if (AnswerFormat.CRISIS_RE.containsMatchIn(user)) throw SafetyStop()
+        WriteHelp.requireSafe(user)
         var last: Exception? = null
         val eng = config.engine()
         try {
@@ -193,4 +196,4 @@ class TextAi(
     }
 }
 
-class SafetyStop : Exception("If you're hurting or thinking about harming yourself, please talk to a parent, pastor or trusted adult today. In the US you can call or text 988 any time.")
+class SafetyStop(kind: String) : Exception(Safety.plain(kind))
