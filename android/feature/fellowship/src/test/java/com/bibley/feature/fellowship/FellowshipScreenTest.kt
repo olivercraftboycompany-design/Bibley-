@@ -107,7 +107,7 @@ class FellowshipScreenTest {
         compose.onNodeWithText("Start Fellowship").assertExists() // the web's account form, native
         shot("fellowship-gate-light")
         compose.onNodeWithText("I already have a Bibley account").performClick()
-        assertTrue(nav.scripts.single().contains("F.open(\"settings\")"))
+        assertEquals(Routes.web("account"), nav.opened.single())
     }
     @Test fun gateDark() { open(BibleyLook.DARK, InMemoryKvStore(), resume = false); shot("fellowship-gate-dark") }
 
