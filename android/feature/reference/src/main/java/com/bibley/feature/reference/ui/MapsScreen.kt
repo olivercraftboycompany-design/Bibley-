@@ -383,6 +383,8 @@ private fun shownPins(d: MapsData, mode: String, list: List<MapsData.Place>?, ro
     return Shown(show, labels, stops)
 }
 
+private val HALO = listOf(-1f to 0f, 1f to 0f, 0f to -1f, 0f to 1f, -0.7f to -0.7f, 0.7f to -0.7f, -0.7f to 0.7f, 0.7f to 0.7f)
+
 private val pathCache = HashMap<String, Path>()
 private fun svgPath(d: String): Path = synchronized(pathCache) { pathCache.getOrPut(d) { PathParser().parsePathString(d).toPath() } }
 
@@ -461,7 +463,10 @@ private fun DrawScope.drawMap(d: MapsData, mc: MapColors, v: ViewBox, tm: TextMe
             color = if (isSel) mc.gold else mc.lbl)
         val lay = tm.measure(text, style)
         val at = Offset(sx(p.x) + (if (nums != null) 11 else 7) * dp, sy(p.y) - lay.size.height / 2f)
-        drawText(lay, color = mc.halo, topLeft = at, drawStyle = Stroke(3f * dp, join = StrokeJoin.Round))
+        // halo (the web's paint-order stroke): the label in the halo colour around it, then the label
+        val halo = tm.measure(text, style.copy(color = mc.halo))
+        val hw = 1.4f * dp
+        for ((hx, hy) in HALO) drawText(halo, topLeft = Offset(at.x + hx * hw, at.y + hy * hw))
         drawText(lay, topLeft = at)
     }
 }
