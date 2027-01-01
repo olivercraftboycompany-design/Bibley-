@@ -1,0 +1,12 @@
+Bibley Voice (on-device read-aloud) uses:
+
+- Kokoro-82M v1.0 (hexgrad), ONNX export by onnx-community. Apache License 2.0.
+  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX — downloaded to the device on first use.
+- misaki pronouncing dictionaries (hexgrad/misaki). Apache License 2.0.
+  https://github.com/hexgrad/misaki — downloaded to the device on first use.
+- ONNX Runtime (Microsoft). MIT License. https://github.com/microsoft/onnxruntime
+- AndroidX Media3 / ExoPlayer (recorded narration playback). Apache License 2.0.
+
+Recorded narration: Berean Standard Bible read by Barry Hays, World English Bible read by David Williams,
+streamed from https://github.com/cubancorona/bibletext-audio (the same files the Bibley website plays).
+Recap hymn tunes are public domain; the arrangements are CC0.

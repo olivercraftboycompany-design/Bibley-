@@ -7,7 +7,25 @@ import androidx.lifecycle.lifecycleScope
 import com.bibley.core.data.BibleyData
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.core.content.ContextCompat
 import com.bibley.feature.ai.AiHost
+import com.bibley.feature.ai.DeviceProfile
+import com.bibley.feature.ai.EngineModelState
+import com.bibley.feature.ai.OnDeviceCatalog
+import com.bibley.feature.ai.OnDeviceEngine
+import com.bibley.feature.ai.VoiceError
+import com.bibley.feature.ai.VoiceIn
+import com.bibley.feature.ai.VoiceOut
+import com.bibley.feature.audio.AndroidSpeaker
+import com.bibley.feature.audio.Speaker
 import com.bibley.feature.ai.PhoneEngine
 import com.bibley.feature.ai.PhoneEvent
 import com.bibley.feature.ai.PhoneModel
@@ -43,6 +61,174 @@ object AppAiHost : AiHost {
     }
 
     override fun hasNativeScreen(route: String): Boolean = Features.all.any { f -> f.screens.any { it.route == route } }
+
+    /** The Study Assistant's On-device models as engine presets (same files, SHA-256 and ids as the web's in-browser catalog). */
+    fun onDevicePresets(): List<NativeLLM.Preset> = OnDeviceCatalog.models.map { m ->
+        NativeLLM.Preset(m.id, m.name, m.desc, m.repo, m.files.first().name, null,
+            m.files.map { NativeLLM.FileSpec(it.name, it.bytes, it.sha256) }, null, m.minRamGb, false, m.speed,
+            engine = "mobi", base = m.base, group = "ondevice")
+    }
+
+    override fun onDevice(context: Context): OnDeviceEngine? {
+        NativeLLM.init(context)
+        return if (runCatching { NativeLLM.isAvailable() }.getOrDefault(false)) NativeOnDevice else null
+    }
+
+    override fun voiceIn(context: Context): VoiceIn? {
+        val a = context.activity() ?: return null
+        return if (SpeechRecognizer.isRecognitionAvailable(a)) AndroidVoiceIn(a) else null
+    }
+
+    override fun voiceOut(context: Context): VoiceOut = AndroidVoiceOut(context.applicationContext)
+
+    /** Runs one generation on NativeLLM and turns its events into [PhoneEvent]s (on the main thread). */
+    private fun runGen(requestId: String, messagesJson: String, optionsJson: String, onEvent: (PhoneEvent) -> Unit) {
+        lateinit var l: (JSONObject) -> Unit
+        l = { o ->
+            if (o.optString("requestId") == requestId || (o.optString("type") == "loading")) {
+                when (o.optString("type")) {
+                    "loading" -> onEvent(PhoneEvent.Loading(o.optString("model")))
+                    "token" -> onEvent(PhoneEvent.Token(o.optString("text")))
+                    "done" -> { NativeLLM.listeners.remove(l); onEvent(PhoneEvent.Done(o.optString("backend"), o.optDouble("tokensPerSec", 0.0))) }
+                    "error" -> { NativeLLM.listeners.remove(l); onEvent(PhoneEvent.Failed(o.optString("message", "The on-device engine stopped"))) }
+                }
+            }
+        }
+        NativeLLM.listeners.add(l)
+        NativeLLM.generate(requestId, messagesJson, optionsJson)
+    }
+
+    /** The On-device models on NativeLLM (group "ondevice"): downloads, state and generation. */
+    private object NativeOnDevice : OnDeviceEngine {
+        override fun device() = DeviceProfile(NativeLLM.ramClassGb, NativeLLM.freeBytes(), NativeLLM.onWifi(),
+            Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+
+        override fun state(id: String): EngineModelState {
+            val p = NativeLLM.preset(id) ?: return EngineModelState()
+            val j = NativeLLM.modelJson(p)
+            return EngineModelState(j.optString("state", "none"), j.optLong("downloadedBytes"), j.optLong("speedBps"), j.optString("error"))
+        }
+
+        override fun download(id: String, allowCellular: Boolean): String = NativeLLM.download(id, allowCellular)
+        override fun pause(id: String) = NativeLLM.pause(id)
+        override fun cancel(id: String) = NativeLLM.cancel(id)
+        override fun delete(id: String) { NativeLLM.delete(id) }
+
+        override fun watch(onChange: () -> Unit): () -> Unit {
+            val l: (JSONObject) -> Unit = { o -> if (o.optString("type") == "download") onChange() }
+            NativeLLM.listeners.add(l)
+            return { NativeLLM.listeners.remove(l) }
+        }
+
+        override fun generate(requestId: String, id: String, messagesJson: String, optionsJson: String, onEvent: (PhoneEvent) -> Unit) {
+            val o = runCatching { JSONObject(optionsJson.ifBlank { "{}" }) }.getOrDefault(JSONObject()).put("model", id).put("backend", "cpu")
+            AppAiHost.runGen(requestId, messagesJson, o.toString(), onEvent)
+        }
+
+        override fun stop() = NativeLLM.stop()
+    }
+
+    /** Android's SpeechRecognizer for Call Bibley: one utterance per listen(), the mic permission asked the app's way. */
+    private class AndroidVoiceIn(private val a: MainActivity) : VoiceIn {
+        private val main = Handler(Looper.getMainLooper())
+        private var rec: SpeechRecognizer? = null
+        private var turn = 0
+        private var partial: ((String) -> Unit)? = null
+        private var result: ((String?) -> Unit)? = null
+        private var error: ((VoiceError) -> Unit)? = null
+
+        override fun available() = SpeechRecognizer.isRecognitionAvailable(a)
+
+        override fun listen(onPartial: (String) -> Unit, onResult: (String?) -> Unit, onError: (VoiceError) -> Unit) {
+            main.post {
+                val my = ++turn
+                partial = onPartial; result = onResult; error = onError
+                if (ContextCompat.checkSelfPermission(a, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    a.requestMic { ok -> if (my == turn) { if (ok) begin() else fail(VoiceError.NOT_ALLOWED) } }
+                } else begin()
+            }
+        }
+
+        private fun begin() {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, a.packageName)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            val r = rec ?: SpeechRecognizer.createSpeechRecognizer(a).apply { setRecognitionListener(listener) }.also { rec = it }
+            runCatching { r.startListening(i) }.onFailure { fail(VoiceError.AUDIO) }
+        }
+
+        private fun clear() { partial = null; result = null; error = null }
+        private fun fail(e: VoiceError) { val f = error; clear(); f?.invoke(e) }
+
+        private val listener = object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onPartialResults(b: Bundle?) {
+                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                if (t.isNotBlank()) partial?.invoke(t)
+            }
+            override fun onResults(b: Bundle?) {
+                val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val f = result; clear(); f?.invoke(t?.takeIf { it.isNotBlank() })
+            }
+            override fun onError(code: Int) {
+                fail(when (code) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceError.NO_SPEECH
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceError.BUSY
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceError.NOT_ALLOWED
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> VoiceError.NETWORK
+                    SpeechRecognizer.ERROR_AUDIO -> VoiceError.AUDIO
+                    SpeechRecognizer.ERROR_CLIENT -> VoiceError.ABORTED
+                    else -> VoiceError.UNAVAILABLE
+                })
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        }
+
+        override fun stop() { main.post { runCatching { rec?.stopListening() } } }
+        override fun cancel() { main.post { turn++; clear(); runCatching { rec?.cancel() } } }
+        override fun release() { main.post { clear(); runCatching { rec?.destroy() }; rec = null } }
+    }
+
+    /** feature:audio's device voice (AndroidSpeaker, the web's best English voice) for Call Bibley. */
+    private class AndroidVoiceOut(app: Context) : VoiceOut {
+        private val main = Handler(Looper.getMainLooper())
+        private var seq = 0
+        private var lastId: String? = null
+        private var done: (() -> Unit)? = null
+        private val speaker = AndroidSpeaker(app) { main.post { finish(lastId) } }
+
+        init {
+            speaker.listener = object : Speaker.Listener {
+                override fun onStart(id: String) {}
+                override fun onDone(id: String) { main.post { finish(id) } }
+                override fun onError(id: String) { main.post { finish(id) } }
+            }
+        }
+
+        private fun finish(id: String?) {
+            if (id == null || id != lastId) return
+            val f = done; done = null; lastId = null; f?.invoke()
+        }
+
+        override fun speak(chunks: List<String>, onDone: () -> Unit) {
+            val n = ++seq
+            val items = chunks.mapIndexed { i, t -> "call-$n-$i" to t }
+            lastId = items.lastOrNull()?.first; done = onDone
+            if (items.isEmpty()) { finish(lastId); onDone(); return }
+            speaker.speak(items, 1.0f)
+        }
+
+        override fun stop() { done = null; lastId = null; speaker.stop() }
+        override fun release() { stop(); speaker.release() }
+    }
 
     private suspend fun eval(a: MainActivity, js: String): String? = suspendCancellableCoroutine { k ->
         a.evalOnBibley(js) { if (k.isActive) k.resume(it) }

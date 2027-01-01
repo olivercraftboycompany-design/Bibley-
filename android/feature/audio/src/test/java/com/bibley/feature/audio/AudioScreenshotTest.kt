@@ -32,6 +32,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
 class AudioScreenshotTest {
     @get:Rule val compose = createComposeRule()
     private val repoRoot = File("../../..")
@@ -68,12 +69,14 @@ class AudioScreenshotTest {
         shot(name)
     }
 
-    private fun voices(name: String, look: BibleyLook, p: VoicePrefs, handOff: Boolean) {
+    private fun voices(name: String, look: BibleyLook, p: VoicePrefs, m: VoiceModelState, previewing: String? = null) {
         compose.setContent {
             BibleyTheme(look) {
                 Column(Modifier.fillMaxWidth().background(Bibley.colors.background)) {
                     AudioHeader("Voice") {}
-                    VoiceSheetBody(p, {}, {}, if (handOff) ({}) else null)
+                    VoiceSheetBody(p, m, previewing, {}, {}, {})
+                    Text("Recap music", style = MaterialTheme.typography.titleSmall, color = Bibley.colors.inkSoft, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp))
+                    HymnsRowContent(HymnState(previewing != null, 0), {}, {}, Modifier.padding(horizontal = 14.dp))
                 }
             }
         }
@@ -85,7 +88,26 @@ class AudioScreenshotTest {
     @Test fun barDark() = bar("audio-bar-dark", BibleyLook.DARK, playing)
     @Test fun barSepiaPausedFast() = bar("audio-bar-sepia-paused", BibleyLook.SEPIA, playing.copy(status = PlayStatus.PAUSED, rate = 1.35))
     @Test fun barDarkLoading() = bar("audio-bar-dark-loading", BibleyLook.DARK, playing.copy(status = PlayStatus.LOADING, idx = 0, verse = 0, count = 0))
-    @Test fun voicesLight() = voices("audio-voices-light", BibleyLook.LIGHT, prefs, handOff = true)
-    @Test fun voicesDark() = voices("audio-voices-dark", BibleyLook.DARK, prefs, handOff = true)
-    @Test fun voicesDeviceModeDark() = voices("audio-voices-device-dark", BibleyLook.DARK, VoicePrefs("device", "af_heart", true), handOff = false)
+    @Test fun voicesLight() = voices("audio-voices-light", BibleyLook.LIGHT, prefs, VoiceModelState())
+    @Test fun voicesDark() = voices("audio-voices-dark", BibleyLook.DARK, prefs, VoiceModelState())
+    @Test fun voicesDownloadingLight() = voices("audio-voices-downloading-light", BibleyLook.LIGHT, prefs, VoiceModelState(VoiceStage.DOWNLOADING, 42))
+    @Test fun voicesReadyDark() = voices("audio-voices-ready-dark", BibleyLook.DARK, prefs, VoiceModelState(VoiceStage.READY, 100, true), previewing = "am_michael")
+    @Test fun voicesDeviceModeDark() = voices("audio-voices-device-dark", BibleyLook.DARK, VoicePrefs("device", "af_heart", true), VoiceModelState())
+
+    private val recorded = playing.copy(engine = Engine.RECORDED, version = "bsb", reader = "Barry Hays")
+    private val natural = playing.copy(engine = Engine.NATURAL, speaker = "Jesus", voiceName = "Michael")
+    @Test fun barRecordedLight() = bar("audio-bar-recorded-light", BibleyLook.LIGHT, recorded)
+    @Test fun barRecordedDark() = bar("audio-bar-recorded-dark", BibleyLook.DARK, recorded)
+    @Test fun barBibleyVoiceLight() = bar("audio-bar-bibleyvoice-light", BibleyLook.LIGHT, natural)
+    @Test fun barBibleyVoiceDark() = bar("audio-bar-bibleyvoice-dark", BibleyLook.DARK, natural)
+    @Test fun barDownloadingLight() = bar("audio-bar-downloading-light", BibleyLook.LIGHT, natural.copy(wait = "Downloading voice 18%"))
+    @Test fun barDownloadingDark() = bar("audio-bar-downloading-dark", BibleyLook.DARK, natural.copy(wait = "Downloading voice 18%"))
+
+    private fun ask(name: String, look: BibleyLook) {
+        compose.setContent { BibleyTheme(look) { Box(Modifier.fillMaxWidth().height(600.dp).background(Bibley.colors.background)) { AskBibleyVoice {} } } }
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
+    }
+    @Test fun askLight() = ask("audio-ask-light", BibleyLook.LIGHT)
+    @Test fun askDark() = ask("audio-ask-dark", BibleyLook.DARK)
 }
