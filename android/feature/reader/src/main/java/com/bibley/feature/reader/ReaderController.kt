@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bibley.core.bible.BibleRepository
+import com.bibley.core.bible.Manuscripts
+import com.bibley.core.bible.OriginalWord
 import com.bibley.core.bible.NotInTranslationException
 import com.bibley.core.bible.ReaderExtras
 import com.bibley.core.bible.SearchHit
@@ -15,6 +17,7 @@ import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.ReadingPositionRepository
 import com.bibley.core.model.store.WebKeys
 import com.bibley.core.model.store.BibleyJson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -25,7 +28,8 @@ import kotlinx.serialization.json.booleanOrNull
 
 sealed interface Pane {
     data object Loading : Pane
-    data class Ready(val chapter: Chapter) : Pane
+    /** [words] is filled for the Hebrew and Greek manuscripts only. */
+    data class Ready(val chapter: Chapter, val words: Map<Int, List<OriginalWord>> = emptyMap()) : Pane
     data class Failed(val message: String) : Pane
 }
 
@@ -42,17 +46,45 @@ class ReaderController(
     val bookmarks: BookmarksRepository,
     private val position: ReadingPositionRepository,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val session: ReaderSession = ReaderSession(),
 ) {
+    /** Where the chapter is scrolled to (the screen keeps it current), remembered when you leave the reader. */
+    var scrollY = 0
+    private var restore: ReaderSession.Place? = null
     var bookIdx by mutableStateOf(0); private set
     var chapter by mutableStateOf(1); private set
     var versionA by mutableStateOf("web"); private set
     var versionB by mutableStateOf("kjv"); private set
-    var compare by mutableStateOf(false); private set
+    var compare by mutableStateOf(session.compare); private set
     var paneA by mutableStateOf<Pane>(Pane.Loading); private set
     var paneB by mutableStateOf<Pane>(Pane.Loading); private set
     var redOn by mutableStateOf(true); private set
     var sectionsOn by mutableStateOf(true); private set
     var selected by mutableStateOf<Int?>(null)
+    /** The tapped verse is in the second translation. */
+    var selectedB by mutableStateOf(false); private set
+    /** A verse to scroll to once its chapter is up (a jump from Notes, search, the AI…, or the saved place). */
+    var focusVerse by mutableStateOf<Int?>(null); private set
+    val selectedVersion: String get() = if (selectedB) versionB else versionA
+    private val selectedPane: Pane get() = if (selectedB) paneB else paneA
+    fun select(verse: Int, inB: Boolean) { selectedB = inB; selected = verse }
+    fun verseText(verse: Int): String? = (selectedPane as? Pane.Ready)?.chapter?.verses?.firstOrNull { it.number == verse }?.text
+    fun focused() { focusVerse = null }
+
+    /** About to hand this verse to the web's sheet: remember our versions, whatever the page does with its own. */
+    fun holdVersions() { session.heldVersions = versionA to versionB }
+
+    /** Opened with a place in the route's arguments (`book` or `bookIdx`, `chapter`, `verse`); acted on once. */
+    fun open(args: Map<String, String>) {
+        if (!started || args.isEmpty() || session.handledArgs === args) return
+        session.handledArgs = args
+        val b = (args["book"] ?: args["bookIdx"])?.toIntOrNull()?.takeIf { it in Books.all.indices } ?: return
+        val ch = (args["chapter"]?.toIntOrNull() ?: 1).coerceIn(1, Books[b].chapters)
+        val v = args["verse"]?.toIntOrNull()?.takeIf { it > 0 }
+        restore = null
+        focusVerse = v
+        if (b != bookIdx || ch != chapter) { bookIdx = b; chapter = ch; selected = null; load(save = true) }
+    }
     var searchResults by mutableStateOf<List<SearchHit>?>(null); private set
     var searching by mutableStateOf(false); private set
     private var loadJob: Job? = null
@@ -60,7 +92,7 @@ class ReaderController(
 
     val catalog get() = bible.catalog
 
-    fun start() = scope.launch {
+    fun start(args: Map<String, String> = emptyMap()) = scope.launch {
         position.versionA()?.takeIf { catalog[it] != null }?.let { versionA = it }
         position.versionB()?.takeIf { catalog[it] != null }?.let { versionB = it }
         position.get()?.let { p ->
@@ -68,10 +100,20 @@ class ReaderController(
             chapter = p.chapter.coerceIn(1, Books[p.bookIdx].chapters)
             p.version?.takeIf { catalog[it] != null }?.let { versionA = it }
         }
+        session.heldVersions?.let { (a, b) ->
+            session.heldVersions = null
+            versionA = a; versionB = b
+            position.setVersions(a, b)
+        }
         redOn = flag(WebKeys.STUDY_PREFS, "red", true)
         sectionsOn = flag(WebKeys.SECTIONS_PREFS, "head", true)
         started = true
+        scrollY = session.place?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.y ?: 0
+        // Back on the reader after another screen: return to the place in the chapter.
+        restore = session.place?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }
+        if (restore == null) focusVerse = position.get()?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.verse?.takeIf { it > 1 }
         load()
+        open(args)
     }
 
     private suspend fun flag(key: String, name: String, def: Boolean): Boolean {
@@ -85,14 +127,18 @@ class ReaderController(
      */
     fun follow(p: com.bibley.core.model.store.ReadingPosition?) {
         if (!started || p == null) return
-        val v = p.version?.takeIf { catalog[it] != null } ?: versionA
+        // While the web's verse sheet is up, its page may save a different version; ours stay.
+        val v = p.version?.takeIf { catalog[it] != null && session.heldVersions == null } ?: versionA
         val ch = p.chapter.coerceIn(1, Books[p.bookIdx].chapters)
         if (p.bookIdx == bookIdx && ch == chapter && v == versionA) return
         bookIdx = p.bookIdx; chapter = ch; versionA = v; selected = null
+        focusVerse = p.verse?.takeIf { it > 1 }
         load()
     }
 
-    fun go(book: Int, ch: Int) {
+    fun go(book: Int, ch: Int, verse: Int? = null) {
+        focusVerse = verse
+        session.heldVersions = null
         bookIdx = book; chapter = ch.coerceIn(1, Books[book].chapters); selected = null
         load(save = true)
     }
@@ -106,17 +152,24 @@ class ReaderController(
     }
 
     fun setVersion(id: String, paneB: Boolean = false) {
+        session.heldVersions = null
         if (paneB) versionB = id else versionA = id
         scope.launch { position.setVersions(versionA, versionB) }
         load(save = !paneB)
     }
 
-    fun toggleCompare() { compare = !compare; if (compare) load() }
+    fun toggleCompare() { compare = !compare; session.compare = compare; if (compare) load() }
+
+    /** The scroll offset to return to in this chapter, once. */
+    fun takeRestore(): Int? = restore?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.y?.also { restore = null }
+
+    /** Leaving the screen: remember the place. */
+    fun keepPlace() { if (started) session.place = ReaderSession.Place(bookIdx, chapter, scrollY) }
 
     fun toggleBookmark() = scope.launch { bookmarks.toggle(bookIdx, chapter, clock()) }
 
     fun highlight(verse: Int, color: String?) = scope.launch {
-        val text = (paneA as? Pane.Ready)?.chapter?.verses?.firstOrNull { it.number == verse }?.text.orEmpty()
+        val text = verseText(verse).orEmpty()
         highlights.set(bookIdx, chapter, verse, color, text, clock())
     }
 
@@ -144,11 +197,12 @@ class ReaderController(
     }
 
     private suspend fun fetch(v: String, b: Int, c: Int): Pane = try {
-        Pane.Ready(bible.chapter(v, b, c))
+        val text = bible.chapter(v, b, c)
+        Pane.Ready(text, if (Manuscripts.isManuscript(v)) bible.originalWords(v, b, c) else emptyMap())
+    } catch (e: CancellationException) {
+        throw e // a newer load replaced this one; it must not write a failure over the new chapter
     } catch (e: NotInTranslationException) {
         Pane.Failed("${catalog.shortName(v)} doesn't include ${Books[b].displayName} $c.")
-    } catch (e: UnsupportedOperationException) {
-        Pane.Failed(e.message ?: "Opens in the web reader.")
     } catch (e: Exception) {
         Pane.Failed("Couldn't load ${Books[b].displayName} $c in ${catalog.shortName(v)}. Check your connection.")
     }

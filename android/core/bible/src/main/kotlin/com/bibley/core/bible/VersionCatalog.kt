@@ -31,10 +31,28 @@ class VersionCatalog internal constructor(private val file: CatalogFile) {
     operator fun get(id: String): BibleVersion? = byId[id]?.let { e -> all.firstOrNull { it.id == e.id } }
     internal fun entry(id: String): VersionEntry? = byId[id]
 
+    /** The notice printed under the text, as the web shows it (publisher, licence or NET copyright); null = none. */
+    fun notice(id: String): String? {
+        Manuscripts.credit(id)?.let { return it }
+        val e = byId[id] ?: return null
+        val full = e.label.substringAfter(" \u2014 ")
+        val license = e.licenseNote ?: e.license
+        return when {
+            e.source == "NET" -> NET_NOTICE
+            e.source == "BOLLS" && id !in PUBLIC_DOMAIN_BOLLS -> "$full \u2014 text \u00a9 its publisher; all rights reserved. Read online via bolls.life."
+            license != null && license != "public domain" -> "$full \u2014 $license"
+            else -> null
+        }
+    }
+
     /** Short name for headers ("KJV" from "KJV — King James Version (classic)"). */
     fun shortName(id: String): String = byId[id]?.label?.substringBefore(" \u2014 ")?.trim() ?: id.uppercase()
 
     companion object {
+        private val PUBLIC_DOMAIN_BOLLS = setOf("ylt", "gnv", "lxxe")
+        private const val NET_NOTICE = "(NET) Scripture quoted by permission. Quotations designated (NET) are from the NET Bible\u00ae copyright " +
+            "\u00a91996, 2019 by Biblical Studies Press, L.L.C. http://netbible.com All rights reserved."
+
         fun load(): VersionCatalog {
             val text = VersionCatalog::class.java.getResourceAsStream("/bibley/versions.json")!!.bufferedReader().use { it.readText() }
             return VersionCatalog(BibleyJson.decodeFromString(CatalogFile.serializer(), text))
