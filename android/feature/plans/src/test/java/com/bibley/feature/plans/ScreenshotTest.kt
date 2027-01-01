@@ -18,6 +18,7 @@ import com.bibley.feature.plans.data.Wisdom
 import com.bibley.feature.plans.ui.MemoryCardScreen
 import com.bibley.feature.plans.ui.MemoryListScreen
 import com.bibley.feature.plans.ui.PlansEnv
+import com.bibley.feature.plans.ui.PlanRoutes
 import com.bibley.feature.plans.ui.PlansScreen
 import com.bibley.feature.plans.ui.PlatformActions
 import com.bibley.feature.plans.ui.ReviewScreen
@@ -147,8 +148,9 @@ class ScreenshotTest {
         assertTrue(pos, pos.contains("\"bookIdx\":39") && pos.contains("\"chapter\":13") && pos.contains("\"version\":\"kjv\""))
     }
 
-    @Test fun webFallbacksAreScripts() {
+    @Test fun makeYourOwnPlanOpensTheNativeMaker() {
         shot("11-plans-open-maker", "Make your own plan", act = { rule.onNodeWithText("+ Make your own plan").performClick() }) { PlansScreen(nav, it) }
-        assertTrue(webScripts.any { it.contains("BibleyPlanMaker.open()") })
+        assertTrue(opened.contains(PlanRoutes.PLAN_MAKER))
+        assertTrue(webScripts.isEmpty())
     }
 }
