@@ -2,11 +2,18 @@ package com.bibley.feature.reference
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.toSize
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
@@ -24,6 +31,8 @@ import com.bibley.feature.reference.ui.LostReadScreen
 import com.bibley.feature.reference.ui.ReferenceHubScreen
 import com.bibley.feature.reference.ui.AlphaQuizScreen
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,6 +113,30 @@ class ScreenshotTest(private val look: BibleyLook) {
     }
     @Test fun maps() = shot("15-maps", "Places of the Bible") { com.bibley.feature.reference.ui.BibleMapsScreen(nav) }
     @Test fun mapsRoute() = shot("16-maps-route", "Abraham") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "map", "route", "abraham") }
-    @Test fun timelineKings() = shot("17-timeline-kings", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
+    @Test fun timelineKings() {
+        shot("17-timeline-kings", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
+        assertKingsLabelsClear()
+    }
+    // The same chart on a wider screen (large phone in landscape / small tablet): the labels must stay clear there too.
+    @Config(qualifiers = "w600dp-h891dp-xxhdpi")
+    @Test fun timelineKingsWide() {
+        shot("17b-timeline-kings-600dp", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
+        assertKingsLabelsClear()
+    }
+
+    // boundsInRoot is clipped to the screen; the chart runs below it, so compare the full laid-out boxes.
+    private fun SemanticsNode.unclipped() = Rect(positionInRoot, size.toSize())
+
+    /** "Kingdom divides", "Samaria falls" and "Jerusalem falls" must not overlap any king's block (it used to cover Jeroboam I). */
+    private fun assertKingsLabelsClear() {
+        val blocks = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
+            .mapNotNull { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label?.takeIf { it.contains(" BC") }?.let { it to n.unclipped() } }
+        assertTrue("king blocks found", blocks.any { it.first.startsWith("Jeroboam I,") } && blocks.any { it.first.startsWith("Rehoboam,") })
+        listOf("Kingdom divides", "Samaria falls", "Jerusalem falls").forEach { label ->
+            val box = rule.onNodeWithText(label, substring = true).fetchSemanticsNode().unclipped()
+            assertTrue("$label has a size", box.width > 0f && box.height > 0f)
+            blocks.forEach { (king, b) -> assertFalse("$label overlaps $king ($box vs $b)", box.overlaps(b)) }
+        }
+    }
     @Test fun timelineJesus() = shot("18-timeline-jesus", "Jesus") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time", startTab = "jesus") }
 }
