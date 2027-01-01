@@ -2,7 +2,7 @@ package com.bibley.feature.fellowship
 
 /**
  * Scripts that open the web app (the app's one WebView) on web Fellowship and press its own buttons. Since round 3
- * nothing in native Fellowship opens the web any more: the Bibley account's settings open feature:account's native
+ * only the Feed and Groups tabs open the web: the Bibley account's settings open feature:account's native
  * screen, the profile picture picker is native (AvatarPicker) and the call notebook opens in the native Study Notebook.
  * These helpers stay for links and tests that still point here.
  */
@@ -18,6 +18,9 @@ object WebFs {
     }
 
     private fun safe(id: String) = id.takeIf { ID_RE.matches(it) }
+
+    /** The website's Friends on [tab] (feed, groups): the same script as feature:account's AccountWeb.friends. */
+    fun friends(tab: String) = "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:${q(tab)}});return true}return false})()"
 
     fun section(tab: String) = script(tab)
     fun newMessage() = script("home", ".bf-root [data-act=\"newchat\"]")

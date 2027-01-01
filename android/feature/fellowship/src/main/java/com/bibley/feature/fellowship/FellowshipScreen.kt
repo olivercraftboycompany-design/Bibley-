@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -119,6 +120,7 @@ fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (Fs
             c.room != null -> RoomView(c, c.room!!, nav, fc, onOpenPassage, now) // system back closes it: see FellowshipRoute
             else -> Column(Modifier.fillMaxSize()) {
                 CallStrip(c, fc, now)
+                FellowshipTabs(c, nav)
                 Row(Modifier.weight(1f)) {
                     Rail(c, nav, fc)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -217,6 +219,38 @@ internal fun CallBar(name: String, fc: FsColors, onOpen: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text("$name is calling", color = fc.ok, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Answer", color = fc.ok, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp)
+    }
+}
+
+// ---------------------------------------------------------------- Feed | Groups | Shared Notes
+
+/**
+ * The spec's pill tab switcher (4.12). Feed and Groups open the website's Friends feed and groups, as the native Friends
+ * screen does; Shared Notes is Fellowship's own section. No tab is lit on the other sections.
+ */
+@Composable
+internal fun FellowshipTabs(c: FellowshipController, nav: Navigator) {
+    val bc = Bibley.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(CircleShape).background(bc.surface).pillOutline().padding(4.dp).testTag("fs-tabs"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        FellowshipTab("Feed", false, "fs-tab-feed", Modifier.weight(1f)) { nav.openWeb(WebFs.friends("feed")) }
+        FellowshipTab("Groups", false, "fs-tab-groups", Modifier.weight(1f)) { nav.openWeb(WebFs.friends("groups")) }
+        FellowshipTab("Shared Notes", c.section == Section.Notes, "fs-tab-notes", Modifier.weight(1f)) { c.selectSection(Section.Notes) }
+    }
+}
+
+@Composable
+private fun FellowshipTab(label: String, on: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    val bc = Bibley.colors
+    Box(
+        modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (on) bc.action else Color.Transparent)
+            .selectable(selected = on, role = Role.Tab, onClick = onClick).padding(horizontal = 6.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (on) bc.onAction else bc.ink, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -410,7 +444,7 @@ internal fun ChatRowView(ch: ChatRow, c: FellowshipController, fc: FsColors, now
     val ment = c.mentions.inRoom("chat:${ch.id}")
     val bold = ch.unread > 0
     Row(
-        Modifier.fillMaxWidth().clickable { c.openChat(ch.id) }.padding(horizontal = 12.dp, vertical = 10.dp).testTag("chat-${ch.id}"),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).fsCard().clickable { c.openChat(ch.id) }.padding(horizontal = 10.dp, vertical = 10.dp).testTag("chat-${ch.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(ch.title, ch.username, false, 38.dp, fc, online = ch.online)

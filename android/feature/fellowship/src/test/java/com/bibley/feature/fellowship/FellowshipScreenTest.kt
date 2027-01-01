@@ -175,6 +175,18 @@ class FellowshipScreenTest {
         pauseAfter()
     }
 
+    @Test fun pillTabsOpenTheWebFeedAndGroupsAndNativeNotes() {
+        open(BibleyLook.LIGHT)
+        compose.onNodeWithTag("fs-tab-notes").performClick()
+        compose.onNodeWithTag("notes").assertExists()
+        assertTrue(nav.scripts.isEmpty())
+        compose.onNodeWithTag("fs-tab-feed").performClick()
+        compose.onNodeWithTag("fs-tab-groups").performClick()
+        assertTrue(nav.scripts[0].contains("BibleyFriends") && nav.scripts[0].contains("tab:\"feed\""))
+        assertTrue(nav.scripts[1].contains("tab:\"groups\""))
+        pauseAfter()
+    }
+
     @Test fun serverChannelsOpenNatively() {
         open(BibleyLook.LIGHT)
         compose.onNodeWithTag("rail-server-k-grace").performClick()

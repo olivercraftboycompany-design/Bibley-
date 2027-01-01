@@ -234,6 +234,13 @@ internal fun ListRow(
     }
 }
 
+/** The spec's rounded card (4.12): 22 dp, surface fill. */
+@Composable
+internal fun Modifier.fsCard(): Modifier {
+    val shape = RoundedCornerShape(22.dp)
+    return clip(shape).background(Bibley.colors.surface).pillOutline(shape)
+}
+
 /** A round icon in a list (notes, settings rows, the join-with-invite card). */
 @Composable
 internal fun IconDisc(icon: ImageVector, size: Int = 42) {
