@@ -181,7 +181,7 @@ internal fun NotesList(c: FellowshipController, fc: FsColors, now: () -> Long) {
             val meU = c.me?.username
             ns.forEach { n ->
                 ListRow(n.title, if (n.direct) "With " + (n.collaborators.firstOrNull { it.username != meU }?.name ?: "") else "Group \u00b7 ${n.collaborators.size} people",
-                    preview = n.preview?.takeIf { it.isNotBlank() } ?: "Empty note", lead = { IconDisc(FsIcons.Note) }, modifier = Modifier.testTag("note-${n.id}"), onClick = { s.openNote(n.id) }) {
+                    preview = n.preview?.takeIf { it.isNotBlank() } ?: "Empty note", lead = { IconDisc(FsIcons.Note) }, modifier = Modifier.padding(vertical = 3.dp).fsCard().padding(horizontal = 10.dp).testTag("note-${n.id}"), onClick = { s.openNote(n.id) }) {
                     Text(ago(n.updated, now(), ::monthDay), fontSize = 12.sp, color = fc.faint)
                 }
             }
