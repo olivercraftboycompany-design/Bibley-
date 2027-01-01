@@ -1,16 +1,19 @@
 package com.bibley.feature.plans
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.plans.data.PlanKeys
 import com.bibley.feature.plans.data.PlansClock
 import com.bibley.feature.plans.data.VerseSource
@@ -114,6 +117,19 @@ class ScreenshotTest {
     @Test fun todayEmpty() = shot("02-today-new-user", "Start a reading plan", InMemoryKvStore()) { TodayScreen(nav, it) }
 
     @Test fun plans() = shot("03-plans", "Make your own plan") { PlansScreen(nav, it) }
+
+    @Test fun plansCompleted() {
+        val kv = InMemoryKvStore(data() + (PlanKeys.STASH to """{"pm1":{"started":"2026-11-01","done":{"0":"2026-11-01","1":"2026-11-02","2":"2026-11-03"},"at":"2026-11-20"}}"""))
+        shot("03c-plans-completed", "Make your own plan", kv, act = { rule.onNodeWithText("Completed").performSemanticsAction(SemanticsActions.OnClick) }) { PlansScreen(nav, it) }
+        assertTrue(rule.onAllNodesWithText("completed", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun todayChipsOpenWhatTheyName() {
+        shot("01b-today-chips", "Make a Plan", act = {
+            for (chip in listOf("Make a Plan", "Study Notes", "Ask AI")) rule.onNodeWithText(chip).performSemanticsAction(SemanticsActions.OnClick)
+        }) { TodayScreen(nav, it) }
+        assertTrue(opened.toString(), opened.containsAll(listOf(PlanRoutes.PLAN_MAKER, Routes.NOTEBOOK, Routes.AI)))
+    }
 
     @Test fun planMaker() = shot("13-plan-maker", "What to read") { PlanMakerScreen(nav, emptyMap(), it) }
 
