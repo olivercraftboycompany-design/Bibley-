@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -138,7 +139,7 @@ object Hymns {
 }
 
 /** What Recap's music row shows (the web's bibley:hymn event). */
-data class HymnState(val playing: Boolean = false, val idx: Int = 0) {
+data class HymnState(val playing: Boolean = false, val idx: Int = 0, val engaged: Boolean = false) {
     val track: Hymn get() = Hymns.TRACKS[idx]
 }
 
@@ -150,36 +151,46 @@ class HymnPlayer(private val scope: CoroutineScope, private val pcm: PcmOut, pri
     private val rendered = HashMap<String, FloatArray>()
     /** Called when music starts, so read-aloud pauses (bibley-media.js: one sound at a time). */
     var onStart: () -> Unit = {}
+    internal var preparePlayback: suspend () -> Boolean = { true }
 
     fun play() {
+        if (!_state.value.playing) start(_state.value.idx)
+    }
+
+    private fun start(idx: Int) {
         job?.cancel(); pcm.stop()
-        _state.value = _state.value.copy(playing = true)
+        _state.value = HymnState(playing = true, idx = idx, engaged = true)
         onStart()
         job = scope.launch {
             try {
+                if (!preparePlayback()) { _state.value = _state.value.copy(playing = false); return@launch }
                 while (true) {
                     val h = _state.value.track
                     val pcmData = rendered[h.id] ?: withContext(Dispatchers.Default) { render(h) }.also { rendered[h.id] = it }
                     pcm.play(pcmData, Hymns.RATE)
+                    ensureActive()
                     _state.value = _state.value.copy(idx = (_state.value.idx + 1) % Hymns.TRACKS.size)
                 }
-            } catch (e: CancellationException) { throw e } catch (_: Throwable) { _state.value = _state.value.copy(playing = false) }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                pcm.stop(); _state.value = _state.value.copy(playing = false)
+            }
         }
     }
 
-    fun stop() {
+    private fun silence(engaged: Boolean) {
         job?.cancel(); job = null
         pcm.stop()
-        _state.value = _state.value.copy(playing = false)
+        _state.value = _state.value.copy(playing = false, engaged = engaged)
     }
 
-    fun toggle() = if (_state.value.playing) stop() else play()
+    fun pause() { if (_state.value.playing) silence(engaged = true) }
+    fun stop() = silence(engaged = false)
+    fun toggle() = if (_state.value.playing) pause() else play()
 
     private fun move(d: Int) {
-        val was = _state.value.playing
-        stop()
-        _state.value = _state.value.copy(idx = (_state.value.idx + d + Hymns.TRACKS.size) % Hymns.TRACKS.size)
-        if (was) play()
+        val s = _state.value
+        val idx = (s.idx + d + Hymns.TRACKS.size) % Hymns.TRACKS.size
+        if (s.playing) start(idx) else _state.value = s.copy(idx = idx)
     }
 
     fun next() = move(1)
