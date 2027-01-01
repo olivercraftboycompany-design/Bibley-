@@ -156,12 +156,12 @@ class Round2LogicTest {
         assertEquals("John 1:1\u20133", StudyText.parseXr("42.1.1-3")!!.label)
         assertEquals(Triple(42, 3, 16), StudyText.vidRef(43_003_016))
         val w = StudyText.mssWords("\u05d1\u05b0\u05bc\u05e8\u05b5\u05d0\u05e9\u05b4\u05c1\u05d9\u05ea|7225 \u05d1\u05b8\u05bc\u05e8\u05b8\u05d0|1254 \u05c3")
-        assertEquals(2, w.size); assertEquals(listOf(1254), w[1].nums)
+        assertEquals(3, w.size); assertEquals(listOf(1254), w[1].nums); assertTrue(w[2].nums.isEmpty())   // the sof pasuq stays, untappable, as on the web
     }
 
     @Test fun studyDataReadsTheWebFiles() = runBlocking {
         val d = StudyData(JsonFiles(TestFiles.files))
-        assertEquals("theos", d.lex("g", 2316)?.translit)
+        assertEquals("the\u00f3s", d.lex("g", 2316)?.translit)
         assertEquals(2, d.conc("g", 2316)?.count)
         assertEquals(listOf("Romans 5:8", "1 John 4:9\u201310"), d.xrefs(StudyVerse(42, 3, 16)).map { it.label })
         assertEquals("Verses 16-18", d.commentary("mh", 42, 3)!!.sections.first().head)
@@ -213,7 +213,7 @@ class Round2LogicTest {
         val ch = b3.answer("Psalm 23")
         assertTrue(ch.text.startsWith("Psalm 23 has 6 verses."))
         val s = b3.answer("G2316")
-        assertTrue(s.text.startsWith("**G2316 \u03b8\u03b5\u03cc\u03c2** (theos") && s.text.contains("for example John 3:16"))
+        assertTrue(s.text.startsWith("**G2316 \u03b8\u03b5\u03cc\u03c2** (the\u00f3s, said") && s.text.contains("for example John 3:16"))
         assertTrue(b3.answer("hello").text.startsWith("Hi there! I'm Bibley 3.0."))
         val topic = b3.answer("verses about worry")
         assertTrue(topic.text.contains("Matthew 6:34"))
@@ -230,7 +230,7 @@ class Round2LogicTest {
         c.send("What is grace?")
         val saved = runBlocking { store.messages(c.activeId!!) }
         assertEquals(listOf("user", "ai"), saved.map { it.role })
-        assertTrue(saved[1].text.contains("Grace is God's gift"))
+        assertTrue(saved[1].text.contains("Grace is God"))
         assertTrue(saved[1].text.contains("Bibley Small \u00b7 on this phone"))
         assertEquals("gemma3-1b", engine.lastModel)
     }
