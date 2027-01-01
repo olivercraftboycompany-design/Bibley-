@@ -353,7 +353,7 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
 
     fun toggleClean() {
         clean = !clean
-        c.social.setVoiceClean(clean)
+        c.social.switchVoiceClean(clean)
         media.setClean(clean)
         peers.values.forEach { it.rtc.refreshMic() }
         redraw()

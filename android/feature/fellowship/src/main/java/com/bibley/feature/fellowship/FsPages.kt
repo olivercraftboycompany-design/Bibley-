@@ -687,7 +687,7 @@ private fun MySettingsPage(c: FellowshipController, page: String, nav: Navigator
                     SwitchRow("Mute when I join", null, s.pref("muteJoin")) { s.setPref("muteJoin", it) }
                 }
                 FormSection("Your Voice") {
-                    SwitchRow("Clean my voice", "Removes background noise from your microphone before friends hear it.", s.voiceClean, tag = "pref-clean") { s.setVoiceClean(it) }
+                    SwitchRow("Clean my voice", "Removes background noise from your microphone before friends hear it.", s.voiceClean, tag = "pref-clean") { s.switchVoiceClean(it) }
                     SwitchRow("Echo cancellation", null, s.pref("echo")) { s.setPref("echo", it) }
                     SwitchRow("Auto gain", null, s.pref("agc")) { s.setPref("agc", it) }
                 }

@@ -272,7 +272,7 @@ class FsSocial(private val c: FellowshipController) {
 
     private suspend fun ensureCommunity(id: String): Community? {
         val k = runCatching { api.community(id) }.getOrNull()
-        if (k != null) { c.cache.set("com:$id", k); c.saveSoon(); if (c.community?.id == id) c.setCommunity(Community.of(k)) }
+        if (k != null) { c.cache.set("com:$id", k); c.saveSoon(); if (c.community?.id == id) c.showCommunity(Community.of(k)) }
         return Community.of(k ?: c.cache["com:$id"])
     }
 
@@ -468,7 +468,7 @@ class FsSocial(private val c: FellowshipController) {
         scope.launch { c.kv.put(FsPrefs.KEY, prefs.text()) }
     }
 
-    fun setVoiceClean(on: Boolean) {
+    fun switchVoiceClean(on: Boolean) {
         voiceClean = on
         scope.launch {
             val o = runCatching { BibleyJson.parseToJsonElement(c.kv.get(FsPrefs.VOICECLEAN) ?: "{}") }.getOrNull().obj() ?: JsonObject(emptyMap())

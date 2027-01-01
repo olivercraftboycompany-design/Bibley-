@@ -104,9 +104,9 @@ class FellowshipScreenTest {
 
     @Test fun gateLight() {
         open(BibleyLook.LIGHT, InMemoryKvStore(), resume = false)
-        compose.onNodeWithText("Choose a Username").assertExists()
+        compose.onNodeWithText("Start Fellowship").assertExists() // the web's account form, native
         shot("fellowship-gate-light")
-        compose.onNodeWithText("Choose a Username").performClick()
+        compose.onNodeWithText("I already have a Bibley account").performClick()
         assertTrue(nav.scripts.single().contains("F.open(\"settings\")"))
     }
     @Test fun gateDark() { open(BibleyLook.DARK, InMemoryKvStore(), resume = false); shot("fellowship-gate-dark") }
@@ -141,32 +141,37 @@ class FellowshipScreenTest {
         pauseAfter()
     }
 
-    @Test fun verseOpensTheReaderAndCallsGoToTheWeb() {
+    @Test fun verseOpensTheReaderAndLongPressOpensMessageActions() {
         open(BibleyLook.DARK)
         c.openChat("c-ruth"); compose.await { c.room?.messages?.size == 5 }
         compose.onNodeWithText("Open passage").performClick()
         assertEquals(42, passages.single().b); assertEquals(3, passages.single().c)
-        compose.onNodeWithContentDescription("Start Voice Call").performClick()
-        assertTrue(nav.scripts.last().contains("callchat") && nav.scripts.last().contains("c-ruth"))
         compose.onNodeWithTag("msg-5").performTouchInput { longClick() }
-        compose.onNodeWithText("More in Fellowship").assertExists()
-        compose.onNodeWithText("Open").performClick()
-        assertTrue(nav.scripts.last().contains("data-id=\\\"c-ruth\\\""))
+        compose.onNodeWithTag("msg-sheet").assertExists()
+        compose.onNodeWithTag("x-reply").performClick()
+        compose.onNodeWithTag("compose-bar").assertExists()
+        assertEquals("m5", c.compose!!.reply!!.id)
+        assertTrue("nothing went to the web", nav.scripts.isEmpty())
         pauseAfter()
     }
 
-    @Test fun railAndHeaderHandOffToTheWeb() {
+    @Test fun railAndHeaderOpenNativeSections() {
         open(BibleyLook.LIGHT)
         compose.onNodeWithContentDescription("Friends, 1 request").performClick()
+        compose.onNodeWithTag("friends").assertExists()
         compose.onNodeWithContentDescription("Shared Notes").performClick()
-        compose.onNodeWithContentDescription("Add a Server").performClick()
+        compose.onNodeWithTag("notes").assertExists()
         compose.onNodeWithContentDescription("Discover Public Servers").performClick()
-        compose.onNodeWithContentDescription("New Message").performClick()
+        compose.onNodeWithTag("discover").assertExists()
         compose.onNodeWithContentDescription("Settings").performClick()
-        val s = nav.scripts
-        assertTrue(s[0].contains("F.open(\"friends\")")); assertTrue(s[1].contains("F.open(\"notes\")"))
-        assertTrue(s[2].contains("addserver")); assertTrue(s[3].contains("F.open(\"discover\")"))
-        assertTrue(s[4].contains("newchat")); assertTrue(s[5].contains("F.open(\"settings\")"))
+        compose.onNodeWithTag("settings").assertExists()
+        compose.onNodeWithContentDescription("Add a Server").performClick()
+        compose.onNodeWithTag("create-own").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Direct Messages, 2 unread").performClick()
+        compose.onNodeWithContentDescription("New Message").performClick()
+        compose.await { c.ui.page == Page.NewChat }
+        assertTrue("nothing went to the web", nav.scripts.isEmpty())
         pauseAfter()
     }
 
@@ -180,9 +185,9 @@ class FellowshipScreenTest {
         compose.await { c.room?.key == "channel:ch-general" && c.room?.messages?.isNotEmpty() == true }
         compose.onAllNodesWithText("Welcome, everyone! @oliver glad you're here.", substring = true).fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
         assertTrue(live.opened.any { it.room == "channel:ch-general" })
-        compose.onNodeWithContentDescription("Members").performClick()
-        assertTrue(nav.scripts.last().contains("members") && nav.scripts.last().contains("ch-general"))
         compose.onNodeWithContentDescription("Direct Messages, 2 unread").assertDoesNotExist() // the room is full screen
+        compose.onNodeWithContentDescription("Members").performClick()
+        compose.await { c.ui.page == Page.Members("k-grace") }
         pauseAfter()
     }
 

@@ -562,7 +562,7 @@ class FellowshipController(
         if (room?.serverId == id) closeRoom()
     }
 
-    internal fun setCommunity(k: Community?) { community = k }
+    internal fun showCommunity(k: Community?) { community = k }
 
     // ---- messages arriving (socket or poll) ----
 
