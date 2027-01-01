@@ -72,9 +72,8 @@ internal object AudioIcons {
 internal data class BarColors(val bg: Color, val btn: Color, val track: Color)
 
 internal fun barColors(c: BibleyColors): BarColors = when (c) {
-    BibleyPalettes.Light -> BarColors(Color(0xFFF1EDE4), Color(0xFFE9E3D6), Color(0xFFDDD5C4))
     BibleyPalettes.Sepia -> BarColors(Color(0xFFEBDFC3), Color(0xFFE2D4B4), Color(0xFFD8C7A1))
-    else -> if (c.isDark) BarColors(Color(0xFF0F1524), Color(0xFF1A2440), Color(0xFF222C47)) else BarColors(Color(0xFFF1EDE4), Color(0xFFE9E3D6), Color(0xFFDDD5C4))
+    else -> BarColors(c.background, c.pill, c.border) // Ember
 }
 
 /** The chapter heading's "Listen" button (bibley-drama.js .bd-listen; icon-only at phone width, as the web at < 560 px). */

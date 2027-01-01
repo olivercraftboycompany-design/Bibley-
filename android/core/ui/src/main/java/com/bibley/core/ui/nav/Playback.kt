@@ -75,7 +75,7 @@ object Playback {
 
     /** The web's --bd-hl fill for the verse being read (bibley-drama.css), per look. */
     fun readingColor(c: BibleyColors): Color = when (c) {
-        BibleyPalettes.Light -> Color(0xFFF1E2BB)
+        BibleyPalettes.Light -> Color(0xFFFCE7C2)
         BibleyPalettes.Sepia -> Color(0xFFE6CF98)
         else -> if (c.isDark) Color(0xFF3A3424) else Color(0xFFF1E2BB)
     }

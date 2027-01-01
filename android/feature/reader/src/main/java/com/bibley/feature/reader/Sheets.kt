@@ -50,6 +50,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.bibley.core.bible.VersionCatalog
 import com.bibley.core.model.Books
 import com.bibley.core.ui.Bibley
+import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.BibleyIcons
 
 /** A full-height Bibley sheet (the web's .fx-sheet look): title, close button, body. */
@@ -57,16 +58,14 @@ import com.bibley.core.ui.BibleyIcons
 fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.92f), color = c.background, shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
-            border = BorderStroke(1.dp, c.border)) {
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.92f), color = c.background, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
             Column {
-                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
-                        Icon(BibleyIcons.Close, "Close", tint = c.inkSoft, modifier = Modifier.size(20.dp))
-                    }
+                // the web sheet's grab bar (looks only)
+                Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.inkSoft.copy(alpha = 0.35f)))
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
                 }
-                HorizontalDivider(color = c.border)
                 content()
             }
         }
@@ -76,7 +75,7 @@ fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () ->
 @Composable
 private fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit, onGo: () -> Unit = {}) {
     val c = Bibley.colors
-    Box(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(50)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(50))
+    Box(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(50)).background(c.pill)
         .padding(horizontal = 16.dp, vertical = 11.dp)) {
         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
         BasicTextField(value, onChange, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink),
@@ -100,14 +99,14 @@ fun VersionPicker(catalog: VersionCatalog, current: String, onPick: (String) -> 
         LazyColumn(Modifier.fillMaxSize().testTag("versionList")) {
             groups.forEach { (name, vs) ->
                 item(key = "g:$name") {
-                    Text(name.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.gold, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))
+                    Text(name.uppercase(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))
                 }
                 items(vs, key = { "v:${name}:${it.id}" }) { v ->
                     val on = v.id == current
-                    Row(Modifier.fillMaxWidth().clickable { onPick(v.id) }.background(if (on) c.surface else c.background).padding(horizontal = 18.dp, vertical = 12.dp),
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (on) c.action else c.background).clickable { onPick(v.id) }.padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(v.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), modifier = Modifier.weight(1f))
-                        if (on) Text("\u2713", color = c.gold)
+                        Text(v.label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.onAction else c.ink), modifier = Modifier.weight(1f))
+                        if (on) Text("\u2713", color = c.onAction)
                     }
                 }
             }
@@ -125,17 +124,17 @@ fun BookPicker(currentBook: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Un
             LazyColumn(Modifier.fillMaxSize()) {
                 items(Books.all.indices.toList()) { i ->
                     val b = Books[i]
-                    Row(Modifier.fillMaxWidth().clickable { book = i }.background(if (i == currentBook) c.surface else c.background).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (i == currentBook) c.pill else c.background).clickable { book = i }.padding(horizontal = 12.dp, vertical = 12.dp)) {
                         Text(b.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Text("${b.chapters}", style = MaterialTheme.typography.bodySmall)
                     }
-                    if (i == 38) Text("NEW TESTAMENT", style = MaterialTheme.typography.labelMedium, color = c.gold, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))
+                    if (i == 38) Text("NEW TESTAMENT", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))
                 }
             }
         } else {
             FlowRow(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (1..Books[book].chapters).forEach { ch ->
-                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(8.dp))
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(c.pill)
                         .clickable { onPick(book, ch) }, contentAlignment = Alignment.Center) {
                         Text("$ch", style = MaterialTheme.typography.bodyMedium)
                     }
@@ -183,7 +182,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
                  actions: List<Pair<String, () -> Unit>> = emptyList()) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(10.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
+        Surface(shape = RoundedCornerShape(28.dp), color = c.background, border = BorderStroke(1.dp, c.border)) {
             Column(Modifier.padding(18.dp)) {
                 Text(ref, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
@@ -209,7 +208,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 @Composable
 private fun PillButton(text: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.clip(RoundedCornerShape(50)).border(1.dp, c.border, RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
+    Box(Modifier.clip(CircleShape).background(c.pill).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

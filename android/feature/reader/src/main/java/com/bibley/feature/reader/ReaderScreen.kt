@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,7 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,6 +60,7 @@ import com.bibley.core.model.Chapter
 import com.bibley.core.model.store.verseKey
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Playback
@@ -184,7 +184,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                 LaunchedEffect(line) { delay(2600); rc.notice = null }
                 Text(line, style = MaterialTheme.typography.bodyMedium, color = c.background, textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp)
-                        .clip(RoundedCornerShape(20.dp)).background(c.ink).padding(horizontal = 18.dp, vertical = 10.dp))
+                        .clip(CircleShape).background(c.ink).padding(horizontal = 18.dp, vertical = 10.dp))
             }
         }
         Playback.Bar(nav)
@@ -299,7 +299,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
     val book = Books[ch.bookIdx]
     Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
         Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(), style = MaterialTheme.typography.labelMedium,
-            color = c.gold, modifier = Modifier.clickable(onClick = onVersion))
+            modifier = Modifier.clickable(onClick = onVersion))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
@@ -322,27 +322,22 @@ private fun ReaderHeader(
     onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
 ) {
     val c = Bibley.colors
-    Column {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            HeaderIcon(BibleyIcons.Book, "Books", false, onBooks)
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 6.dp))
-            Box(Modifier.clip(RoundedCornerShape(50)).background(c.surface).clickable(onClick = onVersion).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Text(version, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.ink)
-            }
-            HeaderIcon(BibleyIcons.Compare, "Compare translations", compare, onCompare)
-            HeaderIcon(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", marked, onBookmark)
-            HeaderIcon(BibleyIcons.Search, "Search verses", false, onSearch)
+    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Ember's book button: black circle, amber book
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
+            Icon(BibleyIcons.Book, contentDescription = "Books", tint = c.amber, modifier = Modifier.size(20.dp))
         }
-        HorizontalDivider(color = c.border)
-    }
-}
-
-@Composable
-private fun HeaderIcon(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
-    val c = Bibley.colors
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = if (on) c.gold else c.inkSoft, modifier = Modifier.size(20.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 6.dp))
+        Row(Modifier.height(40.dp).clip(CircleShape).background(c.pill).clickable(onClick = onVersion).padding(start = 14.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(version, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, letterSpacing = 0.5.sp, color = c.ink)
+            Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(90f))
+        }
+        BibleyIconButton(BibleyIcons.Compare, "Compare translations", onCompare, on = compare)
+        BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked)
+        BibleyIconButton(BibleyIcons.Search, "Search verses", onSearch)
     }
 }
 

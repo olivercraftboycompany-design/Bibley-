@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The shared look in one picture, light, dark and sepia at 411 dp (build/reports/tests/roborazzi).
+ * The shared look in one picture, light, dark and sepia at 411 dp (android/build/shots).
  * Uses only APIs that existed before Ember, so running it on the older commit gives the "before" pictures.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -73,7 +73,7 @@ class ThemeGalleryTest {
                 }
             }
         }
-        compose.onRoot().captureRoboImage("build/reports/tests/roborazzi/$name.png")
+        compose.onRoot().captureRoboImage("../../build/shots/$name.png")
     }
 
     private fun dialog(look: BibleyLook, name: String) {
@@ -82,9 +82,24 @@ class ThemeGalleryTest {
                 BibleyDialog("Delete this note?", "This cannot be undone.", confirmLabel = "Delete", danger = true, onConfirm = {}, onDismiss = {})
             }
         }
-        compose.onNode(isDialog()).captureRoboImage("build/reports/tests/roborazzi/$name.png")
+        compose.onNode(isDialog()).captureRoboImage("../../build/shots/$name.png")
     }
 
+    private fun buttons(look: BibleyLook, name: String) {
+        compose.setContent {
+            BibleyTheme(look) {
+                Row(Modifier.fillMaxWidth().background(Bibley.colors.background).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BibleyPrimaryButton("Listen", {})
+                    BibleySecondaryButton("Compare", {})
+                    BibleyPrimaryButton("Delete", {}, danger = true)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("../../build/shots/$name.png")
+    }
+
+    @Test fun buttonsLight() = buttons(BibleyLook.LIGHT, "theme_buttons_light")
+    @Test fun buttonsDark() = buttons(BibleyLook.DARK, "theme_buttons_dark")
     @Test fun galleryLight() = gallery(BibleyLook.LIGHT, "theme_gallery_light")
     @Test fun galleryDark() = gallery(BibleyLook.DARK, "theme_gallery_dark")
     @Test fun gallerySepia() = gallery(BibleyLook.SEPIA, "theme_gallery_sepia")
