@@ -267,8 +267,8 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
         Icon(PlanIcons.Book, null, tint = c.onGold, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Continue reading", color = c.onGold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
-            Text(refOf(b, ch) + " · " + env.vname(env.readerVersion(verA)), color = c.onGold.copy(alpha = 0.8f), fontSize = 12.5.sp, fontFamily = BibleyFonts.SourceSerif)
+            Text("Continue reading", color = c.onGold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif)
+            Text(refOf(b, ch) + " · " + env.vname(env.readerVersion(verA)), color = c.onGold.copy(alpha = 0.8f), fontSize = 12.5.sp, lineHeight = 16.sp, fontFamily = BibleyFonts.SourceSerif)
         }
         Text("→", color = c.onGold, fontSize = 18.sp)
     }

@@ -1,5 +1,6 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,12 +51,10 @@ class VerseTile(val label: String, val icon: ImageVector, val on: Boolean = fals
 /** The web's highlight names; Settings can rename them (bibley_hl_labels_v1). */
 internal val DefaultColorNames = mapOf("yellow" to "Favorite", "green" to "Promise", "blue" to "Teaching", "pink" to "Prayer", "purple" to "Prophecy")
 
-private const val PER_ROW = 4
-
 /**
  * The tapped verse's panel, where the website has it (.fx-selbar): docked over the foot of the page, the text still
  * readable and tappable above it. Reference and close, the highlight dots with their names and the clear dot, then the
- * buttons four to a row in the website's order.
+ * buttons in the website's order, four to a row on a narrow phone and five on a wider one.
  */
 @Composable
 fun VersePanel(
@@ -95,10 +94,11 @@ fun VersePanel(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            tiles.chunked(PER_ROW).forEach { row ->
+            val perRow = if (LocalConfiguration.current.screenWidthDp < 400) 4 else 5
+            tiles.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { t -> Tile(t, Modifier.weight(1f)) }
-                    repeat(PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -110,12 +110,12 @@ private fun Tile(t: VerseTile, modifier: Modifier) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.height(52.dp).clip(shape).background(if (t.on) c.action else c.float).border(1.dp, c.border, shape)
+        modifier.height(52.dp).clip(shape).background(if (t.on) c.action else c.float).border(1.dp, c.pillLine, shape)
             .clickable(role = Role.Button, onClick = t.go),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(t.icon, contentDescription = null, tint = if (t.on) c.onAction else c.gold, modifier = Modifier.size(19.dp))
-        Text(t.label, fontFamily = BibleyFonts.Sans, fontSize = 10.5.sp, color = if (t.on) c.onAction else c.ink, maxLines = 1,
+        Text(t.label, fontFamily = BibleyFonts.Sans, fontSize = 10.5.sp, lineHeight = 13.sp, color = if (t.on) c.onAction else c.ink, maxLines = 1,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
     }
 }

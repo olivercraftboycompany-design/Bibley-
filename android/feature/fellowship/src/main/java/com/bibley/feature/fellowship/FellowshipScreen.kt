@@ -340,12 +340,13 @@ internal fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(h, s, l)
 internal fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsColors, online: Boolean? = null, ring: Color = Bibley.colors.background) {
     val bc = Bibley.colors
     Box(Modifier.size(size)) {
-        // monogram only: the design spec allows no profile pictures
+        // monogram only: the design spec allows no profile pictures. Each name keeps its own colour, as in the mockups.
+        val tone = hsl(hue(key?.ifEmpty { null } ?: name).toFloat(), 0.42f, 0.46f)
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.gold else bc.gold.copy(alpha = 0.15f)),
+            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.gold else lerp(bc.surface, tone, 0.62f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else bc.gold, fontFamily = BibleyFonts.Fraunces,
+            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else Color.White, fontFamily = BibleyFonts.Fraunces,
                 fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.4f).sp)
         }
         if (online != null) {
