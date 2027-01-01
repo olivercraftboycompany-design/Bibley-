@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.pillFill
 import com.bibley.core.ui.nav.Navigator
@@ -89,9 +90,9 @@ fun MyBibleScreen(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
         item {
-            ScreenTitle("My Bible")
+            ScreenTitle("My Bible", trailing = { BibleyIconButton(BibleyIcons.Close, "Close", { nav.back() }, size = 36.dp) })
             SearchField(q, { q = it }, "Search highlights, notes, bookmarks\u2026 or type a reference")
-            FilterRow(listOf("all" to "All", "bm" to "Bookmarks", "hl" to "Highlights", "notes" to "Notes", "offline" to "Offline"),
+            FilterRow(listOf("all" to "All", "hl" to "Highlights", "notes" to "Notes", "bm" to "Bookmarks", "offline" to "Offline"),
                 filter, counts + ("offline" to saved.size)) { filter = it; color = null }
             if (filter == "hl") Legend(s, color, onColor = { color = if (color == it) null else it }, onRename = { legend = true })
         }
@@ -117,7 +118,10 @@ fun MyBibleScreen(
             BCard {
                 Text("BACKUP", style = MaterialTheme.typography.labelMedium)
                 Text("Save or restore a backup file.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-                PillButton("Export or import a backup", { nav.openWeb(WebLinks.MY_BIBLE_BACKUP) }, icon = NotesIcons.Open)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Export backup", { nav.openWeb(WebLinks.MY_BIBLE_EXPORT) }, icon = NotesIcons.Download)
+                    PillButton("Import backup", { nav.openWeb(WebLinks.MY_BIBLE_BACKUP) }, icon = NotesIcons.Upload)
+                }
             }
         }
     }

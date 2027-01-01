@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
-import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.scroll.ScrollCard
 import com.bibley.feature.scroll.ScrollController
 import com.bibley.feature.scroll.ScrollFilter
@@ -94,6 +93,7 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
     val marked by controller.store.markedKeys().collectAsState(emptySet())
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
+    var likedOpen by remember { mutableStateOf(false) }
     fun say(message: String) { toast = message; toastId++ }
 
     LaunchedEffect(controller) { controller.open() }
@@ -141,9 +141,14 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
                 modifier = Modifier.border(1.dp, c.border, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
             )
             Spacer(Modifier.width(6.dp))
-            HeaderButton(ScrollIcons.Heart, "Liked verses") { nav.open(Routes.LIKED) }
+            HeaderButton(ScrollIcons.Heart, "Liked verses") { likedOpen = true }
         }
         FilterChips(filter) { next -> scope.launch { controller.select(next) } }
+        }
+        // The web opens Liked verses as a sheet over Scroll.
+        if (likedOpen) LikedSheet(nav, controller) {
+            likedOpen = false
+            if (controller.filter == ScrollFilter.LIKED) scope.launch { controller.select(ScrollFilter.LIKED) }
         }
         toast?.let {
             Surface(

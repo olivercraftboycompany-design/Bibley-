@@ -9,7 +9,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.ReadingPositionRepository
@@ -52,7 +53,7 @@ class ScrollScreensTest {
 
     private val likes = """{"John-3-16":{"ref":"John 3:16","bookIdx":42,"chapter":3,"verseNum":16,"text":"For God so loved the world, that he gave his only begotten Son.","version":"kjv","added":2},"Psalm-23-1":{"ref":"Psalm 23:1","bookIdx":18,"chapter":23,"verseNum":1,"text":"The LORD is my shepherd; I shall not want.","version":"kjv","added":1}}"""
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/reports/tests/roborazzi/$name.png")
+    private fun shot(name: String) = compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/reports/tests/roborazzi/$name.png")
 
     private fun show(look: BibleyLook, content: @Composable () -> Unit) = compose.setContent {
         BibleyTheme(look) { Box(Modifier.fillMaxSize().background(Bibley.colors.background)) { content() } }
@@ -82,7 +83,9 @@ class ScrollScreensTest {
         compose.onNodeWithContentDescription("Explain").performClick()
         assertTrue(nav.web.single().contains("BibleyVerseAI"))
         compose.onNodeWithContentDescription("Liked verses").performClick()
-        assertEquals(Routes.LIKED, nav.opened.single().first)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close").assertExists()
+        assertTrue(nav.opened.isEmpty())
     }
 
     @Test fun likedChipDark() {

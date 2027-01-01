@@ -30,4 +30,8 @@ object WebLinks {
 
     /** My Bible's web sheet, for its backup export/import (files are picked in the page). */
     const val MY_BIBLE_BACKUP = "(function(){var F=window.BibleyFX;if(F&&F.open&&F.open.myBible){F.open.myBible();return true}return false})()"
+
+    /** The same sheet with its Export backup button pressed. (Import needs the user's own tap to open the file picker.) */
+    const val MY_BIBLE_EXPORT = "(function(){var F=window.BibleyFX;if(F&&F.open&&F.open.myBible){F.open.myBible();" +
+        "setTimeout(function(){var b=document.querySelector('.fx-sheet [data-a=\\\"export\\\"]');if(b)b.click()},150);return true}return false})()"
 }
