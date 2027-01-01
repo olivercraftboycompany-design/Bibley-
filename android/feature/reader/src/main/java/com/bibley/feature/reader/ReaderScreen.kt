@@ -421,7 +421,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
     val title = TextStyle(fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.05f,
         letterSpacing = (-0.01).em, color = c.ink,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-    Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp, end = 12.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(),
                 style = TextStyle(fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 2.2.sp, color = c.gold.copy(alpha = if (c.isDark) 0.75f else 0.92f),
@@ -478,7 +478,7 @@ private fun ReaderHeader(
         Text(title, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.Medium, fontSize = 17.sp, letterSpacing = 0.085.sp, color = c.ink,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
         if (!compare) HeaderButton(WebIcons.Study, "Study Assistant") { onOpen(Routes.AI, emptyMap()) }
-        Row(Modifier.padding(start = 4.dp).height(32.dp).clip(CircleShape).background(c.pill).border(1.dp, c.pillLine, CircleShape)
+        Row(Modifier.padding(start = 4.dp).height(32.dp).clip(CircleShape).border(1.dp, c.pillLine, CircleShape)
             .clickable(onClick = onVersion).padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(version, fontFamily = BibleyFonts.Fraunces, fontSize = 12.5.sp, letterSpacing = 0.5.sp, color = c.goldSoft)
             Icon(WebIcons.ChevronDown, contentDescription = null, tint = c.gold, modifier = Modifier.padding(start = 8.dp).size(10.dp))

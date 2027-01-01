@@ -112,8 +112,8 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
             when (b) {
                 is Block.Heading -> if (b.kind == "s") {
                     // The website's section head (.bx-sec-h): the title with a small chevron after it.
-                    Row(Modifier.fillMaxWidth().padding(top = if (b === bl.first()) 0.dp else 19.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(b.text, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 15.3.sp, lineHeight = 20.6.sp,
+                    Row(Modifier.fillMaxWidth().padding(top = if (b === bl.first()) 0.dp else 22.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(b.text, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 15.8.sp, lineHeight = 20.6.sp,
                             letterSpacing = 0.08.sp, color = c.ink, modifier = Modifier.weight(1f, fill = false))
                         Icon(WebIcons.SectionChevron, contentDescription = null, tint = c.ink.copy(alpha = 0.4f), modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     }
@@ -180,6 +180,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             val bg = if (d.reading == v.number) Playback.readingColor(c) else if (v.number in d.flash) c.gold.copy(alpha = 0.4f) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
+            append("\u2009")
             withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold, fontWeight = FontWeight.SemiBold, fontFamily = BibleyFonts.Fraunces)) {
                 append(label)
             }
@@ -211,7 +212,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             }
             v.headings.filter { it.offset > 0 }.forEach { h -> withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.85.em)) { append("  ${h.text} ") } }
             // the site pads each verse 3px a side, so verses sit a little apart
-            append(" \u2009\u2009")
+            append(" \u2009")
             v.omittedAfter.forEach { o ->
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.8.em)) { append("[${o.verse}] ${o.note} ") }
             }
