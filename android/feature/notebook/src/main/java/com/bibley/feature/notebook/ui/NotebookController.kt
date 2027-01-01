@@ -242,8 +242,8 @@ class NotebookController(
 
     fun canReorder(n: StudyNote): Boolean = state?.sort == "manual" && query.isBlank() && tag == null && nb != "pinned" && n.source == NoteSource.NEW && !n.trash && !n.archive
 
-    fun select(newNb: String) { saveDraftThen { tab = "notes"; bookId = null; nb = newNb; tag = null; query = ""; drawer = false; setDraft(null) } }
-    fun selectTag(t: String) { saveDraftThen { tab = "notes"; bookId = null; tag = if (tag == t) null else t; nb = "all"; query = ""; drawer = false; setDraft(null) } }
+    fun select(newNb: String) { saveDraftThen { tab = "notes"; bookId = null; nb = newNb; tag = null; query = ""; drawer = false; switchDraft(null) } }
+    fun selectTag(t: String) { saveDraftThen { tab = "notes"; bookId = null; tag = if (tag == t) null else t; nb = "all"; query = ""; drawer = false; switchDraft(null) } }
     fun clearTag() { tag = null }
 
     private fun saveDraftThen(block: () -> Unit) {
@@ -253,7 +253,7 @@ class NotebookController(
     }
 
     /** Every change of the open note goes through here, so read-aloud, dictation and live editing follow it. */
-    private fun setDraft(d: NoteDraft?) {
+    private fun switchDraft(d: NoteDraft?) {
         if (draft === d) return
         liveDoc?.stop(NotebookSaveScope); liveDoc = null; live = null
         if (speaking) stopReading()
@@ -271,7 +271,7 @@ class NotebookController(
         when {
             n.trash || n.archive -> sheet = NbSheet.Restore(n)
             n.locked -> saveDraftThen { sheet = NbSheet.Passcode(n, setting = false) }
-            else -> saveDraftThen { setDraft(draftOf(n)); mode = if (n.imported) "preview" else state?.mode ?: "write" }
+            else -> saveDraftThen { switchDraft(draftOf(n)); mode = if (n.imported) "preview" else state?.mode ?: "write" }
         }
     }
 
@@ -293,7 +293,7 @@ class NotebookController(
             val title = if (t.id == "blank") verse?.ref ?: "" else t.name + " \u00b7 " + (verse?.ref ?: fmtDate(now, now))
             val body = t.body(verse) + if (t.id == "blank" && verse != null) (if (verse.text.isNullOrEmpty()) verse.ref else "> \"${verse.text}\" \u2014 ${verse.ref}") + "\n\n" else ""
             tab = "notes"; bookId = null
-            setDraft(NoteDraft(repo, null, book, title, body, "", false, t.id, null, null, t.body(null)))
+            switchDraft(NoteDraft(repo, null, book, title, body, "", false, t.id, null, null, t.body(null)))
             mode = "write"
         }
     }
@@ -301,11 +301,11 @@ class NotebookController(
     fun convert(n: StudyNote) {
         val s = state ?: return
         val book = s.notebooks.firstOrNull { it.id == nb }?.id ?: s.notebooks.firstOrNull()?.id ?: "nb_main"
-        setDraft(NoteDraft(repo, null, book, n.title, repo.convertBody(n), "", n.pinned, "blank", n.created.takeIf { it > 0 } ?: clock(), n.id, ""))
+        switchDraft(NoteDraft(repo, null, book, n.title, repo.convertBody(n), "", n.pinned, "blank", n.created.takeIf { it > 0 } ?: clock(), n.id, ""))
         mode = "write"
     }
 
-    fun closeEditor() { val d = draft ?: return; focus = false; scope.launch { d.commit(state); setDraft(null) } }
+    fun closeEditor() { val d = draft ?: return; focus = false; scope.launch { d.commit(state); switchDraft(null) } }
 
     suspend fun commitNow(): String? = draft?.commit(state)
 
@@ -322,9 +322,9 @@ class NotebookController(
         val d = draft ?: return
         scope.launch {
             val id = d.commit(state)
-            if (id == null) { if (leave) { setDraft(null); say("Empty draft discarded") } else say("Write something first"); return@launch }
+            if (id == null) { if (leave) { switchDraft(null); say("Empty draft discarded") } else say("Write something first"); return@launch }
             repo.change(id, *fields)
-            if (leave) setDraft(null)
+            if (leave) switchDraft(null)
             say(msg)
         }
     }
@@ -347,7 +347,7 @@ class NotebookController(
             val n = repo.state().note(id) ?: return@launch
             val key = d.lockKey
             val nid = if (key != null) repo.duplicateLocked(n, key, d.body.text, NoteLock.linkIds(d.body.text, state)) else repo.duplicate(n) ?: return@launch
-            repo.state().note(nid)?.let { setDraft(draftOf(it, key, if (key != null) d.body.text else null)) }
+            repo.state().note(nid)?.let { switchDraft(draftOf(it, key, if (key != null) d.body.text else null)) }
             say("Note duplicated")
         }
     }
@@ -401,7 +401,7 @@ class NotebookController(
         scope.launch {
             if (id == null) {
                 val nid = repo.addNotebook(name, color) ?: return@launch
-                draft?.commit(state); setDraft(null); tab = "notes"; bookId = null; nb = nid; tag = null; query = ""; drawer = false
+                draft?.commit(state); switchDraft(null); tab = "notes"; bookId = null; nb = nid; tag = null; query = ""; drawer = false
                 say("Notebook created")
             } else { repo.editNotebook(id, name, color); say("Notebook saved") }
         }
@@ -483,7 +483,7 @@ class NotebookController(
                     val nid = repo.newLinkedNote(r.title, d.notebook)
                     d.body = d.body.copy(text = com.bibley.feature.notebook.data.NoteLinks.bindTitle(d.body.text, ref, nid))
                     d.commit(state)
-                    repo.state().note(nid)?.let { setDraft(draftOf(it)); mode = "write" }
+                    repo.state().note(nid)?.let { switchDraft(draftOf(it)); mode = "write" }
                     say("Note created")
                 }
             }
@@ -506,7 +506,7 @@ class NotebookController(
             val key = kotlinx.coroutines.withContext(Dispatchers.Default) { NoteLock.key(pin, NoteLock.newSalt()) }
             return try {
                 repo.lockNote(id, key, d.body.text, NoteLock.linkIds(d.body.text, state))
-                sheet = null; setDraft(null); say("Note locked and encrypted"); null
+                sheet = null; switchDraft(null); say("Note locked and encrypted"); null
             } catch (e: Exception) { "Couldn't encrypt the note" }
         }
         val raw = repo.rawNote(sh.note.id) ?: return "This note is no longer here."
@@ -519,7 +519,7 @@ class NotebookController(
             d?.commit(state)
             repo.unlockNote(sh.note.id, words)
             sheet = null
-            repo.state().note(sh.note.id)?.let { setDraft(draftOf(it)) }
+            repo.state().note(sh.note.id)?.let { switchDraft(draftOf(it)) }
             say("Passcode removed"); return null
         }
         if (r is NoteLock.Unlocked.Upgrade) {
@@ -528,7 +528,7 @@ class NotebookController(
         sheet = null
         val n = repo.state().note(sh.note.id) ?: return null
         tab = "notes"; bookId = null
-        setDraft(draftOf(n, r.key, r.body)); mode = state?.mode ?: "write"
+        switchDraft(draftOf(n, r.key, r.body)); mode = state?.mode ?: "write"
         return null
     }
 
@@ -618,7 +618,7 @@ class NotebookController(
     // ---- books (the web's openBook / openPage / addPage / turnPage / movePage / deletePage / bookForm) ----------
 
     fun openBook(id: String) {
-        saveDraftThen { tab = "book"; bookId = id; tag = null; query = ""; drawer = false; setDraft(null) }
+        saveDraftThen { tab = "book"; bookId = id; tag = null; query = ""; drawer = false; switchDraft(null) }
     }
 
     fun openPage(bid: String, pid: String) {
@@ -626,7 +626,7 @@ class NotebookController(
             val b = bookList.firstOrNull { it.id == bid } ?: return@saveDraftThen
             val pg = b.pages.firstOrNull { it.id == pid } ?: return@saveDraftThen
             tab = "book"; bookId = bid; drawer = false
-            setDraft(NoteDraft(repo, pg.id, "", pg.title, pg.body, "", false, "blank", pg.created, null, "", bookId = bid, books = books, chapter = pg.chapter))
+            switchDraft(NoteDraft(repo, pg.id, "", pg.title, pg.body, "", false, "blank", pg.created, null, "", bookId = bid, books = books, chapter = pg.chapter))
             mode = state?.mode ?: "write"
         }
     }
@@ -679,7 +679,7 @@ class NotebookController(
             val i = books.deletePage(bid, pid)
             if (i != null) {
                 say("Page deleted")
-                if (open != null) setDraft(null)
+                if (open != null) switchDraft(null)
                 bookList = books.all()
                 if (open != null) bookList.firstOrNull { it.id == bid }?.pages?.let { ps -> ps.getOrNull(minOf(i, ps.size - 1))?.let { openPage(bid, it.id) } }
             }
@@ -701,7 +701,7 @@ class NotebookController(
         sheet = null
         val n = b.pages.size
         confirm = NbConfirm("Delete book?", "Delete the book \"${b.title}\" and its $n page${if (n == 1) "" else "s"}? This can't be undone. Your notes and notebooks are not affected.", "Delete", true) {
-            if (draft?.bookId == id) setDraft(null) else draft?.commit(state)
+            if (draft?.bookId == id) switchDraft(null) else draft?.commit(state)
             books.delete(id)
             if (tab == "book" && bookId == id) { tab = "notes"; nb = "all"; bookId = null }
             say("Book deleted")
