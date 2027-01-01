@@ -17,7 +17,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -148,15 +154,19 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                         val last = l.layoutInput.text.length
                         onReading(y + (l.getCursorRect(from.coerceIn(0, last)).top + l.getCursorRect(to.coerceIn(0, last)).bottom) / 2)
                     }
+                    // Where the selected verse ends, so the panel can be kept clear of it.
+                    LaunchedEffect(p.picked, layout == null, paraTop == null) {
+                        val l = layout ?: return@LaunchedEffect
+                        val y = paraTop ?: return@LaunchedEffect
+                        val r = p.picked ?: return@LaunchedEffect
+                        onTapAt(y + l.getLineBottom(l.getLineForOffset(r.last.coerceIn(0, l.layoutInput.text.length - 1))))
+                    }
                     ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
-                        modifier = width.padding(end = 3.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
+                        modifier = width.padding(end = 3.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }
+                            .drawBehind { val l = layout; val r = p.picked; if (l != null && r != null) selection(l, r, c) }) { off ->
                         val word = p.words.firstOrNull { off in it.first }?.second
-                        if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let {
-                            val l = layout
-                            val y = paraTop
-                            if (l != null && y != null) onTapAt(y + l.getLineBottom(l.getLineForOffset(off.coerceIn(0, l.layoutInput.text.length))))
-                            onVerse(it.second)
-                        }
+                        if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let { onVerse(it.second) }
+                    }
                     }
                 }
             }
@@ -164,20 +174,42 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
     }
 }
 
-private class Paragraph(val text: AnnotatedString, val starts: List<Pair<Int, Int>>, val words: List<Pair<IntRange, OriginalWord>>)
+private class Paragraph(val text: AnnotatedString, val starts: List<Pair<Int, Int>>, val words: List<Pair<IntRange, OriginalWord>>, val picked: IntRange?)
+
+/** The website's .fx-sel: a gold tint with a dotted gold underline and a hairline under each line of the verse. */
+private fun DrawScope.selection(l: TextLayoutResult, range: IntRange, c: BibleyColors) {
+    val a = range.first.coerceIn(0, l.layoutInput.text.length - 1)
+    val b = range.last.coerceIn(a, l.layoutInput.text.length - 1)
+    val first = l.getLineForOffset(a)
+    val last = l.getLineForOffset(b)
+    val dots = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
+    for (line in first..last) {
+        val left = (if (line == first) l.getBoundingBox(a).left else l.getLineLeft(line)) - 3.dp.toPx()
+        val right = (if (line == last) l.getBoundingBox(b).right else l.getLineRight(line)) + 3.dp.toPx()
+        val mid = (l.getLineTop(line) + l.getLineBottom(line)) / 2
+        val top = mid - 12.dp.toPx()
+        val bottom = mid + 12.dp.toPx()
+        drawRoundRect(c.gold.copy(alpha = 0.15f), Offset(left, top), Size(right - left, bottom - top), CornerRadius(3.dp.toPx()))
+        drawLine(c.gold, Offset(left, bottom - 3.dp.toPx()), Offset(right, bottom - 3.dp.toPx()), 1.5.dp.toPx(), pathEffect = dots)
+        drawLine(c.gold, Offset(left, bottom), Offset(right, bottom), 1.dp.toPx())
+    }
+}
 
 /** One paragraph: superscript verse numbers, highlight fills, words of Jesus in red, the selected verse underlined. */
 private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Paragraph {
     val starts = ArrayList<Pair<Int, Int>>()
     val words = ArrayList<Pair<IntRange, OriginalWord>>()
+    var picked: IntRange? = null
     val s = buildAnnotatedString {
         verses.forEach { v ->
             starts += length to v.number
+            var from = length
             v.omittedBefore.forEach { o ->
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.8.em)) { append("[${o.verse}] ${o.note} ") }
             }
             val hl = d.highlights[v.number]
             val bg = if (d.reading == v.number) Playback.readingColor(c) else if (v.number in d.flash) c.gold.copy(alpha = 0.4f) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
+            from = length + 1
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
             append("\u2009")
@@ -194,7 +226,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             }
             val start = length
             val shown = if (d.t4t) T4T_FIGURE.replace(v.text) { "\u200a${it.groupValues[1]}\u200a" } else v.text
-            withStyle(SpanStyle(background = bg, textDecoration = if (sel) androidx.compose.ui.text.style.TextDecoration.Underline else null)) {
+            withStyle(SpanStyle(background = bg)) {
                 append(shown)
             }
             if (d.t4t) {
@@ -205,6 +237,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
                 T4T_ASIDE.findAll(v.text).forEach { m -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), start + m.range.first, start + m.range.last + 1) }
             }
             spans.forEach { r -> addStyle(SpanStyle(color = c.redLetter), start + r.first, start + minOf(r.last + 1, v.text.length)) }
+            if (sel) picked = from until start + shown.length
             var at = start
             d.words[v.number]?.forEach { w ->
                 if (w.strong > 0) words += (at until at + w.text.length) to w
@@ -218,5 +251,5 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             }
         }
     }
-    return Paragraph(s, starts, words)
+    return Paragraph(s, starts, words, picked)
 }

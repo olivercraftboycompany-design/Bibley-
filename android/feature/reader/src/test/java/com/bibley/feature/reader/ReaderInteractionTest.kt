@@ -164,8 +164,7 @@ class ReaderInteractionTest {
         assertNotNull(json(WebKeys.HIGHLIGHTS)!!.jsonObject["John-3-16"])
 
         // The website's buttons, in its order.
-        listOf("Bookmark", "Copy", "Share", "Image", "Memorize", "Explain", "Study", "Notebook", "Friends", "Fellowship", "Cross-refs", "Fathers", "Commentary",
-            "Original", "Places").forEach { compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("versePanel"))).assertIsDisplayed() }
+        listOf("Bookmark", "Copy", "Share", "Image", "Memorize", "Explain", "Study", "Notebook", "Friends", "Fellowship", "Cross-refs", "Fathers", "Commentary").forEach { compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("versePanel"))).assertIsDisplayed() }
         compose.onNode(hasText("Bookmark") and hasAnyAncestor(hasTestTag("versePanel"))).performClick()
         compose.await(5_000) { json(WebKeys.VERSE_BOOKMARKS)?.jsonObject?.containsKey("John-3-18") == true }
         val saved = json(WebKeys.VERSE_BOOKMARKS)!!.jsonObject["John-3-18"]!!.jsonObject

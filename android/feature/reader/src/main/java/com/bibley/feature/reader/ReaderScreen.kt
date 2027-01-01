@@ -278,7 +278,7 @@ internal fun webMenuScript(key: String) = "(function(){function press(){var b=do
     (if (key == "print" || key == "tts") "if(window.BibleyNativeReader){window.BibleyNativeReader.afterChapterReady(press);return true}" else "") +
     "return press()})()"
 
-/** The tapped verse's panel: the website's buttons in the website's order, then the two the app adds. */
+/** The tapped verse's panel: the website's buttons in the website's order. */
 @Composable
 private fun VerseDock(rc: ReaderController, v: Int, color: String?, nav: Navigator, modifier: Modifier) {
     val ctx = LocalContext.current
@@ -293,6 +293,7 @@ private fun VerseDock(rc: ReaderController, v: Int, color: String?, nav: Navigat
         tiles = verseTiles(rc, v, nav, ctx, bookmarked = isBookmarked(saved, verseKey(rc.bookIdx, rc.chapter, v))),
         onDismiss = { rc.selected = null },
         modifier = modifier,
+        onNames = { rc.holdVersions(); nav.openWeb(webMenuScript("hllegend")) },
     )
 }
 
@@ -349,11 +350,6 @@ internal fun verseTiles(rc: ReaderController, v: Int, nav: Navigator, ctx: Conte
         VerseTile("Cross-refs", VerseIcons.xref) { study("xref") },
         VerseTile("Fathers", VerseIcons.fathers) { study("fathers") },
         VerseTile("Commentary", VerseIcons.commentary) { study("comm") },
-        VerseTile("Original", VerseIcons.words) {
-            close()
-            nav.open(Routes.REF_WORDS, mapOf("b" to "$b", "c" to "$ch", "v" to "$v", "version" to version))
-        },
-        VerseTile("Places", VerseIcons.places) { close(); nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
     )
 }
 

@@ -55,7 +55,7 @@ class ReaderScreenshotTest {
     }
 
     /** The whole page as on the phone (reader, speaker button, dock), at the size the website was captured. */
-    private fun page(name: String, look: BibleyLook, position: String) {
+    private fun page(name: String, look: BibleyLook, position: String, tap: Int? = null) {
         Playback.ui = object : PlaybackUi {
             @Composable override fun ListenButton(version: String, bookIdx: Int, chapter: Int, modifier: Modifier) = ListenPill({}, modifier)
             @Composable override fun Bar(nav: Navigator) {}
@@ -73,6 +73,7 @@ class ReaderScreenshotTest {
             rc.start()
             compose.await(20_000) { rc.paneA !is Pane.Loading }
             compose.waitForIdle()
+            if (tap != null) { rc.select(tap, false); compose.waitForIdle() }
             compose.onRoot().captureRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
         } finally {
             Playback.ui = null
@@ -87,6 +88,9 @@ class ReaderScreenshotTest {
 
     @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
     @Test fun webGenesisLight() = page("web-match-genesis-light", BibleyLook.LIGHT, """{"bookIdx":0,"chapter":1,"version":"web"}""")
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webVerseDark() = page("web-match-verse-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"web"}""", tap = 4)
 
     @Test fun johnLight() = shot("reader-john3-kjv-light", BibleyLook.LIGHT, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
     @Test fun johnDark() = shot("reader-john3-kjv-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
