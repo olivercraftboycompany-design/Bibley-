@@ -66,7 +66,8 @@ data class ChapterDecor(
 )
 
 private val T4T_FIGURE = Regex("\\[(APO|CHI|DOU|EUP|HEN|HYP|IDM|IRO|LIT|MET|MTY|PRS|RHQ|SIM|SYM|SAR|SYN|TRI|SIL)]")
-private val T4T_ASIDE = Regex("\\{[^}]*}|\u25c4[^\u25ba]*\u25ba|<[^>]*>")
+// Android's regex engine (ICU) rejects a bare closing brace that desktop Java accepts: keep it escaped.
+private val T4T_ASIDE = Regex("\\{[^}]*\\}|\u25c4[^\u25ba]*\u25ba|<[^>]*>")
 
 private sealed interface Block {
     data class Heading(val text: String, val kind: String) : Block
