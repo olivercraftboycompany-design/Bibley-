@@ -1,9 +1,5 @@
 package com.bibley.feature.settings
 
-import com.bibley.core.ui.pillOutline
-import com.bibley.core.ui.pillFill
-import com.bibley.core.ui.LocalInCard
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.LocalInCard
+import com.bibley.core.ui.LocalSheetClose
+import com.bibley.core.ui.pillFill
+import com.bibley.core.ui.pillOutline
 
 /** The web Settings' building blocks (bs-head, bs-group, bs-row, bs-sw, fx-seg, bs-field), in Bibley's look. */
 
@@ -94,17 +95,20 @@ internal fun SettingsPage(title: String, onBack: (() -> Unit)?, content: @Compos
 @Composable
 private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
+    // Shown as a sheet over the reader (More): the header has the website's X instead of a back arrow.
+    val sheetClose = LocalSheetClose.current
+    val closeX = sheetClose ?: onBack.takeIf { title == "Settings" }
     Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (onBack != null && title != "Settings") Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
+                if (onBack != null && closeX == null) Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
                     .semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
                     Icon(SIcons.Back, null, tint = c.ink, modifier = Modifier.size(22.dp))
                 }
             }
             Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Normal), maxLines = 1, modifier = Modifier.weight(1f).padding(start = 2.dp))
-            if (onBack != null && title == "Settings") Box(Modifier.padding(end = 8.dp).size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
-                .semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
+            if (closeX != null) Box(Modifier.padding(end = 8.dp).size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = closeX)
+                .semantics { contentDescription = if (sheetClose != null) "Close" else "Back" }, contentAlignment = Alignment.Center) {
                 Icon(SIcons.Close, null, tint = c.ink, modifier = Modifier.size(20.dp))
             }
         }

@@ -117,7 +117,7 @@ class NativeShell(
         val imported by data.kv.importReady.collectAsState(initial = false)
         Box(Modifier.fillMaxSize().background(Bibley.colors.background), contentAlignment = Alignment.Center) {
             if (imported) {
-                // Today, Plans and My Bible are sheets over the reader, as on the website. The reader stays composed
+                // Today, Plans, My Bible and More are sheets over the reader, as on the website. The reader stays composed
                 // in the same place, so opening or closing a sheet does not reset it.
                 val sheet = top.route in SHEET_ROUTES
                 val under = if (sheet) screens[Routes.READER] else screen
@@ -351,7 +351,7 @@ class NativeShell(
             "T.addMenu({k:'bibleynative',ic:(T.IC&&T.IC.phone)||'',label:'Use Bibley\u2019s native screens',go:function(){" +
             "try{localStorage.setItem('$REENABLE_KEY',String(Date.now()))}catch(e){}}})})()"
 
-        private val SHEET_ROUTES = setOf(Routes.TODAY, Routes.PLANS, Routes.MY_BIBLE)
+        private val SHEET_ROUTES = setOf(Routes.TODAY, Routes.PLANS, Routes.MY_BIBLE, Routes.MORE)
 
         /** The native bar replaces the web dock; the web's own sheets and screens are untouched. */
         const val HIDE_WEB_DOCK_JS = "(function(){var d=document.documentElement;if(d.classList.contains('bibley-native-shell'))return;" +
