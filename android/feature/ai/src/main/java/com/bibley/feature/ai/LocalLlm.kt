@@ -61,7 +61,7 @@ class LocalLlm(
 class DefaultCallBrain(private val cloud: CloudAi, private val config: AiConfig, private val local: LocalLlm, private val b3: Bibley3?) : CallBrain {
     override suspend fun answer(system: String, history: List<Turn>, text: String): String {
         var last: Exception? = null
-        try {
+        if (!cloud.blocked(config)) try {
             val t = CallText.tidy(cloud.streamApi(config.engine().cloud, system, history + Turn("user", text), 300) {})
             if (t.isNotEmpty()) return t
         } catch (e: Exception) { last = e }

@@ -15,6 +15,9 @@ data class B3Verse(val b: Int, val c: Int, val v: Int, val text: String) {
     val nice: String get() = ref.replace(Regex("^Psalms (\\d+:)"), "Psalm $1")
 }
 
+/** An earlier answer of the chat, as the follow-up buttons need it: its plain text and the verses saved with it. */
+data class B3Turn(val text: String, val sources: List<String>)
+
 data class Bibley3Answer(val text: String, val refs: List<B3Verse> = emptyList(), val suggest: List<String> = emptyList(), val needsWeb: Boolean = false)
 
 /** What Bibley 3.0 reads: the KJV on this phone and the Strong's dictionary. */
@@ -63,6 +66,13 @@ class Bibley3(private val data: Bibley3Data) {
             "Ephesians 2:8", "Hebrews 11:1", "Matthew 5:6", "Romans 1:17", "Galatians 5:22", "Deuteronomy 6:4", "Psalms 136:1", "Micah 6:8", "Genesis 15:6", "Isaiah 53:5", "Matthew 6:33")
         private val FILLER = Regex("\\b(read|show|open|quote|recite|look up|go to|give|me|please|kjv|the|text|of|what|does|do|is|say|says|can|you|verse|chapter|whats|what's|it|to|for|in|tell|about)\\b", RegexOption.IGNORE_CASE)
         private val LANG_RE = Regex("\\b(hebrew|greek|aramaic|original(?:\\s+language)?|interlinear|lexicon|underlying|originally)\\b", RegexOption.IGNORE_CASE)
+        private val CHAPTER_INTRO = Regex("^(.+?) (\\d{1,3}) has \\d+ verses")
+        private val NUMBERED = Regex("(?m)^(\\d{1,3}) ")
+        private val NEXT_RE = Regex("^(?:(?:and|ok|okay|now|so)[,\\s]+)?(?:read |show me )?(?:the )?(?:next (?:verse|one|few verses|part|verses)|keep (?:reading|going)|continue reading|read on|read more)[\\s?!.]*$", RegexOption.IGNORE_CASE)
+        private val PREV_RE = Regex("^(?:(?:and|ok|now|so)[,\\s]+)?(?:read |show me )?(?:the )?(?:previous (?:verse|one)|verse before(?: it| that)?)[\\s?!.]*$", RegexOption.IGNORE_CASE)
+        private val NOT_THAT_RE = Regex("^(?:no[,\\s]+)?(?:no|nope|not that one|that'?s not it|not it|wrong(?: one| verse)?|another one)[\\s!.]*$", RegexOption.IGNORE_CASE)
+        private val OFFERED = Regex("Is that the one")
+        private val MORE_RE = Regex("^(?:yes[,\\s]+)?(?:explain (?:it|that|this)|tell me more)[\\s?!.]*$", RegexOption.IGNORE_CASE)
         private val WHO_IS = Regex("^\\s*(who|what)\\s+(was|were|is)\\s+", RegexOption.IGNORE_CASE)
     }
 
@@ -82,20 +92,56 @@ class Bibley3(private val data: Bibley3Data) {
         else -> CAN
     }
 
-    /** Every reference in [q] (Refs.REF_RE) and bare chapters ("Psalm 23"). */
+    /** Every reference in [q], in any capitals ("john 3:16", "Song of Solomon 2:4"), and bare chapters ("Psalm 23"). */
     fun refsIn(q: String): List<VerseRef> {
-        val out = Refs.REF_RE.findAll(q).mapNotNull { m -> Refs.parse(m.value) }.toMutableList()
-        if (out.isEmpty()) {
-            Regex("""\b((?:[123]\s?)?[A-Za-z][A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\.?\s+(\d{1,3})\b(?!\s*:)""").findAll(q).forEach { m ->
-                val b = Books.indexOf(m.groupValues[1]); val c = m.groupValues[2].toInt()
-                if (b >= 0 && c in 1..Books[b].chapters) out += VerseRef(b, c, 0, 0)
-            }
-        }
-        return out
+        val all = Refs.find(q).map { it.first }
+        return all.filter { it.from > 0 }.ifEmpty { all }
     }
 
-    suspend fun answer(question: String): Bibley3Answer {
+    /** What the last answer with a verse in it showed: book, chapter, first and last verse. */
+    private class Shown(val b: Int, val c: Int, val first: Int, val last: Int, val turn: B3Turn)
+
+    private fun shown(history: List<B3Turn>): Shown? {
+        for (turn in history.asReversed()) {
+            val chapter = CHAPTER_INTRO.find(turn.text)
+            if (chapter != null) {
+                val b = Books.indexOf(chapter.groupValues[1]); val c = chapter.groupValues[2].toInt()
+                val last = NUMBERED.findAll(turn.text).map { it.groupValues[1].toInt() }.maxOrNull()
+                if (b >= 0 && last != null) return Shown(b, c, 1, last, turn)
+            }
+            val r = Refs.find(turn.text).firstOrNull { it.first.from > 0 }?.first ?: continue
+            return if (r.chapter2 > 0) Shown(r.bookIdx, r.chapter2, 1, r.to2, turn) else Shown(r.bookIdx, r.chapter, r.from, r.to, turn)
+        }
+        return null
+    }
+
+    /** The suggestion chips (bibley-offline-assistant.js followUp()): they continue from the last answer, never search. */
+    private suspend fun followUp(q: String, history: List<B3Turn>): Bibley3Answer? {
+        if (MORE_RE.matches(q)) return Bibley3Answer("", needsWeb = true) // explaining needs the language model
+        val last = history.lastOrNull()
+        if (NOT_THAT_RE.matches(q) && last != null && OFFERED.containsMatchIn(last.text)) {
+            val current = Refs.find(last.text).firstOrNull { it.first.from > 0 }?.first
+            val refs = last.sources.mapNotNull(Refs::parse)
+            val rest = refs.drop(refs.indexOf(current) + 1)
+            val verses = rest.mapNotNull { data.verse(it.bookIdx, it.chapter, it.from) }
+            val next = verses.firstOrNull() ?: return Bibley3Answer("That was my closest match. Try a few more words from the verse, or tell me the topic.")
+            return Bibley3Answer("How about this one? ${next.nice}: ${q(next.text)}\n\nIs that the one?", verses, listOf("Yes, explain it", "Not that one"))
+        }
+        val next = NEXT_RE.matches(q); val back = PREV_RE.matches(q)
+        if (!next && !back) return null
+        val s = shown(history) ?: return Bibley3Answer("Which passage? Tell me where you are, like ${q("John 3:16")} or ${q("Psalm 23")}.")
+        var c = s.c
+        var from = if (back) s.first - 1 else s.last + 1
+        if (back && from < 1) { c--; from = VerseCounts.verses(s.b, c) }
+        if (!back && from > VerseCounts.verses(s.b, c)) { c++; from = 1 }
+        if (VerseCounts.verses(s.b, c) == 0) return Bibley3Answer("That's the ${if (back) "first" else "last"} verse of ${Books[s.b].displayName}.")
+        val count = if (back || q.contains("next verse", ignoreCase = true) || q.contains("next one", ignoreCase = true)) 1 else 5
+        return answerRef(VerseRef(s.b, c, from, minOf(from + count - 1, VerseCounts.verses(s.b, c))))
+    }
+
+    suspend fun answer(question: String, history: List<B3Turn> = emptyList()): Bibley3Answer {
         val q = question.trim()
+        followUp(q, history)?.let { return it }
         // Strong's numbers
         val ids = STRONGS_RE.findAll(q).map { it.groupValues[1].uppercase() to it.groupValues[2].toInt() }.distinct().take(4).toList()
         if (ids.isNotEmpty()) {
@@ -105,8 +151,9 @@ class Bibley3(private val data: Bibley3Data) {
         greetKind(q)?.let { (k, m) -> return Bibley3Answer(chatTemplate(k, m, q)) }
         val refs = refsIn(q)
         if (refs.isNotEmpty() && LANG_RE.containsMatchIn(q)) return Bibley3Answer("", needsWeb = true)
-        val rest = q.replace(Regex("\\b([123]|i{1,3}|first|second|third)?\\s*[a-z]+\\.?\\s*\\d{1,3}(\\s*:\\s*\\d{1,3}(\\s*[-\\u2013\\u2014]\\s*\\d{1,3})?)?", RegexOption.IGNORE_CASE), " ")
-            .replace(FILLER, " ").replace(Regex("[^a-z]+", RegexOption.IGNORE_CASE), "")
+        var other = q
+        Refs.find(q).asReversed().forEach { other = other.removeRange(it.second) }
+        val rest = other.replace(FILLER, " ").replace(Regex("[^a-z]+", RegexOption.IGNORE_CASE), "")
         if (refs.isNotEmpty() && rest.isEmpty()) return answerRef(refs.first())
         if (WHO_IS.containsMatchIn(q) && refs.isEmpty()) return Bibley3Answer("", needsWeb = true)
         return answerSearch(q)
@@ -141,10 +188,11 @@ class Bibley3(private val data: Bibley3Data) {
             return Bibley3Answer("$nm has ${vs.size} verses. Here's how it begins:\n\n" + head.joinToString("\n") { "${it.v} ${it.text}" } + if (vs.size > 5) "\n\nWant me to keep reading?" else "",
                 head.take(1), listOf("Keep reading", "Explain it"))
         }
-        val vs = (r.from..minOf(r.to, r.from + 11)).mapNotNull { data.verse(r.bookIdx, r.chapter, it) }
+        var vs = (r.from..minOf(r.to, r.from + 11)).mapNotNull { data.verse(r.bookIdx, r.chapter, it) }
+        if (r.chapter2 > 0 && vs.size < 12) vs = vs + (1..minOf(r.to2, 12 - vs.size)).mapNotNull { data.verse(r.bookIdx, r.chapter2, it) }
         if (vs.isEmpty()) return Bibley3Answer("I couldn't find ${r.label} in the King James Bible.")
         if (vs.size == 1) return Bibley3Answer("Here's ${vs[0].nice}:\n\n" + q(vs[0].text), vs, listOf("Explain it", "Next verse"))
-        val label = vs.first().nice + "-" + vs.last().v
+        val label = vs.first().nice + "-" + (if (vs.last().c != vs.first().c) "${vs.last().c}:" else "") + vs.last().v
         return Bibley3Answer("$label (KJV):\n\n" + vs.joinToString("\n") { "${it.v} ${it.text}" }, vs.take(1), listOf("Explain it", "Keep reading"))
     }
 

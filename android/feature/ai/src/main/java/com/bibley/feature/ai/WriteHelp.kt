@@ -180,6 +180,7 @@ class TextAi(
         var last: Exception? = null
         val eng = config.engine()
         try {
+            if (cloud.blocked(config)) throw IllegalStateException("Cloud AI is turned off for your account")
             val t = cloud.streamApi(eng.cloud, system, listOf(Turn("user", user)), maxTokens) {}
             if (t.isNotBlank() && accept(t)) return AiText(t, "${eng.apiName} \u00b7 Bibley API")
             last = IllegalStateException("The AI's answer didn't look right")

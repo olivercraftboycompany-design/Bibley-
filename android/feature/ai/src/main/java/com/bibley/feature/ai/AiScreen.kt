@@ -306,7 +306,7 @@ private fun answerText(body: List<Seg>, c: ChatController): AnnotatedString {
                     }
                 }
                 is Seg.Ref -> {
-                    val parsed = if (s.known) Refs.parse(s.ref) else null
+                    val parsed = if (s.known) Refs.parse(s.ref) else null // unknown book, chapter or verse
                     if (parsed == null) withStyle(badStyle.style ?: SpanStyle()) { append(s.label + if (!s.known) " \u26a0" else "") }
                     else withLink(LinkAnnotation.Clickable("ref:${s.ref}", refStyle) { c.openRefFromChat(parsed) }) { append(s.label) }
                     atLineStart = false
