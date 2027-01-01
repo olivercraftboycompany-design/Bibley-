@@ -31,9 +31,19 @@ class PlansEnv(
     private val versionName: (String) -> String,
     private val knownVersion: (String) -> Boolean,
     val actions: PlatformActions,
+    /** The app's AI for the Plan maker (core AiAssist), or null when there is none here. */
+    val ai: (suspend (system: String, user: String, maxTokens: Int, accept: (String) -> Boolean) -> String)? = null,
 ) {
     val plans = PlansRepository(kv, clock)
     val memory = MemoryVerses(kv, clock)
+    val progress = com.bibley.feature.plans.data.ProgressMarks.Repo(kv, clock.now)
+    val recap = com.bibley.feature.plans.data.Recap(clock)
+
+    /** C.fetchVerseText(ref, version): the verses of a reference as one line, or "". */
+    suspend fun verseText(ref: String, version: String = "kjv"): String {
+        val r = com.bibley.feature.plans.data.parseRef(ref) ?: return ""
+        return runCatching { val ch = verses.chapter(version, r.b, r.c); (r.from..r.to).mapNotNull { ch[it] }.joinToString(" ").replace(Regex("\\s+"), " ").trim() }.getOrDefault("")
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -61,6 +71,14 @@ class PlansEnv(
 interface PlatformActions {
     fun copy(text: String): Boolean
     fun share(title: String, text: String)
+    /** Share a PNG with the system share sheet. False when sharing images isn't possible here. */
+    fun shareImage(img: androidx.compose.ui.graphics.ImageBitmap, fileName: String, title: String, text: String): Boolean = false
+    /** Save a PNG to Downloads/Bibley. */
+    fun saveImage(img: androidx.compose.ui.graphics.ImageBitmap, fileName: String): Boolean = false
+    /** Set a wallpaper ("home", "lock" or "both"); null when this platform has no wallpaper. */
+    val wallpaper: ((androidx.compose.ui.graphics.ImageBitmap, String) -> Boolean)? get() = null
+    /** The screen in pixels and its density (phoneSize() in bibley-studio.js). */
+    fun screen(): Triple<Int, Int, Float> = Triple(1080, 2400, 1f)
 }
 
 @Composable
@@ -92,6 +110,8 @@ object WebScripts {
     fun managePlan(id: String) = guard("window.BibleyPlanMaker", "window.BibleyPlanMaker.manage(${q(id)})")
     fun recap() = guard("window.BibleyRecap", "window.BibleyRecap.open({tab:'week'})")
     fun progress() = guard("window.BibleyProgress", "window.BibleyProgress.open()")
+    /** A Settings help tip (BibleySettings.openTip), e.g. "Recap counts". */
+    fun tip(name: String) = guard("window.BibleySettings&&window.BibleySettings.openTip", "window.BibleySettings.openTip(${q(name)})")
     fun settings() = guard("window.BibleyFX&&window.BibleyFX.open", "window.BibleyFX.open.settings()")
     /** The older Memorize list, used when Memory verses are switched off in Settings (as the web does). */
     fun oldMemoryList() = guard("window.BibleyStudio", "window.BibleyStudio.memoryList()")
@@ -105,6 +125,21 @@ object PlanRoutes {
     const val MEMORY_CARD = "memverse"
     const val REVIEW = "memreview"
     const val WISDOM = "wisdom"
+    /** Plan maker: args id (edit a saved plan) or cfg (builder settings as JSON). */
+    const val PLAN_MAKER = "planmaker"
+    /** A saved plan's page (rename, start, edit, share, delete): args id. */
+    const val PLAN_MANAGE = "planmanage"
+    /** "Help me build a plan": args first = "1" on the first run. */
+    const val PLAN_QUIZ = "planquiz"
+    /** Recap: args tab (day|week|month|year), day, month, year; story = "1" plays the story at once. */
+    const val RECAP = "recap"
+    /** Reading progress: args mark = "1", book, chapter (the web's BibleyProgress.open / openMark). */
+    val PROGRESS = com.bibley.core.ui.nav.Routes.web("progress")
+    /** Verse image maker: args text, ref, version. */
+    const val IMAGE_MAKER = "imagemaker"
+    /** The older Memorize tool: args key, or text, ref, version (+ b, c, v). */
+    const val MEMORIZE = "memorize"
+    const val MEMORIZE_LIST = "memorizelist"
 }
 
 internal fun JsonObject.has(k: String) = containsKey(k)

@@ -17,6 +17,8 @@ class RoutesTest {
     @Test fun sharedRoutesMatchTheirOwners() {
         assertEquals(AudioFeature.ROUTE, Routes.AUDIO)
         assertEquals(PlanRoutes.MEMORY, Routes.MEMORY_VERSES)
+        assertEquals(PlanRoutes.RECAP, Routes.RECAP); assertEquals(PlanRoutes.PROGRESS, Routes.PROGRESS)
+        assertEquals(PlanRoutes.PLAN_MAKER, Routes.PLAN_MAKER); assertEquals(PlanRoutes.IMAGE_MAKER, Routes.IMAGE_MAKER)
         assertEquals(NotebookRoutes.NOTEBOOK, Routes.NOTEBOOK)
         assertEquals(NotebookRoutes.WRITINGS, Routes.WRITINGS)
         assertEquals(AccountFeature.FRIENDS, Routes.FRIENDS)
@@ -37,6 +39,7 @@ class RoutesTest {
             Routes.REF_LEXICON, Routes.REF_FAMILY, Routes.REF_FATHERS, Routes.REF_LOST_BOOKS, Routes.REF_WISDOM, Routes.REF_MAPS, Routes.REF_WORDS,
             Routes.NOTES, Routes.MY_BIBLE, Routes.PLANS, Routes.TODAY, Routes.AI, Routes.FELLOWSHIP, Routes.MORE, RefRoutes.ALPHA_QUIZ,
             Routes.AI_CALL, Routes.AI_MODELS, Routes.AI_STUDY, Routes.AI_DEEP_STUDY, Routes.AI_WRITE,
+            Routes.RECAP, Routes.PROGRESS, Routes.PLAN_MAKER, Routes.IMAGE_MAKER,
         ).forEach { assertTrue("$it has no native screen", it in native) }
     }
 

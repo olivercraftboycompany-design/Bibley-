@@ -28,6 +28,11 @@ object Routes {
     const val AUDIO = "audio"
     /** feature:plans: Memory verses. */
     const val MEMORY_VERSES = "memverses"
+    /** feature:plans: Recap (args tab, day, month, year, story), Reading progress (args mark, book, chapter), Plan maker, verse image maker (args text, ref, version). */
+    const val RECAP = "recap"
+    val PROGRESS = web("progress")
+    const val PLAN_MAKER = "planmaker"
+    const val IMAGE_MAKER = "imagemaker"
     /** feature:notebook: the Study Notebook (args nb, id, tpl, verseRef, verseText, shared = a Fellowship shared note id, book) and Writings. */
     val NOTEBOOK = web("notebook")
     val WRITINGS = web("writings")

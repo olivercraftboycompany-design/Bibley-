@@ -15,10 +15,21 @@ import com.bibley.feature.plans.ui.ReviewScreen
 import com.bibley.feature.plans.ui.TodayScreen
 import com.bibley.feature.plans.ui.WISDOM_HUB_ROUTE
 import com.bibley.feature.plans.ui.WisdomPastScreen
+import com.bibley.feature.plans.ui.ImageMakerScreen
+import com.bibley.feature.plans.ui.OldMemorizeListScreen
+import com.bibley.feature.plans.ui.OldMemorizeScreen
+import com.bibley.feature.plans.ui.PlanMakerScreen
+import com.bibley.feature.plans.ui.PlanManageScreen
+import com.bibley.feature.plans.ui.PlanQuizScreen
+import com.bibley.feature.plans.ui.ProgressScreen
+import com.bibley.feature.plans.ui.RecapScreen
+import com.bibley.feature.plans.platform.PlansAndroid
+import android.content.Context
+import kotlinx.coroutines.flow.Flow
 
 /**
- * Today, Plans and Memory verses, native. Still on the web (opened with Navigator.openWeb): Plan maker and its quiz,
- * recaps and recap stories, the Reading progress screen, calendar, fasting, image maker, and the reader itself.
+ * Today, Plans, Memory verses, the Plan maker (make, quiz, manage), Recap and recap stories, Reading progress, the
+ * verse image maker and the older Memorize tool, native. Still on the web: Settings tips, calendar and fasting.
  */
 object PlansFeature : Feature {
     override val screens: List<NativeScreen> = listOf(
@@ -30,7 +41,18 @@ object PlansFeature : Feature {
         NativeScreen(PlanRoutes.WISDOM) { nav, _ -> WithEnv { WisdomPastScreen(nav) } },
         // The Study tools' "Daily dose of wisdom" (feature:reference's route) opens this same screen, with a Today tab.
         NativeScreen(WISDOM_HUB_ROUTE) { nav, args -> WithEnv { WisdomPastScreen(nav, startTab = args["tab"] ?: "today", showToday = true) } },
+        NativeScreen(PlanRoutes.PLAN_MAKER) { nav, args -> WithEnv { PlanMakerScreen(nav, args) } },
+        NativeScreen(PlanRoutes.PLAN_MANAGE) { nav, args -> WithEnv { PlanManageScreen(nav, args["id"].orEmpty()) } },
+        NativeScreen(PlanRoutes.PLAN_QUIZ) { nav, args -> WithEnv { PlanQuizScreen(nav, args["first"] == "1") } },
+        NativeScreen(PlanRoutes.RECAP) { nav, args -> WithEnv { RecapScreen(nav, args) } },
+        NativeScreen(PlanRoutes.PROGRESS) { nav, args -> WithEnv { ProgressScreen(nav, args) } },
+        NativeScreen(PlanRoutes.IMAGE_MAKER) { nav, args -> WithEnv { ImageMakerScreen(nav, args) } },
+        NativeScreen(PlanRoutes.MEMORIZE) { nav, args -> WithEnv { OldMemorizeScreen(nav, args) } },
+        NativeScreen(PlanRoutes.MEMORIZE_LIST) { nav, _ -> WithEnv { OldMemorizeListScreen(nav) } },
     )
+
+    /** Not a badge: keeps audio's "Keep playing follows today's plan" hook (Playback.nextReading) in step for the app's life. */
+    override fun tabBadges(context: Context): Flow<Map<String, Int>> = PlansAndroid.playbackHook(context)
 }
 
 /** Each screen gets its environment from the Android seam (platform/PlansAndroid.kt); a desktop shell provides its own. */
