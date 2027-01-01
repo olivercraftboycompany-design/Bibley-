@@ -14,12 +14,15 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithTag
 import com.bibley.core.model.store.WebKeys
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.notes.data.MyBibleRepository
+import com.bibley.feature.notes.data.SavedBible
 import com.bibley.feature.notes.data.StudyNotebookRepository
 import com.bibley.feature.notes.ui.MyBibleScreen
 import com.bibley.feature.notes.ui.LegendContent
@@ -100,6 +103,21 @@ class NotesScreensTest {
         val before = runBlocking { StudyNotebookRepository(kv).state().notes.count { !it.imported } }
         assertEquals(4, before)
     }
+
+    private val bibles = listOf(SavedBible("fra", "French (downloaded)", false), SavedBible("kjv", "KJV \u2014 King James Version", true))
+
+    private fun offline(look: BibleyLook, name: String) {
+        val kv = Fixtures.store()
+        show(look) { MyBibleScreen(RecordingNavigator(), MyBibleRepository(kv), saved = bibles) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mybible-chip-offline").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("KJV \u2014 King James Version").assertExists()
+        shot(name)
+    }
+
+    @Test fun myBibleOfflineLight() = offline(BibleyLook.LIGHT, "mybible_offline_light")
+    @Test fun myBibleOfflineDark() = offline(BibleyLook.DARK, "mybible_offline_dark")
 
     @Test fun myBibleLight() { val kv = Fixtures.store(); show(BibleyLook.LIGHT) { MyBibleScreen(RecordingNavigator(), MyBibleRepository(kv)) }; compose.waitForIdle(); shot("mybible_all_light") }
     @Test fun myBibleDark() { val kv = Fixtures.store(); show(BibleyLook.DARK) { MyBibleScreen(RecordingNavigator(), MyBibleRepository(kv)) }; compose.waitForIdle(); shot("mybible_all_dark") }

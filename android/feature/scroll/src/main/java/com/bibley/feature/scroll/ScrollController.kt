@@ -34,30 +34,63 @@ class ScrollController(
     private val usable: (String) -> Boolean = { true },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    val cards = mutableStateListOf<ScrollCard>()
-    var page = 0
+    /** One chip's cards and where the user is in them. */
+    class Deck internal constructor(internal val feed: ScrollFeed) {
+        val cards = mutableStateListOf<ScrollCard>()
+        var page = 0
+        /** Bumped when the cards are replaced (Liked), so the pager starts over. */
+        var generation by mutableStateOf(0)
+    }
+
+    private val decks = HashMap<ScrollFilter, Deck>()
+    var filter by mutableStateOf(ScrollFilter.ALL)
+        private set
+
+    fun deck(filter: ScrollFilter = this.filter): Deck = decks.getOrPut(filter) { Deck(if (filter == ScrollFilter.ALL) feed else feed.filtered(filter)) }
+
+    val cards: List<ScrollCard> get() = deck().cards
     var version by mutableStateOf("kjv")
         private set
 
     suspend fun open() {
         version = currentVersion()
-        if (cards.isEmpty()) more(5)
-        show(page)
+        select(filter)
+    }
+
+    /** A chip was picked. Liked is re-read each time, so removed verses leave it. */
+    suspend fun select(next: ScrollFilter) {
+        val deck = deck(next)
+        if (next == ScrollFilter.LIKED) {
+            val liked = store.likedItems()
+            if (liked.map { it.key } != deck.cards.map { it.item?.key }) {
+                val current = deck.cards.getOrNull(deck.page)?.item?.key
+                deck.cards.clear()
+                liked.forEach { item -> deck.cards += ScrollCard(CardSpec.AnyVerse).also { it.item = item } }
+                deck.page = liked.indexOfFirst { it.key == current }.coerceAtLeast(0)
+                deck.generation++
+            }
+            filter = next
+            return
+        }
+        filter = next
+        if (deck.cards.isEmpty()) more(deck, 5)
+        show(deck.page, next)
     }
 
     private suspend fun currentVersion(): String = position.versionA()?.takeIf { it.isNotBlank() && usable(it) } ?: "kjv"
 
-    private fun more(n: Int) = repeat(n) { cards += ScrollCard(feed.nextSpec()) }
+    private fun more(deck: Deck, n: Int) = repeat(n) { deck.cards += ScrollCard(deck.feed.nextSpec()) }
 
     /** The card on screen changed: keep the feed long enough and load this card and the next three. */
-    fun show(index: Int) {
-        page = index
-        if (cards.isEmpty()) return
-        if (index + 4 >= cards.size) more(4)
-        for (i in index..minOf(index + 3, cards.lastIndex)) load(cards[i])
+    fun show(index: Int, of: ScrollFilter = filter) {
+        val deck = deck(of)
+        deck.page = index
+        if (deck.cards.isEmpty() || of == ScrollFilter.LIKED) return
+        if (index + 4 >= deck.cards.size) more(deck, 4)
+        for (i in index..minOf(index + 3, deck.cards.lastIndex)) load(deck.feed, deck.cards[i])
     }
 
-    private fun load(card: ScrollCard) {
+    private fun load(feed: ScrollFeed, card: ScrollCard) {
         if (card.item != null || card.loading) return
         card.loading = true
         card.failed = false

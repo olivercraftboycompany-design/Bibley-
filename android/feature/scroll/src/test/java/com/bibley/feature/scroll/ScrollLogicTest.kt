@@ -124,4 +124,28 @@ class ScrollLogicTest {
         val script = controller.explainScript(john)
         assertTrue(script.contains("BibleyVerseAI") && script.contains("\"verses\":[16]"))
     }
+
+    @Test fun chipsNarrowTheFeed() = runBlocking {
+        for (f in listOf(ScrollFilter.PSALMS, ScrollFilter.GOSPELS)) {
+            val narrow = feed().filtered(f)
+            repeat(12) { assertTrue(f.name, narrow.load(narrow.nextSpec(), "kjv")!!.bookIdx in f.books!!) }
+        }
+        val w = feed().filtered(ScrollFilter.WISDOM)
+        assertEquals(CardSpec.Wisdom(Passage.today(wisdom, 20818L)!!), w.nextSpec())
+        repeat(20) { assertTrue(w.nextSpec() is CardSpec.Wisdom) }
+    }
+
+    @Test fun likedChipShowsSavedLikesAndDropsRemovedOnes() = runBlocking {
+        val kv = InMemoryKvStore()
+        var now = 0L
+        val store = ScrollStore(kv) { ++now }
+        store.toggleLike(john); store.toggleLike(proverbs)
+        assertEquals(listOf(proverbs, john), store.likedItems())
+        val controller = ScrollController(feed(), store, ReadingPositionRepository(kv), this, { it })
+        controller.select(ScrollFilter.LIKED)
+        assertEquals(listOf(proverbs.key, john.key), controller.cards.map { it.item!!.key })
+        store.removeLike(proverbs.key)
+        controller.select(ScrollFilter.LIKED)
+        assertEquals(listOf(john.key), controller.cards.map { it.item!!.key })
+    }
 }

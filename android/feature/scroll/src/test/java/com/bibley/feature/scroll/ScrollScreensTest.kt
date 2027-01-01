@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -82,6 +83,15 @@ class ScrollScreensTest {
         assertTrue(nav.web.single().contains("BibleyVerseAI"))
         compose.onNodeWithContentDescription("Liked verses").performClick()
         assertEquals(Routes.LIKED, nav.opened.single().first)
+    }
+
+    @Test fun likedChipDark() {
+        show(BibleyLook.DARK) { ScrollScreen(RecordingNavigator(), controller(InMemoryKvStore(mapOf(WebKeys.LIKES to likes)))) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("chip-LIKED").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("John 3:16").assertExists()
+        shot("scroll_liked_chip_dark")
     }
 
     @Test fun likedLightOpensReaderAndRemoves() {
