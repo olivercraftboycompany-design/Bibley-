@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import com.bibley.core.model.store.SettingsRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,6 +58,9 @@ class ReaderController(
     private val clock: () -> Long = System::currentTimeMillis,
     private val session: ReaderSession = ReaderSession(),
 ) {
+    /** The 3-dot menu follows the Settings switches. */
+    fun settings() = SettingsRepository(kv).observe()
+
     /** Where the chapter is scrolled to (the screen keeps it current), remembered when you leave the reader. */
     var scrollY = 0
     private var restore: ReaderSession.Place? = null

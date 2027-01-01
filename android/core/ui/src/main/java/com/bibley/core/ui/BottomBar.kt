@@ -3,6 +3,7 @@ package com.bibley.core.ui
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +61,12 @@ object DockArrows {
     var chapter by mutableStateOf<Pair<() -> Unit, () -> Unit>?>(null)
 }
 
+/** What the bottom bar is showing, so More can list what is not on it. */
+object DockShown {
+    var tabs by mutableStateOf<Set<String>?>(null)
+    var overflow by mutableStateOf<Set<String>>(emptySet())
+}
+
 @Composable
 private fun DockArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, turn: Float, onClick: () -> Unit) {
     val c = Bibley.colors
@@ -76,6 +83,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
     // The website's dock depends on width: a narrow phone (or large text) keeps Notes under More.
     val narrow = LocalConfiguration.current.screenWidthDp < 400 || LocalDensity.current.fontScale > 1.15f
     val shown = if (narrow && tabs.size > 6) tabs.filter { it.route != Routes.NOTES } else tabs
+    SideEffect { DockShown.tabs = shown.map { it.route }.toSet() }
     // Ember: one floating pill, no bar behind it; the selected tab is a filled pill.
     val arrows = DockArrows.chapter
     Row(Modifier.fillMaxWidth().background(c.background).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),

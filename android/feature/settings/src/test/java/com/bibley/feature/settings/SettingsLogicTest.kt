@@ -90,20 +90,14 @@ class SettingsLogicTest {
         assertEquals("7:30 AM", niceTime(450)); assertEquals("12:00 AM", niceTime(0)); assertEquals("9:30 PM", niceTime(1290))
     }
 
-    @Test fun moreMenuFollowsTheSettings() {
-        val kv = InMemoryKvStore(mapOf(SettingsKeys.PROGRESS_PREFS to """{"on":false}""", SettingsKeys.EXPLORE to """{"maps":false}"""))
-        val groups = moreGroups(runBlocking { SettingsRepository(kv).get() }).toMap()
-        assertEquals(listOf("More", "Read", "Listen", "Study", "Grow", "Go to", "App"), moreGroups(runBlocking { SettingsRepository(kv).get() }).map { it.first })
-        assertFalse(groups["Grow"]!!.any { it.key == "pg" }); assertFalse(groups["Study"]!!.any { it.key == "bxmaps" })
-        assertEquals(Routes.TODAY, groups["Grow"]!!.first { it.key == "today" }.route)
-        assertTrue(moreScript("dict").contains("[data-k=\"dict\"]"))
-        // native screens where they exist (core Routes names), the web's own menu item otherwise
-        assertEquals(Routes.REF_DICTIONARY, groups["Study"]!!.first { it.key == "dict" }.route)
-        assertEquals(Routes.REFERENCE, groups["Study"]!!.first { it.key == "tools" }.route)
-        assertEquals(Routes.AUDIO, groups["Listen"]!!.first { it.key == "voice" }.route)
-        assertEquals(Routes.PROPHECY, groups["Study"]!!.first { it.key == "bpf" }.route)
-        assertEquals(listOf(Routes.MY_BIBLE, Routes.NOTEBOOK, Routes.PLANS, Routes.FELLOWSHIP, Routes.AI), groups["Go to"]!!.map { it.route })
-        // the website's More tab starts with Notes, Writings, (Progress, off here) and Settings
-        assertEquals(listOf("notes", "writings", "set"), groups["More"]!!.map { it.key })
+    @Test fun moreShowsWhatTheWebsitesMoreShows() {
+        val off = runBlocking { SettingsRepository(InMemoryKvStore(mapOf(SettingsKeys.PROGRESS_PREFS to """{"on":false}"""))).get() }
+        val on = runBlocking { SettingsRepository(InMemoryKvStore()).get() }
+        val wide = setOf(Routes.TODAY, Routes.SCROLL, Routes.MY_BIBLE, Routes.FELLOWSHIP, Routes.PLANS, Routes.NOTES, Routes.MORE)
+        assertEquals(listOf("writings", "progress", "set"), moreItems(on, wide, setOf(Routes.WRITINGS)).map { it.key })
+        assertEquals(listOf("writings", "set"), moreItems(off, wide, emptySet()).map { it.key })
+        // a narrow bar drops Notes, and a tab pushed past the sixth place comes here
+        assertEquals(listOf("notes", "writings", "progress", "set"), moreItems(on, wide - Routes.NOTES, emptySet()).map { it.key })
+        assertEquals(listOf("plans", "writings", "progress", "set"), moreItems(on, wide - Routes.PLANS, setOf(Routes.PLANS)).map { it.key })
     }
 }

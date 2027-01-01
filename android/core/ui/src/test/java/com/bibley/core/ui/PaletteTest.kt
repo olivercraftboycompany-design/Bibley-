@@ -14,10 +14,10 @@ class PaletteTest {
         (max(a.luminance(), b.luminance()) + 0.05f) / (min(a.luminance(), b.luminance()) + 0.05f)
 
     @Test fun matchesTheReference() {
-        assertEquals(Color(0xFFFDFCFA), BibleyPalettes.Light.background)
+        assertEquals(Color(0xFFF6F2EF), BibleyPalettes.Light.background)
         assertEquals(Color(0xFF161416), BibleyPalettes.Light.action)
-        assertEquals(Color(0xFFF5F1EE), BibleyPalettes.Light.pill)
-        assertEquals(Color(0xFF100C09), BibleyPalettes.Dark.background)
+        assertEquals(Color(0xFFEEEAE6), BibleyPalettes.Light.pill)
+        assertEquals(Color(0xFF0D0906), BibleyPalettes.Dark.background)
         assertEquals(Color(0xFFB28A57), BibleyPalettes.Dark.action)
         assertEquals(Color(0xFFDC928A), BibleyPalettes.Dark.redLetter)
     }

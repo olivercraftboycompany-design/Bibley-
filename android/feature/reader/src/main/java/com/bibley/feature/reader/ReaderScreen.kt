@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import com.bibley.core.ui.DockArrows
+import com.bibley.core.model.store.AppSettings
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.bibley.core.ui.pillOutline
@@ -127,6 +128,7 @@ private enum class Sheet { NONE, VERSIONS, VERSIONS_B, BOOKS, SEARCH }
 @Composable
 fun ReaderScreen(rc: ReaderController, nav: Navigator) {
     val c = Bibley.colors
+    val settings by remember(rc) { rc.settings() }.collectAsState(initial = null)
     val hl by rc.highlights.observe().collectAsState(initial = emptyMap())
     val bms by rc.bookmarks.observe().collectAsState(initial = emptyList())
     var sheet by remember { mutableStateOf(Sheet.NONE) }
@@ -147,9 +149,9 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             compare = rc.compare, marked = marked,
             onBooks = { sheet = Sheet.BOOKS }, onVersion = { sheet = Sheet.VERSIONS },
             onCompare = rc::toggleCompare, onBookmark = { rc.toggleBookmark() }, onSearch = { sheet = Sheet.SEARCH },
-            onOpen = { nav.open(it) },
+            settings = settings,
+            onOpen = { route, args -> nav.open(route, args) },
             onWeb = { rc.holdVersions(); nav.openWeb(webMenuScript(it)) },
-            onPlaces = { nav.open(Routes.REF_MAPS, mapOf("mode" to "chapter")) },
         )
         Box(Modifier.weight(1f)) {
             val scroll = rememberScrollState()
@@ -249,9 +251,12 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
 }
 
 /** Opens the web's header menu and presses the item with this key, as the native More page does. */
-internal fun webMenuScript(key: String) = "(function(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
+internal fun webMenuScript(key: String) = "(function(){function press(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
     "if(!document.querySelector('.bn-menu'))b.click();setTimeout(function(){var i=document.querySelector('.bn-menu [data-k=\"$key\"]');" +
-    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true})()"
+    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true}" +
+    // print and read-aloud wait for the web reader to be on the same chapter
+    (if (key == "print" || key == "tts") "if(window.BibleyNativeReader){window.BibleyNativeReader.afterChapterReady(press);return true}" else "") +
+    "return press()})()"
 
 /** The tapped verse's panel: the website's buttons in the website's order, then the two the app adds. */
 @Composable
@@ -424,9 +429,9 @@ private fun sourceLabel(rc: ReaderController, v: String): String = if (Manuscrip
 
 @Composable
 private fun ReaderHeader(
-    title: String, version: String, compare: Boolean, marked: Boolean,
+    title: String, version: String, compare: Boolean, marked: Boolean, settings: AppSettings?,
     onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
-    onOpen: (String) -> Unit, onWeb: (String) -> Unit, onPlaces: () -> Unit,
+    onOpen: (String, Map<String, String>) -> Unit, onWeb: (String) -> Unit,
 ) {
     val c = Bibley.colors
     var menu by remember { mutableStateOf(false) }
@@ -438,7 +443,7 @@ private fun ReaderHeader(
         }
         Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
-        if (!compare) BibleyIconButton(BibleyIcons.Sparkle, "Study Assistant", { onOpen(Routes.AI) }, size = 38.dp)
+        if (!compare) BibleyIconButton(BibleyIcons.Sparkle, "Study Assistant", { onOpen(Routes.AI, emptyMap()) }, size = 38.dp)
         Row(Modifier.height(34.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onVersion).padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(version, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = c.ink)
@@ -453,32 +458,26 @@ private fun ReaderHeader(
         Box {
             BibleyIconButton(BibleyIcons.More, "More options", { menu = true }, size = 38.dp)
             DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
-                fun pick(f: () -> Unit) { menu = false; f() }
-                @Composable fun head(t: String) = Text(t, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                @Composable fun item(label: String, f: () -> Unit) = DropdownMenuItem(
-                    text = { Text(label, fontSize = 15.sp) }, onClick = { pick(f) }, modifier = Modifier.semantics { contentDescription = label })
-                head("READ")
-                item("Scroll verses") { onOpen(Routes.SCROLL) }
-                item("Liked verses") { onOpen(Routes.LIKED) }
-                item(if (marked) "Remove chapter bookmark" else "Bookmark chapter", onBookmark)
-                item("Compare translations", onCompare)
-                item("Print chapter") { onWeb("print") }
-                item("Fullscreen") { onOpen(Routes.FULLSCREEN) }
-                HorizontalDivider(color = c.border)
-                head("LISTEN")
-                item("Read this chapter aloud") { onWeb("tts") }
-                HorizontalDivider(color = c.border)
-                head("STUDY")
-                item("Commentary") { onWeb("comm") }
-                item("Church Fathers & Summa") { onOpen(Routes.REF_FATHERS) }
-                item("Prophecy Finder") { onOpen(Routes.PROPHECY) }
-                item("Bible dictionary") { onOpen(Routes.REF_DICTIONARY) }
-                item("Hebrew & Greek") { onOpen(Routes.REF_LEXICON) }
-                item("Family tree") { onOpen(Routes.REF_FAMILY) }
-                item("Highlight colours") { onWeb("hllegend") }
-                item("Places in this chapter") { onPlaces() }
-                item("Bible maps") { onOpen(Routes.REF_MAPS) }
-                item("All options") { onOpen(Routes.MORE) }
+                readerMenu(settings, marked, compare).forEachIndexed { g, (group, items) ->
+                    if (g > 0) HorizontalDivider(color = c.border)
+                    Text(group.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.4.sp), color = c.inkSoft,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    items.forEach { e ->
+                        DropdownMenuItem(
+                            text = { Text(e.label, fontSize = 15.sp) }, leadingIcon = { Icon(e.icon, null, tint = c.gold, modifier = Modifier.size(20.dp)) },
+                            modifier = Modifier.semantics { contentDescription = e.label },
+                            onClick = {
+                                menu = false
+                                when {
+                                    e.key == "bm" -> onBookmark()
+                                    e.key == "cmp" -> onCompare()
+                                    e.route != null -> onOpen(e.route, e.args)
+                                    else -> onWeb(e.key)
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }

@@ -25,6 +25,8 @@ import com.bibley.core.data.WebStorageBridge
 import com.bibley.core.model.store.WebKeys
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyBottomBar
+import com.bibley.core.ui.DockShown
+import androidx.compose.runtime.SideEffect
 import com.bibley.core.ui.BibleyLook
 import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.NativeScreen
@@ -106,6 +108,7 @@ class NativeShell(
         // A tab that didn't fit lives under More, so its count does too.
         val shown = dock.tabs.map { it.route }.toSet()
         val hiddenCount = badges.filterKeys { it in dock.overflow && it !in shown }.values.sum()
+        SideEffect { DockShown.overflow = dock.overflow }
         BibleyBottomBar(selected = stack.last().tab, onSelect = ::onTab, tabs = dock.tabs, showLabels = dock.labels,
             badges = badges + (Routes.MORE to (badges[Routes.MORE] ?: 0) + hiddenCount))
     }
@@ -125,7 +128,7 @@ class NativeShell(
                 Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
                     under?.content?.invoke(this@NativeShell, if (sheet) emptyMap() else top.args)
                 }
-                if (sheet) ShellSheet(onClose = { back() }) { screen?.content?.invoke(this@NativeShell, top.args) }
+                if (sheet) ShellSheet(onClose = { back() }, short = top.route == Routes.MORE) { screen?.content?.invoke(this@NativeShell, top.args) }
             } else Text("Loading your Bibley data…")
             // A call must ring on the other native screens too (a web screen shows the web's own ring card).
             if (imported && screen != null && top.route != Routes.FELLOWSHIP) FellowshipCallOverlay(this@NativeShell)
