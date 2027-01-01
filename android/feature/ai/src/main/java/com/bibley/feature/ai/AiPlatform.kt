@@ -304,7 +304,9 @@ fun CallRoute(nav: Navigator) {
             }
             val app2 = ctx.applicationContext
             val config = AiConfig(data.kv)
-            val server = CallServer(JvmCallHttp("BibleyAndroid"), data.kv, provider = { config.engine().cloud })
+            val server = CallServer(JvmCallHttp("BibleyAndroid"), data.kv, provider = { config.engine().cloud },
+                blocked = { CloudAi(JvmAiHttp("BibleyAndroid")).blocked(config) })
+            appScope.launch { server.allowed() }
             val online = { isOnline(app2) }
             // bibley-call.js: hearing through Bibley's server (the phone's recognizer for a turn it can't take),
             // the voice through Bibley Voice on this phone, else the server voice, else the device voice

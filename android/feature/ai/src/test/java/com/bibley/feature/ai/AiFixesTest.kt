@@ -131,6 +131,19 @@ class AiFixesTest {
         assertEquals(emptyList<String>(), http.posts)
     }
 
+    @Test fun aBlockedAccountSendsNothingForCallHearingOrVoice() = runBlocking {
+        val sent = mutableListOf<String>()
+        val http = object : CallHttp {
+            override suspend fun post(url: String, headers: Map<String, String>, body: ByteArray, timeoutMs: Int): Pair<Int, ByteArray> { sent += url; return 200 to ByteArray(0) }
+        }
+        val server = CallServer(http, kvOf(), provider = { "groq" }, blocked = { true })
+        runCatching { server.transcribe(ByteArray(4), "audio/wav") }
+        runCatching { server.speak("hello") }
+        assertEquals(emptyList<String>(), sent)
+        assertTrue(server.refused)
+        assertTrue("no long back-off is recorded", server.neuralOn())
+    }
+
     // ---- the rest
     @Test fun phoneModelsGetTheVerseText() = runTest {
         val phone = FakePhone()

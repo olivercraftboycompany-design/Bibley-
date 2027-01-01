@@ -80,7 +80,19 @@ class JvmCallHttp(private val userAgent: String = "Bibley") : CallHttp {
 class CallNetError(val code: String, val status: Int = 0) : Exception(code)
 
 /** bibley-call.js postProxy(): the AI proxy, then its backup, remembering which one answered for a day. */
-class CallServer(private val http: CallHttp, private val kv: KvStore, private val provider: suspend () -> String, private val clock: () -> Long = System::currentTimeMillis) {
+class CallServer(private val http: CallHttp, private val kv: KvStore, private val provider: suspend () -> String, private val clock: () -> Long = System::currentTimeMillis,
+                 /** The account's Cloud AI block ([CloudAi.blocked]): then no audio or text is sent for hearing or voice. */
+                 private val blocked: suspend () -> Boolean = { false }) {
+    /** Known blocked; asked once a call. */
+    @Volatile var refused = false
+        private set
+    private var asked = false
+
+    suspend fun allowed(): Boolean {
+        if (!asked) { refused = blocked(); asked = true }
+        return !refused
+    }
+
     companion object {
         val PROXIES = listOf("https://bibley-ai-proxy.vercel.app/", "https://bibley-ai.sites.tab.bot/")
         const val K_PROXY = "bibley_call_proxy_v1"
@@ -106,6 +118,7 @@ class CallServer(private val http: CallHttp, private val kv: KvStore, private va
 
     /** One POST through the proxies; the response bytes on success. */
     suspend fun post(path: String, body: ByteArray, contentType: String, timeoutMs: Int): ByteArray {
+        if (!allowed()) throw CallNetError("blocked")
         val first = proxyPref()
         val order = listOf(first, if (first == 0) 1 else 0)
         val errs = ArrayList<CallNetError>()
@@ -226,6 +239,7 @@ class ServerVoiceIn(private val mic: MicCapture, private val server: CallServer,
 
     override fun listen(onPartial: (String) -> Unit, onResult: (String?) -> Unit, onError: (VoiceError) -> Unit) {
         val my = ++turn
+        if (server.refused) { onError(VoiceError.UNAVAILABLE); return } // the phone's recognizer takes the turn
         if (!online()) { onError(VoiceError.NETWORK); return }
         val vad = CallVad(mic.sampleRate)
         val buf = ShortArrayBuilder()
