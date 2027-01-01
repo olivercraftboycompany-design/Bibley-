@@ -20,6 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 /** A backup ready to be saved: the file name the web would use and the file's text. */
 data class PendingBackup(val fileName: String, val text: String, val items: Int, val writings: Int)
@@ -134,19 +135,19 @@ class AccountController(
     /** bibley-sync.js logout(): one last sync, the server forgets the session, this device keeps every note. */
     fun signOut() {
         val a = account ?: return
+        if (busy) return
+        busy = true
         scope.launch {
-            busy = true
-            if (a.auto) {
-                val t = clock()
-                runWeb(AccountWeb.SYNC)
-                withTimeoutOrNull(SIGNOUT_SYNC_MS) { store.observeWebStatus().first { it != null && it.at >= t && it.state != "syncing" && it.state != "idle" } }
-            }
-            runCatching { client.logout(a.token) }
-            store.signedOut()
-            runWeb(AccountWeb.NOTICE_SIGNOUT)
-            isAdmin = false; syncedKeys = null; pwOpen = false; finishWaiting()
-            busy = false
-            notice = "Signed out"
+            try {
+                val request = UUID.randomUUID().toString()
+                runWeb(AccountWeb.syncBeforeSignOut(request))
+                withTimeoutOrNull(SIGNOUT_SYNC_MS) { store.observeFinalSync().first { it == request } }
+                runCatching { client.logout(a.token) }
+                store.signedOut()
+                runWeb(AccountWeb.NOTICE_SIGNOUT)
+                isAdmin = false; syncedKeys = null; pwOpen = false; finishWaiting()
+                notice = "Signed out"
+            } finally { busy = false }
         }
     }
 

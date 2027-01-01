@@ -19,6 +19,13 @@ object AccountWeb {
     /** Sync Now. */
     const val SYNC = "(function(){try{$HOOK;B.sync().catch(function(){});return true}catch(e){}return false})()"
 
+    /** Acknowledge this particular sync attempt, including failure. An old status can't complete a new sign-out. */
+    internal fun syncBeforeSignOut(request: String): String {
+        val id = kotlinx.serialization.json.JsonPrimitive(request).text()
+        return "(function(){var B=window.BibleySync,done=function(){try{localStorage.setItem('${AccountStore.FINAL_SYNC_KEY}',$id)}catch(e){}};" +
+            "if(!B){done();return false}try{Promise.resolve(B.sync({reason:'signout'})).then(done,done)}catch(e){done()}return true})()"
+    }
+
     /** Just start reporting (opening the screen). */
     const val WATCH = "(function(){try{$HOOK;return true}catch(e){}return false})()"
 
