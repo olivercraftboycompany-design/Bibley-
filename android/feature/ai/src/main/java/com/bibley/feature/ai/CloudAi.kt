@@ -20,10 +20,23 @@ data class AiResponse(val code: Int, val body: String)
 
 /** POST with JSON. When [onLine] is set and the reply is 2xx, the body is read line by line (SSE) instead of returned. */
 interface AiHttp {
+    /** GET; code 0 when this client can't. */
+    suspend fun get(url: String, headers: Map<String, String>, timeoutMs: Int): AiResponse = AiResponse(0, "")
     suspend fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Int, onLine: (suspend (String) -> Unit)? = null): AiResponse
 }
 
 class JvmAiHttp(private val userAgent: String = "Bibley") : AiHttp {
+    override suspend fun get(url: String, headers: Map<String, String>, timeoutMs: Int): AiResponse = withContext(Dispatchers.IO) {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = timeoutMs; readTimeout = timeoutMs
+            setRequestProperty("User-Agent", userAgent); headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        }
+        try {
+            val code = c.responseCode
+            AiResponse(code, (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
+        } finally { c.disconnect() }
+    }
+
     override suspend fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Int, onLine: (suspend (String) -> Unit)?): AiResponse =
         withContext(Dispatchers.IO) {
             val c = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -53,7 +66,9 @@ class CloudError(message: String, val code: String? = null, val fallbackLocal: B
                  val limit: Int? = null, val offline: Boolean = false) : IOException(message)
 
 /** A Bibley Cloud reply: /api/ai/chat {ok, text, suggest, used, limit, unlimited, remaining, reset_at, model}. */
-data class CloudReply(val text: String, val suggest: List<String>, val model: String, val remaining: Int?, val limit: Int?, val unlimited: Boolean) {
+data class CloudReply(val text: String, val suggest: List<String>, val model: String, val remaining: Int?, val limit: Int?, val unlimited: Boolean,
+                      /** Set when the server answered with help options instead of a model. */
+                      val safety: String? = null) {
     /** bibley-cloud.js note(r). */
     val note: String get() {
         val n = model.takeIf { it.isNotBlank() && it != "Bibley Cloud" } ?: "Bibley Cloud"
@@ -87,7 +102,21 @@ class CloudAi(private val http: AiHttp) {
         }
         val suggest = (j["suggest"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.take(3)
         return CloudReply(s("text").orEmpty(), suggest, s("model").orEmpty(), i("remaining"), i("limit"),
-            (j["unlimited"] as? JsonPrimitive)?.booleanOrNull == true)
+            (j["unlimited"] as? JsonPrimitive)?.booleanOrNull == true, s("safety"))
+    }
+
+    /**
+     * Whether the admin turned Cloud AI off for this account ("No cloud AI from any model"). Every cloud path asks this
+     * first: remembered from Bibley Cloud's refusal, else read from /api/ai/quota.
+     */
+    suspend fun blocked(config: AiConfig): Boolean {
+        val token = config.cloudToken() ?: return false
+        if (config.cloudBlockedRemembered()) return true
+        val r = try { http.get("$API_BASE/api/ai/quota", headers(token), 8_000) } catch (e: IOException) { return false }
+        val j = runCatching { BibleyJson.parseToJsonElement(r.body) as? JsonObject }.getOrNull() ?: return false
+        if ((j["blocked"] as? JsonPrimitive)?.booleanOrNull != true) return false
+        config.pauseCloud(System.currentTimeMillis() + 600_000, "blocked")
+        return true
     }
 
     /**
