@@ -56,9 +56,11 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
 }
 
 /** Opens the web's ⋮ menu and presses the item with this key (bibley-nav.js data-k), then closes the menu if it isn't there. */
-internal fun moreScript(key: String) = "(function(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
+internal fun moreScript(key: String) = "(function(){function press(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
     "if(!document.querySelector('.bn-menu'))b.click();setTimeout(function(){var i=document.querySelector('.bn-menu [data-k=\"$key\"]');" +
-    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true})()"
+    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true}" +
+    (if (key == "print" || key == "tts") "if(window.BibleyNativeReader){window.BibleyNativeReader.afterChapterReady(press);return true}" else "") +
+    "return press()})()"
 
 @Composable
 internal fun MoreMenu(c: SettingsController, nav: Navigator) {

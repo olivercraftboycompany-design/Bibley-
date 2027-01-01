@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 import com.bibley.core.data.BibleyData
 import com.bibley.core.data.WebStorageBridge
+import com.bibley.core.model.store.WebKeys
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyBottomBar
 import com.bibley.core.ui.BibleyLook
@@ -26,8 +27,11 @@ import com.bibley.core.ui.BibleyTheme
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 /**
  * The native app shell: a Compose bottom bar (the web dock's tabs) and a stage that shows either a native screen
@@ -50,6 +54,7 @@ class NativeShell(
     private var tab by mutableStateOf<String?>(null)
     private val badges = mutableStateMapOf<String, Int>()
     private var webPageLoaded = false
+    @Volatile private var nativeOwnsReader = false
     var enabled = true
         private set
 
@@ -97,6 +102,7 @@ class NativeShell(
     /** Native screen on top: show it over the hidden WebView. Web route: hide the native layer. */
     private fun show() {
         val native = enabled && screens.containsKey(stack.last().route)
+        nativeOwnsReader = native
         nativeView.visibility = if (native) View.VISIBLE else View.GONE
         a.web.visibility = if (native) View.INVISIBLE else View.VISIBLE
         if (native && webPageLoaded) storage.sync()
@@ -121,12 +127,28 @@ class NativeShell(
     }
 
     override fun openWeb(script: String) {
+        val from = stack.last()
         a.lifecycleScope.launch {
             storage.pushPending()
-            if (screens.containsKey(stack.last().route)) stack += Entry(WEB, emptyMap())
+            if (stack.last() !== from) return@launch
+            // Update the page's live reader before releasing native ownership or running any web action.
+            if (nativeOwnsReader && !prepareWebReader()) {
+                a.toast("The web reader isn't ready. Try again after it loads.")
+                return@launch
+            }
+            if (stack.last() !== from) return@launch
+            if (screens.containsKey(from.route)) stack += Entry(WEB, emptyMap())
             show()
             if (script.isNotEmpty()) a.js(script)
         }
+    }
+
+    private suspend fun prepareWebReader(): Boolean {
+        if (!webPageLoaded || !data.kv.importReady.first()) return false
+        val raw = data.kv.get(WebKeys.LAST_POSITION)?.let(JSONObject::quote) ?: "null"
+        val done = CompletableDeferred<String?>()
+        a.evalOnBibley("window.BibleyNativeReader ? window.BibleyNativeReader.prepare($raw) : false") { done.complete(it) }
+        return withTimeoutOrNull(2_000) { done.await() } == "true" && webPageLoaded
     }
 
     override fun runWeb(script: String) {
@@ -151,6 +173,7 @@ class NativeShell(
 
     /** The page tells the shell when the web sheet a tab opened has closed (X, scrim, swipe, back, or a jump to a verse). */
     private inner class SheetBridge {
+        @JavascriptInterface fun ownsReadingPosition(): Boolean = a.onBibley && nativeOwnsReader
         @JavascriptInterface fun closed() { a.runOnUiThread { if (enabled && a.onBibley) onWebSheetClosed() } }
     }
 
