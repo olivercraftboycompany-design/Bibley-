@@ -203,7 +203,7 @@ internal fun AboutPage(c: SettingsController, nav: Navigator) {
             RowDivider()
             NavRow(SIcons.Refresh, "Check for updates", "Get the newest Bibley app") { note = "Checking for updates\u2026"; nav.runWeb(WebScripts.call("window.AndroidApp.checkForUpdate()")) }
             RowDivider()
-            NavRow(SIcons.Star, "What's new", "Bibley 10.10: Hebrew and Greek in the verse") { nav.openWeb(WebScripts.call("window.BibleyStudio.whatsNew()")) }
+            NavRow(SIcons.Star, "What's new", "Bibley 10.10: Hebrew and Greek in the verse") { nav.open(SettingsRoutes.WHATS_NEW) }
             RowDivider()
             NavRow(SIcons.Shield, "Privacy", "What stays on this phone") { nav.open(SettingsRoutes.PRIVACY) }
         }

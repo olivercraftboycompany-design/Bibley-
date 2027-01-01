@@ -15,7 +15,7 @@ fun verseKey(bookIdx: Int, chapter: Int, verse: Int): String = "${Books[bookIdx]
 
 data class Highlight(val key: String, val color: String, val bookIdx: Int?, val chapter: Int?, val verse: Int?, val raw: JsonObject)
 data class ChapterBookmark(val bookIdx: Int, val chapter: Int, val added: Long?, val raw: JsonObject)
-data class ReadingPosition(val bookIdx: Int, val chapter: Int, val version: String?, val verse: Int?)
+data class ReadingPosition(val bookIdx: Int, val chapter: Int, val version: String?, val verse: Int?, val at: Long = 0)
 
 private fun JsonObject.int(name: String): Int? = (this[name] as? JsonPrimitive)?.intOrNull
 private fun JsonObject.long(name: String): Long? = (this[name] as? JsonPrimitive)?.longOrNull
@@ -31,16 +31,19 @@ class HighlightsRepository(private val kv: KvStore) {
 
     suspend fun set(bookIdx: Int, chapter: Int, verse: Int, color: String?, text: String, now: Long) {
         val key = verseKey(bookIdx, chapter, verse)
-        val obj = parseObject(kv.get(WebKeys.HIGHLIGHTS)).toMutableMap()
-        if (color == null) obj.remove(key) else {
-            val name = Books[bookIdx].name
-            obj[key] = JsonObject(mapOf(
-                "color" to JsonPrimitive(color), "text" to JsonPrimitive(text), "ref" to JsonPrimitive("$name $chapter:$verse"),
-                "bookIdx" to JsonPrimitive(bookIdx), "chapter" to JsonPrimitive(chapter), "verseNum" to JsonPrimitive(verse),
-                "bookName" to JsonPrimitive(name), "added" to JsonPrimitive(now),
-            ))
+        kv.edit(WebKeys.HIGHLIGHTS) { raw ->
+            val obj = parseObject(raw).toMutableMap()
+            if (color == null) obj.remove(key) else {
+                val name = Books[bookIdx].name
+                val previous = obj[key] as? JsonObject ?: JsonObject(emptyMap())
+                obj[key] = JsonObject(previous + mapOf(
+                    "color" to JsonPrimitive(color), "text" to JsonPrimitive(text), "ref" to JsonPrimitive("$name $chapter:$verse"),
+                    "bookIdx" to JsonPrimitive(bookIdx), "chapter" to JsonPrimitive(chapter), "verseNum" to JsonPrimitive(verse),
+                    "bookName" to JsonPrimitive(name), "added" to JsonPrimitive(now),
+                ))
+            }
+            JsonObject(obj).text()
         }
-        kv.put(WebKeys.HIGHLIGHTS, JsonObject(obj).text())
     }
 
     private fun decode(raw: String?): Map<String, Highlight> = parseObject(raw).mapNotNull { (k, v) ->
@@ -56,13 +59,16 @@ class BookmarksRepository(private val kv: KvStore) {
     suspend fun all(): List<ChapterBookmark> = decode(kv.get(WebKeys.BOOKMARKS))
 
     suspend fun toggle(bookIdx: Int, chapter: Int, now: Long): Boolean {
-        val arr = parseArray(kv.get(WebKeys.BOOKMARKS)).toMutableList()
-        val i = arr.indexOfFirst { val o = it as? JsonObject; o?.int("bookIdx") == bookIdx && o.int("chapter") == chapter }
-        val on = i < 0
-        if (on) arr += JsonObject(mapOf("bookIdx" to JsonPrimitive(bookIdx), "chapter" to JsonPrimitive(chapter),
-            "bookName" to JsonPrimitive(Books[bookIdx].name), "added" to JsonPrimitive(now)))
-        else arr.removeAt(i)
-        kv.put(WebKeys.BOOKMARKS, JsonArray(arr).text())
+        var on = false
+        kv.edit(WebKeys.BOOKMARKS) { raw ->
+            val arr = parseArray(raw).toMutableList()
+            val i = arr.indexOfFirst { val o = it as? JsonObject; o?.int("bookIdx") == bookIdx && o.int("chapter") == chapter }
+            on = i < 0
+            if (on) arr += JsonObject(mapOf("bookIdx" to JsonPrimitive(bookIdx), "chapter" to JsonPrimitive(chapter),
+                "bookName" to JsonPrimitive(Books[bookIdx].name), "added" to JsonPrimitive(now)))
+            else arr.removeAt(i)
+            JsonArray(arr).text()
+        }
         return on
     }
 
@@ -84,12 +90,17 @@ class ReadingPositionRepository(private val kv: KvStore) {
 
     /** Same rule as the web's rememberPosition: keep the saved verse only while the chapter is unchanged. */
     suspend fun save(bookIdx: Int, chapter: Int, version: String, verse: Int?, now: Long) {
-        val old = parseObject(kv.get(WebKeys.LAST_POSITION))
-        val keepVerse = verse ?: if (old.int("bookIdx") == bookIdx && old.int("chapter") == chapter) old.int("verse") else null
-        val m = linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
-            "bookIdx" to JsonPrimitive(bookIdx), "chapter" to JsonPrimitive(chapter), "version" to JsonPrimitive(version), "t" to JsonPrimitive(now))
-        if (keepVerse != null) m["verse"] = JsonPrimitive(keepVerse)
-        kv.put(WebKeys.LAST_POSITION, JsonObject(m).text())
+        kv.edit(WebKeys.LAST_POSITION) { raw ->
+            val old = parseObject(raw)
+            val keepVerse = verse ?: if (old.int("bookIdx") == bookIdx && old.int("chapter") == chapter) old.int("verse") else null
+            val m = old.toMutableMap()
+            m["bookIdx"] = JsonPrimitive(bookIdx)
+            m["chapter"] = JsonPrimitive(chapter)
+            m["version"] = JsonPrimitive(version)
+            m["t"] = JsonPrimitive(now)
+            if (keepVerse != null) m["verse"] = JsonPrimitive(keepVerse) else m.remove("verse")
+            JsonObject(m).text()
+        }
     }
 
     suspend fun versionA(): String? = kv.get(WebKeys.VERSION_A)
@@ -100,6 +111,6 @@ class ReadingPositionRepository(private val kv: KvStore) {
         val o = parseObject(raw)
         val b = o.int("bookIdx") ?: return null
         if (b !in Books.all.indices) return null
-        return ReadingPosition(b, o.int("chapter") ?: 1, o.str("version"), o.int("verse"))
+        return ReadingPosition(b, o.int("chapter") ?: 1, o.str("version"), o.int("verse"), o.long("t") ?: 0)
     }
 }

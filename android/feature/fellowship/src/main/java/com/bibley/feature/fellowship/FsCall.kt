@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.random.Random
+import com.bibley.core.ui.nav.CallGuard
 
 /*
  * Voice and video calls, ported from bibley-fellowship.js (10.11): the same Worker endpoints (/calls …), the same
@@ -150,6 +151,8 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
     private val levels = HashMap<String, Float>()
     private val chain = Mutex()
     private var micJob: Job? = null
+    private var endedId: String? = null
+    private var endedAt = 0L
     private var speakJob: Job? = null
 
     /** A call exists (ringing or running): the poll keeps going even off screen. */
@@ -189,7 +192,8 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
         signals.forEach(::onSignal)
         if (call != null) {
             val cid = call.s("id")
-            if (id == null && call.s("myState") == "ringing") setCall(call, "incoming")
+            // a poll sent before I hung up or declined may still say "ringing": don't bring that call back
+            if (id == null && call.s("myState") == "ringing") { if (cid != endedId || started > endedAt) setCall(call, "incoming") }
             else if (id != null && id == cid) {
                 if (active && call.s("myState") == "joined") {
                     val before = people.joinToString { it.username + if (it.muted) "m" else "" } + "|" + ringing.size
@@ -219,6 +223,7 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
     internal fun setCall(call: JsonObject?, ph: String?) {
         if (call == null || ph == null) {
             val had = id != null
+            if (had) { endedId = id; endedAt = c.now() }
             c.platform.ring(false, false)
             rtcStop(); micStop()
             id = null; phase = null; people = emptyList(); ringing = emptyList(); caller = null; synced = null; speaking = null
@@ -258,6 +263,7 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
 
     fun start(username: String) {
         if (id != null) { c.ui.toast("End the current call before starting another."); return }
+        CallGuard.endAiCall?.invoke() // one call at a time, as on the web
         scope.launch {
             try {
                 if (!c.platform.permission("mic")) { c.ui.toast("Bibley needs the microphone for calls."); return@launch }
@@ -270,6 +276,7 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
     fun accept() {
         val cid = id ?: return
         c.platform.ring(false, false)
+        CallGuard.endAiCall?.invoke()
         scope.launch {
             try {
                 c.platform.permission("mic")

@@ -3,9 +3,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <application>
-        <!-- Native read-aloud: keeps reading with the screen off, with lock-screen / notification controls. -->
+        <!-- Native read-aloud and hymns, with lock-screen / notification controls. -->
         <service
             android:name="com.bibley.feature.audio.NarrationService"
             android:exported="false"

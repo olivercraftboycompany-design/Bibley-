@@ -4,8 +4,10 @@ package com.bibley.feature.audio
 // Bibley Voice's sound out (AudioTrack), audio focus, online state, and the one player the app shares (NativeAudio).
 // Everything else in feature:audio is plain Kotlin behind Speaker / NaturalVoice / RecordedAudio / PcmOut.
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
@@ -26,6 +28,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -45,9 +48,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -150,6 +157,7 @@ class ExoRecordedAudio(context: Context, private val online: () -> Boolean) : Re
     private var started = false
     private var lastFrac = 0.0
     private var pendingFrac: Double? = null
+    private var requestedAtSec: Double? = null
     private val prefetcher = Executors.newSingleThreadExecutor()
     private var prefetching: Future<*>? = null
     private var prefetchWriter: CacheWriter? = null
@@ -183,24 +191,33 @@ class ExoRecordedAudio(context: Context, private val online: () -> Boolean) : Re
             val p = player ?: return
             if (!alive) return
             when (state) {
-                Player.STATE_READY -> pendingFrac?.let { f ->
-                    pendingFrac = null
-                    val d = p.duration
-                    if (d > 0 && d != C.TIME_UNSET) p.seekTo(maxOf(0L, (f * d).toLong() - 1500))
-                }
+                Player.STATE_READY -> applyInitialSeek(p)
                 Player.STATE_BUFFERING -> { main.removeCallbacks(offlineCheck); main.postDelayed(offlineCheck, 4000) }
                 Player.STATE_ENDED -> { alive = false; main.removeCallbacks(tick); main.removeCallbacks(dog); listener?.onEnd() }
                 else -> Unit
             }
         }
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            player?.takeIf { it.playbackState == Player.STATE_READY }?.let(::applyInitialSeek)
+        }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (alive && !playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
-                val at = (player?.currentPosition ?: 0L) / 1000.0
-                alive = false; main.removeCallbacks(tick)
-                listener?.onSystemPause(at)
+                listener?.onSystemPause(pause())
             }
         }
         override fun onPlayerError(error: PlaybackException) { fail(error.errorCodeName) }
+    }
+
+    private fun applyInitialSeek(p: ExoPlayer) {
+        val f = pendingFrac ?: return
+        if (!alive) return
+        val d = p.duration
+        if (d <= 0) return
+        pendingFrac = null
+        val pos = maxOf(0L, (f * d).toLong() - 1500)
+        requestedAtSec = pos / 1000.0
+        p.seekTo(pos)
+        p.playWhenReady = true
     }
 
     private fun fail(why: String) {
@@ -212,6 +229,7 @@ class ExoRecordedAudio(context: Context, private val online: () -> Boolean) : Re
     }
 
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(app)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
         .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), false)
         .build().also { it.addListener(events); player = it }
@@ -220,19 +238,21 @@ class ExoRecordedAudio(context: Context, private val online: () -> Boolean) : Re
         stop()
         val p = ensurePlayer()
         alive = true; started = false; lastFrac = frac
+        requestedAtSec = atSec
         pendingFrac = if (atSec == null && frac > 0) frac else null
+        p.playWhenReady = pendingFrac == null
         p.setMediaItem(MediaItem.fromUri(url))
         p.playbackParameters = PlaybackParameters(rate)
         if (atSec != null) p.seekTo((atSec * 1000).toLong())
         p.prepare()
-        p.playWhenReady = true
         main.postDelayed(dog, 12_000)
     }
 
     override fun pause(): Double? {
         val p = player ?: return null
         if (!alive) return null
-        val at = p.currentPosition / 1000.0
+        // Before sound starts, zero is often the initial load position, not the requested verse.
+        val at = if (started) p.currentPosition / 1000.0 else requestedAtSec
         alive = false
         main.removeCallbacks(tick); main.removeCallbacks(dog); main.removeCallbacks(offlineCheck)
         p.pause()
@@ -289,9 +309,12 @@ class AudioTrackPcmOut(private val content: Int = AudioAttributes.CONTENT_TYPE_S
 
     override suspend fun play(samples: FloatArray, sampleRate: Int) = withContext(Dispatchers.IO) {
         val my = gen
-        val t = ensure(sampleRate)
         try {
-            if (!paused) t.play()
+            val t = synchronized(lock) {
+                ensureActive()
+                if (gen != my) return@withContext
+                ensure(sampleRate).also { if (!paused) it.play() }
+            }
             var off = 0
             while (off < samples.size) {
                 ensureActive(); if (gen != my) return@withContext
@@ -309,8 +332,8 @@ class AudioTrackPcmOut(private val content: Int = AudioAttributes.CONTENT_TYPE_S
         } catch (_: IllegalStateException) { }
     }
 
-    override fun pause() { paused = true; runCatching { track?.pause() } }
-    override fun resume() { paused = false; runCatching { track?.play() } }
+    override fun pause() { synchronized(lock) { paused = true; runCatching { track?.pause() } } }
+    override fun resume() { synchronized(lock) { paused = false; runCatching { track?.play() } } }
 
     override fun stop() {
         synchronized(lock) {
@@ -339,8 +362,9 @@ internal fun isOnline(c: Context): Boolean = runCatching {
 object NativeAudio {
     @Volatile private var narrator: Narrator? = null
     @Volatile private var voice: KokoroSpeaker? = null
-    @Volatile private var hymns: HymnPlayer? = null
+    @Volatile private var hymnPlayer: HymnPlayer? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val foreground = MutableStateFlow(false)
 
     fun get(context: Context): Narrator = narrator ?: synchronized(this) {
         narrator ?: build(context.applicationContext).also { narrator = it }
@@ -349,23 +373,27 @@ object NativeAudio {
     /** Bibley Voice on this device (the Voice sheet's download and state). */
     fun voice(context: Context): KokoroSpeaker { get(context); return voice!! }
 
-    fun hymns(context: Context): HymnPlayer = hymns ?: synchronized(this) {
-        hymns ?: HymnPlayer(scope, AudioTrackPcmOut(AudioAttributes.CONTENT_TYPE_MUSIC)).also { h ->
-            h.onStart = { narrator?.pause() }
-            hymns = h
-        }
-    }
+    fun hymns(context: Context): HymnPlayer { get(context); return hymnPlayer!! }
 
-    /** The player if one was made (the service must not create one just to show nothing). */
+    /** The service must not create a player just to show nothing. */
     fun peek(): Narrator? = narrator
+    fun peekHymns(): HymnPlayer? = hymnPlayer
+    fun serviceForeground(active: Boolean) { foreground.value = active }
 
-    /** Bibley Voice runs where ONNX Runtime ships: 64-bit ARM phones (others keep the device voice, as the web does where it can't run). */
+    /** Bibley Voice runs where ONNX Runtime ships: 64-bit ARM phones. */
     val naturalSupported: Boolean get() = Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a")
 
     private fun build(app: Context): Narrator {
         val data = BibleyData.get(app)
         val prefs = AudioPrefs(data.kv)
         lateinit var n: Narrator
+        lateinit var h: HymnPlayer
+        val focus = Focus(app) { if (h.state.value.playing) h.pause() else n.pause() }
+        suspend fun prepare(): Boolean {
+            // Android 15+ can reject focus when the app isn't visible until the media service is foreground.
+            val serviceReady = foreground.value || withTimeoutOrNull(3_000) { foreground.first { it } } == true
+            return serviceReady && focus.request()
+        }
         val speaker = AndroidSpeaker(app) { scope.launch { n.unavailable() } }
         val model = BibleyVoiceModel(File(app.filesDir, "bibley-voice"), runtime = { OrtKokoroRuntime(it) })
         val kokoro = KokoroSpeaker(model, AudioTrackPcmOut(), scope).also { voice = it }
@@ -374,58 +402,77 @@ object NativeAudio {
             onChapter = { v, b, c -> data.position.save(b, c, v, null, System.currentTimeMillis()) },
             natural = if (naturalSupported) kokoro else null,
             recorded = ExoRecordedAudio(app) { isOnline(app) },
-            online = { isOnline(app) })
-        val focus = Focus(app, n)
+            online = { isOnline(app) },
+            preparePlayback = {
+                h.stop()
+                startService(app)
+                prepare()
+            })
+        h = HymnPlayer(scope, AudioTrackPcmOut(AudioAttributes.CONTENT_TYPE_MUSIC)).also { music ->
+            music.onStart = n::pause
+            music.preparePlayback = {
+                startService(app)
+                prepare()
+            }
+            hymnPlayer = music
+        }
         scope.launch {
-            n.state.distinctUntilChangedBy { it.status }.collect { s ->
-                when (s.status) {
-                    PlayStatus.PLAYING -> { hymns?.stop(); focus.request(); startService(app) }
-                    PlayStatus.STOPPED -> focus.abandon()
-                    else -> Unit
+            combine(n.state, h.state) { reading, hymn -> reading.status.wantsAudio || hymn.playing }
+                .distinctUntilChanged().collect { active ->
+                    if (!active && !n.state.value.status.wantsAudio && !h.state.value.playing) focus.abandon()
+                }
+        }
+        // Listen before loading starts, even before the service has received its first start intent.
+        val noisy = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                    if (h.state.value.playing) h.pause() else n.pause()
                 }
             }
         }
-        // bibley-voice.js: a downloaded Bibley Voice that has been used gets ready in the background after start
+        val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(noisy, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") app.registerReceiver(noisy, filter)
+        // bibley-voice.js: warm up a downloaded Bibley Voice that has been used before.
         scope.launch {
             delay(2500)
             val p = prefs.voiceNow()
-            if (naturalSupported && p.natural && model.isCached() && usedBefore(prefs)) kokoro.download()
+            if (naturalSupported && p.natural && model.isCached() && prefs.usedNow()) kokoro.download()
         }
         return n
     }
 
-    private suspend fun usedBefore(prefs: AudioPrefs): Boolean = prefs.usedNow()
-
     private fun startService(app: Context) {
+        if (foreground.value) return
         val i = Intent(app, NarrationService::class.java)
         runCatching { if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i) }
     }
 
-    /** Audio focus: another app or a call takes it, Bibley pauses (Play goes on from that spot). */
-    private class Focus(app: Context, private val n: Narrator) {
+    /** Audio focus is held across chapter loads, never automatically restarted after a loss. */
+    private class Focus(app: Context, private val onLoss: () -> Unit) {
         private val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         private var held = false
         private val listener = AudioManager.OnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> n.pause()
-                else -> Unit
-            }
+            if (held && change < 0) { abandon(); onLoss() }
         }
         private val request = if (Build.VERSION.SDK_INT >= 26) AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setOnAudioFocusChangeListener(listener).build() else null
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(listener, Handler(Looper.getMainLooper())).build() else null
 
-        fun request() {
-            if (Build.VERSION.SDK_INT >= 26) am.requestAudioFocus(request!!)
+        fun request(): Boolean {
+            if (held) return true
+            val result = if (Build.VERSION.SDK_INT >= 26) am.requestAudioFocus(request!!)
             else @Suppress("DEPRECATION") am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
-            held = true
+            held = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            return held
         }
 
         fun abandon() {
             if (!held) return
+            held = false
             if (Build.VERSION.SDK_INT >= 26) am.abandonAudioFocusRequest(request!!)
             else @Suppress("DEPRECATION") am.abandonAudioFocus(listener)
-            held = false
         }
     }
 }

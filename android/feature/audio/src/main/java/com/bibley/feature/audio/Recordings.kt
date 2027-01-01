@@ -64,11 +64,11 @@ interface RecordedAudio {
         /** The file could not load or play; [frac] is how far it got. */
         fun onFail(message: String, frac: Double)
         /** Paused by the system (audio focus, headphones out): [atSec] is where to go on from. */
-        fun onSystemPause(atSec: Double)
+        fun onSystemPause(atSec: Double?)
     }
     var listener: Listener?
     fun play(url: String, atSec: Double?, frac: Double, rate: Float)
-    /** Pauses and returns the exact spot in seconds (null when nothing was playing). */
+    /** Pauses and returns the exact spot in seconds (null when the requested verse position has not been set yet). */
     fun pause(): Double?
     fun stop()
     fun setRate(rate: Float)

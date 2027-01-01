@@ -29,6 +29,9 @@ data class SyncMeta(val last: Long, val keys: Int, val userId: String?)
 /** The web sync engine's live state, which the page reports into [AccountStore.SYNC_STATUS_KEY] (see AccountWeb). */
 data class WebSyncStatus(val state: String, val error: String, val signedIn: Boolean, val at: Long)
 
+/** A sign-in the page is running: state = started | ok | error. */
+data class WebLogin(val state: String, val error: String, val at: Long)
+
 internal fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 internal fun JsonObject.idText(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 internal fun JsonObject.num(k: String): Long? = (this[k] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
@@ -53,6 +56,8 @@ class AccountStore(private val kv: KvStore) {
     fun observeMeta(): Flow<SyncMeta> = kv.observe(SYNC_META_KEY).map(::decodeMeta)
     suspend fun meta(): SyncMeta = decodeMeta(kv.get(SYNC_META_KEY))
 
+    fun observeFinalSync(): Flow<String?> = kv.observe(FINAL_SYNC_KEY)
+
     fun observeWebStatus(): Flow<WebSyncStatus?> = kv.observe(SYNC_STATUS_KEY).map(::decodeStatus)
 
     /** Settings > Maps, images & friends > Friends & groups (bibley_explore_v1.friends, on unless set to false). */
@@ -65,6 +70,13 @@ class AccountStore(private val kv: KvStore) {
         kv.put(WebKeys.ACCOUNT, JsonObject(rec).text())
         editMeta { it["user"] = JsonNull }
     }
+
+    fun observeLogin(): Flow<WebLogin?> = kv.observe(LOGIN_STATUS_KEY).map { raw ->
+        parseObj(raw)?.let { o -> o.str("state")?.let { WebLogin(it, o.str("error").orEmpty(), o.num("t") ?: 0) } }
+    }
+
+    /** The next web sync merges both sides again, as on a first sign-in. */
+    suspend fun forgetSyncUser() = editMeta { it["user"] = JsonNull }
 
     /** bibley-sync.js me(): the server's newest copy of the user (display name changes), everything else kept. */
     suspend fun updateUser(user: JsonObject) = editAccount { it["user"] = user }
@@ -102,6 +114,10 @@ class AccountStore(private val kv: KvStore) {
          * mirror carries it but the web's Cloud Sync never uploads it (its sync keys match ^bibley?_).
          */
         const val SYNC_STATUS_KEY = "bibley-native-sync"
+        internal const val FINAL_SYNC_KEY = "bibley-native-signout-sync"
+
+        /** How a sign-in handed to the page is going (see AccountWeb.login). "bibley-": never uploaded by Cloud Sync. */
+        const val LOGIN_STATUS_KEY = "bibley-native-login"
 
         fun decodeAccount(raw: String?): Account? {
             val o = parseObj(raw) ?: return null

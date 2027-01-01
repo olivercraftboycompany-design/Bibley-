@@ -63,7 +63,6 @@ object CallText {
         "If the person sounds hurt, unsafe or talks about harming themselves, gently tell them to talk to a parent, pastor or trusted adult today, and that in the US they can call or text 988 any time. " +
         "You may end with a short question to keep the conversation going."
     const val GREETING = "Hi, I'm Bibley. Ask me anything about the Bible, or tell me what to do, like open Psalm 23."
-    const val SAFETY_SPEECH = "I'm really glad you told me. You matter a lot. Please talk to a parent, pastor or another trusted adult today. If you might hurt yourself or you're in danger, call 911. In the US you can call or text 988 any time, day or night."
 
     val YES = Regex("^\\s*(yes|yeah|yep|yup|ya|sure|ok|okay|do it|go ahead|confirm|please do|correct|right|delete it|remove it)\\b", RegexOption.IGNORE_CASE)
     val NO = Regex("^\\s*(no|nope|nah|cancel|don't|do not|stop|never ?mind|keep it|leave it)\\b", RegexOption.IGNORE_CASE)
@@ -341,7 +340,9 @@ class CallController(
 
     private val actions = CallActions(app)
     private val history = mutableListOf<Turn>()
-    private val log = mutableListOf<Pair<String, String>>()
+    /** [safety] marks a crisis turn, so the web's memory never summarises it. */
+    private data class Line(val role: String, val text: String, val safety: String? = null)
+    private val log = mutableListOf<Line>()
     private var gen = 0
     private var key = 0L
     private var pending: JsonObject? = null
@@ -392,7 +393,10 @@ class CallController(
         speaking = false; busy = false
         set("ended", "Call ended")
         if (!noSave && log.isNotEmpty()) {
-            val arr = JsonArray(log.mapIndexed { i, (r, t) -> JsonObject(mapOf("role" to JsonPrimitive(r), "text" to JsonPrimitive(t), "ts" to JsonPrimitive(started + i))) })
+            val arr = JsonArray(log.mapIndexed { i, (r, t, s) -> JsonObject(buildMap {
+                put("role", JsonPrimitive(r)); put("text", JsonPrimitive(t)); put("ts", JsonPrimitive(started + i))
+                if (s != null) put("safety", JsonPrimitive(s))
+            }) })
             app.saveCall(BibleyJson.encodeToString(JsonElement.serializer(), arr), started)
         }
     }
@@ -454,7 +458,7 @@ class CallController(
         set("thinking", "Thinking...")
         job = scope.launch {
             try {
-                if (AnswerFormat.CRISIS_RE.containsMatchIn(text)) { pending = null; log += "user" to text; log += "ai" to CallText.SAFETY_SPEECH; reply(text, CallText.SAFETY_SPEECH, g); return@launch }
+                Safety.crisis(text)?.let { pending = null; safetyReply(text, it, g); return@launch }
                 var pre = ""
                 pending?.let { pend ->
                     pending = null
@@ -515,8 +519,20 @@ class CallController(
         if (g != gen || !active) return
         history += Turn("user", userText); history += Turn("assistant", histText ?: spoken)
         while (history.size > 12) history.removeAt(0)
-        log += "user" to userText; log += "ai" to spoken
+        log += Line("user", userText); log += Line("ai", spoken)
         while (log.size > 200) log.removeAt(0)
+        cap("bib", spoken)
+        busy = false
+        speak(spoken)
+    }
+
+    /** bibley-call.js safetyTurn(): say and show the help options; the turn stays out of what later models are sent. */
+    private fun safetyReply(userText: String, kind: String, g: Int) {
+        if (g != gen || !active) return
+        log += Line("user", userText, kind); log += Line("ai", Safety.plain(kind), kind)
+        while (log.size > 200) log.removeAt(0)
+        show(Safety.plain(kind))
+        val spoken = Safety.speech(kind)
         cap("bib", spoken)
         busy = false
         speak(spoken)

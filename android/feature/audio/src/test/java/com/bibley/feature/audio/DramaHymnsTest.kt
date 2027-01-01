@@ -1,7 +1,13 @@
 package com.bibley.feature.audio
 
 import com.bibley.core.model.Verse
+import com.bibley.feature.audio.kokoro.PcmOut
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +41,30 @@ class DramaHymnsTest {
         // FNV-1a of "Peter" (the web's hash()) = 2356683305 -> % 10 = 5
         assertEquals(2356683305L, Drama.hash("Peter"))
         assertEquals(0xFF5FB3AD, Drama.colorOf("Peter"))
+    }
+
+    @Test fun hymnCanPauseWhileWaitingForFocusAndStopClearsItsSession() = runBlocking {
+        val ready = CompletableDeferred<Boolean>()
+        var sounds = 0
+        val pcm = object : PcmOut {
+            override suspend fun play(samples: FloatArray, sampleRate: Int) { sounds++ }
+            override fun pause() {}
+            override fun resume() {}
+            override fun stop() {}
+        }
+        val player = HymnPlayer(CoroutineScope(Dispatchers.Unconfined), pcm)
+        player.preparePlayback = { ready.await() }
+        player.play()
+        assertTrue(player.state.value.playing)
+        player.pause()
+        ready.complete(true)
+        assertEquals(0, sounds)
+        assertFalse(player.state.value.playing)
+        assertTrue(player.state.value.engaged)
+        player.next()
+        assertEquals("Amazing Grace", player.state.value.track.sub)
+        player.stop()
+        assertFalse(player.state.value.engaged)
     }
 
     @Test fun hymnsParseAndRender() {

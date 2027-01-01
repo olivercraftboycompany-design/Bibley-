@@ -67,12 +67,14 @@ class FsUi(private val scope: CoroutineScope, private val clock: () -> Long = Sy
     var toastText by mutableStateOf<String?>(null); private set
     val flashes = mutableStateMapOf<String, Flash>()
     private var toastJob: Job? = null
+    /** Told after pages are removed (FsSocial closes a note whose page is gone). */
+    internal var onPagesChanged: () -> Unit = {}
 
     fun push(p: Page) { if (page != p) pages.add(p) }
-    fun replace(p: Page) { if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex); pages.add(p) }
-    fun pop(): Boolean { if (sheet != null) { sheet = null; return true }; if (pages.isEmpty()) return false; pages.removeAt(pages.lastIndex); return true }
-    fun closeAll() { sheet = null; pages.clear() }
-    fun remove(pred: (Page) -> Boolean) { pages.removeAll(pred) }
+    fun replace(p: Page) { if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex); pages.add(p); onPagesChanged() }
+    fun pop(): Boolean { if (sheet != null) { sheet = null; return true }; if (pages.isEmpty()) return false; pages.removeAt(pages.lastIndex); onPagesChanged(); return true }
+    fun closeAll() { sheet = null; pages.clear(); onPagesChanged() }
+    fun remove(pred: (Page) -> Boolean) { pages.removeAll(pred); onPagesChanged() }
 
     fun toast(msg: String) {
         toastText = msg

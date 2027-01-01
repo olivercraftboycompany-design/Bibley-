@@ -145,6 +145,19 @@ fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (Fs
     }
 }
 
+/** The ring card and the running call's pill, for [FellowshipCallOverlay]. */
+@Composable
+internal fun CallOverlayContent(c: FellowshipController, now: () -> Long = System::currentTimeMillis) {
+    val bc = Bibley.colors
+    val fc = remember(bc) { FsColors(bc) }
+    Box(Modifier.fillMaxSize()) {
+        if (c.calls.active) Box(Modifier.align(Alignment.BottomCenter).background(bc.background)) { CallPill(c, fc, now) }
+        // Pop-up off means ring only, as on the web; it is answered in Fellowship.
+        if (c.calls.incoming && c.social.pref("popup")) IncomingCard(c, fc)
+        ToastHost(c.ui)
+    }
+}
+
 /** Above the lists and rooms: the ringing call (pop-up off) or the running call's pill (the web's bar), when the call room isn't shown. */
 @Composable
 internal fun CallStrip(c: FellowshipController, fc: FsColors, now: () -> Long) {

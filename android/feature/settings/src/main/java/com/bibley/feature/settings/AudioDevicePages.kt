@@ -131,7 +131,7 @@ internal fun DevicePage(c: SettingsController, nav: Navigator) {
                 c.write(nav) { patch(SettingsKeys.DEVICE, mapOf("dnd" to on)) } }
             else InfoRow(SIcons.Phone, "Phone Do Not Disturb", "Needs a one-time permission") { SmallButton("Allow") { explainDnd = true } }
         }
-        BlockButton("Start Time with God", SIcons.Moon, primary = true) { nav.openWeb(WebScripts.call("window.BibleyDevice.openFocus()")) }
+        BlockButton(if (c.device.focus() != null) "Return to Time with God" else "Start Time with God", SIcons.Moon, primary = true) { nav.open(SettingsRoutes.TIME_WITH_GOD) }
     }
 
     pick?.let { which ->
@@ -145,9 +145,7 @@ internal fun DevicePage(c: SettingsController, nav: Navigator) {
             }
         }
     }
-    if (explainDnd) BibleyDialog("Allow Do Not Disturb", "Bibley can switch on your phone's Do Not Disturb while you spend Time with God, and turn it off again when you finish. " +
-        "Android asks you once: find Bibley in the list and allow it.", confirmLabel = "Continue",
-        onConfirm = { explainDnd = false; c.platform.openDndAccess() }, onDismiss = { explainDnd = false })
+    if (explainDnd) DndExplainDialog(c) { explainDnd = false }
 }
 
 @Composable

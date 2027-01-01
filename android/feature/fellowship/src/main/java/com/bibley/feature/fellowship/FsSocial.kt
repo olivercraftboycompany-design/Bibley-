@@ -7,6 +7,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.bibley.core.model.store.BibleyJson
 import com.bibley.core.model.store.WebKeys
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -102,6 +104,19 @@ class FsSocial(private val c: FellowshipController) {
     var noteStatus by mutableStateOf("Connecting\u2026"); private set
     var noteInfo by mutableStateOf(false)
     private var live: LiveDoc? = null
+    private var noteJob: Job? = null // the note being loaded
+    private var noteVisible = true
+
+    init {
+        // The note page can be removed without its back button (another screen takes over): stop syncing then too.
+        ui.onPagesChanged = { if (ui.pages.none { it is Page.Note }) closeNote() }
+    }
+
+    /** Off screen the note syncs every 5 s instead of 1.2 s, as bibley-collab.js does in a hidden tab. */
+    internal fun setNoteVisible(on: Boolean) {
+        noteVisible = on
+        live?.let { it.visible = on; if (on) it.now() }
+    }
 
     fun loadNotes() { fromCache(); run("notes") { val n = api.notes(); if (c.cache.set("notes", n)) c.saveSoon(); notes = NoteRow.list(n) } }
 
@@ -110,9 +125,11 @@ class FsSocial(private val c: FellowshipController) {
         closeNote()
         noteInfo = false; noteErr = null; note = null
         ui.push(Page.Note(id))
-        scope.launch {
+        noteJob = scope.launch {
             try {
-                val n = SharedNote.of(api.note(id)) ?: throw FsError("This note is no longer shared with you.", 404)
+                val j = api.note(id)
+                ensureActive() // closed, or another note opened, while loading
+                val n = SharedNote.of(j) ?: throw FsError("This note is no longer shared with you.", 404)
                 note = n; noteTitle = n.title; noteBody = TextFieldValue(n.body)
                 live = LiveDoc(scope, api, n.id, object : LiveDocHost {
                     override fun get() = NoteText(noteTitle, noteBody.text)
@@ -126,8 +143,8 @@ class FsSocial(private val c: FellowshipController) {
                     override fun onStatus(text: String) { noteStatus = text }
                     override fun onRemote(n: JsonObject) { note = note?.copy(updated = n.l("updated") ?: note!!.updated, updatedBy = n["updatedByUser"].obj()?.s("name") ?: note!!.updatedBy, version = n.l("version") ?: note!!.version) }
                     override fun onGone() { ui.toast("This note is no longer shared with you.") }
-                }, c.now).start(n.version, n.title, n.body)
-            } catch (e: FsError) { if (e.signedOut) c.failed(e) else noteErr = err(e) }
+                }, c.now).also { it.visible = noteVisible }.start(n.version, n.title, n.body)
+            } catch (e: FsError) { ensureActive(); if (e.signedOut) c.failed(e) else noteErr = err(e) }
         }
     }
 
@@ -141,7 +158,12 @@ class FsSocial(private val c: FellowshipController) {
         live?.input()
     }
 
-    fun closeNote() { live?.stop(); live = null; note = null; notePeers = emptyList(); noteStatus = "Connecting\u2026" }
+    fun closeNote() {
+        noteJob?.cancel(); noteJob = null
+        live?.stop(); live = null // stop() reads the editor first, so its last edits are sent to the right note
+        note = null; noteTitle = ""; noteBody = TextFieldValue("")
+        notePeers = emptyList(); noteStatus = "Connecting\u2026"
+    }
 
     fun noteForChat(chatId: String) = run { val r = api.noteForChat(chatId); r.s("id")?.let { c.ui.closeAll(); c.closeRoom(); c.selectSection(Section.Notes); openNote(it) } }
     fun noteForFriend(u: String) = run { val r = api.noteForFriend(u); r.s("id")?.let { c.ui.closeAll(); c.selectSection(Section.Notes); openNote(it) } }
@@ -166,7 +188,7 @@ class FsSocial(private val c: FellowshipController) {
             if (n.isOwner) "Delete" else "Leave", danger = true) {
             run {
                 val r = api.deleteNote(n.id)
-                closeNote(); ui.pages.removeAll { it is Page.Note }
+                if (note?.id == n.id) { closeNote(); ui.remove { it is Page.Note } }
                 ui.flash("notes", if (r.b("left")) "You left the note." else "Note deleted.")
                 loadNotes()
             }

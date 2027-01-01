@@ -29,12 +29,13 @@ Rules: `core:model`, `core:network`, `core:bible` stay free of Android imports (
 User data stays in the web's **localStorage keys, same names, same JSON** (`WebKeys`). Room mirrors them
 (`web_kv` table); `WebStorageBridge` keeps both sides equal:
 
-- after every page load the page sends all Bibley keys → Room (the first one is the one-time import for existing
-  users); later web writes are picked up within ~0.4 s by a `localStorage.setItem` hook;
-- native writes (`KvStore.put`) are marked dirty and pushed into localStorage before any web screen opens; the page
-  then gets a `bibley-native-store` event `{keys:[…]}`;
-- an unpushed native change wins over an older web snapshot (`MirrorMerge`, unit-tested);
-- repositories edit the web's JSON objects in place, so fields they don't know survive.
+- after every page load the bridge reads the Bibley keys before pushing anything. Native screens wait for the
+  first completed import. Web changes and cloud pulls signal the bridge to read again;
+- a native edit enters Room's pending queue right away, even if the native screen stays open. Before pushing,
+  the bridge combines the change with the latest localStorage value and verifies that value at write time.
+  A quota or merge failure leaves the affected key pending without blocking other keys;
+- a fully empty snapshot restores the saved reader/study keys Room knows are durable. It does not restore old
+  sign-ins, credentials, or sync metadata. Repositories keep the web's original keys and JSON fields;
 - Data the web keeps in IndexedDB (not localStorage) is not mirrored into Room. A feature that needs it reads it on
   demand with `WebStorageBridge.exportIndexedDb(database, store)`, which returns the store as `[{key, value}]`.
 

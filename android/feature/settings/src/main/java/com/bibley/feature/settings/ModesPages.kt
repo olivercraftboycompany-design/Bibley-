@@ -46,9 +46,6 @@ internal fun modeIcon(id: String): ImageVector = when (id) {
     "prayer" -> SIcons.Pray; "lowdata" -> SIcons.CloudOff; else -> SIcons.Access
 }
 
-/** Opens Time with God in the web (bibley-device.js focus screen). */
-internal const val TIME_WITH_GOD_JS = "(function(){try{window.BibleyDevice.openFocus()}catch(e){}return true})()"
-
 /** setMode from a tap: writes, re-applies the web, and starts Time with God when Prayer asks for it. */
 internal fun SettingsController.applyMode(nav: Navigator, id: String) {
     scope.launch {
@@ -56,7 +53,7 @@ internal fun SettingsController.applyMode(nav: Navigator, id: String) {
         nav.runWeb(WebScripts.REAPPLY)
         if (id == "prayer") {
             val o = Modes.opts(repo.get().settings, "prayer")
-            if (o["start"].let { it is JsonPrimitive && it.content == "true" }) nav.openWeb(TIME_WITH_GOD_JS)
+            if (o["start"].let { it is JsonPrimitive && it.content == "true" }) nav.open(SettingsRoutes.TIME_WITH_GOD)
         }
     }
 }
@@ -153,7 +150,7 @@ internal fun ModeDetailPage(c: SettingsController, nav: Navigator, id: String) {
                 }
             }
         }
-        if (id == "prayer") BlockButton("Start Time with God now", SIcons.Moon, primary = true) { nav.openWeb(TIME_WITH_GOD_JS) }
+        if (id == "prayer") BlockButton("Start Time with God now", SIcons.Moon, primary = true) { nav.open(SettingsRoutes.TIME_WITH_GOD) }
         if (id == "night") BlockButton("Schedule Night mode", SIcons.Sunset) { nav.open(SettingsRoutes.MODES) }
     }
 }

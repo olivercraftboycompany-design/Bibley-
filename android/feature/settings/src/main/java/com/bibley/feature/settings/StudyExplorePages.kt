@@ -22,7 +22,7 @@ internal fun StudyPage(c: SettingsController, nav: Navigator) {
             Segmented(listOf("simple" to "Simple", "" to "Normal", "deep" to "Deep"), s.aiDepth) { v -> c.write(nav) { setAiDepth(v) } }
         }
         Group {
-            NavRow(SIcons.Notes, "Study Notebook", "Notebooks, templates, highlights") { nav.open(Routes.NOTES) }
+            NavRow(SIcons.Notes, "Study Notebook", "Notebooks, templates, highlights") { nav.open(Routes.NOTEBOOK, mapOf("nb" to "all")) }
             RowDivider()
             NavRow(SIcons.Star, "My Bible", "Highlights, notes and bookmarks") { nav.open(Routes.MY_BIBLE) }
             RowDivider()

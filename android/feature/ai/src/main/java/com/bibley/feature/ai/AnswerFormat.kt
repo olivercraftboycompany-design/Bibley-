@@ -7,8 +7,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** A Bible reference parsed the way the web's parseRef does: book index, chapter, first and last verse. */
-data class VerseRef(val bookIdx: Int, val chapter: Int, val from: Int, val to: Int) {
-    val label: String get() = "${Books[bookIdx].name} $chapter:$from" + if (to > from) "-$to" else ""
+data class VerseRef(val bookIdx: Int, val chapter: Int, val from: Int, val to: Int,
+                    /** Set for a range into a later chapter (Genesis 1:31-2:3); [to] is then the end of [chapter]. */
+                    val chapter2: Int = 0, val to2: Int = 0) {
+    val label: String get() = "${Books[bookIdx].name} $chapter:$from" + when { chapter2 > 0 -> "-$chapter2:$to2"; to > from -> "-$to"; else -> "" }
 }
 
 object Refs {
@@ -16,16 +18,49 @@ object Refs {
     val REF_RE = Regex("""\b((?:[123]|I{1,3}|First|Second|Third)\s?[A-Z][a-z]+|Song of (?:Solomon|Songs)|[A-Z][a-z]+)\.?\s(\d{1,3}):(\d{1,3})(?:\s?[-\u2010-\u2015]\s?(\d{1,3})(?::(\d{1,3}))?|,\s?(\d{1,3})(?![\d:]))?(?![\d:])""")
     val NOT_BOOK_WORDS = Regex("^(Chapter|Verse|Verses|Version|Page|Step|Part|Rule|Section|Room|Hour|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|At|By|In|On)$")
 
+    /** bibley-local-ai.js REF_RE (any capitals), plus a range into a later chapter. */
+    private val FIND_RE = Regex("""\b(?:([123]|iii|ii|i|first|second|third)\s*)?(song\s+of\s+(?:solomon|songs)|[a-z]+)\.?\s*(\d{1,3})(?:\s*:\s*(\d{1,3})(?:\s*[-\u2013\u2014]\s*(\d{1,3})(?:\s*:\s*(\d{1,3}))?)?)?(?!\d|:\d)""", RegexOption.IGNORE_CASE)
+
+    /** A range whose end is in [end]'s chapter or, with [endVerse], a later one. */
+    private fun range(b: Int, c: Int, v: Int, end: Int?, endVerse: Int?): VerseRef = when {
+        end == null -> VerseRef(b, c, v, v)
+        endVerse == null -> VerseRef(b, c, v, end.takeIf { it >= v } ?: v)
+        end == c -> VerseRef(b, c, v, endVerse.takeIf { it >= v } ?: v)
+        else -> VerseRef(b, c, v, VerseCounts.verses(b, c), end, endVerse)
+    }
+
+    /** Every reference typed in free text, in any case, as bibley-local-ai.js findByReference(), with where it was. */
+    fun find(text: String): List<Pair<VerseRef, IntRange>> {
+        val out = mutableListOf<Pair<VerseRef, IntRange>>()
+        var at = 0
+        while (true) {
+            val m = FIND_RE.find(text, at) ?: break
+            val (prefix, name, ch, v1, end, endVerse) = m.destructured
+            var b = if (prefix.isNotEmpty()) Books.indexOf("$prefix $name") else -1
+            var start = m.range.first
+            // "isaiah" also reads as the numeral "i" + "saiah": try the word whole.
+            if (b < 0 && prefix.isNotEmpty()) b = Books.indexOf(m.value.substring(0, m.groups[2]!!.range.last + 1 - m.range.first))
+            if (b < 0) { b = Books.indexOf(name); if (b >= 0) start = m.groups[2]!!.range.first }
+            val c = ch.toInt()
+            // Not a book: look again right after this word ("read 2 kings" must still be found).
+            if (b < 0) { at = m.groups[2]!!.range.last + 1; continue }
+            at = m.range.last + 1
+            if (c < 1 || c > Books[b].chapters || (v1.isEmpty() && name.length < 3)) continue
+            val ref = if (v1.isEmpty()) VerseRef(b, c, 0, 0) else range(b, c, v1.toInt(), end.toIntOrNull(), endVerse.toIntOrNull())
+            out += ref to (start..m.range.last)
+        }
+        return out
+    }
+
     /** "John 3:16", "Song of Songs 2:4", "1 Cor 13:4-7"; null when it isn't a real book / chapter. */
     fun parse(ref: String): VerseRef? {
-        val m = Regex("""^\s*(.+?)\.?\s+(\d{1,3})(?::(\d{1,3})(?:\s*[-\u2010-\u2015]\s*(\d{1,3}))?)?\s*$""").find(ref) ?: return null
+        val m = Regex("""^\s*(.+?)\.?\s+(\d{1,3})(?::(\d{1,3})(?:\s*[-\u2010-\u2015]\s*(\d{1,3})(?::(\d{1,3}))?)?)?\s*$""").find(ref) ?: return null
         val b = Books.indexOf(m.groupValues[1])
         if (b < 0) return null
         val c = m.groupValues[2].toInt()
         if (c < 1 || c > Books[b].chapters) return null
         val v = m.groupValues[3].toIntOrNull() ?: 1
-        val to = m.groupValues[4].toIntOrNull()?.takeIf { it >= v } ?: v
-        return VerseRef(b, c, v, to)
+        return range(b, c, v, m.groupValues[4].toIntOrNull(), m.groupValues[5].toIntOrNull())
     }
 
     /** bibley-app.js chatNavTarget: "open John 3", "go to Psalm 23:4", "take me to the book of Ruth 2". */
@@ -107,10 +142,6 @@ object AnswerFormat {
     /** The web's b3Extras suggestion chips. */
     fun chips(suggest: List<String>): String = if (suggest.isEmpty()) "" else
         "<div class=\"b3-sugg\">" + suggest.joinToString("") { "<button type=\"button\" class=\"b3-chip\" data-q=\"${esc(it)}\">${esc(it)}</button>" } + "</div>"
-
-    /** bibley-app.js CRISIS_RE / CRISIS_NOTE (used when BibleySafety isn't loaded): a crisis question gets help, not an AI answer. */
-    val CRISIS_RE = Regex("""\b(kill(ing)? myself|suicid|end (it all|my life)|want to die|wanna die|self[- ]?harm|cut(ting)? myself|hurt(ing)? myself|(want|wanna) to disappear|no reason to live|better off without me)""", RegexOption.IGNORE_CASE)
-    const val CRISIS_NOTE = "<div class=\"u-blc-ff8a7a scripture-source\" data-bsafe=\"selfharm\"><div class=\"ref\">You matter \u2014 please reach out</div><div class=\"text\">Are you safe right now? If you might hurt yourself or you're in danger, call 911. In the US you can call or text <b>988</b> any time (Suicide &amp; Crisis Lifeline), or text HOME to 741741. Please tell a parent, pastor, school counselor or another trusted adult today.</div></div>"
 }
 
 /** One piece of a message as the native chat draws it. */
@@ -130,7 +161,7 @@ data class Rendered(val body: List<Seg>, val notes: List<String>, val sources: L
  * and hidden state are left out, like the web's chatTurn does.
  */
 object HtmlView {
-    private val SKIP = setOf("b3-st", "ai-bible-text", "vref-text", "ai-json-bad", "lai-theo", "gm-need")
+    private val SKIP = setOf("bsafe-act", "b3-st", "ai-bible-text", "vref-text", "ai-json-bad", "lai-theo", "gm-need")
     private val BLOCK = setOf("div", "p", "li", "ul", "ol", "section", "details", "summary", "h1", "h2", "h3", "h4", "blockquote", "tr")
 
     fun user(text: String) = Rendered(listOf(Seg.Text(text)), emptyList(), emptyList(), emptyList())
@@ -194,7 +225,10 @@ object HtmlView {
                         f.cls.contains("ai-engine-note") && noteBuf != null -> { noteBuf.toString().trim().takeIf { it.isNotEmpty() }?.let { notes += it }; noteBuf = null }
                         f.tag == "button" && refBuf != null -> {
                             val label = refBuf.toString()
-                            emit2(body, Seg.Ref(label, decode(refAttrs["data-ref"] ?: label), refAttrs["data-known"] != "0"), bold())
+                            val ref = decode(refAttrs["data-ref"] ?: label)
+                            // A known book is not enough: John 3:99 must not look like a real link.
+                            val real = refAttrs["data-known"] != "0" && Refs.parse(ref)?.let(VerseCounts::exists) == true
+                            emit2(body, Seg.Ref(label, ref, real), bold())
                             refBuf = null
                         }
                         f.tag == "button" && chipBuf != null -> { chips += chipQ.ifBlank { chipBuf.toString().trim() }; chipBuf = null }
@@ -209,6 +243,8 @@ object HtmlView {
         if (tidy.firstOrNull() is Seg.Text) tidy[0] = (tidy[0] as Seg.Text).let { it.copy(text = it.text.trimStart()) }
         if (tidy.lastOrNull() is Seg.Text) tidy[tidy.size - 1] = (tidy.last() as Seg.Text).let { it.copy(text = it.text.trimEnd()) }
         val merged = tidy.map { if (it is Seg.Text) it.copy(text = it.text.replace(Regex("\n{3,}"), "\n\n")) else it }.filter { it !is Seg.Text || it.text.isNotEmpty() }
+        val missing = merged.filterIsInstance<Seg.Ref>().filter { !it.known }.map { it.label }.distinct()
+        if (missing.isNotEmpty()) notes += missing.joinToString(", ") + (if (missing.size == 1) " isn't" else " aren't") + " in the Bible, so don't rely on " + (if (missing.size == 1) "it." else "them.")
         return Rendered(merged, notes, sources, chips)
     }
 

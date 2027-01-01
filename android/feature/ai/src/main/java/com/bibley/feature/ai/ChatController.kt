@@ -46,7 +46,7 @@ class ChatController(
     private val cloud: CloudAi,
     private val phone: PhoneEngine?,
     private val reading: suspend () -> ReadingContext,
-    private val effects: ChatEffects,
+    var effects: ChatEffects,
     private val clock: () -> Long = System::currentTimeMillis,
     /** The native engine for the On-device models (null: not on this device). */
     private val onDevice: OnDeviceEngine? = null,
@@ -110,23 +110,30 @@ class ChatController(
     private fun render(m: StoredMessage) = UiMessage(++keySeq, if (m.role == "user") "user" else "ai",
         if (m.role == "user") HtmlView.user(m.text) else HtmlView.parse(m.text, m.sources))
 
-    fun switchTo(id: String) = scope.launch { if (!busy && id != activeId) open(id) }
+    fun switchTo(id: String) = history { if (!busy && id != activeId) open(id) }
 
-    fun newChat() = scope.launch {
-        if (busy) return@launch
+    /** A chat-history action: a failing store shows a line on screen instead of closing the app. */
+    private fun history(block: suspend () -> Unit) = scope.launch {
+        try { block(); if (loadError == HISTORY_ERROR) loadError = null }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { loadError = HISTORY_ERROR }
+    }
+
+    fun newChat() = history {
+        if (busy) return@history
         val c = store.create(ChatStore.NEW_TITLE)
         conversations = store.list()
         open(c.id)
     }
 
-    fun rename(id: String, title: String) = scope.launch {
-        val t = title.trim().ifEmpty { return@launch }
+    fun rename(id: String, title: String) = history {
+        val t = title.trim().ifEmpty { return@history }
         store.rename(id, t); conversations = store.list()
     }
 
     /** As the web: deleting the last conversation leaves a fresh "Study Chat". */
-    fun delete(id: String) = scope.launch {
-        if (busy) return@launch
+    fun delete(id: String) = history {
+        if (busy) return@history
         store.delete(id)
         var list = store.list()
         if (list.isEmpty()) list = listOf(store.create(ChatStore.DEFAULT_TITLE))
@@ -157,10 +164,14 @@ class ChatController(
 
     fun stop() {
         stopped = true
-        // The phone engine finishes with what it has written; a cloud stream is cancelled and its words so far kept.
+        // The phone engine finishes with what it has written (or gives up a model still loading); a cloud stream is
+        // cancelled and its words so far kept.
         phoneStop?.let { it(); return }
         job?.cancel()
     }
+
+    /** Returns when the answer being written (if any) is saved. */
+    suspend fun awaitIdle() { job?.join() }
 
     fun act(a: MsgAction, key: Long) {
         when (a) {
@@ -176,34 +187,56 @@ class ChatController(
 
     private fun ask(q: String, retry: Boolean) {
         val convo = activeId ?: return
+        // Safety first, before any mode, command or model: a crisis or abuse message only ever gets the help card.
+        val safety = Safety.check(q)
+        if (safety?.level == "crisis") { showHelp(convo, q, safety.kind, retry); return }
+        val topic = if (safety != null) Safety.TOPIC_NOTE else ""
         if (mode == ChatMode.ON_DEVICE && onDevice == null && bibley3 == null) { effects.askOnWeb(q, convo); return }
         busy = true; stopped = false
         job = scope.launch {
             try {
                 if (!retry) addSaved(convo, "user", q)
-                if (AnswerFormat.CRISIS_RE.containsMatchIn(q)) { addSaved(convo, "ai", AnswerFormat.CRISIS_NOTE); return@launch }
                 Refs.navTarget(q)?.let { nav ->
                     val name = nav.label.substringBefore(":") + if (nav.from > 0) ":${nav.from}" else ""
                     addSaved(convo, "ai", "Opened ${AnswerFormat.esc(name)}.")
                     effects.openRef(nav)
                     return@launch
                 }
-                val history = store.messages(convo).let { if (it.lastOrNull()?.role == "user") it.dropLast(1) else it }
+                // Earlier crisis turns and their help cards are never sent on to a model (bibley-app.js aiHist()).
+                val stored = try { store.messages(convo) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { loadError = HISTORY_ERROR; emptyList() }
+                val history = stored.let { if (it.lastOrNull()?.role == "user") it.dropLast(1) else it }
+                    .filterNot { Safety.isSafetyTurn(it.role, it.text) }
                 when (mode) {
-                    ChatMode.PHONE -> askPhone(convo, q, history)
-                    ChatMode.ON_DEVICE -> askOnDevice(convo, q, history)
-                    else -> askCloud(convo, q, history)
+                    ChatMode.PHONE -> askPhone(convo, q, history, topic)
+                    ChatMode.ON_DEVICE -> askOnDevice(convo, q, history, topic)
+                    else -> askCloud(convo, q, history, topic)
                 }
-            } finally {
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { note("Bibley couldn't answer that just now (${e.message}).", MsgAction.Retry(q)) }
+            finally {
                 live = null; status = null; busy = false; job = null; phoneStop = null
             }
         }
     }
 
+    private fun showHelp(convo: String, q: String, kind: String, retry: Boolean) {
+        busy = true
+        job = scope.launch {
+            try {
+                if (!retry) addSaved(convo, "user", q)
+                addSaved(convo, "ai", Safety.cardHtml(kind))
+            } finally { busy = false; job = null }
+        }
+    }
+
+    /** On screen first, saved second: a history error must never lose an answer or keep the help card from showing. */
     private suspend fun addSaved(convo: String, role: String, text: String, sources: List<Source> = emptyList()) {
-        store.add(convo, role, text, sources)
-        messages += UiMessage(++keySeq, role, if (role == "user") HtmlView.user(text) else HtmlView.parse(text, sources))
-        if (role == "user") autoTitle(convo, text)
+        if (activeId == convo) messages += UiMessage(++keySeq, role, if (role == "user") HtmlView.user(text) else HtmlView.parse(text, sources))
+        try {
+            store.add(convo, role, text, sources)
+            if (role == "user") autoTitle(convo, text)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { loadError = HISTORY_ERROR }
     }
 
     /** bibley-app.js addMsg: the first question names a "New conversation" / "Study Chat". */
@@ -224,21 +257,28 @@ class ChatController(
         while (true) { delay(1000); val s = ((clock() - t0) / 1000).toInt(); if (live == null && s >= 6) status = "Thinking (${s}s)" }
     }
 
-    private suspend fun askCloud(convo: String, q: String, history: List<StoredMessage>) {
+    private suspend fun askCloud(convo: String, q: String, history: List<StoredMessage>, topic: String) {
         val r = reading(); val depth = config.depth(); val eng = config.engine()
         val tick = thinkingTicker()
         var extra = ""
         try {
+            // Bibley Cloud refuses a blocked account itself; Bibley API can't, so ask first.
+            if (config.cloudBlockedRemembered() || (config.tier() == CloudTier.BIBLEY_API && cloud.blocked(config))) {
+                tick.cancel(); askBlocked(convo, q, history, topic); return
+            }
             val token = config.cloudToken()
             if (config.tier() == CloudTier.BIBLEY_CLOUD && token != null) {
                 try {
                     val rep = cloud.askCloud(token, eng.bc, Prompts.cloudContext(r, depth), Prompts.cloudMessages(history, q))
                     tick.cancel()
-                    addSaved(convo, "ai", AnswerFormat.toHtml(AnswerFormat.displayText(rep.text)) + AnswerFormat.note(rep.note) + AnswerFormat.chips(rep.suggest))
+                    // The server runs the same safety check; when it answers with help options, show the card.
+                    rep.safety?.let { addSaved(convo, "ai", Safety.cardHtml(it)); return }
+                    addSaved(convo, "ai", topic + AnswerFormat.toHtml(AnswerFormat.displayText(rep.text)) + AnswerFormat.note(rep.note) + AnswerFormat.chips(rep.suggest))
                     return
                 } catch (e: CloudError) {
                     if (e.fallbackLocal) {
                         config.pauseCloud(e.resetAt, e.code)
+                        if (e.code == "blocked") { tick.cancel(); refreshBadge(); askBlocked(convo, q, history, topic); return }
                         extra = CloudAi.capNote(e, resetText(e.resetAt)) + " ${eng.apiName} answered instead."
                         refreshBadge()
                     } else if (!e.offline) extra = "Bibley Cloud couldn't answer just now, so ${eng.apiName} answered."
@@ -250,12 +290,12 @@ class ChatController(
             }
             tick.cancel()
             val shown = AnswerFormat.displayText(text)
-            addSaved(convo, "ai", AnswerFormat.toHtml(shown) + AnswerFormat.note("${eng.apiName} \u00b7 Bibley API") +
+            addSaved(convo, "ai", topic + AnswerFormat.toHtml(shown) + AnswerFormat.note("${eng.apiName} \u00b7 Bibley API") +
                 (if (extra.isNotEmpty()) AnswerFormat.note(extra) else "") + (if (stopped) AnswerFormat.note("Stopped.") else ""))
         } catch (e: kotlinx.coroutines.CancellationException) {
             tick.cancel()
             val partial = live
-            if (stopped && !partial.isNullOrBlank()) scope.launch { addSaved(convo, "ai", AnswerFormat.toHtml(partial) + AnswerFormat.note("Stopped.")) }
+            if (stopped && !partial.isNullOrBlank()) scope.launch { addSaved(convo, "ai", topic + AnswerFormat.toHtml(partial) + AnswerFormat.note("Stopped.")) }
             throw e
         } catch (e: CloudError) {
             tick.cancel()
@@ -264,7 +304,7 @@ class ChatController(
         } finally { tick.cancel() }
     }
 
-    private suspend fun askPhone(convo: String, q: String, history: List<StoredMessage>) {
+    private suspend fun askPhone(convo: String, q: String, history: List<StoredMessage>, topic: String) {
         val ph = phone ?: return note("Phone AI is only in the Bibley Android app.")
         val ready = ph.readyModels()
         if (ready.isEmpty()) {
@@ -274,14 +314,16 @@ class ChatController(
         }
         val pm = ready.firstOrNull { it.recommended } ?: ready.first()
         config.markPrivate(convo)
-        val msgs = Prompts.phoneMessages(q, history, reading(), config.depth())
+        val verses = runCatching { namedVerses(q) }.getOrDefault(emptyList())
+        val msgs = Prompts.phoneMessages(q, history, reading(), config.depth(), verses)
         val rid = "bq${++keySeq}-${clock()}"
         status = "Starting ${pm.name} on this phone\u2026"
         val text = StringBuilder()
         val done = CompletableDeferred<PhoneEvent>()
-        phoneStop = { ph.stop() }
+        val gate = LoadGate(done) { ph.stop() }
+        phoneStop = gate::stop
         ph.generate(rid, Prompts.toJson(msgs).toString(), "{\"model\":\"${pm.id}\",\"maxTokens\":768,\"temperature\":0.3}") { ev ->
-            when (ev) {
+            if (gate.pass(ev)) when (ev) {
                 is PhoneEvent.Loading -> status = "Loading ${pm.name}\u2026"
                 is PhoneEvent.Token -> { text.append(ev.text); live = AnswerFormat.stripThink(text.toString()) }
                 is PhoneEvent.Done, is PhoneEvent.Failed -> done.complete(ev)
@@ -289,6 +331,7 @@ class ChatController(
         }
         val end = try { done.await() } catch (e: kotlinx.coroutines.CancellationException) { ph.stop(); throw e }
         val answer = AnswerFormat.stripThink(text.toString()).trim()
+        if (stopped && answer.isEmpty()) { addSaved(convo, "ai", "(stopped)" + AnswerFormat.note("Stopped.")); return }
         if (end is PhoneEvent.Failed && answer.isEmpty()) {
             note("${pm.name} couldn't answer on this phone (${end.message.take(160)}).", MsgAction.Retry(q), MsgAction.PhoneModels)
             return
@@ -298,26 +341,33 @@ class ChatController(
                 (if (d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") +
                 " \u00b7 nothing was sent to a server"
         } ?: "${pm.name} \u00b7 on this phone \u00b7 nothing was sent to a server"
-        addSaved(convo, "ai", AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+        addSaved(convo, "ai", topic + AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
     }
 
     /** bibley-gemma.js ask(): the picked On-device model, natively; with none downloaded, Bibley 3.0's look-ups. */
-    private suspend fun askOnDevice(convo: String, q: String, history: List<StoredMessage>) {
+    /** Cloud AI is off for this account: Bibley on this phone answers, as on the web. */
+    private suspend fun askBlocked(convo: String, q: String, history: List<StoredMessage>, topic: String) =
+        askOnDevice(convo, q, history, topic, CloudAi.capNote(CloudError("blocked", "blocked"), ""))
+
+    private suspend fun askOnDevice(convo: String, q: String, history: List<StoredMessage>, topic: String, cloudOff: String = "") {
+        val offNote = if (cloudOff.isEmpty()) "" else AnswerFormat.note(cloudOff)
         val m = onDeviceModel()
         val e = onDevice
         if (m == null || e == null) {
             val b3 = bibley3
-            if (b3 == null) { note("Download an On-device model first.", MsgAction.OnDeviceModels, MsgAction.AskWeb(q)); return }
+            val web = if (cloudOff.isEmpty()) arrayOf<MsgAction>(MsgAction.AskWeb(q)) else emptyArray()
+            if (b3 == null) { note("$cloudOff Download an On-device model first.".trim(), MsgAction.OnDeviceModels, *web); return }
             config.markPrivate(convo)
             status = "Looking it up on this phone\u2026"
-            val a = try { b3.answer(q) } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
+            val earlier = history.filter { it.role != "user" }.map { m -> B3Turn(HtmlView.parse(m.text).plain, m.sources.map { it.ref }) }
+            val a = try { b3.answer(q, earlier) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
             if (a.needsWeb) {
-                note("${Bibley3.NAME} on this phone answers with verse and word look-ups. This question needs its full language model: download an On-device model, or ask it in the web chat.",
-                    MsgAction.OnDeviceModels, MsgAction.AskWeb(q))
+                note("$cloudOff ${Bibley3.NAME} on this phone answers with verse and word look-ups. This question needs its full language model: download an On-device model".trim() +
+                    (if (cloudOff.isEmpty()) ", or ask it in the web chat." else "."), MsgAction.OnDeviceModels, *web)
                 return
             }
             val sources = a.refs.take(3).map { Source(it.nice, it.text) }
-            addSaved(convo, "ai", AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
+            addSaved(convo, "ai", topic + AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + offNote + AnswerFormat.chips(a.suggest), sources)
             return
         }
         config.markPrivate(convo)
@@ -333,10 +383,11 @@ class ChatController(
             status = "Starting ${m.name} on this phone\u2026"
             val sb = StringBuilder()
             val done = CompletableDeferred<PhoneEvent>()
-            phoneStop = { e.stop() }
+            val gate = LoadGate(done) { e.stop() }
+            phoneStop = gate::stop
             e.generate(rid, m.id, Prompts.toJson(msgs).toString(),
                 "{\"maxTokens\":${m.maxNew},\"temperature\":0.3,\"topK\":40,\"topP\":0.9,\"nCtx\":${m.nCtx}}") { ev ->
-                when (ev) {
+                if (gate.pass(ev)) when (ev) {
                     is PhoneEvent.Loading -> status = "Loading ${m.name}\u2026"
                     is PhoneEvent.Token -> { sb.append(ev.text); live = AnswerFormat.stripThink(sb.toString()) }
                     is PhoneEvent.Done, is PhoneEvent.Failed -> done.complete(ev)
@@ -345,6 +396,7 @@ class ChatController(
             end = try { done.await() } catch (x: kotlinx.coroutines.CancellationException) { e.stop(); throw x }
             text = AnswerFormat.stripThink(sb.toString()).replace(Regex("</?(?:end_of_turn|start_of_turn)>"), "").trim()
         }
+        if (stopped && text.isEmpty()) { addSaved(convo, "ai", "(stopped)" + AnswerFormat.note("Stopped.")); return }
         if (end is PhoneEvent.Failed && text.isEmpty()) {
             note("${m.name} couldn't answer on this phone (${(end as PhoneEvent.Failed).message.take(160)}).", MsgAction.Retry(q), MsgAction.OnDeviceModels)
             return
@@ -352,7 +404,34 @@ class ChatController(
         val d = end as? PhoneEvent.Done
         val engine = "${m.name} \u00b7 on this phone (processor)" +
             (if (d != null && d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") + " \u00b7 nothing was sent to a server"
-        addSaved(convo, "ai", AnswerFormat.toHtml(text.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+        addSaved(convo, "ai", topic + AnswerFormat.toHtml(text.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine) + offNote)
+    }
+
+    /**
+     * Stop while a model is still loading: the load can't be interrupted, so stop waiting for it at once and stop the
+     * engine again as soon as this request starts writing.
+     */
+    private class LoadGate(private val done: CompletableDeferred<PhoneEvent>, private val stopEngine: () -> Unit) {
+        private var writing = false
+        private var gaveUp = false
+        private var stoppedLate = false
+
+        fun stop() {
+            stopEngine()
+            if (!writing) { gaveUp = true; done.complete(PhoneEvent.Failed("stopped")) }
+        }
+
+        /** False for events of a request that was given up. */
+        fun pass(ev: PhoneEvent): Boolean {
+            // Once only: a late second stop could hit the next request.
+            if (gaveUp) { if (ev is PhoneEvent.Token && !stoppedLate) { stoppedLate = true; stopEngine() }; return false }
+            if (ev is PhoneEvent.Token) writing = true
+            return true
+        }
+    }
+
+    private companion object {
+        const val HISTORY_ERROR = "Your chat history couldn't be read or saved just now."
     }
 
     private fun resetText(t: Long?): String =
