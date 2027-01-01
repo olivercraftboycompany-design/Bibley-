@@ -426,7 +426,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
             Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(),
                 style = TextStyle(fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 2.2.sp, color = c.gold.copy(alpha = if (c.isDark) 0.75f else 0.92f),
                     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
-                modifier = Modifier.padding(bottom = 6.dp).clickable(onClick = onVersion))
+                modifier = Modifier.padding(bottom = 1.dp).clickable(onClick = onVersion))
             Text(buildAnnotatedString {
                 append(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name)
                 append(" ")
@@ -437,7 +437,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
             Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter)
             val label = if (marked) "Remove chapter bookmark" else "Bookmark this chapter"
             Box(Modifier.height(34.dp).clip(CircleShape).background(if (marked) c.gold else c.pill).border(1.dp, c.pillLine, CircleShape)
-                .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }.padding(horizontal = 12.dp),
+                .clickable(role = Role.Button) { rc.toggleBookmark() }.semantics { contentDescription = label }.padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center) {
                 Text(if (marked) "Bookmarked" else "Bookmark", fontFamily = BibleyFonts.Fraunces, fontSize = 12.5.sp, color = if (marked) c.onGold else c.goldSoft)
             }

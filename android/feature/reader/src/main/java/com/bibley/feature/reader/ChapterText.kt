@@ -112,7 +112,7 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
             when (b) {
                 is Block.Heading -> if (b.kind == "s") {
                     // The website's section head (.bx-sec-h): the title with a small chevron after it.
-                    Row(Modifier.fillMaxWidth().padding(top = if (b === bl.first()) 0.dp else 22.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(top = if (b === bl.first()) 0.dp else 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(b.text, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 15.8.sp, lineHeight = 20.6.sp,
                             letterSpacing = 0.08.sp, color = c.ink, modifier = Modifier.weight(1f, fill = false))
                         Icon(WebIcons.SectionChevron, contentDescription = null, tint = c.ink.copy(alpha = 0.4f), modifier = Modifier.padding(start = 6.dp).size(16.dp))
@@ -149,7 +149,7 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                         onReading(y + (l.getCursorRect(from.coerceIn(0, last)).top + l.getCursorRect(to.coerceIn(0, last)).bottom) / 2)
                     }
                     ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
-                        modifier = width.onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
+                        modifier = width.padding(end = 3.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
                         val word = p.words.firstOrNull { off in it.first }?.second
                         if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let {
                             val l = layout
@@ -184,7 +184,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold, fontWeight = FontWeight.SemiBold, fontFamily = BibleyFonts.Fraunces)) {
                 append(label)
             }
-            append("\u2009")
+            append("\u202f")
             val red = if (d.redOn) d.red(v.number) else null
             val spans: List<IntRange> = when {
                 red == null -> emptyList()
