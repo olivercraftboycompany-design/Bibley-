@@ -186,7 +186,8 @@ class TextAi(
             try {
                 val r = l(system, user, minOf(480, maxTokens))
                 if (r != null && r.text.isNotBlank() && accept(r.text)) return r
-            } catch (e: Exception) { if (last == null) last = e }
+            } catch (_: Exception) { // keep the cloud error: it says what to fix (offline, busy)
+            }
         }
         throw last ?: IllegalStateException("no-ai")
     }
