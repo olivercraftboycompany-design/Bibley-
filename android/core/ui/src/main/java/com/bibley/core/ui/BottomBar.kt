@@ -1,5 +1,6 @@
 package com.bibley.core.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -62,7 +63,7 @@ object DockArrows {
 @Composable
 private fun DockArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, turn: Float, onClick: () -> Unit) {
     val c = Bibley.colors
-    Surface(Modifier.size(44.dp), shape = CircleShape, color = c.float, border = BorderStroke(1.dp, c.pillLine), shadowElevation = 6.dp) {
+    Surface(Modifier.size(40.dp), shape = CircleShape, color = c.float, border = BorderStroke(1.dp, c.pillLine), shadowElevation = 6.dp) {
         Box(Modifier.clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = c.ink, modifier = Modifier.size(20.dp).rotate(turn))
         }
@@ -72,10 +73,13 @@ private fun DockArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 @Composable
 fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Tab> = BibleyTabs, badges: Map<String, Int> = emptyMap(), showLabels: Boolean = true) {
     val c = Bibley.colors
+    // The website's dock depends on width: a narrow phone (or large text) keeps Notes under More.
+    val narrow = LocalConfiguration.current.screenWidthDp < 400 || LocalDensity.current.fontScale > 1.15f
+    val shown = if (narrow && tabs.size > 6) tabs.filter { it.route != Routes.NOTES } else tabs
     // Ember: one floating pill, no bar behind it; the selected tab is a filled pill.
     val arrows = DockArrows.chapter
-    Row(Modifier.fillMaxWidth().background(c.background).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(c.background).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         if (arrows != null) DockArrow(BibleyIcons.Back, "Previous chapter", 0f, arrows.first)
         Surface(Modifier.weight(1f, fill = false).widthIn(max = 720.dp).fillMaxWidth(), shape = CircleShape, color = c.float, border = BorderStroke(1.dp, c.pillLine), shadowElevation = 6.dp) {
             // Labels shrink together until the longest fits its tab, whatever the screen, font or display size.
@@ -83,12 +87,12 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
             val density = LocalDensity.current
             val base = LocalTextStyle.current.merge(TextStyle(fontSize = 9.5.sp, letterSpacing = (-0.2).sp, fontFamily = BibleyFonts.SourceSerif))
             BoxWithConstraints(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
-                val room = constraints.maxWidth.toFloat() / tabs.size.coerceAtLeast(1) - with(density) { 5.dp.toPx() }
-                val widest = tabs.maxOfOrNull { measurer.measure(it.label, base, maxLines = 1, softWrap = false).size.width } ?: 0
+                val room = constraints.maxWidth.toFloat() / shown.size.coerceAtLeast(1) - with(density) { 5.dp.toPx() }
+                val widest = shown.maxOfOrNull { measurer.measure(it.label, base, maxLines = 1, softWrap = false).size.width } ?: 0
                 val fit = if (widest > room && widest > 0) room / widest else 1f
                 val labelStyle = base.copy(fontSize = base.fontSize * fit, letterSpacing = base.letterSpacing * fit)
                 Row(horizontalArrangement = Arrangement.SpaceEvenly) {
-                    tabs.forEach { t ->
+                    shown.forEach { t ->
                         val on = t.route == selected
                         val tint = if (on) c.onAction else if (c.isDark) c.inkSoft else c.ink
                         // Plans carries the web's amber flame.

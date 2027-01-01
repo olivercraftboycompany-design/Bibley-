@@ -18,6 +18,12 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
     val maps = s.explore("maps")
     val cfa = when { s.fathersLibrary && s.summaLibrary -> "Church Fathers & Summa"; s.fathersLibrary -> "Church Fathers"; s.summaLibrary -> "Summa Theologica"; else -> null }
     return listOf(
+        // The website's More tab starts with these four.
+        "More" to listOfNotNull(
+            MoreItem("notes", "Notes", SIcons.Notes, Routes.NOTES), MoreItem("writings", "Writings", SIcons.Book, Routes.WRITINGS),
+            MoreItem("progress", "Progress", SIcons.Check, Routes.PROGRESS).takeIf { s.progressOn },
+            MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
+        ),
         "Read" to listOf(
             MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart, Routes.LIKED),
             MoreItem("bm", "Bookmark this chapter", SIcons.Bookmark), MoreItem("cmp", "Compare translations", SIcons.Compare),
@@ -43,14 +49,13 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
             MoreItem("wisdom", "Daily dose of wisdom", SIcons.Bulb, Routes.REF_WISDOM),
         ),
         "Go to" to listOf(
-            MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE), MoreItem("notes", "Notes", SIcons.Notes, Routes.NOTES),
-            MoreItem("notebook", "Study Notebook", SIcons.Notes, Routes.NOTEBOOK, mapOf("nb" to "all")), MoreItem("writings", "Writings", SIcons.Book, Routes.WRITINGS),
+            MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE), 
+            MoreItem("notebook", "Study Notebook", SIcons.Notes, Routes.NOTEBOOK, mapOf("nb" to "all")),
             MoreItem("plans", "Plans", SIcons.Flame, Routes.PLANS), MoreItem("fellowship", "Fellowship", SIcons.Chat, Routes.FELLOWSHIP),
             MoreItem("ai", "Study Assistant", SIcons.Chip, Routes.AI),
         ),
         "App" to listOf(
             MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone, SettingsRoutes.VERSE_WALLPAPER),
-            MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
         ),
     )
 }

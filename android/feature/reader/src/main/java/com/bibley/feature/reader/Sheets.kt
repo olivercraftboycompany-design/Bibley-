@@ -1,5 +1,6 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.platform.LocalConfiguration
 import com.bibley.core.ui.BibleyFonts
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
@@ -223,11 +224,12 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
                     Spacer(Modifier.height(14.dp))
                     // five to a row, as on the website; the last row keeps the same column width
                     val tiles = actions + listOfNotNull(("Remove highlight" to { onColor(null) }).takeIf { color != null }, "More\u2026" to onMore)
+                    val cols = if (LocalConfiguration.current.screenWidthDp < 400) 4 else 5
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tiles.chunked(5).forEach { row ->
+                        tiles.chunked(cols).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 row.forEach { (label, go) -> ActionTile(label, Modifier.weight(1f), go) }
-                                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
