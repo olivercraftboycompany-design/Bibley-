@@ -29,6 +29,7 @@ class RoutesTest {
         assertEquals(RefRoutes.WISDOM, Routes.REF_WISDOM)
         assertEquals(RefRoutes.MAPS, Routes.REF_MAPS)
         assertEquals(RefRoutes.WORDS, Routes.REF_WORDS)
+        assertEquals(RefRoutes.LEXICON_WORD, Routes.REF_WORD)
     }
 
     @Test fun everyEntryPointIsNative() {

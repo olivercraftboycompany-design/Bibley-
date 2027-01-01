@@ -85,7 +85,14 @@ internal fun DataPage(c: SettingsController, nav: Navigator) {
     if (bad) BibleyDialog("Not a Bibley backup", "That file isn't a Bibley backup.", confirmLabel = "OK", dismissLabel = null, onConfirm = { bad = false }, onDismiss = { bad = false })
     confirm?.let { t ->
         BibleyDialog("Import this backup?", "Its highlights, notes, notebook, plans and memory verses are added to what's on this phone.", confirmLabel = "Import",
-            onConfirm = { confirm = null; nav.runWeb(Backup.importJs(t)); Notice.show("Backup imported \u2713") }, onDismiss = { confirm = null })
+            onConfirm = {
+                confirm = null
+                scope.launch {
+                    val response = c.webQuery(nav, { Backup.importJs(t, it) })
+                    Notice.show(if (Backup.importAcknowledged(response)) "Bibley accepted the backup. Check your restored data."
+                        else "Bibley couldn't confirm the import. Try again once the reader has loaded.")
+                }
+            }, onDismiss = { confirm = null })
     }
 }
 

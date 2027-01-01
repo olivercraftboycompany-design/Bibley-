@@ -7,6 +7,13 @@ import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +29,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.bibley.core.bible.OriginalWord
 import com.bibley.core.bible.ReaderExtras
 import com.bibley.core.bible.RedLetter
 import com.bibley.core.model.Chapter
@@ -51,7 +59,15 @@ data class ChapterDecor(
     val isKjv: Boolean = false,
     val selected: Int? = null,
     val reading: Int? = null,
+    val flash: Set<Int> = emptySet(),
+    /** Original-language words per verse: tapping one opens its dictionary entry. */
+    val words: Map<Int, List<OriginalWord>> = emptyMap(),
+    val t4t: Boolean = false,
 )
+
+private val T4T_FIGURE = Regex("\\[(APO|CHI|DOU|EUP|HEN|HYP|IDM|IRO|LIT|MET|MTY|PRS|RHQ|SIM|SYM|SAR|SYN|TRI|SIL)]")
+// Android's regex engine (ICU) rejects a bare closing brace that desktop Java accepts: keep it escaped.
+private val T4T_ASIDE = Regex("\\{[^}]*\\}|\u25c4[^\u25ba]*\u25ba|<[^>]*>")
 
 private sealed interface Block {
     data class Heading(val text: String, val kind: String) : Block
@@ -78,7 +94,8 @@ private fun blocks(ch: Chapter, sections: List<Pair<Int, String>>): List<Block> 
 }
 
 @Composable
-fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, modifier: Modifier = Modifier, onWord: (OriginalWord) -> Unit = {},
+                focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}) {
     val c = Bibley.colors
     val body = MaterialTheme.typography.bodyLarge
     val bl = remember(chapter, decor.sections) { blocks(chapter, decor.sections) }
@@ -93,9 +110,33 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
                 )
                 is Block.Para -> {
-                    val (text, starts) = remember(b, decor, c) { paragraph(b.verses, decor, c) }
-                    ClickableText(text, style = body.copy(color = c.ink), modifier = Modifier.padding(vertical = 2.dp)) { off ->
-                        starts.lastOrNull { it.first <= off }?.let { onVerse(it.second) }
+                    val p = remember(b, decor, c) { paragraph(b.verses, decor, c) }
+                    // A right-to-left paragraph has to start at the right edge, so it takes the full width.
+                    val width = if (decor.words.isNotEmpty()) Modifier.fillMaxWidth() else Modifier
+                    var layout by remember(b) { mutableStateOf<TextLayoutResult?>(null) }
+                    var paraTop by remember(b) { mutableStateOf<Float?>(null) }
+                    // A combined verse ("17-18") is found by the last verse that starts at or before the wanted one.
+                    val at = focus?.let { f -> p.starts.firstOrNull { (_, n) -> b.verses.any { it.number == n && f in n..(it.range?.last ?: n) } }?.first }
+                    LaunchedEffect(at, layout, paraTop) {
+                        val l = layout ?: return@LaunchedEffect
+                        val y = paraTop ?: return@LaunchedEffect
+                        if (at != null) onFocus(y + l.getCursorRect(at).top)
+                    }
+                    // Read-aloud moved to a verse in this paragraph: report the middle of it, once per verse.
+                    val spoken = decor.reading?.let { r -> p.starts.indexOfFirst { (_, n) -> b.verses.any { it.number == n && r in n..(it.range?.last ?: n) } } } ?: -1
+                    LaunchedEffect(decor.reading.takeIf { spoken >= 0 }, layout == null, paraTop == null) {
+                        val l = layout ?: return@LaunchedEffect
+                        val y = paraTop ?: return@LaunchedEffect
+                        if (spoken < 0) return@LaunchedEffect
+                        val from = p.starts[spoken].first
+                        val to = (p.starts.getOrNull(spoken + 1)?.first ?: p.text.length) - 1
+                        val last = l.layoutInput.text.length
+                        onReading(y + (l.getCursorRect(from.coerceIn(0, last)).top + l.getCursorRect(to.coerceIn(0, last)).bottom) / 2)
+                    }
+                    ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
+                        modifier = width.padding(vertical = 2.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
+                        val word = p.words.firstOrNull { off in it.first }?.second
+                        if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let { onVerse(it.second) }
                     }
                 }
             }
@@ -103,14 +144,20 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
     }
 }
 
+private class Paragraph(val text: AnnotatedString, val starts: List<Pair<Int, Int>>, val words: List<Pair<IntRange, OriginalWord>>)
+
 /** One paragraph: superscript verse numbers, highlight fills, words of Jesus in red, the selected verse underlined. */
-private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pair<AnnotatedString, List<Pair<Int, Int>>> {
+private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Paragraph {
     val starts = ArrayList<Pair<Int, Int>>()
+    val words = ArrayList<Pair<IntRange, OriginalWord>>()
     val s = buildAnnotatedString {
         verses.forEach { v ->
             starts += length to v.number
+            v.omittedBefore.forEach { o ->
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.8.em)) { append("[${o.verse}] ${o.note} ") }
+            }
             val hl = d.highlights[v.number]
-            val bg = if (d.reading == v.number) Playback.readingColor(c) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
+            val bg = if (d.reading == v.number) Playback.readingColor(c) else if (v.number in d.flash) c.gold.copy(alpha = 0.4f) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
             withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)) {
@@ -125,10 +172,23 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
                 else -> emptyList()
             }
             val start = length
+            val shown = if (d.t4t) T4T_FIGURE.replace(v.text) { "\u200a${it.groupValues[1]}\u200a" } else v.text
             withStyle(SpanStyle(background = bg, textDecoration = if (sel) androidx.compose.ui.text.style.TextDecoration.Underline else null)) {
-                append(v.text)
+                append(shown)
+            }
+            if (d.t4t) {
+                // The translator's markup (same length, so verse offsets hold): figure-of-speech tags small, alternatives italic.
+                T4T_FIGURE.findAll(v.text).forEach { m ->
+                    addStyle(SpanStyle(color = c.inkSoft, fontSize = 0.65.em), start + m.range.first, start + m.range.last + 1)
+                }
+                T4T_ASIDE.findAll(v.text).forEach { m -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), start + m.range.first, start + m.range.last + 1) }
             }
             spans.forEach { r -> addStyle(SpanStyle(color = c.redLetter), start + r.first, start + minOf(r.last + 1, v.text.length)) }
+            var at = start
+            d.words[v.number]?.forEach { w ->
+                if (w.strong > 0) words += (at until at + w.text.length) to w
+                at += w.text.length + 1
+            }
             v.headings.filter { it.offset > 0 }.forEach { h -> withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.85.em)) { append("  ${h.text} ") } }
             append(" ")
             v.omittedAfter.forEach { o ->
@@ -136,5 +196,5 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
             }
         }
     }
-    return s to starts
+    return Paragraph(s, starts, words)
 }

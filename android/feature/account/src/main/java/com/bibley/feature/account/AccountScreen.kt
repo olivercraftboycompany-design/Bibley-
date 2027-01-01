@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,6 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.nav.Navigator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class Ask { SIGN_OUT, DELETE, DELETE_PASSWORD }
 
@@ -35,17 +39,36 @@ fun AccountScreen(c: AccountController, nav: Navigator) {
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val b = c.pendingBackup ?: return@rememberLauncherForActivityResult
         if (uri == null) { c.backupFailed(null); return@rememberLauncherForActivityResult }
-        runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(b.text.toByteArray(Charsets.UTF_8)) } }
+        runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b.text.toByteArray(Charsets.UTF_8)) } }
             .onSuccess { c.backupSaved(b) }.onFailure { c.backupFailed(it.message ?: "couldn't write the file") }
     }
+    val scope = rememberCoroutineScope()
+    val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)!!.use { String(it.readBytes(), Charsets.UTF_8).removePrefix("\uFEFF") } }.getOrNull()
+            }
+            c.restoreChosen(text)
+        }
+    }
+    // Any type: some file apps don't label a .json file as JSON.
+    val pickRestore = { if (c.canRestore()) runCatching { opener.launch(arrayOf("*/*")) }.onFailure { c.restoreChosen(null) }; Unit }
     val pending = c.pendingBackup
     LaunchedEffect(pending) { if (pending != null) runCatching { saver.launch(pending.fileName) }.onFailure { c.backupFailed(it.message) } }
 
     Page("Account & Cloud Sync", onBack = { nav.back() }, notice = c.notice, onNoticeShown = { c.notice = null }) {
         if (!c.loaded) return@Page
         val a = c.account
-        if (a == null) SignedOut(c, nav) else SignedIn(c, a, nav, onSignOut = { ask = Ask.SIGN_OUT }, onDelete = { ask = Ask.DELETE })
-        Extras(c, a, nav)
+        if (a == null) SignedOut(c, nav) else SignedIn(c, a, nav, pickRestore, onSignOut = { ask = Ask.SIGN_OUT }, onDelete = { ask = Ask.DELETE })
+        Extras(c, a, nav, pickRestore)
+    }
+
+    c.pendingRestore?.let { r ->
+        BibleyDialog("Restore this backup?", r.question, confirmLabel = "Restore", onConfirm = { c.restore() }, onDismiss = { c.pendingRestore = null })
+    }
+    c.restoreAlert?.let { r ->
+        BibleyDialog(r.title, r.message, confirmLabel = "OK", onConfirm = { c.restoreAlert = null }, onDismiss = { c.restoreAlert = null })
     }
 
     val a = c.account
@@ -80,7 +103,7 @@ private fun SignedOut(c: AccountController, nav: Navigator) {
 }
 
 @Composable
-private fun SignedIn(c: AccountController, a: Account, nav: Navigator, onSignOut: () -> Unit, onDelete: () -> Unit) {
+private fun SignedIn(c: AccountController, a: Account, nav: Navigator, pickRestore: () -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit) {
     val s = c.sync
     Group {
         RowBody(AIcons.User, a.user.name, "@" + a.user.username) { Tag(s.badge, on = true) }
@@ -94,7 +117,7 @@ private fun SignedIn(c: AccountController, a: Account, nav: Navigator, onSignOut
     if (!a.onNewServer) Group {
         ActionRow(AIcons.Sync, "Move my account", "Copy everything to Bibley's new server") { nav.openWeb(AccountWeb.MOVE) }
     }
-    BackupGroup(c, nav)
+    BackupGroup(c, nav, pickRestore)
     if (a.onNewServer) Group("Bibley Cloud") {
         ActionRow(AIcons.Chip, "Request unlimited", "100 Bibley Cloud replies a day") { nav.openWeb(AccountWeb.UNLIMITED) }
         if (c.isAdmin) { RowDivider(); ActionRow(AIcons.Shield, "Admin dashboard", "Users, sign-ups, activity, AI use, requests") { nav.openWeb(AccountWeb.ADMIN) } }
@@ -128,16 +151,17 @@ private fun PasswordForm(c: AccountController) {
 }
 
 @Composable
-private fun BackupGroup(c: AccountController, nav: Navigator) = Group("Backup") {
+private fun BackupGroup(c: AccountController, nav: Navigator, pickRestore: () -> Unit) = Group("Backup") {
     ActionRow(AIcons.Data, if (c.backupBusy) "Preparing your backup\u2026" else "Download my backup", "A file with your synced data and Writings", enabled = !c.backupBusy) {
         c.prepareBackup(onWebFallback = { nav.openWeb(AccountWeb.DEVICE_BACKUP) })
     }
     RowDivider()
-    ActionRow(AIcons.Refresh, "Restore from a backup", "Put a backup file into your account on the new server") { nav.openWeb(AccountWeb.RESTORE) }
+    ActionRow(AIcons.Refresh, if (c.restoreBusy) "Restoring\u2026" else "Restore from a backup", "Put a backup file into your account on the new server",
+        enabled = !c.restoreBusy, onClick = pickRestore)
 }
 
 @Composable
-private fun Extras(c: AccountController, a: Account?, nav: Navigator) {
-    if (a == null) BackupGroup(c, nav)
+private fun Extras(c: AccountController, a: Account?, nav: Navigator, pickRestore: () -> Unit) {
+    if (a == null) BackupGroup(c, nav, pickRestore)
 }
 

@@ -4,6 +4,7 @@ import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.WebKeys
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -59,6 +60,7 @@ class AccountControllerTest {
         http.on("POST /api/auth/login", 401, """{"ok":false,"error":"Wrong username or password"}""")
         val c = controller(InMemoryKvStore())
         c.submit("someone", "secret1", ""); runCurrent()
+        advanceTimeBy(AccountController.LOGIN_START_MS + 1); runCurrent() // the page (old server) doesn't answer here
         assertEquals("Wrong username or password", c.formError); assertNull(c.account)
     }
 
@@ -91,6 +93,16 @@ class AccountControllerTest {
         http.on("POST /api/auth/logout", 200, """{"ok":true}""")
         val c = controller(kv)
         c.signOut(); runCurrent()
+        assertTrue("final sync must be attempted before revoking the session", kv.get(WebKeys.ACCOUNT) != null)
+        assertTrue(http.seen.none { it.url.endsWith("/api/auth/logout") })
+        val script = nav.ran.last()
+        assertTrue(script.contains("B.sync({reason:'signout'})"))
+        val request = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}").find(script)!!.value
+        kv.applyWebSnapshot(mapOf(AccountStore.FINAL_SYNC_KEY to "stale-response"), complete = false)
+        runCurrent()
+        assertTrue(kv.get(WebKeys.ACCOUNT) != null)
+        kv.applyWebSnapshot(mapOf(AccountStore.FINAL_SYNC_KEY to request), complete = false)
+        runCurrent()
         assertNull(kv.get(WebKeys.ACCOUNT)); assertEquals("[]", kv.get(WebKeys.BOOKMARKS))
         assertTrue(http.seen.any { it.url.endsWith("/api/auth/logout") && it.headers["Authorization"] == "Bearer t" })
         assertEquals(AccountWeb.NOTICE_SIGNOUT, nav.ran.last())
@@ -102,6 +114,8 @@ class AccountControllerTest {
         http.offline = true
         val c = controller(kv)
         c.signOut(); runCurrent()
+        assertTrue(kv.get(WebKeys.ACCOUNT) != null)
+        advanceTimeBy(AccountController.SIGNOUT_SYNC_MS); runCurrent()
         assertNull(kv.get(WebKeys.ACCOUNT))
     }
 

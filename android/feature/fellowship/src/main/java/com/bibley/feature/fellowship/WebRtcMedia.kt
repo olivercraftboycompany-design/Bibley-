@@ -228,13 +228,15 @@ internal class WebRtcPeer(
 ) : RtcPeer {
     private val stream = "bibley-" + CallController.randomId()
     private val pc: PeerConnection?
-    private var audioSender: org.webrtc.RtpSender? = null
-    private var camT: RtpTransceiver? = null
-    private var scrT: RtpTransceiver? = null
+    // No RtpTransceiver / RtpSender is kept: pc.transceivers disposes every wrapper it handed out before (stream-webrtc
+    // 1.3.10, addTransceiver's included), so each use looks its transceiver up again. Video slot 0 is "cam", 1 "screen".
+    private var slots = false
+    private var camMid: String? = null
+    private var screenMid: String? = null
     private var dc: DataChannel? = null
     private var remoteAudio: AudioTrack? = null
     private var remoteAudioOn = true
-    private val vt = HashMap<String, VideoTrack>()
+    private val vt = java.util.concurrent.ConcurrentHashMap<String, VideoTrack>() // remote video by m-line id (mid)
     @Volatile private var lvl = 0f
     @Volatile private var closed = false
     val ok: Boolean get() = pc != null
@@ -260,22 +262,30 @@ internal class WebRtcPeer(
                 val tr = t.receiver.track() ?: return
                 if (tr is AudioTrack) { remoteAudio = tr; tr.setEnabled(remoteAudioOn) }
                 else if (tr is VideoTrack) {
-                    val i = videoSlots().indexOf(t)
-                    vt[if (i == 1) "screen" else "cam"] = tr
+                    // Only the mid here (signalling thread): which mid is cam or screen is noted in noteMids().
+                    vt[t.mid ?: return] = tr
                     ev.onVideo()
                 }
             }
         })
         if (pc != null) {
             val mic = media.micTrack
-            audioSender = if (mic != null) pc.addTrack(mic, listOf(stream))
-            else pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf(stream))).sender
+            if (mic != null) pc.addTrack(mic, listOf(stream))
+            else pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf(stream)))
             if (initiator) { addVideoSlots(); wireDc(pc.createDataChannel("bibley", DataChannel.Init())) }
             startLevels()
         }
     }
 
     private fun videoSlots(): List<RtpTransceiver> = pc?.transceivers.orEmpty().filter { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO && !it.isStopped }
+
+    /** Mids exist once a description is set; remember which is which for remoteVideo(). */
+    private fun noteMids() {
+        if (closed) return
+        val vs = videoSlots()
+        camMid = vs.getOrNull(0)?.mid; screenMid = vs.getOrNull(1)?.mid
+        if (vt.isNotEmpty()) ev.onVideo()
+    }
 
     private fun wireDc(d: DataChannel) {
         dc = d
@@ -325,7 +335,7 @@ internal class WebRtcPeer(
 
     @Volatile private var remoteSet = false
     override val hasRemoteDescription: Boolean get() = remoteSet
-    override val hasVideoSlots: Boolean get() = camT != null
+    override val hasVideoSlots: Boolean get() = slots
 
     private fun type(t: String) = when (t) { "offer" -> SessionDescription.Type.OFFER; "answer" -> SessionDescription.Type.ANSWER; "pranswer" -> SessionDescription.Type.PRANSWER; else -> SessionDescription.Type.ROLLBACK }
 
@@ -351,15 +361,15 @@ internal class WebRtcPeer(
 
     override suspend fun createOffer() = create(true)
     override suspend fun createAnswer() = create(false)
-    override suspend fun setLocal(sdp: Sdp) = set(true, SessionDescription(type(sdp.type), sdp.sdp))
-    override suspend fun setRemote(sdp: Sdp) { set(false, SessionDescription(type(sdp.type), sdp.sdp)); remoteSet = true }
-    override suspend fun rollback() = set(true, SessionDescription(SessionDescription.Type.ROLLBACK, ""))
+    override suspend fun setLocal(sdp: Sdp) { set(true, SessionDescription(type(sdp.type), sdp.sdp)); noteMids() }
+    override suspend fun setRemote(sdp: Sdp) { set(false, SessionDescription(type(sdp.type), sdp.sdp)); remoteSet = true; noteMids() }
+    override suspend fun rollback() { set(true, SessionDescription(SessionDescription.Type.ROLLBACK, "")); noteMids() }
     override suspend fun addIce(c: IceCand) { pc?.addIceCandidate(IceCandidate(c.sdpMid ?: "0", c.sdpMLineIndex, c.candidate)) }
 
     override fun assignVideo() {
         val vs = videoSlots(); if (vs.isEmpty()) return
-        camT = vs[0]; scrT = vs.getOrNull(1)
-        listOfNotNull(camT, scrT).forEach { t ->
+        slots = true
+        vs.take(2).forEach { t ->
             if (t.direction == RtpTransceiver.RtpTransceiverDirection.RECV_ONLY || t.direction == RtpTransceiver.RtpTransceiverDirection.INACTIVE) t.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
             runCatching { t.sender.setStreams(listOf(stream)) }
         }
@@ -368,22 +378,30 @@ internal class WebRtcPeer(
 
     override fun addVideoSlots() {
         val p = pc ?: return
-        if (camT != null) return
+        if (slots) return
         val init = { RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf(stream)) }
-        camT = p.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, init())
-        scrT = p.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, init())
-        media.camTrack?.let { camT?.sender?.setTrack(it, false) }
+        p.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, init())
+        p.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, init())
+        slots = true
+        if (media.camTrack != null) sendCamera(true)
     }
 
-    override fun sendCamera(on: Boolean) { runCatching { camT?.sender?.setTrack(if (on) media.camTrack else null, false) } }
-    override fun refreshMic() { media.micTrack?.let { t -> runCatching { audioSender?.setTrack(t, false) } } }
+    override fun sendCamera(on: Boolean) {
+        if (!slots || closed) return
+        runCatching { videoSlots().firstOrNull()?.sender?.setTrack(if (on) media.camTrack else null, false) }
+    }
+    override fun refreshMic() {
+        val t = media.micTrack ?: return
+        if (closed) return
+        runCatching { pc?.transceivers?.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO }?.sender?.setTrack(t, false) }
+    }
 
     override val dataOpen: Boolean get() = dc?.state() == DataChannel.State.OPEN
     override fun sendData(text: String): Boolean = runCatching { dc?.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8)), false)) == true }.getOrDefault(false)
 
     override fun setRemoteAudio(on: Boolean) { remoteAudioOn = on; remoteAudio?.setEnabled(on) }
     override fun level(): Float = lvl
-    override fun remoteVideo(slot: String): Any? = vt[slot]?.takeIf { runCatching { it.state() != MediaStreamTrack.State.ENDED }.getOrDefault(false) }
+    override fun remoteVideo(slot: String): Any? = (if (slot == "screen") screenMid else camMid)?.let { vt[it] }?.takeIf { runCatching { it.state() != MediaStreamTrack.State.ENDED }.getOrDefault(false) }
 
     override fun close() {
         if (closed) return

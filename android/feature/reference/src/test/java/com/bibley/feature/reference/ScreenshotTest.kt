@@ -3,7 +3,9 @@ package com.bibley.feature.reference
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.ui.BibleyLook
@@ -31,6 +34,7 @@ import com.bibley.feature.reference.ui.LostReadScreen
 import com.bibley.feature.reference.ui.ReferenceHubScreen
 import com.bibley.feature.reference.ui.AlphaQuizScreen
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,7 +87,10 @@ class ScreenshotTest(private val look: BibleyLook) {
     @Test fun dictionary() = shot("02-dictionary", "Look up a word") { DictionaryScreen(nav) }
     @Test fun dictionaryEntry() = shot("03-dictionary-entry", "eldest son of Amram") { DictionaryEntryScreen(nav, "Aaron") }
     @Test fun lexiconWords() = shot("04-lexicon", "Find the words behind") { LexiconScreen(nav, "words") }
-    @Test fun lexiconWord() = shot("05-lexicon-word", "KJV renders it") { LexiconWordScreen(nav, "G26") }
+    // Load the dictionaries first: a load that resumes from a background thread mid-frame made this test fail at random.
+    @Test fun lexiconWord() = shot("05-lexicon-word", "KJV renders it", setup = { g ->
+        kotlinx.coroutines.runBlocking { g.lexicon.word("G", 26)?.let { g.lexicon.usage(it) } }
+    }) { LexiconWordScreen(nav, "G26") }
     @Test fun alphabet() = shot("06-alphabet", "Alef", InMemoryKvStore(mapOf(RefKeys.ALPHA to """{"he0":{"id":"he0","state":"review","ivl":30,"due":1,"firstDay":"2026-12-01"}}"""))) { LexiconScreen(nav, "alpha") }
     @Test fun family() = shot("07-family-tree", "Line to Jesus") { FamilyTreeScreen(nav, "david") }
     @Test fun fathers() = shot("08-fathers", "Justin Martyr") { FathersHomeScreen(nav) }
@@ -113,29 +120,69 @@ class ScreenshotTest(private val look: BibleyLook) {
     }
     @Test fun maps() = shot("15-maps", "Places of the Bible") { com.bibley.feature.reference.ui.BibleMapsScreen(nav) }
     @Test fun mapsRoute() = shot("16-maps-route", "Abraham") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "map", "route", "abraham") }
-    @Test fun timelineKings() {
-        shot("17-timeline-kings", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
-        assertKingsLabelsClear()
-    }
-    // The same chart on a wider screen (large phone in landscape / small tablet): the labels must stay clear there too.
-    @Config(qualifiers = "w600dp-h891dp-xxhdpi")
-    @Test fun timelineKingsWide() {
-        shot("17b-timeline-kings-600dp", "Israel (north)") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time") }
-        assertKingsLabelsClear()
+    // The whole kings chart is longer than a phone screen, so these run on a tall window to capture (and check) every reign.
+    @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
+    @Test fun timelineKings() = kings("17-timeline-kings", 1f)
+    // The same chart on a wider screen (large phone in landscape / small tablet).
+    @Config(qualifiers = "w600dp-h2200dp-xxhdpi")
+    @Test fun timelineKingsWide() = kings("17b-timeline-kings-600dp", 1f)
+    // The largest system font size (200%): each block grows to fit one line of its name and the axis stretches to match.
+    @Config(qualifiers = "w411dp-h2600dp-xxhdpi")
+    @Test fun timelineKingsLargeFont() = kings("17c-timeline-kings-large-font", 2f)
+    @Config(qualifiers = "w600dp-h2600dp-xxhdpi")
+    @Test fun timelineKingsWideLargeFont() = kings("17d-timeline-kings-600dp-large-font", 2f)
+
+    private fun kings(name: String, fontScale: Float) {
+        shot(name, "Israel (north)") {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time")
+            }
+        }
+        assertKingsClear()
     }
 
-    // boundsInRoot is clipped to the screen; the chart runs below it, so compare the full laid-out boxes.
+    // boundsInRoot is clipped to the screen; compare the full laid-out boxes.
     private fun SemanticsNode.unclipped() = Rect(positionInRoot, size.toSize())
+    private fun SemanticsNode.text() = config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
 
-    /** "Kingdom divides", "Samaria falls" and "Jerusalem falls" must not overlap any king's block (it used to cover Jeroboam I). */
-    private fun assertKingsLabelsClear() {
-        val blocks = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
-            .mapNotNull { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label?.takeIf { it.contains(" BC") }?.let { it to n.unclipped() } }
-        assertTrue("king blocks found", blocks.any { it.first.startsWith("Jeroboam I,") } && blocks.any { it.first.startsWith("Rehoboam,") })
-        listOf("Kingdom divides", "Samaria falls", "Jerusalem falls").forEach { label ->
+    /**
+     * No king's block overlaps another block, no name overlaps another name or runs outside its block, and the milestone
+     * labels ("Kingdom divides", "Samaria falls", "Jerusalem falls") overlap no block and no name.
+     */
+    private fun assertKingsClear() {
+        val clickable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = true).fetchSemanticsNodes()
+            .filter { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label?.contains(" BC") == true }
+        val blocks = clickable.map { it.config[SemanticsActions.OnClick].label!! to it.unclipped() }
+        assertEquals("every reign has a block", 42, blocks.size)
+        assertTrue("king blocks found", blocks.any { it.first.startsWith("Jeroboam I,") } && blocks.any { it.first.startsWith("Nadab,") })
+        val names = clickable.map { n ->
+            val label = n.children.firstOrNull { it.text() != null } ?: error("no name in ${n.config[SemanticsActions.OnClick].label}")
+            Triple(label.text()!!, label.unclipped(), n.unclipped())
+        }
+        // Rounding to whole pixels can make neighbours share an edge; only count a real overlap.
+        fun Rect.hits(o: Rect) = intersect(o).let { it.width > 0.5f && it.height > 0.5f }
+        blocks.forEachIndexed { i, (a, ra) -> blocks.drop(i + 1).forEach { (b, rb) -> assertFalse("block $a overlaps $b ($ra vs $rb)", ra.hits(rb)) } }
+        names.forEachIndexed { i, (a, ra, block) ->
+            assertTrue("name $a has a size", ra.width > 0f && ra.height > 0f)
+            assertTrue("name $a ($ra) fits in its block ($block)", ra.top >= block.top - 0.5f && ra.bottom <= block.bottom + 0.5f && ra.left >= block.left - 0.5f && ra.right <= block.right + 0.5f)
+            names.drop(i + 1).forEach { (b, rb, _) -> assertFalse("name $a overlaps $b ($ra vs $rb)", ra.hits(rb)) }
+        }
+        val milestones = listOf("Kingdom divides", "Samaria falls", "Jerusalem falls").map { label ->
             val box = rule.onNodeWithText(label, substring = true).fetchSemanticsNode().unclipped()
             assertTrue("$label has a size", box.width > 0f && box.height > 0f)
-            blocks.forEach { (king, b) -> assertFalse("$label overlaps $king ($box vs $b)", box.overlaps(b)) }
+            blocks.forEach { (king, b) -> assertFalse("$label overlaps $king ($box vs $b)", box.hits(b)) }
+            names.forEach { (king, r, _) -> assertFalse("$label overlaps the name $king ($box vs $r)", box.hits(r)) }
+            label to box
+        }
+        // The year ticks ("1050 BC" ... "600 BC") stay in their gutter at any font size.
+        val ticks = rule.onAllNodes(SemanticsMatcher("year tick") { n -> n.text()?.matches(Regex("\\d{3,4} BC")) == true }, useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.text()!! to it.unclipped() }
+        assertEquals("year ticks", 10, ticks.size)
+        ticks.forEach { (tk, r) ->
+            blocks.forEach { (king, b) -> assertFalse("tick $tk overlaps $king ($r vs $b)", r.hits(b)) }
+            names.forEach { (king, n, _) -> assertFalse("tick $tk overlaps the name $king ($r vs $n)", r.hits(n)) }
+            milestones.forEach { (m, b) -> assertFalse("tick $tk overlaps $m ($r vs $b)", r.hits(b)) }
         }
     }
     @Test fun timelineJesus() = shot("18-timeline-jesus", "Jesus") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time", startTab = "jesus") }

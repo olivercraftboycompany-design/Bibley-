@@ -48,9 +48,13 @@ internal object Backup {
         return d.size
     }
 
-    /** Runs the web's own importBackup (it merges into every module) without showing the web. */
-    fun importJs(text: String): String = "(function(){var F=window.BibleyFX;if(!F||!F.backup)return false;F.backup.importText(" +
-        JsonPrimitive(text).text() + ");return true})()"
+    /** Use the web importer; report only its explicit acknowledgment via the transient Settings reply key. */
+    fun importJs(text: String, request: String): String = "(function(){var ok=false;try{var F=window.BibleyFX;" +
+        "ok=!!(F&&F.backup&&F.backup.importText(" + JsonPrimitive(text).text() + ")===true)}catch(e){}" +
+        "try{localStorage.setItem('${ChatQueries.KEY}',JSON.stringify({n:" + JsonPrimitive(request).text() +
+        ",ok:ok}))}catch(e){}return ok})()"
+
+    fun importAcknowledged(reply: JsonObject?): Boolean = reply?.get("ok") == JsonPrimitive(true)
 
     /** kb(n) */
     fun kb(n: Long): String = if (n > 1048576) "%.1f MB".format(n / 1048576.0) else "%.1f KB".format(n / 1024.0)

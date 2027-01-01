@@ -29,6 +29,7 @@ class BibleyWebClient(private val a: MainActivity) : WebViewClient() {
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         loadFailed = false
+        a.shell.onPageStarted()
         a.onBibley = a.isBibley(url)
         if (a.onBibley) a.injectShimIfNeeded()
     }
