@@ -5,17 +5,44 @@ import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Routes
 
 /**
- * The native Study Assistant chat (route [Routes.AI]). Call Bibley, deep study, the write helper and the in-browser
- * On-device model stay in the web app for now: the chat hands those questions to the web chat, in the same conversation.
+ * Routes of the native AI features. Other modules open them by these strings (features never depend on each other),
+ * e.g. the reader's verse actions: nav.open("ai-study", mapOf("tool" to "xref", "b" to "42", "c" to "3", "v" to "16")).
+ */
+object AiRoutes {
+    const val CALL = "ai-call"
+    const val MODELS = "ai-models"
+    /** tool = words | xref | fathers | comm, b (0-based book), c, v, version. */
+    const val STUDY = "ai-study"
+    /** version = hebmss | grkmss, b, c. */
+    const val DEEP_STUDY = "ai-deep-study"
+    /** mode = feedback | proverb, text, title, sel = "1" for a selection, where = notes | writings. */
+    const val WRITE = "ai-write"
+
+    /** Web fallbacks (native shell off) for the routes that have a web screen of their own. */
+    val webScripts: Map<String, String> = mapOf(
+        CALL to "(function(){var B=window.BibleyCall;if(B&&B.open){B.open();return true}return false})()",
+        MODELS to "(function(){var G=window.BibleyGemma;if(G&&G.open){G.open();return true}return false})()",
+    )
+}
+
+/**
+ * The native Study Assistant and the AI features around it: the chat (route [Routes.AI]), Call Bibley, the On-device
+ * model manager, study tools, deep study and the writing helper. Nothing is removed: questions the native side can't
+ * answer still go to the web chat in the same conversation.
  */
 object AiFeature : Feature {
     @Volatile var host: AiHost = NoAiHost
         private set
 
-    /** The app gives its host (Phone AI engine + the live page) here, in Features.kt. */
+    /** The app gives its host (Phone AI engine, voice, the live page) here, in Features.kt. */
     fun with(host: AiHost): AiFeature { this.host = host; return this }
 
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(Routes.AI) { nav, _ -> AiRoute(nav) },
+        NativeScreen(AiRoutes.CALL) { nav, _ -> CallRoute(nav) },
+        NativeScreen(AiRoutes.MODELS) { nav, _ -> ModelsRoute(nav) },
+        NativeScreen(AiRoutes.STUDY) { nav, a -> StudyRoute(nav, a) },
+        NativeScreen(AiRoutes.DEEP_STUDY) { nav, a -> DeepStudyRoute(nav, a) },
+        NativeScreen(AiRoutes.WRITE) { nav, a -> WriteRoute(nav, a) },
     )
 }

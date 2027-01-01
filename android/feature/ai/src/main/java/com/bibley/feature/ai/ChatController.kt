@@ -18,6 +18,7 @@ sealed interface MsgAction {
     data class Retry(val q: String) : MsgAction { override val label = "Try again" }
     data object PhoneModels : MsgAction { override val label = "Phone AI models" }
     data class AskWeb(val q: String) : MsgAction { override val label = "Ask in the web chat" }
+    data object OnDeviceModels : MsgAction { override val label = "On-device models" }
 }
 
 /** One message on screen. [saved] = in the chat history (error notes are not, like the web's addMsg(..., false)). */
@@ -30,6 +31,8 @@ interface ChatEffects {
     fun askOnWeb(q: String, convoId: String?)
     fun openPhoneManager()
     fun openWebModels()
+    /** The native On-device model manager (round 2); defaults to the old web one. */
+    fun openOnDeviceModels() { openWebModels() }
 }
 
 /**
@@ -45,6 +48,13 @@ class ChatController(
     private val reading: suspend () -> ReadingContext,
     private val effects: ChatEffects,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The native engine for the On-device models (null: not on this device). */
+    private val onDevice: OnDeviceEngine? = null,
+    private val onDeviceConfig: OnDeviceConfig? = null,
+    /** Bibley 3.0's look-ups, used by On-device when no model is downloaded. */
+    private val bibley3: Bibley3? = null,
+    /** KJV text of the verses a question names, for the small models (reference, text). */
+    private val namedVerses: suspend (String) -> List<Pair<String, String>> = { emptyList() },
 ) {
     var conversations by mutableStateOf<List<Conversation>>(emptyList()); private set
     var activeId by mutableStateOf<String?>(null); private set
@@ -63,6 +73,13 @@ class ChatController(
     private var keySeq = 0L
     private var job: Job? = null
     private var phoneStop: (() -> Unit)? = null
+    /** The On-device model the chat answers with: the picked one when downloaded, else any downloaded one. */
+    suspend fun onDeviceModel(): OnDeviceModel? {
+        val e = onDevice ?: return null
+        val picked = OnDeviceCatalog.byId(onDeviceConfig?.model())
+        if (picked != null && e.state(picked.id).ready) return picked
+        return OnDeviceCatalog.models.firstOrNull { e.state(it.id).ready }
+    }
     private var stopped = false
 
     fun start() = scope.launch {
@@ -128,7 +145,7 @@ class ChatController(
     suspend fun refreshBadge() {
         badge = when (mode) {
             ChatMode.PHONE -> (phone?.readyModels()?.let { r -> (r.firstOrNull { it.recommended } ?: r.firstOrNull())?.name } ?: "Phone AI") + " \u2014 on this phone"
-            ChatMode.ON_DEVICE -> "On-device \u2014 on this phone"
+            ChatMode.ON_DEVICE -> (onDeviceModel()?.name ?: Bibley3.NAME) + " \u2014 on this phone"
             ChatMode.CLOUD -> if (config.tier() == CloudTier.BIBLEY_CLOUD) config.engine().bcName + " \u2014 Bibley's server"
                 else config.engine().apiName + " \u2014 Bibley API"
         }
@@ -149,6 +166,7 @@ class ChatController(
         when (a) {
             is MsgAction.Retry -> { messages.removeAll { it.key == key }; ask(a.q, retry = true) }
             MsgAction.PhoneModels -> effects.openPhoneManager()
+            MsgAction.OnDeviceModels -> effects.openOnDeviceModels()
             is MsgAction.AskWeb -> { messages.removeAll { it.key == key }; effects.askOnWeb(a.q, activeId) }
         }
     }
@@ -158,7 +176,7 @@ class ChatController(
 
     private fun ask(q: String, retry: Boolean) {
         val convo = activeId ?: return
-        if (mode == ChatMode.ON_DEVICE) { effects.askOnWeb(q, convo); return }
+        if (mode == ChatMode.ON_DEVICE && onDevice == null && bibley3 == null) { effects.askOnWeb(q, convo); return }
         busy = true; stopped = false
         job = scope.launch {
             try {
@@ -173,6 +191,7 @@ class ChatController(
                 val history = store.messages(convo).let { if (it.lastOrNull()?.role == "user") it.dropLast(1) else it }
                 when (mode) {
                     ChatMode.PHONE -> askPhone(convo, q, history)
+                    ChatMode.ON_DEVICE -> askOnDevice(convo, q, history)
                     else -> askCloud(convo, q, history)
                 }
             } finally {
@@ -280,6 +299,60 @@ class ChatController(
                 " \u00b7 nothing was sent to a server"
         } ?: "${pm.name} \u00b7 on this phone \u00b7 nothing was sent to a server"
         addSaved(convo, "ai", AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+    }
+
+    /** bibley-gemma.js ask(): the picked On-device model, natively; with none downloaded, Bibley 3.0's look-ups. */
+    private suspend fun askOnDevice(convo: String, q: String, history: List<StoredMessage>) {
+        val m = onDeviceModel()
+        val e = onDevice
+        if (m == null || e == null) {
+            val b3 = bibley3
+            if (b3 == null) { note("Download an On-device model first.", MsgAction.OnDeviceModels, MsgAction.AskWeb(q)); return }
+            config.markPrivate(convo)
+            status = "Looking it up on this phone\u2026"
+            val a = try { b3.answer(q) } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
+            if (a.needsWeb) {
+                note("${Bibley3.NAME} on this phone answers with verse and word look-ups. This question needs its full language model: download an On-device model, or ask it in the web chat.",
+                    MsgAction.OnDeviceModels, MsgAction.AskWeb(q))
+                return
+            }
+            val sources = a.refs.take(3).map { Source(it.nice, it.text) }
+            addSaved(convo, "ai", AnswerFormat.toHtml(a.text) + AnswerFormat.note("${Bibley3.NAME} \u00b7 on this phone \u00b7 nothing was sent to a server") + AnswerFormat.chips(a.suggest), sources)
+            return
+        }
+        config.markPrivate(convo)
+        val turns = history.map(Prompts::turn).filter { it.content.isNotBlank() }
+        val verses = runCatching { namedVerses(q) }.getOrDefault(emptyList())
+        val depth = config.depth(); val r = reading()
+        var text = ""
+        var end: PhoneEvent? = null
+        for (attempt in 0..1) {
+            if (attempt == 1 && (text.isNotBlank() || stopped)) break
+            val msgs = OnDeviceCatalog.buildMessages(q, turns, r, verses, m, depth, retry = attempt > 0)
+            val rid = "od${++keySeq}-${clock()}"
+            status = "Starting ${m.name} on this phone\u2026"
+            val sb = StringBuilder()
+            val done = CompletableDeferred<PhoneEvent>()
+            phoneStop = { e.stop() }
+            e.generate(rid, m.id, Prompts.toJson(msgs).toString(),
+                "{\"maxTokens\":${m.maxNew},\"temperature\":0.3,\"topK\":40,\"topP\":0.9,\"nCtx\":${m.nCtx}}") { ev ->
+                when (ev) {
+                    is PhoneEvent.Loading -> status = "Loading ${m.name}\u2026"
+                    is PhoneEvent.Token -> { sb.append(ev.text); live = AnswerFormat.stripThink(sb.toString()) }
+                    is PhoneEvent.Done, is PhoneEvent.Failed -> done.complete(ev)
+                }
+            }
+            end = try { done.await() } catch (x: kotlinx.coroutines.CancellationException) { e.stop(); throw x }
+            text = AnswerFormat.stripThink(sb.toString()).replace(Regex("</?(?:end_of_turn|start_of_turn)>"), "").trim()
+        }
+        if (end is PhoneEvent.Failed && text.isEmpty()) {
+            note("${m.name} couldn't answer on this phone (${(end as PhoneEvent.Failed).message.take(160)}).", MsgAction.Retry(q), MsgAction.OnDeviceModels)
+            return
+        }
+        val d = end as? PhoneEvent.Done
+        val engine = "${m.name} \u00b7 on this phone (processor)" +
+            (if (d != null && d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") + " \u00b7 nothing was sent to a server"
+        addSaved(convo, "ai", AnswerFormat.toHtml(text.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
     }
 
     private fun resetText(t: Long?): String =
