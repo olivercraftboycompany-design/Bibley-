@@ -1,0 +1,1263 @@
+{
+ "source": "bibley-settings.js",
+ "appVersion": "1.9",
+ "webVersion": "10.10.20",
+ "tipCats": [
+  {
+   "id": "all",
+   "name": "All"
+  },
+  {
+   "id": "nb",
+   "name": "Notebook"
+  },
+  {
+   "id": "ai",
+   "name": "AI & Models"
+  },
+  {
+   "id": "read",
+   "name": "Reading & Study"
+  },
+  {
+   "id": "lb",
+   "name": "Lost Books"
+  },
+  {
+   "id": "acct",
+   "name": "Accounts & Sync"
+  },
+  {
+   "id": "look",
+   "name": "Appearance & Offline"
+  },
+  {
+   "id": "ten",
+   "name": "Calendar & more"
+  }
+ ],
+ "tips": [
+  {
+   "cat": "ai",
+   "title": "Bibley 4.0 or Bibley 3.0",
+   "text": "Bibley 4.0 is the smarter Bibley Agent: a bigger language model with fuller answers, about a 1 GB download, best on newer phones and computers. It only downloads when you pick it. Bibley 3.0 is lighter and runs on any phone. Both share the same look-ups. Pick either in the engine pill or Settings > AI Engine.",
+   "keys": "bibley 4.0 smarter bigger model download 1 gb",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Bibley 3.0",
+   "text": "Bibley 3.0 is Bibley's lighter AI. It runs on your phone and knows Hebrew, Greek and English word meanings, finds verses and, with its full model on, talks with you. Every AI feature in the app uses it.",
+   "keys": "bibley agents agent bibley 3.0 model local offline download hebrew greek",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Ask anything, in context",
+   "text": "Ask what a word means (“what does virtue mean?”), follow up with “explain that simpler”, or ask a general question. Every AI uses the verse or chapter you're reading and your chat so far, and quotes real verses when they help.",
+   "keys": "context follow up definition meaning word general question virtue explain simpler",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Lite mode or full model",
+   "text": "Lite mode answers with look-ups only (verses, word meanings, Hebrew and Greek) and downloads nothing big; it's the default on phones without WebGPU or with 4 GB of memory or less. Tap Use full model (in the engine pill's menu, under a Lite answer, or in Settings > AI Engine) for conversation, open questions and the writing tools. The model runs in the background, so Bibley stays smooth while it thinks, and closing the panel stops it.",
+   "keys": "lite mode full model switch pill lag slow smooth stop",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Smart verse search",
+   "text": "Turn on Smart verse search in Settings > AI Engine and Bibley Search finds verses by what they mean, not only by their words: “verse about not worrying” finds Matthew 6, “David kills the giant” finds 1 Samuel 17. It downloads about 38 MB once and then works offline. It's used by Books > Search, the notebook's Ask AI: find verses and Bibley 3.0's verse search. Turning it off removes the download; keyword search works as before.",
+   "keys": "smart verse search bibley search meaning semantic describe find download offline",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "WebGPU or CPU",
+   "text": "Auto runs Bibley 3.0 on your phone's processor with a fast engine that uses several cores, and switches to WebGPU if that can't start. If neither can run, Bibley 3.0 answers in Lite mode.",
+   "keys": "webgpu cpu wasm backend f16 speed cores threads",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Teachings in answers",
+   "text": "For questions about teaching and doctrine (or when a passage closely matches), on-device answers also get a short excerpt from Augustine's Confessions or Calvin's Institutes, clearly labelled as that writer's words, never Scripture. The full passages appear as cards under the answer with a link to the public-domain source. If the writings aren't downloaded yet or you're offline, the answer uses the Bible verses alone.",
+   "keys": "teachings theology doctrine augustine calvin confessions institutes sources commentary offline",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Saved for offline",
+   "text": "Bibley 3.0's language model downloads once, the first time a question needs it, and stays saved for offline use. Clear removes it from the device.",
+   "keys": "memory ram unload cache offline clear",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Real KJV verse lookup",
+   "text": "Bibley 3.0 looks up real King James verses for your question (references like John 3:16, keywords and 30 study topics across all 31,102 verses) and quotes them word for word.",
+   "keys": "kjv bible verse lookup quotes topics search grounding",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Referenced Verses chips",
+   "text": "Under an AI answer, tap a Referenced Verses chip to jump straight to that verse in the reader.",
+   "keys": "chips references tap jump",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "Works offline",
+   "text": "Bibley 3.0 runs on this device, so the AI works without internet once its files are saved. In the chat, ✓ marks a verse reference that was checked as real, ⚠ one that doesn't exist and ? one that couldn't be checked yet. Answers keep “Scripture says” apart from “Interpretation”, and a claim with no verse is marked “no verse cited”.",
+   "keys": "offline internet check verify",
+   "page": "aiengine",
+   "anchor": ""
+  },
+  {
+   "cat": "ai",
+   "title": "What Bibley remembers",
+   "text": "Bibley keeps a few short lines from your chats (like your name) to pick up where you left off. On a call, say “forget that” or “forget everything”. Edit it any time.",
+   "keys": "memory remember forget call chat history",
+   "page": "memory",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Full-page Study Notebook",
+   "text": "Tap Notes in the bottom bar or Notebook on any verse. On a phone, switch notebooks with the pills under the header; on a computer use the sidebar.",
+   "keys": "notebook notes open full page pills sidebar",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "AI Grammar Fix",
+   "text": "In a note, tap Grammar to fix spelling, punctuation and grammar. Select text first to check just that part. Your voice, Markdown and quoted Bible verses are kept, and you review the changes before applying. Undo reverts them.",
+   "keys": "grammar spelling punctuation ai fix correct proofread",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Insert Verse",
+   "text": "Tap Verse and type a reference (John 3:16, Ps 23:1-3, Rom 8:28) or keywords to drop the real text at your cursor. Pick KJV or ASV above the results.",
+   "keys": "insert verse scripture reference kjv asv american standard quote",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Verse preview",
+   "text": "Any reference in a note (like John 3:16) becomes a link: tap it to read the verse, copy it or jump to the chapter.",
+   "keys": "verse preview popover link reference tap",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Write, Split and Preview",
+   "text": "Write to type, Preview to see formatting with tappable checklists. Split shows both side by side on wider screens.",
+   "keys": "write split preview mode markdown",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Formatting & checklists",
+   "text": "Use the toolbar for headings, bold, italic, quotes, callout boxes, lists and checklists (- [ ]). Tick boxes in Preview.",
+   "keys": "format toolbar heading bold italic quote callout list checklist",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "9 study templates",
+   "text": "New note offers SOAP, Sermon Notes, Verse Breakdown, Prayer Notes, Character Study, Chapter Summary, Devotional, Word Study or blank.",
+   "keys": "templates soap sermon prayer character chapter devotional word",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Paper, focus & dictation",
+   "text": "From ⋯ pick Clean, Warm Parchment or Lined paper, turn on Focus mode for distraction-free writing, or dictate with your voice where the browser supports it.",
+   "keys": "paper parchment lined focus mode dictation voice microphone",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Export & print",
+   "text": "From ⋯ export a note or a whole notebook as Markdown or text, copy it, share it, or Print / Save as PDF.",
+   "keys": "export markdown md txt pdf print share copy",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "nb",
+   "title": "Keyboard shortcuts",
+   "text": "Ctrl/⌘+B bold, Ctrl/⌘+I italic, Ctrl/⌘+Z undo, Shift+Ctrl/⌘+Z or Ctrl+Y redo, Esc closes popups and Focus mode. Enter continues lists.",
+   "keys": "keyboard shortcuts ctrl cmd undo redo bold italic escape",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Back and forward",
+   "text": "The arrows next to Books in the top bar retrace the chapters you opened, like a web browser. Your phone's Back button steps back through them too when nothing else is open. The list lasts until you close Bibley.",
+   "keys": "history back forward previous chapter arrows retrace undo navigation",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Compare differences",
+   "text": "In Compare, words that differ between the two translations are underlined in both panes, and the chip in the second pane's toolbar shows how different the chapter is. Tap the chip to turn it off; Settings > Reading has the same switch.",
+   "keys": "compare diff differences percent parallel translations underline",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Print a chapter",
+   "text": "More (⋮) > Print chapter prints a clean page with section headings, your highlights and notes, or saves it as a PDF. In Compare it prints both translations side by side, verse by verse. Printing works in the browser; the Android app can't print yet.",
+   "keys": "print pdf save paper export chapter",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Memory verses",
+   "text": "Tap a verse (or several), then Memorize in the verse bar. More (⋮) > Memory verses, or the card on Today, shows what's due: say the verse from memory, tap to check, then tap Again, Hard, Good or Easy. Each button shows when the verse comes back. Switch between Flashcard, First letters, Fill in and Type it at the top. Settings > Study & notes has the switch, a daily goal and which translation to show.",
+   "keys": "memory verses memorize memorise flashcards spaced repetition review due first letters fill in the blank type it",
+   "page": "study",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Your recap",
+   "text": "More (⋮) > Recap shows your day, week, month or year: chapters and verses read, time in Bibley, active days, your best streak, most-read books, notes, highlights and saved verses. Use the arrows (or swipe) to look back, tap the date to pick a day, month or year, and tap a day to open it. Play shows it as full-screen cards; Share image makes a picture of it. It only counts what Bibley recorded; time in Bibley is recorded from 7.4 on, Church Fathers time and verse images from 8.6 on. The Recap card on Today has shortcuts too.",
+   "keys": "recap daily weekly monthly yearly summary stats history progress time streak share copy week month year wrapped story image",
+   "page": "study",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Tap any verse",
+   "text": "Tap a verse to highlight it, bookmark it, ask the AI or send it to the Notebook.",
+   "keys": "verse tap highlight bookmark note ai",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Listen to a chapter",
+   "text": "Tap Listen on a chapter (or More > Read this chapter aloud) to hear it read aloud in Bibley Voice, a natural voice made on your phone (one-time download), or your device's voice. Pick the reader and speed in Audio.",
+   "keys": "audio listen read aloud tts speaker voice speed",
+   "page": "audio",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Audio Bible",
+   "text": "Tap Listen on a chapter. In the Berean Standard Bible and the World English Bible you hear a recorded human reading (Barry Hays and David Williams) while you're online; turn it off in Settings > Audio > Recorded narration when available. Every other version, and those two offline, is read by one natural voice, Bibley Voice (Heart by default), made right on your device: the first time it downloads once (about 92 MB) and then works offline. If it can't run on your device, your device's best English voice reads instead. The player under the chapter has play/pause, previous/next verse, speed and Voice, and your phone's lock screen shows the same controls.",
+   "keys": "dramatized drama audio voice narrator player listen kokoro recorded narration barry hays david williams lock screen",
+   "page": "audio",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Reading plans & streaks",
+   "text": "Pick a plan, then tap “Mark chapter read” at the end of a chapter. When every chapter for the day is read, the day checks itself off and your streak grows.",
+   "keys": "plans streak mark read daily",
+   "page": "study",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Verse feed",
+   "text": "Scroll the verse feed for one verse at a time, like a stream. Like and save the ones that speak to you.",
+   "keys": "scroll feed verses like",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Compare translations",
+   "text": "Open two panes on the same chapter to compare Bible versions side by side. Red letters aren't offered: the texts Bibley uses don't mark the words of Jesus.",
+   "keys": "compare translations versions parallel kjv web esv red letter",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Church Fathers & Summa",
+   "text": "Open the Fathers tab in the Books menu (or More > Church Fathers & Summa) to read 67 complete works by 18 Church Fathers, from Justin Martyr to John of Damascus (49 of them by Augustine, grouped by subject), and all of Aquinas's Summa Theologica (Part > Question > Article) and his Catena Aurea on the four Gospels. Search by name, title, chapter, or a reference like I q2 a3.",
+   "keys": "church fathers summa theologica catena aurea golden chain aquinas augustine confessions city of god trinity tractates john psalms expositions letters sermons pelagian grace donatist manichaean athanasius library portraits read search question article",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Hebrew and Greek in the verse",
+   "text": "Tap a verse, then Study. Under the verse, In this verse lists its Hebrew (Old Testament) or Greek (New Testament) words in order: the English meaning, the original word, how to say it, its Strong’s number and what it means here. Tap a word for its full dictionary entry; Back takes you to the verse. Each book downloads the first time you use it and then works offline. Works in any translation. Data: STEPBible.org (Tyndale House), CC BY 4.0.",
+   "keys": "in this verse hebrew greek original words meaning strongs transliteration interlinear stepbible",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Study a word in Greek or Hebrew",
+   "text": "Reading the KJV, tap a verse, then Words in the Study tools row, and tap any underlined word: you get the Greek or Hebrew word, its Strong's number, how to say it, what it means, and every other verse that uses it.",
+   "keys": "word study strongs greek hebrew original language kjv",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Cross-references, Fathers and commentary",
+   "text": "Tap a verse and use the Study tools row under the verse actions: Cross-refs lists related verses, Fathers shows what the Church Fathers and Aquinas said about it, and Commentary opens Matthew Henry at that verse. More > Commentary opens the whole chapter.",
+   "keys": "cross references fathers commentary matthew henry jfb study tools",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Turn the libraries off",
+   "text": "Settings > Reading > Libraries has separate switches for Church Fathers and Summa Theologica. The Summa switch also covers Aquinas's Catena Aurea (in the library and at the top of Fathers on this verse). A switched-off library disappears from the Books menu, More, library search and Fathers on this verse until you turn it back on.",
+   "keys": "hide turn off switch church fathers summa libraries",
+   "page": "reading",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Bible maps",
+   "text": "More (⋮) > Bible maps shows the Bible lands with 1,262 places and the routes of Abraham, the Exodus, Jesus' ministry and Paul's journeys. Pinch to zoom, drag to move, tap a pin for the verses that name it. More > Places in this chapter maps the places in the chapter you're reading.",
+   "keys": "maps map places routes exodus paul abraham journeys pins zoom places in this chapter",
+   "page": "explore",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Timelines",
+   "text": "More (⋮) > Timelines: patriarchs, judges, the kings of Israel and Judah (green did right, red did evil, amber mixed), prophets, Jesus' life and the early church. Tap any item to read its passage.",
+   "keys": "timeline timelines kings judges prophets patriarchs dates history chronology",
+   "page": "explore",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "Friends & reading groups",
+   "text": "More (⋮) > Friends & groups (or Friends in the Writings tab): add friends by username, send encouragement, share a note, and read together in a group with a daily reading, Done ticks and a discussion for each day. Your reading is shared only if you turn on Share my reading with friends.",
+   "keys": "friends friend group groups reading plan encourage share feed discussion together",
+   "page": "explore",
+   "anchor": ""
+  },
+  {
+   "cat": "lb",
+   "title": "157 Lost Books",
+   "text": "Lost Books holds 118 full public-domain texts (Apocrypha, Pseudepigrapha, Apostolic Fathers, New Testament Apocrypha, Gnostic texts) plus 39 Lost to History reference guides.",
+   "keys": "lost books apocrypha enoch gnostic pseudepigrapha count",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "lb",
+   "title": "Lost to History entries",
+   "text": "Books with an orange Lost to History badge no longer survive: they are reference guides (where they're cited and what's known), not ancient text.",
+   "keys": "lost to history reference badge cited",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "lb",
+   "title": "Find a book fast",
+   "text": "Use the shelf filters and search inside Lost Books to find any title, group or translator.",
+   "keys": "shelf filter search lost books",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "acct",
+   "title": "Sync across devices",
+   "text": "Sign in with a username and password to sync highlights, notes, bookmarks, the Study Notebook, plans, streaks, memory verses and settings across the web and the Android app. Chats stay on the device.",
+   "keys": "account sync cloud sign in login android web devices",
+   "page": "account",
+   "anchor": ""
+  },
+  {
+   "cat": "acct",
+   "title": "Signing in is safe",
+   "text": "Notes already on your device are merged into your account, never wiped. Your password is scrambled on your device before it is sent (10.2.1), and the server keeps only a salted hash of that. Usernames are 3-24 letters, numbers, _ or -.",
+   "keys": "merge safe password hash username",
+   "page": "account",
+   "anchor": ""
+  },
+  {
+   "cat": "acct",
+   "title": "Backup files",
+   "text": "Data & backup exports everything to a file and imports it again, handy for moving to a new phone without an account.",
+   "keys": "backup export import restore file json new phone",
+   "page": "data",
+   "anchor": ""
+  },
+  {
+   "cat": "look",
+   "title": "Themes, fonts & text",
+   "text": "The Potter’s Wheel (Settings > Look & feel) has every way to shape Bibley in one place: themes, accent colours, fonts, text size, spacing, corners, verse numbers, the bottom bar, Today cards, with a live preview.",
+   "keys": "theme dark light sepia font size accent appearance potter potters wheel customize",
+   "page": "appearance",
+   "anchor": ""
+  },
+  {
+   "cat": "look",
+   "title": "Modes",
+   "text": "One tap changes the whole app (Focus, Night, Simple, Study, Prayer, Low data, Accessibility). Turn a mode off and everything goes back. Night can start at sunset, worked out from your time zone.",
+   "keys": "modes night focus simple study prayer accessibility sunset schedule",
+   "page": "modes",
+   "anchor": ""
+  },
+  {
+   "cat": "look",
+   "title": "Offline Bibles",
+   "text": "Settings > Reading > Offline Bibles shows what is really saved on this phone. The 30 whole-Bible files (15 English and 15 in other languages: Spanish, Portuguese, French, German, Italian, Russian, Chinese, Korean, Arabic, Latin, Tagalog, Vietnamese and Hindi; public domain or openly licensed) save whole with Save for offline; 79 more Bibles, one in each of 79 more languages (Swahili, Japanese, Hebrew, Persian, Dutch, Polish and more), download the first time you pick them, show a progress bar, stay on the phone for offline reading and can be removed here or with the bin icon in the translation picker; copyrighted translations (NKJV, NLT and more) keep only the chapters you open, and the NET is never kept on the phone. On-device AI models work offline once downloaded too.",
+   "keys": "offline download bible translations no internet save for offline",
+   "page": "offline",
+   "anchor": ""
+  },
+  {
+   "cat": "look",
+   "title": "Widgets",
+   "text": "In the Android app, add Verse of the Day or Bibley Quick from Settings, or long-press your home screen, tap Widgets and drag Bibley out.",
+   "keys": "widgets home screen android",
+   "page": "widgets",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "How Recap counts",
+   "text": "Recaps count what Bibley recorded on your devices: chapters marked read, your streak days, plan days and when notes, highlights and verses were saved. Time in Bibley is recorded from version 7.4 on, while Bibley is on screen and in use. Days with no records stay empty; nothing is estimated.",
+   "keys": "recap counts recorded how honest time in bibley",
+   "page": "study",
+   "anchor": ""
+  },
+  {
+   "cat": "read",
+   "title": "How progress is counted",
+   "text": "Reading progress counts verses in the 66 books (KJV verse numbers): chapters marked read in Bibley, finished plan days, reading-group days you marked done, and what you add in Mark what I've read.",
+   "keys": "reading progress counted percent verses chapters",
+   "page": "study",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "The Progress tab",
+   "text": "Progress in the bottom bar shows your week, month, year or all time: time in Bibley, chapters and verses read, active days, streaks, books finished, a 12-month heatmap (tap a day for its recap) and how much of each kind of book you've read.",
+   "keys": "progress stats statistics heatmap streak time chapters books genre testament",
+   "page": "layout",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Name your highlight colours",
+   "text": "Tap a verse: the names under the colour dots are yours to change. Tap them (or More > Highlight colours) to rename the colours, like Promise or Prayer. In My Bible > Highlights tap a colour to see only those verses.",
+   "keys": "highlight colours colors legend label name filter",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Read with your notes beside you",
+   "text": "Open a note, then tap Bible next to the editor view buttons to read a chapter beside it. On phones the Bible sits above your notes. Older split-screen chapter notes are in Chapter notes in the Notebook.",
+   "keys": "split screen notes reader chapter side",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Calendar and church seasons",
+   "text": "More > Calendar shows the church year (Advent, Christmas, Lent, Holy Week, Easter, Pentecost and the seasons between, with their colours), your reading plan's reading for each date and your own events. Tap a day for its season, feast and readings.",
+   "keys": "calendar church year seasons advent lent easter pentecost feast plan events",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Getting reminders on time",
+   "text": "Calendar reminders show as notifications when you allow them. A web app can't wake itself at an exact time, so reminders come while Bibley is open or running in the background; one missed while it was closed shows the next time you open Bibley. For the most reliable reminders, install Bibley to your home screen and keep notifications allowed.",
+   "keys": "reminders notifications alarm calendar on time install",
+   "page": "device",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Fasting",
+   "text": "More > Fasting starts a timer with a goal and what you're praying about. End it with a note and it joins your history. A card on Today shows a fast while it runs, and Bibley tells you when you reach your goal.",
+   "keys": "fasting fast timer prayer goal history",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Bible dictionary",
+   "text": "More > Bible dictionary has about 4,000 entries on the people, places and customs of the Bible. Type in Search and matching entries show above the verses. Every reference in an entry opens the verse.",
+   "keys": "dictionary eastons people places words meaning",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Hebrew & Greek",
+   "text": "More > Hebrew & Greek finds the original word behind an English one (love, shepherd), a Hebrew or Greek word, or a Strong's number like H7462. The Alphabet tab teaches the Hebrew and Greek letters with a quiz that brings each letter back just before you'd forget it.",
+   "keys": "hebrew greek strongs lexicon original word alphabet letters quiz",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Family tree",
+   "text": "More > Family tree goes from Adam to Jesus through Genesis, Ruth, Matthew 1 and Luke 3. Drag and pinch to explore, tap a person for their verses and dictionary entry.",
+   "keys": "family tree genealogy adam jesus lineage",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Verse wallpapers",
+   "text": "More > Verse wallpaper (or Wallpaper in Image Maker) makes a picture sized for your screen, with room left for the clock. Choose Lock screen or Home screen, then Save or Share. To use it: Android, open the picture in Photos or Gallery, tap the menu and Set as wallpaper; iPhone, open it in Photos, tap Share, then Use as Wallpaper. A web app can't set the wallpaper itself.",
+   "keys": "wallpaper lock screen home screen background phone verse image",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Read aloud on the lock screen",
+   "text": "While a chapter is read aloud, your phone's lock screen and notification area show it with play, pause and next or previous chapter, where your browser supports it. Some browsers pause speech when the screen locks; Bibley Voice keeps going longer than the device voice.",
+   "keys": "lock screen media controls background audio read aloud",
+   "page": "audio",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "Music on Recap",
+   "text": "Open Recap and tap play for calm hymn music while you look back. The hymn tunes are hundreds of years old (public domain) and played by Bibley itself, so nothing downloads.",
+   "keys": "music hymns recap play",
+   "page": "",
+   "anchor": ""
+  },
+  {
+   "cat": "ten",
+   "title": "More cards on Today",
+   "text": "Today can show Church season, This week and a running fast besides the verse of the day, plan and memory verses. Reorder or hide them in The Potter’s Wheel > Home & navigation.",
+   "keys": "today cards widgets dashboard reorder",
+   "page": "layout",
+   "anchor": ""
+  },
+  {
+   "cat": "look",
+   "title": "Time with God",
+   "text": "A calm screen with today's verse and a prayer timer. In the Android app your phone's Do Not Disturb can switch on for the session.",
+   "keys": "time with god prayer timer do not disturb focus",
+   "page": "device",
+   "anchor": ""
+  }
+ ],
+ "index": [
+  {
+   "title": "The Potter’s Wheel",
+   "keys": "potters wheel potter customize customise customization personalize personalise make it yours look style shape appearance colours",
+   "page": "potter",
+   "anchor": ""
+  },
+  {
+   "title": "Tips",
+   "keys": "tips help guide guides how to features shortcuts faq tutorial learn search",
+   "page": "tips",
+   "anchor": ""
+  },
+  {
+   "title": "Settings guide (video)",
+   "keys": "settings guide video tour watch how to customize walkthrough tutorial",
+   "page": "tips",
+   "anchor": "guide"
+  },
+  {
+   "title": "Get the Bibley app",
+   "keys": "get app download install android apk desktop windows mac linux iphone ipad home screen",
+   "page": "getapp",
+   "anchor": ""
+  },
+  {
+   "title": "Join the Bibley Discord",
+   "keys": "discord community chat server join bibley discord help feedback",
+   "page": "about",
+   "anchor": "discord"
+  },
+  {
+   "title": "Offline Bibles",
+   "keys": "offline bibles save for offline download translation saved no internet storage kjv bsb web",
+   "page": "offline",
+   "anchor": ""
+  },
+  {
+   "title": "Account & Cloud Sync",
+   "keys": "account cloud sync database sql sqlite login log in sign in signin sign up signup register create account username backup restore devices new phone password",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Download or restore a backup",
+   "keys": "backup download restore move my account new server moving migrate migration transfer",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Request unlimited Bibley Cloud",
+   "keys": "request unlimited bibley cloud ai limit 100 replies per day quota daily ai budget",
+   "page": "account",
+   "anchor": "acctai"
+  },
+  {
+   "title": "Sync now",
+   "keys": "sync now cloud backup database refresh",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Auto-sync",
+   "keys": "auto sync automatic cloud",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Change password",
+   "keys": "change password account login",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Sign out",
+   "keys": "sign out log out logout account",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Delete account",
+   "keys": "delete account remove cloud data database privacy",
+   "page": "account",
+   "anchor": "acct"
+  },
+  {
+   "title": "Theme",
+   "keys": "dark light sepia black system colour color",
+   "page": "potter",
+   "anchor": "theme"
+  },
+  {
+   "title": "Colour themes",
+   "keys": "colour color themes palette sunset gradient purple orange aurora teal violet ocean blue forest green rose pink midnight sand crimson red custom background",
+   "page": "potter",
+   "anchor": "palettes"
+  },
+  {
+   "title": "Accent colour",
+   "keys": "accent color gold sage blue rose lavender",
+   "page": "potter",
+   "anchor": "accent"
+  },
+  {
+   "title": "Font",
+   "keys": "font family typeface serif sans",
+   "page": "potter",
+   "anchor": "font"
+  },
+  {
+   "title": "Text size",
+   "keys": "font size bigger smaller large",
+   "page": "potter",
+   "anchor": "size"
+  },
+  {
+   "title": "Line spacing",
+   "keys": "line height spacing",
+   "page": "potter",
+   "anchor": "lh"
+  },
+  {
+   "title": "Text width",
+   "keys": "width column measure",
+   "page": "potter",
+   "anchor": "width"
+  },
+  {
+   "title": "Margins",
+   "keys": "margin padding edges",
+   "page": "potter",
+   "anchor": "margin"
+  },
+  {
+   "title": "Card density",
+   "keys": "compact comfortable density",
+   "page": "potter",
+   "anchor": "density"
+  },
+  {
+   "title": "Corner roundness",
+   "keys": "corners round radius square",
+   "page": "potter",
+   "anchor": "radius"
+  },
+  {
+   "title": "Animations",
+   "keys": "motion animation reduce",
+   "page": "potter",
+   "anchor": "motion"
+  },
+  {
+   "title": "Reset appearance",
+   "keys": "reset default",
+   "page": "potter",
+   "anchor": "reset"
+  },
+  {
+   "title": "Verse numbers",
+   "keys": "verse number style superscript inline hidden",
+   "page": "potter",
+   "anchor": "vnum"
+  },
+  {
+   "title": "Paragraph or verse per line",
+   "keys": "layout paragraph lines",
+   "page": "potter",
+   "anchor": "layout"
+  },
+  {
+   "title": "Section headings",
+   "keys": "sections headings titles chapter split",
+   "page": "potter",
+   "anchor": "sections"
+  },
+  {
+   "title": "Section context",
+   "keys": "section context background notes headings",
+   "page": "potter",
+   "anchor": "sectionctx"
+  },
+  {
+   "title": "Bible version",
+   "keys": "translation version kjv web nkjv nlt nasb",
+   "page": "reading",
+   "anchor": "version"
+  },
+  {
+   "title": "Modes",
+   "keys": "modes presets",
+   "page": "modes",
+   "anchor": ""
+  },
+  {
+   "title": "Focus mode",
+   "keys": "focus distraction",
+   "page": "modes",
+   "anchor": "m-focus"
+  },
+  {
+   "title": "Night mode",
+   "keys": "night dark warm dim",
+   "page": "modes",
+   "anchor": "m-night"
+  },
+  {
+   "title": "Simple mode",
+   "keys": "kids simple child",
+   "page": "modes",
+   "anchor": "m-kids"
+  },
+  {
+   "title": "Study mode",
+   "keys": "study cross references notes",
+   "page": "modes",
+   "anchor": "m-study"
+  },
+  {
+   "title": "Prayer mode",
+   "keys": "prayer pray",
+   "page": "modes",
+   "anchor": "m-prayer"
+  },
+  {
+   "title": "Low data mode",
+   "keys": "low data offline",
+   "page": "modes",
+   "anchor": "m-lowdata"
+  },
+  {
+   "title": "Accessibility mode",
+   "keys": "accessibility large high contrast",
+   "page": "modes",
+   "anchor": "m-access"
+  },
+  {
+   "title": "Night mode schedule",
+   "keys": "schedule sunset auto night time",
+   "page": "modes",
+   "anchor": "sched"
+  },
+  {
+   "title": "Bottom bar",
+   "keys": "bottom bar tabs reorder dock",
+   "page": "potter",
+   "anchor": "dock"
+  },
+  {
+   "title": "Bottom bar labels",
+   "keys": "labels",
+   "page": "potter",
+   "anchor": "labels"
+  },
+  {
+   "title": "Today cards",
+   "keys": "today home cards reorder",
+   "page": "potter",
+   "anchor": "today"
+  },
+  {
+   "title": "Widgets",
+   "keys": "widget home screen add",
+   "page": "widgets",
+   "anchor": ""
+  },
+  {
+   "title": "Notifications",
+   "keys": "notifications quiet hours pause dnd do not disturb",
+   "page": "device",
+   "anchor": ""
+  },
+  {
+   "title": "Quiet hours",
+   "keys": "quiet hours",
+   "page": "device",
+   "anchor": ""
+  },
+  {
+   "title": "Time with God",
+   "keys": "time with god prayer timer dnd do not disturb",
+   "page": "device",
+   "anchor": ""
+  },
+  {
+   "title": "Daily verse notification",
+   "keys": "daily verse reminder notification",
+   "page": "device",
+   "anchor": ""
+  },
+  {
+   "title": "Study AI depth",
+   "keys": "ai depth simple deep explain",
+   "page": "study",
+   "anchor": "depth"
+  },
+  {
+   "title": "Study Notebook",
+   "keys": "notes notebook",
+   "page": "study",
+   "anchor": "nb"
+  },
+  {
+   "title": "Writing helper",
+   "keys": "writing helper get feedback ai opinion critique review my writing clarity theology check tone grammar suggestions coach notebook writings turn off hide",
+   "page": "study",
+   "anchor": "whhelper"
+  },
+  {
+   "title": "Proverb maker",
+   "keys": "proverb maker proverbs saying wisdom verses paragraph unified ai notebook turn off hide",
+   "page": "study",
+   "anchor": "whproverb"
+  },
+  {
+   "title": "Memory verses",
+   "keys": "memorize memory",
+   "page": "study",
+   "anchor": "mem"
+  },
+  {
+   "title": "Reading plans",
+   "keys": "plans streak",
+   "page": "study",
+   "anchor": "plans"
+  },
+  {
+   "title": "Memory verses",
+   "keys": "memory verses memorize memorise memorization flashcards flash cards spaced repetition review due scripture memory learn by heart",
+   "page": "study",
+   "anchor": "mvon"
+  },
+  {
+   "title": "Memory verse daily goal",
+   "keys": "memory verses daily goal reviews per day target",
+   "page": "study",
+   "anchor": "mvgoal"
+  },
+  {
+   "title": "Memory verse translation",
+   "keys": "memory verses translation version kjv which bible",
+   "page": "study",
+   "anchor": "mvtr"
+  },
+  {
+   "title": "Read aloud speed",
+   "keys": "audio speech voice read aloud speed tts",
+   "page": "audio",
+   "anchor": "tts"
+  },
+  {
+   "title": "Clean up my microphone (voiceclean)",
+   "keys": "microphone mic noise cleanup voiceclean denoise hum voice clean",
+   "page": "audio",
+   "anchor": "voiceclean"
+  },
+  {
+   "title": "Recorded narration when available",
+   "keys": "recorded narration human voice audio bible bsb web berean world english barry hays david williams mp3 listen read aloud",
+   "page": "audio",
+   "anchor": "narration"
+  },
+  {
+   "title": "Audio Bible",
+   "keys": "audio bible listen player voice bibley voice kokoro heart narrator dramatized drama keep playing next chapter",
+   "page": "audio",
+   "anchor": "drama"
+  },
+  {
+   "title": "Read aloud voice",
+   "keys": "bibley voice natural human voice reader read aloud audio narrator",
+   "page": "audio",
+   "anchor": "voice"
+  },
+  {
+   "title": "Export backup",
+   "keys": "backup export save",
+   "page": "data",
+   "anchor": "export"
+  },
+  {
+   "title": "Import backup",
+   "keys": "backup import restore",
+   "page": "data",
+   "anchor": "import"
+  },
+  {
+   "title": "Storage used",
+   "keys": "storage space",
+   "page": "data",
+   "anchor": "usage"
+  },
+  {
+   "title": "AI Engine",
+   "keys": "ai engine bibley agents agent bibley 3.0 on-device on device local ai offline ai webllm webgpu cpu wasm model verse lookup teachings augustine calvin",
+   "page": "aiengine",
+   "anchor": "aimode"
+  },
+  {
+   "title": "Bibley Agents",
+   "keys": "bibley agents agent on-device model local offline ai",
+   "page": "aiengine",
+   "anchor": "aiagents"
+  },
+  {
+   "title": "Bibley 3.0 (Hebrew & Greek)",
+   "keys": "bibley 3.0 hebrew greek strong's dictionary define word original language recommended lite mode full model download",
+   "page": "aiengine",
+   "anchor": "aimodel1"
+  },
+  {
+   "title": "Use full model / Lite mode",
+   "keys": "lite mode full model look-ups only download language model lag slow phone",
+   "page": "aiengine",
+   "anchor": "aimodel1"
+  },
+  {
+   "title": "Teachings in on-device answers",
+   "keys": "teachings theology doctrine augustine confessions calvin institutes historic christian writers on-device ai sources",
+   "page": "aiengine",
+   "anchor": "aidl"
+  },
+  {
+   "title": "Clear local model cache",
+   "keys": "clear delete local model cache bibley 2.1 storage",
+   "page": "aiengine",
+   "anchor": "aidl"
+  },
+  {
+   "title": "Chat history",
+   "keys": "chat history calls conversations past delete",
+   "page": "history",
+   "anchor": ""
+  },
+  {
+   "title": "What Bibley remembers",
+   "keys": "memory remember forget facts ai",
+   "page": "memory",
+   "anchor": ""
+  },
+  {
+   "title": "Compare differences",
+   "keys": "compare diff differences parallel translations highlight words percent",
+   "page": "reading",
+   "anchor": "cmpdiff"
+  },
+  {
+   "title": "Church Fathers",
+   "keys": "church fathers library patristic early church augustine athanasius irenaeus justin tertullian origen cyprian chrysostom basil gregory ambrose jerome leo damascus confessions city of god portraits hide show turn off",
+   "page": "reading",
+   "anchor": "cfafathers"
+  },
+  {
+   "title": "Summa Theologica",
+   "keys": "summa theologica theologiae thomas aquinas questions articles catena aurea golden chain gospels library hide show turn off",
+   "page": "reading",
+   "anchor": "cfasumma"
+  },
+  {
+   "title": "Study tools",
+   "keys": "study tools word study strongs greek hebrew cross references fathers commentary red letters",
+   "page": "reading",
+   "anchor": "studytools"
+  },
+  {
+   "title": "Word study",
+   "keys": "word study strongs strong's concordance greek hebrew original language lexicon definition transliteration interlinear kjv tap a word",
+   "page": "reading",
+   "anchor": "stwords"
+  },
+  {
+   "title": "Cross-references",
+   "keys": "cross references crossrefs related verses treasury of scripture knowledge tsk openbible",
+   "page": "reading",
+   "anchor": "stxref"
+  },
+  {
+   "title": "Fathers on this verse",
+   "keys": "fathers on this verse church fathers aquinas summa catena aurea golden chain quotes citations what the fathers said patristic",
+   "page": "reading",
+   "anchor": "stfathers"
+  },
+  {
+   "title": "Red letters",
+   "keys": "red letters red letter words of jesus christ red text",
+   "page": "potter",
+   "anchor": "stred"
+  },
+  {
+   "title": "Commentaries",
+   "keys": "commentaries commentary matthew henry concise jamieson fausset brown jfb notes explanation",
+   "page": "reading",
+   "anchor": "stcomm"
+  },
+  {
+   "title": "Reading progress",
+   "keys": "reading progress percent percentage bible read chapters read verses read books read mark read tick off check off ot nt old new testament how much have i read",
+   "page": "study",
+   "anchor": "pgon"
+  },
+  {
+   "title": "Mark what I've read",
+   "keys": "mark what i've read read outside the app elsewhere add books chapters verses i read already paper bible church",
+   "page": "study",
+   "anchor": "pgon"
+  },
+  {
+   "title": "Reset reading progress",
+   "keys": "reset reading progress clear chapters read marks start over",
+   "page": "study",
+   "anchor": "pgreset"
+  },
+  {
+   "title": "Recap",
+   "keys": "recap daily weekly monthly yearly summary stats statistics history progress time streak week month year review wrapped",
+   "page": "study",
+   "anchor": "recap"
+  },
+  {
+   "title": "Your year",
+   "keys": "year in review yearly recap wrapped story share image",
+   "page": "study",
+   "anchor": "recapyear"
+  },
+  {
+   "title": "Recap cards on Today",
+   "keys": "recap today card yesterday month year",
+   "page": "study",
+   "anchor": "rctoday"
+  },
+  {
+   "title": "Recap week starts on",
+   "keys": "week start sunday monday recap calendar",
+   "page": "study",
+   "anchor": "recapweek"
+  },
+  {
+   "title": "Maps & timelines",
+   "keys": "maps map bible lands places routes exodus abraham paul journeys missionary rome jesus ministry galilee timelines timeline kings judges prophets patriarchs early church places in this chapter hide show turn off",
+   "page": "explore",
+   "anchor": "bxmaps"
+  },
+  {
+   "title": "Verse images",
+   "keys": "verse image picture wallpaper share background canvas png make image turn off hide",
+   "page": "explore",
+   "anchor": "bximages"
+  },
+  {
+   "title": "Friends & groups",
+   "keys": "friends friend requests feed activity encourage encouragement reading groups group plan discussion social community turn off hide",
+   "page": "explore",
+   "anchor": "bxfriends"
+  },
+  {
+   "title": "Share my reading with friends",
+   "keys": "share my reading friends activity privacy feed read chapters",
+   "page": "explore",
+   "anchor": "bxshare"
+  },
+  {
+   "title": "Smart verse search",
+   "keys": "smart verse search bibley search find verses by meaning semantic search describe a verse download offline",
+   "page": "aiengine",
+   "anchor": "vsearch"
+  },
+  {
+   "title": "Privacy",
+   "keys": "privacy data ai",
+   "page": "privacy",
+   "anchor": ""
+  },
+  {
+   "title": "What's new",
+   "keys": "whats new changelog updates",
+   "page": "about",
+   "anchor": "wn"
+  },
+  {
+   "title": "Version",
+   "keys": "version about build",
+   "page": "about",
+   "anchor": "ver"
+  },
+  {
+   "title": "Bibley Cloud",
+   "keys": "bibley cloud 3.0 4.0 server ai model 100 replies per day limit online",
+   "page": "aiengine",
+   "anchor": "aiswitch"
+  },
+  {
+   "title": "Bibley API",
+   "keys": "bibley api pro flash plus cloud model online",
+   "page": "aiengine",
+   "anchor": "aiswitch"
+  },
+  {
+   "title": "Offline AI",
+   "keys": "offline ai on device bibley 3.0 4.0 no internet",
+   "page": "aiengine",
+   "anchor": "aiagents"
+  },
+  {
+   "title": "Offline AI (Gemma)",
+   "keys": "gemma google offline ai on-device on device model manager download local private llama.cpp",
+   "page": "aiengine",
+   "anchor": "gemma"
+  },
+  {
+   "title": "Check for updates",
+   "keys": "check for updates update app new version android apk",
+   "page": "about",
+   "anchor": "upd"
+  },
+  {
+   "title": "Verse wallpaper",
+   "keys": "verse wallpaper lock screen home screen phone background picture",
+   "page": "potter",
+   "anchor": "wallpaper"
+  },
+  {
+   "title": "Classic reading sheet",
+   "keys": "classic quick reading sheet old settings size font theme",
+   "page": "potter",
+   "anchor": "classic"
+  }
+ ],
+ "pageNames": {
+  "offline": "Offline Bibles",
+  "tips": "Tips",
+  "getapp": "Get the Bibley app",
+  "account": "Account & Cloud Sync",
+  "aiengine": "Bibley AI · AI Engine",
+  "appearance": "Appearance",
+  "reading": "Reading",
+  "modes": "Modes",
+  "home": "Home & navigation",
+  "widgets": "Widgets",
+  "device": "Notifications & device",
+  "study": "Study & notes",
+  "audio": "Audio",
+  "data": "Data & backup",
+  "privacy": "Privacy",
+  "about": "About",
+  "tester": "Tester",
+  "explore": "Maps, images & friends",
+  "appbg": "Tester · App background",
+  "potter": "The Potter’s Wheel"
+ },
+ "privacy": [
+  "**The short version.** Bibley has no ads, no tracking and no analytics, and never sells anything about you. What you save (highlights, notes, chats, and data from older versions) is kept on this phone. Some things have to go over the internet to work, like loading a Bible or asking the AI. Here is exactly what goes where.",
+  "**Reading the Bible**",
+  "The app itself comes from **olivercraftboycompany-design.github.io** (GitHub Pages). In a browser (not in the Bibley apps), Bibley asks **api.github.com** for the newest Bibley app downloads, at most every few hours, sending nothing about you. Bible chapters load from **bible-api.com**, **bible.helloao.org**, **labs.bible.org** (the NET) and **bolls.life** (the NKJV, NLT, NASB and other copyrighted translations). Bibles in other languages download once, when you pick one, from **bibley-bibles.bibley.workers.dev** (Bibley's own Cloudflare Worker; no account or cookie is sent) and then stay on this device. Recorded narration streams from **github.com**. Fonts come from **fonts.googleapis.com** and **fonts.gstatic.com** (Google). These see your internet address (IP) and which chapter you open, like any website.",
+  "**Asking the AI**",
+  "**Bibley on this device (3.0 / 4.0):** your questions stay on this phone. Its files download once from **huggingface.co**, **cdn.jsdelivr.net** and GitHub, which only see your IP.",
+  "**Offline AI (Gemma):** when the chat is set to On-device, your questions, the open passage and the answers stay on this device and nothing is sent to any server. The Gemma model you pick downloads once from **huggingface.co** (or **modelscope.cn** for models from MobiInfer’s list; they only see your IP) and is kept in this browser's private storage until you delete it in the Model Manager. Gemma's licence terms are at **ai.google.dev**.",
+  "**Bibley API** (the usual pick when you're signed out): your question, the chapter you're reading, the last few messages of this chat, a short summary of older messages and, if memory is on, what Bibley remembers about you go to Bibley's server **bibley-ai-proxy.vercel.app** (Vercel), which asks **Groq** or **Google Gemini** to write the answer.",
+  "**Backups:** if that server is down, the free public AI services **Pollinations** (**gen.pollinations.ai**, **text.pollinations.ai**) and **LLM7** (**api.llm7.io**) may answer. They only ever get your current question and the Bible passage it's about: never your memory, your chat history or summaries.",
+  "**Bibley Cloud 3.0 / 4.0** (signed in): your question, the last few messages and the chapter and verse you have open go to Bibley's server **bibley-api.bibley.workers.dev** (Cloudflare Workers AI). When its free daily budget runs out, **Groq** (api.groq.com) or a small AI server Bibley runs on **Lightning AI** (reached through a Cloudflare tunnel) may answer instead.",
+  "**Bibley Xeon** (signed in): the same things go to **bibley-api.bibley.workers.dev**, which passes them to Bibley's own small AI server on **Lightning AI** through a Cloudflare tunnel. If that server is busy or down, Bibley Cloud 3.0 answers instead, as above.",
+  "**The ESV's words are never sent to any AI**, as Crossway asks. Messages about being in danger are never sent to any AI: Bibley shows help straight away.",
+  "**What Bibley remembers about you**",
+  "Memory is **{memory}**. When it's on, Bibley keeps a short list (like your name or favourite psalm) on this phone. After a chat or call, the conversation is sent to Bibley API (bibley-ai-proxy.vercel.app, then Groq or Gemini) to update the list, unless you use Bibley on this device, which does it on the phone. The list goes with your questions to Bibley API and Call Bibley (not to Bibley Cloud, and never to the public backups). It starts off when you're signed out. You can turn it off, edit it or clear it in Settings > What Bibley remembers.",
+  "**Call Bibley and read-aloud**",
+  "When you call Bibley, each thing you say is recorded as a short clip and sent to **bibley-ai-proxy.vercel.app** or its backup **bibley-ai.sites.tab.bot**, which turn it into text with Whisper on **Groq**. Bibley doesn't keep the recording. The answer works like Asking the AI above, and its natural voice is made from the answer's text by the same server. The words of the call are saved as a chat on this phone. Dramatized reading sends the chapter's text to **bibley-ai-proxy.vercel.app** (Google Gemini) to choose who speaks each line, and Studio voices are made there too. Bibley Voice reads on this phone.",
+  "**Your account (when you sign in)**",
+  "Your username, a scrambled key made from your password on this phone (the server never stores your password), and what you choose to sync (highlights, notes, plans, settings, prayer entries, and data synced by older versions) are stored on Bibley's server **bibley-api.bibley.workers.dev** (Cloudflare). They're stored as you wrote them, not end-to-end encrypted. Your Writings live there too. Accounts that haven't moved yet use the old server **bibley.sites.tab.bot** until December 20, 2026.",
+  "**Friends and share links**",
+  "Friends, reading groups, notes you choose to share, your reading (only if you turn sharing on) and share-link copies of your Writings are kept by **uofemjzghwmyaewsonbl.supabase.co** (Supabase). To know it's you, Bibley sends your account's sign-in token there. Only friends you accept see your activity.",
+  "**Daily verse notifications**",
+  "If you turn them on, your phone's notification address goes to **bibley-push.sites.tab.bot** so it can send the daily verse.",
+  "**Links you tap**",
+  "These open only when you tap them: **netbible.org** and **netbible.com** (Bible credits), **www.openbible.info** and **www.naturalearthdata.com** (map credits), **github.com** (the Bibley app downloads for Android, Windows, Mac and Linux, from Bibley's GitHub releases), and **discord.gg** (the official Bibley Discord, in a new tab).",
+  "**Deleting things**",
+  "Clear chats, memory and saved data in Settings anytime, or export everything first. Deleting your account removes what Bibley's server holds for it."
+ ],
+ "credits": [
+  "**In this verse (Bibley 10.10):** Hebrew and Greek data: STEPBible.org (Tyndale House), CC BY 4.0. The Hebrew and Greek words of each verse with their English glosses, transliterations and Strong’s numbers come from STEPBible’s Translators Amalgamated Hebrew OT and Greek NT (TAHOT, TAGNT) and brief lexicons (TBESH, TBESG), github.com/STEPBible/STEPBible-Data.",
+  "**Bibley 10.0 sources:** Bible dictionary: Easton's Bible Dictionary (1897, public domain), entries and verse links as prepared by Theographic Bible Metadata (Robert Rouse, CC BY-SA 4.0). Hebrew & Greek: Strong's dictionaries (public domain) from Open Scriptures (CC BY-SA). ASV: American Standard Version 1901 (public domain, eBible.org). Recorded narration (Bibley 10.7): Berean Standard Bible read by Barry Hays (CC0, via openbible.com); World English Bible read by David Williams (public domain, via audiotreasure.com). Recap music: public-domain hymn tunes (Old Hundredth, 1551; New Britain, 1829; Hymn to Joy, 1824), arranged and played in the app by Bibley (CC0). Church year dates are computed in the app.",
+  "**Bibley Agents are built on open models:** Bibley 4.0 is built on Qwen3 1.7B and Bibley 3.0 on Qwen3 0.6B, both by Alibaba Qwen (Apache License 2.0). It runs in your browser through llama.cpp via wllama (MIT License), WebLLM and Transformers.js (Apache License 2.0). Bibley Search (Smart verse search) is built on Snowflake Arctic Embed XS by Snowflake (Apache License 2.0); section headings from the Berean Standard Bible (public domain).",
+  "Bibley 3.0 also uses: Strong’s Hebrew and Greek dictionaries (1890, public domain; JSON by Open Scriptures, CC BY-SA); the Open Scriptures Hebrew Bible, based on the Westminster Leningrad Codex (CC BY 4.0); the Robinson–Pierpont Byzantine Textform Greek New Testament 2018 with Strong’s numbers (public domain); the King James Version with Strong’s numbers (eBible.org KJV2006, public domain); and Webster’s Revised Unabridged Dictionary, 1913 (public domain, Project Gutenberg).",
+  "**Bibley Cloud and Bibley API are built on these models:** Bibley Cloud 4.0 is built on Llama 3.2 3B Instruct by Meta (Llama 3.2 Community License; Built with Llama) and Bibley Cloud 3.0 on Granite 4.0 H Micro by IBM (Apache License 2.0), both running on Cloudflare Workers AI; their follow-up questions are written by Granite 4.0 H Micro. Bibley Xeon is Gemma 4 E2B by Google (Apache License 2.0) on Lightning AI. Bibley API: Bibley Pro is GPT-OSS 120B by OpenAI (Apache License 2.0) on Groq, Bibley Flash is Gemini 3 Flash by Google, and Bibley Plus is Qwen 3.8 27B by Alibaba Qwen on Groq. Phones on Bibley 10.1 still get Gemma 4 26B by Google (Apache License 2.0) until they update. The welcome music is made in the app by Bibley (CC0).",
+  "**Offline AI (Gemma):** Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms (Prohibited Use Policy: ai.google.dev/gemma/prohibited_use_policy). Models: Google Gemma 3 270M, Gemma 3 1B, Gemma 2 2B and Gemma 3 4B instruction-tuned, as 4-bit GGUF files sharded by Felladrin on Hugging Face. Engine: llama.cpp (MIT, the ggml authors) compiled to WebAssembly by wllama 4.0.0 (MIT, Xuan Son Nguyen). The Model Manager is inspired by MobiInfer-Android by Erhu Feng (Apache License 2.0 with additional commercial-use terms); Bibley wrote its own code and copied none of MobiInfer’s.",
+  "**Phone AI and Big model (Bibley for Android):** Phone AI uses the MobiInfer engine, © 2026 Erhu Feng, Apache License 2.0 with additional terms for commercial use; Bibley is free and uses it non-commercially (prebuilt libraries from MobiInfer-Android v0.5.14; Bibley’s JNI layer is new code). Big model uses the Bibley Big-Model Engine, Bibley’s own code built on llama.cpp and ggml (MIT, the ggml authors). Models: Bibley Big Max is Qwen3.5-35B-A3B and Bibley Medium is Qwen3-VL-4B by the Qwen team (Apache License 2.0, from ModelScope); Bibley Big and Bibley Big Lite are Qwen3-30B-A3B by the Qwen team (Apache License 2.0, GGUF files by Unsloth); Bibley Compact is Granite 3.1 3B-A800M by IBM (Apache License 2.0, GGUF files by bartowski), from Hugging Face. App fonts: Fraunces and Source Serif 4 (SIL Open Font License 1.1).",
+  "Bible people data: Theographic (viz.bible), CC BY-SA 4.0",
+  "Made with care by Oliver Apps."
+ ]
+}

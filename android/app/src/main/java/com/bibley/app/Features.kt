@@ -9,6 +9,7 @@ import com.bibley.feature.notebook.NotebookFeature
 import com.bibley.feature.notes.NotesFeature
 import com.bibley.feature.ai.AiFeature
 import com.bibley.feature.reader.ReaderFeature
+import com.bibley.feature.settings.SettingsFeature
 import com.bibley.feature.reference.ReferenceFeature
 
 /** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
@@ -20,6 +21,7 @@ object Features {
         PlansFeature,
         AudioFeature,
         NotebookFeature,
+        SettingsFeature,
         NotesFeature,
         AiFeature.with(AppAiHost),
         ReferenceFeature,
