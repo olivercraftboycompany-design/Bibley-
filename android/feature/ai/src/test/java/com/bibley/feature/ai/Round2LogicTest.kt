@@ -209,7 +209,7 @@ class Round2LogicTest {
     @Test fun bibley3LooksUpVersesWordsAndTopics() = runBlocking {
         val b3 = Bibley3(TestFiles.b3)
         val ref = b3.answer("John 3:16")
-        assertTrue(ref.text.startsWith("Here's John 3:16:")); assertEquals(1, ref.refs.size)
+        assertTrue(ref.text.contains("John 3:16") && ref.text.contains("For God so loved")); assertEquals(1, ref.refs.size)
         val ch = b3.answer("Psalm 23")
         assertTrue(ch.text.startsWith("Psalm 23 has 6 verses."))
         val s = b3.answer("G2316")
@@ -217,7 +217,8 @@ class Round2LogicTest {
         assertTrue(b3.answer("hello").text.startsWith("Hi there! I'm Bibley 3.0."))
         val topic = b3.answer("verses about worry")
         assertTrue(topic.text.contains("Matthew 6:34"))
-        assertTrue(b3.answer("Who was Moses?").needsWeb)
+        // without its data files (first use offline) a people question still gets a look-up answer
+        assertTrue(b3.answer("Who was Moses?").lite)
     }
 
     @Test fun onDeviceModeAnswersWithTheDownloadedModel() {

@@ -36,7 +36,7 @@ object Routes {
     val PROGRESS = web("progress")
     const val PLAN_MAKER = "planmaker"
     const val IMAGE_MAKER = "imagemaker"
-    /** feature:notebook: the Study Notebook (args nb, id, tpl, verseRef, verseText, shared = a Fellowship shared note id, book) and Writings. */
+    /** feature:notebook: the Study Notebook (args nb, id, tpl, verseRef, verseText, shared = a Fellowship shared note id, book, insert = Markdown to add at the end of note id) and Writings. */
     val NOTEBOOK = web("notebook")
     val WRITINGS = web("writings")
     /** feature:account: Friends & groups. */

@@ -15,8 +15,18 @@ object AiRoutes {
     const val STUDY = Routes.AI_STUDY
     /** version = hebmss | grkmss, b, c. */
     const val DEEP_STUDY = Routes.AI_DEEP_STUDY
-    /** mode = feedback | proverb, text, title, sel = "1" for a selection, where = notes | writings. */
+    /** mode = feedback | proverb, text, title, sel = "1" for a selection, where = notes | writings, noteId = the note that takes Insert. */
     const val WRITE = Routes.AI_WRITE
+    /** [WRITE]: the Study Notebook note the helper was opened from; with it the helper shows Insert / Insert into note. */
+    const val ARG_NOTE_ID = "noteId"
+
+    /**
+     * Insert into note: opens [Routes.NOTEBOOK] on note `id` with `insert` = the Markdown to add at the end of it (the web's
+     * opts.onInsert: "> [!NOTE] Suggestion: …" or the proverb block). feature:notebook reads these two args.
+     */
+    const val NOTE_ARG_ID = "id"
+    const val NOTE_ARG_INSERT = "insert"
+    fun insertArgs(noteId: String, text: String) = mapOf(NOTE_ARG_ID to noteId, NOTE_ARG_INSERT to text)
 
     /** Web fallbacks (native shell off) for the routes that have a web screen of their own. */
     val webScripts: Map<String, String> = mapOf(
