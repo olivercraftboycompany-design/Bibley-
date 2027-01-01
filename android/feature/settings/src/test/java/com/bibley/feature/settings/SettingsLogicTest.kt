@@ -93,7 +93,7 @@ class SettingsLogicTest {
     @Test fun moreMenuFollowsTheSettings() {
         val kv = InMemoryKvStore(mapOf(SettingsKeys.PROGRESS_PREFS to """{"on":false}""", SettingsKeys.EXPLORE to """{"maps":false}"""))
         val groups = moreGroups(runBlocking { SettingsRepository(kv).get() }).toMap()
-        assertEquals(listOf("Read", "Listen", "Study", "Grow", "Go to", "App"), moreGroups(runBlocking { SettingsRepository(kv).get() }).map { it.first })
+        assertEquals(listOf("More", "Read", "Listen", "Study", "Grow", "Go to", "App"), moreGroups(runBlocking { SettingsRepository(kv).get() }).map { it.first })
         assertFalse(groups["Grow"]!!.any { it.key == "pg" }); assertFalse(groups["Study"]!!.any { it.key == "bxmaps" })
         assertEquals(Routes.TODAY, groups["Grow"]!!.first { it.key == "today" }.route)
         assertTrue(moreScript("dict").contains("[data-k=\"dict\"]"))
@@ -102,6 +102,8 @@ class SettingsLogicTest {
         assertEquals(Routes.REFERENCE, groups["Study"]!!.first { it.key == "tools" }.route)
         assertEquals(Routes.AUDIO, groups["Listen"]!!.first { it.key == "voice" }.route)
         assertEquals(Routes.PROPHECY, groups["Study"]!!.first { it.key == "bpf" }.route)
-        assertEquals(listOf(Routes.MY_BIBLE, Routes.NOTES, Routes.NOTEBOOK, Routes.WRITINGS, Routes.PLANS, Routes.FELLOWSHIP, Routes.AI), groups["Go to"]!!.map { it.route })
+        assertEquals(listOf(Routes.MY_BIBLE, Routes.NOTEBOOK, Routes.PLANS, Routes.FELLOWSHIP, Routes.AI), groups["Go to"]!!.map { it.route })
+        // the website's More tab starts with Notes, Writings, (Progress, off here) and Settings
+        assertEquals(listOf("notes", "writings", "set"), groups["More"]!!.map { it.key })
     }
 }
