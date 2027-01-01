@@ -79,6 +79,17 @@ class NotebookScreenshotTest {
     @Test fun previewLight() = editor(BibleyLook.LIGHT, "preview", "notebook-preview-light")
     @Test fun previewDark() = editor(BibleyLook.DARK, "preview", "notebook-preview-dark")
 
+    /** Same places as the website on a phone: Save by the status line, Post to Writings in the menu. */
+    @Test fun phoneEditorPutsPostToWritingsInTheMenu() {
+        notebook(BibleyLook.LIGHT)
+        compose.onNodeWithContentDescription("Note: Grace notes").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesCount("More actions") > 0 }
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More actions").performClick(); compose.waitForIdle()
+        shot("notebook-menu-light")
+        assertTrue(http.seen.none { it.method == "POST" })
+    }
+
     @Test fun templatesAndNotebookForm() {
         notebook(BibleyLook.LIGHT)
         compose.onNodeWithText("New note").performClick(); compose.waitForIdle()
