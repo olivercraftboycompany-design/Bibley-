@@ -31,6 +31,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +55,36 @@ import com.bibley.core.ui.BibleyFonts
 
 /** The web Settings' building blocks (bs-head, bs-group, bs-row, bs-sw, fx-seg, bs-field), in Bibley's look. */
 
+/** The web's toast, in Bibley's look: a short line at the foot of the page that goes away by itself. */
+internal object Notice {
+    var text by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var seq by androidx.compose.runtime.mutableIntStateOf(0)
+    fun show(t: String) { text = t; seq++ }
+}
+
+@Composable
+private fun NoticeBar(modifier: Modifier) {
+    val t = Notice.text ?: return
+    val seq = Notice.seq
+    androidx.compose.runtime.LaunchedEffect(seq) { kotlinx.coroutines.delay(3200); if (Notice.seq == seq) Notice.text = null }
+    val c = Bibley.colors
+    Box(modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+        Text(t, style = MaterialTheme.typography.bodyMedium, color = c.background, textAlign = TextAlign.Center,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(c.ink.copy(alpha = 0.92f)).padding(horizontal = 16.dp, vertical = 11.dp)
+                .semantics { contentDescription = t })
+    }
+}
+
 @Composable
 internal fun SettingsPage(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        SettingsPageBody(title, onBack, content)
+        NoticeBar(Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
     Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
