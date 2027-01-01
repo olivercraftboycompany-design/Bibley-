@@ -121,9 +121,12 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:account"))
+    implementation(project(":feature:fellowship"))
     implementation(project(":feature:plans"))
     implementation(project(":feature:audio"))
     implementation(project(":feature:notebook"))
+    implementation(project(":feature:ai"))
+    implementation(project(":feature:reference"))
 
     testImplementation("junit:junit:4.13.2")
 }

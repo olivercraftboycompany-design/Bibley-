@@ -64,9 +64,17 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 | Full Study Notebook (navigation, library, editor, templates, notebooks) and Writings | `feature:notebook` | `web:notebook`, `web:writings` |
+| Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
+| Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
+
+## Tab badges
+
+A feature can put a red count on a bottom-bar tab: override `Feature.tabBadges(context)` with a `Flow<Map<route, n>>`.
+The shell collects every feature's flow for the app's life. Fellowship's count reads the web's own cache
+(`bibley_fs_cache_v1`, kept fresh by the web's background poll) so it costs no extra requests.
 
 ## Build
 
