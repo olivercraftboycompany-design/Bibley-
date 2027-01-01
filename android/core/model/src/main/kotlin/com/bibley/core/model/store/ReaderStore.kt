@@ -15,7 +15,7 @@ fun verseKey(bookIdx: Int, chapter: Int, verse: Int): String = "${Books[bookIdx]
 
 data class Highlight(val key: String, val color: String, val bookIdx: Int?, val chapter: Int?, val verse: Int?, val raw: JsonObject)
 data class ChapterBookmark(val bookIdx: Int, val chapter: Int, val added: Long?, val raw: JsonObject)
-data class ReadingPosition(val bookIdx: Int, val chapter: Int, val version: String?, val verse: Int?)
+data class ReadingPosition(val bookIdx: Int, val chapter: Int, val version: String?, val verse: Int?, val at: Long = 0)
 
 private fun JsonObject.int(name: String): Int? = (this[name] as? JsonPrimitive)?.intOrNull
 private fun JsonObject.long(name: String): Long? = (this[name] as? JsonPrimitive)?.longOrNull
@@ -111,6 +111,6 @@ class ReadingPositionRepository(private val kv: KvStore) {
         val o = parseObject(raw)
         val b = o.int("bookIdx") ?: return null
         if (b !in Books.all.indices) return null
-        return ReadingPosition(b, o.int("chapter") ?: 1, o.str("version"), o.int("verse"))
+        return ReadingPosition(b, o.int("chapter") ?: 1, o.str("version"), o.int("verse"), o.long("t") ?: 0)
     }
 }
