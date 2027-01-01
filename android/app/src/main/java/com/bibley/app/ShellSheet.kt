@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -29,7 +30,7 @@ internal fun ShellSheet(onClose: () -> Unit, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(interactionSource = null, indication = null, onClick = onClose),
         contentAlignment = Alignment.BottomCenter) {
-        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.88f).clickable(interactionSource = null, indication = null) {},
+        Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(0.88f).clickable(interactionSource = null, indication = null) {},
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.background) {
             Column {
                 Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape)

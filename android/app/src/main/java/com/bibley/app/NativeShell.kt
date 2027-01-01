@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.bibley.core.data.BibleyData
 import com.bibley.core.data.WebStorageBridge
@@ -119,7 +121,10 @@ class NativeShell(
                 // in the same place, so opening or closing a sheet does not reset it.
                 val sheet = top.route in SHEET_ROUTES
                 val under = if (sheet) screens[Routes.READER] else screen
-                under?.content?.invoke(this@NativeShell, if (sheet) emptyMap() else top.args)
+                // Tablets and foldables: the page stays 720dp wide and centred (design spec).
+                Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                    under?.content?.invoke(this@NativeShell, if (sheet) emptyMap() else top.args)
+                }
                 if (sheet) ShellSheet(onClose = { back() }) { screen?.content?.invoke(this@NativeShell, top.args) }
             } else Text("Loading your Bibley data…")
             // A call must ring on the other native screens too (a web screen shows the web's own ring card).
