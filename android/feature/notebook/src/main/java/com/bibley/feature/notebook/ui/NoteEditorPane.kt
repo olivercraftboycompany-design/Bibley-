@@ -118,7 +118,8 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
                         if (imp == null) IconBtn(NotesIcons.Mic, "Dictate", { c0.dictationOpen = !c0.dictationOpen }, on = c0.dictationOpen)
                         if (imp == null && wide) IconBtn(NotesIcons.Spark, "Check spelling and grammar", { c0.sheet = NbSheet.Grammar })
                         if (imp == null && !d.locked && wide) IconBtn(NotesIcons.Share, "Post to Writings", { c0.post() })
-                        if (book == null) IconBtn(NotesIcons.Pin, if (d.pinned) "Unpin note" else "Pin note", { c0.togglePin() }, on = d.pinned)
+                        // As on the website: on a phone, Pin, Grammar and Post to Writings are in the \u22ee menu.
+                        if (book == null && wide) IconBtn(NotesIcons.Pin, if (d.pinned) "Unpin note" else "Pin note", { c0.togglePin() }, on = d.pinned)
                         IconBtn(BibleyIcons.More, "More actions", { c0.sheet = if (book != null) NbSheet.BookMenu(book.id) else NbSheet.NoteMenu })
                     }
                     }
@@ -223,7 +224,14 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
                     val w = Regex("[A-Za-z0-9\\u00c0-\\u024f']+").findAll(t).count()
                     Text("$w word${if (w == 1) "" else "s"} \u00b7 ${t.length} character${if (t.length == 1) "" else "s"} \u00b7 ${maxOf(1, (w + 199) / 200)} min read",
                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), maxLines = 1)
+                    // The website saves by itself and has no Save button; the spec's Save sits with the save status.
                     if (d.saveError) PillButton("Retry save", { c0.scope.launch { d.commit(s) } })
+                    else if (imp == null && !c0.focus) PillButton("Save", {
+                        c0.scope.launch {
+                            d.commit(latest[0])
+                            c0.say(when { d.saveError -> "Could not save"; d.id == null -> "Write something first"; else -> "Saved" })
+                        }
+                    }, modifier = Modifier.padding(end = 10.dp))
                     Text(when {
                         imp != null -> "Read only"; d.saveError -> "Could not save"; d.id == null -> "Not saved yet"; !d.saved -> "Saving\u2026"
                         d.locked -> "Encrypted on this device"; else -> "Saved on this device"
