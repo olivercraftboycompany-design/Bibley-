@@ -263,7 +263,18 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
         Sheet.VERSIONS, Sheet.VERSIONS_B -> VersionPicker(
             catalog = rc.catalog, current = if (sheet == Sheet.VERSIONS) rc.versionA else rc.versionB,
             onPick = { rc.setVersion(it, paneB = sheet == Sheet.VERSIONS_B); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
-        Sheet.BOOKS -> BookPicker(rc.bookIdx, onPick = { b, ch -> jumpFrom(); rc.go(b, ch); sheet = Sheet.NONE }, onDismiss = { sheet = Sheet.NONE })
+        Sheet.BOOKS -> {
+            var readKeys by remember { mutableStateOf(emptySet<String>()) }
+            LaunchedEffect(rc) { readKeys = rc.readChapters() }
+            BooksDrawer(
+                rc.bookIdx, rc.chapter, readKeys, bms.map { it.bookIdx to it.chapter }.toSet(),
+                onPick = { b, ch, v -> jumpFrom(); rc.selected = null; if (v > 0) rc.go(b, ch, v) else rc.go(b, ch); sheet = Sheet.NONE },
+                onDismiss = { sheet = Sheet.NONE },
+                onLost = { sheet = Sheet.NONE; nav.open(Routes.REF_LOST_BOOKS) },
+                onFathers = { sheet = Sheet.NONE; nav.open(Routes.REF_FATHERS) },
+                onProgress = { sheet = Sheet.NONE; rc.holdVersions(); nav.openWeb(webMenuScript("pg")) },
+            )
+        }
         Sheet.SEARCH -> SearchSheet(rc, onOpen = { b, ch, v -> jumpFrom(); rc.go(b, ch, v); rc.selected = null; sheet = Sheet.NONE }, onDismiss = { rc.clearSearch(); sheet = Sheet.NONE },
             onOpenRow = { rc.clearSearch(); sheet = Sheet.NONE; it.open(nav) })
         Sheet.NONE -> Unit

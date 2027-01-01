@@ -132,36 +132,6 @@ fun VersionPicker(catalog: VersionCatalog, current: String, onPick: (String) -> 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun BookPicker(currentBook: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Unit) {
-    val c = Bibley.colors
-    var book by remember { mutableIntStateOf(-1) }
-    BibleySheet(if (book < 0) "Books" else Books[book].displayName, onDismiss = { if (book >= 0) book = -1 else onDismiss() }) {
-        if (book < 0) {
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(Books.all.indices.toList()) { i ->
-                    val b = Books[i]
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(CircleShape).background(if (i == currentBook) c.pill else c.background).pillOutline(CircleShape).clickable { book = i }.padding(horizontal = 12.dp, vertical = 12.dp)) {
-                        Text(b.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text("${b.chapters}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (i == 38) Text("NEW TESTAMENT", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp))
-                }
-            }
-        } else {
-            FlowRow(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..Books[book].chapters).forEach { ch ->
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape)
-                        .clickable { onPick(book, ch) }, contentAlignment = Alignment.Center) {
-                        Text("$ch", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss: () -> Unit, onOpenRow: (SearchRow) -> Unit = {}) {
     val c = Bibley.colors

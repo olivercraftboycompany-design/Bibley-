@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.WebKeys
 import com.bibley.core.ui.BibleyBottomBar
@@ -17,6 +21,7 @@ import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Playback
 import com.bibley.core.ui.nav.PlaybackUi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +96,34 @@ class ReaderScreenshotTest {
 
     @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
     @Test fun webVerseDark() = page("web-match-verse-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"web"}""", tap = 4)
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webBooksDark() = books("web-match-books-dark", null)
+
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webChaptersDark() = books("web-match-chapters-dark", "Exodus")
+
+    /** The Books drawer over Genesis 1, then optionally one book's chapters. The drawer is a window, so the screen is captured. */
+    private fun books(name: String, book: String?) {
+        val kv = InMemoryKvStore(mapOf(
+            WebKeys.LAST_POSITION to """{"bookIdx":0,"chapter":1,"version":"web"}""", WebKeys.VERSION_A to "web",
+        ))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        try {
+            val rc = testController(scope, kv)
+            compose.setContent { BibleyTheme(BibleyLook.DARK) { ReaderScreen(rc, Navigator({ _, _ -> }, {}, {}, {})) } }
+            rc.start()
+            compose.await { rc.paneA is Pane.Ready }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Books").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Reading Genesis 1").assertIsDisplayed()
+            if (book != null) { compose.onNodeWithText(book).performClick(); compose.waitForIdle() }
+            captureScreenRoboImage(File(repoRoot, "android/build/shots/$name.png").path)
+        } finally {
+            scope.cancel()
+        }
+    }
 
     @Test fun johnLight() = shot("reader-john3-kjv-light", BibleyLook.LIGHT, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")
     @Test fun johnDark() = shot("reader-john3-kjv-dark", BibleyLook.DARK, """{"bookIdx":42,"chapter":3,"version":"kjv"}""", "kjv")

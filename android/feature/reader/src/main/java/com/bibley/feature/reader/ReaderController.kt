@@ -92,6 +92,8 @@ class ReaderController(
     var notice by mutableStateOf<String?>(null)
     private val marking = Mutex()
 
+    /** Keys ("Genesis-1") of the chapters marked read, for the Books drawer. */
+    suspend fun readChapters(): Set<String> = log.readKeys()
     suspend fun refreshDone() { done = log.state(bookIdx, chapter) }
 
     fun toggleRead() {

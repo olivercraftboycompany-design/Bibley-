@@ -59,6 +59,8 @@ class ReadingLog(private val kv: KvStore, private val clock: () -> Long) {
         (if (whole) 1 else 0) to 1
     }
 
+    suspend fun readKeys(): Set<String> = obj(kv.get(READ)).filterValues { it.truthy() }.keys
+
     suspend fun isRead(b: Int, c: Int): Boolean = marked(b, c) || progress(b, c).let { it.first >= it.second }
 
     suspend fun state(b: Int, c: Int): DoneState {
