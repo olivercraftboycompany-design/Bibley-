@@ -108,6 +108,8 @@ class FellowshipController(
     val mentionCounts: StateFlow<Mentions?> = mentionsFlow
 
     private var active = false
+    /** Another native screen is up: poll, slowly, only so that a call can ring. */
+    private var watching = false
     private val lastChannel = HashMap<String, String>()
     private val readN = HashMap<String, Long>()
 
@@ -149,9 +151,28 @@ class FellowshipController(
     fun pause() {
         if (!active) return
         active = false
-        if (!calls.busy) { pollJob?.cancel(); pollJob = null }
+        if (!calls.busy && !watching) { pollJob?.cancel(); pollJob = null }
         wsClose()
         scope.launch { flushSave() }
+    }
+
+    /**
+     * Fellowship is off screen but a native screen is up, where the page's own ring card cannot be seen.
+     * Like the web's wanted(): only for someone with an account who has used Fellowship.
+     */
+    fun watch() {
+        if (watching) return
+        watching = true
+        scope.launch {
+            start()
+            social.loadPrefs()
+            if (kv.get(FsKeys.ON) != null) pollSoon(if (active) null else 300)
+        }
+    }
+
+    fun unwatch() {
+        watching = false
+        if (!active && !calls.busy) { pollJob?.cancel(); pollJob = null }
     }
 
     /** The open room has the screen (true) or a page / the call room covers it. */
@@ -623,6 +644,7 @@ class FellowshipController(
         fails > 0 -> minOf(60_000L, 2000L * (1L shl fails))
         calls.pollDelay() != null -> calls.pollDelay()!!
         incomingCall != null -> 2000
+        !active -> 10_000 // watching for a call: the web's rate with Fellowship closed (a ring lasts 45 s)
         room != null -> if (isLive && wsRoom == room?.key) 8000 else 2500
         else -> 8000
     }
@@ -632,28 +654,30 @@ class FellowshipController(
 
     internal fun pollSoon(ms: Long? = null) {
         pollJob?.cancel(); pollJob = null
-        if ((!active && !calls.busy) || gate != null || account == null) return
+        if ((!active && !calls.busy && !watching) || gate != null || account == null) return
         val wait = ms ?: pollDelay()
         pollJob = scope.launch { delay(wait); pollNow() }
     }
 
     private suspend fun pollNow() {
-        if (polling || (!active && !calls.busy)) return
+        if (polling || (!active && !calls.busy && !watching)) return
         polling = true
         val started = clock()
         val r = room?.takeIf { active }
         val q = linkedMapOf<String, Any?>("s" to sig)
         if (r != null) { q[if (r.isChat) "chat" else "channel"] = r.id; q["m"] = r.lastN; edits?.let { q["e"] = it } }
+        // finally: leaving a screen can cancel a poll in flight, which must not block every later one.
         try {
             val p = api.poll(q)
             fails = 0
             if (offline) offline = false
             handlePoll(p, r?.key, started)
         } catch (e: FsError) {
-            if (e.signedOut) { polling = false; failed(e); return }
+            if (e.signedOut) { failed(e); return }
             fails = minOf(fails + 1, 5)
+        } finally {
+            polling = false
         }
-        polling = false
         pollSoon()
     }
 
@@ -662,6 +686,8 @@ class FellowshipController(
         val call = p["call"].obj()
         incomingCall = call?.takeIf { it.s("myState") == "ringing" }?.let { it["callerUser"].obj()?.s("name") ?: it.s("title") ?: "Someone" }
         calls.onPoll(p["signals"].arr()?.mapNotNull { it.obj() }.orEmpty(), call, started)
+        // Only watching: the chat lists and badges wait for the tab (the page's poll keeps the badge).
+        if (!active && !calls.busy) return
         val u = (p.l("unread") ?: 0).toInt(); val rq = (p.l("requests") ?: 0).toInt()
         val st = p.l("stamp") ?: 0; val ks = p.l("kstamp")
         val chatsChanged = stamp != null && (stamp != st || lastUnread != u)

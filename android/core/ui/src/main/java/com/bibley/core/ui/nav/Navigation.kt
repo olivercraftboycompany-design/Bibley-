@@ -21,6 +21,8 @@ object Routes {
     const val NOTES = "notes"
     const val MORE = "more"
     const val AI = "ai"
+    /** Handled by the shell itself: hides or shows the system bars over the reader. */
+    const val FULLSCREEN = "app:fullscreen"
 
     // Routes other modules own, for menus and sheets that open them without depending on those modules.
     // The app's RoutesTest checks each one against its owner's constant.

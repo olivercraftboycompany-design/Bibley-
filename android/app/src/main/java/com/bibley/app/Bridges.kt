@@ -94,6 +94,8 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
         prefs.edit().putString(Prefs.WIDGET_DATA, json).apply()
         Widgets.updateQuick(a)
         Widgets.updateStreak(a)
+        // The page may not have received a native edit yet; lay the saved data over what it sent.
+        a.shell.refreshWidgetData()
     }
 
     /** The site only offers "Add" for the kinds listed here. */
