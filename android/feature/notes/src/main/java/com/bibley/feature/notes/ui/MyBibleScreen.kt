@@ -185,7 +185,7 @@ private fun MyBibleRow(i: MyBibleItem, s: MyBibleState, onOpen: () -> Unit, onRe
         i.note != null -> c.gold
         else -> c.border
     }
-    BCard(onClick = onOpen, stripe = stripe) {
+    BCard(onClick = onOpen, stripe = stripe, inset = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(i.ref, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

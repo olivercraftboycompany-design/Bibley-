@@ -1,0 +1,52 @@
+package com.bibley.feature.reader
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+
+/** The line icons of the 3-dot menu: the same paths as the Settings icons (the reader cannot depend on that module). */
+internal object MenuIcons {
+    private fun line(vararg d: String, filled: Boolean = false): ImageVector {
+        val b = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        d.forEach { path ->
+            val nodes = PathParser().parsePathString(path).toNodes()
+            if (filled) b.addPath(nodes, fill = SolidColor(Color.Black))
+            else b.addPath(nodes, stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+        }
+        return b.build()
+    }
+
+    private fun c(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+    private fun e(cx: Float, cy: Float, rx: Float, ry: Float) = "M${cx - rx} ${cy}a$rx $ry 0 1 0 ${2 * rx} 0a$rx $ry 0 1 0 ${-2 * rx} 0"
+    private fun r(x: Float, y: Float, w: Float, h: Float, rr: Float) =
+        "M${x + rr} ${y}h${w - 2 * rr}a$rr $rr 0 0 1 $rr ${rr}v${h - 2 * rr}a$rr $rr 0 0 1 ${-rr} ${rr}h${-(w - 2 * rr)}a$rr $rr 0 0 1 ${-rr} ${-rr}v${-(h - 2 * rr)}a$rr $rr 0 0 1 $rr ${-rr}z"
+
+    val Scroll = line("M8.5 3.5h7a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 18V6a2.5 2.5 0 0 1 2.5-2.5z", "M10.5 9.5l3.5 2.5-3.5 2.5z")
+    val Heart = line("M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z")
+    val Bookmark = line("M6.5 3.5h11v17l-5.5-4-5.5 4z")
+    val Compare = line(r(3.5f, 4.5f, 17f, 15f, 2f), "M12 4.5v15")
+    val Print = line("M7 9V3.5h10V9", r(3.5f, 9f, 17f, 8f, 2f), "M7 14.5h10v6H7z")
+    val Full = line("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")
+    val Focus = line("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", c(12f, 12f, 2.5f))
+    val Audio = line("M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11")
+    val Book = line("M12 6.5C10.4 5 8 4.5 4 4.5v14c4 0 6.4.5 8 2 1.6-1.5 4-2 8-2v-14c-4 0-6.4.5-8 2z", "M12 6.5v14")
+    val Study = line("M3 8.5L12 4l9 4.5-9 4.5z", "M7 10.5v5c1.5 1.5 3 2 5 2s3.5-.5 5-2v-5M21 8.5v5.5")
+    val Search = line(c(11f, 11f, 6.5f), "M20 20l-4.2-4.2")
+    val User = line(c(12f, 8.5f, 3.8f), "M4.8 20c.9-3.6 3.7-5.6 7.2-5.6s6.3 2 7.2 5.6")
+    val Palette = line("M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7z", c(7.8f, 11f, 1f), c(10.5f, 7.3f, 1f), c(15f, 7.6f, 1f))
+    val Map = line("M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z", "M9 4.5v13M15 6.5v13")
+    val Calendar = line(r(3.5f, 5f, 17f, 15.5f, 2f), "M3.5 10h17M8 3v4M16 3v4")
+    val Sun = line(c(12f, 12f, 4f), "M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4")
+    val Flame = line("M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z")
+    val Check = line("M5 12.5l4.5 4.5L19 7.5")
+    val Wheel = line(e(12f, 19f, 8.5f, 2f), "M9 16.8c-1.6-1.4-2.5-3.3-2.5-5.3 0-1.7.9-3 2.2-3.8.5-.3.8-.8.8-1.4V4.5h5v1.8c0 .6.3 1.1.8 1.4 1.3.8 2.2 2.1 2.2 3.8 0 2-.9 3.9-2.5 5.3", "M9.5 4.5h5")
+    val Phone = line(r(6.5f, 2.5f, 11f, 19f, 2.5f), "M10.5 18.5h3")
+    val Gear = line(c(12f, 12f, 3f), "M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6")
+    val Bulb = line("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z")
+    val Notes = line("M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z", "M6 3v18", "M10 8h6M10 12h6M10 16h4")
+    val Chip = line(r(6.5f, 6.5f, 11f, 11f, 2f), "M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3")
+}

@@ -26,16 +26,16 @@ import com.bibley.core.ui.LocalSheetClose
 
 /** The website's bottom sheet: the reader dimmed above it, a grab bar, and the screen with its own X. */
 @Composable
-internal fun ShellSheet(onClose: () -> Unit, content: @Composable () -> Unit) {
+internal fun ShellSheet(onClose: () -> Unit, short: Boolean = false, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(interactionSource = null, indication = null, onClick = onClose),
         contentAlignment = Alignment.BottomCenter) {
-        Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(0.88f).clickable(interactionSource = null, indication = null) {},
+        Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().then(if (short) Modifier else Modifier.fillMaxHeight(0.88f)).clickable(interactionSource = null, indication = null) {},
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.background) {
             Column {
                 Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape)
                     .background(c.inkSoft.copy(alpha = 0.35f)))
-                CompositionLocalProvider(LocalSheetClose provides onClose) { Box(Modifier.weight(1f)) { content() } }
+                CompositionLocalProvider(LocalSheetClose provides onClose) { Box(if (short) Modifier else Modifier.weight(1f)) { content() } }
             }
         }
     }

@@ -1,84 +1,83 @@
 package com.bibley.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bibley.core.ui.Bibley
+import com.bibley.core.ui.BibleyIcons
+import com.bibley.core.ui.LocalSheetClose
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.bibley.core.model.store.AppSettings
+import com.bibley.core.ui.DockShown
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
 
 /**
- * The More (⋮) menu, grouped as bibley-nav.js groups it (Read, Listen, Study, Grow, App), plus "Go to" for the native
- * screens the bottom bar has no tab for. Items with a native screen open it (reference tools, maps and timelines,
- * memory verses, Friends, Voice, Notebook, Writings, Study Assistant…); every other item presses the same item in the
- * web's own menu, so it does exactly what it does there. Routes are core Routes names (no dependency on other features).
+ * The More tab, showing what the website's More shows: Writings, Progress, Settings and the link to choose the bottom-bar
+ * tabs; Notes only when the bar has no room for it. Everything else is in the reader's 3-dot menu.
  */
-internal data class MoreItem(val key: String, val label: String, val icon: ImageVector, val route: String? = null, val args: Map<String, String> = emptyMap())
+internal data class MoreItem(val key: String, val label: String, val icon: ImageVector, val route: String)
 
-internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
-    val maps = s.explore("maps")
-    val cfa = when { s.fathersLibrary && s.summaLibrary -> "Church Fathers & Summa"; s.fathersLibrary -> "Church Fathers"; s.summaLibrary -> "Summa Theologica"; else -> null }
-    return listOf(
-        // The website's More tab starts with these four.
-        "More" to listOfNotNull(
-            MoreItem("notes", "Notes", SIcons.Notes, Routes.NOTES), MoreItem("writings", "Writings", SIcons.Book, Routes.WRITINGS),
-            MoreItem("progress", "Progress", SIcons.Check, Routes.PROGRESS).takeIf { s.progressOn },
-            MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
-        ),
-        "Read" to listOf(
-            MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart, Routes.LIKED),
-            MoreItem("bm", "Bookmark this chapter", SIcons.Bookmark), MoreItem("cmp", "Compare translations", SIcons.Compare),
-            MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full, Routes.FULLSCREEN), MoreItem("focus", "Focus mode", SIcons.Focus),
-        ),
-        "Listen" to listOf(MoreItem("tts", "Read this chapter aloud", SIcons.Audio), MoreItem("voice", "Voice", SIcons.Audio, Routes.AUDIO)),
-        "Study" to listOfNotNull(
-            MoreItem("tools", "Study tools", SIcons.Study, Routes.REFERENCE),
-            MoreItem("comm", "Commentary", SIcons.Book).takeIf { s.studyTool("comm") }, cfa?.let { MoreItem("cfa", it, SIcons.Book, Routes.REF_FATHERS) },
-            MoreItem("bpf", "Prophecy Finder", SIcons.Search, Routes.PROPHECY), MoreItem("dict", "Bible dictionary", SIcons.Book, Routes.REF_DICTIONARY),
-            MoreItem("lexicon", "Hebrew & Greek", SIcons.Study, Routes.REF_LEXICON),
-            MoreItem("family", "Family tree", SIcons.User, Routes.REF_FAMILY), MoreItem("hllegend", "Highlight colours", SIcons.Palette),
-            MoreItem("bxplaces", "Places in this chapter", SIcons.Map, Routes.REF_MAPS, mapOf("mode" to "chapter")).takeIf { maps },
-            MoreItem("bxmaps", "Bible maps", SIcons.Map, Routes.REF_MAPS).takeIf { maps },
-            MoreItem("bxtime", "Timelines", SIcons.Calendar, Routes.REF_MAPS, mapOf("view" to "time")).takeIf { maps },
-        ),
-        "Grow" to listOfNotNull(
-            MoreItem("today", "Today", SIcons.Sun, Routes.TODAY), MoreItem("recap", "Recap", SIcons.Calendar),
-            MoreItem("memv", "Memory verses", SIcons.Study, Routes.MEMORY_VERSES).takeIf { s.memVersesOn },
-            MoreItem("pg", "Reading progress", SIcons.Book).takeIf { s.progressOn }, MoreItem("pgmark", "Mark what I've read", SIcons.Check).takeIf { s.progressOn },
-            MoreItem("calendar", "Calendar", SIcons.Calendar, Routes.CALENDAR), MoreItem("fasting", "Fasting", SIcons.Flame, Routes.FASTING),
-            MoreItem("bxfriends", "Friends & groups", SIcons.User, Routes.FRIENDS).takeIf { s.explore("friends") },
-            MoreItem("wisdom", "Daily dose of wisdom", SIcons.Bulb, Routes.REF_WISDOM),
-        ),
-        "Go to" to listOf(
-            MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE),
-            MoreItem("notebook", "Study Notebook", SIcons.Notes, Routes.NOTEBOOK, mapOf("nb" to "all")),
-            MoreItem("plans", "Plans", SIcons.Flame, Routes.PLANS), MoreItem("fellowship", "Fellowship", SIcons.Chat, Routes.FELLOWSHIP),
-            MoreItem("ai", "Study Assistant", SIcons.Chip, Routes.AI),
-        ),
-        "App" to listOf(
-            MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone, SettingsRoutes.VERSE_WALLPAPER),
-        ),
+/** [tabs] is what the bottom bar is showing (null if it is not known); [overflow] the tabs that did not fit in it. */
+internal fun moreItems(s: AppSettings, tabs: Set<String>?, overflow: Set<String>): List<MoreItem> {
+    fun spilled(route: String) = route in overflow && (tabs == null || route !in tabs)
+    return listOfNotNull(
+        MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE).takeIf { spilled(Routes.MY_BIBLE) },
+        MoreItem("fellowship", "Fellowship", SIcons.Chat, Routes.FELLOWSHIP).takeIf { spilled(Routes.FELLOWSHIP) },
+        MoreItem("plans", "Plans", SIcons.Flame, Routes.PLANS).takeIf { spilled(Routes.PLANS) },
+        MoreItem("notes", "Notes", SIcons.Notes, Routes.NOTES).takeIf { tabs == null || Routes.NOTES !in tabs },
+        MoreItem("writings", "Writings", BibleyIcons.Writings, Routes.WRITINGS),
+        MoreItem("progress", "Progress", BibleyIcons.Progress, Routes.PROGRESS).takeIf { s.progressOn },
+        MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
     )
 }
 
-/** Opens the web's ⋮ menu and presses the item with this key (bibley-nav.js data-k), then closes the menu if it isn't there. */
-internal fun moreScript(key: String) = "(function(){function press(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
-    "if(!document.querySelector('.bn-menu'))b.click();setTimeout(function(){var i=document.querySelector('.bn-menu [data-k=\"$key\"]');" +
-    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true}" +
-    (if (key == "print" || key == "tts") "if(window.BibleyNativeReader){window.BibleyNativeReader.afterChapterReady(press);return true}" else "") +
-    "return press()})()"
-
+/** A short sheet as on the website and in the mockups: title and X, one pill row each, then the Potter's Wheel pill. */
 @Composable
 internal fun MoreMenu(c: SettingsController, nav: Navigator) {
     val s = c.state() ?: return
-    SettingsPage("More", onBack = { nav.back() }) {
-        moreGroups(s).forEach { (name, items) ->
-            if (items.isEmpty()) return@forEach
-            Group(name) {
-                items.forEachIndexed { i, it ->
-                    if (i > 0) RowDivider()
-                    NavRow(it.icon, it.label) { if (it.route != null) nav.open(it.route, it.args) else nav.openWeb(moreScript(it.key)) }
-                }
+    val col = Bibley.colors
+    val close = LocalSheetClose.current ?: { nav.back(); Unit }
+    Column(Modifier.fillMaxWidth().background(col.background).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("More", style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Normal), modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).background(col.pill).clickable(role = Role.Button, onClick = close)
+                .semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
+                Icon(SIcons.Close, null, tint = col.ink, modifier = Modifier.size(20.dp))
             }
         }
+        moreItems(s, DockShown.tabs, DockShown.overflow).forEach { item ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 58.dp).clip(CircleShape).background(col.surface)
+                .clickable(role = Role.Button) { nav.open(item.route) }.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(item.icon, null, tint = col.gold, modifier = Modifier.size(20.dp))
+                Text(item.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp), color = col.ink, modifier = Modifier.padding(start = 18.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        BlockButton("Choose bottom-bar tabs in The Potter\u2019s Wheel", primary = true) { nav.open(SettingsRoutes.HOME_LAYOUT) }
     }
 }

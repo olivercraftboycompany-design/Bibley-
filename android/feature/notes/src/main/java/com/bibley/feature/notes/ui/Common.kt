@@ -205,15 +205,18 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
 
 /** A bordered card (the web's .snb-card / .fx-item). */
 @Composable
-fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: Color? = null, content: @Composable () -> Unit) {
+fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: Color? = null, inset: Boolean = false, content: @Composable () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(24.dp)
+    // [inset]: My Bible's card in the mockups, a thin border with the colour bar inside it
+    val shape = RoundedCornerShape(if (inset) 16.dp else 24.dp)
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(c.surface).pillOutline(shape)
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(if (inset) c.float else c.surface)
+            .then(if (inset) Modifier.border(1.dp, c.border, shape) else Modifier.pillOutline(shape))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).height(IntrinsicSize.Min),
     ) {
-        if (stripe != null) Box(Modifier.width(4.dp).fillMaxHeight().background(stripe))
-        Column(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 14.dp)) { CompositionLocalProvider(LocalInCard provides true) { content() } }
+        if (stripe != null) Box(Modifier.then(if (inset) Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp) else Modifier)
+            .width(if (inset) 7.dp else 4.dp).fillMaxHeight().clip(RoundedCornerShape(if (inset) 4.dp else 0.dp)).background(stripe))
+        Column(Modifier.weight(1f).padding(horizontal = if (inset) 10.dp else 18.dp, vertical = if (inset) 12.dp else 14.dp)) { CompositionLocalProvider(LocalInCard provides true) { content() } }
     }
 }
 

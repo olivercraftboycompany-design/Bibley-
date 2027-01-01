@@ -62,10 +62,10 @@ data class BibleyColors(
 object BibleyPalettes {
     // Light and Dark follow the approved mockups; Sepia, which they don't show, uses the design spec's tokens.
     val Light = BibleyColors(
-        background = Color(0xFFFDFCFA), surface = Color(0xFFF5F1EE), border = Color(0xFFECE8E5),
+        background = Color(0xFFF6F2EF), surface = Color(0xFFEEEAE6), border = Color(0xFFE2DDD8),
         ink = Color(0xFF161416), inkSoft = Color(0xFF504E4E), gold = Color(0xFF161416), onGold = Color(0xFFFFFFFF),
         danger = Color(0xFF9B2C2C), redLetter = Color(0xFFB0302A), isDark = false,
-        pill = Color(0xFFF5F1EE), float = Color(0xFFFFFFFF),
+        pill = Color(0xFFEEEAE6), float = Color(0xFFFAF8F6),
         action = Color(0xFF161416), onAction = Color(0xFFFFFFFF), actionRing = Color.Transparent,
         amber = Color(0xFFFBAE3C), amberInk = Color(0xFFA26300),
     )
@@ -78,11 +78,11 @@ object BibleyPalettes {
         amber = Color(0xFF8C5E1A), amberInk = Color(0xFF8C5E1A), pillLine = Color(0x1F2B2118),
     )
     val Dark = BibleyColors(
-        background = Color(0xFF100C09), surface = Color(0xFF15100B), border = Color(0xFF211C16),
-        ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF100C09),
+        background = Color(0xFF0D0906), surface = Color(0xFF0F0C08), border = Color(0xFF211C16),
+        ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF0D0906),
         danger = Color(0xFFE07A74), redLetter = Color(0xFFDC928A), isDark = true,
-        pill = Color(0xFF15120D), float = Color(0xFF13100B),
-        action = Color(0xFFB28A57), onAction = Color(0xFF100C09), actionRing = Color.Transparent,
+        pill = Color(0xFF0F0C08), float = Color(0xFF120F0C),
+        action = Color(0xFFB28A57), onAction = Color(0xFF0D0906), actionRing = Color.Transparent,
         amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF17130E),
     )
 

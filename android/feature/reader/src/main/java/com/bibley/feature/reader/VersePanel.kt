@@ -65,13 +65,13 @@ fun VersePanel(
     Surface(
         // Taps on the panel's blank parts stay on the panel.
         modifier.fillMaxWidth().testTag("versePanel").pointerInput(Unit) {},
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.float, border = BorderStroke(1.dp, c.border), shadowElevation = 12.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.surface, border = BorderStroke(1.dp, c.border), shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(ref, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
-                    Text(version, style = MaterialTheme.typography.bodySmall)
+                    Text("1 selected", style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                    Text("$ref \u00b7 $version", style = MaterialTheme.typography.bodySmall)
                 }
                 BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
             }
@@ -110,7 +110,7 @@ private fun Tile(t: VerseTile, modifier: Modifier) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.height(52.dp).clip(shape).background(if (t.on) c.action else c.float).border(1.dp, c.pillLine, shape)
+        modifier.height(52.dp).clip(shape).background(if (t.on) c.action else c.background)
             .clickable(role = Role.Button, onClick = t.go),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

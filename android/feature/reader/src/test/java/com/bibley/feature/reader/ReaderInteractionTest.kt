@@ -139,7 +139,7 @@ class ReaderInteractionTest {
         compose.onNode(hasText("For God so loved", substring = true)).performClick()
         compose.await(5_000) { rc.selected != null }
         compose.runOnIdle { rc.selected = 18 }
-        compose.onNodeWithText("John 3:18").assertExists()
+        compose.onNodeWithText("John 3:18 \u00b7", substring = true).assertExists()
         shot("verse-sheet", look)
 
         compose.onNodeWithContentDescription("Green highlight").performClick()
