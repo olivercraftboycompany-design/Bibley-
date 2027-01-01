@@ -6,14 +6,14 @@
     android:background="@drawable/widget_bg">
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="@string/wisdom_eyebrow" android:textColor="@color/gold"
+        android:text="@string/wisdom_eyebrow" android:textColor="@color/w_accent"
         android:textSize="11sp" android:letterSpacing="0.12" android:textStyle="bold" />
     <TextView
         android:id="@+id/wisdom_text"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:layout_marginTop="6dp" android:gravity="center_vertical"
         android:text="“Commit your deeds to the Lord, and your plans shall succeed.”"
-        android:textColor="@color/ink" android:fontFamily="serif" android:ellipsize="end"
+        android:textColor="@color/w_ink" android:fontFamily="serif" android:ellipsize="end"
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp"
         android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp"
         android:textSize="15sp" />
@@ -21,17 +21,17 @@
         android:id="@+id/wisdom_ref"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Proverbs 16:3 · WEB" android:textColor="@color/gold" android:textSize="12sp" />
+        android:text="Proverbs 16:3 · WEB" android:textColor="@color/w_accent" android:textSize="12sp" />
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/wisdom_reflection" android:textColor="@color/gold"
+        android:text="@string/wisdom_reflection" android:textColor="@color/w_accent"
         android:textSize="10sp" android:letterSpacing="0.12" android:textStyle="bold" />
     <TextView
         android:id="@+id/wisdom_note"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="Offer today\'s plans to God before you start on them."
-        android:textColor="@color/ink_dim" android:textSize="13sp"
+        android:textColor="@color/w_dim" android:textSize="13sp"
         android:ellipsize="end" android:maxLines="4" />
 </LinearLayout>

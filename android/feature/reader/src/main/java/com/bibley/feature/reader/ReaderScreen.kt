@@ -306,7 +306,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
         Row(verticalAlignment = Alignment.Bottom) {
             Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
-            Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = c.gold))
+            Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = if (c.isDark) c.ink else c.amberInk))
         }
         if (!compact) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.weight(1f))

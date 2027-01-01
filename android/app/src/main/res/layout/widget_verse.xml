@@ -6,18 +6,18 @@
     android:background="@drawable/widget_bg">
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="@string/votd_eyebrow" android:textColor="@color/gold"
+        android:text="@string/votd_eyebrow" android:textColor="@color/w_accent"
         android:textSize="11sp" android:letterSpacing="0.12" android:textStyle="bold" />
     <TextView
         android:id="@+id/votd_text"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:layout_marginTop="6dp"
         android:text="“Be still, and know that I am God.”"
-        android:textColor="@color/ink" android:textSize="15sp"
+        android:textColor="@color/w_ink" android:textSize="15sp"
         android:fontFamily="serif" android:ellipsize="end" android:maxLines="6" />
     <TextView
         android:id="@+id/votd_ref"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Psalm 46:10 · WEB" android:textColor="@color/gold" android:textSize="12sp" />
+        android:text="Psalm 46:10 · WEB" android:textColor="@color/w_accent" android:textSize="12sp" />
 </LinearLayout>
