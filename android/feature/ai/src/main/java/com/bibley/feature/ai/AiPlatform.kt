@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.bibley.core.ui.nav.CallGuard
 import com.bibley.core.data.BibleyData
 import com.bibley.core.model.Books
 import com.bibley.core.ui.nav.Navigator
@@ -154,6 +156,8 @@ private fun isOnline(ctx: Context): Boolean = runCatching {
 internal object AiGraph {
     @Volatile private var files: JsonFiles? = null
     @Volatile var call: CallController? = null
+    /** The chat that is still writing after its screen was left; the next visit picks it up. */
+    @Volatile var chat: ChatController? = null
 
     @Volatile private var b3: Bibley3? = null
 
@@ -165,6 +169,13 @@ internal object AiGraph {
     fun bibley3(ctx: Context): Bibley3 = b3 ?: synchronized(this) {
         b3 ?: run { val f = files(ctx); bibley3(BibleyData.get(ctx), StudyData(f), f) }.also { b3 = it }
     }
+}
+
+private object NoEffects : ChatEffects {
+    override fun openRef(ref: VerseRef) {}
+    override fun askOnWeb(q: String, convoId: String?) {}
+    override fun openPhoneManager() {}
+    override fun openWebModels() {}
 }
 
 private suspend fun verseText(data: BibleyData, version: String, b: Int, c: Int, v: Int): String = runCatching {
@@ -197,7 +208,7 @@ private fun bibley3(data: BibleyData, study: StudyData, files: JsonFiles): Bible
 
 /** KJV text of the verses a question names (bibley-gemma.js namedVerses), for the small On-device models. */
 private suspend fun namedVerses(data: BibleyData, q: String): List<Pair<String, String>> =
-    Refs.REF_RE.findAll(q).mapNotNull { Refs.parse(it.value) }.take(4).toList().mapNotNull { r ->
+    Refs.find(q).map { it.first }.filter { it.from > 0 }.take(4).mapNotNull { r ->
         val t = (r.from..minOf(r.to, r.from + 3)).map { verseText(data, "kjv", r.bookIdx, r.chapter, it) }.filter { it.isNotEmpty() }.joinToString(" ")
         if (t.isEmpty()) null else r.label to t
     }
@@ -214,30 +225,35 @@ fun AiRoute(nav: Navigator) {
     val onDevice = remember { host.onDevice(ctx) }
     val study = remember { StudyData(AiGraph.files(ctx)) }
     val controller = remember {
-        ChatController(
-            scope = scope, store = store, config = AiConfig(data.kv), cloud = CloudAi(JvmAiHttp("BibleyAndroid")), phone = phone,
+        AiGraph.chat?.takeIf { it.busy } ?: ChatController(
+            scope = appScope, store = store, config = AiConfig(data.kv), cloud = CloudAi(JvmAiHttp("BibleyAndroid")), phone = phone,
             reading = {
                 val p = data.position.get()
                 if (p == null) ReadingContext(null, null) else ReadingContext("${Books[p.bookIdx].name} ${p.chapter}", p.version ?: data.position.versionA())
             },
-            effects = object : ChatEffects {
+            effects = NoEffects,
+            onDevice = onDevice, onDeviceConfig = OnDeviceConfig(data.kv), bibley3 = AiGraph.bibley3(ctx),
+            namedVerses = { q -> namedVerses(data, q) },
+        )
+    }
+    // Taps always go to the screen that is showing now.
+    SideEffect {
+        AiGraph.chat = controller
+        controller.effects = object : ChatEffects {
                 override fun openRef(ref: VerseRef) = openInReader(nav, data, host, scope, ref.bookIdx, ref.chapter, ref.from) { leaving.set(true) }
                 override fun askOnWeb(q: String, convoId: String?) { leaving.set(true); nav.openWeb(WebScripts.askInWebChat(q, convoId)) }
                 override fun openPhoneManager() { phone?.openManager() }
                 override fun openWebModels() { leaving.set(true); nav.openWeb(WebScripts.OPEN_MODELS) }
                 override fun openOnDeviceModels() { nav.open(AiRoutes.MODELS) }
-            },
-            onDevice = onDevice, onDeviceConfig = OnDeviceConfig(data.kv), bibley3 = AiGraph.bibley3(ctx),
-            namedVerses = { q -> namedVerses(data, q) },
-        )
+        }
     }
     LaunchedEffect(controller) {
         // Existing users' settings arrive with the one-time web import; don't wait long for it.
         withTimeoutOrNull(3000) { data.settings.webImportedAt.first { it > 0L } }
-        controller.start()
+        if (!controller.ready) controller.start()
     }
     DisposableEffect(controller) {
-        onDispose { if (!leaving.get()) appScope.launch { store.syncWeb(controller.activeId) } }
+        onDispose { if (!leaving.get()) appScope.launch { controller.awaitIdle(); store.syncWeb(controller.activeId) } }
     }
     AiScreen(controller, onBack = { nav.back() }, onModels = {
         if (controller.mode == ChatMode.PHONE) phone?.openManager() else nav.open(AiRoutes.MODELS)
@@ -294,7 +310,12 @@ fun CallRoute(nav: Navigator) {
             // the voice through Bibley Voice on this phone, else the server voice, else the device voice
             val hearing = CallHearing(ServerVoiceIn(AndroidMic(app2), server, appScope, online), host.voiceIn(ctx))
             val voice = CallVoice(appScope, host.bibleyVoice(ctx), server, AndroidAudioBytes(app2), host.voiceOut(ctx), online)
-            CallController(appScope, hearing, voice, brain, app).also { AiGraph.call = it; it.open() }
+            CallController(appScope, hearing, voice, brain, app).also {
+                AiGraph.call = it
+                CallGuard.endFellowshipCall?.invoke() // one call at a time, as on the web
+                CallGuard.endAiCall = { AiGraph.call?.release(); AiGraph.call = null }
+                it.open()
+            }
         }
     }
     CallScreen(c, onMinimize = { nav.back() }, onEnded = { c.release(); if (AiGraph.call === c) AiGraph.call = null; nav.back() })

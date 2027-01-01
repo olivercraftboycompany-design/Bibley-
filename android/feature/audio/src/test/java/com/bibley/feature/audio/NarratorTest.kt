@@ -3,6 +3,9 @@ package com.bibley.feature.audio
 import com.bibley.core.model.Verse
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.ui.nav.Playback
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -68,6 +71,47 @@ class NarratorTest {
         assertEquals(PlayStatus.PLAYING, n.state.value.status)
         assertEquals("Verse 2 text.", sp.last[0].second)
         assertEquals(4, sp.last.size)
+    }
+
+    @Test fun pauseDuringFirstLoadDoesNotSpeakAndResumeUsesTheRequestedVerse() {
+        val sp = FakeSpeaker()
+        var block = true
+        var delayed: Continuation<Unit>? = null
+        val n = Narrator(CoroutineScope(Dispatchers.Unconfined), sp, AudioPrefs(InMemoryKvStore()),
+            loadChapter = { _, _, _ ->
+                if (block) suspendCoroutine<Unit> { delayed = it }
+                verses(5)
+            })
+        n.play("kjv", 42, 3, from = 3)
+        n.toggle()
+        assertEquals(PlayStatus.PAUSED, n.state.value.status)
+        block = false
+        delayed!!.resume(Unit)
+        assertTrue(sp.spoken.isEmpty())
+        assertTrue(n.resume())
+        assertEquals("Verse 4 text.", sp.last[0].second)
+    }
+
+    @Test fun pauseDuringAutoAdvanceKeepsTheNextChapterSilent() {
+        val sp = FakeSpeaker()
+        var block = true
+        var delayed: Continuation<Unit>? = null
+        val n = Narrator(CoroutineScope(Dispatchers.Unconfined), sp, AudioPrefs(InMemoryKvStore()),
+            loadChapter = { _, _, c ->
+                if (c == 4 && block) suspendCoroutine<Unit> { delayed = it }
+                verses(5)
+            })
+        n.play("kjv", 42, 3)
+        sp.listener!!.onDone(sp.id(4))
+        assertEquals(PlayStatus.LOADING, n.state.value.status)
+        assertEquals(4, n.state.value.chapter)
+        n.pause()
+        block = false
+        delayed!!.resume(Unit)
+        assertEquals(1, sp.spoken.size)
+        assertTrue(n.resume())
+        assertEquals(4, n.state.value.chapter)
+        assertEquals(2, sp.spoken.size)
     }
 
     @Test fun skipsAreClampedToTheChapter() {

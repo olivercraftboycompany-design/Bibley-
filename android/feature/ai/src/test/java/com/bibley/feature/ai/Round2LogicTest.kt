@@ -142,7 +142,7 @@ class Round2LogicTest {
         vin.onResult!!("who was moses")
         assertEquals("Moses led Israel out of Egypt (Exodus chapter 14 verse 21).", vout.said.last())
         vin.onResult!!("I want to kill myself")
-        assertTrue(vout.said.last().contains("988"))
+        assertTrue(vout.said.last().contains("9 8 8"))
         c.hangUp()
         assertEquals("ended", c.state)
         assertTrue(app.web.last().startsWith("save:["))

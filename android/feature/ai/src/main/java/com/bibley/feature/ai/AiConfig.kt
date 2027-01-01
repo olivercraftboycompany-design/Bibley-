@@ -92,6 +92,9 @@ class AiConfig(private val kv: KvStore, private val clock: () -> Long = System::
         return until.takeIf { it > clock() }
     }
 
+    suspend fun cloudBlockedRemembered(): Boolean =
+        cloudToken() != null && cloudPausedUntil() != null && obj(kv.get(AiKeys.CLOUD_PAUSE)).str("code") == "blocked"
+
     suspend fun pauseCloud(until: Long?, code: String?) {
         val m = linkedMapOf<String, JsonElement>("until" to JsonPrimitive(until ?: (clock() + 3_600_000)))
         if (code != null) m["code"] = JsonPrimitive(code)

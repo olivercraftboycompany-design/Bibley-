@@ -160,6 +160,7 @@ private fun ProverbBody(raw: String, selection: Boolean, host: WriteHost, onBack
     LaunchedEffect(run) {
         err = null; lines = null
         try {
+            WriteHelp.requireSafe(para)
             if (verses == null) {
                 stage = "Finding related verses\u2026"
                 val found = LinkedHashMap<String, WRef>()

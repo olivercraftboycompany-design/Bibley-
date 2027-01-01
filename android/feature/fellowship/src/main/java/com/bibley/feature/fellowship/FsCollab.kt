@@ -118,7 +118,8 @@ class LiveDoc(private val scope: CoroutineScope, private val api: FsApi, val id:
     var visible = true
 
     private fun st(t: String) { if (status != t) { status = t; host.onStatus(t) } }
-    private fun later(ms: Long) { job?.cancel(); if (!stopped) job = scope.launch { delay(ms); tick() } }
+    // job is only the wait: cancelling it must never cancel a request in flight (inflight would stay true for good)
+    private fun later(ms: Long) { job?.cancel(); if (!stopped) job = scope.launch { delay(ms); scope.launch { tick() } } }
 
     fun start(version: Long, title: String, body: String): LiveDoc { base = Base(version, title, body); scope.launch { tick() }; return this }
     fun input() { typingAt = clock(); if (stopped) return; later(350) }
@@ -149,6 +150,7 @@ class LiveDoc(private val scope: CoroutineScope, private val api: FsApi, val id:
         inflight = true; if (changed) st("Saving for everyone\u2026")
         val r = try { api.liveNote(id, req).also { fails = 0 } } catch (e: FsError) {
             inflight = false; fails++
+            if (stopped) return
             if (e.status == 404 || e.status == 403) { st("This note is no longer shared with you."); stopped = true; host.onGone(); return }
             st(if (e.status == 429) "Slowing down\u2026" else "Offline \u00b7 your edits are kept and sent when you're back")
             later(minOf(20_000L, (1500.0 * Math.pow(2.0, fails.toDouble())).toLong())); return

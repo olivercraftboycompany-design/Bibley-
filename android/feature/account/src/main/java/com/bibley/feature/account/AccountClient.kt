@@ -1,6 +1,7 @@
 package com.bibley.feature.account
 
 import com.bibley.core.model.store.BibleyJson
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -81,6 +82,11 @@ class AccountClient(
     suspend fun me(token: String) = api("GET", "/api/auth/me", token = token)
     suspend fun logout(token: String) = api("POST", "/api/auth/logout", token = token)
     suspend fun backup(token: String) = api("GET", "/api/backup", token = token)
+
+    suspend fun syncPull(token: String) = api("GET", "/api/sync", token = token)
+    suspend fun syncPush(token: String, items: JsonObject) = api("POST", "/api/sync", JsonObject(mapOf("items" to items)), token)
+    suspend fun restoreWritings(token: String, writings: List<JsonElement>) =
+        api("POST", "/api/migrate/writings", JsonObject(mapOf("restore" to JsonPrimitive(true), "writings" to JsonArray(writings))), token)
 
     suspend fun changePassword(token: String, username: String, current: String, new: String): JsonObject {
         val newKey = keyOf(username, new)

@@ -9,8 +9,11 @@ import java.io.FileNotFoundException
 
 /** The repo bibles folder (.json.gz files), packed into the APK under assets/bibles/ by app/build.gradle.kts. */
 class AssetBibles(private val context: Context) : BundledBibles {
-    override fun open(id: String): ByteArray? = try {
-        context.assets.open("bibles/$id.json.gz").use { it.readBytes() }
+    // The build unpacks .gz assets and drops the suffix, so the APK holds bibles/<id>.json. The parser reads either.
+    override fun open(id: String): ByteArray? = read("bibles/$id.json") ?: read("bibles/$id.json.gz")
+
+    private fun read(path: String): ByteArray? = try {
+        context.assets.open(path).use { it.readBytes() }
     } catch (e: FileNotFoundException) { null }
 }
 

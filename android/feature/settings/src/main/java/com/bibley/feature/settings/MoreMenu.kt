@@ -21,7 +21,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
         "Read" to listOf(
             MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart),
             MoreItem("bm", "Bookmark this chapter", SIcons.Bookmark), MoreItem("cmp", "Compare translations", SIcons.Compare),
-            MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full), MoreItem("focus", "Focus mode", SIcons.Focus),
+            MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full, Routes.FULLSCREEN), MoreItem("focus", "Focus mode", SIcons.Focus),
         ),
         "Listen" to listOf(MoreItem("tts", "Read this chapter aloud", SIcons.Audio), MoreItem("voice", "Voice", SIcons.Audio, Routes.AUDIO)),
         "Study" to listOfNotNull(
@@ -49,16 +49,18 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
             MoreItem("ai", "Study Assistant", SIcons.Chip, Routes.AI),
         ),
         "App" to listOf(
-            MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone),
+            MoreItem("potter", "The Potter\u2019s Wheel", SIcons.Wheel, SettingsRoutes.POTTER), MoreItem("wallpaper", "Verse wallpaper", SIcons.Phone, SettingsRoutes.VERSE_WALLPAPER),
             MoreItem("set", "Settings", SIcons.Gear, SettingsRoutes.HOME),
         ),
     )
 }
 
 /** Opens the web's ⋮ menu and presses the item with this key (bibley-nav.js data-k), then closes the menu if it isn't there. */
-internal fun moreScript(key: String) = "(function(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
+internal fun moreScript(key: String) = "(function(){function press(){var b=document.getElementById('bnMoreBtn');if(!b)return false;" +
     "if(!document.querySelector('.bn-menu'))b.click();setTimeout(function(){var i=document.querySelector('.bn-menu [data-k=\"$key\"]');" +
-    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true})()"
+    "if(i)i.click();else if(window.BibleyNav&&BibleyNav.closeMenu)BibleyNav.closeMenu()},90);return true}" +
+    (if (key == "print" || key == "tts") "if(window.BibleyNativeReader){window.BibleyNativeReader.afterChapterReady(press);return true}" else "") +
+    "return press()})()"
 
 @Composable
 internal fun MoreMenu(c: SettingsController, nav: Navigator) {

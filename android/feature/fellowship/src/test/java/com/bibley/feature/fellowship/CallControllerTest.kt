@@ -119,6 +119,17 @@ class CallControllerTest {
         assertNull(c.calls.id); assertTrue(p.closed); assertNull(c.ui.page)
     }
 
+    @Test fun aCallRingsWhileOnlyWatching() = runTest {
+        val http = FakeHttp(routes())
+        val kv = signedInKv()
+        kv.put(FsKeys.ON, "{\"on\":1}")
+        val c = FellowshipController(backgroundScope, FsApi(http, kv, base = "https://api.test"), kv, FakeLive(), clock = { t0 + testScheduler.currentTime }, jitter = { 0 }, media = media)
+        c.watch(); runCurrent(); advanceTimeBy(400); runCurrent()
+        assertTrue(c.calls.incoming)
+        c.resume(); runCurrent(); c.pause(); c.unwatch()
+        assertTrue("a ringing call keeps its poll", c.calls.busy)
+    }
+
     @Test fun anOfferIsAnsweredAndGlareFollowsUsernameOrder() = runTest {
         callJson = """{"id":"call1","kind":"friend","title":"Ruth","myState":"joined","people":[{"username":"oliver","name":"Oliver"},{"username":"ruth","name":"Ruth"},{"username":"abe","name":"Abe"}]}"""
         val http = FakeHttp(routes()); val c = controller(http)

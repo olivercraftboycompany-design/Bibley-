@@ -63,7 +63,7 @@ object Prompts {
     }
 
     /** bibley-gemma.js buildMessages(q, ctx, {tier:"Big", clip:2400}) for the Phone engine. */
-    fun phoneMessages(q: String, history: List<StoredMessage>, r: ReadingContext, depth: String): List<Turn> {
+    fun phoneMessages(q: String, history: List<StoredMessage>, r: ReadingContext, depth: String, verses: List<Pair<String, String>> = emptyList()): List<Turn> {
         val msgs = mutableListOf(Turn("system", phoneSystem(depth)))
         history.map(::turn).filter { it.content.isNotBlank() }.takeLast(4).forEach { msgs += Turn(it.role, clip(it.content, 360)) }
         while (msgs.size > 1 && msgs[1].role != "user") msgs.removeAt(1)
@@ -71,7 +71,8 @@ object Prompts {
         while (i < msgs.size) {
             if (msgs[i].role == msgs[i - 1].role) { msgs[i - 1] = msgs[i - 1].copy(content = msgs[i - 1].content + "\n" + msgs[i].content); msgs.removeAt(i) } else i++
         }
-        val p = readerLine(r)
+        var p = readerLine(r)
+        if (verses.isNotEmpty()) p = "Verses the question names (KJV):\n" + verses.take(4).joinToString("\n") { it.first + " " + clip(it.second, 600) } + (if (p.isNotEmpty()) "\n$p" else "")
         val u = (if (p.isNotEmpty()) "$p\n\n" else "") + "Question: " + q.trim()
         if (msgs.size > 1 && msgs.last().role == "user") msgs[msgs.size - 1] = msgs.last().copy(content = msgs.last().content + "\n\n" + u)
         else msgs += Turn("user", u)

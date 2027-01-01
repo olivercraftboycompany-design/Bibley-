@@ -177,9 +177,16 @@ class Round2LogicTest {
         assertEquals(setOf("bible_highlights_v2", "bibley_plan_v1"), j.o("data")!!.keys) // settings aren't in the web's backup; bad JSON is skipped
         assertTrue(text.startsWith("{\n \"app\": \"Bibley\",")) // JSON.stringify(x, null, 1)
         assertEquals(2, Backup.check(text)); assertNull(Backup.check("{\"app\":\"Other\",\"data\":{}}")); assertNull(Backup.check("nope"))
-        assertTrue(Backup.importJs("{\"a\":\"it's\"}").contains("F.backup.importText(\"{\\\"a\\\":\\\"it's\\\"}\")"))
+        assertTrue(Backup.importJs("{\"a\":\"it's\"}", "q1").contains("F.backup.importText(\"{\\\"a\\\":\\\"it's\\\"}\")"))
         assertEquals("1.0 KB", Backup.kb(1024)); assertEquals("2.0 MB", Backup.kb(2 * 1048576))
         assertEquals(listOf("bb" to 8L, "a" to 4L), Backup.sizes(mapOf("a" to "b", "bb" to "cc")))
+    }
+
+    @Test fun backupRequiresExplicitWebAcknowledgment() {
+        assertTrue(Backup.importAcknowledged(obj("""{"n":"q1","ok":true}""")))
+        assertFalse(Backup.importAcknowledged(obj("""{"n":"q1","ok":false}""")))
+        assertFalse(Backup.importAcknowledged(obj("""{"n":"q1","ok":"true"}""")))
+        assertFalse(Backup.importAcknowledged(null))
     }
 
     @Test fun appBackgroundTesterAndOfflineCatalog() = runBlocking {

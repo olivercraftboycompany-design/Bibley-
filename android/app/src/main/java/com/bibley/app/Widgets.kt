@@ -1,5 +1,6 @@
 package com.bibley.app
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -45,7 +46,7 @@ object Widgets {
     fun quickViews(c: Context): RemoteViews {
         val d = widgetData(c)
         val cont = d.optString("cont")
-        val streak = d.optInt("streak", 0)
+        val streak = if (streakIsCurrent(d)) d.optInt("streak", 0) else 0
         return RemoteViews(c.packageName, R.layout.widget_quick).apply {
             setTextViewText(R.id.streak, if (streak > 0) "\uD83D\uDD25 $streak-day streak" else c.getString(R.string.today))
             setTextViewText(R.id.cont, cont.ifEmpty { c.getString(R.string.open_reader) })
@@ -97,7 +98,26 @@ object Widgets {
         if (ids.isNotEmpty()) AppWidgetManager.getInstance(c).updateAppWidget(ids, views())
     }
 
-    fun updateVerse(c: Context) = update(c, VerseWidget::class.java) { verseViews(c) }
+    fun updateVerse(c: Context) {
+        if (ids(c, VerseWidget::class.java).isEmpty()) return
+        update(c, VerseWidget::class.java) { verseViews(c) }
+        scheduleVerseRollover(c)
+    }
+
+    private fun verseRolloverIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 1, Intent(c, VerseWidget::class.java).setAction(VerseWidget.ACTION_ROLLOVER),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Redraw shortly after midnight, like the Wisdom widget: non-waking and inexact. */
+    fun scheduleVerseRollover(c: Context) {
+        c.getSystemService(AlarmManager::class.java)
+            .setWindow(AlarmManager.RTC, Wisdom.nextRollover(), 10 * 60_000L, verseRolloverIntent(c))
+    }
+
+    fun cancelVerseRollover(c: Context) {
+        c.getSystemService(AlarmManager::class.java).cancel(verseRolloverIntent(c))
+    }
     fun updateQuick(c: Context) = update(c, QuickWidget::class.java) { quickViews(c) }
     fun updateStreak(c: Context) = update(c, StreakWidget::class.java) { streakViews(c) }
 
@@ -130,7 +150,20 @@ internal fun android.content.BroadcastReceiver.goAsyncIo(block: suspend () -> Un
 class VerseWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         m.updateAppWidget(ids, Widgets.verseViews(c))
+        Widgets.scheduleVerseRollover(c)
         if (Votd.cached(c).text.isEmpty()) goAsyncIo { Votd.fetch(c); Widgets.updateVerse(c) }
+    }
+
+    override fun onReceive(c: Context, i: Intent) {
+        // The new day's reference shows at once; its text follows when it can be fetched.
+        if (i.action == ACTION_ROLLOVER) goAsyncIo { Widgets.updateVerse(c); Votd.fetch(c); Widgets.updateVerse(c) }
+        else super.onReceive(c, i)
+    }
+
+    override fun onDisabled(c: Context) = Widgets.cancelVerseRollover(c)
+
+    companion object {
+        const val ACTION_ROLLOVER = "com.bibley.app.VOTD_ROLLOVER"
     }
 }
 
