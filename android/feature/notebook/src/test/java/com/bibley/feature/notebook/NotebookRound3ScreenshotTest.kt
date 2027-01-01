@@ -153,7 +153,9 @@ class NotebookRound3ScreenshotTest {
         label.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(textLayout)
         assertTrue("no text layout for the back label", textLayout.isNotEmpty())
         val tl = textLayout[0]
-        assertTrue("back label must not ellipsize (width ${tl.size.width}, needs ${tl.multiParagraph.width})", !tl.isLineEllipsized(0) && !tl.didOverflowWidth)
+        // multiParagraph.width (and so didOverflowWidth) is the most the label MAY take, not what its text needs
+        val needs = tl.multiParagraph.maxIntrinsicWidth.toInt()
+        assertTrue("back label must not ellipsize (width ${tl.size.width}, needs $needs)", !tl.isLineEllipsized(0) && tl.size.width >= needs)
         compose.onNodeWithContentDescription("Text color").performScrollTo().performClick(); compose.waitForIdle()
         shot(name)
     }
