@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.bibley.core.model.store.BibleyJson
@@ -61,6 +62,7 @@ class Round2ScreenTest {
 
     private fun routes() = workerRoutes { m, p, _ ->
         when {
+            p.contains("/reactions/") -> """{"ok":true,"reactions":[{"e":"\uD83D\uDE4F","n":2,"users":["oliver","sam"]},{"e":"\u2764\uFE0F","n":1,"users":["oliver"]}]}"""
             p == "/notes" -> """{"ok":true,"notes":$notes}"""
             p == "/notes/n1" -> """{"ok":true,"id":"n1","title":"Romans 8 study","body":"There is therefore now no condemnation to them which are in Christ Jesus.\n\nv.28: all things work together for good.","version":3,"kind":"direct","collaborators":[{"username":"oliver","name":"Oliver"},{"username":"ruth","name":"Ruth Abara"}],"isOwner":true,"chatId":"c-ruth","updated":1767200500000,"updatedByUser":{"name":"Ruth Abara"}}"""
             p == "/notes/n1/live" -> """{"ok":true,"peers":[{"username":"ruth","name":"Ruth Abara","typing":true,"caret":[10,10]}]}"""
@@ -156,10 +158,10 @@ class Round2ScreenTest {
     @Test fun reportFromTheSheet() {
         open(BibleyLook.LIGHT); msgSheet()
         compose.onNodeWithTag("x-report").performClick()
-        compose.onNodeWithTag("report-send").performClick()
+        compose.onNodeWithTag("report-send").performScrollTo().performClick()
         compose.onNodeWithText("Choose a reason.").assertExists()
-        compose.onNodeWithTag("reason-spam").performClick()
-        compose.onNodeWithTag("report-send").performClick()
+        compose.onNodeWithTag("reason-spam").performScrollTo().performClick()
+        compose.onNodeWithTag("report-send").performScrollTo().performClick()
         compose.await { http.paths("/reports").isNotEmpty() }
         assertEquals("""{"reason":"spam","note":"","message":"m3"}""", http.paths("/reports").single().body)
         done()
