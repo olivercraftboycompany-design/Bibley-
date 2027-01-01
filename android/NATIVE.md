@@ -65,7 +65,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 | Full Study Notebook (navigation, library, editor, templates, notebooks) and Writings | `feature:notebook` | `web:notebook`, `web:writings` |
-| Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
+| Fellowship: chats, servers, channels, live messages, message actions, friends, shared notes, Discover, server admin, calls (WebRTC) | `feature:fellowship` | `fellowship` |
 | Settings (all pages, More menu, native-shell switch) | `feature:settings` | `web:settings`, `settings:*`, `more` |
 | Study Assistant chat, Call Bibley, On-device models, study tools, deep study, writing helper | `feature:ai` | `ai`, `ai-call`, `ai-models`, `ai-study`, `ai-deep-study`, `ai-write` |
 

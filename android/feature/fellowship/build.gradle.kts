@@ -33,6 +33,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     // Live chat: the Worker's WebSocket rooms (GET /ws/fellowship/<room>, token in Sec-WebSocket-Protocol), as the web does
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Calls: WebRTC (org.webrtc) behind the CallMedia interface, the same peer connections the web makes in the browser
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

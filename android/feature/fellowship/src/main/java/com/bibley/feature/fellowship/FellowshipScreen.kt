@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +69,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyColors
-import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -105,19 +107,27 @@ internal class FsColors(c: BibleyColors) {
 fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (FsVerse) -> Unit = {}, now: () -> Long = System::currentTimeMillis) {
     val bc = Bibley.colors
     val fc = remember(bc) { FsColors(bc) }
+    val onRead: (Reading) -> Unit = { r -> onOpenPassage(FsVerse(r.ref.orEmpty(), null, r.version, r.b, r.chapter, r.verse)) }
+    val page = c.ui.page
     Box(Modifier.fillMaxSize().background(bc.background).testTag("fellowship")) {
         when {
             !c.started -> Unit
+            c.gate == Gate.NO_ACCOUNT -> AccountForm(c, nav, fc)
             c.gate != null -> GateView(c.gate!!, nav, fc)
+            page != null -> PageView(c, page, nav, fc, now, onRead, onOpenPassage) // system back pops it: see FellowshipRoute
             c.room != null -> RoomView(c, c.room!!, nav, fc, onOpenPassage, now) // system back closes it: see FellowshipRoute
             else -> Column(Modifier.fillMaxSize()) {
-                c.incomingCall?.let { CallBar(it, fc) { nav.openWeb("") } }
+                CallStrip(c, fc, now)
                 Row(Modifier.weight(1f)) {
                     Rail(c, nav, fc)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Box(Modifier.weight(1f)) {
                             when (val s = c.section) {
                                 Section.Home -> HomeList(c, nav, fc, now)
+                                Section.Friends -> FriendsList(c, fc, onRead)
+                                Section.Notes -> NotesList(c, fc, now)
+                                Section.Discover -> DiscoverList(c, fc)
+                                Section.Settings -> SettingsList(c, nav, fc)
                                 is Section.Server -> ServerList(c, s.id, nav, fc)
                             }
                         }
@@ -126,13 +136,29 @@ fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (Fs
                 }
             }
         }
+        if (c.gate == null && c.started) {
+            if (c.calls.incoming && (c.social.pref("popup") || c.room != null || page != null)) IncomingCard(c, fc)
+            SheetHost(c, fc, onOpenPassage)
+        }
+        DialogHost(c.ui)
+        ToastHost(c.ui)
+    }
+}
+
+/** Above the lists and rooms: the ringing call (pop-up off) or the running call's pill (the web's bar), when the call room isn't shown. */
+@Composable
+internal fun CallStrip(c: FellowshipController, fc: FsColors, now: () -> Long) {
+    val k = c.calls
+    when {
+        k.incoming && !c.social.pref("popup") -> CallBar(k.caller?.name ?: k.title.ifEmpty { "Someone" }, fc) { k.accept() }
+        k.active && c.ui.page != Page.Call -> CallPill(c, fc, now)
     }
 }
 
 // ---------------------------------------------------------------- gate
 
 @Composable
-private fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
+internal fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val msg = when (g) {
         Gate.MOVING -> "Your Bibley account is still moving to the new server. Open Settings to finish, then come back."
@@ -154,10 +180,10 @@ private fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
 }
 
 @Composable
-private fun Kicker(t: String) = Text(t.uppercase(), color = Bibley.colors.gold, fontSize = 11.sp, letterSpacing = 2.sp, fontFamily = BibleyFonts.Fraunces)
+internal fun Kicker(t: String) = Text(t.uppercase(), color = Bibley.colors.gold, fontSize = 11.sp, letterSpacing = 2.sp, fontFamily = BibleyFonts.Fraunces)
 
 @Composable
-private fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
         modifier.heightIn(min = 42.dp).clip(RoundedCornerShape(12.dp)).background(bc.gold).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
@@ -168,7 +194,7 @@ private fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: ()
 // ---------------------------------------------------------------- call bar (calls stay on the web)
 
 @Composable
-private fun CallBar(name: String, fc: FsColors, onOpen: () -> Unit) {
+internal fun CallBar(name: String, fc: FsColors, onOpen: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(fc.ok.copy(alpha = 0.16f)).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp).testTag("incoming-call"),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,7 +209,7 @@ private fun CallBar(name: String, fc: FsColors, onOpen: () -> Unit) {
 // ---------------------------------------------------------------- rail
 
 @Composable
-private fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
+internal fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val home = c.section == Section.Home
     Column(
@@ -191,8 +217,8 @@ private fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RailItem("Direct Messages", on = home, badge = c.unread, fc = fc, onBg = bc.gold, onTint = bc.background, onClick = c::selectHome) { t -> Icon(FsIcons.Bubble, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Friends", badge = c.requests, badgeWord = "request", fc = fc, onClick = { nav.openWeb(WebFs.addFriend()) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
-        RailItem("Shared Notes", fc = fc, onClick = { nav.openWeb(WebFs.section("notes")) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
+        RailItem("Friends", on = c.section == Section.Friends, badge = c.requests, badgeWord = "request", fc = fc, onBg = bc.gold, onTint = bc.background, onClick = { c.selectSection(Section.Friends) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
+        RailItem("Shared Notes", on = c.section == Section.Notes, fc = fc, onBg = bc.gold, onTint = bc.background, onClick = { c.selectSection(Section.Notes) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
         Box(Modifier.width(32.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(fc.hair))
         c.servers.forEach { s ->
             val on = c.section == Section.Server(s.id)
@@ -201,13 +227,13 @@ private fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
                 ServerIcon(s.id, s.name, Modifier.fillMaxSize())
             }
         }
-        RailItem("Add a Server", fc = fc, tint = fc.ok, onClick = { nav.openWeb(WebFs.addServer()) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Discover Public Servers", fc = fc, tint = fc.ok, onClick = { nav.openWeb(WebFs.section("discover")) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
+        RailItem("Add a Server", fc = fc, tint = fc.ok, onClick = { c.ui.flash("joincode", null); c.ui.push(Page.AddServer) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
+        RailItem("Discover Public Servers", on = c.section == Section.Discover, fc = fc, tint = fc.ok, onBg = fc.ok, onTint = bc.background, onClick = { c.selectSection(Section.Discover) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
     }
 }
 
 @Composable
-private fun RailItem(
+internal fun RailItem(
     label: String, fc: FsColors, on: Boolean = false, unread: Boolean = false, badge: Int = 0, badgeWord: String? = null,
     tint: Color = Bibley.colors.gold, onBg: Color? = null, onTint: Color? = null, tag: String? = null, onClick: () -> Unit,
     content: @Composable (Color) -> Unit,
@@ -230,7 +256,7 @@ private fun RailItem(
 }
 
 @Composable
-private fun Badge(n: Int, fc: FsColors, modifier: Modifier = Modifier, ring: Color? = null, prefix: String = "") {
+internal fun Badge(n: Int, fc: FsColors, modifier: Modifier = Modifier, ring: Color? = null, prefix: String = "") {
     val txt = prefix + if (n > 99) "99+" else n.toString()
     Box(
         modifier.let { if (ring != null) it.border(3.dp, ring, RoundedCornerShape(12.dp)).padding(3.dp) else it }
@@ -240,7 +266,7 @@ private fun Badge(n: Int, fc: FsColors, modifier: Modifier = Modifier, ring: Col
 }
 
 @Composable
-private fun ServerIcon(id: String, name: String, modifier: Modifier = Modifier) {
+internal fun ServerIcon(id: String, name: String, modifier: Modifier = Modifier) {
     val bc = Bibley.colors
     val base = hsl(hue(id.ifEmpty { name }).toFloat(), 0.42f, 0.46f)
     Box(modifier.background(lerp(bc.surface, base, 0.62f)), contentAlignment = Alignment.Center) {
@@ -248,12 +274,12 @@ private fun ServerIcon(id: String, name: String, modifier: Modifier = Modifier) 
     }
 }
 
-private fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(h, s, l)
+internal fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(h, s, l)
 
 // ---------------------------------------------------------------- avatars
 
 @Composable
-private fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsColors, online: Boolean? = null, ring: Color = Bibley.colors.background) {
+internal fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsColors, online: Boolean? = null, ring: Color = Bibley.colors.background) {
     val bc = Bibley.colors
     Box(Modifier.size(size)) {
         Box(
@@ -277,7 +303,7 @@ private fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsCo
 // ---------------------------------------------------------------- side lists
 
 @Composable
-private fun SideHeader(title: String, actions: @Composable () -> Unit = {}) {
+internal fun SideHeader(title: String, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = Bibley.colors.ink, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -286,7 +312,7 @@ private fun SideHeader(title: String, actions: @Composable () -> Unit = {}) {
 }
 
 @Composable
-private fun SquareButton(icon: ImageVector, label: String, fc: FsColors, gold: Boolean = false, on: Boolean = false, size: Dp = 20.dp, onClick: () -> Unit) {
+internal fun SquareButton(icon: ImageVector, label: String, fc: FsColors, gold: Boolean = false, on: Boolean = false, size: Dp = 20.dp, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (gold) bc.gold else if (on) fc.press else fc.surf2)
@@ -296,13 +322,13 @@ private fun SquareButton(icon: ImageVector, label: String, fc: FsColors, gold: B
 }
 
 @Composable
-private fun OfflineLine(c: FellowshipController) {
+internal fun OfflineLine(c: FellowshipController) {
     if (c.offline) Text("Offline. Showing what was saved on this device.", color = Bibley.colors.inkSoft, fontSize = 13.sp,
         modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).testTag("offline"))
 }
 
 @Composable
-private fun LoadState(c: FellowshipController, fc: FsColors) {
+internal fun LoadState(c: FellowshipController, fc: FsColors) {
     val bc = Bibley.colors
     if (c.offline || c.loadFailed) {
         Column(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf).padding(14.dp)) {
@@ -321,15 +347,15 @@ private fun LoadState(c: FellowshipController, fc: FsColors) {
 }
 
 @Composable
-private fun HomeList(c: FellowshipController, nav: Navigator, fc: FsColors, now: () -> Long) {
+internal fun HomeList(c: FellowshipController, nav: Navigator, fc: FsColors, now: () -> Long) {
     val bc = Bibley.colors
     var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         SideHeader("Messages") {
             SquareButton(FsIcons.Search, "Search messages", fc, on = search, size = 19.dp) { search = !search; if (!search) query = "" }
-            SquareButton(FsIcons.AddUser, "Add Friends", fc, size = 21.dp) { nav.openWeb(WebFs.addFriend()) }
-            SquareButton(FsIcons.BubblePlus, "New Message", fc, gold = true) { nav.openWeb(WebFs.newMessage()) }
+            SquareButton(FsIcons.AddUser, "Add Friends", fc, size = 21.dp) { c.selectSection(Section.Friends) }
+            SquareButton(FsIcons.BubblePlus, "New Message", fc, gold = true) { c.ui.push(Page.NewChat) }
         }
         if (search) Field(query, { query = it }, "Find a conversation", fc, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("dm-filter"))
         OfflineLine(c)
@@ -343,7 +369,7 @@ private fun HomeList(c: FellowshipController, nav: Navigator, fc: FsColors, now:
                     c.friendsOnline.take(12).forEach { f ->
                         val row = all.firstOrNull { it.username.equals(f.username, true) }
                         Column(
-                            Modifier.width(56.dp).clickable { if (row != null) c.openChat(row.id) else nav.openWeb(WebFs.addFriend()) }.semantics { contentDescription = "Message ${f.name}" },
+                            Modifier.width(56.dp).clickable { if (row != null) c.openChat(row.id) else c.messageFriend(f.username) }.semantics { contentDescription = "Message ${f.name}" },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Avatar(f.name, f.username, false, 48.dp, fc, online = true)
@@ -363,7 +389,7 @@ private fun HomeList(c: FellowshipController, nav: Navigator, fc: FsColors, now:
 }
 
 @Composable
-private fun ChatRowView(ch: ChatRow, c: FellowshipController, fc: FsColors, now: () -> Long) {
+internal fun ChatRowView(ch: ChatRow, c: FellowshipController, fc: FsColors, now: () -> Long) {
     val bc = Bibley.colors
     val mine = ch.lastFrom != null && ch.lastFrom == c.me?.username
     val ment = c.mentions.inRoom("chat:${ch.id}")
@@ -391,16 +417,16 @@ private fun ChatRowView(ch: ChatRow, c: FellowshipController, fc: FsColors, now:
     }
 }
 
-private fun monthDay(at: Long): String = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(at))
+internal fun monthDay(at: Long): String = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(at))
 
 @Composable
-private fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc: FsColors) {
+internal fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val row = c.servers.firstOrNull { it.id == id }
     val k = c.community?.takeIf { it.id == id }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { nav.openWeb(WebFs.server(id, action = "srvmenu")) }.padding(start = 18.dp, end = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClickLabel = "Server menu") { c.ui.sheet = Sheet.ServerMenu(id) }.padding(start = 18.dp, end = 14.dp).testTag("server-menu-open"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(k?.name ?: row?.name ?: "Server", fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = bc.ink,
@@ -418,12 +444,18 @@ private fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc: 
                 Spacer(Modifier.width(6.dp))
                 Text((if (k.inviteOnly) "Invite only" else "Public") + " · " + "%,d".format(k.members) + if (k.members == 1) " member" else " members", fontSize = 12.5.sp, color = bc.inkSoft)
             }
-            if (k.joined) GoldButton("Invite People", Modifier.fillMaxWidth().padding(bottom = 12.dp)) { nav.openWeb(WebFs.server(id, k.channels.firstOrNull()?.id, "invite")) }
+            if (k.joined) GoldButton("Invite People", Modifier.fillMaxWidth().padding(bottom = 12.dp)) { c.social.openInvite(id) }
             else Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).background(fc.press).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("You are previewing this server.", fontSize = 13.5.sp, color = bc.inkSoft, modifier = Modifier.weight(1f))
-                GoldButton("Join Server") { nav.openWeb(WebFs.server(id, k.channels.firstOrNull()?.id, "joincom")) }
+                GoldButton("Join Server") { c.social.joinServer(id) }
             }
-            Text("TEXT CHANNELS", fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.5.sp, color = bc.inkSoft, modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 4.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("TEXT CHANNELS", fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.5.sp, color = bc.inkSoft, modifier = Modifier.weight(1f).padding(start = 10.dp, top = 6.dp, bottom = 4.dp))
+                if (k.me.can("chans")) Box(
+                    Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Create Channel") { c.ui.flash("newchan", null); c.ui.push(Page.NewChannel(id)) }.semantics { contentDescription = "Create Channel" },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(FsIcons.Plus, null, tint = bc.inkSoft, modifier = Modifier.size(16.dp)) }
+            }
             if (k.channels.isEmpty()) Text("This server has no channels yet.", fontSize = 14.sp, color = bc.inkSoft, modifier = Modifier.padding(10.dp))
             k.channels.forEach { ch ->
                 val mc = c.mentions.inRoom("channel:${ch.id}")
@@ -444,14 +476,14 @@ private fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc: 
 }
 
 @Composable
-private fun MeBar(c: FellowshipController, nav: Navigator, fc: FsColors) {
+internal fun MeBar(c: FellowshipController, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val u = c.me ?: return
     Row(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(fc.rail).padding(start = 8.dp, top = 7.dp, bottom = 7.dp, end = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(1f).clickable { nav.openWeb(WebFs.settings()) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clickable { c.selectSection(Section.Settings) }, verticalAlignment = Alignment.CenterVertically) {
             Avatar(u.name, u.username, true, 34.dp, fc, online = true, ring = fc.rail)
             Spacer(Modifier.width(10.dp))
             Column {
@@ -459,12 +491,12 @@ private fun MeBar(c: FellowshipController, nav: Navigator, fc: FsColors) {
                 Text(c.status ?: "@${u.username}", fontSize = 12.sp, color = bc.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        SquareButton(FsIcons.Gear, "Settings", fc, size = 19.dp) { nav.openWeb(WebFs.settings()) }
+        SquareButton(FsIcons.Gear, "Settings", fc, size = 19.dp, on = c.section == Section.Settings) { c.selectSection(Section.Settings) }
     }
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, placeholder: String, fc: FsColors, modifier: Modifier = Modifier, round: Boolean = false, onDone: (() -> Unit)? = null) {
+internal fun Field(value: String, onChange: (String) -> Unit, placeholder: String, fc: FsColors, modifier: Modifier = Modifier, round: Boolean = false, onDone: (() -> Unit)? = null) {
     val bc = Bibley.colors
     BasicTextField(
         value, { onChange(it.take(2000)) }, modifier.fillMaxWidth(), singleLine = !round, maxLines = 5,
@@ -488,11 +520,11 @@ private fun Field(value: String, onChange: (String) -> Unit, placeholder: String
 // ---------------------------------------------------------------- the open chat / channel
 
 @Composable
-private fun RoomView(c: FellowshipController, r: Room, nav: Navigator, fc: FsColors, onOpenPassage: (FsVerse) -> Unit, now: () -> Long) {
+internal fun RoomView(c: FellowshipController, r: Room, nav: Navigator, fc: FsColors, onOpenPassage: (FsVerse) -> Unit, now: () -> Long) {
     val bc = Bibley.colors
-    var more by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().testTag("room")) {
-        c.incomingCall?.let { CallBar(it, fc) { nav.openWeb("") } }
+        CallStrip(c, fc, now)
         Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 4.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Back") { c.closeRoom() }.semantics { contentDescription = "Back" },
@@ -506,53 +538,117 @@ private fun RoomView(c: FellowshipController, r: Room, nav: Navigator, fc: FsCol
                 if (r.subtitle.isNotBlank()) Text(r.subtitle, fontSize = 12.5.sp, color = bc.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (r.isChat) {
-                RingButton(FsIcons.Call, "Start Voice Call", fc) { nav.openWeb(WebFs.chat(r.id, "callchat")) }
+                RingButton(FsIcons.Call, "Start Voice Call", fc) { r.username?.let { c.calls.start(it) } }
                 Spacer(Modifier.width(6.dp))
-                RingButton(FsIcons.Note, "Shared Note", fc) { nav.openWeb(WebFs.chat(r.id, "chatnote")) }
+                RingButton(FsIcons.Note, "Shared Note", fc) { c.social.noteForChat(r.id) }
             } else {
-                RingButton(FsIcons.Users, "Members", fc) { nav.openWeb(WebFs.server(r.serverId.orEmpty(), r.id, "members")) }
-                if (r.canPost) { Spacer(Modifier.width(6.dp)); RingButton(FsIcons.AddUser, "Invite People", fc) { nav.openWeb(WebFs.server(r.serverId.orEmpty(), r.id, "invite")) } }
+                RingButton(FsIcons.Users, "Members", fc) { c.social.openMembers(r.serverId.orEmpty()) }
+                if (r.canPost) { Spacer(Modifier.width(6.dp)); RingButton(FsIcons.AddUser, "Invite People", fc) { c.social.openInvite(r.serverId.orEmpty()) } }
             }
         }
         HorizontalDivider(color = fc.hair)
         val msgs = r.messages
         val list = rememberLazyListState()
+        var flashN by remember(r.key) { mutableStateOf<Long?>(null) }
         LaunchedEffect(r.key, msgs.size) { if (msgs.isNotEmpty()) list.scrollToItem(msgs.size - 1) }
+        val me = c.me?.username.orEmpty()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (msgs.isEmpty()) {
                 Text(
-                    if (!r.loaded) "Loading…" else if (r.isChat) "This is the beginning of your conversation with ${r.title}." else "Welcome to #${r.title}. This is the start of the channel.",
+                    if (!r.loaded) "Loading\u2026" else if (r.isChat) "This is the beginning of your conversation with ${r.title}." else "Welcome to #${r.title}. This is the start of the channel.",
                     color = bc.inkSoft, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
             } else LazyColumn(Modifier.fillMaxSize().testTag("stream"), state = list, verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
-                items(msgs, key = { "${it.n}" }) { m -> MessageView(m, c.me?.username.orEmpty(), fc, now, onOpenPassage) { more = true } }
+                items(msgs, key = { "${it.n}" }) { m ->
+                    MessageView(m, me, fc, now, onOpenPassage, flash = flashN == m.n, actions = MsgActions(
+                        more = { c.ui.sheet = Sheet.Message(m.id) },
+                        react = { e -> c.toggleReaction(m.id, e) },
+                        who = { e -> c.ui.sheet = Sheet.Who(m.id, e) },
+                        addReaction = { c.ui.sheet = Sheet.Message(m.id, picker = true) },
+                        jump = { id ->
+                            val i = msgs.indexOfFirst { it.id == id }
+                            if (i < 0) c.ui.toast("That message is further back than what's loaded here.")
+                            else scope.launch { list.animateScrollToItem(i); flashN = msgs[i].n; delay(2000); if (flashN == msgs[i].n) flashN = null }
+                        },
+                    ))
+                }
             }
         }
         c.sendError?.let { Text(it, color = bc.danger, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).testTag("send-error")) }
+        if (c.acItems.isNotEmpty()) MentionList(c, fc)
+        c.compose?.takeIf { it.key == r.key }?.let { ComposeBar(c, it, fc) }
         HorizontalDivider(color = fc.hair)
         if (r.canPost) Row(Modifier.fillMaxWidth().background(bc.surface).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(c.draft, { c.draft = it }, if (r.isChat) "Message @${r.username.orEmpty()}" else "Message #${r.title}", fc, Modifier.weight(1f).testTag("composer"), round = true, onDone = c::send)
+            Field(c.draft, c::updateDraft, if (r.isChat) "Message @${r.username.orEmpty()}" else "Message #${r.title}", fc, Modifier.weight(1f).testTag("composer"), round = true, onDone = c::send)
             Spacer(Modifier.width(8.dp))
+            val editing = c.compose?.let { it.key == r.key && it.edit != null } == true
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (c.draft.isNotBlank()) bc.gold else fc.surf2)
-                    .clickable(role = Role.Button, onClickLabel = "Send", onClick = c::send).semantics { contentDescription = "Send" }.testTag("send"),
+                Modifier.size(44.dp).clip(CircleShape).background(if (c.draft.isNotBlank() || editing) bc.gold else fc.surf2)
+                    .clickable(role = Role.Button, onClickLabel = if (editing) "Save" else "Send", onClick = c::send).semantics { contentDescription = if (editing) "Save" else "Send" }.testTag("send"),
                 contentAlignment = Alignment.Center,
-            ) { Icon(FsIcons.Send, null, tint = if (c.draft.isNotBlank()) bc.onGold else bc.gold, modifier = Modifier.size(20.dp)) }
+            ) { Icon(FsIcons.Send, null, tint = if (c.draft.isNotBlank() || editing) bc.onGold else bc.gold, modifier = Modifier.size(20.dp)) }
         } else Row(Modifier.fillMaxWidth().background(bc.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Join ${c.community?.name ?: "this server"} to post.", color = bc.inkSoft, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            GoldButton("Join") { nav.openWeb(WebFs.server(r.serverId.orEmpty(), r.id, "joincom")) }
+            GoldButton("Join") { c.social.joinServer(r.serverId.orEmpty()) }
         }
     }
-    if (more) BibleyDialog(
-        title = "More in Fellowship",
-        message = "Reactions, replies, edits and reports open in Bibley's full Fellowship.",
-        confirmLabel = "Open", onConfirm = { more = false; nav.openWeb(WebFs.room(r)) }, onDismiss = { more = false },
-    )
 }
 
+/** The reply / edit bar over the composer (the web's cbarHTML). */
 @Composable
-private fun RingButton(icon: ImageVector, label: String, fc: FsColors, onClick: () -> Unit) {
+internal fun ComposeBar(c: FellowshipController, cp: Compose, fc: FsColors) {
+    val bc = Bibley.colors
+    Row(Modifier.fillMaxWidth().background(fc.surf2).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp).testTag("compose-bar"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (cp.edit != null) FsIcons.Edit else FsIcons.Reply, null, tint = bc.gold, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            if (cp.edit != null) {
+                Text("Editing message", fontSize = 13.5.sp, color = bc.ink, fontWeight = FontWeight.SemiBold)
+                Text("Send to save \u00b7 empty deletes", fontSize = 12.sp, color = bc.inkSoft)
+            } else cp.reply?.let { rp ->
+                Text(buildAnnotatedString { append("Replying to "); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(rp.name) } }, fontSize = 13.5.sp, color = bc.ink, maxLines = 1)
+                Text(rp.text, fontSize = 12.sp, color = bc.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val rp = cp.reply
+        if (cp.edit == null && rp != null && rp.username != c.me?.username) {
+            Row(
+                Modifier.clip(RoundedCornerShape(999.dp)).background(if (cp.ping) bc.gold.copy(alpha = 0.18f) else Color.Transparent).clickable(role = Role.Switch) { c.togglePing() }.padding(horizontal = 9.dp, vertical = 5.dp)
+                    .semantics { contentDescription = if (cp.ping) "Mention on: @${rp.username} will be notified. Turn off" else "Mention off: @${rp.username} won't be notified. Turn on" }.testTag("cping"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { Icon(FsIcons.At, null, tint = if (cp.ping) bc.gold else bc.inkSoft, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(3.dp)); Text(if (cp.ping) "On" else "Off", fontSize = 12.5.sp, color = if (cp.ping) bc.gold else bc.inkSoft) }
+        }
+        Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { c.cancelCompose() }.semantics { contentDescription = if (cp.edit != null) "Cancel editing" else "Cancel reply" }, contentAlignment = Alignment.Center) {
+            Icon(FsIcons.X, null, tint = bc.inkSoft, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** The @ autocomplete list over the composer (the web's .bf-ac). */
+@Composable
+internal fun MentionList(c: FellowshipController, fc: FsColors) {
+    val bc = Bibley.colors
+    Column(Modifier.fillMaxWidth().background(bc.surface).padding(horizontal = 8.dp, vertical = 4.dp).testTag("mention-list").semantics { contentDescription = "People to mention" }) {
+        c.acItems.forEach { x ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { c.pickMention(x) }.padding(horizontal = 8.dp, vertical = 6.dp).testTag("ac-${x.username}"), verticalAlignment = Alignment.CenterVertically) {
+                if (x.special) Box(Modifier.size(30.dp).clip(CircleShape).background(bc.gold.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Icon(FsIcons.At, null, tint = bc.gold, modifier = Modifier.size(16.dp)) }
+                else Avatar(x.name, x.username, false, 30.dp, fc)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(if (x.special) "@" + x.username else x.name, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = roleColor(x.color) ?: bc.ink)
+                    Text(if (x.special) x.name else "@" + x.username + (x.role?.takeIf { it != "Member" }?.let { " \u00b7 $it" } ?: ""), fontSize = 12.sp, color = bc.inkSoft)
+                }
+            }
+        }
+    }
+}
+
+/** What a message's taps do: long-press for the sheet, a chip toggles (long-press: who reacted), + adds, a quote jumps. */
+internal class MsgActions(val more: () -> Unit, val react: (String) -> Unit, val who: (String) -> Unit, val addReaction: () -> Unit, val jump: (String) -> Unit)
+
+@Composable
+internal fun RingButton(icon: ImageVector, label: String, fc: FsColors, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -561,10 +657,10 @@ private fun RingButton(icon: ImageVector, label: String, fc: FsColors, onClick: 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long, onOpenPassage: (FsVerse) -> Unit, onMore: () -> Unit) {
+internal fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long, onOpenPassage: (FsVerse) -> Unit, flash: Boolean = false, actions: MsgActions) {
     val bc = Bibley.colors
     val mine = m.sender.username == me && me.isNotEmpty()
-    val ping = !mine && m.mentionsMe(me)
+    val ping = !mine && m.pings(me)
     val shape = if (mine) RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp) else RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)
     Row(
         Modifier.fillMaxWidth(),
@@ -573,19 +669,22 @@ private fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long,
         if (!mine) { Avatar(m.sender.name, m.sender.username, false, 32.dp, fc); Spacer(Modifier.width(10.dp)) }
         Column(
             Modifier.widthIn(max = 300.dp).testTag("msg-${m.n}").clip(shape)
-                .background(if (mine) fc.mine else if (ping) bc.gold.copy(alpha = 0.10f) else fc.surf)
-                .border(BorderStroke(1.dp, if (mine || ping) bc.gold.copy(alpha = 0.32f) else fc.hair), shape)
-                .combinedClickable(onClick = {}, onLongClick = { if (!m.deleted) onMore() })
+                .background(if (flash) bc.gold.copy(alpha = 0.22f) else if (mine) fc.mine else if (ping) bc.gold.copy(alpha = 0.10f) else fc.surf)
+                .border(BorderStroke(1.dp, if (mine || ping || flash) bc.gold.copy(alpha = 0.32f) else fc.hair), shape)
+                .combinedClickable(onClickLabel = null, onLongClickLabel = "Message actions", onClick = {}, onLongClick = { if (!m.deleted) actions.more() })
                 .padding(start = 13.dp, end = 13.dp, top = 9.dp, bottom = 10.dp),
         ) {
             m.replyTo?.let { rp ->
-                Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(bottom = 4.dp).let { if (!rp.deleted && rp.id != null) it.clickable(role = Role.Button, onClickLabel = "Show the original") { actions.jump(rp.id) } else it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(FsIcons.Reply, null, tint = fc.faint, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp))
                     Text(if (rp.deleted) "Original message deleted" else "@${rp.username.orEmpty()} ${rp.text.orEmpty()}", fontSize = 12.5.sp, color = fc.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(m.sender.name, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = m.sender.color?.let(::cssColor) ?: bc.gold,
+                Text(m.sender.name, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = roleColor(m.sender.color) ?: bc.gold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(12.dp))
                 Text(stamp(m.at, now()), fontSize = 11.5.sp, color = fc.faint, maxLines = 1)
@@ -596,7 +695,7 @@ private fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long,
             } else {
                 if (m.text.isNotEmpty() || m.edited != null) Text(
                     buildAnnotatedString {
-                        append(m.text)
+                        richText(m, me, bc.gold, bc.gold.copy(alpha = 0.16f))
                         if (m.edited != null) withStyle(SpanStyle(fontSize = 12.sp, color = fc.faint)) { append(if (m.text.isEmpty()) "(edited)" else " (edited)") }
                     },
                     fontSize = 15.5.sp, lineHeight = 23.sp, color = bc.ink, fontFamily = BibleyFonts.SourceSerif, modifier = Modifier.padding(top = 3.dp),
@@ -605,27 +704,50 @@ private fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long,
                 m.noteTitle?.let { t ->
                     Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf2).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(FsIcons.Note, null, tint = bc.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                        Column { Text(t, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = bc.ink); Text("Shared note · everyone here can edit", fontSize = 12.sp, color = bc.inkSoft) }
+                        Column { Text(t, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = bc.ink); Text("Shared note \u00b7 everyone here can edit", fontSize = 12.sp, color = bc.inkSoft) }
                     }
                 }
-                if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    m.reactions.take(8).forEach { rx ->
+                if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    m.reactions.forEach { rx ->
                         val on = me.isNotEmpty() && me in rx.users
                         Row(
                             Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) bc.gold.copy(alpha = 0.18f) else fc.surf2)
                                 .border(1.dp, if (on) bc.gold.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(999.dp))
-                                .clickable(onClick = onMore).padding(horizontal = 8.dp, vertical = 3.dp)
-                                .semantics { contentDescription = "${rx.emoji} ${rx.count} " + (if (rx.count == 1) "reaction" else "reactions") + if (on) ", including yours" else "" },
+                                .combinedClickable(onLongClickLabel = "See who reacted", onClick = { actions.react(rx.emoji) }, onLongClick = { actions.who(rx.emoji) }).padding(horizontal = 8.dp, vertical = 3.dp)
+                                .semantics { contentDescription = "${rx.emoji} ${rx.count} " + (if (rx.count == 1) "reaction" else "reactions") + (if (on) ", including yours" else "") + ". Long-press to see who reacted" }
+                                .testTag("rx-${m.n}-${rx.emoji}"),
                         ) { Text(rx.emoji, fontSize = 13.sp); Spacer(Modifier.width(4.dp)); Text(rx.count.toString(), fontSize = 12.5.sp, color = bc.inkSoft) }
                     }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(fc.surf2).clickable(role = Role.Button, onClick = actions.addReaction).padding(horizontal = 8.dp, vertical = 3.dp).semantics { contentDescription = "Add Reaction" },
+                    ) { Icon(FsIcons.PlusE, null, tint = bc.inkSoft, modifier = Modifier.size(16.dp)) }
                 }
             }
         }
     }
 }
 
+/** The web's richText: @names that really are mentions (and @everyone / @here) drawn as mention chips. */
+internal fun androidx.compose.ui.text.AnnotatedString.Builder.richText(m: FsMessage, me: String, gold: Color, goldBg: Color) {
+    val ms = m.raw["mentions"].obj()
+    val set = ms?.get("users").strings().map { it.lowercase() }
+    val re = Regex("(^|[^A-Za-z0-9_@])@([A-Za-z0-9_-]{3,24})(?![A-Za-z0-9_-])")
+    var pos = 0
+    for (x in re.findAll(m.text)) {
+        val name = x.groupValues[2]; val l = name.lowercase()
+        val hit = when (l) { "everyone" -> ms?.b("everyone") == true; "here" -> ms?.b("here") == true; else -> l in set }
+        if (!hit) continue
+        val at = x.range.first + x.groupValues[1].length
+        append(m.text.substring(pos, at))
+        val strong = l == me.lowercase() || l == "everyone" || l == "here"
+        withStyle(SpanStyle(color = gold, background = if (strong) goldBg else Color.Transparent, fontWeight = FontWeight.SemiBold)) { append("@$name") }
+        pos = x.range.last + 1
+    }
+    append(m.text.substring(pos))
+}
+
 @Composable
-private fun VerseBlock(v: FsVerse, fc: FsColors, onOpen: () -> Unit) {
+internal fun VerseBlock(v: FsVerse, fc: FsColors, onOpen: () -> Unit) {
     val bc = Bibley.colors
     Row(Modifier.padding(top = 8.dp, bottom = 2.dp).fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)).background(fc.press)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(bc.gold))
@@ -654,7 +776,7 @@ internal fun stamp(at: Long, now: Long, locale: Locale = Locale.getDefault()): S
 }
 
 /** A role colour from the Worker ("#rrggbb"). */
-private fun cssColor(s: String): Color? = runCatching {
+internal fun cssColor(s: String): Color? = runCatching {
     val h = s.removePrefix("#")
     if (h.length != 6) null else Color(0xFF000000 or h.toLong(16))
 }.getOrNull()
