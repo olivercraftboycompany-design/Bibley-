@@ -70,4 +70,18 @@ internal object SIcons {
     val Gear = line(c(12f, 12f, 3f), "M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6")
     val Check = line("M5 12.5l4.5 4.5L19 7.5")
     val Calendar = line(r(3.5f, 5f, 17f, 15.5f, 2f), "M3.5 10h17M8 3v4M16 3v4")
+
+    // round 2 (same IC paths)
+    val Sunset = line("M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 4.5v3M4.9 9.9l1.8 1.8M19.1 9.9l-1.8 1.8")
+    val Child = line(c(12f, 6f, 2.5f), "M8 21v-6.5L6 11l3-1.5h6l3 1.5-2 3.5V21M12 14.5V21")
+    val Pray = line("M12 3.5c-1 2-1.5 4-1.5 6.5L7 15.5 8.5 20h4l2.5-4.5V10c0-2.5-1-4.5-3-6.5z", "M12 3.5c1 2 1.5 4 1.5 6.5")
+    val CloudOff = line("M7 18.5a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5 4 4 0 0 1-.5 7.5z", "M4 4l16 16")
+    val Access = line(c(12f, 4.8f, 1.8f), "M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5L9 21M12 14.5l3 6.5")
+    val Up = line("M6.5 14.5L12 9l5.5 5.5")
+    val Down = line("M6.5 9.5L12 15l5.5-5.5")
+    val Trash = line("M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7")
+    val Plus = line("M12 5v14M5 12h14")
+    val Call = line("M6.6 4.5h2.6l1.3 3.6-1.8 1.2a10 10 0 0 0 5.9 5.9l1.2-1.8 3.6 1.3v2.6a1.8 1.8 0 0 1-1.9 1.8C10.8 18.6 5.4 13.2 4.8 6.4a1.8 1.8 0 0 1 1.8-1.9z")
+    val Sync = line("M7 18.5a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5 4 4 0 0 1-.5 7.5z", "M10 13.5l2-2 2 2M12 11.5v5")
+    val Image = line(r(3f, 3f, 18f, 18f, 3f), c(8.5f, 8.5f, 1.6f), "M21 15l-5-5L5 21")
 }

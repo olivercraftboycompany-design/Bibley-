@@ -12,7 +12,13 @@ import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.notebook.data.StudyNotebookRepository
 import com.bibley.feature.notebook.data.VerseQuote
 import com.bibley.feature.notebook.ui.NotebookController
+import com.bibley.feature.notebook.live.CloudNotebookAi
+import com.bibley.feature.notebook.live.FellowshipNotes
+import com.bibley.feature.notebook.live.NotebookAi
+import com.bibley.feature.notebook.ui.Dictation
+import com.bibley.feature.notebook.ui.NoteSpeaker
 import com.bibley.feature.notebook.ui.NotebookPlatform
+import com.bibley.feature.notebook.ui.VerseSource
 import com.bibley.feature.notebook.ui.NotebookScreen
 import com.bibley.feature.notebook.ui.WritingsScreen
 import com.bibley.feature.notebook.writings.WritingsClient
@@ -37,12 +43,25 @@ object NotebookRoutes {
     const val ARG_TEMPLATE = "tpl"
     const val ARG_VERSE_REF = "verseRef"
     const val ARG_VERSE_TEXT = "verseText"
+    /** Notebook: open this Fellowship shared note (the web's openShared, from "Open in Notebook"). */
+    const val ARG_SHARED = "shared"
+    /** Notebook: open this book ("Books" in the library). */
+    const val ARG_BOOK = "book"
     /** Writings: open this writing. */
     const val ARG_WRITING = "writing"
 }
 
 /** What the screens need, made once per app by [NotebookFeature] (Android) or by a test. */
-class NotebookDeps(val kv: KvStore, val http: WritingsHttp, val platform: NotebookPlatform, val clock: () -> Long = System::currentTimeMillis)
+class NotebookDeps(
+    val kv: KvStore,
+    val http: WritingsHttp,
+    val platform: NotebookPlatform,
+    val speaker: NoteSpeaker? = null,
+    val dictation: Dictation? = null,
+    val verses: VerseSource? = null,
+    val ai: NotebookAi? = CloudNotebookAi(http),
+    val clock: () -> Long = System::currentTimeMillis,
+)
 
 /** The full Study Notebook and Writings (see NATIVE.md ownership table: feature:notebook). */
 object NotebookFeature : Feature {
@@ -57,17 +76,22 @@ fun NotebookRoute(nav: Navigator, args: Map<String, String>, deps: NotebookDeps)
     val scope = rememberCoroutineScope()
     val c = remember(deps) {
         val repo = StudyNotebookRepository(deps.kv, deps.clock)
-        NotebookController(scope, repo, WritingsController(scope, WritingsClient(deps.http, deps.kv), deps.clock), deps.clock).also { it.start(args[NotebookRoutes.ARG_NB]) }
+        NotebookController(scope, repo, WritingsController(scope, WritingsClient(deps.http, deps.kv), deps.clock), deps.clock,
+            fellowship = FellowshipNotes(deps.http, deps.kv), ai = deps.ai, speaker = deps.speaker, dictation = deps.dictation, verses = deps.verses,
+        ).also { it.start(args[NotebookRoutes.ARG_NB]) }
     }
     LaunchedEffect(args) {
         args[NotebookRoutes.ARG_NOTE]?.let { id ->
-            snapshotState(c).let { s -> s.note(id)?.let { c.open(it, nav::openWeb) } }
+            snapshotState(c).let { s -> s.note(id)?.let { c.open(it) } }
         }
+        args[NotebookRoutes.ARG_SHARED]?.let { id -> snapshotState(c); c.openShared(id) }
+        args[NotebookRoutes.ARG_BOOK]?.let { id -> snapshotState(c); c.openBook(id) }
         args[NotebookRoutes.ARG_TEMPLATE]?.let { t ->
             snapshotState(c)
             c.startTemplate(t, args[NotebookRoutes.ARG_VERSE_REF]?.let { VerseQuote(it, args[NotebookRoutes.ARG_VERSE_TEXT]) })
         }
     }
+    androidx.compose.runtime.DisposableEffect(c) { onDispose { c.dispose() } }
     NotebookScreen(c, nav, deps.platform)
 }
 

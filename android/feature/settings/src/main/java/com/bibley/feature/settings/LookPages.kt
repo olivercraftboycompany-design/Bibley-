@@ -52,7 +52,7 @@ import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
 import kotlin.math.roundToInt
 
-/** PAGES.potter: the hub. Colours and Text are native; Home screen, Wallpaper and Tester open the web's groups. */
+/** PAGES.potter: the hub, every group native. */
 @Composable
 internal fun PotterPage(c: SettingsController, nav: Navigator) {
     val s = c.state() ?: return
@@ -71,11 +71,11 @@ internal fun PotterPage(c: SettingsController, nav: Navigator) {
             RowDivider()
             NavRow(SIcons.Book, "Text & reading", "${s.size}px \u00b7 ${s.faceName} \u00b7 ${if (s.layout == "verse") "Verse per line" else "Paragraphs"}") { nav.open(SettingsRoutes.TEXT) }
             RowDivider()
-            NavRow(SIcons.Grid, "Home screen", homeSummary(s)) { nav.openWeb(WebScripts.settings("potter", "pw-homenav")) }
+            NavRow(SIcons.Grid, "Home screen", com.bibley.feature.settings.data.HomeLayout.summary(com.bibley.feature.settings.data.HomeLayout.state(s.settings))) { nav.open(SettingsRoutes.HOME_LAYOUT) }
             RowDivider()
-            NavRow(SIcons.Star, "Wallpaper", "Verse wallpaper") { nav.openWeb(WebScripts.settings("potter", "pw-bgs")) }
+            NavRow(SIcons.Star, "Wallpaper", "Verse wallpaper") { nav.open(SettingsRoutes.WALLPAPER) }
         }
-        if (s.testerUnlocked) Group("Labs") { NavRow(SIcons.Flask, "Tester", "Test UI updates and app background") { nav.openWeb(WebScripts.settings("potter", "pw-tester")) } }
+        if (s.testerUnlocked) Group("Labs") { NavRow(SIcons.Flask, "Tester", com.bibley.feature.settings.data.Tester.summary(com.bibley.feature.settings.data.Tester.flags(s.flags))) { nav.open(SettingsRoutes.PW_TESTER) } }
         BlockButton("Reset look, text and reading view", SIcons.Refresh) { askReset = true }
     }
     if (askReset) BibleyDialog("Reset the look?", "Reset theme, colours, fonts, size and layout to the defaults? Your notes and highlights are not touched.",
@@ -88,20 +88,12 @@ private fun lookSummary(s: AppSettings): String {
     return listOfNotNull(s.themeLabel, acc.name, "$corners corners", s.modeName.takeIf { s.mode.isNotEmpty() }).joinToString(" \u00b7 ")
 }
 
-private val DOCK_KEYS = listOf("today", "scroll", "mb", "fellow", "plans", "notes", "writings", "progress", "calendar")
-private fun homeSummary(s: AppSettings): String {
-    val hidden = (s.settings["dockHidden"] as? kotlinx.serialization.json.JsonArray)?.map { it.toString().trim('"') } ?: listOf("calendar")
-    val tabs = DOCK_KEYS.count { it !in hidden } + 1
-    val labels = (s.settings["labels"] as? kotlinx.serialization.json.JsonPrimitive)?.content != "false"
-    return "$tabs tabs" + (if (labels) " with labels" else "")
-}
-
 private val THEME_SWATCH = mapOf(
     "dark" to (Color(0xFF141B2E) to Color(0xFFE8E1D0)), "light" to (Color(0xFFFBFAF7) to Color(0xFF1D2230)),
     "sepia" to (Color(0xFFF4ECD8) to Color(0xFF3B2F22)), "black" to (Color(0xFF000000) to Color(0xFFE8E1D0)),
 )
 
-/** pwAppearance(look): theme, colour themes (web), accent, corners, density, animations, modes (web). */
+/** pwAppearance(look): theme, colour themes and the custom theme, accent, corners, density, animations, modes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LookPage(c: SettingsController, nav: Navigator) {
@@ -126,11 +118,7 @@ internal fun LookPage(c: SettingsController, nav: Navigator) {
                 }
             }
         }
-        Group("Colour themes") {
-            NavRow(SIcons.Palette, if (paletteNow != null) paletteNow.second else "Colour themes",
-                if (paletteNow != null) "In use \u00b7 Sunset, Aurora, Ocean, Forest and more" else "Sunset, Aurora, Ocean, Forest, Rose, Midnight, Sand, Crimson or your own",
-                tag = if (paletteNow != null) "On" else null) { nav.openWeb(WebScripts.settings("potter", "palettes")) }
-        }
+        PaletteField(c, nav, s)
         if (paletteNow == null) Field("Accent colour", (SettingsOptions.accents.firstOrNull { it.id == s.accent } ?: SettingsOptions.accents[0]).name) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val lightish = th == "light" || th == "sepia"
@@ -145,7 +133,7 @@ internal fun LookPage(c: SettingsController, nav: Navigator) {
         Field("Corners") { Segmented(listOf("square" to "Square", "soft" to "Soft", "round" to "Round"), s.radius) { v -> c.write(nav) { setS(mapOf("radius" to v)) } } }
         Field("Card density") { Segmented(listOf("comfortable" to "Comfortable", "compact" to "Compact"), s.density) { v -> c.write(nav) { setS(mapOf("density" to v)) } } }
         Field("Animations") { Segmented(listOf("on" to "On", "reduced" to "Reduced", "off" to "Off"), s.motion) { v -> c.write(nav) { setS(mapOf("motion" to v)) } } }
-        Group { NavRow(SIcons.Modes, "Modes", s.modeName) { SettingsRoutes.open(nav, "modes") } }
+        Group { NavRow(SIcons.Modes, "Modes", s.modeName) { nav.open(SettingsRoutes.MODES) } }
     }
 }
 

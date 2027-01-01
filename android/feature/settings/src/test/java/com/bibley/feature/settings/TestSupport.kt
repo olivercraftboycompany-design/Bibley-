@@ -43,6 +43,27 @@ internal class FakePlatform(override val online: Boolean = true, override val sy
     /** Robolectric decodes real bitmaps, so the screenshot shows the actual poster. */
     override fun decodeImage(bytes: ByteArray): ImageBitmap? =
         runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+    // round 2
+    var kinds = setOf("verse", "quick", "wisdom", "focus", "streak")
+    val pinned = mutableListOf<String>()
+    var store: Map<String, String> = mapOf("bible_highlights_v2" to "{}", "bibley_settings_v2" to "{\"accent\":\"gold\"}")
+    val saved = mutableSetOf("twi_aka")
+    val files = mutableListOf<Pair<String, ByteArray>>()
+    var pickBytes: ByteArray? = null
+    override fun widgetKinds() = kinds
+    override fun pinWidget(kind: String): String { pinned += kind; return "requested" }
+    override suspend fun storage() = store
+    override fun buildInfo() = listOf("App version" to "1.9", "versionCode" to "190", "Web version" to SettingsContent.webVersion, "Device" to "Pixel 8",
+        "Android" to "Android 15 (API 35)", "WebView / Chrome" to "131.0", "Screen" to "411\u00d7891 @2.625x", "Device bridge" to "connected")
+    override fun offlineSaved(id: String) = id in saved
+    override suspend fun offlineSave(id: String) { saved += id }
+    override fun offlineRemove(id: String) { saved -= id }
+    @Composable
+    override fun rememberSaveFile(mime: String, onDone: (Boolean) -> Unit): (String, ByteArray) -> Unit = { n, b -> files += n to b; onDone(true) }
+    @Composable
+    override fun rememberPickFile(mimes: List<String>, onPicked: (ByteArray?) -> Unit): () -> Unit = { onPicked(pickBytes) }
+    val copied = mutableListOf<String>()
+    override fun copyText(text: String): Boolean { copied += text; return true }
     val videos = mutableListOf<String>()
     @Composable
     override fun Video(url: String, onError: () -> Unit, modifier: Modifier) {

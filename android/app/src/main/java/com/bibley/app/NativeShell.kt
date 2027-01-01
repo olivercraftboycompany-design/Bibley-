@@ -221,7 +221,7 @@ object WebFallbacks {
         Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
         Routes.web("friends") to "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:'friends'});return true}return false})()",
         Routes.AI to "(function(){var C=window.BibleyCore;if(C&&C.openAi){C.openAi('chat');return true}return false})()",
-    ) + com.bibley.feature.reference.RefRoutes.webScripts
+    ) + com.bibley.feature.reference.RefRoutes.webScripts + com.bibley.feature.ai.AiRoutes.webScripts
 
     fun script(route: String): String? = scripts[route]
 }
