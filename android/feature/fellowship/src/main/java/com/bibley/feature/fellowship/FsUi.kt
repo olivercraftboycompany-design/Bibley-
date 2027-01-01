@@ -106,8 +106,10 @@ interface FsPlatform {
     fun ring(on: Boolean, sound: Boolean) {}
     /** Opens a link outside Bibley (the Bibley Discord). */
     fun openUrl(url: String) {}
-    /** Opens a web screen (the Notebook for the call notebook). */
+    /** Opens a web screen. */
     fun openWeb(script: String) {}
+    /** Opens a screen by route (the native Study Notebook for the call notebook). */
+    fun open(route: String, args: Map<String, String> = emptyMap()) {}
 
     object None : FsPlatform
 }

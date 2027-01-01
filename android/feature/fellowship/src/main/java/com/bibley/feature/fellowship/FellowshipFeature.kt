@@ -53,9 +53,19 @@ import kotlin.math.sin
 /**
  * Native Fellowship: chats, servers, channels and live messages; message actions; friends; shared notes (live);
  * Discover; new chats and servers; invites; server settings, roles and members; account setup; and voice / video calls
- * over the web's signalling with WebRTC. The Bibley account's own settings (password, devices, Cloud Sync) still open
- * the web's Settings (WebFs.settings), as do a few web-only surfaces listed in WebFs.
+ * over the web's signalling with WebRTC. Since round 3 the Bibley account's own settings (password, devices, Cloud Sync)
+ * open feature:account's native Account & Cloud Sync screen, the profile picture picker is native, and the call notebook
+ * opens in the native Study Notebook (Routes.NOTEBOOK + shared=<id>).
  */
+/** Routes Fellowship opens in other modules, without depending on them. */
+object FellowshipRoutes {
+    /** feature:account's Account & Cloud Sync (password, signing out other devices, Cloud Sync): AccountFeature.ACCOUNT. */
+    val ACCOUNT = Routes.web("account")
+    /** feature:notebook's Study Notebook; [ARG_SHARED] opens a Fellowship shared note (NotebookRoutes.ARG_SHARED). */
+    val NOTEBOOK = Routes.NOTEBOOK
+    const val ARG_SHARED = "shared"
+}
+
 object FellowshipFeature : Feature {
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(Routes.FELLOWSHIP) { nav, _ -> FellowshipRoute(nav) },
@@ -120,6 +130,7 @@ internal class AndroidFsPlatform(private val ctx: Context, private val nav: Navi
 
     override fun runWeb(script: String) = nav.runWeb(script)
     override fun openWeb(script: String) = nav.openWeb(script)
+    override fun open(route: String, args: Map<String, String>) = nav.open(route, args)
     override fun ring(on: Boolean, sound: Boolean) { if (on) Ring.start(app, sound) else Ring.stop(app) }
 
     override fun callOngoing(on: Boolean, title: String) {

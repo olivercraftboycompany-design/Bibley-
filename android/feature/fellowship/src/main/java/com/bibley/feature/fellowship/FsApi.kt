@@ -55,7 +55,7 @@ class FsApi(private val http: Http, private val kv: KvStore, val base: String = 
         if (raw != null) {
             val r = try { raw.exchange(method, url, body?.text(), headers) } catch (e: IOException) { throw FsError("You're offline. Fellowship needs a connection.", 0, offline = true) }
             val j = runCatching { BibleyJson.parseToJsonElement(r.text) }.getOrNull().obj()
-            if (r.code in 200..299 && j != null && (j["ok"] as? JsonPrimitive)?.content != "false") return j
+            if (r.code in 200..299 && j != null && (j["ok"] as? JsonPrimitive)?.content != "false") { learn(j); return j }
             throw FsError(j?.s("error") ?: "Server error ${r.code}", r.code, signedOut = r.code == 401, data = j)
         }
         val text = try {
@@ -67,7 +67,14 @@ class FsApi(private val http: Http, private val kv: KvStore, val base: String = 
         }
         val j = runCatching { BibleyJson.parseToJsonElement(text) }.getOrNull().obj()
         if (j == null || (j["ok"] as? JsonPrimitive)?.content == "false") throw FsError(j?.s("error") ?: "Something went wrong.", data = j)
+        learn(j)
         return j
+    }
+
+    /** Every answer teaches each person's picture (bibley-avatars.js learn), kept in bibley_avatars_v1 like the web. */
+    private suspend fun learn(j: JsonObject) {
+        AvatarBook.load(kv)
+        if (AvatarBook.learn(j)) AvatarBook.saveIfDirty(kv)
     }
 
     private fun qs(q: Map<String, Any?>) = q.filter { it.value != null && it.value.toString().isNotEmpty() }

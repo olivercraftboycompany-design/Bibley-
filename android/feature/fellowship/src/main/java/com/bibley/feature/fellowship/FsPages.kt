@@ -234,7 +234,7 @@ internal fun SettingsList(c: FellowshipController, nav: Navigator, fc: FsColors)
             SecHead("User Settings")
             listOf(Triple("account", "My Account", FsIcons.User), Triple("privacy", "Privacy & Safety", FsIcons.Shield), Triple("calls", "Voice & Calls", FsIcons.Call), Triple("app", "Bibley Account & Sync", FsIcons.Gear)).forEach { (k, t, ic) ->
                 ListRow(t, lead = { IconDisc(ic, 38) }, modifier = Modifier.testTag("set-$k"), onClick = {
-                    if (k == "app") nav.openWeb(WebFs.settings()) else { c.social.loadProfile(); c.ui.push(Page.SettingsPage(k)) }
+                    if (k == "app") nav.open(FellowshipRoutes.ACCOUNT) else { c.social.loadProfile(); c.ui.push(Page.SettingsPage(k)) }
                 }) { Icon(FsIcons.Chev, null, tint = fc.faint, modifier = Modifier.size(14.dp)) }
             }
             Spacer(Modifier.height(10.dp))
@@ -721,7 +721,7 @@ private fun MySettingsPage(c: FellowshipController, page: String, nav: Navigator
                     Spacer(Modifier.width(12.dp))
                     Column { Text(p.s("name").orEmpty(), fontFamily = BibleyFonts.Fraunces, fontSize = 18.sp, color = bc.ink); Text("@" + p.s("username").orEmpty(), color = bc.inkSoft, fontSize = 13.sp) }
                 }
-                FsButton("Change Picture", BtnKind.GOLDLINE, small = true, modifier = Modifier.padding(bottom = 6.dp)) { nav.openWeb(WebFs.myAccount()) }
+                AvatarPicker(c, p, fc)
                 FormSection("Profile") {
                     LabeledField("Display Name", name, { name = it }, max = 40, serif = true, tag = "profile-name")
                     Text("@USERNAME", fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces, modifier = Modifier.padding(top = 6.dp))
@@ -732,7 +732,7 @@ private fun MySettingsPage(c: FellowshipController, page: String, nav: Navigator
                 FsButton("Save Changes", BtnKind.GOLD, tag = "profile-save") { s.saveProfile(buildJsonObject { put("name", name.trim()); put("status", status.trim()) }, "profile", "Changes saved.") }
                 FlashRow(c.ui, "profile")
                 if (!p.b("hasPassword")) Text("Your account has no password yet. Set one in Bibley Account & Sync to sign in on another device.", fontSize = 12.5.sp, color = bc.inkSoft, modifier = Modifier.padding(top = 8.dp))
-                FsButton("Bibley Account & Sync", BtnKind.QUIET, modifier = Modifier.padding(top = 8.dp)) { nav.openWeb(WebFs.settings()) }
+                FsButton("Bibley Account & Sync", BtnKind.QUIET, modifier = Modifier.padding(top = 8.dp), tag = "open-account") { nav.open(FellowshipRoutes.ACCOUNT) }
             }
         }
     }
@@ -759,7 +759,7 @@ internal fun AccountForm(c: FellowshipController, nav: Navigator, fc: FsColors) 
             FsButton(if (c.social.claiming) "Starting\u2026" else "Start Fellowship", BtnKind.GOLD, enabled = !c.social.claiming, modifier = Modifier.fillMaxWidth(), tag = "claim-go") { c.social.claim(name, username) }
             FlashRow(c.ui, "auth")
             Text("This becomes your Bibley account on this device, with no password needed. Add one later in Settings to use it on another device.", color = bc.inkSoft, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
-            FsButton("I already have a Bibley account", BtnKind.QUIET, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { nav.openWeb(WebFs.settings()) }
+            FsButton("I already have a Bibley account", BtnKind.QUIET, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), tag = "have-account") { nav.open(FellowshipRoutes.ACCOUNT) }
         }
     }
 }
