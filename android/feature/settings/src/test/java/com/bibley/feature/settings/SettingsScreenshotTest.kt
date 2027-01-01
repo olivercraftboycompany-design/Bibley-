@@ -2,6 +2,8 @@ package com.bibley.feature.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import com.bibley.core.model.store.InMemoryKvStore
 import com.bibley.core.model.store.SettingsKeys
@@ -57,6 +59,17 @@ class SettingsScreenshotTest {
     @Test fun aboutDark() = shot("settings-about", "dark") { c, n -> AboutPage(c, n) }
     @Test fun moreLight() = shot("settings-more", "light") { c, n -> MoreMenu(c, n) }
     @Test fun moreDark() = shot("settings-more", "dark") { c, n -> MoreMenu(c, n) }
+    private fun moreEnd(theme: String) {
+        val c = controller(kv(theme))
+        compose.setContent { SettingsHost(c, FakeNav()) { s, n -> MoreMenu(s, n) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Verse wallpaper").performScrollTo()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/test-results/roborazzi/settings-more-end-$theme.png", roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+
+    @Test fun moreEndLight() = moreEnd("light")
+    @Test fun moreEndDark() = moreEnd("dark")
     @Test fun readingSepia() = shot("settings-reading", "sepia") { c, n -> ReadingPage(c, n) }
     @Test fun potterSepia() = shot("settings-potter", "sepia") { c, n -> PotterPage(c, n) }
 }

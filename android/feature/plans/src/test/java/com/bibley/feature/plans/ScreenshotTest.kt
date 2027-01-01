@@ -18,6 +18,7 @@ import com.bibley.feature.plans.data.Wisdom
 import com.bibley.feature.plans.ui.MemoryCardScreen
 import com.bibley.feature.plans.ui.MemoryListScreen
 import com.bibley.feature.plans.ui.PlansEnv
+import com.bibley.feature.plans.ui.PlanMakerScreen
 import com.bibley.feature.plans.ui.PlanRoutes
 import com.bibley.feature.plans.ui.PlansScreen
 import com.bibley.feature.plans.ui.PlatformActions
@@ -113,6 +114,8 @@ class ScreenshotTest {
     @Test fun todayEmpty() = shot("02-today-new-user", "Start a reading plan", InMemoryKvStore()) { TodayScreen(nav, it) }
 
     @Test fun plans() = shot("03-plans", "Make your own plan") { PlansScreen(nav, it) }
+
+    @Test fun planMaker() = shot("13-plan-maker", "What to read") { PlanMakerScreen(nav, emptyMap(), it) }
 
     @Test fun markDayDone() {
         val kv = InMemoryKvStore(data())

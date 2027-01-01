@@ -270,7 +270,7 @@ fun StreakRow(n: Int, readToday: Boolean) {
         Icon(PlanIcons.Flame, null, tint = if (n > 0) Color(0xFFE8833A) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(10.dp))
         Column {
-            Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, color = PlanColors.goldSoft())
+            Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, lineHeight = 28.sp, color = PlanColors.goldSoft())
             Muted(if (n > 0) (if (readToday) "You read today. Keep it going!" else "Read today to keep your streak") else "Read a chapter to start a streak")
         }
     }
@@ -284,7 +284,7 @@ fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolea
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill())
             .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center, content = lead)

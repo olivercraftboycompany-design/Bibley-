@@ -73,9 +73,10 @@ fun PlansScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
         }
         if (st != null) PlanCard(gold = true) { PlanToday(st, snap, env, nav) { toast.show(it) } }
         Eyebrow(if (st != null) "Switch plan" else "Pick a plan", modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlanButton("+ Make your own plan", { nav.open(PlanRoutes.PLAN_MAKER) }, Modifier.weight(1f), primary = true)
-            PlanButton("Help me build a plan", { nav.open(PlanRoutes.PLAN_QUIZ) }, Modifier.weight(1f))
+        // Stacked: side by side, the labels wrap inside their pills at phone width.
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlanButton("+ Make your own plan", { nav.open(PlanRoutes.PLAN_MAKER) }, primary = true, block = true)
+            PlanButton("Help me build a plan", { nav.open(PlanRoutes.PLAN_QUIZ) }, block = true)
         }
         val mine = PlanCatalog.myPlans(snap.myPlans).map(PlanCatalog::custom)
         @Composable fun row(def: PlanDef) {

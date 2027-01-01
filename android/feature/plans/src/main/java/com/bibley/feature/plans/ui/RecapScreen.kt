@@ -617,7 +617,7 @@ internal fun RecapTodayDots(nav: Navigator, env: PlansEnv) {
     val r = env.recap; val raw = rememberRecapRaw(env); val ws = r.weekStart(raw[RecapKeys.PREF])
     val idx = remember(raw) { r.buildIndex(raw) }; val today = r.today(); val w = r.weekOf(today, ws); val a = remember(idx) { r.aggregate(idx, w, r.addDays(w, 6)) }
     val c = Bibley.colors
-    Gap(10)
+    Gap(14)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             a.list.forEach { d -> Column(horizontalAlignment = Alignment.CenterHorizontally) {

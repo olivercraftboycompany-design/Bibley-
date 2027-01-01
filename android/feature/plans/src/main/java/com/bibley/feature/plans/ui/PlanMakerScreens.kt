@@ -165,12 +165,12 @@ fun PlanMakerScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = r
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PlanMaker.ALLWD.forEach { i ->
                 val on = i in wd; val cc = Bibley.colors
-                Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) cc.gold else Color.Transparent).border(1.dp, if (on) cc.gold else cc.border, CircleShape)
+                Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) cc.action else pillFill())
                     .clickable(role = Role.Checkbox) {
                         if (on && wd.size == 1) { toast.show("Keep at least one reading day"); return@clickable }
                         set { it.copy(weekdays = if (on) wd - i else (wd + i).sorted()) }
                     }, contentAlignment = Alignment.Center) {
-                    Text(PlanMaker.WD1[i], color = if (on) cc.onGold else cc.ink, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold)
+                    Text(PlanMaker.WD1[i], color = if (on) cc.onAction else cc.ink, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
