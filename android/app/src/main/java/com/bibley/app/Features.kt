@@ -5,6 +5,7 @@ import com.bibley.feature.account.AccountFeature
 import com.bibley.feature.fellowship.FellowshipFeature
 import com.bibley.feature.plans.PlansFeature
 import com.bibley.feature.audio.AudioFeature
+import com.bibley.feature.ai.AiFeature
 import com.bibley.feature.reader.ReaderFeature
 
 /** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
@@ -15,5 +16,6 @@ object Features {
         FellowshipFeature,
         PlansFeature,
         AudioFeature,
+        AiFeature.with(AppAiHost),
     )
 }
