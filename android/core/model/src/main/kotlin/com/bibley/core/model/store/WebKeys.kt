@@ -6,6 +6,7 @@ object WebKeys {
     const val HIGHLIGHTS = "bible_highlights_v2"
     const val BOOKMARKS = "bible_bookmarks_v2"
     const val VERSE_BOOKMARKS = "bibley_vbm_v1"
+    const val LIKES = "bibley_likes_v1"
     const val LAST_POSITION = "bible_last_pos_v1"
     const val VERSION_A = "bible_version_a_v1"
     const val VERSION_B = "bible_version_b_v1"

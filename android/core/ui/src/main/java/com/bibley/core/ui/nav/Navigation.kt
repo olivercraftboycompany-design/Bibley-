@@ -15,6 +15,7 @@ object Routes {
     const val READER = "reader"
     const val TODAY = "today"
     const val SCROLL = "scroll"
+    const val LIKED = "liked"
     const val MY_BIBLE = "mybible"
     const val FELLOWSHIP = "fellowship"
     const val PLANS = "plans"

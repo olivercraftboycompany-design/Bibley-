@@ -19,7 +19,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
     val cfa = when { s.fathersLibrary && s.summaLibrary -> "Church Fathers & Summa"; s.fathersLibrary -> "Church Fathers"; s.summaLibrary -> "Summa Theologica"; else -> null }
     return listOf(
         "Read" to listOf(
-            MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart),
+            MoreItem("scroll", "Scroll verses", SIcons.Scroll, Routes.SCROLL), MoreItem("liked", "Liked verses", SIcons.Heart, Routes.LIKED),
             MoreItem("bm", "Bookmark this chapter", SIcons.Bookmark), MoreItem("cmp", "Compare translations", SIcons.Compare),
             MoreItem("print", "Print chapter", SIcons.Print), MoreItem("fs", "Fullscreen", SIcons.Full, Routes.FULLSCREEN), MoreItem("focus", "Focus mode", SIcons.Focus),
         ),
