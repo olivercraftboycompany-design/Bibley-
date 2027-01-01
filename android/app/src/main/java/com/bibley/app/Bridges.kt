@@ -184,7 +184,7 @@ class FilesBridge(a: MainActivity) : Bridge(a) {
                     put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Bibley")
                 }
                 val uri = a.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no uri")
-                a.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("no stream")
+                a.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("no stream")
                 null
             } else {
                 val dir = File(a.getExternalFilesDir(null), "Download").apply { mkdirs() }
