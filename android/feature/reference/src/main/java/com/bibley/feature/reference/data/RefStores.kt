@@ -11,6 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import com.bibley.core.model.memory.MemSched
+import com.bibley.core.model.memory.SchedClock
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -146,6 +148,45 @@ class AlphaStore(private val kv: KvStore) {
         }.toMap()
     }
 
+    /** due(langId) and quiz(): the letters to practice now, due ones first, then up to six new ones a day. */
+    suspend fun queue(lang: String, sched: MemSched, now: Long, today: String): List<Letter> {
+        val all = records(kv.get(RefKeys.ALPHA))
+        val mine = Alphabets.of(lang)
+        val due = mine.filter { l -> all[l.id]?.let { sched.isDueToday(it, now) } == true }
+        val learnedToday = all.values.count { (it["id"].str()).take(2) == lang && it["firstDay"].str() == today }
+        val fresh = mine.filter { all[it.id] == null }.take(maxOf(0, NEW_PER_DAY - learnedToday))
+        return due + fresh
+    }
+
+    /**
+     * Grades one answer like the web quiz: Good (3) when right, Again (1) when wrong, with the memory-verse scheduler,
+     * then cards.put() (id, firstDay, created, updated). Fields the web or another device added survive.
+     */
+    suspend fun grade(l: Letter, ok: Boolean, sched: MemSched, now: Long, today: String) {
+        val raw = (parse(kv.get(RefKeys.ALPHA)) as? JsonObject) ?: JsonObject(emptyMap())
+        val prev = (raw[l.id] as? JsonObject)?.takeIf { !jsTruthy(it["deleted"]) }
+        val firstDay = prev?.get("firstDay") ?: JsonPrimitive(today)
+        val c0 = prev ?: JsonObject(sched.fresh(now, l.id) + ("firstDay" to firstDay))
+        val g = LinkedHashMap<String, JsonElement>(sched.grade(c0, if (ok) 3 else 1, now))
+        g["id"] = JsonPrimitive(l.id); g["firstDay"] = firstDay
+        val prevUpdated = (prev?.get("updated") as? JsonPrimitive)?.longOrNull
+        g["updated"] = JsonPrimitive(maxOf(now, if (prevUpdated != null) prevUpdated + 1 else 0))
+        if (g["created"] == null) g["created"] = prev?.get("created") ?: JsonPrimitive(now)
+        kv.put(RefKeys.ALPHA, JsonObject(raw + (l.id to JsonObject(g))).text())
+    }
+
+    private fun records(raw: String?): Map<String, JsonObject> = ((parse(raw) as? JsonObject) ?: emptyMap()).mapNotNull { (k, v) ->
+        val o = v as? JsonObject ?: return@mapNotNull null
+        if (jsTruthy(o["deleted"]) || o["id"].str().isEmpty()) null else k to o
+    }.toMap()
+
+    /** JavaScript truthiness (`!x.deleted`). */
+    private fun jsTruthy(e: JsonElement?): Boolean = when (e) {
+        null, kotlinx.serialization.json.JsonNull -> false
+        is JsonPrimitive -> if (e.isString) e.content.isNotEmpty() else e.content != "false" && e.content != "0" && e.content != "null"
+        else -> true
+    }
+
     companion object {
         const val NEW_PER_DAY = 6
 
@@ -157,5 +198,14 @@ class AlphaStore(private val kv: KvStore) {
             val fresh = minOf(mine.count { cards[it.id] == null }, maxOf(0, NEW_PER_DAY - learnedToday))
             return due + fresh
         }
+    }
+}
+
+/** The device's own calendar, which the web's scheduler counts days in. */
+class DeviceSchedClock(private val zone: () -> java.util.TimeZone = java.util.TimeZone::getDefault) : SchedClock {
+    override fun cal(t: Long): java.util.Calendar = java.util.Calendar.getInstance(zone(), java.util.Locale.US).apply { timeInMillis = t }
+    override fun day(t: Long): String {
+        val c = cal(t)
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
     }
 }
