@@ -33,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -138,7 +140,7 @@ object PlanIcons {
 /** Colours the web uses on these screens on top of the theme tokens (done chips, grade buttons). */
 object PlanColors {
     val goldBase = Color(0xFFC9A867)
-    @Composable fun goldSoft(): Color = if (Bibley.colors.isDark) Color(0xFFE6CF9B) else Bibley.colors.gold
+    @Composable fun goldSoft(): Color = Bibley.colors.gold
     @Composable fun doneBg(): Color = Color(0x337FBF8E)
     @Composable fun doneInk(): Color = if (Bibley.colors.isDark) Color(0xFFA8E0B4) else Color(0xFF2F6B3C)
     @Composable fun grade(g: Int): Color {
@@ -152,20 +154,22 @@ object PlanColors {
     }
 }
 
-/** .fx-card (and .fx-card.gold): the web's rounded panel. */
+/** True inside a card, where pills take the page colour so they still stand out (as on the web). */
+val LocalInCard = staticCompositionLocalOf { false }
+
+/** The fill for secondary pills, chips and fields. */
+@Composable fun pillFill(): Color = if (LocalInCard.current) Bibley.colors.background else Bibley.colors.pill
+
+/** .fx-card (and .fx-card.gold): Ember's flat 28 dp panel. */
 @Composable
 fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(16.dp)
-    val bg = if (gold) Brush.linearGradient(listOf(PlanColors.goldBase.copy(alpha = 0.12f), PlanColors.goldBase.copy(alpha = 0.03f)))
-    else Brush.linearGradient(listOf(PlanColors.goldBase.copy(alpha = 0.05f), PlanColors.goldBase.copy(alpha = 0.05f)))
+    val shape = RoundedCornerShape(28.dp)
     Column(
-        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(bg)
-            .border(1.dp, if (gold) PlanColors.goldBase.copy(alpha = 0.27f) else c.border, shape)
+        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(c.surface)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(14.dp),
-        content = content,
-    )
+            .padding(18.dp),
+    ) { CompositionLocalProvider(LocalInCard provides true) { content() } }
 }
 
 /** .fx-eyebrow: small capitals in gold, with an optional icon. */
@@ -173,8 +177,8 @@ fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, onClick: (() 
 fun Eyebrow(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) { Icon(icon, null, tint = c.gold, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text.uppercase(), color = c.gold.copy(alpha = 0.9f), fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.8.sp)
+        if (icon != null) { Icon(icon, null, tint = c.inkSoft, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.8.sp)
     }
 }
 
@@ -198,23 +202,23 @@ fun PlanButton(
     highlighted: Boolean = false,
 ) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(if (small) 10.dp else 12.dp)
-    val ink = when { primary -> c.onGold; danger -> c.danger; else -> c.gold }
-    val border = when { primary || highlighted -> c.gold; danger -> c.danger.copy(alpha = 0.4f); else -> c.border }
+    // Ember: primary is a black pill, everything else a soft pill.
+    val shape = CircleShape
+    val filled = primary || highlighted
+    val ink = when { filled -> c.onAction; danger -> c.danger; else -> c.ink }
     Row(
-        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 36.dp else 44.dp).clip(shape)
-            .background(if (primary) c.gold else if (highlighted) c.gold.copy(alpha = 0.12f) else Color.Transparent)
-            .border(1.dp, border, shape)
+        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 38.dp else 48.dp).clip(shape)
+            .background(if (filled) c.action else pillFill())
+            .then(if (filled) Modifier.border(1.dp, c.actionRing, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (small) 11.dp else 14.dp, vertical = 6.dp)
-            .then(if (!enabled) Modifier.background(Color.Transparent) else Modifier),
+            .padding(horizontal = if (small) 14.dp else 18.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val alpha = if (enabled) 1f else 0.5f
         if (icon != null) { Icon(icon, null, tint = ink.copy(alpha = alpha), modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
         Text(text, color = ink.copy(alpha = alpha), fontSize = if (small) 13.sp else 15.sp, fontFamily = BibleyFonts.SourceSerif,
-            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
+            fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
     }
 }
 
@@ -225,8 +229,7 @@ fun ChapterChip(text: String, done: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     Text(
         (if (done) "✓ " else "") + text,
-        Modifier.clip(shape).background(if (done) PlanColors.doneBg() else Color.Transparent)
-            .border(1.dp, if (done) Color(0x777FBF8E) else c.border, shape)
+        Modifier.clip(shape).background(if (done) PlanColors.doneBg() else pillFill())
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         color = if (done) PlanColors.doneInk() else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif,
     )
@@ -236,9 +239,9 @@ fun ChapterChip(text: String, done: Boolean, onClick: () -> Unit) {
 @Composable
 fun GoldBar(pct: Int, modifier: Modifier = Modifier, height: Dp = 8.dp) {
     val shape = RoundedCornerShape(6.dp)
-    Box(modifier.fillMaxWidth().height(height).clip(shape).background(PlanColors.goldBase.copy(alpha = 0.12f))) {
+    Box(modifier.fillMaxWidth().height(height).clip(shape).background(Bibley.colors.ink.copy(alpha = 0.1f))) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(pct.coerceIn(0, 100) / 100f).clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFFC9A867), Color(0xFFF0D58F)))))
+            .background(Bibley.colors.gold))
     }
 }
 
@@ -277,9 +280,10 @@ fun StreakRow(n: Int, readToday: Boolean) {
 @Composable
 fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolean = false, lead: @Composable BoxScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(28.dp)
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).border(1.dp, if (highlighted) c.gold.copy(alpha = 0.5f) else c.border, shape)
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill())
+            .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -300,7 +304,7 @@ fun Ring(pct: Double, size: Dp = 44.dp, stroke: Dp = 5.dp) {
     androidx.compose.foundation.Canvas(Modifier.size(size)) {
         val sw = stroke.toPx(); val inset = sw / 2
         val arc = androidx.compose.ui.geometry.Size(this.size.width - sw, this.size.height - sw)
-        drawArc(PlanColors.goldBase.copy(alpha = 0.18f), 0f, 360f, false, androidx.compose.ui.geometry.Offset(inset, inset), arc,
+        drawArc(c.ink.copy(alpha = 0.12f), 0f, 360f, false, androidx.compose.ui.geometry.Offset(inset, inset), arc,
             style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
         drawArc(c.gold, -90f, (360f * (minOf(100.0, pct) / 100.0)).toFloat(), false, androidx.compose.ui.geometry.Offset(inset, inset), arc,
             style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = StrokeCap.Round))

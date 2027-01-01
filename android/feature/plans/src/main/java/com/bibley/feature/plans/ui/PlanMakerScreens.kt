@@ -352,10 +352,10 @@ fun PlanQuizScreen(nav: Navigator, firstRun: Boolean, env: PlansEnv = rememberPl
         }
         @Composable fun q(t: String) { Text(t, Modifier.padding(vertical = 10.dp), color = cc.ink, fontSize = 19.sp, fontFamily = BibleyFonts.Fraunces) }
         @Composable fun opt(t: String, on: Boolean, onClick: () -> Unit) {
-            val shape = RoundedCornerShape(12.dp)
-            Text(t, Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(if (on) cc.gold.copy(alpha = 0.14f) else Color.Transparent)
-                .border(1.dp, if (on) cc.gold else cc.border, shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-                color = if (on) cc.gold else cc.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
+            val shape = CircleShape
+            Text(t, Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(if (on) cc.action else pillFill())
+               .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+                color = if (on) cc.onAction else cc.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
         }
         when (phase) {
             "building" -> hi("\u2728", "Building your plan\u2026", "Choosing passages on ${a.topic.lowercase()} and checking every reference.")

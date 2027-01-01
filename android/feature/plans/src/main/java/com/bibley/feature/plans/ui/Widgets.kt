@@ -61,19 +61,19 @@ object PendingToast {
 /** .pm-lab: a small label over a field. */
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(top = 10.dp, bottom = 6.dp), color = Bibley.colors.inkSoft, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold)
+    Text(text.uppercase(), modifier.padding(top = 14.dp, bottom = 8.dp), color = Bibley.colors.inkSoft, fontSize = 11.5.sp, letterSpacing = 1.8.sp, fontFamily = BibleyFonts.SourceSerif)
 }
 
 /** .fx-seg: a row of options, one on. */
 @Composable
 fun SegRow(options: List<Pair<String, String>>, selected: String?, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(3.dp)) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(5.dp)) {
         options.forEach { (v, l) ->
             val on = v == selected
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
+            Box(Modifier.weight(1f).clip(CircleShape).background(if (on) c.action else Color.Transparent)
                 .clickable(role = Role.Tab) { onSelect(v) }.padding(vertical = 9.dp, horizontal = 2.dp), contentAlignment = Alignment.Center) {
-                Text(l, color = if (on) c.gold else c.inkSoft, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif, maxLines = 1)
+                Text(l, color = if (on) c.onAction else c.inkSoft, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif, maxLines = 1)
             }
         }
     }
@@ -84,9 +84,9 @@ fun SegRow(options: List<Pair<String, String>>, selected: String?, modifier: Mod
 fun ToggleChip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(999.dp)
-    Text(text, modifier.clip(shape).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
-        .border(1.dp, if (on) c.gold else c.border, shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-        color = if (on) c.gold else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
+    Text(text, modifier.clip(shape).background(if (on) c.action else pillFill())
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        color = if (on) c.onAction else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,9 +98,9 @@ fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 /** A whole-number field (type=number). */
 @Composable
 fun NumberField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val c = Bibley.colors; val shape = RoundedCornerShape(10.dp)
+    val c = Bibley.colors; val shape = CircleShape
     BasicTextField(value, { t -> onChange(t.filter { it.isDigit() || it == '.' }.take(6)) },
-        modifier.width(92.dp).clip(shape).border(1.dp, c.border, shape).background(c.surface.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.width(92.dp).clip(shape).background(pillFill()).padding(horizontal = 12.dp, vertical = 10.dp),
         textStyle = TextStyle(color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(c.gold), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
@@ -109,10 +109,10 @@ fun NumberField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateField(day: String, clock: PlansClock, label: String, modifier: Modifier = Modifier, min: String? = null, max: String? = null, onPick: (String) -> Unit) {
-    val c = Bibley.colors; val shape = RoundedCornerShape(10.dp)
+    val c = Bibley.colors; val shape = CircleShape
     var open by remember { mutableStateOf(false) }
     Text(if (Days.isDay(day)) com.bibley.feature.plans.data.PlanMaker.fmtDay(clock, day, long = true) else "Pick a date",
-        modifier.clip(shape).border(1.dp, c.border, shape).background(c.surface.copy(alpha = 0.6f)).clickable(role = Role.Button) { open = true }
+        modifier.clip(shape).background(pillFill()).clickable(role = Role.Button) { open = true }
             .padding(horizontal = 12.dp, vertical = 10.dp), color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
     if (open) {
         val utc = TimeZone.getTimeZone("UTC")
@@ -121,7 +121,7 @@ fun DateField(day: String, clock: PlansClock, label: String, modifier: Modifier 
         val state = rememberDatePickerState(initialSelectedDateMillis = toMs(day),
             selectableDates = object : androidx.compose.material3.SelectableDates { override fun isSelectableDate(utcTimeMillis: Long) = (minMs == null || utcTimeMillis >= minMs) && (maxMs == null || utcTimeMillis <= maxMs) })
         Dialog(onDismissRequest = { open = false }) {
-            Surface(shape = RoundedCornerShape(6.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
+            Surface(shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     DatePicker(state, title = { Text(label, Modifier.padding(start = 20.dp, top = 16.dp), color = c.ink, fontFamily = BibleyFonts.Fraunces) }, showModeToggle = false,
                         colors = DatePickerDefaults.colors(containerColor = c.surface, selectedDayContainerColor = c.gold, selectedDayContentColor = c.onGold, todayDateBorderColor = c.gold,
