@@ -49,7 +49,8 @@ Never invent a new storage format for data the web also shows. Native-only setti
    `by lazy` line in `BibleyData`). Get the graph with `BibleyData.get(LocalContext.current)`.
 5. Use `BibleyTheme` colours/typography (`Bibley.colors`, `MaterialTheme.typography`) and `BibleyDialog`; no
    platform dialogs or toasts. UI text says "Bibley" only (vendor names only in Settings > About).
-6. Anything your screen can't do yet: `nav.openWeb(script)` or `nav.open(Routes.web("x"))` with a script in
+6. After writing a web setting, `nav.runWeb(script)` has the page re-apply it without showing the web (feature:settings `WebScripts.REAPPLY`).
+   Anything your screen can't do yet: `nav.openWeb(script)` or `nav.open(Routes.web("x"))` with a script in
    `WebFallbacks`. A native screen for a route wins over its fallback automatically; keep the fallback entry.
 7. Tests: JVM tests for logic in core modules; Robolectric for Room/Android; screenshots light + dark at 411 dp.
 
@@ -63,7 +64,9 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
+| Full Study Notebook (navigation, library, editor, templates, notebooks) and Writings | `feature:notebook` | `web:notebook`, `web:writings` |
 | Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
+| Settings (all pages, More menu, native-shell switch) | `feature:settings` | `web:settings`, `settings:*`, `more` |
 | Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
