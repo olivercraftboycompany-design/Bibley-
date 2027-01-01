@@ -49,7 +49,7 @@ fun Navigator.openVerse(r: Ref, verses: List<Int>? = null) {
     val nav = this
     NotesSaveScope.launch {
         runCatching {
-            val version = pos.versionA() ?: pos.get()?.version ?: "kjv"
+            val version = pos.versionA() ?: pos.get()?.version ?: "web"
             pos.save(r.b, r.c, version, r.v, ReaderJump.clock())
         }
         withContext(Dispatchers.Main) { nav.open(Routes.READER, args) }
