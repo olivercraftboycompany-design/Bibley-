@@ -67,6 +67,8 @@ class NotebookDeps(
 object NotebookFeature : Feature {
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(NotebookRoutes.NOTEBOOK) { nav, args -> NotebookRoute(nav, args, rememberNotebookDeps()) },
+        // As on the website, the Notes tab (and Notes under More) is the Notebook, opened on its list.
+        NativeScreen(Routes.NOTES) { nav, _ -> NotebookRoute(nav, emptyMap(), rememberNotebookDeps()) },
         NativeScreen(NotebookRoutes.WRITINGS) { nav, args -> WritingsRoute(nav, args, rememberNotebookDeps()) },
     )
 }
