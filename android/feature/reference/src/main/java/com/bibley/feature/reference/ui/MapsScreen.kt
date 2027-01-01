@@ -67,6 +67,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
@@ -626,12 +627,20 @@ private fun TimelineList(t: Timelines.Timeline, onRef: (String) -> Unit) {
     }
 }
 
-/** kingsChart(): 1055–580 BC at 2.1 dp a year, the united kingdom across both lanes, then Israel and Judah side by side. */
+/**
+ * kingsChart(): 1055–580 BC at 2.1 dp a year, the united kingdom across both lanes, then Israel and Judah side by side.
+ * Each milestone (the division, Samaria, Jerusalem) gets its own thin band in the chart, with its label and rule drawn
+ * only across the lanes no reign runs through, so a label never sits on a king's block (it used to cover Jeroboam I).
+ */
 @Composable
 private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) {
     val c = Bibley.colors
     val lo = -1055; val hi = -580; val px = 2.1f
-    fun y(yr: Int) = ((yr - lo) * px).dp
+    val milestones = listOf(-931 to "Kingdom divides", -722 to "Samaria falls", -586 to "Jerusalem falls")
+    // Tall enough for the 10 sp label at any font scale the user picks.
+    val band = with(LocalDensity.current) { 13.sp.toDp() } + 6.dp
+    // y of a year; a reign that starts in a milestone year starts below that milestone's band.
+    fun y(yr: Int, start: Boolean = false) = ((yr - lo) * px).dp + band * milestones.count { (m, _) -> m < yr || (start && m == yr) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         listOf("g", "e", "m", "").forEach { k ->
             val r = Timelines.RATE.getValue(k)
@@ -646,7 +655,7 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
         Text("Israel (north)", Modifier.weight(1f), fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.ink)
         Text("Judah (south)", Modifier.weight(1f), fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.ink)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(((hi - lo) * px + 20).dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(((hi - lo) * px + 20).dp + band * milestones.size)) {
         val laneW = (maxWidth - 64.dp) / 2
         var tk = -1050
         while (tk <= hi) {
@@ -654,12 +663,24 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
             Text("${-tk} BC", Modifier.offset(y = y(tk) - 8.dp), fontSize = 10.5.sp, color = c.inkSoft)
             tk += 50
         }
-        listOf(-931 to "Kingdom divides", -722 to "Samaria falls", -586 to "Jerusalem falls").forEach { (yr, label) ->
-            Box(Modifier.offset(x = 64.dp, y = y(yr)).width(maxWidth - 64.dp).height(1.5.dp).background(c.gold.copy(alpha = 0.7f)))
-            Text("$label (${-yr} BC)", Modifier.offset(x = 66.dp, y = y(yr) + 1.dp), fontSize = 10.sp, color = c.gold)
+        milestones.forEach { (yr, label) ->
+            val busy = t.items.filter { it.from < yr && it.to > yr }.map { it.lane }.toSet()
+            val israelFree = "i" !in busy && "u" !in busy
+            val judahFree = "j" !in busy && "u" !in busy
+            if (!israelFree && !judahFree) return@forEach
+            val x = if (israelFree) 64.dp else 64.dp + laneW
+            val w = if (israelFree && judahFree) laneW * 2 else laneW
+            Row(Modifier.offset(x = x + 2.dp, y = y(yr)).width(w - 4.dp).height(band), verticalAlignment = Alignment.CenterVertically) {
+                Text("$label (${-yr} BC)", fontSize = 10.sp, lineHeight = 12.sp, color = c.gold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.weight(1f).height(1.5.dp).background(c.gold.copy(alpha = 0.7f)))
+            }
         }
         t.items.forEach { it ->
-            val top = y(it.from); val h = max(13f, (it.to - it.from + 1) * px).dp
+            val top = y(it.from, start = true)
+            // A reign ending in a milestone year stops at the top of that milestone's band.
+            val end = if (milestones.any { (m, _) -> m == it.to }) y(it.to) else y(it.to) + px.dp
+            val h = maxOf(13.dp, end - top)
             val col = Color(Timelines.RATE[it.rate]?.second ?: 0xFF8A8FA0L)
             val x = when (it.lane) { "i" -> 64.dp; "j" -> 64.dp + laneW; else -> 64.dp }
             val w = if (it.lane == "u") laneW * 2 else laneW
