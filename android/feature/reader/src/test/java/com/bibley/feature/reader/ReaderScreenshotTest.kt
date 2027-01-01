@@ -103,6 +103,7 @@ class ReaderScreenshotTest {
     @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
     @Test fun webChaptersDark() = books("web-match-chapters-dark", "Exodus")
 
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     /** The Books drawer over Genesis 1, then optionally one book's chapters. The drawer is a window, so the screen is captured. */
     private fun books(name: String, book: String?) {
         val kv = InMemoryKvStore(mapOf(
