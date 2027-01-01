@@ -21,8 +21,9 @@ core/ui/          Android/Compose. BibleyTheme (Light/Sepia/Dark, Fraunces + Sou
 feature/<name>/   One module per native feature. Depends on core:ui + core:data only. Never on app or another feature.
 ```
 
-Rules: `core:model`, `core:network`, `core:bible` stay free of Android imports (they become Kotlin Multiplatform
-`commonMain` later). Features talk to each other only through routes (`Navigator.open(Routes.X)`).
+Rules: `core:model`, `core:network`, `core:bible` are Kotlin Multiplatform: shared code in `src/commonMain` (no
+Android or `java.*` imports), platform parts in `src/jvmMain`, tests in `src/jvmTest`. Desktop plan: `DESKTOP.md`.
+Features talk to each other only through routes (`Navigator.open(Routes.X)`).
 
 ## Data: one set of data for web and native
 
