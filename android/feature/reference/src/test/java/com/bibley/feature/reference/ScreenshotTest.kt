@@ -165,11 +165,21 @@ class ScreenshotTest(private val look: BibleyLook) {
             assertTrue("name $a ($ra) fits in its block ($block)", ra.top >= block.top - 0.5f && ra.bottom <= block.bottom + 0.5f && ra.left >= block.left - 0.5f && ra.right <= block.right + 0.5f)
             names.drop(i + 1).forEach { (b, rb, _) -> assertFalse("name $a overlaps $b ($ra vs $rb)", ra.hits(rb)) }
         }
-        listOf("Kingdom divides", "Samaria falls", "Jerusalem falls").forEach { label ->
+        val milestones = listOf("Kingdom divides", "Samaria falls", "Jerusalem falls").map { label ->
             val box = rule.onNodeWithText(label, substring = true).fetchSemanticsNode().unclipped()
             assertTrue("$label has a size", box.width > 0f && box.height > 0f)
             blocks.forEach { (king, b) -> assertFalse("$label overlaps $king ($box vs $b)", box.hits(b)) }
             names.forEach { (king, r, _) -> assertFalse("$label overlaps the name $king ($box vs $r)", box.hits(r)) }
+            label to box
+        }
+        // The year ticks ("1050 BC" ... "600 BC") stay in their gutter at any font size.
+        val ticks = rule.onAllNodes(SemanticsMatcher("year tick") { n -> n.text()?.matches(Regex("\\d{3,4} BC")) == true }, useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.text()!! to it.unclipped() }
+        assertEquals("year ticks", 10, ticks.size)
+        ticks.forEach { (tk, r) ->
+            blocks.forEach { (king, b) -> assertFalse("tick $tk overlaps $king ($r vs $b)", r.hits(b)) }
+            names.forEach { (king, n, _) -> assertFalse("tick $tk overlaps the name $king ($r vs $n)", r.hits(n)) }
+            milestones.forEach { (m, b) -> assertFalse("tick $tk overlaps $m ($r vs $b)", r.hits(b)) }
         }
     }
     @Test fun timelineJesus() = shot("18-timeline-jesus", "Jesus") { com.bibley.feature.reference.ui.BibleMapsScreen(nav, "time", startTab = "jesus") }

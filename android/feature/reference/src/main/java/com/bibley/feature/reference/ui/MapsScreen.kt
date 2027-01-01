@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -645,6 +646,10 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
     // One line of an 11 sp name (12 sp line) with room above and below, plus the gap between blocks.
     val gap = 2.dp
     val minH = with(density) { 12.sp.toDp() } + 6.dp + gap
+    // The year gutter fits "1050 BC" at the user's font size, so a tick label never runs into a reign.
+    val measurer = rememberTextMeasurer()
+    val tickStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 10.5.sp, lineHeight = 12.sp))
+    val gutter = maxOf(64.dp, with(density) { measurer.measure("1050 BC", tickStyle, maxLines = 1, softWrap = false).size.width.toDp() } + 8.dp)
     val lay = remember(t, band, minH) { KingsLayout.of(t.items, lo, hi, px, milestones.map { it.first }, band.value, minH.value, gap.value) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         listOf("g", "e", "m", "").forEach { k ->
@@ -656,17 +661,17 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
         }
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Spacer(Modifier.width(64.dp))
+        Spacer(Modifier.width(gutter))
         Text("Israel (north)", Modifier.weight(1f), fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.ink)
         Text("Judah (south)", Modifier.weight(1f), fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.ink)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(lay.height.dp)) {
-        val laneW = (maxWidth - 64.dp) / 2
+        val laneW = (maxWidth - gutter) / 2
         var tk = -1050
         while (tk <= hi) {
             val y = lay.yearY(tk).dp
             Box(Modifier.offset(y = y).fillMaxWidth().height(1.dp).background(c.border.copy(alpha = 0.6f)))
-            Text("${-tk} BC", Modifier.offset(y = y - 8.dp), fontSize = 10.5.sp, color = c.inkSoft)
+            Text("${-tk} BC", Modifier.offset(y = y - 8.dp).width(gutter - 4.dp), style = tickStyle, color = c.inkSoft, maxLines = 1, softWrap = false)
             tk += 50
         }
         milestones.forEach { (yr, label) ->
@@ -678,7 +683,7 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
             val israelFree = free("i")
             val judahFree = free("j")
             if (!israelFree && !judahFree) return@forEach
-            val x = if (israelFree) 64.dp else 64.dp + laneW
+            val x = if (israelFree) gutter else gutter + laneW
             val w = if (israelFree && judahFree) laneW * 2 else laneW
             Row(Modifier.offset(x = x + 2.dp, y = bt.dp).width(w - 4.dp).height(band), verticalAlignment = Alignment.CenterVertically) {
                 Text("$label (${-yr} BC)", fontSize = 10.sp, lineHeight = 12.sp, color = c.gold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -690,7 +695,7 @@ private fun KingsChart(t: Timelines.Timeline, onKing: (Timelines.Item) -> Unit) 
             val top = lay.top[i].dp
             val h = (lay.bottom[i] - lay.top[i]).dp - gap
             val col = Color(Timelines.RATE[it.rate]?.second ?: 0xFF8A8FA0L)
-            val x = when (it.lane) { "i" -> 64.dp; "j" -> 64.dp + laneW; else -> 64.dp }
+            val x = when (it.lane) { "i" -> gutter; "j" -> gutter + laneW; else -> gutter }
             val w = if (it.lane == "u") laneW * 2 else laneW
             Box(
                 Modifier.offset(x = x + 2.dp, y = top).width(w - 4.dp).height(h).clip(RoundedCornerShape(5.dp)).background(col.copy(alpha = 0.22f))
