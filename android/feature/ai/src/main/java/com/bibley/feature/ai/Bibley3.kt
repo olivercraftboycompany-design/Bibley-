@@ -833,7 +833,7 @@ class Bibley3(private val data: Bibley3Data) {
         }
         var out = ""
         if (wdef != null) {
-            var senses = B3.firstSense(wdef).split(Regex("(?=\\b\\d{1,2}\\. )")).take(2).joinToString(" ").replace(Regex("\\s+"), " ").trim()
+            var senses = B3.firstSense(wdef).split(Regex("(?=\\b\\d{1,2}\\. )")).filter { it.isNotEmpty() }.take(2).joinToString(" ").replace(Regex("\\s+"), " ").trim()
             if (senses.length > 360) senses = senses.take(360).replace(Regex("[,;:]?\\s+\\S*$"), "") + "\u2026"
             out += q(cap(wkey!!)) + " means: " + senses + " (Webster's 1913)"
         }
@@ -919,7 +919,7 @@ class Bibley3(private val data: Bibley3Data) {
         val defs = listOf(a, b).map { w ->
             var d: String? = null
             for (l in B3.lemmas(w)) { d = runCatching { webster(l) }.getOrNull(); if (d != null) break }
-            w to (d?.let { B3.firstSense(it).split(Regex("(?=\\b\\d{1,2}\\. )"))[0].replace(Regex("^\\d+\\.\\s*"), "").replace(Regex("\\s+"), " ").split(Regex("[;:]|\\.\\s"))[0].take(160).replace(Regex("[.;,]+$"), "").trim() } ?: "")
+            w to (d?.let { B3.firstSense(it).split(Regex("(?=\\b\\d{1,2}\\. )")).firstOrNull { it.isNotEmpty() }.orEmpty().replace(Regex("^\\d+\\.\\s*"), "").replace(Regex("\\s+"), " ").split(Regex("[;:]|\\.\\s"))[0].take(160).replace(Regex("[.;,]+$"), "").trim() } ?: "")
         }
         val ra = Regex("\\b" + Regex.escape(a) + "\\b", RegexOption.IGNORE_CASE); val rb = Regex("\\b" + Regex.escape(b) + "\\b", RegexOption.IGNORE_CASE)
         var best: B3Verse? = null
@@ -1018,7 +1018,7 @@ class Bibley3(private val data: Bibley3Data) {
         }
         if (needModel == "simple" && st.kind == "word" && st.word != null) {
             val d = runCatching { webster(st.word) }.getOrNull()
-            val s1 = d?.let { B3.firstSense(it).split(Regex("(?=\\b\\d{1,2}\\. )"))[0].replace(Regex("^\\d+\\.\\s*"), "").split(Regex("[;:]"))[0].trim() }.orEmpty()
+            val s1 = d?.let { B3.firstSense(it).split(Regex("(?=\\b\\d{1,2}\\. )")).firstOrNull { it.isNotEmpty() }.orEmpty().replace(Regex("^\\d+\\.\\s*"), "").split(Regex("[;:]"))[0].trim() }.orEmpty()
             if (s1.isNotEmpty()) return B3Out("In simple words, " + q(st.word) + " means " + s1.substring(0, 1).lowercase() + s1.substring(1).removeSuffix(".") + ".", suggest = listOf("Example verse"), focus = B3Focus(kind = "word", word = st.word))
         }
         if (needModel == "simple" && st.kind == "person" && st.person != null) peopleData()?.let { P -> answerPerson(P, B3Route("person", id = st.person, mode = "who"), st)?.let { return it } }
