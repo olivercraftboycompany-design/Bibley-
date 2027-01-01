@@ -18,6 +18,7 @@ import com.bibley.feature.reference.data.RefDiskCache
 import com.bibley.feature.reference.data.RefFiles
 import com.bibley.feature.reference.data.WebsterDictionary
 import com.bibley.feature.reference.data.WisdomStore
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 /** Everything the reference screens need, built once per process (tests build their own). */
@@ -44,6 +45,27 @@ class RefGraph(http: Http, disk: RefDiskCache, private val bundled: RefBundled, 
     suspend fun wisdomItems(): List<WisdomStore.Item> {
         val text = runCatching { files.text("wisdom.json") }.getOrNull() ?: bundled.read("wisdom.json")?.let { String(it) } ?: throw com.bibley.feature.reference.data.RefUnavailable("wisdom.json")
         return WisdomStore.parseItems(text)
+    }
+
+    /** Bible maps: the site's bibley-maps-data.json (downloaded once, then cached like the other reference files). */
+    @Volatile private var mapsData: com.bibley.feature.reference.data.MapsData? = null
+    suspend fun maps(): com.bibley.feature.reference.data.MapsData =
+        mapsData ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.bibley.feature.reference.data.MapsData.parse(files.json(com.bibley.feature.reference.data.MapsData.FILE))
+        }.also { mapsData = it }
+
+    fun mapsIfLoaded(): com.bibley.feature.reference.data.MapsData? = mapsData
+
+    /** Timelines, bundled (TL in bibley-maps.js). */
+    val timelines: com.bibley.feature.reference.data.Timelines by lazy {
+        com.bibley.feature.reference.data.Timelines.parse(kotlinx.serialization.json.Json.parseToJsonElement(
+            String(bundled.read(com.bibley.feature.reference.data.Timelines.FILE) ?: error("maps-timelines.json missing"))))
+    }
+
+    /** Settings > Explore > Maps & timelines (bibley_explore_v1.maps, on unless false). */
+    fun mapsOn(): kotlinx.coroutines.flow.Flow<Boolean> = kv.observe("bibley_explore_v1").map { raw ->
+        val o = raw?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? kotlinx.serialization.json.JsonObject }.getOrNull() }
+        (o?.get("maps") as? kotlinx.serialization.json.JsonPrimitive)?.content != "false"
     }
 
     /** The Lost Books warning is shown once per app session, like the web (it is not stored). */

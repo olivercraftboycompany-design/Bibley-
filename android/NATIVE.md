@@ -72,6 +72,15 @@ Never invent a new storage format for data the web also shows. Native-only setti
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
 
+## Entry points across features
+
+Menus and sheets open other features' screens by the shared names in `core.ui.nav.Routes` (`AUDIO`, `MEMORY_VERSES`,
+`NOTEBOOK`, `WRITINGS`, `FRIENDS`, `REFERENCE`, `REF_*`), never by depending on the module; the app's `RoutesTest`
+checks each name against its owner. The More menu (feature:settings) and the reader's verse sheet use them.
+One Daily dose of wisdom screen: feature:plans draws both `wisdom` and the Study tools' `web:reference-wisdom`.
+The memory-verse scheduler (SM-2) lives in `core:model` (`core.model.memory.MemSched`), shared by memory verses and the
+alphabet quiz, as the web shares `BibleyMemSched`.
+
 ## Tab badges
 
 A feature can put a red count on a bottom-bar tab: override `Feature.tabBadges(context)` with a `Flow<Map<route, n>>`.

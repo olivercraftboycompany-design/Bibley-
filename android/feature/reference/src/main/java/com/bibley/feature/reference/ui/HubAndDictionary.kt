@@ -58,7 +58,7 @@ fun ReferenceHubScreen(nav: Navigator) {
         RefList {
             items(tools, key = { it.route }) { t ->
                 ItemRow(t.title, t.sub, leading = { Icon(t.icon, null, tint = Bibley.colors.gold, modifier = Modifier.size(24.dp)) }) {
-                    if (t.route == RefRoutes.MAPS) nav.openWeb(RefRoutes.webScripts.getValue(RefRoutes.MAPS)) else nav.open(t.route)
+                    nav.open(t.route)
                 }
             }
         }
