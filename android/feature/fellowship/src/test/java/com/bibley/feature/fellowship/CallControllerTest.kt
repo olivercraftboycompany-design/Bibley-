@@ -24,7 +24,7 @@ internal class FakeMedia : CallMedia {
     inner class Peer(val user: String, val initiator: Boolean, val ev: PeerEvents) : RtcPeer {
         var sig = "stable"; var conn = "new"; var remote: Sdp? = null; var local: Sdp? = null
         val ice = mutableListOf<IceCand>(); val sent = mutableListOf<String>(); var rolledBack = false; var closed = false
-        var remoteAudio = true; var cam = false; var slots = initiator; var assigned = false; var dcOpen = true
+        var hearing = true; var cam = false; var slots = initiator; var assigned = false; var dcOpen = true
         override val signalingState get() = sig
         override val connectionState get() = conn
         override val hasRemoteDescription get() = remote != null
@@ -41,7 +41,7 @@ internal class FakeMedia : CallMedia {
         override fun refreshMic() {}
         override fun sendData(text: String): Boolean { sent += text; return true }
         override val dataOpen get() = dcOpen
-        override fun setRemoteAudio(on: Boolean) { remoteAudio = on }
+        override fun setRemoteAudio(on: Boolean) { hearing = on }
         override fun level() = 0f
         override fun remoteVideo(slot: String): Any? = null
         override fun close() { closed = true }
@@ -154,10 +154,10 @@ class CallControllerTest {
         assertEquals("""{"muted":true}""", http.requests.last { it.path == "/calls/call1/mute" }.body)
         assertTrue(p.sent.any { it == """{"kind":"mute","muted":true}""" })
         c.calls.toggleMute(); runCurrent(); assertFalse(c.calls.muted)
-        c.calls.setDeaf(true); assertTrue(c.calls.deafened); assertTrue(c.calls.muted); assertFalse(p.remoteAudio)
+        c.calls.setDeaf(true); assertTrue(c.calls.deafened); assertTrue(c.calls.muted); assertFalse(p.hearing)
         assertTrue(p.sent.any { it == """{"kind":"deaf","deaf":true}""" })
         c.calls.toggleMute() // unmuting while deafened undeafens and unmutes
-        assertFalse(c.calls.deafened); assertFalse(c.calls.muted); assertTrue(p.remoteAudio)
+        assertFalse(c.calls.deafened); assertFalse(c.calls.muted); assertTrue(p.hearing)
         c.calls.toggleClean(); assertEquals(false, media.clean); runCurrent()
         assertFalse(c.social.voiceClean)
         c.calls.toggleCamera(); runCurrent()

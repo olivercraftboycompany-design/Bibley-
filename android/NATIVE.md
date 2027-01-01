@@ -63,7 +63,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
-| Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
+| Fellowship: chats, servers, channels, live messages, message actions, friends, shared notes, Discover, server admin, calls (WebRTC) | `feature:fellowship` | `fellowship` |
 | Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
