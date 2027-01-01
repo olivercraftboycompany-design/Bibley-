@@ -73,7 +73,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                         val iconTint = if (on) tint else if (c.isDark) c.gold else if (t.route == Routes.PLANS) c.amber else tint
                         Box(
                             // Background by shape, no clip: a round clip cut the ends off long labels.
-                            Modifier.weight(1f).height(52.dp).background(if (on) c.action else Color.Transparent, RoundedCornerShape(20.dp))
+                            Modifier.weight(1f).height(52.dp).background(if (on) c.action else Color.Transparent, RoundedCornerShape(28.dp))
                                 .clickable(role = Role.Tab) { onSelect(t.route) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -99,7 +99,7 @@ private fun TabBadge(n: Int, modifier: Modifier) {
     if (n <= 0) return
     val c = Bibley.colors
     Box(
-        modifier.heightIn(min = 16.dp).widthIn(min = 16.dp).clip(RoundedCornerShape(8.dp)).background(if (c.isDark) c.gold else Color(0xFFE5484D)).padding(horizontal = 4.dp)
+        modifier.heightIn(min = 16.dp).widthIn(min = 16.dp).clip(RoundedCornerShape(16.dp)).background(if (c.isDark) c.gold else Color(0xFFE5484D)).padding(horizontal = 4.dp)
             .semantics { contentDescription = "$n unread" },
         contentAlignment = Alignment.Center,
     ) { Text(if (n > 99) "99+" else n.toString(), color = if (c.isDark) c.onGold else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp) }

@@ -130,7 +130,7 @@ fun RecapScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = remem
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             val names = mapOf("day" to ("Previous day" to "Next day"), "week" to ("Previous week" to "Next week"), "month" to ("Previous month" to "Next month"), "year" to ("Previous year" to "Next year"))[per.tab]!!
             Arrow(PlanIcons.Prev, names.first, canMove(-1)) { move(-1) }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { pick = !pick; pickYear = if (per.tab == "month") per.month.take(4) else per.year }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { pick = !pick; pickYear = if (per.tab == "month") per.month.take(4) else per.year }
                 .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(main, color = c.ink, fontFamily = BibleyFonts.Fraunces, fontSize = 19.sp)
                 if (sub.isNotEmpty()) Text(sub, color = c.inkSoft, fontSize = 12.sp, fontFamily = BibleyFonts.SourceSerif)
@@ -195,7 +195,7 @@ private fun Picker(r: Recap, idx: RIndex, per: Recap.Period, pickYear: String, s
                     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { m ->
                             val mo = "$y-" + "%02d".format(m); val fut = r.monthStart(mo) > today; val ag = if (fut) null else r.aggregate(idx, r.monthStart(mo), r.monthEnd(mo))
-                            val on = mo == per.month; val shape = RoundedCornerShape(10.dp)
+                            val on = mo == per.month; val shape = RoundedCornerShape(20.dp)
                             Column(Modifier.weight(1f).clip(shape).background(if (on) c.gold.copy(alpha = 0.16f) else if (ag?.any == true) c.gold.copy(alpha = 0.06f) else Color.Transparent)
                                 .border(1.dp, if (on) c.gold else c.border, shape).clickable(enabled = !fut, role = Role.Button) { onMonth(mo) }.padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -211,7 +211,7 @@ private fun Picker(r: Recap, idx: RIndex, per: Recap.Period, pickYear: String, s
                 val cur = today.take(4).toInt(); val first = idx.first?.take(4)?.toInt() ?: cur
                 (cur downTo first).forEach { y ->
                     val ag = r.aggregate(idx, "$y-01-01", "$y-12-31")
-                    if (y == cur || ag.any) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if ("$y" == per.year) c.gold.copy(alpha = 0.12f) else Color.Transparent)
+                    if (y == cur || ag.any) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if ("$y" == per.year) c.gold.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable { onYear("$y") }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("$y", color = c.ink, fontFamily = BibleyFonts.Fraunces, fontSize = 16.sp); Spacer(Modifier.width(10.dp))
                         Muted(if (ag.any) Recap.plural(ag.read.size, "{n} chapter", "{n} chapters") + " \u00b7 " + Recap.plural(ag.active, "{n} day", "{n} days") else "Nothing recorded")
@@ -367,7 +367,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     ts.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { t ->
-                val shape = RoundedCornerShape(12.dp)
+                val shape = RoundedCornerShape(22.dp)
                 Row(Modifier.weight(1f).clip(shape).border(1.dp, c.border, shape).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(t.icon, null, tint = c.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                     Column {
@@ -418,7 +418,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     val c = Bibley.colors; val today = r.today()
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         a.list.forEach { d ->
-            val l = r.lvlOf(d); val shape = RoundedCornerShape(10.dp)
+            val l = r.lvlOf(d); val shape = RoundedCornerShape(20.dp)
             Column(Modifier.weight(1f).clip(shape).background(lvlColor(l)).border(if (d.day == sel || d.day == today) 1.5.dp else 0.dp, if (d.day == sel) c.ink else if (d.day == today) c.gold else Color.Transparent, shape)
                 .clickable(enabled = !d.future) { onDay(d.day) }.semantics { contentDescription = r.dayTip(d) }.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(r.fmtDay(d.day, "EEE").take(1), color = if (l >= 3) c.onGold else c.inkSoft, fontSize = 10.sp)
@@ -435,7 +435,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     a.list.filter { !it.future }.forEach { d ->
         val (read, meta) = r.dayLine(d)
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-            Column(Modifier.width(48.dp).clip(RoundedCornerShape(8.dp)).clickable { onDay(d.day) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(48.dp).clip(RoundedCornerShape(16.dp)).clickable { onDay(d.day) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(r.fmtDay(d.day, "EEE"), color = c.inkSoft, fontSize = 11.sp)
                 Text(d.day.takeLast(2).toInt().toString(), color = if (d.active) c.gold else c.inkSoft, fontSize = 17.sp, fontFamily = BibleyFonts.Fraunces, fontWeight = if (d.day == today) FontWeight.SemiBold else FontWeight.Normal)
             }
@@ -495,7 +495,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
     it.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { (ic, n, l) ->
-                val alpha = if (n > 0) 1f else 0.45f; val shape = RoundedCornerShape(12.dp)
+                val alpha = if (n > 0) 1f else 0.45f; val shape = RoundedCornerShape(22.dp)
                 Column(Modifier.weight(1f).clip(shape).border(1.dp, c.border, shape).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(ic, null, tint = c.gold.copy(alpha = alpha), modifier = Modifier.size(18.dp))
                     Text("$n", color = c.ink.copy(alpha = alpha), fontFamily = BibleyFonts.Fraunces, fontSize = 17.sp)
@@ -559,7 +559,7 @@ private data class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVecto
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             row.forEach { d ->
                 if (d == null) Spacer(Modifier.weight(1f).aspectRatio(1f)) else {
-                    val l = r.lvlOf(d); val shape = RoundedCornerShape(8.dp)
+                    val l = r.lvlOf(d); val shape = RoundedCornerShape(16.dp)
                     Column(Modifier.weight(1f).aspectRatio(1f).clip(shape).background(if (d.future) Color.Transparent else lvlColor(l)).border(if (d.day == today) 1.5.dp else 0.dp, if (d.day == today) c.gold else Color.Transparent, shape)
                         .clickable(enabled = !d.future) { onDay(d.day) }.semantics { contentDescription = r.dayTip(d) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Text(d.day.takeLast(2).toInt().toString(), color = if (l >= 3) c.onGold else c.ink, fontSize = 12.sp)
@@ -645,7 +645,7 @@ internal fun RecapStoryTodayCard(nav: Navigator, env: PlansEnv) {
             TextLink("See all") { val p = rows[0].p; nav.open(PlanRoutes.RECAP, mapOf("tab" to p.tab, "day" to p.day, "month" to p.month, "year" to p.year)) }
         }
         rows.forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, if (row.strong) c.gold else c.border, RoundedCornerShape(12.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, if (row.strong) c.gold else c.border, RoundedCornerShape(22.dp))
                 .clickable { nav.open(PlanRoutes.RECAP, mapOf("tab" to row.p.tab, "day" to row.p.day, "month" to row.p.month, "year" to row.p.year, "story" to "1")) }
                 .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(PlanIcons.named(row.icon), null, tint = c.gold, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(10.dp))

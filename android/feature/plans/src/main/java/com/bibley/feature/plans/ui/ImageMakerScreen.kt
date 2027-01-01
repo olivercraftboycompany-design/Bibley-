@@ -76,7 +76,7 @@ fun ImageMakerScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = 
         val preview by produceState<ImageBitmap?>(null, p, zones) { value = withContext(Dispatchers.Default) { runCatching { VerseImage.render(d, p, phone, measurer, 0.5, zones) }.getOrNull() } }
         val (pw, ph) = VerseImage.pixelSize(p.format, phone)
         Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth(if (p.format == "square") 0.9f else 0.62f).aspectRatio(pw.toFloat() / ph).clip(RoundedCornerShape(14.dp)).border(1.dp, c.border, RoundedCornerShape(14.dp))
+            Box(Modifier.fillMaxWidth(if (p.format == "square") 0.9f else 0.62f).aspectRatio(pw.toFloat() / ph).clip(RoundedCornerShape(24.dp)).border(1.dp, c.border, RoundedCornerShape(24.dp))
                 .semantics { contentDescription = "Verse image preview" }) {
                 preview?.let { Image(it, null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
             }
@@ -90,9 +90,9 @@ fun ImageMakerScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = 
             Backgrounds.all.forEach { bg ->
                 val thumb by produceState<ImageBitmap?>(null, bg.key) { value = withContext(Dispatchers.Default) { runCatching { VerseImage.thumb(bg, measurer) }.getOrNull() } }
                 val on = bg.key == p.bg
-                Column(Modifier.width(72.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.RadioButton) { set { it.copy(bg = bg.key) } }.semantics { contentDescription = bg.name },
+                Column(Modifier.width(72.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton) { set { it.copy(bg = bg.key) } }.semantics { contentDescription = bg.name },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(64.dp, 86.dp).clip(RoundedCornerShape(8.dp)).border(if (on) 2.dp else 1.dp, if (on) c.gold else c.border, RoundedCornerShape(8.dp))) {
+                    Box(Modifier.size(64.dp, 86.dp).clip(RoundedCornerShape(16.dp)).border(if (on) 2.dp else 1.dp, if (on) c.gold else c.border, RoundedCornerShape(16.dp))) {
                         thumb?.let { Image(it, null, Modifier.size(64.dp, 86.dp), contentScale = ContentScale.Crop) }
                         if (bg.isNew) Text("NEW", Modifier.align(Alignment.TopEnd).padding(3.dp).clip(RoundedCornerShape(4.dp)).background(c.gold).padding(horizontal = 3.dp), color = c.onGold, fontSize = 8.sp)
                     }

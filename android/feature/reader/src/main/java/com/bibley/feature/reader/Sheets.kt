@@ -199,7 +199,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {},
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = if (c.isDark) c.surface else c.background, border = BorderStroke(1.dp, c.border)) {
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), color = if (c.isDark) c.surface else c.background, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ref, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -233,7 +233,7 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
 @Composable
 private fun ActionTile(text: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(modifier.height(52.dp).clip(shape).background(c.pill).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink), textAlign = TextAlign.Center)
     }

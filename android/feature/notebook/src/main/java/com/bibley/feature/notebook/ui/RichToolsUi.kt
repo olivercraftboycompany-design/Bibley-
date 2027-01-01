@@ -85,7 +85,7 @@ internal fun RichToolSheet(c0: NotebookController, tool: String) {
         "symbols" -> BibleySheet("Insert symbol", close) {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 RichText.SYMBOLS.forEach { x ->
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button) { apply { v, s, e -> RichText.insert(v, s, e, x) } }.semantics { contentDescription = "Insert $x" },
                         contentAlignment = Alignment.Center) { Text(x, fontSize = 18.sp, color = c.ink) }
                 }

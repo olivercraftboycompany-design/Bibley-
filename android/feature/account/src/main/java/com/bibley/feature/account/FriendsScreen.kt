@@ -118,7 +118,7 @@ private fun FriendsTab(c: FriendsController, nav: Navigator, onRemove: (FriendUs
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     val c = Bibley.colors
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(10.dp)).padding(14.dp)) { content() }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(20.dp)).padding(14.dp)) { content() }
 }
 
 @Composable
@@ -128,7 +128,7 @@ private fun Section(text: String) = Text(text.uppercase(), style = MaterialTheme
 @Composable
 private fun Person(u: FriendUser, sub: String, actions: @Composable () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(10.dp))
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(20.dp))
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(u.initial)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

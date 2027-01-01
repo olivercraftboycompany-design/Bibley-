@@ -194,7 +194,7 @@ private fun LetterTile(l: Letter, kind: String?, modifier: Modifier, onClick: ()
     val c = Bibley.colors
     val tint = when (kind) { "mastered" -> c.gold; "learned" -> c.gold.copy(alpha = 0.6f); "learning", "new" -> c.inkSoft; else -> c.border }
     Column(
-        modifier.background(c.surface, RoundedCornerShape(14.dp)).border(1.dp, tint, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        modifier.background(c.surface, RoundedCornerShape(24.dp)).border(1.dp, tint, RoundedCornerShape(24.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(l.ch, fontSize = 26.sp, color = c.ink, maxLines = 1)

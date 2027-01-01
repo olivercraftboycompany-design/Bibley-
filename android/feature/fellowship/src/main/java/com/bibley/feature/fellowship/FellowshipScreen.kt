@@ -183,7 +183,7 @@ internal fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
         Kicker("Bibley"); Text("Fellowship", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(18.dp))
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 22.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(msg, color = bc.inkSoft, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, fontFamily = BibleyFonts.SourceSerif)
@@ -256,8 +256,8 @@ internal fun RailItem(
     val desc = label + if (badge > 0) ", $badge " + (badgeWord?.let { it + if (badge == 1) "" else "s" } ?: "unread") else ""
     Box(Modifier.fillMaxWidth().height(48.dp)) {
         val pip = if (on) 40.dp else if (unread) 8.dp else 0.dp
-        if (pip > 0.dp) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(pip).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(bc.ink))
-        val shape = if (on) RoundedCornerShape(16.dp) else CircleShape
+        if (pip > 0.dp) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(pip).clip(RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)).background(bc.ink))
+        val shape = if (on) RoundedCornerShape(24.dp) else CircleShape
         val bg = if (on && onBg != null) onBg else fc.surf2
         Box(
             Modifier.align(Alignment.Center).size(48.dp).clip(shape).background(bg).pillOutline(shape)
@@ -273,8 +273,8 @@ internal fun RailItem(
 internal fun Badge(n: Int, fc: FsColors, modifier: Modifier = Modifier, ring: Color? = null, prefix: String = "") {
     val txt = prefix + if (n > 99) "99+" else n.toString()
     Box(
-        modifier.let { if (ring != null) it.border(3.dp, ring, RoundedCornerShape(12.dp)).padding(3.dp) else it }
-            .heightIn(min = 18.dp).widthIn(min = 18.dp).clip(RoundedCornerShape(9.dp)).background(fc.badge).padding(horizontal = 5.dp),
+        modifier.let { if (ring != null) it.border(3.dp, ring, RoundedCornerShape(22.dp)).padding(3.dp) else it }
+            .heightIn(min = 18.dp).widthIn(min = 18.dp).clip(RoundedCornerShape(16.dp)).background(fc.badge).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) { Text(txt, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp) }
 }
@@ -348,7 +348,7 @@ internal fun OfflineLine(c: FellowshipController) {
 internal fun LoadState(c: FellowshipController, fc: FsColors) {
     val bc = Bibley.colors
     if (c.offline || c.loadFailed) {
-        Column(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf).padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf).padding(14.dp)) {
             Text(if (c.offline) "You're offline. Fellowship needs a connection the first time." else "Couldn't load this.", color = bc.danger, fontSize = 14.sp)
             Spacer(Modifier.height(10.dp))
             GoldButton("Try Again", onClick = c::retry)
@@ -357,7 +357,7 @@ internal fun LoadState(c: FellowshipController, fc: FsColors) {
         repeat(5) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(CircleShape).background(fc.surf2)); Spacer(Modifier.width(12.dp))
-                Column { Box(Modifier.width(120.dp).height(11.dp).clip(RoundedCornerShape(6.dp)).background(fc.surf2)); Spacer(Modifier.height(8.dp)); Box(Modifier.width(80.dp).height(11.dp).clip(RoundedCornerShape(6.dp)).background(fc.surf2)) }
+                Column { Box(Modifier.width(120.dp).height(11.dp).clip(RoundedCornerShape(10.dp)).background(fc.surf2)); Spacer(Modifier.height(8.dp)); Box(Modifier.width(80.dp).height(11.dp).clip(RoundedCornerShape(10.dp)).background(fc.surf2)) }
             }
         }
     }
@@ -462,7 +462,7 @@ internal fun ServerList(c: FellowshipController, id: String, nav: Navigator, fc:
                 Text((if (k.inviteOnly) "Invite only" else "Public") + " · " + "%,d".format(k.members) + if (k.members == 1) " member" else " members", fontSize = 12.5.sp, color = bc.inkSoft)
             }
             if (k.joined) FsButton("Invite People", modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) { c.social.openInvite(id) }
-            else Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).background(fc.press).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            else Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).background(fc.press).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("You are previewing this server.", fontSize = 13.5.sp, color = bc.inkSoft, modifier = Modifier.weight(1f))
                 GoldButton("Join Server") { c.social.joinServer(id) }
             }
@@ -497,7 +497,7 @@ internal fun MeBar(c: FellowshipController, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val u = c.me ?: return
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(fc.rail).padding(start = 8.dp, top = 7.dp, bottom = 7.dp, end = 7.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(24.dp)).background(fc.rail).padding(start = 8.dp, top = 7.dp, bottom = 7.dp, end = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).clickable { c.selectSection(Section.Settings) }, verticalAlignment = Alignment.CenterVertically) {
@@ -523,8 +523,8 @@ internal fun Field(value: String, onChange: (String) -> Unit, placeholder: Strin
         keyboardActions = KeyboardActions(onSend = { onDone?.invoke() }),
         decorationBox = { inner ->
             Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(if (round) 22.dp else 12.dp)).background(fc.surf2)
-                    .border(1.dp, if (round) Color.Transparent else fc.hair, RoundedCornerShape(if (round) 22.dp else 12.dp)).padding(horizontal = if (round) 18.dp else 12.dp, vertical = 11.dp),
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(if (round) 22.dp else 22.dp)).background(fc.surf2)
+                    .border(1.dp, if (round) Color.Transparent else fc.hair, RoundedCornerShape(if (round) 22.dp else 22.dp)).padding(horizontal = if (round) 18.dp else 12.dp, vertical = 11.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, color = fc.faint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -648,7 +648,7 @@ internal fun MentionList(c: FellowshipController, fc: FsColors) {
     val bc = Bibley.colors
     Column(Modifier.fillMaxWidth().background(bc.surface).padding(horizontal = 8.dp, vertical = 4.dp).testTag("mention-list").semantics { contentDescription = "People to mention" }) {
         c.acItems.forEach { x ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { c.pickMention(x) }.padding(horizontal = 8.dp, vertical = 6.dp).testTag("ac-${x.username}"), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { c.pickMention(x) }.padding(horizontal = 8.dp, vertical = 6.dp).testTag("ac-${x.username}"), verticalAlignment = Alignment.CenterVertically) {
                 if (x.special) Box(Modifier.size(30.dp).clip(CircleShape).background(bc.gold.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Icon(FsIcons.At, null, tint = bc.gold, modifier = Modifier.size(16.dp)) }
                 else Avatar(x.name, x.username, false, 30.dp, fc)
                 Spacer(Modifier.width(10.dp))
@@ -678,7 +678,7 @@ internal fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long
     val bc = Bibley.colors
     val mine = m.sender.username == me && me.isNotEmpty()
     val ping = !mine && m.pings(me)
-    val shape = if (mine) RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp) else RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)
+    val shape = if (mine) RoundedCornerShape(24.dp, 6.dp, 24.dp, 24.dp) else RoundedCornerShape(6.dp, 24.dp, 24.dp, 24.dp)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
@@ -719,7 +719,7 @@ internal fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long
                 )
                 m.verse?.let { v -> VerseBlock(v, fc) { onOpenPassage(v) } }
                 m.noteTitle?.let { t ->
-                    Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf2).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf2).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(FsIcons.Note, null, tint = bc.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                         Column { Text(t, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = bc.ink); Text("Shared note \u00b7 everyone here can edit", fontSize = 12.sp, color = bc.inkSoft) }
                     }
@@ -766,7 +766,7 @@ internal fun androidx.compose.ui.text.AnnotatedString.Builder.richText(m: FsMess
 @Composable
 internal fun VerseBlock(v: FsVerse, fc: FsColors, onOpen: () -> Unit) {
     val bc = Bibley.colors
-    Row(Modifier.padding(top = 8.dp, bottom = 2.dp).fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)).background(fc.press)) {
+    Row(Modifier.padding(top = 8.dp, bottom = 2.dp).fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)).background(fc.press)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(bc.gold))
         Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Text(buildAnnotatedString {

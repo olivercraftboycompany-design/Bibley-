@@ -308,7 +308,7 @@ private fun Commentary(v: StudyVerse, host: StudyHost) {
                 }
                 items(ch.sections) { sec ->
                     val here = b == v.bookIdx && c == v.chapter && v.verse in sec.v1..maxOf(sec.v1, sec.v2) && sec.v1 > 0
-                    Column(Modifier.fillMaxWidth().background(if (here) col.gold.copy(alpha = 0.10f) else col.background, RoundedCornerShape(8.dp)).padding(6.dp).testTag("comm-section")) {
+                    Column(Modifier.fillMaxWidth().background(if (here) col.gold.copy(alpha = 0.10f) else col.background, RoundedCornerShape(16.dp)).padding(6.dp).testTag("comm-section")) {
                         Text(sec.head, style = MaterialTheme.typography.titleSmall, color = col.gold, modifier = Modifier.clickable { host.openRef(b, c, maxOf(1, sec.v1)) })
                         sec.paras.forEach { p ->
                             when (p) {

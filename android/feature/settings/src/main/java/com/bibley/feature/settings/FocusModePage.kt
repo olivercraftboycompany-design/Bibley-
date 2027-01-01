@@ -53,7 +53,7 @@ internal fun rememberReadFocus(c: SettingsController): Pair<ReadFocus.State, (Bo
 internal fun FocusModeRow(c: SettingsController, nav: Navigator) {
     val (st, set) = rememberReadFocus(c)
     Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open(SettingsRoutes.FOCUS) }.semantics { contentDescription = "Focus mode" }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(Bibley.colors.surface)
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Bibley.colors.surface)
             .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Bibley.colors.background), contentAlignment = Alignment.Center) {
                 Icon(SIcons.Focus, null, tint = Bibley.colors.gold, modifier = Modifier.size(20.dp))

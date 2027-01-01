@@ -180,14 +180,14 @@ private fun Eyebrow(icon: ImageVector, text: String) {
 @Composable
 private fun VerseCard(text: String, ref: String, soft: Boolean = false, onRead: (() -> Unit)? = null) {
     val col = Bibley.colors
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(12.dp))
-        .background(if (soft) col.surface.copy(alpha = 0.6f) else col.surface).border(1.dp, col.border, RoundedCornerShape(12.dp)).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(22.dp))
+        .background(if (soft) col.surface.copy(alpha = 0.6f) else col.surface).border(1.dp, col.border, RoundedCornerShape(22.dp)).padding(18.dp)) {
         Text(text, fontFamily = BibleyFonts.SourceSerif, fontStyle = FontStyle.Italic, fontSize = if (soft) 17.sp else 19.sp, lineHeight = if (soft) 26.sp else 29.sp,
             color = col.ink, textAlign = if (soft) TextAlign.Center else TextAlign.Start, modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (soft) Arrangement.Center else Arrangement.SpaceBetween) {
             Text(ref, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = col.gold)
-            if (onRead != null) Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onRead).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onRead != null) Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onRead).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(SIcons.Book, null, tint = col.gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                 Text("Read in context", fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, color = col.gold)
             }
@@ -219,7 +219,7 @@ private fun SetupView(c: SettingsController, nav: Navigator, dev: TimeWithGod.De
         BasicTextField(box, { v -> box = v.filter { it.isDigit() }.take(3); TimeWithGod.custom(box)?.let { m -> c.scope.launch { TimeWithGod.setMinutes(c.kv, m) } } },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = col.ink, textAlign = TextAlign.Center), cursorBrush = SolidColor(col.gold),
-            modifier = Modifier.width(90.dp).clip(RoundedCornerShape(8.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(8.dp))
+            modifier = Modifier.width(90.dp).clip(RoundedCornerShape(16.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(16.dp))
                 .padding(horizontal = 10.dp, vertical = 10.dp).semantics { contentDescription = "Minutes" })
         Text("minutes", style = MaterialTheme.typography.bodyMedium, color = col.inkSoft, modifier = Modifier.padding(start = 10.dp))
     }

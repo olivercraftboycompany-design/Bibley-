@@ -92,7 +92,7 @@ internal fun InsertVersePanel(c0: NotebookController, tr0: String) {
         Segmented(listOf("kjv" to "KJV", "asv" to "ASV"), tr, { tr = it; c0.scope.launch0 { c0.repo.setMeta("insTr", it) } }, Modifier.width(140.dp).padding(vertical = 4.dp))
         if (msg.isNotEmpty()) Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
         found.forEach { vs ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                 c0.insertOpen = false
                 c0.insertBlock(VerseQuotes.quote(vs, tr))
                 c0.say("Inserted " + VerseQuotes.label(vs))

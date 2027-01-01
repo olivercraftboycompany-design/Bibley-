@@ -94,7 +94,7 @@ internal fun Group(label: String? = null, content: @Composable ColumnScope.() ->
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.2.sp),
             color = c.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Surface(shape = RoundedCornerShape(10.dp), color = c.surface, border = BorderStroke(1.dp, c.border), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(20.dp), color = c.surface, border = BorderStroke(1.dp, c.border), modifier = Modifier.fillMaxWidth()) {
             Column(content = content)
         }
     }
@@ -147,11 +147,11 @@ internal fun SwitchRow(icon: ImageVector?, title: String, sub: String?, on: Bool
 @Composable
 internal fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, badges: Map<T, Int> = emptyMap(), modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, c.border, RoundedCornerShape(8.dp)).background(c.surface).padding(3.dp),
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, c.border, RoundedCornerShape(16.dp)).background(c.surface).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
-            Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.gold else Color.Transparent)
+            Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold else Color.Transparent)
                 .clickable(role = Role.Tab) { onSelect(v) }.semantics { contentDescription = label },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(label, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) c.onGold else c.ink, textAlign = TextAlign.Center)
@@ -173,7 +173,7 @@ internal fun InputField(label: String, value: String, onChange: (String) -> Unit
             Text(label, style = MaterialTheme.typography.titleSmall, color = c.ink)
             if (optional) Text(" (optional)", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal), color = c.inkSoft)
         }
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.background).border(1.dp, c.border, RoundedCornerShape(8.dp))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.background).border(1.dp, c.border, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp)) {
             if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
             BasicTextField(value, onChange, singleLine = true, enabled = enabled, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink), cursorBrush = SolidColor(c.gold),
@@ -190,8 +190,8 @@ internal fun Button(label: String, primary: Boolean = false, block: Boolean = fa
                     modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
     val m = if (block) modifier.fillMaxWidth() else modifier
-    Row(m.clip(RoundedCornerShape(8.dp)).background(if (primary) c.gold.copy(alpha = if (enabled) 1f else 0.6f) else c.surface)
-        .border(1.dp, if (primary) c.gold else c.border, RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    Row(m.clip(RoundedCornerShape(16.dp)).background(if (primary) c.gold.copy(alpha = if (enabled) 1f else 0.6f) else c.surface)
+        .border(1.dp, if (primary) c.gold else c.border, RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }.padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 7.dp else 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = if (primary) c.onGold else c.gold, modifier = Modifier.size(if (small) 16.dp else 18.dp)); Spacer(Modifier.width(6.dp)) }
@@ -222,7 +222,7 @@ internal fun PasswordDialog(title: String, message: String, confirmLabel: String
                             onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(6.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
+        Surface(shape = RoundedCornerShape(10.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
             Column(Modifier.padding(20.dp).fillMaxWidth()) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))

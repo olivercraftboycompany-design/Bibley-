@@ -159,7 +159,7 @@ internal fun LabeledField(
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             decorationBox = { inner ->
                 Box(
-                    Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+                    Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty()) Text(placeholder, color = fc.faint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -198,8 +198,8 @@ internal fun RadioRow(title: String, sub: String, on: Boolean, icon: ImageVector
     val bc = Bibley.colors
     val fc = FsColors(bc)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(if (on) fc.press else fc.surf)
-            .border(1.dp, if (on) bc.gold.copy(alpha = 0.5f) else fc.hair, RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton, onClick = onPick).padding(12.dp)
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(22.dp)).background(if (on) fc.press else fc.surf)
+            .border(1.dp, if (on) bc.gold.copy(alpha = 0.5f) else fc.hair, RoundedCornerShape(22.dp)).clickable(role = Role.RadioButton, onClick = onPick).padding(12.dp)
             .semantics { contentDescription = title; stateDescription = if (on) "Selected" else "Not selected" },
         verticalAlignment = Alignment.CenterVertically,
     ) {

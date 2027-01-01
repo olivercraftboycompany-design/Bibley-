@@ -132,7 +132,7 @@ fun ScrollScreen(nav: Navigator, controller: ScrollController) {
         }
         toast?.let {
             Surface(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), shape = RoundedCornerShape(12.dp), color = c.surface,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), shape = RoundedCornerShape(22.dp), color = c.surface,
                 border = BorderStroke(1.dp, c.border), shadowElevation = 6.dp,
             ) { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = c.ink, fontSize = 14.sp) }
         }
@@ -161,7 +161,7 @@ private fun VerseCard(card: ScrollCard, liked: Boolean, marked: Boolean, version
             Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp, end = 74.dp)) {
                 if (card.failed) Text("Couldn't load this verse. Check your connection.", color = c.inkSoft, fontSize = 15.sp)
                 else listOf(1f, 1f, 1f, 0.55f).forEach {
-                    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth(it).height(24.dp).background(c.ink.copy(alpha = 0.07f), RoundedCornerShape(6.dp)))
+                    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth(it).height(24.dp).background(c.ink.copy(alpha = 0.07f), RoundedCornerShape(10.dp)))
                 }
             }
             return@Box
@@ -185,8 +185,8 @@ private fun VerseCard(card: ScrollCard, liked: Boolean, marked: Boolean, version
                 if (!item.note.isNullOrEmpty()) {
                     Text(
                         item.note, color = c.inkSoft, fontSize = 14.5.sp, lineHeight = 22.sp,
-                        modifier = Modifier.padding(top = 16.dp).fillMaxWidth().background(c.gold.copy(alpha = 0.04f), RoundedCornerShape(12.dp))
-                            .border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(top = 16.dp).fillMaxWidth().background(c.gold.copy(alpha = 0.04f), RoundedCornerShape(22.dp))
+                            .border(1.dp, c.border, RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
             }

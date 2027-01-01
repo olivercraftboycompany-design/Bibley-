@@ -106,7 +106,7 @@ internal fun LookPage(c: SettingsController, nav: Navigator) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsOptions.themes.forEach { t ->
                     val on = th == t.id
-                    Column(Modifier.width(96.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Column(Modifier.width(96.dp).clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
                         .background(col.surface).clickable(role = Role.RadioButton) { c.setTheme(nav, t.id) }.semantics { contentDescription = t.name }.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         val sw = THEME_SWATCH[t.id]
@@ -154,7 +154,7 @@ internal fun TextPage(c: SettingsController, nav: Navigator) {
     var size by remember(s.size) { mutableFloatStateOf(s.size.toFloat()) }
     SettingsPage("Text & reading", onBack = { nav.back() }) {
         // Preview (bs-preview)
-        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 Text("PREVIEW", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp), modifier = Modifier.weight(1f))
                 Text("John 1", style = MaterialTheme.typography.labelMedium, color = col.gold)
@@ -174,7 +174,7 @@ internal fun TextPage(c: SettingsController, nav: Navigator) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsOptions.faces.forEach { f ->
                     val on = s.face == f.id
-                    Column(Modifier.width(118.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Column(Modifier.width(118.dp).clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
                         .background(col.surface).clickable(role = Role.RadioButton) { c.write(nav) { setFace(f.id) } }.semantics { contentDescription = f.name }
                         .padding(vertical = 10.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Aa", fontFamily = faceFamily(f.id, c.platform), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (on) col.gold else col.ink)

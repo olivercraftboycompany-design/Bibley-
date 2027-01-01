@@ -170,8 +170,8 @@ internal fun Overlay(title: String?, onClose: () -> Unit, header: (@Composable (
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)
-                .border(1.dp, c.border, RoundedCornerShape(18.dp)).pointerInput(Unit) { detectTapGestures { } },
+            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(28.dp)).background(c.surface)
+                .border(1.dp, c.border, RoundedCornerShape(28.dp)).pointerInput(Unit) { detectTapGestures { } },
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (header != null) Box(Modifier.weight(1f)) { header() }
@@ -257,7 +257,7 @@ private fun MapView(g: RefGraph, nav: Navigator, d: MapsData, startMode: String,
             ) {
                 drawMap(d, mc, vb, measurer, shown, mode, route, sel, density)
             }
-            Column(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(12.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(12.dp))) {
+            Column(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(22.dp))) {
                 HeadButton(MapIcons.Plus, "Zoom in") { vb = normalize(zoomed(vb, 0.6)) }
                 HeadButton(MapIcons.Minus, "Zoom out") { vb = normalize(zoomed(vb, 1 / 0.6)) }
                 HeadButton(MapIcons.Fit, "Fit") { fit() }
@@ -279,7 +279,7 @@ private fun MapView(g: RefGraph, nav: Navigator, d: MapsData, startMode: String,
                     route.stops.forEachIndexed { n, st ->
                         val p = d.places[st.place]
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { select(p, true) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { select(p, true) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(22.dp).clip(CircleShape).background(Color(route.color)), contentAlignment = Alignment.Center) {
                                     Text("${n + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
@@ -507,7 +507,7 @@ private fun SheetHead(icon: androidx.compose.ui.graphics.vector.ImageVector?, sw
 @Composable
 private fun PlaceRow(p: MapsData.Place, sub: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 7.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 7.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(11.dp).clip(CircleShape).background(placeColor(p.type, c.gold))); Spacer(Modifier.width(10.dp))
         Text(p.name, Modifier.weight(1f), fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = c.ink)
         Muted(sub)
@@ -517,8 +517,8 @@ private fun PlaceRow(p: MapsData.Place, sub: String, onClick: () -> Unit) {
 @Composable
 private fun RefLink(label: String, here: Boolean = false, onClick: () -> Unit) {
     val c = Bibley.colors
-    Text(label, Modifier.clip(RoundedCornerShape(8.dp)).background(if (here) c.gold.copy(alpha = 0.16f) else Color.Transparent)
-        .border(1.dp, if (here) c.gold else c.border, RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
+    Text(label, Modifier.clip(RoundedCornerShape(16.dp)).background(if (here) c.gold.copy(alpha = 0.16f) else Color.Transparent)
+        .border(1.dp, if (here) c.gold else c.border, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
         fontSize = 13.sp, color = c.gold, fontFamily = BibleyFonts.SourceSerif)
 }
 
@@ -545,7 +545,7 @@ private fun FindPlace(d: MapsData, onClose: () -> Unit, onPick: (MapsData.Place)
     val c = Bibley.colors
     var q by remember { mutableStateOf("") }
     Overlay(null, onClose, header = {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp).clip(RoundedCornerShape(12.dp)).background(c.background).border(1.dp, c.border, RoundedCornerShape(12.dp))
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp).clip(RoundedCornerShape(22.dp)).background(c.background).border(1.dp, c.border, RoundedCornerShape(22.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(BibleyIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
@@ -611,7 +611,7 @@ private fun TimelineList(t: Timelines.Timeline, onRef: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         t.items.forEach { it ->
             val l = (it.from - lo) / rg; val w = max(0.015f, (it.to - it.from) / rg)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button) { onRef(it.ref) }.padding(12.dp)) {
                 Text(Timelines.span(it.from, it.to), fontSize = 12.sp, color = c.gold, fontFamily = BibleyFonts.SourceSerif)
                 Text(it.name, fontFamily = BibleyFonts.Fraunces, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = c.ink)

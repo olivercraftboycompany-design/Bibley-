@@ -175,7 +175,7 @@ fun ChipFlow(content: @Composable () -> Unit) {
 fun ItemRow(title: String, sub: String? = null, right: String? = null, leading: (@Composable () -> Unit)? = null, titleStyle: TextStyle? = null, onClick: () -> Unit) {
     val c = Bibley.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.surface)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (leading != null) Alignment.CenterVertically else Alignment.Top,
     ) {
@@ -192,7 +192,7 @@ fun ItemRow(title: String, sub: String? = null, right: String? = null, leading: 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, c.pillLine)) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = c.surface, border = BorderStroke(1.dp, c.pillLine)) {
         CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(padding), content = content) }
     }
 }

@@ -61,8 +61,8 @@ import kotlin.math.roundToInt
 @Composable
 private fun Experimental(text: String) {
     val col = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(10.dp)).background(col.gold.copy(alpha = 0.10f))
-        .border(1.dp, col.gold.copy(alpha = 0.3f), RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(20.dp)).background(col.gold.copy(alpha = 0.10f))
+        .border(1.dp, col.gold.copy(alpha = 0.3f), RoundedCornerShape(20.dp)).padding(12.dp), verticalAlignment = Alignment.Top) {
         Icon(SIcons.Flask, null, tint = col.gold, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Text(rich("**Experimental** $text"), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp), color = col.ink)
@@ -100,15 +100,15 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppBackground.PRESETS.forEach { p ->
                     val on = p.id == bg.id
-                    Column(Modifier.width(74.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Column(Modifier.width(74.dp).clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
                         .clickable(role = Role.RadioButton) {
                             if (p.id == "custom" && photo.has != true) photo.pick()
                             else c.writeThen(nav, AppBackground.APPLY_JS) { AppBackground.set(c.kv, id = p.id) }
                         }.semantics { contentDescription = p.name }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val th = photo.thumb
                         if (p.id == "custom" && th != null) androidx.compose.foundation.Image(th, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(6.dp)))
-                        else Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(6.dp)).background(presetBrush(p)))
+                            modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)))
+                        else Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(presetBrush(p)))
                         Text(p.name, fontSize = 11.5.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) col.gold else col.ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
@@ -280,7 +280,7 @@ internal fun PlaygroundPage(c: SettingsController, nav: Navigator) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SmallButton("Primary", primary = true) {}; SmallButton("Default") {}; SmallButton("Disabled", enabled = false) {} }
         }
         Field("Card") {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(SIcons.Sun, null, tint = col.gold, modifier = Modifier.size(16.dp)); Text(" EYEBROW", style = MaterialTheme.typography.labelMedium, color = col.gold) }
                 Text("A flat card with a hairline border. Muted text.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             }

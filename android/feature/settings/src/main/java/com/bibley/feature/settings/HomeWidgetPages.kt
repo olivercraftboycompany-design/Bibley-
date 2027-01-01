@@ -54,7 +54,7 @@ internal fun HomeLayoutPage(c: SettingsController, nav: Navigator) {
     val st = HomeLayout.state(s.settings)
     SettingsPage("Home screen", onBack = { nav.back() }) {
         // .bs-dockpv: the tabs as they'll show
-        Row(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp))
+        Row(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp))
             .horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             st.dock.filter { it == "aa" || it !in st.dockHidden }.forEach { k ->
                 Text(HomeLayout.DOCK_NAMES[k].orEmpty(), fontSize = 12.5.sp, fontFamily = BibleyFonts.SourceSerif, color = col.ink,
@@ -92,7 +92,7 @@ private fun OrderList(c: SettingsController, nav: Navigator, kind: String, names
 @Composable
 private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val col = Bibley.colors
-    Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+    Box(Modifier.size(36.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = if (enabled) col.ink else col.border, modifier = Modifier.size(20.dp))
     }
@@ -136,7 +136,7 @@ internal fun WidgetsPage(c: SettingsController, nav: Navigator) {
         WIDGETS.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { (k, name, sub) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(10.dp)) {
                         WidgetMock(k, streak) { runWidget(nav, it) }
                         Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                         Text(sub, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
@@ -157,7 +157,7 @@ internal fun WidgetsPage(c: SettingsController, nav: Navigator) {
 @Composable
 private fun WidgetMock(k: String, streak: Int, run: (String) -> Unit) {
     val col = Bibley.colors
-    val box = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(14.dp))
+    val box = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(24.dp))
     when (k) {
         "verse" -> Column(box.background(col.gold.copy(alpha = 0.16f)).clickable { run("votd") }.semantics { contentDescription = "Read today\u2019s verse" }.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Icon(SIcons.Sun, null, tint = col.gold, modifier = Modifier.size(14.dp)); Text(" Verse of the day", fontSize = 11.sp, color = col.gold, fontFamily = BibleyFonts.SourceSerif) }
@@ -168,11 +168,11 @@ private fun WidgetMock(k: String, streak: Int, run: (String) -> Unit) {
                 Text("Bibley", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = col.ink, modifier = Modifier.weight(1f))
                 Text(if (streak > 0) "$streak-day" else "Streak", fontSize = 11.sp, color = col.gold, modifier = Modifier.clickable { run("streak") }.semantics { contentDescription = "Show streak" })
             }
-            Text("Continue reading", fontSize = 11.5.sp, color = col.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(col.surface)
+            Text("Continue reading", fontSize = 11.5.sp, color = col.ink, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(col.surface)
                 .clickable { run("continue") }.padding(horizontal = 6.dp, vertical = 3.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("today" to "Today", "notes" to "Notes").forEach { (a, l) ->
-                    Text(l, fontSize = 11.sp, color = col.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(col.surface).clickable { run(a) }.padding(vertical = 3.dp))
+                    Text(l, fontSize = 11.sp, color = col.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(col.surface).clickable { run(a) }.padding(vertical = 3.dp))
                 }
             }
         }

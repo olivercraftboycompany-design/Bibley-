@@ -209,7 +209,7 @@ internal fun DiscoverList(c: FellowshipController, fc: FsColors) {
             if (ks.isEmpty()) EmptyRow(if (s.pubQ.isNotBlank()) "No public server matches." else "No public servers yet. Start the first one for your church, class or reading plan.")
             ks.forEach { k ->
                 ListRow(k.name, "%,d".format(k.members) + (if (k.members == 1) " member" else " members") + " \u00b7 ${k.channels}" + if (k.channels == 1) " channel" else " channels",
-                    preview = k.about, lead = { ServerIcon(k.id, k.name, Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))) }, modifier = Modifier.testTag("pub-${k.id}"), onClick = { s.previewServer(k.id) }) {
+                    preview = k.about, lead = { ServerIcon(k.id, k.name, Modifier.size(42.dp).clip(RoundedCornerShape(24.dp))) }, modifier = Modifier.testTag("pub-${k.id}"), onClick = { s.previewServer(k.id) }) {
                     if (k.joined) Tag("Joined", gold = true)
                 }
             }
@@ -255,7 +255,7 @@ internal fun SideHeaderBar(title: String, actions: @Composable () -> Unit = {}) 
 internal fun SquareIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, fc: FsColors, gold: Boolean = false, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (gold) bc.gold else fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (gold) bc.gold else fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = if (gold) bc.onGold else bc.ink, modifier = Modifier.size(19.dp)) }
 }
@@ -334,7 +334,7 @@ private fun BigOption(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
     val bc = Bibley.colors
     val fc = FsColors(bc)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(14.dp).testTag(tag),
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(24.dp)).clickable(onClick = onClick).padding(14.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconDisc(icon); Spacer(Modifier.width(12.dp))
@@ -395,7 +395,7 @@ private fun JoinInvitePage(c: FellowshipController, code: String, back: () -> Un
                 val k = j["community"].obj() ?: JsonObject(emptyMap())
                 val kid = k.s("id").orEmpty(); val nm = k.s("name") ?: "Server"; val members = (k.l("members") ?: 0).toInt()
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ServerIcon(kid, nm, Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)))
+                    ServerIcon(kid, nm, Modifier.size(72.dp).clip(RoundedCornerShape(28.dp)))
                     Spacer(Modifier.height(10.dp))
                     Text("YOU HAVE BEEN INVITED TO JOIN", fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces)
                     Text(nm, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = bc.ink, textAlign = TextAlign.Center)
@@ -423,7 +423,7 @@ private fun InvitePage(c: FellowshipController, id: String, fc: FsColors, back: 
         val inv = s.invite
         if (s.inviteErr != null) Text(s.inviteErr!!, color = bc.danger, fontSize = 14.sp)
         else Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(12.dp)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(22.dp)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
                 Text(inv?.let { inviteUrl(it.code) } ?: "Making your link...", fontSize = 14.sp, color = if (inv != null) bc.ink else fc.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("invite-link"))
             }
             Spacer(Modifier.width(8.dp))
@@ -516,7 +516,7 @@ private fun ServerSettingsPage(c: FellowshipController, id: String, fc: FsColors
 internal fun FormSection(title: String, content: @Composable () -> Unit) {
     val bc = Bibley.colors
     val fc = FsColors(bc)
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(14.dp)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(24.dp)).padding(14.dp)) {
         Text(title, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = bc.ink, modifier = Modifier.padding(bottom = 6.dp))
         content()
     }
@@ -752,7 +752,7 @@ internal fun AccountForm(c: FellowshipController, nav: Navigator, fc: FsColors) 
         Box(Modifier.padding(vertical = 10.dp).width(48.dp).height(2.dp).background(bc.gold.copy(alpha = 0.6f)))
         Text("Read together. Pray together. Study together.", color = bc.inkSoft, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(14.dp)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(24.dp)).padding(16.dp)) {
             LabeledField("Display Name", name, { name = it }, "Your name", max = 40, serif = true, tag = "claim-name")
             LabeledField("@username", username, { username = it.trim() }, "3 to 24 letters, numbers, _ or -", max = 25, lower = true, tag = "claim-username", onDone = { c.social.claim(name, username) })
             Spacer(Modifier.height(6.dp))

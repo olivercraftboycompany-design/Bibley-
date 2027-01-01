@@ -76,7 +76,7 @@ private fun StatTiles(s: MemStats) {
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Triple(s.due, "Due today", s.due > 0), Triple(s.fresh + s.learning, "Learning", false), Triple(s.learned, "Learned", false), Triple(s.mastered, "Mastered", false))
             .forEach { (n, l, hot) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, c.border, RoundedCornerShape(14.dp)).background(c.surface.copy(alpha = 0.5f))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).border(1.dp, c.border, RoundedCornerShape(24.dp)).background(c.surface.copy(alpha = 0.5f))
                     .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("$n", fontFamily = BibleyFonts.Fraunces, fontSize = 22.sp, color = if (hot) PlanColors.goldSoft() else c.ink)
                     Text(l, fontSize = 11.5.sp, color = c.inkSoft, maxLines = 1, fontFamily = BibleyFonts.SourceSerif)
@@ -119,7 +119,7 @@ fun MemoryListScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
     PlanPage("Memory verses", onBack = { nav.back() }, toast = toast) {
         if (cs.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(32.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                     Icon(PlanIcons.Brain, null, tint = c.gold, modifier = Modifier.size(28.dp))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -152,14 +152,14 @@ fun MemoryListScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
 @Composable
 private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(ref, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = c.ink)
             Muted(sub)
         }
         val tag = when (kind) { "new" -> "New"; "learning" -> "Learning"; "mastered" -> "Mastered"; else -> "Learned" }
-        val shape = RoundedCornerShape(20.dp)
+        val shape = RoundedCornerShape(28.dp)
         Text(tag, Modifier.clip(shape).background(if (kind == "mastered") c.gold else Color.Transparent)
             .border(1.dp, if (kind == "new" || kind == "mastered") c.gold.copy(alpha = 0.5f) else c.border, shape).padding(horizontal = 8.dp, vertical = 3.dp),
             fontSize = 11.sp, fontFamily = BibleyFonts.SourceSerif,
@@ -172,7 +172,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
 @Composable
 internal fun BibleyField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, onDone: (() -> Unit)? = null) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     BasicTextField(value, onChange, modifier.clip(shape).background(pillFill()).pillOutline(shape).padding(horizontal = 12.dp, vertical = 10.dp),
         textStyle = TextStyle(color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(c.gold), minLines = minLines,
         singleLine = minLines == 1,
@@ -319,10 +319,10 @@ fun ReviewScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = reme
             Muted(if (left > 0) "$left left" + (if (sess.done > 0) " $DOT ${sess.done} done" else "") else "${sess.done} done")
         }
         // mode picker (.mv-modes)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(3.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).border(1.dp, c.border, RoundedCornerShape(22.dp)).padding(3.dp)) {
             MemoryVerses.MODES.forEach { (m, label) ->
                 val on = prefs.mode == m
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
                     .clickable(role = Role.Tab) { scope.launch { env.memory.setPrefs(mapOf("mode" to JsonPrimitive(m))) } }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center) {
                     Text(label, fontSize = 12.5.sp, color = if (on) c.gold else c.inkSoft, fontFamily = BibleyFonts.SourceSerif, maxLines = 1, textAlign = TextAlign.Center)
@@ -388,7 +388,7 @@ fun ReviewScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = reme
                     }
                 }
                 else -> {
-                    Column(Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, c.border, RoundedCornerShape(14.dp))
+                    Column(Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, c.border, RoundedCornerShape(24.dp))
                         .clickable(role = Role.Button) { revealed = true }.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(PlanIcons.Eye, null, tint = c.gold, modifier = Modifier.size(26.dp))
                         Spacer(Modifier.height(8.dp))
@@ -403,7 +403,7 @@ fun ReviewScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = reme
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MemoryVerses.GRADES.forEachIndexed { i, (g, name) ->
                     val sug = suggest == g
-                    val shape = RoundedCornerShape(12.dp)
+                    val shape = RoundedCornerShape(22.dp)
                     Column(Modifier.weight(1f).clip(shape).border(if (sug) 2.dp else 1.dp, if (sug) c.gold else c.border, shape)
                         .clickable(role = Role.Button) { grade(g) }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(name, fontFamily = BibleyFonts.Fraunces, fontSize = 15.sp, color = PlanColors.grade(g))
@@ -413,7 +413,7 @@ fun ReviewScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = reme
             }
         }
         if (sess.hist.isNotEmpty()) {
-            Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) {
+            Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) {
                 val u = sess.undo() ?: return@clickable
                 scope.launch { env.memory.undoGrade(u.prev); tick++ }
             }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -456,7 +456,7 @@ private fun ReviewDone(nav: Navigator, env: PlansEnv, sess: ReviewSession) {
     val now = env.clock.now()
     val s = env.memory.stats(MemoryVerses.deck(deckRaw), MemoryVerses.prefs(prefsRaw), now)
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(32.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             Icon(PlanIcons.Check, null, tint = c.gold, modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.height(10.dp))

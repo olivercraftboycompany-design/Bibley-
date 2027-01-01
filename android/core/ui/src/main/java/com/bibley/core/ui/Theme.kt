@@ -100,10 +100,10 @@ object BibleyFonts {
 
 /** Ember's rounding for Material components that use theme shapes. Buttons are already full pills. */
 val BibleyShapes = Shapes(
-    extraSmall = RoundedCornerShape(14.dp),
-    small = RoundedCornerShape(18.dp),
-    medium = RoundedCornerShape(28.dp),
-    large = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(28.dp),
+    medium = RoundedCornerShape(32.dp),
+    large = RoundedCornerShape(32.dp),
     extraLarge = RoundedCornerShape(32.dp),
 )
 

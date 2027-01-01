@@ -129,7 +129,7 @@ internal fun VerseWallpaperPage(c: SettingsController, nav: Navigator, args: Map
         }
         val (ow, oh) = VerseImage.size(o.format, phone)
         Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
-            val mod = Modifier.heightIn(max = 420.dp).aspectRatio(ow.toFloat() / oh).clip(RoundedCornerShape(14.dp)).border(1.dp, col.border, RoundedCornerShape(14.dp))
+            val mod = Modifier.heightIn(max = 420.dp).aspectRatio(ow.toFloat() / oh).clip(RoundedCornerShape(24.dp)).border(1.dp, col.border, RoundedCornerShape(24.dp))
             val p = preview
             if (p != null) Image(p, "Verse image preview", contentScale = ContentScale.Fit, modifier = mod)
             else Box(mod.background(col.surface))
@@ -140,10 +140,10 @@ internal fun VerseWallpaperPage(c: SettingsController, nav: Navigator, args: Map
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Backgrounds.all.forEachIndexed { i, bg ->
                     val on = bg.id == o.bg
-                    Column(Modifier.width(78.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Column(Modifier.width(78.dp).clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
                         .clickable(role = Role.RadioButton) { set(o.copy(bg = bg.id)) }.semantics { contentDescription = bg.name }.padding(5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(90f / 120f).clip(RoundedCornerShape(6.dp)).background(col.surface)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(90f / 120f).clip(RoundedCornerShape(10.dp)).background(col.surface)) {
                             swatches.getOrNull(i)?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
                             if (bg.isNew) Text("NEW", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = col.onGold,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).clip(RoundedCornerShape(4.dp)).background(col.gold).padding(horizontal = 4.dp, vertical = 1.dp))
@@ -199,7 +199,7 @@ internal fun VerseWallpaperPage(c: SettingsController, nav: Navigator, args: Map
 @Composable
 private fun CheckRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val col = Bibley.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Checkbox) { onChange(!on) }.padding(vertical = 2.dp).semantics { contentDescription = label },
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Checkbox) { onChange(!on) }.padding(vertical = 2.dp).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(on, onChange, colors = CheckboxDefaults.colors(checkedColor = col.gold, uncheckedColor = col.border, checkmarkColor = col.onGold), modifier = Modifier.size(40.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = col.ink)

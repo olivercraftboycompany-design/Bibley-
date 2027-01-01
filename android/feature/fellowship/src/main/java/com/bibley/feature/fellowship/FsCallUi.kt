@@ -87,7 +87,7 @@ internal fun CallRoom(c: FellowshipController, fc: FsColors, now: () -> Long, on
             if (scr != null) {
                 val v = k.media.video
                 Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)) { if (v != null) v(scr.second, false, Modifier.fillMaxSize()) }
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp)).background(Color.Black)) { if (v != null) v(scr.second, false, Modifier.fillMaxSize()) }
                     val sp = k.people.firstOrNull { it.username == scr.first }
                     Text((sp?.name ?: "@" + scr.first) + " is sharing their screen", fontSize = 12.5.sp, color = bc.inkSoft, modifier = Modifier.padding(top = 5.dp))
                 }
@@ -137,7 +137,7 @@ internal fun CallRoom(c: FellowshipController, fc: FsColors, now: () -> Long, on
 private fun CallRowBox(label: String?, content: @Composable () -> Unit) {
     val bc = Bibley.colors
     val fc = FsColors(bc)
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(12.dp)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf).border(1.dp, fc.hair, RoundedCornerShape(22.dp)).padding(12.dp)) {
         if (label != null) Text(label.uppercase(), fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces, modifier = Modifier.padding(bottom = 6.dp))
         content()
     }
@@ -152,12 +152,12 @@ private fun Tile(c: FellowshipController, p: CallPerson, ringing: Boolean, me: S
     val st = if (p.username == me || ringing) "" else when (k.peerState(p.username)) { "connected" -> ""; "failed" -> " \u00b7 No audio"; else -> " \u00b7 Connecting" }
     val muted = k.isMuted(p)
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(fc.surf).border(2.dp, if (speaking) CallGreen else fc.hair, RoundedCornerShape(16.dp)).padding(10.dp)
+        modifier.clip(RoundedCornerShape(24.dp)).background(fc.surf).border(2.dp, if (speaking) CallGreen else fc.hair, RoundedCornerShape(24.dp)).padding(10.dp)
             .semantics { contentDescription = p.name + (if (speaking) ", speaking" else "") + (if (ringing) ", ringing" else if (muted) ", muted" else "") }.testTag("tile-${p.username}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val v = k.media.video
-        if (cam != null && v != null) Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) { v(cam, p.username == me, Modifier.fillMaxSize()) }
+        if (cam != null && v != null) Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(22.dp)).background(Color.Black)) { v(cam, p.username == me, Modifier.fillMaxSize()) }
         else Box(Modifier.padding(vertical = 8.dp)) { Avatar(p.name, p.username, p.username == me, 64.dp, fc) }
         Text(p.name, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = bc.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         Text("@${p.username}" + (if (p.username == me) " \u00b7 You" else "") + st, fontSize = 11.5.sp, color = bc.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -178,7 +178,7 @@ private fun CallDock(c: FellowshipController, fc: FsColors) {
     val k = c.calls
     val bc = Bibley.colors
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(RoundedCornerShape(22.dp)).background(fc.rail).padding(horizontal = 8.dp, vertical = 8.dp).testTag("call-dock"),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(RoundedCornerShape(28.dp)).background(fc.rail).padding(horizontal = 8.dp, vertical = 8.dp).testTag("call-dock"),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (k.media.available) DockBtn(if (k.camOn) FsIcons.Cam else FsIcons.CamOff, if (k.camOn) "Turn Off Camera" else "Turn On Camera", on = k.camOn, pressed = k.camOn) { k.toggleCamera() }
@@ -225,7 +225,7 @@ internal fun IncomingCard(c: FellowshipController, fc: FsColors) {
     val u = k.caller
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.TopCenter) {
         Row(
-            Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(20.dp)).padding(14.dp)
+            Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(28.dp)).padding(14.dp)
                 .semantics { contentDescription = "Incoming call" }.testTag("ring-card"),
             verticalAlignment = Alignment.CenterVertically,
         ) {

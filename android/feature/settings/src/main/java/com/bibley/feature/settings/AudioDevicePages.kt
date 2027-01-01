@@ -62,7 +62,7 @@ internal fun AudioPage(c: SettingsController, nav: Navigator) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsOptions.voices.forEach { v ->
                     val on = v.id == s.voiceId
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
                         .background(col.surface).clickable(role = Role.RadioButton) { c.write(nav) { patch(SettingsKeys.VOICE, mapOf("voice" to v.id, "asked" to true)) } }
                         .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -151,7 +151,7 @@ internal fun DevicePage(c: SettingsController, nav: Navigator) {
 @Composable
 internal fun TimeChip(label: String, mins: Int, modifier: Modifier, onClick: () -> Unit) {
     val col = Bibley.colors
-    Column(modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, col.border, RoundedCornerShape(8.dp)).background(col.background)
+    Column(modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, col.border, RoundedCornerShape(16.dp)).background(col.background)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall)
         Text(niceTime(mins), fontSize = 16.sp, fontFamily = BibleyFonts.SourceSerif, color = col.ink)
@@ -164,7 +164,7 @@ internal fun TimeDialog(title: String, mins: Int, onDismiss: () -> Unit, onPick:
     val col = Bibley.colors
     val st = rememberTimePickerState(initialHour = mins / 60, initialMinute = mins % 60, is24Hour = false)
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(6.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
+        Surface(shape = RoundedCornerShape(10.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp))
                 TimePicker(st, colors = TimePickerDefaults.colors(

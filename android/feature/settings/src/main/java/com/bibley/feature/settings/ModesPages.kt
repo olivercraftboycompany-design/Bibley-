@@ -69,8 +69,8 @@ internal fun ModesPage(c: SettingsController, nav: Navigator) {
         Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Modes.all.forEach { m ->
                 val on = s.mode == m.id
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) col.gold.copy(alpha = 0.08f) else col.surface)
-                    .border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (on) col.gold.copy(alpha = 0.08f) else col.surface)
+                    .border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))) {
                     Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { c.applyMode(nav, if (on) "" else m.id) }
                         .semantics { contentDescription = m.name + " mode" }.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {

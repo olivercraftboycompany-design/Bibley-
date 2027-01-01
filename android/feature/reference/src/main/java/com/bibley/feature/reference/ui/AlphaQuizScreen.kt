@@ -120,8 +120,8 @@ fun AlphaQuizScreen(
                                         val isRight = o == l
                                         val border = when { done && isRight -> c.gold; done && idx == picked -> Color(0xFFD0573F); else -> c.border }
                                         Box(
-                                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (done && isRight) c.gold else c.surface)
-                                                .border(1.dp, border, RoundedCornerShape(12.dp))
+                                            Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (done && isRight) c.gold else c.surface)
+                                                .border(1.dp, border, RoundedCornerShape(22.dp))
                                                 .clickable(enabled = !done, role = Role.Button) {
                                                     picked = idx
                                                     val ok = isRight

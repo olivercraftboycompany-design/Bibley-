@@ -207,7 +207,7 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
                             val from = remember(s, id, d.title.text) { NoteLinks.backlinks(s, id, d.title.text.trim()) }
                             if (from.isEmpty()) Text("No notes link here yet. Type [[ in another note to link to this one.", style = MaterialTheme.typography.bodySmall)
                             from.forEach { b ->
-                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { c0.open(b.note) }.padding(vertical = 6.dp).semantics { contentDescription = "Linked from " + b.note.title }) {
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { c0.open(b.note) }.padding(vertical = 6.dp).semantics { contentDescription = "Linked from " + b.note.title }) {
                                     Text(b.note.title.ifEmpty { "Untitled" } + if (b.note.archive) " (archived)" else "", style = MaterialTheme.typography.bodyMedium)
                                     Text(b.snippet, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                 }

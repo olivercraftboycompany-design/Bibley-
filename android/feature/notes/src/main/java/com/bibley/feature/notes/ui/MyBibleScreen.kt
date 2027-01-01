@@ -184,9 +184,9 @@ fun LegendContent(s: MyBibleState, names: MutableMap<String, String>, onShow: (S
         val n = s.colorCounts
         HighlightColors.ALL.forEach { k ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Color(HighlightColors.hex(k))))
+                Box(Modifier.size(26.dp).clip(RoundedCornerShape(10.dp)).background(Color(HighlightColors.hex(k))))
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp)).background(c.background).padding(horizontal = 10.dp, vertical = 9.dp)) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp)).background(c.background).padding(horizontal = 10.dp, vertical = 9.dp)) {
                     if (names[k].isNullOrEmpty()) Text(HighlightColors.DEFAULT_NAMES.getValue(k), color = c.inkSoft, style = MaterialTheme.typography.bodyMedium)
                     BasicTextField(names[k].orEmpty(), { if (it.length <= 24) names[k] = it }, singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink), cursorBrush = SolidColor(c.gold),

@@ -124,14 +124,14 @@ fun MarkdownView(
                         b.cites.forEach { rich("\u2014 $it", base.copy(fontSize = 14.sp, color = c.inkSoft)) }
                     }
                 }
-                is Markdown.Callout -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.gold.copy(alpha = .10f))
-                    .border(1.dp, c.gold.copy(alpha = .35f), RoundedCornerShape(6.dp)).padding(12.dp)) {
+                is Markdown.Callout -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.gold.copy(alpha = .10f))
+                    .border(1.dp, c.gold.copy(alpha = .35f), RoundedCornerShape(10.dp)).padding(12.dp)) {
                     Text(b.label, style = MaterialTheme.typography.titleSmall.copy(color = c.gold))
                     b.lines.forEach { if (it.isBlank()) Spacer(Modifier.height(6.dp)) else rich(it) }
                 }
                 Markdown.Rule -> HorizontalDivider(Modifier.padding(vertical = 12.dp), color = c.border)
                 is Markdown.Code -> Text(b.text, style = base.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
-                    modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.border.copy(alpha = .35f)).padding(10.dp))
+                    modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.border.copy(alpha = .35f)).padding(10.dp))
                 is Markdown.Table -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().border(1.dp, c.border)) {
                     b.rows.forEachIndexed { i, row ->
                         Row(Modifier.fillMaxWidth().background(if (i == 0) c.border.copy(alpha = .3f) else Color.Transparent)) {

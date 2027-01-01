@@ -105,7 +105,7 @@ fun ProgressScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = re
                         }
                         Spacer(Modifier.width(10.dp))
                     }
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { from = if (view == "home") "home" else "mark"; b = x.b; view = "book" }
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { from = if (view == "home") "home" else "mark"; b = x.b; view = "book" }
                         .padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(PlanMakerNames.bname(x.b), color = c.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif)
@@ -134,7 +134,7 @@ fun ProgressScreen(nav: Navigator, args: Map<String, String>, env: PlansEnv = re
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(Triple("ot", "Old Testament", st.ot), Triple("nt", "New Testament", st.nt)).forEach { (k, t, x) ->
-                        val shape = RoundedCornerShape(14.dp)
+                        val shape = RoundedCornerShape(24.dp)
                         Column(Modifier.weight(1f).clip(shape).border(1.dp, if (tab == k) c.gold else c.border, shape).background(if (tab == k) c.gold.copy(alpha = 0.08f) else Color.Transparent)
                             .clickable(role = Role.Tab) { tab = k }.padding(12.dp)) {
                             Text(t, color = c.inkSoft, fontSize = 12.sp, fontFamily = BibleyFonts.SourceSerif)
@@ -221,7 +221,7 @@ private fun Grid(cells: List<Cell>, onTap: (Int) -> Unit, onHold: ((Int) -> Unit
     val c = Bibley.colors; val haptic = LocalHapticFeedback.current
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cells.forEachIndexed { i, x ->
-            val shape = RoundedCornerShape(8.dp)
+            val shape = RoundedCornerShape(16.dp)
             Box(Modifier.size(44.dp).clip(shape).background(if (x.full) c.gold else Color.Transparent).border(1.dp, if (x.full || x.part > 0) c.gold else c.border, shape)
                 .combinedClickable(onClick = { onTap(i) }, onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h(i) } })
                 .semantics { contentDescription = x.desc }, contentAlignment = Alignment.Center) {

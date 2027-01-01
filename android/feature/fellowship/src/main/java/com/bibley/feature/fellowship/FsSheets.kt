@@ -66,8 +66,8 @@ internal fun SheetFrame(title: String, onClose: () -> Unit, tag: String = "sheet
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onClose))
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(bc.surface)
-                .border(1.dp, bc.border, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.testTag(tag),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(bc.surface)
+                .border(1.dp, bc.border, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.testTag(tag),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).width(38.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(bc.border))
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +86,7 @@ internal fun SheetFrame(title: String, onClose: () -> Unit, tag: String = "sheet
 internal fun XRow(icon: ImageVector, label: String, danger: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val bc = Bibley.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).let { if (tag != null) it.testTag(tag) else it },
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).let { if (tag != null) it.testTag(tag) else it },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = if (danger) bc.danger else bc.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(14.dp))
@@ -137,7 +137,7 @@ private fun MessageSheet(c: FellowshipController, sh: Sheet.Message, close: () -
                 SecHead(t)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     list.forEach { e ->
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { close(); c.toggleReaction(m.id, e) }.semantics { contentDescription = "React with $e" }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { close(); c.toggleReaction(m.id, e) }.semantics { contentDescription = "React with $e" }, contentAlignment = Alignment.Center) {
                             Text(e, fontSize = 22.sp)
                         }
                     }
@@ -197,7 +197,7 @@ private fun ReportSheet(c: FellowshipController, sh: Sheet.Report, close: () -> 
             }
         }
         Text("ANYTHING ELSE? (OPTIONAL)", fontSize = 11.sp, letterSpacing = 1.2.sp, color = bc.inkSoft, fontFamily = BibleyFonts.Fraunces, modifier = Modifier.padding(top = 10.dp, bottom = 5.dp))
-        BasicTextField(note, { note = it.take(1000) }, Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(12.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(12.dp)).padding(12.dp),
+        BasicTextField(note, { note = it.take(1000) }, Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(22.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(22.dp)).padding(12.dp),
             textStyle = TextStyle(color = bc.ink, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif), cursorBrush = SolidColor(bc.gold),
             decorationBox = { inner -> Box { if (note.isEmpty()) Text("What happened", color = fc.faint, fontSize = 15.sp); inner() } })
         Spacer(Modifier.height(12.dp))
@@ -338,7 +338,7 @@ internal fun DialogHost(ui: FsUi) {
     var text by remember(d) { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { ui.dialog = null }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(6.dp))
+            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bc.surface).border(1.dp, bc.border, RoundedCornerShape(10.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.padding(20.dp).testTag("dialog"),
         ) {
             Text(d.title, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = bc.ink)
@@ -346,7 +346,7 @@ internal fun DialogHost(ui: FsUi) {
             Text(d.message, fontSize = 14.5.sp, lineHeight = 21.sp, color = bc.inkSoft, fontFamily = BibleyFonts.SourceSerif)
             if (d.prompt) {
                 Spacer(Modifier.height(10.dp))
-                BasicTextField(text, { text = it.take(300) }, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(10.dp)).padding(12.dp).testTag("dialog-input"),
+                BasicTextField(text, { text = it.take(300) }, Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(fc.surf2).border(1.dp, fc.hair, RoundedCornerShape(20.dp)).padding(12.dp).testTag("dialog-input"),
                     textStyle = TextStyle(color = bc.ink, fontSize = 15.sp), cursorBrush = SolidColor(bc.gold), singleLine = true,
                     decorationBox = { inner -> Box { if (text.isEmpty()) Text(d.placeholder, color = fc.faint, fontSize = 15.sp); inner() } })
             }
@@ -361,7 +361,7 @@ internal fun DialogHost(ui: FsUi) {
 
 @Composable
 private fun DialogBtn(label: String, color: Color, tag: String? = null, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp).let { if (tag != null) it.testTag(tag) else it }, contentAlignment = Alignment.Center) {
+    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp).let { if (tag != null) it.testTag(tag) else it }, contentAlignment = Alignment.Center) {
         Text(label, color = color, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
     }
 }

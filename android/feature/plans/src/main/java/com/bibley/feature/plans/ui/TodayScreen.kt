@@ -141,9 +141,9 @@ internal fun VotdCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
         when (val s = state) {
             VotdUi.Loading -> {
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(6.dp)).background(c.inkSoft.copy(alpha = 0.15f)))
+                Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(10.dp)).background(c.inkSoft.copy(alpha = 0.15f)))
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth(0.7f).height(16.dp).clip(RoundedCornerShape(6.dp)).background(c.inkSoft.copy(alpha = 0.15f)))
+                Box(Modifier.fillMaxWidth(0.7f).height(16.dp).clip(RoundedCornerShape(10.dp)).background(c.inkSoft.copy(alpha = 0.15f)))
                 Spacer(Modifier.height(10.dp))
                 Text(ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 15.sp)
             }
@@ -220,11 +220,11 @@ internal fun WisdomStreak(n: Int) {
 internal fun WisdomPassage(p: Wisdom.Passage, onRef: () -> Unit) {
     val c = Bibley.colors
     Text("\u201c${p.text}\u201d", Modifier.padding(top = 10.dp, bottom = 6.dp), fontFamily = BibleyFonts.SourceSerif, fontSize = 17.sp, lineHeight = 27.sp, color = c.ink)
-    Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onRef).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onRef).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 15.sp)
         Muted(" · WEB")
     }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(c.ink.copy(alpha = 0.035f)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(24.dp)).background(c.ink.copy(alpha = 0.035f)).padding(12.dp)) {
         Text("REFLECTION", color = c.inkSoft, fontSize = 10.5.sp, letterSpacing = 1.4.sp, fontFamily = BibleyFonts.Fraunces)
         Spacer(Modifier.height(3.dp))
         Text(p.note, color = c.ink, fontSize = 15.sp, lineHeight = 22.sp, fontFamily = BibleyFonts.SourceSerif)

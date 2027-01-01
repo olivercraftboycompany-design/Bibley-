@@ -71,12 +71,12 @@ internal fun GuideVideo(c: SettingsController) {
     if (errorNote) Note("The video needs an internet connection")
     if (failed) return
     val col = Bibley.colors
-    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Settings guide", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text("Video \u00b7 13 min", style = MaterialTheme.typography.bodySmall)
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
             if (playing) {
                 c.platform.Video(GUIDE_VIDEO, onError = { failed = true; errorNote = true }, modifier = Modifier.fillMaxSize())
             } else {
@@ -114,7 +114,7 @@ internal fun TipsPage(c: SettingsController, nav: Navigator) {
         Text(if (hits.size == 1) "1 tip" else "${hits.size} tips", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         if (hits.isEmpty()) Note("No tips match \u201c${TipsState.query}\u201d")
         hits.forEach { t ->
-            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
                     Text(SettingsContent.catName(t.cat), style = MaterialTheme.typography.labelSmall, color = col.gold)
@@ -154,7 +154,7 @@ internal fun PrivacyPage(c: SettingsController, nav: Navigator) {
     val s = c.state() ?: return
     val col = Bibley.colors
     SettingsPage("Privacy", onBack = { nav.back() }) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(16.dp)) {
             SettingsContent.privacy.forEachIndexed { i, p ->
                 val heading = i > 0 && p.startsWith("**") && p.endsWith("**") && p.count { it == '*' } == 4
                 if (heading) Text(p.trim('*'), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
@@ -181,7 +181,7 @@ internal fun AboutPage(c: SettingsController, nav: Navigator) {
     val scope = rememberCoroutineScope()
     SettingsPage("About", onBack = { nav.back() }) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(col.gold.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(24.dp)).background(col.gold.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
                 Icon(SIcons.Book, null, tint = col.gold, modifier = Modifier.size(34.dp))
             }
             Text("Bibley", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 10.dp))

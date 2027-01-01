@@ -87,7 +87,7 @@ private fun SecretField(value: String, onChange: (String) -> Unit, label: String
     Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
     BasicTextField(value, { if (it.length <= 80) onChange(it) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink), cursorBrush = SolidColor(c.gold),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp)).background(c.surface).padding(12.dp).semantics { contentDescription = label })
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp)).background(c.surface).padding(12.dp).semantics { contentDescription = label })
 }
 
 /** The web's passcodeBox (lock, unlock, remove). */
@@ -330,7 +330,7 @@ private fun FeedbackSheet(c0: NotebookController, nav: Navigator, platform: Note
                     if (f.scripture.isNotEmpty()) {
                         SectionLabel("Scripture alignment")
                         f.scripture.forEach { sn ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { c0.sheet = null; nav.openVerse(sn.r.ref) }.padding(vertical = 6.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { c0.sheet = null; nav.openVerse(sn.r.ref) }.padding(vertical = 6.dp)) {
                                 Text((if (sn.how == "challenges") "Challenges" else "Supports") + " \u00b7 " + sn.r.label, style = MaterialTheme.typography.labelMedium, color = c.gold)
                                 if (sn.why.isNotEmpty()) Text(sn.why, style = MaterialTheme.typography.bodySmall)
                                 Text("\u201c" + (if (sn.text.length > 170) sn.text.take(168) + "\u2026" else sn.text) + "\u201d KJV", style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic))

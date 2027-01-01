@@ -136,7 +136,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
                 if (c.badge.isNotEmpty()) Text(c.badge, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("ai-badge"))
             }
             // The web's "Call" button in the AI panel head (bibley-call.js addButtons).
-            if (onCall != null) Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, col.gold), color = Color.Transparent,
+            if (onCall != null) Surface(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, col.gold), color = Color.Transparent,
                 modifier = Modifier.clickable(onClick = onCall).testTag("ai-call").semantics { contentDescription = "Call Bibley" }) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Ic2.CallPhone, null, tint = col.gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
@@ -165,7 +165,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
 
         // Ask box (the web's #aiChatForm).
         Row(Modifier.fillMaxWidth().background(col.surface).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(10.dp)).background(col.background, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Box(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(20.dp)).background(col.background, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 if (input.isEmpty()) Text("Ask grounded in scripture\u2026", style = MaterialTheme.typography.bodyMedium, color = col.inkSoft)
                 BasicTextField(input, { input = it }, enabled = !c.busy, textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink),
                     cursorBrush = SolidColor(col.gold), maxLines = 5, modifier = Modifier.fillMaxWidth().testTag("ai-input"),
@@ -174,7 +174,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
             }
             Spacer(Modifier.width(8.dp))
             val canSend = input.isNotBlank() && c.ready
-            Surface(shape = RoundedCornerShape(10.dp), color = if (c.busy || canSend) col.gold else col.border,
+            Surface(shape = RoundedCornerShape(20.dp), color = if (c.busy || canSend) col.gold else col.border,
                 modifier = Modifier.size(44.dp).testTag(if (c.busy) "ai-stop" else "ai-send").clickable(enabled = c.busy || canSend) {
                     if (c.busy) c.stop() else { c.send(input); input = "" }
                 }.semantics { contentDescription = if (c.busy) "Stop" else "Send" }) {
@@ -190,10 +190,10 @@ private fun ModeBar(c: ChatController, onModels: () -> Unit) {
     val col = Bibley.colors
     val modes = buildList { add(ChatMode.CLOUD); add(ChatMode.ON_DEVICE); if (c.phoneAvailable) add(ChatMode.PHONE) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(3.dp)) {
+        Row(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(3.dp)) {
             modes.forEach { m ->
                 val on = c.mode == m
-                Row(Modifier.weight(1f).background(if (on) col.gold else Color.Transparent, RoundedCornerShape(8.dp))
+                Row(Modifier.weight(1f).background(if (on) col.gold else Color.Transparent, RoundedCornerShape(16.dp))
                     .clickable { c.setMode(m) }.padding(vertical = 7.dp).testTag("mode-${m.web}")
                     .semantics { contentDescription = m.label + if (on) ", on" else "" },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +205,7 @@ private fun ModeBar(c: ChatController, onModels: () -> Unit) {
             }
         }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(38.dp).border(1.dp, col.border, RoundedCornerShape(10.dp)).clickable(onClick = onModels)
+        Box(Modifier.size(38.dp).border(1.dp, col.border, RoundedCornerShape(20.dp)).clickable(onClick = onModels)
             .semantics { contentDescription = "Offline AI models" }, contentAlignment = Alignment.Center) {
             Icon(AiIcons.Download, null, tint = col.inkSoft, modifier = Modifier.size(18.dp))
         }
@@ -221,7 +221,7 @@ private fun ConvoBar(c: ChatController, onPick: () -> Unit) {
     val col = Bibley.colors
     val title = c.conversations.firstOrNull { it.id == c.activeId }?.title ?: "Conversation"
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(8.dp)).background(col.surface, RoundedCornerShape(8.dp))
+        Row(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(16.dp)).background(col.surface, RoundedCornerShape(16.dp))
             .clickable(onClick = onPick).padding(horizontal = 10.dp, vertical = 9.dp).testTag("convo-select"), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleSmall.copy(fontFamily = BibleyFonts.Fraunces), maxLines = 1, modifier = Modifier.weight(1f))
             Text("\u25be", color = col.inkSoft)
@@ -243,7 +243,7 @@ private fun Bubble(m: UiMessage, isLast: Boolean, c: ChatController, onChip: (St
     val user = m.role == "user"
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
         Surface(
-            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = if (user) 12.dp else 4.dp, bottomEnd = if (user) 4.dp else 12.dp),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (user) 22.dp else 6.dp, bottomEnd = if (user) 6.dp else 22.dp),
             color = if (user) col.gold else col.surface, border = if (user) null else BorderStroke(1.dp, col.border),
             modifier = Modifier.widthIn(max = 340.dp).testTag(if (user) "msg-user" else "msg-ai"),
         ) {
@@ -253,7 +253,7 @@ private fun Bubble(m: UiMessage, isLast: Boolean, c: ChatController, onChip: (St
                     Text(answerText(m.content.body, c), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 23.sp))
                     m.content.sources.forEach { s ->
                         Spacer(Modifier.height(8.dp))
-                        Column(Modifier.fillMaxWidth().border(1.dp, col.border, RoundedCornerShape(8.dp)).padding(8.dp)) {
+                        Column(Modifier.fillMaxWidth().border(1.dp, col.border, RoundedCornerShape(16.dp)).padding(8.dp)) {
                             Text(s.ref, style = MaterialTheme.typography.titleSmall, color = col.gold)
                             Text(s.text, style = MaterialTheme.typography.bodySmall)
                         }
@@ -261,7 +261,7 @@ private fun Bubble(m: UiMessage, isLast: Boolean, c: ChatController, onChip: (St
                     m.content.notes.forEach { n -> Spacer(Modifier.height(6.dp)); Text(n, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("ai-note")) }
                     if (m.actions.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         m.actions.forEach { a ->
-                            Surface(shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, col.gold), color = Color.Transparent,
+                            Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, col.gold), color = Color.Transparent,
                                 modifier = Modifier.clickable { c.act(a, m.key) }) {
                                 Text(a.label, color = col.gold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
@@ -273,7 +273,7 @@ private fun Bubble(m: UiMessage, isLast: Boolean, c: ChatController, onChip: (St
         if (isLast && !user && m.content.chips.isNotEmpty()) {
             Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 m.content.chips.forEach { q ->
-                    Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, col.border), color = col.surface,
+                    Surface(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, col.border), color = col.surface,
                         modifier = Modifier.clickable { onChip(q) }.testTag("ai-chip")) {
                         Text(q, style = MaterialTheme.typography.bodySmall.copy(color = col.ink), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                     }
@@ -319,7 +319,7 @@ private fun answerText(body: List<Seg>, c: ChatController): AnnotatedString {
 @Composable
 private fun LiveBubble(text: String?, status: String?) {
     val col = Bibley.colors
-    Surface(shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 4.dp), color = col.surface,
+    Surface(shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 6.dp), color = col.surface,
         border = BorderStroke(1.dp, col.border), modifier = Modifier.widthIn(max = 340.dp).testTag("ai-live")) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             if (!text.isNullOrBlank()) {
@@ -336,7 +336,7 @@ private fun ConvoPicker(c: ChatController, onClose: () -> Unit) {
     var renaming by remember { mutableStateOf<Conversation?>(null) }
     var deleting by remember { mutableStateOf<Conversation?>(null) }
     Dialog(onDismissRequest = onClose) {
-        Surface(shape = RoundedCornerShape(6.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
+        Surface(shape = RoundedCornerShape(10.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
             Column(Modifier.padding(vertical = 12.dp).heightIn(max = 520.dp)) {
                 Text("Conversations", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -360,12 +360,12 @@ private fun ConvoPicker(c: ChatController, onClose: () -> Unit) {
     renaming?.let { cv ->
         var t by remember(cv.id) { mutableStateOf(cv.title) }
         Dialog(onDismissRequest = { renaming = null }) {
-            Surface(shape = RoundedCornerShape(6.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
+            Surface(shape = RoundedCornerShape(10.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
                 Column(Modifier.padding(20.dp).fillMaxWidth()) {
                     Text("Rename chat", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(10.dp))
                     BasicTextField(t, { t = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink), cursorBrush = SolidColor(col.gold),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, col.border, RoundedCornerShape(8.dp)).padding(10.dp).testTag("rename-input"))
+                        modifier = Modifier.fillMaxWidth().border(1.dp, col.border, RoundedCornerShape(16.dp)).padding(10.dp).testTag("rename-input"))
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { renaming = null }) { Text("Cancel", color = col.inkSoft) }

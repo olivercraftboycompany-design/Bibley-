@@ -74,7 +74,7 @@ internal fun PaletteField(c: SettingsController, nav: Navigator, s: AppSettings)
         }
         if (th == "custom") {
             Spacer(Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(10.dp), color = col.surface, border = BorderStroke(1.dp, col.border), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = col.surface, border = BorderStroke(1.dp, col.border), modifier = Modifier.fillMaxWidth()) {
                 Column {
                     ColourRow("Main colour", "Buttons, verse numbers and links", cus.accent, true) { edit = "accent" }
                     RowDivider()
@@ -101,7 +101,7 @@ internal fun PaletteField(c: SettingsController, nav: Navigator, s: AppSettings)
 @Composable
 private fun PaletteTile(name: String, on: Boolean, bg: List<Color>, accent: Color, onClick: () -> Unit) {
     val col = Bibley.colors
-    Column(Modifier.width(96.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+    Column(Modifier.width(96.dp).clip(RoundedCornerShape(20.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(20.dp))
         .background(col.surface).clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name }.padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(34.dp).clip(CircleShape).border(1.dp, col.border, CircleShape).background(Brush.linearGradient(bg)), contentAlignment = Alignment.Center) {
@@ -121,7 +121,7 @@ private fun ColourRow(title: String, sub: String?, hex: String, enabled: Boolean
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall)
         }
         Text(hex.uppercase(), fontSize = 12.5.sp, fontFamily = BibleyFonts.SourceSerif, color = col.inkSoft, modifier = Modifier.padding(end = 10.dp))
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, col.border, RoundedCornerShape(8.dp)).background(if (enabled) hexColor(hex) else hexColor(hex).copy(alpha = 0.35f)))
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, col.border, RoundedCornerShape(16.dp)).background(if (enabled) hexColor(hex) else hexColor(hex).copy(alpha = 0.35f)))
     }
 }
 
@@ -139,10 +139,10 @@ internal fun ColourDialog(title: String, start: String, onDismiss: () -> Unit, o
     val hex = Hsv.toHex(h, sat, v)
     fun setHex(x: String) { val a = Hsv.fromHex(x); h = a[0]; sat = a[1]; v = a[2]; typed = x }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(6.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
+        Surface(shape = RoundedCornerShape(10.dp), color = col.surface, border = BorderStroke(1.dp, col.border)) {
             Column(Modifier.padding(20.dp).fillMaxWidth()) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, col.border, RoundedCornerShape(10.dp)).background(hexColor(hex)))
+                Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, col.border, RoundedCornerShape(20.dp)).background(hexColor(hex)))
                 GradientSlider("Hue", h / 360f, Brush.horizontalGradient((0..6).map { hexColor(Hsv.toHex(it * 60f % 360f, 1f, 1f)).let { c -> if (it == 6) hexColor(Hsv.toHex(0f, 1f, 1f)) else c } })) { h = it * 360f; typed = Hsv.toHex(h, sat, v) }
                 GradientSlider("Colour", sat, Brush.horizontalGradient(listOf(hexColor(Hsv.toHex(h, 0f, v)), hexColor(Hsv.toHex(h, 1f, v))))) { sat = it; typed = Hsv.toHex(h, sat, v) }
                 GradientSlider("Brightness", v, Brush.horizontalGradient(listOf(Color.Black, hexColor(Hsv.toHex(h, sat, 1f))))) { v = it; typed = Hsv.toHex(h, sat, v) }
@@ -150,7 +150,7 @@ internal fun ColourDialog(title: String, start: String, onDismiss: () -> Unit, o
                     Text("Hex", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 10.dp))
                     BasicTextField(typed, { t -> typed = t.take(7); if (Palettes.hex(t) != null) setHex(t.trim().let { if (it.startsWith("#")) it else "#$it" }) }, singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink), cursorBrush = SolidColor(col.gold),
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).border(1.dp, col.border, RoundedCornerShape(8.dp)).background(col.background)
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).border(1.dp, col.border, RoundedCornerShape(16.dp)).background(col.background)
                             .padding(horizontal = 10.dp, vertical = 8.dp).semantics { contentDescription = "Hex colour" })
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

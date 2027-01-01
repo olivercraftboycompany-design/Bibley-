@@ -167,7 +167,7 @@ val LocalInCard = staticCompositionLocalOf { false }
 @Composable
 fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, tinted: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(32.dp)
     Column(
         modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(if (tinted) c.gold.copy(alpha = 0.08f).compositeOver(c.surface) else c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -241,7 +241,7 @@ fun ChapterChip(text: String, done: Boolean, onClick: () -> Unit) {
 /** .fx-bar: the gold progress bar. */
 @Composable
 fun GoldBar(pct: Int, modifier: Modifier = Modifier, height: Dp = 8.dp) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(10.dp)
     Box(modifier.fillMaxWidth().height(height).clip(shape).background(Bibley.colors.ink.copy(alpha = 0.1f))) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(pct.coerceIn(0, 100) / 100f).clip(shape)
             .background(Bibley.colors.gold))
@@ -270,7 +270,7 @@ fun StreakPill(n: Int, onClick: (() -> Unit)? = null) {
 fun StreakRow(n: Int, readToday: Boolean) {
     val c = Bibley.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(pillFill()), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(24.dp)).background(pillFill()), contentAlignment = Alignment.Center) {
             Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -285,7 +285,7 @@ fun StreakRow(n: Int, readToday: Boolean) {
 @Composable
 fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolean = false, lead: @Composable BoxScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(32.dp)
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill()).pillOutline(shape)
             .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)
@@ -332,7 +332,7 @@ fun BoxScope.ToastHost(state: ToastState) {
     val c = Bibley.colors
     LaunchedEffect(state.serial) { if (state.message != null) { delay(2600); state.clear() } }
     AnimatedVisibility(state.message != null, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp), enter = fadeIn(), exit = fadeOut()) {
-        Surface(shape = RoundedCornerShape(12.dp), color = if (c.isDark) c.surface else c.ink, border = BorderStroke(1.dp, c.border)) {
+        Surface(shape = RoundedCornerShape(22.dp), color = if (c.isDark) c.surface else c.ink, border = BorderStroke(1.dp, c.border)) {
             Text(state.message ?: "", Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = if (c.isDark) c.ink else c.background,
                 fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif)
         }

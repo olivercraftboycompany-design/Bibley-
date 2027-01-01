@@ -114,7 +114,7 @@ private fun PlanRow(def: PlanDef, blurb: String, onEdit: (() -> Unit)?, onResume
     val c = Bibley.colors
     PlanCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.background), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(24.dp)).background(c.background), contentAlignment = Alignment.Center) {
                 Icon(PlanIcons.plan(def.icon), null, tint = c.gold, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))

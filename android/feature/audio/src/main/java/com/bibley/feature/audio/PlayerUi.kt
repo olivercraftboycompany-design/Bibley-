@@ -144,12 +144,12 @@ internal fun PlayerBarContent(
                 BarButton(AudioIcons.Voice, "Voice", onVoices)
                 BarButton(AudioIcons.Prev, "Previous verse", onPrev)
                 val playing = s.status == PlayStatus.PLAYING || s.status == PlayStatus.LOADING
-                Box(Modifier.size(width = 52.dp, height = 46.dp).clip(RoundedCornerShape(16.dp)).background(c.gold).clickable(onClick = onPlay).testTag("bar-play"),
+                Box(Modifier.size(width = 52.dp, height = 46.dp).clip(RoundedCornerShape(24.dp)).background(c.gold).clickable(onClick = onPlay).testTag("bar-play"),
                     contentAlignment = Alignment.Center) {
                     Icon(if (playing) AudioIcons.Pause else AudioIcons.Play, contentDescription = if (playing) "Pause" else "Play", tint = bc.bg, modifier = Modifier.size(26.dp))
                 }
                 BarButton(AudioIcons.Next, "Next verse", onNext)
-                Box(Modifier.size(width = 52.dp, height = 40.dp).clip(RoundedCornerShape(12.dp)).background(bc.btn).border(1.dp, c.border, RoundedCornerShape(12.dp))
+                Box(Modifier.size(width = 52.dp, height = 40.dp).clip(RoundedCornerShape(22.dp)).background(bc.btn).border(1.dp, c.border, RoundedCornerShape(22.dp))
                     .clickable(onClick = onSpeed).testTag("bar-speed"), contentAlignment = Alignment.Center) {
                     Text(speedFor(s.rate).second, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.ink)
                 }
@@ -187,7 +187,7 @@ internal fun pillText(wait: String): String = when {
 @Composable
 private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.size(width = 42.dp, height = 40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width = 42.dp, height = 40.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = c.gold, modifier = Modifier.size(22.dp))
     }
 }

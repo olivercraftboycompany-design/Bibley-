@@ -223,14 +223,14 @@ internal fun ChatViewPage(c: SettingsController, nav: Navigator, id: String) {
     SettingsPage(view?.title ?: "Chat", onBack = { nav.back() }) {
         if (view == null) { Group { InfoRow(null, if (failed) "This chat couldn't be opened" else "Loading\u2026") }; return@SettingsPage }
         Note((if (view.kind == "call") "Call" else "Chat") + " \u00b7 " + whenText(view.createdAt))
-        val bubble = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp))
-        if (view.summary.isNotEmpty()) Column(bubble.fillMaxWidth().background(col.surface).border(1.dp, col.border, RoundedCornerShape(12.dp)).padding(12.dp)) {
+        val bubble = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp))
+        if (view.summary.isNotEmpty()) Column(bubble.fillMaxWidth().background(col.surface).border(1.dp, col.border, RoundedCornerShape(22.dp)).padding(12.dp)) {
             Text("Earlier in this chat", style = MaterialTheme.typography.labelSmall); Text(view.summary, style = MaterialTheme.typography.bodyMedium)
         }
         view.msgs.forEach { m ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
                 Text(m.text, style = MaterialTheme.typography.bodyMedium, color = if (m.mine) col.onGold else col.ink,
-                    modifier = bubble.then(if (m.mine) Modifier.background(col.gold) else Modifier.background(col.surface).border(1.dp, col.border, RoundedCornerShape(12.dp))).padding(12.dp))
+                    modifier = bubble.then(if (m.mine) Modifier.background(col.gold) else Modifier.background(col.surface).border(1.dp, col.border, RoundedCornerShape(22.dp))).padding(12.dp))
             }
         }
         BlockButton(if (view.kind == "call") "Continue in chat" else "Open in Study Assistant", SIcons.Chat, primary = true) {
@@ -276,7 +276,7 @@ internal fun MemoryPage(c: SettingsController, nav: Navigator) {
             }
         }
         Text("EDIT", style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.2.sp), color = col.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Box(Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 150.dp).clip(RoundedCornerShape(10.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(10.dp)).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 150.dp).clip(RoundedCornerShape(20.dp)).background(col.surface).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(12.dp)) {
             if (text.isEmpty()) Text("One thing per line, like: Name is Sam", style = MaterialTheme.typography.bodyMedium, color = col.inkSoft)
             BasicTextField(text, { text = it }, textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink), cursorBrush = SolidColor(col.gold),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "What Bibley remembers, one per line" })

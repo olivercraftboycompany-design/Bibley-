@@ -94,8 +94,8 @@ internal fun VoiceSheetBody(
         }
         BibleyVoices.forEach { v ->
             val on = v.id == prefs.voice
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.bg).pillOutline(RoundedCornerShape(12.dp))
-                .border(1.dp, if (on) c.gold else c.border, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 9.dp).testTag("voice-${v.id}"),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(bc.bg).pillOutline(RoundedCornerShape(22.dp))
+                .border(1.dp, if (on) c.gold else c.border, RoundedCornerShape(22.dp)).padding(horizontal = 10.dp, vertical = 9.dp).testTag("voice-${v.id}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(if (on) c.gold else c.inkSoft.copy(alpha = 0.6f)))
                 Column(Modifier.weight(1f)) {
@@ -144,7 +144,7 @@ internal fun AudioSheet(title: String, onDismiss: () -> Unit, content: @Composab
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, color = c.background,
-                shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), border = BorderStroke(1.dp, c.border)) {
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

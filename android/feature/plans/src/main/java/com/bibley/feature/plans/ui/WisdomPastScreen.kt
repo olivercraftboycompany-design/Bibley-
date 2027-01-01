@@ -61,11 +61,11 @@ fun WisdomPastScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv(), startTa
 
     PlanPage("Daily dose of wisdom", onBack = { nav.back() }, toast = toast) {
         val savedList = saved.values.mapNotNull { it as? JsonObject }.sortedByDescending { it.long("at") ?: 0L }
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(3.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, c.border, RoundedCornerShape(22.dp)).padding(3.dp)) {
             ((if (showToday) listOf("today" to "Today") else emptyList()) +
                 listOf("past" to "Past 7 days", "saved" to "Saved (${savedList.size})")).forEach { (v, l) ->
                 val on = tab == v
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) c.gold.copy(alpha = 0.16f) else Color.Transparent)
                     .clickable(role = Role.Tab) { tab = v }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text(l, color = if (on) c.gold else c.inkSoft, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif)
                 }

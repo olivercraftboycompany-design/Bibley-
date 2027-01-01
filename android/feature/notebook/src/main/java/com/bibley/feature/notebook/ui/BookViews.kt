@@ -61,7 +61,7 @@ private fun plural(n: Int, w: String) = "$n $w" + if (n == 1) "" else "s"
 @Composable
 internal fun BookCoverView(cover: BookCover, title: String, subtitle: String, author: String, width: Dp, onClick: (() -> Unit)? = null) {
     val brush = Brush.linearGradient(listOf(Color(cover.from), Color(cover.to)), start = Offset(0f, 0f), end = Offset(if (cover.angle == 135) Float.POSITIVE_INFINITY else 0f, Float.POSITIVE_INFINITY))
-    Box(Modifier.width(width).height(width * 1.42f).clip(RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp)).background(brush)
+    Box(Modifier.width(width).height(width * 1.42f).clip(RoundedCornerShape(6.dp, 20.dp, 20.dp, 6.dp)).background(brush)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).semantics { contentDescription = "Cover: " + title.ifEmpty { "Untitled book" } },
         contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -79,7 +79,7 @@ internal fun BookRows(c0: NotebookController) {
     val c = Bibley.colors
     c0.bookList.forEach { b ->
         val on = c0.tab == "book" && c0.bookId == b.id
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
             .clickable(role = Role.Button) { c0.openBook(b.id) }.padding(horizontal = 12.dp, vertical = 8.dp).semantics { contentDescription = "Book: " + b.displayTitle },
             verticalAlignment = Alignment.CenterVertically) {
             val cv = BooksRepository.cover(b.cover)
@@ -142,7 +142,7 @@ internal fun BookPane(c0: NotebookController, nav: Navigator, showMenu: Boolean)
 private fun PageRow(c0: NotebookController, b: StudyBook, p: com.bibley.feature.notebook.data.BookPage, n: Int) {
     val c = Bibley.colors
     val on = c0.draft?.bookId == b.id && c0.draft?.id == p.id
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
         .clickable(role = Role.Button) { c0.openPage(b.id, p.id) }.padding(start = 10.dp).semantics { contentDescription = "Page $n: ${p.label}" },
         verticalAlignment = Alignment.CenterVertically) {
         Text(n.toString(), style = MaterialTheme.typography.labelMedium, color = c.inkSoft, modifier = Modifier.width(26.dp))
@@ -162,7 +162,7 @@ internal fun PageNav(c0: NotebookController, b: StudyBook, pageId: String?) {
     val last = pi >= b.pages.size - 1
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(BibleyIcons.Back, "Previous page", { if (pi > 0) c0.turnPage(-1) })
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable { c0.sheet = NbSheet.BookContents(b.id) }.padding(vertical = 4.dp).semantics { contentDescription = "Contents" },
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { c0.sheet = NbSheet.BookContents(b.id) }.padding(vertical = 4.dp).semantics { contentDescription = "Contents" },
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(b.chapterAt(pi).ifEmpty { b.displayTitle }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("Page ${pi + 1} of ${b.pages.size}", style = MaterialTheme.typography.labelSmall, color = c.inkSoft)

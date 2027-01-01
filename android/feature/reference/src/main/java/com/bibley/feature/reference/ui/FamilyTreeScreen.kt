@@ -172,7 +172,7 @@ private fun TreeCanvas(tree: FamilyTree, centerOn: String, hit: String?, zoomToF
 @Composable
 private fun ZoomButton(label: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.size(40.dp).background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp))
+    Box(Modifier.size(40.dp).background(c.surface, RoundedCornerShape(22.dp)).border(1.dp, c.border, RoundedCornerShape(22.dp))
         .pointerInput(Unit) { detectTapGestures { onClick() } }, contentAlignment = Alignment.Center) {
         Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = if (label.length == 1) 20.sp else 14.sp, color = c.gold)
     }
@@ -181,7 +181,7 @@ private fun ZoomButton(label: String, onClick: () -> Unit) {
 @Composable
 private fun Legend(modifier: Modifier) {
     val c = Bibley.colors
-    Column(modifier.background(c.surface, RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 6.dp),
+    Column(modifier.background(c.surface, RoundedCornerShape(20.dp)).border(1.dp, c.border, RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(Triple(c.gold, "Line to Jesus", 1f), Triple(LUKE_BLUE, "Luke 3 (through Nathan)", 1f), Triple(c.gold, "Brothers", 0.4f)).forEach { (col, label, a) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -197,8 +197,8 @@ private fun Legend(modifier: Modifier) {
 private fun PersonSheet(tree: FamilyTree, n: FamilyTree.Person, modifier: Modifier, onClose: () -> Unit, onPerson: (String) -> Unit, onVerse: (VerseRef) -> Unit, onDict: () -> Unit) {
     val c = Bibley.colors
     Column(
-        modifier.fillMaxWidth().heightIn(max = 420.dp).background(c.surface, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-            .border(1.dp, c.border, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.fillMaxWidth().heightIn(max = 420.dp).background(c.surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+            .border(1.dp, c.border, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)

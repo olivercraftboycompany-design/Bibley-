@@ -105,7 +105,7 @@ internal fun WhatsNewPage(c: SettingsController, nav: Navigator) {
                 cur.phase?.let { PhaseBanner(it) }
                 Spacer(Modifier.height(14.dp))
                 ItemList(cur.items, small = false)
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { open = !open }.padding(vertical = 10.dp, horizontal = 4.dp),
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { open = !open }.padding(vertical = 10.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (open) SIcons.Up else SIcons.Down, null, tint = col.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                     Text("Earlier updates", style = MaterialTheme.typography.titleSmall, color = col.ink)
@@ -146,8 +146,8 @@ private fun ItemList(items: List<WhatsNew.Item>, small: Boolean) {
 private fun PhaseBanner(ph: WhatsNew.Phase) {
     val col = Bibley.colors
     val done = ph.steps.count { it.done }; val all = ph.steps.size; val next = ph.steps.indexOfFirst { !it.done }
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(col.gold.copy(alpha = 0.08f))
-        .border(1.dp, col.gold.copy(alpha = 0.3f), RoundedCornerShape(12.dp)).padding(14.dp).semantics { contentDescription = "Phase ${ph.n} progress" }) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(22.dp)).background(col.gold.copy(alpha = 0.08f))
+        .border(1.dp, col.gold.copy(alpha = 0.3f), RoundedCornerShape(22.dp)).padding(14.dp).semantics { contentDescription = "Phase ${ph.n} progress" }) {
         Row(Modifier.fillMaxWidth()) {
             Text("Phase ${ph.n}" + if (done == all) " complete" else "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = col.gold, modifier = Modifier.weight(1f))
             Text("$done of $all live", fontSize = 12.sp, color = col.inkSoft)

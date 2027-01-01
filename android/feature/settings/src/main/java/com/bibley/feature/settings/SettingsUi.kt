@@ -74,7 +74,7 @@ private fun NoticeBar(modifier: Modifier) {
     val c = Bibley.colors
     Box(modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
         Text(t, style = MaterialTheme.typography.bodyMedium, color = c.background, textAlign = TextAlign.Center,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(c.ink.copy(alpha = 0.92f)).padding(horizontal = 16.dp, vertical = 11.dp)
+            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.ink.copy(alpha = 0.92f)).padding(horizontal = 16.dp, vertical = 11.dp)
                 .semantics { contentDescription = t })
     }
 }
@@ -125,7 +125,7 @@ internal fun RowDivider() = Unit
 @Composable
 private fun RowBody(icon: ImageVector?, title: String, sub: String?, titleColor: Color? = null, subLines: Int = Int.MAX_VALUE, trailing: @Composable RowScope.() -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(28.dp)).background(c.surface)
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(32.dp)).background(c.surface)
         .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(c.background), contentAlignment = Alignment.Center) {
@@ -220,8 +220,8 @@ internal fun Note(text: String, center: Boolean = false) {
 @Composable
 internal fun Banner(icon: ImageVector, text: String, action: String, onAction: () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(10.dp)).background(c.gold.copy(alpha = 0.12f))
-        .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.gold.copy(alpha = 0.12f))
+        .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = c.gold, modifier = Modifier.size(22.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
         SmallButton(action, primary = false, onClick = onAction)

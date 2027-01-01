@@ -84,7 +84,7 @@ internal fun Scroller(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun Card(modifier: Modifier = Modifier, edge: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.pillLine)) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.pillLine)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
@@ -134,7 +134,7 @@ internal fun Field(label: String, value: String, onChange: (String) -> Unit, pla
 @Composable
 internal fun ListRow(title: String, detail: String, onClick: () -> Unit, right: String = "", extra: String = "") {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape)
             .clickable(role = Role.Button, onClick = onClick).padding(12.dp),
@@ -152,7 +152,7 @@ internal fun ListRow(title: String, detail: String, onClick: () -> Unit, right: 
 @Composable
 internal fun RowScope.Tile(value: String, label: String) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(Modifier.weight(1f).border(1.dp, c.border, shape).padding(12.dp)) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = c.gold)
         Soft(label)

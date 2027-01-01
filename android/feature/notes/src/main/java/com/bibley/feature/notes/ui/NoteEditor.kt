@@ -235,7 +235,7 @@ private fun NoteEditor(nav: Navigator, s: NotebookState, d: NoteDraft, note: Stu
             }
             Spacer(Modifier.height(18.dp))
             Text("Tags", style = MaterialTheme.typography.labelMedium)
-            Box(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp)).background(c.surface).padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp)).background(c.surface).padding(12.dp)) {
                 if (d.tags.isEmpty()) Text("faith, prayer, youth group", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft.copy(alpha = .7f))
                 BasicTextField(d.tags, { d.tags = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink),
                     cursorBrush = SolidColor(c.gold), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tags" })
@@ -374,7 +374,7 @@ private fun NotebookPicker(s: NotebookState, current: String, repo: StudyNoteboo
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp)).padding(10.dp)) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).border(1.dp, c.border, RoundedCornerShape(10.dp)).padding(10.dp)) {
                     if (name.isEmpty()) Text("New notebook", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
                     BasicTextField(name, { if (it.length <= 40) name = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink),
                         cursorBrush = SolidColor(c.gold), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "New notebook name" })
@@ -425,14 +425,14 @@ fun MarkdownView(
                         b.cites.forEach { rich("\u2014 $it", base.copy(fontSize = 14.sp, color = c.inkSoft)) }
                     }
                 }
-                is Markdown.Callout -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.gold.copy(alpha = .10f))
-                    .border(1.dp, c.gold.copy(alpha = .35f), RoundedCornerShape(6.dp)).padding(12.dp)) {
+                is Markdown.Callout -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.gold.copy(alpha = .10f))
+                    .border(1.dp, c.gold.copy(alpha = .35f), RoundedCornerShape(10.dp)).padding(12.dp)) {
                     Text(b.label, style = MaterialTheme.typography.titleSmall.copy(color = c.gold))
                     b.lines.forEach { if (it.isBlank()) Spacer(Modifier.height(6.dp)) else rich(it) }
                 }
                 Markdown.Rule -> HorizontalDivider(Modifier.padding(vertical = 12.dp), color = c.border)
                 is Markdown.Code -> Text(b.text, style = base.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
-                    modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.border.copy(alpha = .35f)).padding(10.dp))
+                    modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.border.copy(alpha = .35f)).padding(10.dp))
                 is Markdown.Table -> Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().border(1.dp, c.border)) {
                     b.rows.forEachIndexed { i, row ->
                         Row(Modifier.fillMaxWidth().background(if (i == 0) c.border.copy(alpha = .3f) else Color.Transparent)) {

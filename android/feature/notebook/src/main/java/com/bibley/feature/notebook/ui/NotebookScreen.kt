@@ -160,7 +160,7 @@ private fun Sidebar(c0: NotebookController, s: NotebookState, nav: Navigator) {
 @Composable
 private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, count: Int?, on: Boolean, sub: String? = null, onClick: () -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
         .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = if (on) c.gold else c.inkSoft, modifier = Modifier.size(19.dp))
@@ -176,7 +176,7 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label:
 @Composable
 private fun NotebookRow(b: Notebook, count: Int, on: Boolean, onClick: () -> Unit, onEdit: (() -> Unit)?) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold.copy(alpha = .14f) else Color.Transparent)
         .clickable(role = Role.Button, onClickLabel = b.name, onClick = onClick).padding(start = 12.dp, end = 0.dp).semantics { contentDescription = b.name },
         verticalAlignment = Alignment.CenterVertically) {
         Dot(Color(notebookColor(b.color)), 10)

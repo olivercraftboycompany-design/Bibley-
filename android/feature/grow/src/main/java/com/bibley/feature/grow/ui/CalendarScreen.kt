@@ -284,7 +284,7 @@ internal fun EventEditor(nav: Navigator, env: GrowEnv, initial: CalEvent, onDone
         val parts = e.time.split(":")
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: 8, parts.getOrNull(1)?.toIntOrNull() ?: 0, is24Hour = false)
         Dialog(onDismissRequest = { pickTime = false }) {
-            Surface(shape = RoundedCornerShape(14.dp), color = Bibley.colors.surface) {
+            Surface(shape = RoundedCornerShape(24.dp), color = Bibley.colors.surface) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TimePicker(state)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
