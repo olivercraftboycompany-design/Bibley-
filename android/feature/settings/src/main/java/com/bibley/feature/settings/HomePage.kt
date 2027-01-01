@@ -29,6 +29,7 @@ internal fun HomePage(c: SettingsController, nav: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
     var askShellOff by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val aiRaw by c.raw(com.bibley.feature.settings.data.AiEngine.KEY).collectAsState(initial = null)
 
     SettingsPage("Settings", onBack = { nav.back() }) {
         SearchField(query, "Search settings") { query = it }
@@ -80,7 +81,7 @@ internal fun HomePage(c: SettingsController, nav: Navigator) {
             NavRow(SIcons.Audio, "Audio", "Voice and read aloud speed") { nav.open(SettingsRoutes.AUDIO) }
         }
         Group("Bibley AI") {
-            NavRow(SIcons.Chip, "AI Engine", "Bibley 3.0, Bibley Cloud and on-device models") { SettingsRoutes.open(nav, "aiengine") }
+            NavRow(SIcons.Chip, "AI Engine", aiLabel(aiRaw, s.account, c.platform.online)) { SettingsRoutes.open(nav, "aiengine") }
             RowDivider()
             NavRow(SIcons.Chat, "Chat history", "Open or delete past chats and calls") { SettingsRoutes.open(nav, "history") }
             RowDivider()
@@ -135,3 +136,11 @@ internal object TipsState {
 }
 
 internal val SIZE_RANGE = SettingsOptions.SIZE_MIN..SettingsOptions.SIZE_MAX
+
+/** BibleyLocalAI.label() in cloud mode (phones): the live cloud, or Bibley 3.0 while offline. */
+internal fun aiLabel(raw: String?, account: kotlinx.serialization.json.JsonObject, online: Boolean): String {
+    val E = com.bibley.feature.settings.data.AiEngine
+    if (!online) return "Bibley 3.0 \u00b7 offline"
+    val cfg = E.config(raw)
+    return if (E.cloudTier(cfg, E.bcStatus(account, online) == "ok") == "bcloud") E.bcName(cfg.bc) else E.cloudName(cfg.cloud)
+}

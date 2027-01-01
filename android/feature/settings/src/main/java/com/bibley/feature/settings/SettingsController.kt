@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 /**
@@ -57,6 +59,28 @@ internal interface Platform {
     /** Plays a video from [url] with the platform's own controls; [onError] when it can't. */
     @Composable
     fun Video(url: String, onError: () -> Unit, modifier: Modifier)
+
+    // ---- round 2 ----
+    /** The home-screen widgets the installed app has (verse, quick, wisdom, focus, streak). */
+    fun widgetKinds(): Set<String>
+    /** Asks the launcher to pin a widget: "requested", "unsupported" or "error" (BibleyDeviceNative.pinWidget). */
+    fun pinWidget(kind: String): String
+    /** Every mirrored Bibley key and its value (Storage used, Storage keys, the debug log). */
+    suspend fun storage(): Map<String, String>
+    /** Tester > Build rows, the web's buildInfo() from the app's side. */
+    fun buildInfo(): List<Pair<String, String>>
+    /** Offline Bibles the native reader keeps (whole-Bible files in app storage). */
+    fun offlineSaved(id: String): Boolean
+    /** Downloads and keeps a whole Bible; throws with a message when it can't. */
+    suspend fun offlineSave(id: String)
+    fun offlineRemove(id: String)
+    /** The system "save as" picker; the returned function starts it. */
+    @Composable
+    fun rememberSaveFile(mime: String, onDone: (Boolean) -> Unit): (name: String, bytes: ByteArray) -> Unit
+    /** The system file picker; [onPicked] gets the file's bytes (null when cancelled or unreadable). */
+    @Composable
+    fun rememberPickFile(mimes: List<String>, onPicked: (ByteArray?) -> Unit): () -> Unit
+    fun copyText(text: String): Boolean
 }
 
 /**
@@ -71,6 +95,32 @@ internal class SettingsController(
     val platform: Platform,
 ) {
     val settings: Flow<AppSettings> = repo.observe()
+    val modes = com.bibley.feature.settings.data.ModesRepository(kv, repo)
+    val palettes = com.bibley.feature.settings.data.PaletteRepository(kv, repo, modes)
+    val home = com.bibley.feature.settings.data.HomeLayoutRepository(repo)
+    val memory = com.bibley.feature.settings.data.MemoryRepository(kv)
+
+    /** Any web key, observed (for data the AppSettings snapshot doesn't carry). */
+    fun raw(key: String): Flow<String?> = kv.observe(key)
+
+    /** Writes, then runs [after] in the page (no settings re-apply). */
+    fun writeThen(nav: Navigator, after: String, block: suspend () -> Unit) {
+        scope.launch { block(); nav.runWeb(after) }
+    }
+
+    /**
+     * Asks the page for data only it holds (its IndexedDB): the script answers in a short-lived key the mirror
+     * brings back. Null when the page doesn't answer in time (not loaded, or the classic all-web app).
+     */
+    suspend fun webQuery(nav: Navigator, script: (String) -> String, timeoutMs: Long = 8000): kotlinx.serialization.json.JsonObject? {
+        val n = "q" + System.nanoTime()
+        nav.runWeb(script(n))
+        val a = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            kv.observe(com.bibley.feature.settings.data.ChatQueries.KEY).mapNotNull { com.bibley.feature.settings.data.ChatQueries.answer(it, n) }.first()
+        }
+        if (a != null) kv.put(com.bibley.feature.settings.data.ChatQueries.KEY, null)
+        return a
+    }
     private val _device = MutableStateFlow(device.read())
     val deviceState: StateFlow<DeviceState> = _device
     fun refreshDevice() { _device.value = device.read() }
@@ -107,6 +157,7 @@ internal object WebScripts {
         "t(function(){w.BibleyExplore.setPrefs({})});t(function(){var N=w.BibleyNarration;N.setEnabled(N.enabled())});" +
         "t(function(){var R=w.BibleyReading;R.diff.set(R.diff.get())});t(function(){w.BibleyVoice.setPrefs({})});" +
         "t(function(){w.BibleyMemVerse.setPrefs({})});t(function(){w.BibleyProgress.setPrefs({})});t(function(){w.BibleyWriteHelp.setPrefs({})});" +
+        "t(function(){w.BibleyAppBg.apply()});t(function(){window.dispatchEvent(new CustomEvent('bibley-memory'))});" +
         "return true})()"
 
     /** Schedules (or cancels) the daily verse alarm through the app's own bridge, and asks for notification permission. */
