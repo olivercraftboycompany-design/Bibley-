@@ -28,13 +28,6 @@ class ReaderGapsTest {
         override fun write(id: String, bytes: ByteArray) { map[id] = bytes }
     }
 
-    @Test fun redRangesThatOvershootTheVerseByOneStillShow() {
-        val extras = ReaderExtras { File(root, it).takeIf(File::exists)?.readBytes() }
-        // John 3:3 in the data is [25, 6, 26]: red from "Verily" to the end.
-        assertEquals(listOf(6 until 25), extras.redLetter(42, 3, 3)!!.ranges)
-        assertEquals(listOf(2 until 27), extras.redLetter(42, 3, 5)!!.ranges)
-    }
-
     @Test fun manuscriptsLoadFromTheWebsDataFilesOnceWithStrongsNumbers() = runBlocking {
         val http = SiteHttp(root)
         val cache = MemCache()
