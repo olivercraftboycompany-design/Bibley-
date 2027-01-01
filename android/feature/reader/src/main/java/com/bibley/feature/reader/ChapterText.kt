@@ -59,6 +59,7 @@ data class ChapterDecor(
     val isKjv: Boolean = false,
     val selected: Int? = null,
     val reading: Int? = null,
+    val flash: Set<Int> = emptySet(),
     /** Original-language words per verse: tapping one opens its dictionary entry. */
     val words: Map<Int, List<OriginalWord>> = emptyMap(),
     val t4t: Boolean = false,
@@ -93,7 +94,7 @@ private fun blocks(ch: Chapter, sections: List<Pair<Int, String>>): List<Block> 
 
 @Composable
 fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, modifier: Modifier = Modifier, onWord: (OriginalWord) -> Unit = {},
-                focus: Int? = null, onFocus: (Float) -> Unit = {}) {
+                focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}) {
     val c = Bibley.colors
     val body = MaterialTheme.typography.bodyLarge
     val bl = remember(chapter, decor.sections) { blocks(chapter, decor.sections) }
@@ -111,14 +112,25 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                     val p = remember(b, decor, c) { paragraph(b.verses, decor, c) }
                     // A right-to-left paragraph has to start at the right edge, so it takes the full width.
                     val width = if (decor.words.isNotEmpty()) Modifier.fillMaxWidth() else Modifier
-                    var layout by remember(p) { mutableStateOf<TextLayoutResult?>(null) }
-                    var paraTop by remember(p) { mutableStateOf<Float?>(null) }
+                    var layout by remember(b) { mutableStateOf<TextLayoutResult?>(null) }
+                    var paraTop by remember(b) { mutableStateOf<Float?>(null) }
                     // A combined verse ("17-18") is found by the last verse that starts at or before the wanted one.
                     val at = focus?.let { f -> p.starts.firstOrNull { (_, n) -> b.verses.any { it.number == n && f in n..(it.range?.last ?: n) } }?.first }
                     LaunchedEffect(at, layout, paraTop) {
                         val l = layout ?: return@LaunchedEffect
                         val y = paraTop ?: return@LaunchedEffect
                         if (at != null) onFocus(y + l.getCursorRect(at).top)
+                    }
+                    // Read-aloud moved to a verse in this paragraph: report the middle of it, once per verse.
+                    val spoken = decor.reading?.let { r -> p.starts.indexOfFirst { (_, n) -> b.verses.any { it.number == n && r in n..(it.range?.last ?: n) } } } ?: -1
+                    LaunchedEffect(decor.reading.takeIf { spoken >= 0 }, layout == null, paraTop == null) {
+                        val l = layout ?: return@LaunchedEffect
+                        val y = paraTop ?: return@LaunchedEffect
+                        if (spoken < 0) return@LaunchedEffect
+                        val from = p.starts[spoken].first
+                        val to = (p.starts.getOrNull(spoken + 1)?.first ?: p.text.length) - 1
+                        val last = l.layoutInput.text.length
+                        onReading(y + (l.getCursorRect(from.coerceIn(0, last)).top + l.getCursorRect(to.coerceIn(0, last)).bottom) / 2)
                     }
                     ClickableText(p.text, style = body.copy(color = c.ink), onTextLayout = { layout = it },
                         modifier = width.padding(vertical = 2.dp).onGloballyPositioned { paraTop = it.positionInRoot().y }) { off ->
@@ -144,7 +156,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.8.em)) { append("[${o.verse}] ${o.note} ") }
             }
             val hl = d.highlights[v.number]
-            val bg = if (d.reading == v.number) Playback.readingColor(c) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
+            val bg = if (d.reading == v.number) Playback.readingColor(c) else if (v.number in d.flash) c.gold.copy(alpha = 0.4f) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
             withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)) {

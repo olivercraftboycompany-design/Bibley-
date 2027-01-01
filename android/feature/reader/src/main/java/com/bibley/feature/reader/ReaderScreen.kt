@@ -29,6 +29,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +65,9 @@ import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Playback
 import com.bibley.core.ui.nav.Routes
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -104,13 +115,31 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             val scroll = rememberScrollState()
             var top by remember { mutableStateOf(0f) }
             var focusAt by remember { mutableStateOf<Float?>(null) }
-            val gap = with(LocalDensity.current) { 12.dp.toPx() }
+            var height by remember { mutableStateOf(0) }
+            var readingAt by remember { mutableStateOf<Float?>(null) }
+            val density = LocalDensity.current
+            // The web's scrollToVerse: a jump lands a little below the top of the page.
             LaunchedEffect(focusAt) {
                 val y = focusAt ?: return@LaunchedEffect
-                scroll.scrollTo((scroll.value + y - top - gap).toInt().coerceAtLeast(0))
+                val room = with(density) { (height * 0.18f).coerceAtMost(140.dp.toPx()).coerceAtLeast(24.dp.toPx()) }
+                scroll.animateScrollTo((scroll.value + y - top - room).toInt().coerceAtLeast(0))
                 rc.focused()
                 focusAt = null
             }
+            // Read-aloud keeps the spoken verse in the middle (the web's scrollIntoView block: "center").
+            LaunchedEffect(readingAt) {
+                val y = readingAt ?: return@LaunchedEffect
+                scroll.animateScrollTo((scroll.value + y - top - height / 2f).toInt().coerceAtLeast(0))
+                readingAt = null
+            }
+            val readyA = (rc.paneA as? Pane.Ready)?.chapter?.takeIf { it.bookIdx == rc.bookIdx && it.chapter == rc.chapter && it.verses.isNotEmpty() }
+            LaunchedEffect(rc.flash, readyA != null) {
+                if (rc.flash.isNotEmpty() && readyA != null) { delay(2000); rc.flash = emptySet() }
+            }
+            LaunchedEffect(readyA?.bookIdx, readyA?.chapter) { readyA?.let { rc.dayLog.chapter(it.bookIdx, it.chapter) } }
+            val saved = READING_KEYS.map { key -> remember(rc, key) { rc.observe(key) }.collectAsState(initial = null).value }
+            LaunchedEffect(rc.bookIdx, rc.chapter, saved) { rc.refreshDone() }
+            CountReadingTime(rc)
             LaunchedEffect(rc.bookIdx, rc.chapter, rc.versionA) {
                 scroll.scrollTo(0)
                 snapshotFlow { rc.paneA }.first { p -> p is Pane.Ready && p.chapter.bookIdx == rc.bookIdx && p.chapter.chapter == rc.chapter }
@@ -121,19 +150,29 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                 }
             }
             // drop(1): a fresh screen starts at 0, which must not overwrite the remembered place.
-            LaunchedEffect(scroll) { snapshotFlow { scroll.value }.drop(1).collect { rc.scrollY = it } }
+            LaunchedEffect(scroll) { snapshotFlow { scroll.value }.drop(1).collect { rc.scrollY = it; rc.dayLog.poke() } }
             DisposableEffect(scroll) { onDispose { rc.keepPlace() } }
-            Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.verticalScroll(scroll).padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y; height = it.size.height }
+                .pointerInput(rc) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); rc.dayLog.poke() } } }
+                .verticalScroll(scroll).padding(horizontal = 20.dp)) {
                 if (rc.compare) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }) { sheet = Sheet.VERSIONS }
-                        PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true, onWord = openWord, isB = true) { sheet = Sheet.VERSIONS_B }
+                        PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.weight(1f), compact = true, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }, onReading = { readingAt = it }) { sheet = Sheet.VERSIONS }
+                        PaneView(rc, rc.paneB, rc.versionB, hl, Modifier.weight(1f), compact = true, onWord = openWord, isB = true, onReading = { readingAt = it }) { sheet = Sheet.VERSIONS_B }
                     }
                 } else {
-                    PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it }) { sheet = Sheet.VERSIONS }
+                    PaneView(rc, rc.paneA, rc.versionA, hl, Modifier.fillMaxWidth(), compact = false, onWord = openWord, focus = rc.focusVerse, onFocus = { focusAt = it },
+                        onReading = { readingAt = it }) { sheet = Sheet.VERSIONS }
                 }
+                if (readyA != null) MarkRead(rc.done, rc::toggleRead)
                 ChapterNav(onPrev = rc::prev, onNext = rc::next)
                 Spacer(Modifier.height(24.dp))
+            }
+            rc.notice?.let { line ->
+                LaunchedEffect(line) { delay(2600); rc.notice = null }
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.background, textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(c.ink).padding(horizontal = 18.dp, vertical = 10.dp))
             }
         }
         Playback.Bar(nav)
@@ -204,7 +243,7 @@ fun webVerseScript(bookIdx: Int, chapter: Int, verse: Int, version: String): Str
 private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<String, com.bibley.core.model.store.Highlight>,
                      modifier: Modifier, compact: Boolean,
                      onWord: (String, OriginalWord) -> Unit = { _, _ -> }, isB: Boolean = false,
-                     focus: Int? = null, onFocus: (Float) -> Unit = {}, onVersion: () -> Unit) {
+                     focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {}, onVersion: () -> Unit) {
     val c = Bibley.colors
     Column(modifier) {
         when (pane) {
@@ -224,6 +263,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
                     selected = rc.selected.takeIf { rc.selectedB == isB },
                     reading = Playback.verseIn(ch.version, ch.bookIdx, ch.chapter),
                     words = pane.words,
+                    flash = if (isB) emptySet() else rc.flash,
                     t4t = version == "t4t",
                 )
                 if (pane.words.isNotEmpty()) Text("Tap a word for its full dictionary entry.", style = MaterialTheme.typography.bodySmall,
@@ -231,7 +271,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
                 val dir = if (entry?.rtl == true || Manuscripts.isRtl(ch.version)) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
                     ChapterText(ch, decor, onVerse = { rc.select(it, isB) }, onWord = { onWord(ch.version, it) },
-                        focus = focus.takeIf { ch.bookIdx == rc.bookIdx && ch.chapter == rc.chapter }, onFocus = onFocus)
+                        focus = focus.takeIf { ch.bookIdx == rc.bookIdx && ch.chapter == rc.chapter }, onFocus = onFocus, onReading = onReading)
                 }
                 rc.catalog.notice(ch.version)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 18.dp))
@@ -291,6 +331,37 @@ private fun HeaderIcon(icon: ImageVector, label: String, on: Boolean, onClick: (
     val c = Bibley.colors
     Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = if (on) c.gold else c.inkSoft, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The web's end-of-chapter box: "Mark chapter read" and what it counts toward. */
+@Composable
+private fun MarkRead(state: DoneState, onToggle: () -> Unit) {
+    val c = Bibley.colors
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.clip(RoundedCornerShape(50)).background(if (state.read) c.gold else c.surface).clickable(role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 22.dp, vertical = 12.dp)) {
+            Text(if (state.read) "\u2713 Chapter read" else "\u2713 Mark chapter read", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (state.read) c.background else c.ink)
+        }
+        Text(state.hint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Ticks every 5 seconds while the reader is in front, and saves what it counted when it leaves. */
+@Composable
+private fun CountReadingTime(rc: ReaderController) {
+    val owner = LocalLifecycleOwner.current
+    val speaking by rememberUpdatedState(Playback.reading.collectAsState().value?.playing == true)
+    LaunchedEffect(owner, rc) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            rc.dayLog.resume()
+            try {
+                while (true) { delay(5000); rc.dayLog.tick(speaking) }
+            } finally {
+                withContext(NonCancellable) { rc.dayLog.tick(speaking); rc.dayLog.flush() }
+            }
+        }
     }
 }
 

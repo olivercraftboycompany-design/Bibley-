@@ -22,6 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -70,6 +72,31 @@ class ReaderController(
     fun select(verse: Int, inB: Boolean) { selectedB = inB; selected = verse }
     fun verseText(verse: Int): String? = (selectedPane as? Pane.Ready)?.chapter?.verses?.firstOrNull { it.number == verse }?.text
     fun focused() { focusVerse = null }
+    /** Verses a jump landed on, flashed for a moment (the web's fx-flash). */
+    var flash by mutableStateOf<Set<Int>>(emptySet())
+    private val log = ReadingLog(kv, clock)
+    val dayLog: DayLog = session.dayLog ?: DayLog(kv, clock).also { session.dayLog = it }
+    var done by mutableStateOf(DoneState()); private set
+    /** The line shown after marking a chapter read. */
+    var notice by mutableStateOf<String?>(null)
+    private val marking = Mutex()
+
+    suspend fun refreshDone() { done = log.state(bookIdx, chapter) }
+
+    fun toggleRead() {
+        val b = bookIdx; val c = chapter
+        scope.launch {
+            marking.withLock { notice = log.toggle(b, c) }
+            refreshDone()
+        }
+    }
+
+    /** Land on a verse someone asked for: scroll to it and flash it. */
+    private fun jumpTo(verse: Int?, more: List<Int> = emptyList()) {
+        restore = null
+        focusVerse = verse
+        flash = if (verse == null) emptySet() else (more + verse).toSet()
+    }
 
     /** About to hand this verse to the web's sheet: remember our versions, whatever the page does with its own. */
     fun holdVersions() { session.heldVersions = versionA to versionB }
@@ -81,8 +108,7 @@ class ReaderController(
         val b = (args["book"] ?: args["bookIdx"])?.toIntOrNull()?.takeIf { it in Books.all.indices } ?: return
         val ch = (args["chapter"]?.toIntOrNull() ?: 1).coerceIn(1, Books[b].chapters)
         val v = args["verse"]?.toIntOrNull()?.takeIf { it > 0 }
-        restore = null
-        focusVerse = v
+        jumpTo(v, args["verses"]?.split(",")?.mapNotNull { it.trim().toIntOrNull() }.orEmpty())
         if (b != bookIdx || ch != chapter) { bookIdx = b; chapter = ch; selected = null; load(save = true) }
     }
     var searchResults by mutableStateOf<List<SearchHit>?>(null); private set
@@ -91,11 +117,16 @@ class ReaderController(
     private var started = false
 
     val catalog get() = bible.catalog
+    fun observe(key: String) = kv.observe(key)
 
     fun start(args: Map<String, String> = emptyMap()) = scope.launch {
         position.versionA()?.takeIf { catalog[it] != null }?.let { versionA = it }
         position.versionB()?.takeIf { catalog[it] != null }?.let { versionB = it }
-        position.get()?.let { p ->
+        val saved = position.get()
+        // A verse saved since the reader last looked (Today, the map, a group message…) is a jump, not the place we left.
+        val jump = saved?.verse != null && session.seenAt != null && saved.at != session.seenAt
+        session.seenAt = saved?.at
+        saved?.let { p ->
             bookIdx = p.bookIdx
             chapter = p.chapter.coerceIn(1, Books[p.bookIdx].chapters)
             p.version?.takeIf { catalog[it] != null }?.let { versionA = it }
@@ -111,7 +142,10 @@ class ReaderController(
         scrollY = session.place?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.y ?: 0
         // Back on the reader after another screen: return to the place in the chapter.
         restore = session.place?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }
-        if (restore == null) focusVerse = position.get()?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.verse?.takeIf { it > 1 }
+        val verse = saved?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.verse
+        if (jump) jumpTo(verse)
+        else if (restore == null && focusVerse == null) focusVerse = verse?.takeIf { it > 1 }
+        if (focusVerse != null) restore = null
         load()
         open(args)
     }
@@ -130,14 +164,19 @@ class ReaderController(
         // While the web's verse sheet is up, its page may save a different version; ours stay.
         val v = p.version?.takeIf { catalog[it] != null && session.heldVersions == null } ?: versionA
         val ch = p.chapter.coerceIn(1, Books[p.bookIdx].chapters)
-        if (p.bookIdx == bookIdx && ch == chapter && v == versionA) return
+        val fresh = p.at != session.seenAt
+        session.seenAt = p.at
+        if (p.bookIdx == bookIdx && ch == chapter && v == versionA) {
+            if (fresh && p.verse != null) jumpTo(p.verse)
+            return
+        }
         bookIdx = p.bookIdx; chapter = ch; versionA = v; selected = null
-        focusVerse = p.verse?.takeIf { it > 1 }
+        jumpTo(p.verse)
         load()
     }
 
     fun go(book: Int, ch: Int, verse: Int? = null) {
-        focusVerse = verse
+        jumpTo(verse)
         session.heldVersions = null
         bookIdx = book; chapter = ch.coerceIn(1, Books[book].chapters); selected = null
         load(save = true)
@@ -190,7 +229,11 @@ class ReaderController(
         paneA = Pane.Loading
         if (cmp) paneB = Pane.Loading
         loadJob = scope.launch {
-            if (save) position.save(b, c, va, null, clock())
+            if (save) {
+                val now = clock()
+                session.seenAt = now
+                position.save(b, c, va, null, now)
+            }
             paneA = fetch(va, b, c)
             if (cmp) paneB = fetch(vb, b, c)
         }

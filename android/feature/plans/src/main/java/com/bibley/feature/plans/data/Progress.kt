@@ -43,6 +43,21 @@ object Progress {
         return out.toByteArray()
     }
 
+    /** chapter(b, c): verses read and the chapter's total. */
+    fun chapter(b: Int, c: Int, progressRaw: String?, readRaw: String?): Pair<Int, Int> {
+        val d = objOf(progressRaw)
+        val k = chKey(b, c); val of = VC[b][c - 1]; val m = (d["c"] as? JsonObject)?.get(k) as? JsonPrimitive
+        val group = (d["g"] as? JsonObject)?.values?.any { a -> (a as? JsonArray)?.any { (it as? JsonPrimitive)?.content == k } == true } == true
+        val n = when {
+            m != null && !m.isString && m.numberOrNull() == 1.0 -> of
+            objOf(readRaw)[k].truthy() -> of
+            group && !(d["x"] as? JsonObject)?.get(k).truthy() -> of
+            m != null && m.isString -> bitCount(m.content, of)
+            else -> 0
+        }
+        return n to of
+    }
+
     fun stats(progressRaw: String?, readRaw: String?): Stats {
         val d = objOf(progressRaw)
         val c = d["c"] as? JsonObject ?: JsonObject(emptyMap())
