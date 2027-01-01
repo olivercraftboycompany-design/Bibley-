@@ -86,12 +86,13 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$dir/$name-dark.png")
     }
 
+    // Card eyebrows are drawn in capitals (Components.kt), so expect them that way.
     private fun see(text: String) = assertEquals(text, true, rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty())
 
     @Test fun calendar() {
         val env = env(mapOf(GrowKeys.CALENDAR to calendar))
         shoot("grow-calendar") { CalendarScreen(nav, env) }
-        see("December 2026"); see("Christmas"); see("Youth group"); see("Gospels in 30 days")
+        see("December 2026"); see("Christmas"); see("Youth group"); see("GOSPELS IN 30 DAYS")
     }
 
     @Test fun eventEditor() {
@@ -103,7 +104,7 @@ class ScreenshotTest {
     @Test fun startAFast() {
         val env = env(mapOf(GrowKeys.FASTS to "{$doneFast}"))
         shoot("grow-fasting-start") { FastingScreen(nav, env) }
-        see("Start a fast"); see("Wisdom for school"); see("17 h")
+        see("START A FAST"); see("Wisdom for school"); see("17 h")
     }
 
     @Test fun activeFast() {
