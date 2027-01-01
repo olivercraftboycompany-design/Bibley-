@@ -48,6 +48,7 @@ import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.BibleyIcons
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Playback
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -99,6 +100,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
                 Spacer(Modifier.height(24.dp))
             }
         }
+        Playback.Bar(nav)
     }
 
     // Verse tapped: open the action sheet.
@@ -153,6 +155,7 @@ private fun PaneView(rc: ReaderController, pane: Pane, version: String, hl: Map<
                     redOn = rc.redOn,
                     isKjv = version == "kjv" && !rc.compare,
                     selected = rc.selected,
+                    reading = Playback.verseIn(ch.version, ch.bookIdx, ch.chapter),
                 )
                 val dir = if (entry?.rtl == true) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
@@ -177,6 +180,7 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
             Text(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name,
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
             Text(" ${ch.chapter}", style = (if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium).copy(color = c.gold))
+            if (!compact) Playback.ListenButton(ch.version, ch.bookIdx, ch.chapter, Modifier.weight(1f))
         }
     }
 }

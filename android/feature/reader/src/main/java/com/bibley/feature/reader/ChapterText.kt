@@ -29,6 +29,7 @@ import com.bibley.core.model.Verse
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyColors
 import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.nav.Playback
 
 /** Highlight fills, the web's (index.html / bibley-themes.css) for light/sepia and dark. */
 fun highlightColor(name: String, c: BibleyColors): Color {
@@ -49,6 +50,7 @@ data class ChapterDecor(
     val redOn: Boolean = true,
     val isKjv: Boolean = false,
     val selected: Int? = null,
+    val reading: Int? = null,
 )
 
 private sealed interface Block {
@@ -108,7 +110,7 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
         verses.forEach { v ->
             starts += length to v.number
             val hl = d.highlights[v.number]
-            val bg = hl?.let { highlightColor(it, c) } ?: Color.Unspecified
+            val bg = if (d.reading == v.number) Playback.readingColor(c) else hl?.let { highlightColor(it, c) } ?: Color.Unspecified
             val sel = d.selected == v.number
             val label = v.range?.takeIf { it.last > it.first }?.let { "${it.first}\u2013${it.last}" } ?: v.number.toString()
             withStyle(SpanStyle(fontSize = 10.5.sp, baselineShift = BaselineShift(0.45f), color = c.gold.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)) {
