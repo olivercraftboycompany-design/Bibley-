@@ -73,6 +73,7 @@ import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyColors
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -114,8 +115,14 @@ fun FellowshipScreen(c: FellowshipController, nav: Navigator, onOpenPassage: (Fs
     Box(Modifier.fillMaxSize().background(bc.background).testTag("fellowship")) {
         when {
             !c.started -> Unit
-            c.gate == Gate.NO_ACCOUNT -> AccountForm(c, nav, fc)
-            c.gate != null -> GateView(c.gate!!, nav, fc)
+            // signed out: the website keeps the rail (messages, Back to Bible) and the title beside the form
+            c.gate != null -> Row(Modifier.fillMaxSize()) {
+                Rail(c, nav, fc)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    SideHeader("Fellowship")
+                    if (c.gate == Gate.NO_ACCOUNT) AccountForm(c, nav, fc) else GateView(c.gate!!, nav, fc)
+                }
+            }
             page != null -> PageView(c, page, nav, fc, now, onRead, onOpenPassage) // system back pops it: see FellowshipRoute
             c.room != null -> RoomView(c, c.room!!, nav, fc, onOpenPassage, now) // system back closes it: see FellowshipRoute
             else -> Column(Modifier.fillMaxSize()) {
@@ -181,7 +188,7 @@ internal fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
         Gate.EXPIRED -> "Your Bibley sign-in has ended. Sign in again to use Fellowship."
         Gate.NO_ACCOUNT -> "Choose a @username to start reading, praying and studying with friends."
     }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Kicker("Bibley"); Text("Fellowship", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(18.dp))
         Column(
@@ -260,23 +267,26 @@ private fun FellowshipTab(label: String, on: Boolean, tag: String, modifier: Mod
 internal fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
     val bc = Bibley.colors
     val home = c.section == Section.Home
-    Column(
-        Modifier.width(72.dp).fillMaxHeight().background(fc.rail).verticalScroll(rememberScrollState()).padding(vertical = 12.dp).testTag("rail"),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RailItem("Direct Messages", on = home, badge = c.unread, fc = fc, onClick = c::selectHome) { t -> Icon(FsIcons.Bubble, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Friends", on = c.section == Section.Friends, badge = c.requests, badgeWord = "request", fc = fc, onClick = { c.selectSection(Section.Friends) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
-        RailItem("Shared Notes", on = c.section == Section.Notes, fc = fc, onClick = { c.selectSection(Section.Notes) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
-        Box(Modifier.width(32.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(fc.hair))
-        c.servers.forEach { s ->
-            val on = c.section == Section.Server(s.id)
-            val unread = !on && serverUnread(s, c.seen) == true
-            RailItem(s.name, on = on, unread = unread, badge = c.mentions.servers[s.id] ?: 0, badgeWord = "mention", fc = fc, tag = "rail-server-${s.id}", onClick = { c.selectServer(s.id) }) { _ ->
-                ServerIcon(s.id, s.name, Modifier.fillMaxSize())
+    Column(Modifier.width(72.dp).fillMaxHeight().background(fc.rail).padding(vertical = 12.dp).testTag("rail"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RailItem("Direct Messages", on = home, badge = c.unread, fc = fc, onClick = c::selectHome) { t -> Icon(FsIcons.Bubble, null, tint = t, modifier = Modifier.size(24.dp)) }
+            if (c.gate == null) {
+                RailItem("Friends", on = c.section == Section.Friends, badge = c.requests, badgeWord = "request", fc = fc, onClick = { c.selectSection(Section.Friends) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
+                RailItem("Shared Notes", on = c.section == Section.Notes, fc = fc, onClick = { c.selectSection(Section.Notes) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.width(32.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(fc.hair))
+                c.servers.forEach { s ->
+                    val on = c.section == Section.Server(s.id)
+                    val unread = !on && serverUnread(s, c.seen) == true
+                    RailItem(s.name, on = on, unread = unread, badge = c.mentions.servers[s.id] ?: 0, badgeWord = "mention", fc = fc, tag = "rail-server-${s.id}", onClick = { c.selectServer(s.id) }) { _ ->
+                        ServerIcon(s.id, s.name, Modifier.fillMaxSize())
+                    }
+                }
+                RailItem("Add a Server", fc = fc, onClick = { c.ui.flash("joincode", null); c.ui.push(Page.AddServer) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
+                RailItem("Discover Public Servers", on = c.section == Section.Discover, fc = fc, onClick = { c.selectSection(Section.Discover) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
+                RailItem("Join the Bibley Discord", fc = fc, onClick = { c.platform.openUrl(DISCORD_URL) }) { t -> Icon(FsIcons.Discord, null, tint = t, modifier = Modifier.size(23.dp)) }
             }
         }
-        RailItem("Add a Server", fc = fc, onClick = { c.ui.flash("joincode", null); c.ui.push(Page.AddServer) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Discover Public Servers", on = c.section == Section.Discover, fc = fc, onClick = { c.selectSection(Section.Discover) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
+        RailItem("Back to Bible", fc = fc, onClick = { nav.open(Routes.READER) }) { t -> Icon(FsIcons.Book, null, tint = t, modifier = Modifier.size(22.dp)) }
     }
 }
 
