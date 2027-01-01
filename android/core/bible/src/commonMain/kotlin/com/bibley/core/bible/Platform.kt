@@ -7,6 +7,8 @@ internal expect fun decomposeNfd(s: String): String
 
 internal expect fun gunzip(bytes: ByteArray): ByteArray
 
+internal expect fun gzip(bytes: ByteArray): ByteArray
+
 /** application/x-www-form-urlencoded, UTF-8 (a space becomes "+"). */
 internal expect fun formUrlEncode(s: String): String
 

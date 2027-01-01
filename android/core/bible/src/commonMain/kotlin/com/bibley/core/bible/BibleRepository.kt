@@ -174,9 +174,6 @@ class BibleRepository(
         obj
     }
 
-    private fun gzip(b: ByteArray): ByteArray = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(b) } }.toByteArray()
-    private fun gunzip(b: ByteArray): ByteArray = GZIPInputStream(ByteArrayInputStream(b)).use { it.readBytes() }
-
     // ---------- live sources ----------
 
     private suspend fun bolls(code: String, version: String, bookIdx: Int, chapter: Int): Chapter {

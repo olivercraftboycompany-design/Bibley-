@@ -64,5 +64,5 @@ object Manuscripts {
     fun chapter(version: String, bookIdx: Int, chapter: Int, words: Map<Int, List<OriginalWord>>): Chapter =
         Chapter(version, bookIdx, chapter, words.map { (n, w) -> Verse(n, w.joinToString(" ") { it.text }) })
 
-    fun parse(bytes: ByteArray): JsonObject = requireNotNull(BibleyJson.parseToJsonElement(String(bytes, Charsets.UTF_8)) as? JsonObject) { "manuscript-file-bad" }
+    fun parse(bytes: ByteArray): JsonObject = requireNotNull(BibleyJson.parseToJsonElement(bytes.decodeToString()) as? JsonObject) { "manuscript-file-bad" }
 }
