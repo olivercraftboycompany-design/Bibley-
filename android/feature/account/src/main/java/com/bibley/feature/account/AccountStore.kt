@@ -53,6 +53,8 @@ class AccountStore(private val kv: KvStore) {
     fun observeMeta(): Flow<SyncMeta> = kv.observe(SYNC_META_KEY).map(::decodeMeta)
     suspend fun meta(): SyncMeta = decodeMeta(kv.get(SYNC_META_KEY))
 
+    fun observeFinalSync(): Flow<String?> = kv.observe(FINAL_SYNC_KEY)
+
     fun observeWebStatus(): Flow<WebSyncStatus?> = kv.observe(SYNC_STATUS_KEY).map(::decodeStatus)
 
     /** Settings > Maps, images & friends > Friends & groups (bibley_explore_v1.friends, on unless set to false). */
@@ -102,6 +104,7 @@ class AccountStore(private val kv: KvStore) {
          * mirror carries it but the web's Cloud Sync never uploads it (its sync keys match ^bibley?_).
          */
         const val SYNC_STATUS_KEY = "bibley-native-sync"
+        internal const val FINAL_SYNC_KEY = "bibley-native-signout-sync"
 
         fun decodeAccount(raw: String?): Account? {
             val o = parseObj(raw) ?: return null

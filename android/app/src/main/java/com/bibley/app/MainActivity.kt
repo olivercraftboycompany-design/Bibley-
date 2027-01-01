@@ -148,7 +148,11 @@ class MainActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            shim = withContext(Dispatchers.IO) { assets.open("bibley-shim.js").bufferedReader().use { it.readText() } }
+            shim = withContext(Dispatchers.IO) {
+                listOf("bibley-shim.js", "native-reader-position.js").joinToString("\n") { asset ->
+                    assets.open(asset).bufferedReader().use { it.readText() }
+                }
+            }
             installShim()
             loadStarted = true
             web.loadUrl(takeIntent(intent) ?: startUrl())
