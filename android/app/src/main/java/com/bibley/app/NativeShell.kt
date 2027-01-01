@@ -114,8 +114,14 @@ class NativeShell(
         val screen = screens[top.route]
         val imported by data.kv.importReady.collectAsState(initial = false)
         Box(Modifier.fillMaxSize().background(Bibley.colors.background), contentAlignment = Alignment.Center) {
-            if (imported) screen?.content?.invoke(this@NativeShell, top.args)
-            else Text("Loading your Bibley data…")
+            if (imported) {
+                // Today, Plans and My Bible are sheets over the reader, as on the website. The reader stays composed
+                // in the same place, so opening or closing a sheet does not reset it.
+                val sheet = top.route in SHEET_ROUTES
+                val under = if (sheet) screens[Routes.READER] else screen
+                under?.content?.invoke(this@NativeShell, if (sheet) emptyMap() else top.args)
+                if (sheet) ShellSheet(onClose = { back() }) { screen?.content?.invoke(this@NativeShell, top.args) }
+            } else Text("Loading your Bibley data…")
             // A call must ring on the other native screens too (a web screen shows the web's own ring card).
             if (imported && screen != null && top.route != Routes.FELLOWSHIP) FellowshipCallOverlay(this@NativeShell)
         }
@@ -126,6 +132,9 @@ class NativeShell(
         val native = enabled && screens.containsKey(stack.last().route)
         nativeOwnsReader = native
         nativeView.visibility = if (native) View.VISIBLE else View.GONE
+        // The website has no dock under Scroll, and its sheets cover the dock.
+        val noDock = native && (stack.last().route == Routes.SCROLL || stack.last().route in SHEET_ROUTES)
+        barView.visibility = if (enabled && !noDock) View.VISIBLE else View.GONE
         a.web.visibility = if (native) View.INVISIBLE else View.VISIBLE
         if (native && webPageLoaded) storage.sync()
     }
@@ -336,6 +345,8 @@ class NativeShell(
         const val REENABLE_MENU_JS = "(function(){var T=window.BibleyTen;if(!T||!T.addMenu||window.__bibleyNativeMenu)return;window.__bibleyNativeMenu=1;" +
             "T.addMenu({k:'bibleynative',ic:(T.IC&&T.IC.phone)||'',label:'Use Bibley\u2019s native screens',go:function(){" +
             "try{localStorage.setItem('$REENABLE_KEY',String(Date.now()))}catch(e){}}})})()"
+
+        private val SHEET_ROUTES = setOf(Routes.TODAY, Routes.PLANS, Routes.MY_BIBLE)
 
         /** The native bar replaces the web dock; the web's own sheets and screens are untouched. */
         const val HIDE_WEB_DOCK_JS = "(function(){var d=document.documentElement;if(d.classList.contains('bibley-native-shell'))return;" +

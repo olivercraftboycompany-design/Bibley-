@@ -68,3 +68,6 @@ fun pillFill(): Color = if (LocalInCard.current) Bibley.colors.background else B
 /** The thin outline around secondary pills and cards (visible in Dark only). */
 @Composable
 fun Modifier.pillOutline(shape: Shape = CircleShape): Modifier = border(1.dp, Bibley.colors.pillLine, shape)
+
+/** Set while a screen is shown as a sheet over the reader; the screen's header then shows an X that calls it. */
+val LocalSheetClose = staticCompositionLocalOf<(() -> Unit)?> { null }

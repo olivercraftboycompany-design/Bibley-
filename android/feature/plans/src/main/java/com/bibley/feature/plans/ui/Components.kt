@@ -1,5 +1,7 @@
 package com.bibley.feature.plans.ui
 
+import com.bibley.core.ui.BibleyIconButton
+import com.bibley.core.ui.LocalSheetClose
 import androidx.compose.ui.graphics.compositeOver
 import com.bibley.core.ui.pillOutline
 import androidx.compose.animation.AnimatedVisibility
@@ -360,7 +362,8 @@ fun PlanPage(
                     }
                 }
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                trailing()
+                val close = LocalSheetClose.current
+                if (close != null) BibleyIconButton(BibleyIcons.Close, "Close", close, size = 36.dp) else trailing()
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp), content = content)
         }
