@@ -67,7 +67,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Full Study Notebook (navigation, library, editor, templates, notebooks) and Writings | `feature:notebook` | `web:notebook`, `web:writings` |
 | Fellowship: chats, servers, channels, live messages, message actions, friends, shared notes, Discover, server admin, calls (WebRTC) | `feature:fellowship` | `fellowship` |
 | Settings (all pages, More menu, native-shell switch) | `feature:settings` | `web:settings`, `settings:*`, `more` |
-| Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
+| Study Assistant chat, Call Bibley, On-device models, study tools, deep study, writing helper | `feature:ai` | `ai`, `ai-call`, `ai-models`, `ai-study`, `ai-deep-study`, `ai-write` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.

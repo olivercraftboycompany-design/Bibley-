@@ -36,6 +36,8 @@ object NativeLLM {
         val engine: String = "mobi",
         /** File URL prefix; defaults to ModelScope's resolve/master for [repo]. */
         val base: String? = null,
+        /** "phone" = the Phone AI list; "ondevice" = the Study Assistant's On-device models (feature:ai's own manager). */
+        val group: String = "phone",
     ) {
         val totalBytes get() = files.sumOf { it.size }
         val fileBase get() = base ?: (MS + repo + "/resolve/master/")
@@ -70,7 +72,7 @@ object NativeLLM {
             "Qwen/Qwen3-VL-4B-Instruct-GGUF", "Qwen3VL-4B-Instruct-Q4_K_M.gguf", null,
             listOf(FileSpec("Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2_497_281_664L, "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a")),
             null, 4, false, "About 4–10 words a second on recent phones."),
-    ) + Shepherd.presets
+    ) + Shepherd.presets + AppAiHost.onDevicePresets()
     // Per-layer size of the NPU bundle (all 41 layers are the same size).
     private const val NPU_LAYER = 310_378_496L
 
@@ -335,7 +337,7 @@ object NativeLLM {
     /** One list: Big-model presets join it when the user has turned Big model on; the recommended model comes first. */
     fun listModels(): JSONArray = JSONArray().apply {
         val rec = recommendedId()
-        presets.filter { !it.isBig || Shepherd.enabled(app) }.sortedBy { if (it.id == rec) 0 else 1 }
+        presets.filter { it.group == "phone" && (!it.isBig || Shepherd.enabled(app)) }.sortedBy { if (it.id == rec) 0 else 1 }
             .forEach { put(modelJson(it).put("bigModel", it.isBig)) }
     }
 
@@ -364,7 +366,7 @@ object NativeLLM {
         worker.execute {
             fun err(m: String) = emit(JSONObject().put("type", "error").put("requestId", requestId).put("message", m))
             try {
-                val id = opts.optString("model", "").ifBlank { loadedId ?: presets.firstOrNull { installed(it) && (!it.isBig || Shepherd.enabled(app)) && modelJson(it).getBoolean("runnable") }?.id ?: "" }
+                val id = opts.optString("model", "").ifBlank { loadedId ?: presets.firstOrNull { it.group == "phone" && installed(it) && (!it.isBig || Shepherd.enabled(app)) && modelJson(it).getBoolean("runnable") }?.id ?: "" }
                 val p = preset(id) ?: return@execute err("No phone model downloaded yet.")
                 if (!installed(p)) return@execute err("${p.name} is not downloaded yet.")
                 if (p.isBig) {

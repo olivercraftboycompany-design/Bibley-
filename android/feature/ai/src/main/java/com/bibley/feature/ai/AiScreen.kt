@@ -117,7 +117,7 @@ private object AiIcons {
 }
 
 @Composable
-fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit) {
+fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall: (() -> Unit)? = null) {
     val col = Bibley.colors
     var input by remember { mutableStateOf("") }
     var picker by remember { mutableStateOf(false) }
@@ -134,6 +134,14 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(buildAnnotatedString { withStyle(SpanStyle(color = col.gold)) { append("Study") }; append(" Assistant") }, style = MaterialTheme.typography.titleMedium)
                 if (c.badge.isNotEmpty()) Text(c.badge, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("ai-badge"))
+            }
+            // The web's "Call" button in the AI panel head (bibley-call.js addButtons).
+            if (onCall != null) Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, col.gold), color = Color.Transparent,
+                modifier = Modifier.clickable(onClick = onCall).testTag("ai-call").semantics { contentDescription = "Call Bibley" }) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic2.CallPhone, null, tint = col.gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                    Text("Call", style = MaterialTheme.typography.titleSmall, color = col.gold)
+                }
             }
         }
         ModeBar(c, onModels)
@@ -203,7 +211,7 @@ private fun ModeBar(c: ChatController, onModels: () -> Unit) {
         }
     }
     if (c.mode == ChatMode.ON_DEVICE) {
-        Text("On-device keeps every question on this phone. Its answers open in Bibley's web chat for now, in this same conversation.",
+        Text("On-device keeps every question on this phone: a downloaded On-device model answers, or Bibley 3.0's verse and word look-ups when none is downloaded.",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
     }
 }

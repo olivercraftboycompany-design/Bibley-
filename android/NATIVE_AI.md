@@ -54,3 +54,15 @@ Host smoke test: build MobiInfer's `llama` target for the host (CPU), then
 ## Not verified
 No real phone was available: NPU load of the tiled 35B bundle, Vulkan, and download speed are untested on hardware.
 Verified: host (Linux arm64) generation + streaming through the same core with a tiny GGUF; APK build/sign.
+
+## Native AI screens (feature:ai, round 2)
+| Route | What | Data / keys (same as the web) |
+|---|---|---|
+| `ai` | Study Assistant chat. On-device mode now answers natively: the picked On-device model on NativeLLM, or Bibley 3.0's look-ups (verses, chapters, Strong's numbers, greetings, "verses about…") when no model is downloaded. | `bibley_gemma_v1` (`mode`, `model`, `engine`), `bibley_gemma_private_convos` |
+| `ai-call` | Call Bibley: Android SpeechRecognizer → Bibley API (call prompt + ACT line) → device voice (feature:audio's AndroidSpeaker). Minimizing keeps the call going; the chat's Call button returns to it. | saves the call with `BibleyMemory.noteCall` in the page |
+| `ai-models` | On-device model manager: the web's in-browser presets (same files, ids and SHA-256), downloaded and run natively (group `ondevice` in `NativeLLM.presets`, hidden from the Phone AI list). | `bibley_gemma_v1.model` |
+| `ai-study` | Study tools for a verse: word study, cross-references, Fathers on this verse, commentaries. Args `tool`, `b`, `c`, `v`, `version`. | `bibley_study_v1`, `bibley_fathers_v1`; files from the site (`study-data-index.json` …) cached in `cacheDir/bibley-ai-data` |
+| `ai-deep-study` | Deep study: Hebrew OT / Greek NT manuscripts with tappable words. Args `version` (`hebmss`/`grkmss`), `b`, `c`. | `hebrew-ot-strongs-N.json`, `greek-nt-strongs-N.json` |
+| `ai-write` | Writing helper and Proverb maker. Args `mode` (`feedback`/`proverb`), `text`, `title`, `sel`, `where`. | `bibley_write_v1` |
+
+Still on the web: Bibley 3.0's classifier, people facts, Webster definitions and original-words answers (the native side offers "Ask in the web chat"), the neural call voice and server transcription (native uses the phone's recognizer and voice), the red letters and the reader's study tiles (the reader owns them; it opens `ai-study`), the two computer-only catalogue entries (Qwen3-VL-4B is the Phone AI "Bibley Medium", Qwen3.5-9B needs a computer).
