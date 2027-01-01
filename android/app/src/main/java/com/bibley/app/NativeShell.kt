@@ -87,9 +87,9 @@ class NativeShell(
     private fun NativeStage() {
         val top = stack.last()
         val screen = screens[top.route]
-        val imported by data.settings.webImportedAt.collectAsState(initial = 0L)
+        val imported by data.kv.importReady.collectAsState(initial = false)
         Box(Modifier.fillMaxSize().background(Bibley.colors.background), contentAlignment = Alignment.Center) {
-            if (imported > 0L) screen?.content?.invoke(this@NativeShell, top.args)
+            if (imported) screen?.content?.invoke(this@NativeShell, top.args)
             else Text("Loading your Bibley data…")
         }
     }
