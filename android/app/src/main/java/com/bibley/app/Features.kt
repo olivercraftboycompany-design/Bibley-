@@ -7,6 +7,7 @@ import com.bibley.feature.plans.PlansFeature
 import com.bibley.feature.audio.AudioFeature
 import com.bibley.feature.ai.AiFeature
 import com.bibley.feature.reader.ReaderFeature
+import com.bibley.feature.reference.ReferenceFeature
 
 /** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
 object Features {
@@ -17,5 +18,6 @@ object Features {
         PlansFeature,
         AudioFeature,
         AiFeature.with(AppAiHost),
+        ReferenceFeature,
     )
 }
