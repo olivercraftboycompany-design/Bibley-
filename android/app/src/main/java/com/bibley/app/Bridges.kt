@@ -94,6 +94,8 @@ class DeviceBridge(a: MainActivity) : Bridge(a) {
         prefs.edit().putString(Prefs.WIDGET_DATA, json).apply()
         Widgets.updateQuick(a)
         Widgets.updateStreak(a)
+        // The page may not have received a native edit yet; lay the saved data over what it sent.
+        a.shell.refreshWidgetData()
     }
 
     /** The site only offers "Add" for the kinds listed here. */
@@ -184,7 +186,7 @@ class FilesBridge(a: MainActivity) : Bridge(a) {
                     put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Bibley")
                 }
                 val uri = a.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no uri")
-                a.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("no stream")
+                a.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("no stream")
                 null
             } else {
                 val dir = File(a.getExternalFilesDir(null), "Download").apply { mkdirs() }

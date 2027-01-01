@@ -15,7 +15,10 @@ class InMemoryKvStore(initial: Map<String, String> = emptyMap()) : KvStore {
     override fun observe(key: String): Flow<String?> = state.map { it[key]?.value }.distinctUntilChanged()
     override suspend fun get(key: String): String? = state.value[key]?.value
 
-    override suspend fun put(key: String, value: String?) = lock.withLock {
+    override suspend fun put(key: String, value: String?) = edit(key) { value }
+
+    override suspend fun edit(key: String, update: (String?) -> String?) = lock.withLock {
+        val value = update(state.value[key]?.value)
         val rev = (state.value[key]?.rev ?: 0) + 1
         state.value = state.value + (key to KvEntry(key, value, rev, true))
     }
@@ -32,6 +35,7 @@ class InMemoryKvStore(initial: Map<String, String> = emptyMap()) : KvStore {
         for (c in MirrorMerge.plan(state.value, snapshot, complete)) when (c) {
             is MirrorMerge.Change.Set -> next[c.key] = KvEntry(c.key, c.value, next[c.key]?.rev ?: 0, false)
             is MirrorMerge.Change.Remove -> next[c.key] = KvEntry(c.key, null, next[c.key]?.rev ?: 0, false)
+            is MirrorMerge.Change.Restore -> next[c.key] = KvEntry(c.key, c.value, (next[c.key]?.rev ?: 0) + 1, true)
         }
         state.value = next
     }

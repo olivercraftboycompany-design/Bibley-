@@ -30,6 +30,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.13.1") // FileProvider for sharing the verse wallpaper (same version as the app)
     implementation("androidx.room:room-runtime:2.6.1") // reads the web_kv mirror for Storage used / Storage keys
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     testImplementation("junit:junit:4.13.2")

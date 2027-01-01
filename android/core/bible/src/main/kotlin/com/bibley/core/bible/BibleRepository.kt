@@ -70,6 +70,8 @@ class BibleRepository(
                 fromWholeBible(version, bookIdx, chapter)
             } catch (x: NotInTranslationException) {
                 throw x
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: Exception) {
                 // Same fallback as the web when the whole file is not available.
                 when {
@@ -87,7 +89,7 @@ class BibleRepository(
             }
             "HELLOAO" -> helloao(e.haoLive ?: e.hao!!, version, bookIdx, chapter)
             "NET" -> net(version, bookIdx, chapter)
-            "MANUSCRIPT" -> throw UnsupportedOperationException("Original-language text opens in the web reader for now")
+            "MANUSCRIPT" -> Manuscripts.chapter(version, bookIdx, chapter, originalWords(version, bookIdx, chapter))
             else -> bibleApi(e.bibleApi ?: version, version, bookIdx, chapter)
         }
     }
@@ -125,13 +127,19 @@ class BibleRepository(
 
     private suspend fun wholeBible(id: String): JsonObject = lock.withLock {
         parsed[id]?.let { return it }
-        val bytes = bundled.open(id) ?: files.read(id) ?: run {
-            val e = catalog.entry(id)
+        val e = catalog.entry(id)
+        // A new edition has a new sha, so the old download is not reused.
+        val key = e?.sha?.let { "$id-$it" } ?: id
+        suspend fun parse(bytes: ByteArray) = withContext(Dispatchers.Default) { parseBibleFile(bytes) }
+        val saved = bundled.open(id)?.let { parse(it) }
+            // A damaged saved file is downloaded again instead of failing forever.
+            ?: files.read(key)?.let { runCatching { parse(it) }.getOrNull() }
+        val obj = saved ?: run {
             val url = if (e?.source == "REMOTE_FILE" && e.bytes > 0) REMOTE_BASE + id + ".json.gz" + (e.sha?.let { "?v=$it" } ?: "")
                 else WEB_BIBLES + id + ".json.gz"
-            http.get(url, timeoutMs = 120_000).also { files.write(id, it) }
+            val bytes = http.get(url, timeoutMs = 120_000)
+            parse(bytes).also { files.write(key, bytes) } // only a file that parses is kept
         }
-        val obj = withContext(Dispatchers.Default) { parseBibleFile(bytes) }
         parsed[id] = obj
         while (parsed.size > 2) parsed.remove(parsed.keys.first())
         obj
@@ -141,6 +149,34 @@ class BibleRepository(
         val d = wholeBible(id)
         return chapterFromBibleJson(id, d, bookIdx, chapter)
     }
+
+    // ---------- original-language texts (the web's data files, downloaded once) ----------
+
+    private val manuscriptFiles = LinkedHashMap<String, JsonObject>()
+    private val manuscriptLock = Mutex()
+
+    /** verse -> words with Strong's numbers, for [Manuscripts] versions. */
+    suspend fun originalWords(version: String, bookIdx: Int, chapter: Int): Map<Int, List<OriginalWord>> {
+        val name = Manuscripts.fileFor(version, bookIdx) ?: throw NotInTranslationException()
+        val data = manuscriptFile(name)
+        return Manuscripts.chapterWords(data, bookIdx, chapter).ifEmpty { throw NotInTranslationException() }
+    }
+
+    private suspend fun manuscriptFile(name: String): JsonObject = manuscriptLock.withLock {
+        manuscriptFiles[name]?.let { return it }
+        val id = "mss-" + name.removeSuffix(".json")
+        val cached = files.read(id)
+        val obj = withContext(Dispatchers.Default) { cached?.let { runCatching { Manuscripts.parse(gunzip(it)) }.getOrNull() } }
+            ?: http.get(SITE + name, timeoutMs = 120_000).let { raw ->
+                withContext(Dispatchers.Default) { Manuscripts.parse(raw).also { files.write(id, gzip(raw)) } }
+            }
+        manuscriptFiles[name] = obj
+        while (manuscriptFiles.size > 2) manuscriptFiles.remove(manuscriptFiles.keys.first())
+        obj
+    }
+
+    private fun gzip(b: ByteArray): ByteArray = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(b) } }.toByteArray()
+    private fun gunzip(b: ByteArray): ByteArray = GZIPInputStream(ByteArrayInputStream(b)).use { it.readBytes() }
 
     // ---------- live sources ----------
 
@@ -197,6 +233,7 @@ class BibleRepository(
     private suspend fun getJson(url: String): JsonElement = BibleyJson.parseToJsonElement(String(http.get(url)))
 
     companion object {
+        const val SITE = "https://olivercraftboycompany-design.github.io/Bibley-/"
         const val WEB_BIBLES = "https://olivercraftboycompany-design.github.io/Bibley-/bibles/"
         const val REMOTE_BASE = "https://bibley-bibles.bibley.workers.dev/"
 
@@ -244,8 +281,9 @@ class BibleRepository(
                     OmittedVerse(n, (v as? JsonPrimitive)?.content.orEmpty())
                 }.sortedBy { it.verse }
                 for (o in notes) {
-                    val host = verses.indexOfLast { it.number < o.verse }.takeIf { it >= 0 } ?: 0
-                    verses[host] = verses[host].copy(omittedAfter = verses[host].omittedAfter + o)
+                    val host = verses.indexOfLast { it.number < o.verse }
+                    if (host >= 0) verses[host] = verses[host].copy(omittedAfter = verses[host].omittedAfter + o)
+                    else verses[0] = verses[0].copy(omittedBefore = verses[0].omittedBefore + o)
                 }
             }
             val native = ((d["n"] as? JsonArray)?.getOrNull(bookIdx) as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }

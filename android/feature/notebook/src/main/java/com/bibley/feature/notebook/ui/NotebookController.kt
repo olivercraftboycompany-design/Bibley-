@@ -29,19 +29,21 @@ import com.bibley.feature.notebook.writings.WritingsController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
 /** Saves that must finish after the editor has left the screen (back, tab switch). */
 internal object NotebookSaveScope : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 /**
- * The note (or book page) being written. Saved like the web's commit(): only when something changed, and never an untouched
- * template. A locked note carries its [lockKey] (in memory only) and is sealed on every save; a book page ([bookId]) saves
+ * The note (or book page) being written. Saved like the web's commit(): an existing note only when something changed, a new one
+ * unless it has no title and no text of its own. A locked note carries its [lockKey] (in memory only) and is sealed on every save; a book page ([bookId]) saves
  * into its book.
  */
 @Stable
@@ -77,7 +79,7 @@ class NoteDraft(
     var shared by mutableStateOf(shared)
     var saved by mutableStateOf(true)
     var saveError by mutableStateOf(false)
-    /** Nothing is saved until the person changes something (opening a template and leaving makes no note). */
+    /** Set by the first change. The autosave waits for it. */
     var dirty = false
     private val lock = Mutex()
     private val initial = signature()
@@ -89,10 +91,18 @@ class NoteDraft(
     fun markIfChanged() { if (!dirty && signature() != initial) dirty = true }
     fun tagList(): List<String> = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-    suspend fun commit(state: NotebookState?): String? = lock.withLock {
+    /**
+     * Writes the note if the web's commit() would. The write cannot be cancelled part way: the autosave is cancelled by
+     * the next keystroke, and stopping between the store write and `id =` would save a new note a second time.
+     */
+    suspend fun commit(state: NotebookState?): String? = lock.withLock { withContext(NonCancellable) { write(state) } }
+
+    private suspend fun write(state: NotebookState?): String? {
         if (imported != null) return id
         markIfChanged()
-        if (!dirty) { saved = true; return id }
+        // a note that exists is written only after a change; a new one with a title is kept on leaving, as on the web
+        // (the autosave only calls this once something changed)
+        if (!dirty && id != null) { saved = true; return id }
         val t = title.text.trim()
         val b = body.text
         val sig = signature()
@@ -123,7 +133,7 @@ class NoteDraft(
         } catch (e: Exception) {
             saveError = true; saved = false
         }
-        id
+        return id
     }
 }
 

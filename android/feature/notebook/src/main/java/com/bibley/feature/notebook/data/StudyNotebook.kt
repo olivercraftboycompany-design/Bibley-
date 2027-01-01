@@ -549,7 +549,7 @@ class StudyNotebookRepository(val kv: KvStore, private val clock: () -> Long = S
                 source = NoteSource.OLD, verseText = n.str("verseText") ?: "", version = n.str("version"), ref0 = r, raw = n)
         }
         for (pg in pages) { val pid = pg.str("id")!!; if (pid in usedPages) virtual += Notebook("old:$pid", pg.str("name") ?: "Notes", "slate", true, "From your earlier notebook pages") }
-        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent", if (m.str("mode") == "preview") "preview" else "write",
+        return NotebookState(books, virtual, own + imported, m.str("sort") ?: "recent", m.str("mode")?.takeIf { it == "split" || it == "preview" } ?: "write",
             m.str("paper")?.takeIf { it in PAPERS.map { p -> p.first } } ?: "clean", if (m.str("insTr") == "asv") "asv" else "kjv")
     }
 }

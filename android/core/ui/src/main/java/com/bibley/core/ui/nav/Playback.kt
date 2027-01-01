@@ -37,7 +37,7 @@ object Playback {
      * "Keep playing" goes on to the next reading in today's plan when the chapter just read is one of them
      * (bibley-drama.js nextTarget). feature:plans sets this; null (or a null answer) means the next chapter.
      */
-    @Volatile var nextReading: ((bookIdx: Int, chapter: Int) -> Pair<Int, Int>?)? = null
+    @Volatile var nextReading: (suspend (bookIdx: Int, chapter: Int) -> Pair<Int, Int>?)? = null
 
     /** For feature:audio only. */
     fun publish(r: NowReading?) { now.value = r; if (r?.playing == true) bibleStarting() }

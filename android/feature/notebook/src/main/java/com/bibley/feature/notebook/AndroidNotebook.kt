@@ -82,7 +82,7 @@ private class AndroidNotebookPlatform(private val context: Context) : NotebookPl
         val (bytes, done) = pending ?: return
         pending = null
         if (uri == null) return done(false)
-        done(runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }; true }.getOrDefault(false))
+        done(runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }; true }.getOrDefault(false))
     }
 
     override fun shareFile(name: String, mime: String, bytes: ByteArray, title: String) {

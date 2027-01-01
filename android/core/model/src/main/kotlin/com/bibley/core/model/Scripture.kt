@@ -15,6 +15,8 @@ data class Verse(
     /** Verses combined into one in this translation (x.c), e.g. 17..18. */
     val range: IntRange? = null,
     val omittedAfter: List<OmittedVerse> = emptyList(),
+    /** Left-out verses that come before the chapter's first printed verse (the web's omitBefore). */
+    val omittedBefore: List<OmittedVerse> = emptyList(),
 )
 
 data class Chapter(val version: String, val bookIdx: Int, val chapter: Int, val verses: List<Verse>, val nativeBookName: String? = null)

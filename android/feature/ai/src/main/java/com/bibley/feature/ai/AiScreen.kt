@@ -170,7 +170,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
                 BasicTextField(input, { input = it }, enabled = !c.busy, textStyle = MaterialTheme.typography.bodyMedium.copy(color = col.ink),
                     cursorBrush = SolidColor(col.gold), maxLines = 5, modifier = Modifier.fillMaxWidth().testTag("ai-input"),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank()) { c.send(input); input = "" } }))
+                    keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && c.ready) { c.send(input); input = "" } }))
             }
             Spacer(Modifier.width(8.dp))
             val canSend = input.isNotBlank() && c.ready
@@ -306,7 +306,7 @@ private fun answerText(body: List<Seg>, c: ChatController): AnnotatedString {
                     }
                 }
                 is Seg.Ref -> {
-                    val parsed = if (s.known) Refs.parse(s.ref) else null
+                    val parsed = if (s.known) Refs.parse(s.ref) else null // unknown book, chapter or verse
                     if (parsed == null) withStyle(badStyle.style ?: SpanStyle()) { append(s.label + if (!s.known) " \u26a0" else "") }
                     else withLink(LinkAnnotation.Clickable("ref:${s.ref}", refStyle) { c.openRefFromChat(parsed) }) { append(s.label) }
                     atLineStart = false

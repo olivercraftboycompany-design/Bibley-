@@ -27,6 +27,21 @@ class RepositoryTest {
 
     private fun obj(s: String?) = PlansJson.parseToJsonElement(s!!).jsonObject
 
+    @Test fun nextReadingUsesTheLastMatchingChapterInTheCurrentPlanDay() = runTest {
+        val kv = InMemoryKvStore(mapOf(
+            PlanKeys.PLAN to """{"id":"my","done":{"0":"skip"}}""",
+            PlanKeys.MY_PLANS to """[{"id":"my","days":[[[0,1]],[[42,3],[0,7],[42,3,true],[18,23]]]}]""",
+        ))
+        val repo = PlansRepository(kv, clock)
+        assertEquals(18 to 23, repo.nextReading(42, 3))
+        assertNull(repo.nextReading(18, 23))
+        assertNull(repo.nextReading(0, 1))
+        kv.put(PlanKeys.PLAN, """{"id":"my","done":{}}""")
+        assertNull(repo.nextReading(42, 3))
+        repo.start("pp31")
+        assertEquals(19 to 1, repo.nextReading(18, 4))
+    }
+
     @Test fun startCompleteAndStreak() = runTest {
         val kv = InMemoryKvStore(mapOf(
             PlanKeys.ACTIVITY to """["2026-12-29","2026-12-30"]""",

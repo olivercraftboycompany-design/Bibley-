@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.settings.data.AiEngine
 import com.bibley.feature.settings.data.Backup
 import com.bibley.feature.settings.data.ChatQueries
@@ -84,7 +85,14 @@ internal fun DataPage(c: SettingsController, nav: Navigator) {
     if (bad) BibleyDialog("Not a Bibley backup", "That file isn't a Bibley backup.", confirmLabel = "OK", dismissLabel = null, onConfirm = { bad = false }, onDismiss = { bad = false })
     confirm?.let { t ->
         BibleyDialog("Import this backup?", "Its highlights, notes, notebook, plans and memory verses are added to what's on this phone.", confirmLabel = "Import",
-            onConfirm = { confirm = null; nav.runWeb(Backup.importJs(t)); Notice.show("Backup imported \u2713") }, onDismiss = { confirm = null })
+            onConfirm = {
+                confirm = null
+                scope.launch {
+                    val response = c.webQuery(nav, { Backup.importJs(t, it) })
+                    Notice.show(if (Backup.importAcknowledged(response)) "Bibley accepted the backup. Check your restored data."
+                        else "Bibley couldn't confirm the import. Try again once the reader has loaded.")
+                }
+            }, onDismiss = { confirm = null })
     }
 }
 
@@ -126,7 +134,7 @@ internal fun AiEnginePage(c: SettingsController, nav: Navigator) {
             Note("On-device AI is off on phones and tablets, so Bibley uses its cloud AI here. Verse look-ups, word meanings and Hebrew and Greek still work offline.")
         }
         Group("Offline AI \u00b7 Gemma") {
-            NavRow(SIcons.Chip, "Model Manager", "Download Google Gemma to answer on this device, offline") { nav.openWeb("(function(){if(!window.BibleyGemma)return false;window.BibleyGemma.open();return true})()") }
+            NavRow(SIcons.Chip, "Model Manager", "Download Google Gemma to answer on this device, offline") { nav.open(Routes.AI_MODELS) }
         }
     }
 }

@@ -69,7 +69,7 @@ internal fun HomePage(c: SettingsController, nav: Navigator) {
             NavRow(SIcons.Book, "Reading", "Bible version, libraries, study tools, offline") { nav.open(SettingsRoutes.READING) }
         }
         Group("Device") {
-            NavRow(SIcons.Focus, "Focus mode", "Silence your phone while you read") { nav.openWeb(WebScripts.settings("home", "focus")) }
+            FocusModeRow(c, nav)
             RowDivider()
             NavRow(SIcons.Grid, "Widgets", "Add widgets to your home screen") { SettingsRoutes.open(nav, "widgets") }
             RowDivider()
