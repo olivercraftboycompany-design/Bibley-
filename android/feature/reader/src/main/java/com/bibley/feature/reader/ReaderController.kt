@@ -16,7 +16,9 @@ import com.bibley.core.model.store.HighlightsRepository
 import com.bibley.core.model.store.KvStore
 import com.bibley.core.model.store.ReadingPositionRepository
 import com.bibley.core.model.store.WebKeys
+import com.bibley.core.model.store.verseKey
 import com.bibley.core.model.store.BibleyJson
+import com.bibley.core.ui.nav.SearchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,6 +29,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+
+/** The Search chips. [books] are the verses searched; null means no verses. */
+enum class SearchFilter(val label: String, val books: IntRange?) {
+    ALL("All", 0..65), OT("OT", 0..38), NT("NT", 39..65), NOTES("Notes", null), DICTIONARY("Dictionary", null)
+}
 
 sealed interface Pane {
     data object Loading : Pane
@@ -113,6 +120,8 @@ class ReaderController(
     }
     var searchResults by mutableStateOf<List<SearchHit>?>(null); private set
     var searching by mutableStateOf(false); private set
+    var noteResults by mutableStateOf<List<SearchRow>>(emptyList()); private set
+    var dictionaryResults by mutableStateOf<List<SearchRow>>(emptyList()); private set
     private var loadJob: Job? = null
     private var started = false
 
@@ -197,7 +206,7 @@ class ReaderController(
         load(save = !paneB)
     }
 
-    fun toggleCompare() { compare = !compare; session.compare = compare; if (compare) load() }
+    fun toggleCompare() { selected = null; compare = !compare; session.compare = compare; if (compare) load() }
 
     /** The scroll offset to return to in this chapter, once. */
     fun takeRestore(): Int? = restore?.takeIf { it.bookIdx == bookIdx && it.chapter == chapter }?.y?.also { restore = null }
@@ -207,21 +216,56 @@ class ReaderController(
 
     fun toggleBookmark() = scope.launch { bookmarks.toggle(bookIdx, chapter, clock()) }
 
+    /** The web's toggleVbm: bibley_vbm_v1, keyed like highlights. */
+    fun toggleVerseBookmark(verse: Int) {
+        val b = bookIdx; val c = chapter; val version = selectedVersion; val text = verseText(verse).orEmpty()
+        val key = verseKey(b, c, verse)
+        scope.launch {
+            var on = false
+            kv.edit(WebKeys.VERSE_BOOKMARKS) { raw ->
+                val all = runCatching { BibleyJson.parseToJsonElement(raw ?: "{}") as? JsonObject }.getOrNull().orEmpty().toMutableMap()
+                on = key !in all
+                if (on) all[key] = JsonObject(mapOf(
+                    "ref" to JsonPrimitive("${Books[b].name} $c:$verse"), "bookIdx" to JsonPrimitive(b), "chapter" to JsonPrimitive(c),
+                    "verseNum" to JsonPrimitive(verse), "text" to JsonPrimitive(text), "version" to JsonPrimitive(version), "added" to JsonPrimitive(clock()),
+                )) else all.remove(key)
+                JsonObject(all).toString()
+            }
+            notice = if (on) "Verse bookmarked" else "Bookmark removed"
+        }
+    }
+
     fun highlight(verse: Int, color: String?) = scope.launch {
         val text = verseText(verse).orEmpty()
         highlights.set(bookIdx, chapter, verse, color, text, clock())
     }
 
-    fun search(query: String) {
+    private var searchJob: Job? = null
+
+    /**
+     * One Search: verses (all, or one testament) and, for the chips that want them, notes and dictionary entries.
+     * [filter] is a [SearchFilter]; [notes] and [dictionary] come from the modules that own them.
+     */
+    fun search(query: String, filter: SearchFilter = SearchFilter.ALL, notes: suspend (String) -> List<SearchRow> = { emptyList() },
+               dictionary: suspend (String) -> List<SearchRow> = { emptyList() }) {
+        searchJob?.cancel()
         searching = true
-        scope.launch {
+        searchJob = scope.launch {
             val v = if (bible.searchable(versionA)) versionA else "kjv"
-            searchResults = runCatching { bible.search(v, query) }.getOrDefault(emptyList())
+            suspend fun rows(f: suspend (String) -> List<SearchRow>) = try { f(query) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            val verses = filter.books?.let { books ->
+                try { bible.search(v, query, bookRange = books) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            }.orEmpty()
+            val noteRows = if (filter == SearchFilter.ALL || filter == SearchFilter.NOTES) rows(notes) else emptyList()
+            val dictRows = if (filter == SearchFilter.ALL || filter == SearchFilter.DICTIONARY) rows(dictionary) else emptyList()
+            searchResults = verses
+            noteResults = noteRows
+            dictionaryResults = dictRows
             searching = false
         }
     }
 
-    fun clearSearch() { searchResults = null }
+    fun clearSearch() { searchJob?.cancel(); searching = false; searchResults = null; noteResults = emptyList(); dictionaryResults = emptyList() }
 
     private fun load(save: Boolean = false) {
         loadJob?.cancel()

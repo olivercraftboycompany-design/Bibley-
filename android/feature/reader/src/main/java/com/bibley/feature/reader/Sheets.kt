@@ -3,6 +3,14 @@ package com.bibley.feature.reader
 import androidx.compose.ui.platform.LocalConfiguration
 import com.bibley.core.ui.BibleyFonts
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import com.bibley.core.ui.BibleyFonts
+import com.bibley.core.ui.nav.SearchRow
+import com.bibley.core.ui.nav.SearchSources
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -17,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -155,95 +164,153 @@ fun BookPicker(currentBook: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Un
 }
 
 @Composable
-fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss: () -> Unit) {
+fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss: () -> Unit, onOpenRow: (SearchRow) -> Unit = {}) {
     val c = Bibley.colors
+    val ctx = LocalContext.current
     var q by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(SearchFilter.ALL) }
+    // What the results on screen were searched for (the field may have changed since).
+    var asked by remember { mutableStateOf("") }
     val v = if (rc.catalog[rc.versionA] != null && rc.versionA.let { id -> rc.catalog[id]!!.source.name.let { it == "BUNDLED" || it == "REMOTE_FILE" } }) rc.versionA else "kjv"
-    BibleySheet("Search the Bible", onDismiss) {
-        SearchField(q, "Words to find in ${rc.catalog.shortName(v)}", { q = it }) { if (q.isNotBlank()) rc.search(q) }
+    fun go() {
+        if (q.isBlank()) return
+        asked = q
+        rc.search(q, filter, notes = { SearchSources.notes?.invoke(ctx, it).orEmpty() }, dictionary = { SearchSources.dictionary?.invoke(ctx, it).orEmpty() })
+    }
+    SearchPage(onDismiss) {
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BibleyIconButton(BibleyIcons.Back, "Close search", onDismiss)
+            SearchBar(q, when (filter) {
+                SearchFilter.NOTES -> "Search your notes"
+                SearchFilter.DICTIONARY -> "Look up a name or word"
+                else -> "Words to find in ${rc.catalog.shortName(v)}"
+            }, { q = it }, ::go, Modifier.weight(1f))
+        }
+        FilterChips(filter) { filter = it; rc.clearSearch(); go() }
         val res = rc.searchResults
+        val notes = rc.noteResults
+        val dict = rc.dictionaryResults
         when {
-            rc.searching -> Text("Searching\u2026", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.padding(18.dp))
-            res == null -> Unit
-            res.isEmpty() -> Text("No verses found.", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, modifier = Modifier.padding(18.dp))
-            else -> {
-                Text("${res.size}${if (res.size >= 300) "+" else ""} verses", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 18.dp))
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(res) { h ->
-                        Column(Modifier.fillMaxWidth().clickable { onOpen(h.bookIdx, h.chapter, h.verse) }.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                            Text("${Books[h.bookIdx].displayName} ${h.chapter}:${h.verse}", style = MaterialTheme.typography.titleSmall, color = c.gold)
-                            Text(h.text, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        HorizontalDivider(color = c.border)
-                    }
+            rc.searching -> Note("Searching\u2026")
+            res == null -> Note("Type a word or phrase, like shepherd or love your neighbour. Tap a result to open it.")
+            res.isEmpty() && notes.isEmpty() && dict.isEmpty() -> Note(when (filter) {
+                SearchFilter.NOTES -> "No matching notes."
+                SearchFilter.DICTIONARY -> "No dictionary entry for that."
+                else -> "No verses found."
+            })
+            else -> LazyColumn(Modifier.fillMaxSize().testTag("searchResults")) {
+                // Under "All", a few notes and entries sit above the verses; their own chips show the rest.
+                val few = filter == SearchFilter.ALL
+                if (notes.isNotEmpty()) {
+                    item { ResultsLabel("Your notes") }
+                    items(if (few) notes.take(3) else notes) { r -> ResultCard(r.title, r.snippet, asked) { onOpenRow(r) } }
+                }
+                if (dict.isNotEmpty()) {
+                    item { ResultsLabel("Bible dictionary") }
+                    // The website's chips under "All"; the Dictionary filter lists every entry.
+                    if (few) item { DictionaryChips(dict.take(3), onOpenRow) }
+                    else items(dict) { r -> ResultCard(r.title, r.snippet, asked) { onOpenRow(r) } }
+                }
+                if (res.isNotEmpty()) {
+                    item { ResultsLabel("${res.size}${if (res.size >= 300) "+" else ""} verses") }
+                    items(res) { h -> ResultCard("${Books[h.bookIdx].displayName} ${h.chapter}:${h.verse}", h.text, asked) { onOpen(h.bookIdx, h.chapter, h.verse) } }
                 }
             }
         }
     }
 }
 
-/**
- * Tapped verse: highlight colours (same five as the web), native actions ([actions]: label to action, e.g. a study
- * note, the original words, the places on the map), and "More" for the web's full verse sheet.
- */
+/** Full screen, as the website's search. */
+@Composable
+private fun SearchPage(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Bibley.colors.background) { Column(content = content) }
+    }
+}
+
+/** The 48 dp pill search bar. */
+@Composable
+private fun SearchBar(value: String, placeholder: String, onChange: (String) -> Unit, onGo: () -> Unit, modifier: Modifier) {
+    val c = Bibley.colors
+    Row(modifier.height(48.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(BibleyIcons.Search, contentDescription = null, tint = c.inkSoft, modifier = Modifier.size(17.dp))
+        Box(Modifier.weight(1f).padding(start = 10.dp)) {
+            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, maxLines = 1)
+            BasicTextField(value, onChange, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.ink),
+                cursorBrush = SolidColor(c.gold), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onGo() }), modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DictionaryChips(rows: List<SearchRow>, onOpen: (SearchRow) -> Unit) {
+    val c = Bibley.colors
+    FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { r ->
+            Box(Modifier.height(36.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(role = Role.Button) { onOpen(r) }
+                .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                Text(r.title, fontFamily = BibleyFonts.Sans, fontSize = 13.sp, color = c.ink)
+            }
+        }
+    }
+}
+
+/** The scrollable pill filter chips under the search bar. */
+@Composable
+private fun FilterChips(selected: SearchFilter, onPick: (SearchFilter) -> Unit) {
+    val c = Bibley.colors
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SearchFilter.entries.forEach { f ->
+            val on = f == selected
+            Box(Modifier.height(36.dp).clip(CircleShape).background(if (on) c.action else c.pill).pillOutline(CircleShape)
+                .selectable(selected = on, role = Role.Tab) { onPick(f) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                Text(f.label, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (on) c.onAction else c.ink)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Bibley.colors.inkSoft, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+
+@Composable
+private fun ResultsLabel(text: String) =
+    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp))
+
+@Composable
+private fun ResultCard(title: String, text: String, query: String, onClick: () -> Unit) {
+    val c = Bibley.colors
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).clip(shape).background(c.surface).pillOutline(shape)
+        .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = c.gold)
+        if (text.isNotEmpty()) Text(marked(text, query, c.gold.copy(alpha = 0.24f)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** [text] with each searched word tinted; case and accents ignored, as the search does. */
+internal fun marked(text: String, query: String, tint: Color): AnnotatedString {
+    // One folded char per char, so positions in the folded copy are positions in the text.
+    fun fold(s: String) = String(CharArray(s.length) { java.text.Normalizer.normalize(s[it].toString(), java.text.Normalizer.Form.NFD)[0].lowercaseChar() })
+    val hay = fold(text)
+    return buildAnnotatedString {
+        append(text)
+        fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { w ->
+            var i = hay.indexOf(w)
+            while (i >= 0) { addStyle(SpanStyle(background = tint), i, i + w.length); i = hay.indexOf(w, i + w.length) }
+        }
+    }
+}
+
 /** "KJV — King James Version" with the short name picked out, as in the Ember translation list. */
 private fun versionLabel(label: String, accent: Color): AnnotatedString = buildAnnotatedString {
     val cut = label.indexOf(" \u2014 ")
     if (cut > 0) withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append(label.substring(0, cut)) }
     append(if (cut > 0) label.substring(cut) else label)
-}
-
-/** The verse sheet: docked at the bottom, colour dots with their names, then a grid of actions. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore: () -> Unit, onDismiss: () -> Unit,
-                 actions: List<Pair<String, () -> Unit>> = emptyList()) {
-    val c = Bibley.colors
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
-            Surface(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {},
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = c.float, border = BorderStroke(1.dp, c.border)) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.inkSoft.copy(alpha = 0.35f)))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ref, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), modifier = Modifier.weight(1f))
-                        BibleyIconButton(BibleyIcons.Close, "Close", onDismiss)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        HighlightNames.forEach { n ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(36.dp).clip(CircleShape).background(highlightColor(n, c.copy(isDark = false)))
-                                    .border(if (n == color) 2.dp else 1.dp, if (n == color) c.action else c.border, CircleShape)
-                                    .clickable { onColor(if (n == color) null else n) }
-                                    .semantics { contentDescription = "${n.replaceFirstChar { it.uppercase() }} highlight" })
-                                Text(mapOf("yellow" to "Favorite", "green" to "Promise", "blue" to "Teaching", "pink" to "Prayer", "purple" to "Prophecy").getValue(n), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    // five to a row, as on the website; the last row keeps the same column width
-                    val tiles = actions + listOfNotNull(("Remove highlight" to { onColor(null) }).takeIf { color != null }, "More\u2026" to onMore)
-                    val cols = if (LocalConfiguration.current.screenWidthDp < 400) 4 else 5
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tiles.chunked(cols).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                row.forEach { (label, go) -> ActionTile(label, Modifier.weight(1f), go) }
-                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionTile(text: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = Bibley.colors
-    val shape = RoundedCornerShape(22.dp)
-    Box(modifier.height(48.dp).clip(shape).background(c.float).pillOutline(shape).clickable(onClick = onClick).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodySmall.copy(color = c.ink, fontFamily = BibleyFonts.Sans, fontSize = 11.sp, lineHeight = 13.sp), textAlign = TextAlign.Center, maxLines = 2)
-    }
 }

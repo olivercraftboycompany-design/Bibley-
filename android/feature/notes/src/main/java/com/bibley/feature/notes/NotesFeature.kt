@@ -7,6 +7,10 @@ import com.bibley.core.data.BibleyData
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Routes
+import com.bibley.core.ui.nav.SearchRow
+import com.bibley.core.ui.nav.SearchSources
+import com.bibley.feature.notes.data.NotebookState
+import com.bibley.feature.notes.data.filtered
 import com.bibley.feature.notes.data.MyBibleRepository
 import com.bibley.feature.notes.data.StudyNotebookRepository
 import com.bibley.feature.notes.data.savedBibles
@@ -32,6 +36,18 @@ object NotesRoutes {
 
 /** My Bible, highlights, bookmarks and the quick note editor. The Notes tab is feature:notebook's list. Books, locked/shared notes, dictation and Writings open the web. */
 object NotesFeature : Feature {
+    init {
+        SearchSources.notes = { ctx, query -> searchNotes(StudyNotebookRepository(BibleyData.get(ctx).kv).state(), query) }
+    }
+
+    /** The reader's Search, "Notes" chip: the Notes screen's own matching; locked and shared notes open on the web as there. */
+    internal fun searchNotes(state: NotebookState, query: String): List<SearchRow> = state.filtered("all", query).take(30).map { n ->
+        val title = n.title.ifBlank { "Untitled note" }
+        val snippet = if (n.locked) "Locked note" else n.body.ifBlank { n.verseText }.replace(Regex("\\s+"), " ").trim().take(160)
+        if (n.needsWeb) SearchRow(title, snippet, script = WebLinks.note(n.id))
+        else SearchRow(title, snippet, NotesRoutes.NOTE, mapOf(NotesRoutes.ARG_ID to n.id))
+    }
+
     override val screens: List<NativeScreen> = listOf(
         NativeScreen(NotesRoutes.NOTE) { nav, args -> NoteEditorScreen(nav, repos().first, args) },
         NativeScreen(Routes.MY_BIBLE) { nav, args ->
