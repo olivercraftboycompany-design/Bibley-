@@ -23,7 +23,7 @@ object Markdown {
     data class Code(val text: String) : Block
     data class Table(val rows: List<List<String>>) : Block
 
-    private val ZW = Regex("[\\u200B\\uE000\\uE001]")
+    internal val ZW = Regex("[\\u200B\\uE000\\uE001]")
 
     private fun depth(line: String): Int {
         val lead = line.takeWhile { it == ' ' || it == '\t' }
@@ -109,6 +109,7 @@ object Markdown {
     data class Span(
         val text: String, val bold: Boolean = false, val italic: Boolean = false, val strike: Boolean = false,
         val underline: Boolean = false, val highlight: String? = null, val color: String? = null,
+        val size: String? = null, val font: String? = null,
         val ref: Ref? = null, val noteId: String? = null, val url: String? = null,
     )
 
@@ -141,7 +142,7 @@ object Markdown {
                     g[4].isNotEmpty() -> walk(g[4], st.copy(highlight = "yellow"))
                     g[5].isNotEmpty() -> walk(g[5], st.copy(strike = true))
                     g[6].isNotEmpty() -> walk(g[6], st.copy(underline = true))
-                    g[7].isNotEmpty() -> walk(g[9], when (g[7]) { "hl" -> st.copy(highlight = g[8]); "color" -> st.copy(color = g[8]); else -> st })
+                    g[7].isNotEmpty() -> walk(g[9], when (g[7]) { "hl" -> st.copy(highlight = g[8]); "color" -> st.copy(color = g[8]); "size" -> st.copy(size = g[8]); "font" -> st.copy(font = g[8]); else -> st })
                     g[10].isNotEmpty() -> walk(g[10], st.copy(url = g[11].takeIf { it.startsWith("https://") || it.startsWith("http://") }))
                     g[12].isNotEmpty() -> {
                         val label = m.groups[13]?.value

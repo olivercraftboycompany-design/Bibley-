@@ -23,6 +23,8 @@ interface PlaybackUi {
     @Composable fun Bar(nav: Navigator)
     /** Recap's hymn music row (bibley-hymns.js mount), for the Recap screen when it is native. */
     @Composable fun Hymns(modifier: Modifier) {}
+    /** Pauses Bible reading (Play goes on from the same verse). Called when other read-aloud starts, see [Playback.otherSpeech]. */
+    fun pause() {}
 }
 
 object Playback {
@@ -38,7 +40,24 @@ object Playback {
     @Volatile var nextReading: ((bookIdx: Int, chapter: Int) -> Pair<Int, Int>?)? = null
 
     /** For feature:audio only. */
-    fun publish(r: NowReading?) { now.value = r }
+    fun publish(r: NowReading?) { now.value = r; if (r?.playing == true) bibleStarting() }
+
+    /**
+     * One voice at a time: other read-aloud (the notebook's "Read note aloud") calls this before it speaks, which pauses
+     * Bible playback, and registers [stop] so Bible playback starting again ends it. [stop] is dropped by [otherSpeechDone].
+     */
+    fun otherSpeech(stop: () -> Unit) {
+        other = stop
+        ui?.pause()
+    }
+
+    /** The other read-aloud finished or was stopped. */
+    fun otherSpeechDone(stop: () -> Unit) { if (other === stop) other = null }
+
+    @Volatile private var other: (() -> Unit)? = null
+
+    /** For feature:audio (and the reading flow): Bible playback is starting, so other read-aloud stops. */
+    fun bibleStarting() { other?.let { other = null; it() } }
 
     @Composable fun ListenButton(version: String, bookIdx: Int, chapter: Int, modifier: Modifier = Modifier) {
         ui?.ListenButton(version, bookIdx, chapter, modifier)

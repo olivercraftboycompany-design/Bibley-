@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.random.Random
 
 /**
@@ -393,6 +394,49 @@ class StudyNotebookRepository(val kv: KvStore, private val clock: () -> Long = S
         if (i < 0) return
         raw[i] = (raw[i] as JsonObject).with(*fields)
         putNotes(raw)
+    }
+
+    /**
+     * The web's bulkNotes(): changes each of [ids] that is a Study Notebook note not in Trash, not archived and not locked,
+     * with `updated` moved on, in one write. [action] is "move" (to notebook [value], "" = No notebook), "tag" (adds the
+     * comma-separated tags in [value], at most 12 per note) or "trash". Returns how many notes changed.
+     */
+    suspend fun bulk(ids: Set<String>, action: String, value: String = ""): Int {
+        val now = clock()
+        val raw = arr(kv.get(NotebookKeys.NOTES)).toMutableList()
+        val add = value.split(",").map { it.trim().removePrefix("#").lowercase() }.filter { it.isNotEmpty() }
+        var count = 0
+        for (i in raw.indices) {
+            val o = raw[i] as? JsonObject ?: continue
+            val id = o.str("id") ?: continue
+            if (id !in ids || o.truthy("purged") || o.truthy("trash") || o.truthy("archive") || o.truthy("lock")) continue
+            raw[i] = when (action) {
+                "move" -> o.with("nb" to p(value))
+                "tag" -> {
+                    val old = (o["tags"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList()
+                    o.with("tags" to JsonArray((old + add).distinct().take(12).map { p(it) }))
+                }
+                "trash" -> o.with("trash" to p(true), "trashedAt" to p(now))
+                else -> continue
+            }.with("updated" to p(now))
+            count++
+        }
+        if (count > 0) putNotes(raw)
+        return count
+    }
+
+    /**
+     * The web's importNoteFile(): a UTF-8 .md or .txt file (up to 1 MB) becomes a new note titled by the file name, in
+     * [notebook]. Returns the new note's id, or null with the web's message when the file can't be used.
+     */
+    suspend fun importFile(fileName: String, bytes: ByteArray, notebook: String): Pair<String?, String?> {
+        if (!Regex("\\.(md|txt)$", RegexOption.IGNORE_CASE).containsMatchIn(fileName) || bytes.size > 1048576) return null to "Choose a .md or .txt file under 1 MB."
+        val text = runCatching { bytes.decodeToString() }.getOrNull() ?: return null to "Could not read this file."
+        val now = clock(); val id = newId()
+        val title = fileName.replace(Regex("\\.(md|txt)$", RegexOption.IGNORE_CASE), "").take(100)
+        addRaw(listOf(JsonObject(linkedMapOf("id" to p(id), "nb" to p(notebook), "title" to p(title), "body" to p(text.removePrefix("\uFEFF").replace(Regex("\r\n?"), "\n")),
+            "tags" to JsonArray(emptyList()), "tpl" to p("blank"), "created" to p(now), "updated" to p(now)))))
+        return id to null
     }
 
     /** Adds notes at the top of the list (imports, shared-note mirrors). */
