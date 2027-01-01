@@ -173,9 +173,14 @@ fun SearchSheet(rc: ReaderController, onOpen: (Int, Int, Int) -> Unit, onDismiss
     }
 }
 
-/** Tapped verse: highlight colours (same five as the web), and "More" for the web's full verse sheet. */
+/**
+ * Tapped verse: highlight colours (same five as the web), native actions ([actions]: label to action, e.g. a study
+ * note, the original words, the places on the map), and "More" for the web's full verse sheet.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore: () -> Unit, onDismiss: () -> Unit) {
+fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore: () -> Unit, onDismiss: () -> Unit,
+                 actions: List<Pair<String, () -> Unit>> = emptyList()) {
     val c = Bibley.colors
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(10.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
@@ -191,8 +196,9 @@ fun VerseActions(ref: String, color: String?, onColor: (String?) -> Unit, onMore
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (color != null) PillButton("Remove highlight") { onColor(null) }
+                    actions.forEach { (label, go) -> PillButton(label, go) }
                     PillButton("More\u2026", onMore)
                 }
             }
