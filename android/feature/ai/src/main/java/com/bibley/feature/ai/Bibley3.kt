@@ -811,7 +811,7 @@ class Bibley3(private val data: Bibley3Data) {
             val main = tr[0]; val card = strongCard(main, false); val e = lexId(main)
             var t = if (e != null) q(term) + " is the " + (if (main[0] == 'H') "Hebrew" else "Greek") + " word " + sh(main, e) + " written in English letters.\n\n" + card.first else card.first
             val alts = tr.drop(1).take(2).filter { it[0] == main[0] }
-            if (alts.isNotEmpty()) t += "\n\nRelated words spelled much the same: " + alts.joinToString(", ") { id -> val ae = lexId(id); id + " " + (if (ae != null) sh(id, ae) + " (" + B3.shortGloss(ae) + ")" else "") } + "."
+            if (alts.isNotEmpty()) t += "\n\nRelated words spelled much the same: " + alts.map { id -> val ae = lexId(id); id + " " + (if (ae != null) sh(id, ae) + " (" + B3.shortGloss(ae) + ")" else "") }.joinToString(", ") + "."
             return B3Out(t, card.second)
         }
         var wdef: String? = null; var wkey: String? = null
