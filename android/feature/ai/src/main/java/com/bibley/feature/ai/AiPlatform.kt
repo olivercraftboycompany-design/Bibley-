@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlinx.serialization.json.JsonElement
 
 /*
  * The Android platform seam of feature:ai: the only file here that touches android.* (Context) or the app's
@@ -55,6 +56,9 @@ interface AiHost {
 
     /** The device voice for Call Bibley. */
     fun voiceOut(context: Context): VoiceOut? = null
+
+    /** Bibley Voice (feature:audio's on-device Kokoro) for Call Bibley, when this phone can run it. */
+    fun bibleyVoice(context: Context): NeuralVoiceOut? = null
 }
 
 /** Until the app gives a host: no Phone AI, history in memory only. */
@@ -74,6 +78,80 @@ private class AndroidCacheDir(private val dir: File) : FileCacheDir {
     override fun ageMs(name: String): Long? = f(name).takeIf { it.exists() }?.let { System.currentTimeMillis() - it.lastModified() }
 }
 
+/** The microphone for server transcription (16 kHz mono). Without the permission yet it reports NOT_ALLOWED, so the call's
+ *  phone recognizer takes the turn and asks for it; the next turns record here. */
+private class AndroidMic(private val ctx: Context) : MicCapture {
+    override val sampleRate = 16_000
+    @Volatile private var rec: android.media.AudioRecord? = null
+    @Volatile private var thread: Thread? = null
+
+    @android.annotation.SuppressLint("MissingPermission")
+    override fun start(onFrame: (ShortArray) -> Unit, onError: (VoiceError) -> Unit) {
+        stop()
+        if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { onError(VoiceError.NOT_ALLOWED); return }
+        val min = android.media.AudioRecord.getMinBufferSize(sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        val r = runCatching { android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO,
+            android.media.AudioFormat.ENCODING_PCM_16BIT, maxOf(min, sampleRate)) }.getOrNull()
+        if (r == null || r.state != android.media.AudioRecord.STATE_INITIALIZED) { r?.release(); onError(VoiceError.AUDIO); return }
+        if (runCatching { r.startRecording() }.isFailure || r.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING) { r.release(); onError(VoiceError.AUDIO); return }
+        rec = r
+        thread = Thread {
+            val buf = ShortArray(sampleRate / 20)
+            while (rec === r) {
+                val n = r.read(buf, 0, buf.size)
+                if (n < 0) { if (rec === r) onError(VoiceError.AUDIO); break }
+                if (n > 0) onFrame(buf.copyOf(n))
+            }
+        }.apply { name = "bibley-call-mic"; start() }
+    }
+
+    override fun stop() {
+        val r = rec ?: return
+        rec = null
+        runCatching { r.stop() }; runCatching { r.release() }
+        thread = null
+    }
+}
+
+/** Plays the server voice's audio (WAV or MP3) through MediaPlayer from a temporary file. */
+private class AndroidAudioBytes(private val ctx: Context) : AudioBytesOut {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var mp: android.media.MediaPlayer? = null
+    private var file: File? = null
+
+    override fun play(bytes: ByteArray, onDone: (Boolean) -> Unit) {
+        main.post {
+            stopNow()
+            val f = runCatching { File.createTempFile("bibley-call", ".audio", ctx.cacheDir).apply { writeBytes(bytes) } }.getOrNull() ?: run { onDone(false); return@post }
+            file = f
+            val p = android.media.MediaPlayer()
+            var fired = false
+            val end = { ok: Boolean -> if (!fired) { fired = true; if (mp === p) stopNow(); onDone(ok) } }
+            try {
+                p.setAudioAttributes(android.media.AudioAttributes.Builder().setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
+                p.setDataSource(f.absolutePath)
+                p.setOnCompletionListener { end(true) }
+                p.setOnErrorListener { _, _, _ -> end(false); true }
+                p.prepare(); mp = p; p.start()
+            } catch (e: Exception) { runCatching { p.release() }; end(false) }
+        }
+    }
+
+    private fun stopNow() {
+        mp?.let { runCatching { it.stop() }; runCatching { it.release() } }; mp = null
+        file?.delete(); file = null
+    }
+
+    override fun stop() { main.post { stopNow() } }
+    override fun release() = stop()
+}
+
+private fun isOnline(ctx: Context): Boolean = runCatching {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}.getOrDefault(true)
+
 /** The process-wide graph of round 2 (files, study data, a running call). */
 internal object AiGraph {
     @Volatile private var files: JsonFiles? = null
@@ -81,8 +159,15 @@ internal object AiGraph {
     /** The chat that is still writing after its screen was left; the next visit picks it up. */
     @Volatile var chat: ChatController? = null
 
+    @Volatile private var b3: Bibley3? = null
+
     fun files(ctx: Context): JsonFiles = files ?: synchronized(this) {
         files ?: JsonFiles(SiteFiles(BibleyData.get(ctx).http, AndroidCacheDir(File(ctx.applicationContext.cacheDir, "bibley-ai-data")))).also { files = it }
+    }
+
+    /** One Bibley 3.0 per process: its parsed files and each conversation's state outlive the screens. */
+    fun bibley3(ctx: Context): Bibley3 = b3 ?: synchronized(this) {
+        b3 ?: run { val f = files(ctx); bibley3(BibleyData.get(ctx), StudyData(f), f) }.also { b3 = it }
     }
 }
 
@@ -110,12 +195,15 @@ private fun openInReader(nav: Navigator, data: BibleyData, host: AiHost, scope: 
     }
 }
 
-private fun bibley3(data: BibleyData, study: StudyData): Bibley3 = Bibley3(object : Bibley3Data {
+private fun bibley3(data: BibleyData, study: StudyData, files: JsonFiles): Bibley3 = Bibley3(object : Bibley3Data {
+    private fun clean(t: String) = t.replace(Regex("\u00b6\\s*"), "")
     override suspend fun verse(b: Int, c: Int, v: Int): B3Verse? = verseText(data, "kjv", b, c, v).takeIf { it.isNotEmpty() }?.let { B3Verse(b, c, v, it) }
-    override suspend fun chapter(b: Int, c: Int): List<B3Verse> = runCatching { data.bible.chapter("kjv", b, c).verses.map { B3Verse(b, c, it.number, it.text.replace(Regex("\u00b6\\s*"), "")) } }.getOrDefault(emptyList())
-    override suspend fun search(word: String): List<B3Verse> = runCatching { data.bible.search("kjv", word, 300).map { B3Verse(it.bookIdx, it.chapter, it.verse, it.text.replace(Regex("\u00b6\\s*"), "")) } }.getOrDefault(emptyList())
+    override suspend fun chapter(b: Int, c: Int): List<B3Verse> = runCatching { data.bible.chapter("kjv", b, c).verses.map { B3Verse(b, c, it.number, clean(it.text)) } }.getOrDefault(emptyList())
+    override suspend fun search(word: String): List<B3Verse> = runCatching { data.bible.search("kjv", word, 300).map { B3Verse(it.bookIdx, it.chapter, it.verse, clean(it.text)) } }.getOrDefault(emptyList())
+    override suspend fun scan(word: String): List<B3Verse> = runCatching { data.bible.search("kjv", word, 40_000).map { B3Verse(it.bookIdx, it.chapter, it.verse, clean(it.text)) } }.getOrDefault(emptyList())
     override suspend fun lex(pre: String, n: Int): LexEntry? = runCatching { study.lex(pre, n) }.getOrNull()
     override suspend fun conc(pre: String, n: Int): Concordance? = runCatching { study.conc(pre, n) }.getOrNull()
+    override suspend fun json(name: String): JsonElement = files.get(name)
 })
 
 /** KJV text of the verses a question names (bibley-gemma.js namedVerses), for the small On-device models. */
@@ -144,7 +232,7 @@ fun AiRoute(nav: Navigator) {
                 if (p == null) ReadingContext(null, null) else ReadingContext("${Books[p.bookIdx].name} ${p.chapter}", p.version ?: data.position.versionA())
             },
             effects = NoEffects,
-            onDevice = onDevice, onDeviceConfig = OnDeviceConfig(data.kv), bibley3 = bibley3(data, study),
+            onDevice = onDevice, onDeviceConfig = OnDeviceConfig(data.kv), bibley3 = AiGraph.bibley3(ctx),
             namedVerses = { q -> namedVerses(data, q) },
         )
     }
@@ -193,7 +281,7 @@ fun CallRoute(nav: Navigator) {
         AiGraph.call?.takeIf { it.active } ?: run {
             val study = StudyData(AiGraph.files(ctx))
             val onDevice = host.onDevice(ctx)
-            val b3 = bibley3(data, study)
+            val b3 = AiGraph.bibley3(ctx)
             val brain = DefaultCallBrain(CloudAi(JvmAiHttp("BibleyAndroid")), AiConfig(data.kv), LocalLlm(onDevice, OnDeviceConfig(data.kv), host.phone(ctx)), b3)
             val app = object : CallApp {
                 override suspend fun position(): Triple<Int, Int, String> {
@@ -214,7 +302,15 @@ fun CallRoute(nav: Navigator) {
                 override fun saveCall(logJson: String, started: Long) =
                     nav.runWeb("(function(){var M=window.BibleyMemory;if(M&&M.noteCall)M.noteCall($logJson,$started)})()")
             }
-            CallController(appScope, host.voiceIn(ctx), host.voiceOut(ctx), brain, app).also {
+            val app2 = ctx.applicationContext
+            val config = AiConfig(data.kv)
+            val server = CallServer(JvmCallHttp("BibleyAndroid"), data.kv, provider = { config.engine().cloud })
+            val online = { isOnline(app2) }
+            // bibley-call.js: hearing through Bibley's server (the phone's recognizer for a turn it can't take),
+            // the voice through Bibley Voice on this phone, else the server voice, else the device voice
+            val hearing = CallHearing(ServerVoiceIn(AndroidMic(app2), server, appScope, online), host.voiceIn(ctx))
+            val voice = CallVoice(appScope, host.bibleyVoice(ctx), server, AndroidAudioBytes(app2), host.voiceOut(ctx), online)
+            CallController(appScope, hearing, voice, brain, app).also {
                 AiGraph.call = it
                 CallGuard.endFellowshipCall?.invoke() // one call at a time, as on the web
                 CallGuard.endAiCall = { AiGraph.call?.release(); AiGraph.call = null }
@@ -279,6 +375,10 @@ fun WriteRoute(nav: Navigator, args: Map<String, String>) {
             readerVersion = { data.position.get()?.version ?: data.position.versionA() ?: "kjv" },
             textIn = { ver, r -> (r.v1..r.v2).map { verseText(data, ver, r.b, r.c, it) }.joinToString(" ").ifBlank { r.text } },
             openRef = { r -> openInReader(nav, data, host, scope, r.b, r.c, r.v1) },
+            onInsert = args[AiRoutes.ARG_NOTE_ID]?.takeIf { it.isNotBlank() }?.let { noteId ->
+                // the web's opts.onInsert: back to the note with the text to add at its end (feature:notebook's hook)
+                { text: String -> nav.back(); nav.open(Routes.NOTEBOOK, AiRoutes.insertArgs(noteId, text)) }
+            },
         )
     }
     WriteHelpScreen(if (args["mode"] == "proverb") WriteMode.PROVERB else WriteMode.FEEDBACK, args["text"].orEmpty(), args["title"],
