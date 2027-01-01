@@ -44,7 +44,10 @@ import com.bibley.core.ui.BibleyDialog
 import com.bibley.core.ui.BibleyFonts
 import com.bibley.core.ui.nav.Navigator
 
-/** PAGES.audio. The voice download and the Play previews run in the web's voice engine, so they open the web page. */
+/** feature:audio's Voice screen (AudioFeature.ROUTE): the voice download and Play previews live there, with the Bibley Voice engine. */
+internal const val VOICE_ROUTE = "audio"
+
+/** PAGES.audio. The voice download and the Play previews open the Voice screen (feature:audio). */
 @Composable
 internal fun AudioPage(c: SettingsController, nav: Navigator) {
     val s = c.state() ?: return
@@ -71,7 +74,7 @@ internal fun AudioPage(c: SettingsController, nav: Navigator) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            BlockButton("Play a sample or download Bibley Voice", SIcons.Play) { nav.openWeb(WebScripts.settings("audio", "reader")) }
+            BlockButton("Play a sample or download Bibley Voice", SIcons.Play) { nav.open(VOICE_ROUTE) }
         }
         Group {
             SwitchRow(null, "Recorded narration when available", "The Berean Standard Bible is read by Barry Hays and the World English Bible by David Williams, recorded by people. " +
@@ -148,7 +151,7 @@ internal fun DevicePage(c: SettingsController, nav: Navigator) {
 }
 
 @Composable
-private fun TimeChip(label: String, mins: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun TimeChip(label: String, mins: Int, modifier: Modifier, onClick: () -> Unit) {
     val col = Bibley.colors
     Column(modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, col.border, RoundedCornerShape(8.dp)).background(col.background)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -159,7 +162,7 @@ private fun TimeChip(label: String, mins: Int, modifier: Modifier, onClick: () -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(title: String, mins: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+internal fun TimeDialog(title: String, mins: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val col = Bibley.colors
     val st = rememberTimePickerState(initialHour = mins / 60, initialMinute = mins % 60, is24Hour = false)
     Dialog(onDismissRequest = onDismiss) {

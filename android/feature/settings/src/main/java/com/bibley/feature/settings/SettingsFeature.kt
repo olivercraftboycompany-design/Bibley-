@@ -28,6 +28,22 @@ object SettingsFeature : Feature {
         screen(SettingsRoutes.PRIVACY) { c, nav -> PrivacyPage(c, nav) },
         screen(SettingsRoutes.ABOUT) { c, nav -> AboutPage(c, nav) },
         screen(Routes.MORE) { c, nav -> MoreMenu(c, nav) },
+        // round 2
+        screen(SettingsRoutes.MODES) { c, nav -> ModesPage(c, nav) },
+        NativeScreen(SettingsRoutes.MODE) { nav, args -> SettingsHost(rememberSettingsController(), nav) { c, n -> ModeDetailPage(c, n, args["id"].orEmpty()) } },
+        screen(SettingsRoutes.HOME_LAYOUT) { c, nav -> HomeLayoutPage(c, nav) },
+        screen(SettingsRoutes.WIDGETS) { c, nav -> WidgetsPage(c, nav) },
+        screen(SettingsRoutes.WALLPAPER) { c, nav -> WallpaperPage(c, nav) },
+        screen(SettingsRoutes.PW_TESTER) { c, nav -> PwTesterPage(c, nav) },
+        screen(SettingsRoutes.TESTER) { c, nav -> TesterPage(c, nav) },
+        screen(SettingsRoutes.KEYS) { c, nav -> KeysPage(c, nav) },
+        screen(SettingsRoutes.PLAYGROUND) { c, nav -> PlaygroundPage(c, nav) },
+        screen(SettingsRoutes.DATA) { c, nav -> DataPage(c, nav) },
+        screen(SettingsRoutes.AI) { c, nav -> AiEnginePage(c, nav) },
+        screen(SettingsRoutes.HISTORY) { c, nav -> HistoryPage(c, nav) },
+        NativeScreen(SettingsRoutes.CHAT) { nav, args -> SettingsHost(rememberSettingsController(), nav) { c, n -> ChatViewPage(c, n, args["id"].orEmpty()) } },
+        screen(SettingsRoutes.MEMORY) { c, nav -> MemoryPage(c, nav) },
+        screen(SettingsRoutes.OFFLINE) { c, nav -> OfflinePage(c, nav) },
     )
 
     private fun screen(route: String, page: @Composable (SettingsController, Navigator) -> Unit) =
@@ -63,15 +79,37 @@ object SettingsRoutes {
     const val GETAPP = "settings:getapp"
     const val PRIVACY = "settings:privacy"
     const val ABOUT = "settings:about"
+    const val MODES = "settings:modes"
+    /** args: id (a mode id). */
+    const val MODE = "settings:mode"
+    const val HOME_LAYOUT = "settings:homelayout"
+    const val WIDGETS = "settings:widgets"
+    const val WALLPAPER = "settings:wallpaper"
+    /** The Potter's Wheel · Tester (test switches, app background). */
+    const val PW_TESTER = "settings:pw-tester"
+    /** The Tester tools page. */
+    const val TESTER = "settings:tester"
+    const val KEYS = "settings:keys"
+    const val PLAYGROUND = "settings:playground"
+    const val DATA = "settings:data"
+    const val AI = "settings:aiengine"
+    const val HISTORY = "settings:history"
+    /** args: id (the conversation id as a JSON literal). */
+    const val CHAT = "settings:chat"
+    const val MEMORY = "settings:memory"
+    const val OFFLINE = "settings:offline"
 
-    private val LOOK_ANCHORS = setOf("theme", "accent", "radius", "density", "motion", "pwmodes", "pw-look")
+    private val LOOK_ANCHORS = setOf("theme", "palettes", "customtheme", "accent", "radius", "density", "motion", "pwmodes", "pw-look")
+    private val HOME_ANCHORS = setOf("dock", "labels", "today", "pw-homenav", "pw-home")
+    private val WALL_ANCHORS = setOf("wallpaper", "pw-bgs", "pw-open", "pw-welcome")
+    private val TESTER_ANCHORS = setOf("flags", "appbg", "bgpick", "bgdim", "pw-tester")
     private val TEXT_ANCHORS = setOf("preview", "font", "size", "lh", "width", "margin", "classic", "vnum", "layout", "sections", "sectionctx", "stred", "pw-text", "pw-readview")
 
     /**
-     * Where a web Settings page (and anchor) lives natively, or null when it stays on the web this round
-     * (offline Bibles, AI engine, modes, widgets, data, chat history, memory, tester, palettes, home layout, wallpaper).
+     * Where a web Settings page (and anchor) lives natively, or null when it stays on the web (only the web-only
+     * parts: the app-background photo picker and anything unknown).
      */
-    fun nativeFor(page: String, anchor: String = ""): String? = when (page) {
+    fun nativeFor(page: String, anchor: String = "", testerUnlocked: Boolean = true): String? = when (page) {
         "home", "" -> HOME
         "tips" -> TIPS
         "getapp" -> GETAPP
@@ -82,21 +120,37 @@ object SettingsRoutes {
         "device" -> DEVICE
         "study" -> STUDY
         "explore" -> EXPLORE
+        "offline" -> OFFLINE
+        "modes" -> MODES
+        "widgets" -> WIDGETS
+        "data" -> DATA
+        "aiengine" -> AI
+        "history" -> HISTORY
+        "memory" -> MEMORY
+        "tester" -> TESTER
+        "keys" -> KEYS
+        "playground" -> PLAYGROUND
         "account" -> Routes.web("account") // feature:account
         "friends" -> Routes.web("friends") // feature:account
-        "appearance" -> if (anchor.isEmpty() || anchor in LOOK_ANCHORS) LOOK else if (anchor in TEXT_ANCHORS) TEXT else null
-        "potter" -> when {
+        "layout" -> HOME_LAYOUT
+        "welcome" -> WALLPAPER
+        "appbg" -> if (anchor == "bgpick") null else if (testerUnlocked) PW_TESTER else POTTER
+        "appearance", "potter" -> when {
+            anchor == "bgpick" -> null // the photo picker is the web's
             anchor.isEmpty() || anchor == "reset" -> POTTER
             anchor in LOOK_ANCHORS -> LOOK
             anchor in TEXT_ANCHORS -> TEXT
+            anchor in HOME_ANCHORS -> HOME_LAYOUT
+            anchor in WALL_ANCHORS -> WALLPAPER
+            anchor in TESTER_ANCHORS -> if (testerUnlocked) PW_TESTER else POTTER
             else -> null
         }
         else -> null
     }
 
     /** Opens a Settings page: natively when it is native, otherwise the web's own page at that anchor. */
-    fun open(nav: Navigator, page: String, anchor: String = "") {
-        val r = nativeFor(page, anchor)
+    fun open(nav: Navigator, page: String, anchor: String = "", testerUnlocked: Boolean = true) {
+        val r = nativeFor(page, anchor, testerUnlocked)
         if (r != null) nav.open(r) else nav.openWeb(WebScripts.settings(page, anchor.ifEmpty { null })) // the web maps appearance/layout itself
     }
 }
