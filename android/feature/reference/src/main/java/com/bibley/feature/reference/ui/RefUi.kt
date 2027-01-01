@@ -1,5 +1,8 @@
 package com.bibley.feature.reference.ui
 
+import com.bibley.core.ui.pillFill
+import com.bibley.core.ui.LocalInCard
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -96,8 +99,8 @@ fun RefScreen(
 
 @Composable
 fun HeadButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = label, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = Bibley.colors.gold, modifier = Modifier.size(22.dp))
+    Box(Modifier.size(40.dp).clip(CircleShape).background(pillFill()).clickable(onClickLabel = label, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = Bibley.colors.ink, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -113,7 +116,7 @@ fun RefList(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
 fun SearchBox(value: String, placeholder: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.background).border(1.dp, c.border, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp),
+        modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BibleyIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(20.dp))
@@ -133,14 +136,14 @@ fun SearchBox(value: String, placeholder: String, onChange: (String) -> Unit, mo
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(pillFill()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (k, label) ->
             val on = k == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) c.gold else c.background.copy(alpha = 0f))
+                Modifier.weight(1f).clip(CircleShape).background(if (on) c.action else c.background.copy(alpha = 0f))
                     .clickable(role = Role.Tab) { onSelect(k) }.padding(vertical = 9.dp, horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 13.5.sp, color = if (on) c.background else c.inkSoft, maxLines = 1) }
+            ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 13.5.sp, color = if (on) c.onAction else c.inkSoft, maxLines = 1) }
         }
     }
 }
@@ -150,9 +153,9 @@ fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (
 fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
     val c = Bibley.colors
     Box(
-        Modifier.clip(CircleShape).background(if (on) c.gold else c.background.copy(alpha = 0f)).border(1.dp, if (on) c.gold else c.border, CircleShape)
+        Modifier.clip(CircleShape).background(if (on) c.action else pillFill())
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
-    ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, color = if (on) c.background else c.inkSoft, maxLines = 1) }
+    ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 13.sp, color = if (on) c.onAction else c.ink, maxLines = 1) }
 }
 
 @Composable
@@ -171,7 +174,7 @@ fun ChipFlow(content: @Composable () -> Unit) {
 fun ItemRow(title: String, sub: String? = null, right: String? = null, leading: (@Composable () -> Unit)? = null, titleStyle: TextStyle? = null, onClick: () -> Unit) {
     val c = Bibley.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (leading != null) Alignment.CenterVertically else Alignment.Top,
     ) {
@@ -188,8 +191,8 @@ fun ItemRow(title: String, sub: String? = null, right: String? = null, leading: 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
-        Column(Modifier.padding(padding), content = content)
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surface) {
+        CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(padding), content = content) }
     }
 }
 
@@ -197,7 +200,7 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composabl
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), modifier.padding(top = 10.dp, bottom = 2.dp, start = 2.dp), fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.8.sp,
-        color = Bibley.colors.gold)
+        color = Bibley.colors.inkSoft)
 }
 
 @Composable
@@ -230,12 +233,12 @@ fun Empty(icon: ImageVector?, title: String, sub: String? = null) {
 @Composable
 fun RefButton(label: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Bibley.colors
-    val bg = if (primary) c.gold else c.surface
+    val bg = if (primary) c.action else pillFill()
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).background(if (enabled) bg else bg.copy(alpha = 0.5f)).border(1.dp, if (primary) c.gold else c.border, RoundedCornerShape(12.dp))
+        modifier.clip(CircleShape).background(if (enabled) bg else bg.copy(alpha = 0.5f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = if (primary) c.onGold else if (enabled) c.ink else c.inkSoft) }
+    ) { Text(label, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = if (primary) c.onAction else if (enabled) c.ink else c.inkSoft) }
 }
 
 /** Loading → content, with the web's "couldn't open" message and Try again on failure. */

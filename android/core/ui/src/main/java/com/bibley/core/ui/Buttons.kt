@@ -1,5 +1,7 @@
 package com.bibley.core.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,3 +55,10 @@ fun BibleyIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modi
         Icon(icon, contentDescription = label, tint = if (on) c.onAction else c.ink, modifier = Modifier.size(size / 2))
     }
 }
+
+/** True inside a card, where secondary pills take the page colour so they still stand out (as on the web). */
+val LocalInCard = staticCompositionLocalOf { false }
+
+/** The fill for secondary pills, chips and fields. */
+@Composable
+fun pillFill(): Color = if (LocalInCard.current) Bibley.colors.background else Bibley.colors.pill

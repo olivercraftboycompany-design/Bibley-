@@ -1,5 +1,8 @@
 package com.bibley.feature.notebook.ui
 
+import com.bibley.core.ui.pillFill
+import com.bibley.core.ui.LocalInCard
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,11 +165,11 @@ fun ScreenTitle(title: String, sub: String? = null, trailing: @Composable () -> 
 @Composable
 fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, danger: Boolean = false, icon: ImageVector? = null, small: Boolean = true, modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    val bg = if (primary) c.gold else c.surface
-    val fg = when { primary -> c.onGold; danger -> c.danger; else -> c.ink }
+    val bg = if (primary) c.action else pillFill()
+    val fg = when { primary -> c.onAction; danger -> c.danger; else -> c.ink }
     Surface(
         onClick = onClick, shape = RoundedCornerShape(999.dp), color = bg,
-        border = if (primary) null else BorderStroke(1.dp, if (danger) c.danger.copy(alpha = .5f) else c.border), modifier = modifier,
+        border = if (primary) BorderStroke(1.dp, c.actionRing) else null, modifier = modifier,
     ) {
         Row(Modifier.padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 7.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
@@ -179,10 +182,10 @@ fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, dan
 fun IconBtn(icon: ImageVector, label: String, onClick: () -> Unit, on: Boolean = false, tint: Color? = null) {
     val c = Bibley.colors
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(if (on) c.gold.copy(alpha = .16f) else Color.Transparent)
+        Modifier.size(40.dp).clip(CircleShape).background(if (on) c.action else Color.Transparent)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = tint ?: if (on) c.gold else c.inkSoft, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, null, tint = tint ?: if (on) c.onAction else c.ink, modifier = Modifier.size(20.dp)) }
 }
 
 /** The web's .snb-chip / .fx-tab: a small rounded filter. */
@@ -190,14 +193,13 @@ fun IconBtn(icon: ImageVector, label: String, onClick: () -> Unit, on: Boolean =
 fun Chip(label: String, on: Boolean, onClick: () -> Unit, dot: Color? = null, count: Int? = null, icon: ImageVector? = null) {
     val c = Bibley.colors
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(999.dp), color = if (on) c.gold.copy(alpha = .16f) else c.surface,
-        border = BorderStroke(1.dp, if (on) c.gold else c.border),
+        onClick = onClick, shape = RoundedCornerShape(999.dp), color = if (on) c.action else pillFill(),
     ) {
         Row(Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dot != null) { Box(Modifier.size(10.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(6.dp)) }
-            if (icon != null) { Icon(icon, null, tint = if (on) c.gold else c.inkSoft, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)) }
-            Text(label, color = if (on) c.ink else c.inkSoft, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, maxLines = 1)
-            if (count != null) { Spacer(Modifier.width(5.dp)); Text(count.toString(), color = c.inkSoft, fontSize = 11.5.sp, fontFamily = BibleyFonts.SourceSerif) }
+            if (icon != null) { Icon(icon, null, tint = if (on) c.onAction else c.inkSoft, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)) }
+            Text(label, color = if (on) c.onAction else c.ink, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, maxLines = 1)
+            if (count != null) { Spacer(Modifier.width(5.dp)); Text(count.toString(), color = if (on) c.onAction else c.inkSoft, fontSize = 11.5.sp, fontFamily = BibleyFonts.SourceSerif) }
         }
     }
 }
@@ -219,14 +221,14 @@ fun ChipRow(content: @Composable () -> Unit) {
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
-    Row(modifier.clip(RoundedCornerShape(999.dp)).border(1.dp, c.border, RoundedCornerShape(999.dp)).background(c.surface).padding(3.dp)) {
+    Row(modifier.clip(RoundedCornerShape(999.dp)).background(pillFill()).padding(4.dp)) {
         options.forEach { (k, l) ->
             val on = k == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(if (on) c.gold else Color.Transparent)
+                Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(if (on) c.action else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(k) }.padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(l, color = if (on) c.onGold else c.inkSoft, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) }
+            ) { Text(l, color = if (on) c.onAction else c.inkSoft, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) }
         }
     }
 }
@@ -235,8 +237,8 @@ fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (
 fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(999.dp)).border(1.dp, c.border, RoundedCornerShape(999.dp))
-            .background(c.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(999.dp))
+            .background(pillFill()).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BibleyIcons.Search, null, tint = c.inkSoft, modifier = Modifier.size(18.dp))
@@ -254,13 +256,13 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
 @Composable
 fun BCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stripe: Color? = null, content: @Composable () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).border(1.dp, c.border, shape).background(c.surface)
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clip(shape).background(c.surface)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).height(IntrinsicSize.Min),
     ) {
         if (stripe != null) Box(Modifier.width(4.dp).fillMaxHeight().background(stripe))
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) { content() }
+        Column(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 14.dp)) { CompositionLocalProvider(LocalInCard provides true) { content() } }
     }
 }
 
@@ -289,7 +291,7 @@ fun SectionLabel(text: String) {
 fun BibleySheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val c = Bibley.colors
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).clickable(interactionSource = null, indication = null, onClick = onDismiss), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(6.dp), color = c.surface, border = BorderStroke(1.dp, c.border),
+        Surface(shape = RoundedCornerShape(28.dp), color = c.background, border = BorderStroke(1.dp, c.border),
             modifier = Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().clickable(interactionSource = null, indication = null) {}.semantics { contentDescription = title }) {
             Column(Modifier.padding(vertical = 14.dp).fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

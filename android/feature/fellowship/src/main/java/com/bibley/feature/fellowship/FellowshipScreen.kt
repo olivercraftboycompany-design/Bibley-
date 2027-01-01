@@ -82,15 +82,15 @@ import java.util.Locale
 /** Fellowship's own colours on top of Bibley's (bibley-fellowship.css: --bf-rail-bg, --bf-badge, --bf-online …). */
 internal class FsColors(c: BibleyColors) {
     val rail = lerp(c.background, Color.Black, if (c.isDark) 0.22f else 0.10f)
-    val surf = if (c.isDark) Color.White.copy(alpha = 0.03f) else c.surface
-    val surf2 = if (c.isDark) Color.White.copy(alpha = 0.05f) else c.surface.copy(alpha = 0.7f)
+    val surf = c.surface
+    val surf2 = c.pill
     val press = c.gold.copy(alpha = 0.12f)
     val hair = c.border
     val faint = c.inkSoft.copy(alpha = 0.78f)
     val badge = Color(0xFFE5484D)
     val online = Color(0xFF5FA86A)
     val ok = Color(0xFF3BA55D)
-    val mine = lerp(if (c.isDark) Color(0xFF16213A) else c.surface, c.gold, 0.14f)
+    val mine = lerp(c.surface, c.gold, 0.08f)
 }
 
 /*
@@ -199,9 +199,9 @@ internal fun Kicker(t: String) = Text(t.uppercase(), color = Bibley.colors.gold,
 internal fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
-        modifier.heightIn(min = 42.dp).clip(RoundedCornerShape(12.dp)).background(bc.gold).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        modifier.heightIn(min = 44.dp).clip(CircleShape).background(bc.action).border(1.dp, bc.actionRing, CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = bc.onGold, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp) }
+    ) { Text(label, color = bc.onAction, fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp) }
 }
 
 // ---------------------------------------------------------------- call bar (calls stay on the web)
@@ -331,10 +331,10 @@ internal fun SideHeader(title: String, actions: @Composable () -> Unit = {}) {
 internal fun SquareButton(icon: ImageVector, label: String, fc: FsColors, gold: Boolean = false, on: Boolean = false, size: Dp = 20.dp, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (gold) bc.gold else if (on) fc.press else fc.surf2)
+        Modifier.size(40.dp).clip(CircleShape).background(if (gold || on) bc.action else fc.surf2)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = if (gold) bc.onGold else if (on) bc.gold else bc.ink, modifier = Modifier.size(size)) }
+    ) { Icon(icon, null, tint = if (gold || on) bc.onAction else bc.ink, modifier = Modifier.size(size)) }
 }
 
 @Composable
@@ -668,7 +668,7 @@ internal fun RingButton(icon: ImageVector, label: String, fc: FsColors, onClick:
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Bibley.colors.gold, modifier = Modifier.size(19.dp)) }
+    ) { Icon(icon, null, tint = Bibley.colors.ink, modifier = Modifier.size(19.dp)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

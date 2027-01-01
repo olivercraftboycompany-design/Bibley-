@@ -1,5 +1,9 @@
 package com.bibley.feature.ai
 
+import com.bibley.core.ui.pillFill
+import com.bibley.core.ui.LocalInCard
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,15 +90,15 @@ internal fun ScreenHeader(title: String, onBack: () -> Unit, subtitle: String? =
 @Composable
 internal fun AiCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val col = Bibley.colors
-    Surface(shape = RoundedCornerShape(12.dp), color = col.surface, border = BorderStroke(1.dp, col.border),
+    Surface(shape = RoundedCornerShape(28.dp), color = col.surface,
         modifier = modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        CompositionLocalProvider(LocalInCard provides true) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content) }
     }
 }
 
 @Composable
 internal fun Eyebrow(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Bibley.colors.gold, modifier = modifier)
+    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Bibley.colors.inkSoft, modifier = modifier)
 }
 
 @Composable
@@ -120,12 +124,12 @@ internal fun Loading(text: String = "Opening\u2026") {
 @Composable
 internal fun SmallButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false, enabled: Boolean = true) {
     val col = Bibley.colors
-    Surface(shape = RoundedCornerShape(8.dp), color = if (primary) col.gold else Color.Transparent,
-        border = if (primary) null else BorderStroke(1.dp, if (enabled) col.gold else col.border),
+    Surface(shape = CircleShape, color = if (primary) col.action else pillFill(),
+        border = if (primary) BorderStroke(1.dp, col.actionRing) else null,
         modifier = modifier.clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label }) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, tint = if (primary) col.onGold else col.gold, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)) }
-            Text(label, style = MaterialTheme.typography.titleSmall, color = if (primary) col.onGold else if (enabled) col.gold else col.inkSoft)
+            if (icon != null) { Icon(icon, null, tint = if (primary) col.onAction else col.ink, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)) }
+            Text(label, style = MaterialTheme.typography.titleSmall, color = if (primary) col.onAction else if (enabled) col.ink else col.inkSoft)
         }
     }
 }
@@ -141,8 +145,8 @@ internal fun FailCard(message: String, onRetry: (() -> Unit)?) {
 @Composable
 internal fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val col = Bibley.colors
-    Text(text, style = MaterialTheme.typography.titleSmall, color = if (selected) col.onGold else col.ink,
-        modifier = modifier.background(if (selected) col.gold else Color.Transparent, RoundedCornerShape(16.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall, color = if (selected) col.onAction else col.ink,
+        modifier = modifier.background(if (selected) col.action else pillFill(), CircleShape)
             .border(1.dp, if (selected) col.gold else col.border, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
 }

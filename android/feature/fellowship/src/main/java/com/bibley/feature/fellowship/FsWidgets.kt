@@ -115,11 +115,11 @@ enum class BtnKind { GOLD, GOLDLINE, PLAIN, QUIET, CRIMSON }
 internal fun FsButton(label: String, kind: BtnKind = BtnKind.PLAIN, small: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, tag: String? = null, onClick: () -> Unit) {
     val bc = Bibley.colors
     val fc = FsColors(bc)
-    val shape = RoundedCornerShape(if (small) 10.dp else 12.dp)
+    val shape = CircleShape
     val (bg, fg, line) = when (kind) {
-        BtnKind.GOLD -> Triple(bc.gold, bc.onGold, Color.Transparent)
-        BtnKind.GOLDLINE -> Triple(Color.Transparent, bc.gold, bc.gold.copy(alpha = 0.6f))
-        BtnKind.PLAIN -> Triple(fc.surf2, bc.ink, fc.hair)
+        BtnKind.GOLD -> Triple(bc.action, bc.onAction, bc.actionRing)
+        BtnKind.GOLDLINE -> Triple(bc.pill, bc.ink, Color.Transparent)
+        BtnKind.PLAIN -> Triple(bc.pill, bc.ink, Color.Transparent)
         BtnKind.QUIET -> Triple(Color.Transparent, bc.inkSoft, Color.Transparent)
         BtnKind.CRIMSON -> Triple(Color.Transparent, bc.danger, bc.danger.copy(alpha = 0.55f))
     }
