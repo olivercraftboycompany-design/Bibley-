@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.bibley.core.ui.nav.CallGuard
 import com.bibley.core.data.BibleyData
 import com.bibley.core.model.Books
 import com.bibley.core.ui.nav.Navigator
@@ -198,7 +199,12 @@ fun CallRoute(nav: Navigator) {
                 override fun saveCall(logJson: String, started: Long) =
                     nav.runWeb("(function(){var M=window.BibleyMemory;if(M&&M.noteCall)M.noteCall($logJson,$started)})()")
             }
-            CallController(appScope, host.voiceIn(ctx), host.voiceOut(ctx), brain, app).also { AiGraph.call = it; it.open() }
+            CallController(appScope, host.voiceIn(ctx), host.voiceOut(ctx), brain, app).also {
+                AiGraph.call = it
+                CallGuard.endFellowshipCall?.invoke() // one call at a time, as on the web
+                CallGuard.endAiCall = { AiGraph.call?.release(); AiGraph.call = null }
+                it.open()
+            }
         }
     }
     CallScreen(c, onMinimize = { nav.back() }, onEnded = { c.release(); if (AiGraph.call === c) AiGraph.call = null; nav.back() })

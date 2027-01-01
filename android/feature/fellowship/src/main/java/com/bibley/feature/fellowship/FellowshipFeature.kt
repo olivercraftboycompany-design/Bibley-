@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.bibley.core.data.BibleyData
 import com.bibley.core.model.store.WebKeys
+import com.bibley.core.ui.nav.CallGuard
 import com.bibley.core.ui.nav.Feature
 import com.bibley.core.ui.nav.NativeScreen
 import com.bibley.core.ui.nav.Navigator
@@ -91,7 +92,11 @@ internal object FellowshipHolder {
             val data = BibleyData.get(context)
             FellowshipController(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), FsApi(FsHttp(), data.kv), data.kv, OkHttpLiveRooms(),
                 mentionsFlow = mentions, media = WebRtcMedia(context))
-        }.also { instance = it }
+        }.also {
+            instance = it
+            // Calling Bibley hangs up a Fellowship call (bibley-call.js: only one that is running, not one still ringing).
+            CallGuard.endFellowshipCall = { if (it.calls.active) it.calls.end() }
+        }
     }
 }
 

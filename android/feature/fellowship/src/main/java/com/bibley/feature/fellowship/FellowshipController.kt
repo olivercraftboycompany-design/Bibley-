@@ -118,10 +118,14 @@ class FellowshipController(
         val a = api.account()
         if (a?.id != account?.id || !started) {
             account = a
+            leaveRoom(null)
             room = null; community = null; section = Section.Home
             cache.load(a?.id)
             fromCache()
             seen = seenStore.all()
+        } else if (a != account) { // signed in again as the same person: use the new token everywhere
+            if (a?.liveToken != account?.liveToken) wsClose() // the next wsSync opens the socket with it
+            account = a
         }
         gate = when { a == null -> Gate.NO_ACCOUNT; !a.onNewServer -> Gate.MOVING; else -> gate.takeIf { it == Gate.EXPIRED } }
         started = true
@@ -131,6 +135,7 @@ class FellowshipController(
     fun resume() {
         if (active) return
         active = true
+        social.setNoteVisible(true)
         scope.launch {
             start()
             if (gate != null && gate != Gate.EXPIRED) return@launch
@@ -149,6 +154,7 @@ class FellowshipController(
     fun pause() {
         if (!active) return
         active = false
+        social.setNoteVisible(false)
         if (!calls.busy) { pollJob?.cancel(); pollJob = null }
         wsClose()
         scope.launch { flushSave() }
@@ -244,6 +250,7 @@ class FellowshipController(
         if (!ID_RE.matches(id)) return
         val row = chats?.firstOrNull { it.id == id }
         val cached = cache["chat:$id"].obj()
+        leaveRoom("chat:$id")
         room = chatRoom(id, cached, row)
         sendError = null
         reloadRoom(room!!)
@@ -257,6 +264,7 @@ class FellowshipController(
         lastChannel[serverId] = chId
         val ch = k?.channels?.firstOrNull { it.id == chId }
         val cached = cache["ch:$chId"].obj()
+        leaveRoom("channel:$chId")
         room = Room("channel:$chId", chId, serverId, ch?.name ?: cached?.s("name") ?: "channel", ch?.topic?.takeIf { it.isNotBlank() } ?: k?.name.orEmpty(), null, false,
             k?.joined ?: true, cached != null, cached?.get("messages").arr()?.mapNotNull { it.obj() }.orEmpty())
         sendError = null
@@ -265,7 +273,14 @@ class FellowshipController(
         scope.launch { val at = k?.lastAt ?: 0; if (at > 0) { seenStore.mark(serverId, at); seen = seenStore.all() } }
     }
 
-    fun closeRoom() { room = null; sendError = null; wsSync(); pollSoon() }
+    fun closeRoom() { leaveRoom(null); room = null; sendError = null; wsSync(); pollSoon() }
+
+    /** What was being written belongs to the room it was written in: another room's composer starts empty, as on the web. */
+    private fun leaveRoom(next: String?) {
+        if (room?.key == next) return
+        draft = ""; compose = null
+        acJob?.cancel(); acItems = emptyList()
+    }
 
     private fun chatRoom(id: String, c: JsonObject?, row: ChatRow?) = Room(
         "chat:$id", id, null, c?.s("title") ?: row?.title ?: "", "@" + (c?.s("username") ?: row?.username ?: ""),
@@ -329,9 +344,11 @@ class FellowshipController(
                 if (m != null) appendMessages(listOf(m), r.key)
                 if (r.isChat) refreshChats() else refreshComs()
             } catch (e: FsError) {
-                if (draft.isEmpty()) draft = text
-                if (rp != null && compose == null) compose = cp // the reply comes back if sending fails
-                sendError = e.message
+                if (room?.key == r.key) {
+                    if (draft.isEmpty()) draft = text
+                    if (rp != null && compose == null) compose = cp // the reply comes back if sending fails
+                    sendError = e.message
+                } else ui.toast("Not sent to ${r.title}: ${e.message}") // never into another conversation's composer
                 if (e.signedOut) failed(e)
             } finally { sending = false }
         }
@@ -398,7 +415,10 @@ class FellowshipController(
                 if (compose === cp) { compose = null; draft = e.draft }
                 sendError = null
                 if (upd != null && room?.key == r.key) patchMsg(upd)
-            } catch (x: FsError) { sendError = x.message; if (x.signedOut) failed(x) } finally { sending = false }
+            } catch (x: FsError) {
+                if (room?.key == r.key) sendError = x.message else ui.toast("Edit not saved in ${r.title}: ${x.message}")
+                if (x.signedOut) failed(x)
+            } finally { sending = false }
         }
     }
 
@@ -609,8 +629,9 @@ class FellowshipController(
 
     // ---- poll (the web's pollNow / handlePoll) ----
 
-    private var pollJob: Job? = null
+    private var pollJob: Job? = null // only the wait before the next poll; a request in flight is never cancelled
     private var polling = false
+    private var askedMs: Long? = null // a sooner poll asked for while one was in flight
     private var fails = 0
     private var sig: String = ""
     private var stamp: Long? = null
@@ -632,9 +653,10 @@ class FellowshipController(
 
     internal fun pollSoon(ms: Long? = null) {
         pollJob?.cancel(); pollJob = null
+        if (polling) { if (ms != null) askedMs = minOf(askedMs ?: ms, ms); return } // pollNow schedules it when done
         if ((!active && !calls.busy) || gate != null || account == null) return
         val wait = ms ?: pollDelay()
-        pollJob = scope.launch { delay(wait); pollNow() }
+        pollJob = scope.launch { delay(wait); scope.launch { pollNow() } }
     }
 
     private suspend fun pollNow() {
@@ -650,11 +672,12 @@ class FellowshipController(
             if (offline) offline = false
             handlePoll(p, r?.key, started)
         } catch (e: FsError) {
-            if (e.signedOut) { polling = false; failed(e); return }
-            fails = minOf(fails + 1, 5)
+            if (e.signedOut) failed(e) else fails = minOf(fails + 1, 5)
+        } finally {
+            polling = false
+            val next = askedMs; askedMs = null
+            pollSoon(next) // does nothing once signed out (gate is set) or off screen with no call
         }
-        polling = false
-        pollSoon()
     }
 
     private suspend fun handlePoll(p: JsonObject, key: String?, started: Long = clock()) {
