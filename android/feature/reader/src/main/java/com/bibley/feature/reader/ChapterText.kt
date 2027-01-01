@@ -167,7 +167,6 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                         val word = p.words.firstOrNull { off in it.first }?.second
                         if (word != null) onWord(word) else p.starts.lastOrNull { it.first <= off }?.let { onVerse(it.second) }
                     }
-                    }
                 }
             }
         }
