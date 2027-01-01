@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonObject
 data class BookPage(val id: String, val chapter: String, val title: String, val body: String, val created: Long, val updated: Long, val raw: JsonObject) {
     /** The web's pageLabel(). */
     val label: String get() = title.trim().ifEmpty { Markdown.snippet(body, 70) }.ifEmpty { "Untitled page" }
-    val words: Int get() = Books.wcount(body)
+    val words: Int get() = BooksRepository.wcount(body)
 }
 
 /** A book (bibley_nb_v1_books): {id, title, subtitle, author, cover, created, updated, pages[]}; [raw] keeps unknown fields. */

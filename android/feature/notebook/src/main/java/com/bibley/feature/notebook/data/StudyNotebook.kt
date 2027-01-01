@@ -402,7 +402,8 @@ class StudyNotebookRepository(val kv: KvStore, private val clock: () -> Long = S
     suspend fun sharedBook(): String {
         val a = arr(kv.get(NotebookKeys.NOTEBOOKS))
         if (a.none { (it as? JsonObject)?.str("id") == SHARED_NB }) {
-            kv.put(NotebookKeys.NOTEBOOKS, JsonArray(a + JsonObject(mapOf("id" to p(SHARED_NB), "name" to p("Shared with me"), "color" to p("sky"), "created" to p(clock()))))).enc())
+            val nb = JsonObject(mapOf("id" to p(SHARED_NB), "name" to p("Shared with me"), "color" to p("sky"), "created" to p(clock())))
+            kv.put(NotebookKeys.NOTEBOOKS, JsonArray(a + nb).enc())
         }
         return SHARED_NB
     }

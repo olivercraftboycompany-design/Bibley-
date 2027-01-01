@@ -96,16 +96,19 @@ class NoteDraft(
         val t = title.text.trim()
         val b = body.text
         val sig = signature()
-        if (bookId != null) {
+        val bid = bookId
+        if (bid != null) {
             if (sig == savedSig) { saved = true; return id }
-            val ok = runCatching { books!!.savePage(bookId, id!!, title.text, b, chapter) }.getOrDefault(false)
+            val ok = runCatching { books!!.savePage(bid, id!!, title.text, b, chapter) }.getOrDefault(false)
             if (ok) { savedSig = sig; saved = true; saveError = false } else { saved = false; saveError = true }
             return id
         }
-        if (lockKey != null && id != null) {
+        val key = lockKey
+        val lockedId = id
+        if (key != null && lockedId != null) {
             if (sig == savedSig) { saved = true; return id }
             try {
-                repo.saveLocked(id!!, lockKey, notebook, t, b, tagList(), pinned, NoteLock.linkIds(b, state))
+                repo.saveLocked(lockedId, key, notebook, t, b, tagList(), pinned, NoteLock.linkIds(b, state))
                 savedSig = sig; saved = true; saveError = false
             } catch (e: Exception) { saveError = true; saved = false }
             return id
