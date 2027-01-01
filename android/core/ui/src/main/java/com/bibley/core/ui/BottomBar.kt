@@ -60,6 +60,8 @@ val BibleyTabs = listOf(
 /** The reader puts its previous/next chapter actions here while it is on screen; the dock draws them as two circles. */
 object DockArrows {
     var chapter by mutableStateOf<Pair<() -> Unit, () -> Unit>?>(null)
+    var canPrev by mutableStateOf(true)
+    var canNext by mutableStateOf(true)
 }
 
 /** What the bottom bar is showing, so More can list what is not on it. */
@@ -69,10 +71,10 @@ object DockShown {
 }
 
 @Composable
-private fun DockArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun DockArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = Bibley.colors
-    Box(Modifier.size(width = 32.dp, height = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = c.gold, modifier = Modifier.size(22.dp))
+    Box(Modifier.size(width = 32.dp, height = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = c.gold.copy(alpha = if (enabled) 1f else 0.3f), modifier = Modifier.size(22.dp))
     }
 }
 
@@ -88,7 +90,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
     Column(Modifier.fillMaxWidth().background(c.header)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (arrows != null) DockArrow(WebIcons.Previous, "Previous chapter", arrows.first)
+            if (arrows != null) DockArrow(WebIcons.Previous, "Previous chapter", DockArrows.canPrev, arrows.first)
             val measurer = rememberTextMeasurer()
             val density = LocalDensity.current
             val labelStyle = TextStyle(fontSize = 10.sp, lineHeight = 10.sp, fontFamily = BibleyFonts.SourceSerif)
@@ -119,7 +121,7 @@ fun BibleyBottomBar(selected: String?, onSelect: (String) -> Unit, tabs: List<Ta
                     }
                 }
             }
-            if (arrows != null) DockArrow(WebIcons.Next, "Next chapter", arrows.second)
+            if (arrows != null) DockArrow(WebIcons.Next, "Next chapter", DockArrows.canNext, arrows.second)
         }
     }
 }

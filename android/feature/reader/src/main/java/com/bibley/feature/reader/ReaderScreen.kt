@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -152,6 +154,12 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
     DisposableEffect(rc) {
         DockArrows.chapter = Pair({ rc.prev() }, { rc.next() })
         onDispose { DockArrows.chapter = null }
+    }
+
+    // The website greys the arrow that has nowhere to go.
+    SideEffect {
+        DockArrows.canPrev = rc.bookIdx > 0 || rc.chapter > 1
+        DockArrows.canNext = rc.bookIdx < Books.all.lastIndex || rc.chapter < Books[rc.bookIdx].chapters
     }
 
     Column(Modifier.fillMaxSize().background(c.background)) {
@@ -411,11 +419,13 @@ private fun ChapterHeading(rc: ReaderController, ch: Chapter, compact: Boolean, 
     val book = Books[ch.bookIdx]
     val size = if (compact) 24.sp else 34.sp
     val title = TextStyle(fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.05f,
-        letterSpacing = (-0.01).em, color = c.ink)
+        letterSpacing = (-0.01).em, color = c.ink,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
     Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Text("${rc.catalog.shortName(ch.version)} \u00b7 ${sourceLabel(rc, ch.version)}".uppercase(),
-                style = TextStyle(fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 2.2.sp, color = c.gold),
+                style = TextStyle(fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 2.2.sp, color = c.gold.copy(alpha = if (c.isDark) 0.75f else 0.92f),
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
                 modifier = Modifier.padding(bottom = 6.dp).clickable(onClick = onVersion))
             Text(buildAnnotatedString {
                 append(ch.nativeBookName?.takeIf { rc.catalog[ch.version]?.lang != "en" } ?: book.name)

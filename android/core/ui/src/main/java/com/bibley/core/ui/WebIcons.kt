@@ -60,6 +60,6 @@ fun ListenPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Box(modifier.size(width = 38.dp, height = 34.dp).clip(CircleShape).background(c.pill).border(1.dp, c.pillLine, CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Icon(WebIcons.Listen, contentDescription = "Listen to this chapter", tint = c.goldSoft, modifier = Modifier.size(18.dp))
+        Icon(WebIcons.Listen, contentDescription = "Listen to this chapter", tint = c.goldSoft, modifier = Modifier.size(12.dp))
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,8 @@ fun ChapterText(chapter: Chapter, decor: ChapterDecor, onVerse: (Int) -> Unit, m
                 focus: Int? = null, onFocus: (Float) -> Unit = {}, onReading: (Float) -> Unit = {},
                 onTapAt: (Float) -> Unit = {}) {
     val c = Bibley.colors
-    val body = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 30.26.sp)
+    val body = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 30.26.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
     val bl = remember(chapter, decor.sections) { blocks(chapter, decor.sections) }
     Column(modifier) {
         bl.forEach { b ->
@@ -208,7 +210,8 @@ private fun paragraph(verses: List<Verse>, d: ChapterDecor, c: BibleyColors): Pa
                 at += w.text.length + 1
             }
             v.headings.filter { it.offset > 0 }.forEach { h -> withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.85.em)) { append("  ${h.text} ") } }
-            append(" ")
+            // the site pads each verse 3px a side, so verses sit a little apart
+            append(" \u2009\u2009")
             v.omittedAfter.forEach { o ->
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = c.inkSoft, fontSize = 0.8.em)) { append("[${o.verse}] ${o.note} ") }
             }
