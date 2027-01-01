@@ -35,7 +35,9 @@ class AiFixesTest {
         val (c, store) = chat(kv = arrayOf(AiKeys.CHAT_MODE to """{"mode":"gemma"}"""))
         for ((q, want) in listOf("john 3:16" to "John 3:16", "Song of Solomon 2:4" to "Song of Songs 2:4", "isaiah 53:5" to "Isaiah 53:5", "1 john 4:8" to "1 John 4:8", "Song of Songs 2:4" to "Song of Songs 2:4")) {
             c.send(q); advanceUntilIdle()
-            assertTrue("$q -> ${c.last(store)}", c.last(store).startsWith("Here's $want:"))
+            val said = c.last(store).replace("Song of Solomon", "Song of Songs") // Bibley 3.0 names books as the web does
+            val r = Refs.parse(want)!!
+            assertTrue("$q -> $said", want in said.substringBefore('\n') && "Text of ${r.bookIdx}/${r.chapter}/${r.from}." in said)
         }
     }
 
@@ -44,12 +46,12 @@ class AiFixesTest {
         val (c, store) = chat(kv = arrayOf(AiKeys.CHAT_MODE to """{"mode":"gemma"}"""))
         c.send("John 3:16"); advanceUntilIdle()
         c.send("Next verse"); advanceUntilIdle()
-        assertTrue(c.last(store), c.last(store).startsWith("Here's John 3:17:"))
+        assertTrue(c.last(store), c.last(store).startsWith("Next is John 3:17:"))
         c.send("Keep reading"); advanceUntilIdle()
         assertTrue(c.last(store), c.last(store).startsWith("John 3:18-22"))
         c.send("Psalm 23"); advanceUntilIdle()
         c.send("Keep reading"); advanceUntilIdle()
-        assertTrue("past the end of a 6-verse chapter", c.last(store).startsWith("Here's Psalm 23:6:"))
+        assertTrue("past the end of a 6-verse chapter", c.last(store).startsWith("Next is Psalm 23:6:"))
         c.send("Keep reading"); advanceUntilIdle()
         assertTrue(c.last(store), c.last(store).startsWith("Psalm 24:1-5"))
     }
@@ -64,6 +66,21 @@ class AiFixesTest {
         }
         c.send("Not that one"); advanceUntilIdle()
         assertTrue(c.last(store), c.last(store).startsWith("That was my closest match"))
+    }
+
+    // ---- the same, with Bibley 3.0 asked directly (ranges, missing verses, and a restarted app)
+    @Test fun bibley3KeepsRangesMissingVersesAndFollowUpsAfterARestart() = runTest {
+        val b3 = Bibley3(bible)
+        val range = b3.answer("Read Genesis 1:31-2:3")
+        assertTrue(range.text, "Text of 0/1/31." in range.text && "Text of 0/2/3." in range.text)
+        suspend fun after(said: String, then: String) = Bibley3(bible).answer(then, "c", listOf("user" to "x", "ai" to said), null).text
+        assertTrue(after(range.text, "Keep reading").startsWith("Genesis 2:4\u20138"))
+        assertTrue(b3.answer("John 3:99").text.startsWith("I couldn't find John 3:99"))
+        assertTrue(after(b3.answer("Psalm 23").text, "Keep reading").startsWith("Next is Psalm 23:6:"))
+        assertTrue(after(b3.answer("John 3:16-18").text, "Next verse").startsWith("Next is John 3:19:"))
+        val found = b3.answer("find the verse about light")
+        val other = Bibley3(bible).answer("Not that one", "d", listOf("user" to "find the verse about light", "ai" to found.text), null)
+        assertTrue(other.text, other.text.startsWith("How about this one? Genesis 1:2"))
     }
 
     // ---- item 4: references that don't exist
@@ -102,7 +119,7 @@ class AiFixesTest {
             val (c, store) = chat(http, AiKeys.ACCOUNT to SIGNED_IN, AiKeys.ENGINE to engine)
             repeat(2) { c.send("John 3:16"); advanceUntilIdle() }
             assertTrue(http.posts.toString(), http.posts.all { it.endsWith("/api/ai/chat") } && http.posts.size <= 1)
-            assertTrue(c.last(store).startsWith("Here's John 3:16"))
+            assertTrue(c.last(store), "John 3:16" in c.last(store) && "Text of 42/3/16." in c.last(store))
             assertTrue(store.messages(c.activeId!!).last().text.contains("turned off for your account"))
         }
     }

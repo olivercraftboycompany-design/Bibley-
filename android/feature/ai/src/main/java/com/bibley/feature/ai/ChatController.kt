@@ -359,7 +359,7 @@ class ChatController(
             if (b3 == null) { note("$cloudOff Download an On-device model first.".trim(), MsgAction.OnDeviceModels, *web); return }
             config.markPrivate(convo)
             status = "Looking it up on this phone\u2026"
-            val hist = history.map { it.role to AnswerFormat.displayText(it.text).replace(Regex("<[^>]+>"), " ") }
+            val hist = history.map { it.role to if (it.role == "user") it.text else HtmlView.parse(it.text).plain }
             val a = try { b3.answer(q, convo, hist, reading().chapterRef) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { Bibley3Answer("", needsWeb = true) }
             if (a.needsWeb) {
                 note("$cloudOff ${Bibley3.NAME} couldn't look that up on this phone just now. Download an On-device model".trim() +

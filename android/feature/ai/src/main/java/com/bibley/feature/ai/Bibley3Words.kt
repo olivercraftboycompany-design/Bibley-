@@ -202,7 +202,7 @@ internal object B3 {
 
     /** bibley-local-ai.js findByReference(): every reference in free text (any case), chapter-only refs as verses 1-6. */
     data class Found(val b: Int, val c: Int, val v1: Int, val v2: Int, val chapterOnly: Boolean)
-    private val FIND_REF = Regex("\\b(?:([123]|iii|ii|i|first|second|third)\\s*)?(song\\s+of\\s+(?:solomon|songs)|[a-z]+)\\.?\\s*(\\d{1,3})(?:\\s*:\\s*(\\d{1,3})(?:\\s*[-\u2013\u2014]\\s*(\\d{1,3}))?)?(?![\\d:])", RegexOption.IGNORE_CASE)
+    private val FIND_REF = Regex("\\b(?:([123]|(?:iii|ii|i|first|second|third)(?=\\s))\\s*)?(song\\s+of\\s+(?:solomon|songs)|[a-z]+)\\.?\\s*(\\d{1,3})(?:\\s*:\\s*(\\d{1,3})(?:\\s*[-\u2013\u2014]\\s*(\\d{1,3}))?)?(?![\\d:])", RegexOption.IGNORE_CASE)
     private val NOT_BOOKS = setOf("i", "is", "in", "on", "at", "a", "an", "am", "so", "me", "re", "to", "of", "or", "be", "by", "he", "do")
     fun findRefs(q: String): List<Found> {
         val out = ArrayList<Found>()

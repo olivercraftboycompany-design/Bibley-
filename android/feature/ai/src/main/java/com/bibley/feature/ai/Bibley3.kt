@@ -123,6 +123,10 @@ class Bibley3(private val data: Bibley3Data) {
         private val AGAIN_RE = Regex("^(?:(?:can you |could you |please )?(?:say|read|show) (?:that|it) again|again|repeat(?: that| it)?|one more time)[\\s?!.]*$", RegexOption.IGNORE_CASE)
         private val WHATABOUT_RE = Regex("^(?:and |ok |okay |so )?(?:what about|how about|and)\\s+(.{2,40}?)[\\s?!.]*$", RegexOption.IGNORE_CASE)
         private val COUNT_IT_RE = Regex("^how (?:many times|often) (?:is|does|do|was) (?:it|that|that word|this word|the word) (?:in|appear(?: in)?|show up(?: in)?|used(?: in)?|mentioned(?: in)?)(?: the bible| the kjv| scripture)?[\\s?!.]*$", RegexOption.IGNORE_CASE)
+        private val NOT_THAT_RE = Regex("not that|wrong|not it|not the one|the other one|another one|next one", RegexOption.IGNORE_CASE)
+        private val ONE_MORE_RE = Regex("\\bnext (?:verse|one)\\b")
+        private val CHAPTER_INTRO = Regex("(?:^|start of )([1-3]?\\s?[A-Z][A-Za-z ]+?) (\\d{1,3}) (?:has \\d+ verses|\\(\\d+ verses\\))")
+        private val NUMBERED = Regex("(?m)^(\\d{1,3}) ")
         private val EXAMPLE_RE = Regex("^(?:(?:can you |could you )?(?:show|give)(?: me)? )?(?:an |another |a )?(?:example|example verse|verse with (?:it|that word))s?[\\s?!.]*$|^use (?:it|that|that word) in a (?:sentence|verse)[\\s?!.]*$|^where is (?:it|that word) used[\\s?!.]*$", RegexOption.IGNORE_CASE)
         private val EXPLAIN_REF_RE = Regex("^(?:(?:yes|yeah|sure|ok|okay|so|and|please|hey|hi)[,\\s]+)?(?:(?:can|could|would|will) you (?:please )?|please |i (?:want|would like|'d like) (?:you )?to |help me )?(?:explain|what does .{0,40}\\bmean|what is the meaning of|what's the meaning of|whats the meaning of|meaning of|help me understand|understand|what is .{0,30} about|what's .{0,30} about|interpret|tell me about|talk (?:to me )?about|break down|summari[sz]e|unpack|walk me through|(?:what is|what's|whats|give me|tell me) the (?:context|background|meaning) (?:of|for|behind)|context of)\\b", RegexOption.IGNORE_CASE)
 
@@ -222,7 +226,19 @@ class Bibley3(private val data: Bibley3Data) {
     internal fun findOne(ref: String): B3.Found? = B3.findRefs(ref).firstOrNull()
     internal suspend fun verseObj(ref: String): B3Verse? = findOne(ref)?.let { vAt(it.b, it.c, it.v1) }
     /** findByReference(): every verse the text names (a chapter alone gives its first six). */
-    internal suspend fun refsOf(q: String): List<B3Verse> = B3.findRefs(q).flatMap { f -> (f.v1..f.v2).mapNotNull { vAt(f.b, f.c, it) } }
+    internal suspend fun refsOf(q: String): List<B3Verse> {
+        // A range into a later chapter (Genesis 1:31-2:3); the web's finder stops at the first verse.
+        val cross = Refs.find(q).firstOrNull { it.first.from > 0 && it.first.chapter2 > it.first.chapter }?.first
+        if (cross != null) {
+            val spots = (cross.chapter..minOf(cross.chapter2, chapCount(cross.bookIdx))).flatMap { c ->
+                val from = if (c == cross.chapter) cross.from else 1
+                val to = if (c == cross.chapter2) cross.to2 else VerseCounts.verses(cross.bookIdx, c)
+                (from..to).map { c to it }
+            }.take(12)
+            return spots.mapNotNull { (c, v) -> vAt(cross.bookIdx, c, v) }
+        }
+        return B3.findRefs(q).flatMap { f -> (f.v1..f.v2).mapNotNull { vAt(f.b, f.c, it) } }
+    }
     private suspend fun passage(ref: String): List<B3Verse> = B3.findRefs(ref).firstOrNull()?.let { f ->
         val m = Regex("(\\d+):(\\d+)-(\\d+)").find(ref)
         val to = m?.groupValues?.get(3)?.toIntOrNull() ?: f.v2
@@ -339,7 +355,8 @@ class Bibley3(private val data: Bibley3Data) {
     }
 
     private suspend fun convState(convo: String, h: List<Pair<String, String>>): B3State {
-        val kept = if (h.isEmpty()) null else synchronized(states) { states[convo] }
+        // Dropped when the chat has moved on without Bibley 3.0 (another engine answered in between).
+        val kept = if (h.isEmpty()) null else synchronized(states) { states[convo] }?.takeIf { h.size <= it.turns + 2 }
         return (kept ?: stateFromText(h)).copy(turns = h.size)
     }
 
@@ -356,7 +373,37 @@ class Bibley3(private val data: Bibley3Data) {
             if (P != null && person == null) P.namesIn(c).lastOrNull { it.ids.size == 1 }?.let { person = it.ids[0]; kind = kind ?: "person" }
             if (h[i].first == "user" && q == null) q = c.take(200)
         }
-        return B3State(kind = kind, ref = ref, person = person, q = q)
+        return lastShown(h, B3State(kind = kind, ref = ref, person = person, q = q))
+    }
+
+    /** What the last answer with a verse in it showed, so the chips carry on from there after a restart. */
+    private suspend fun lastShown(h: List<Pair<String, String>>, st: B3State): B3State {
+        for (i in h.indices.reversed()) {
+            val (role, text) = h[i]
+            if (role == "user") continue
+            val intro = CHAPTER_INTRO.find(text)
+            val b = intro?.let { Books.indexOf(it.groupValues[1].trim()) } ?: -1
+            val last = NUMBERED.findAll(text).map { it.groupValues[1].toInt() }.maxOrNull()
+            if (intro != null && b >= 0 && last != null) {
+                val chap = bookName(b) + " " + intro.groupValues[2]
+                return st.copy(kind = "chapter", chap = chap, ref = "$chap:1", refStart = "$chap:1", refEnd = "$chap:$last")
+            }
+            val r = Refs.find(text).firstOrNull { it.first.from > 0 }?.first ?: continue
+            val start = bookName(r.bookIdx) + " ${r.chapter}:${r.from}"
+            val end = bookName(r.bookIdx) + if (r.chapter2 > 0) " ${r.chapter2}:${r.to2}" else " ${r.chapter}:${maxOf(r.from, r.to)}"
+            var out = st.copy(kind = if (start == end) "verse" else "chapter", ref = start, refStart = start, refEnd = end)
+            // "Is that the one?" can still be answered "Not that one": the same search gives the other matches.
+            if ("Is that the one" in text) {
+                val asked = h.take(i).lastOrNull { it.first == "user" && !NO_RE.matches(it.second.trim()) }?.second
+                if (asked != null) {
+                    val matches = searchKjv(asked, 4).map { it.ref }
+                    val at = matches.indexOf(start)
+                    if (at >= 0) out = out.copy(alt = matches.drop(at + 1), offer = B3Offer("explain $start"))
+                }
+            }
+            return out
+        }
+        return st
     }
 
     private suspend fun understand(qs: String, st: B3State, onScreen: String?): B3Route {
@@ -434,6 +481,9 @@ class Bibley3(private val data: Bibley3Data) {
             if (bs.isNotEmpty()) return B3Route("define", why = "strongs", strongs = bs, ambiguous = bl.isEmpty() && bs.size > 1)
         }
         val refs = refsOf(q)
+        if (refs.isEmpty()) B3.findRefs(q).firstOrNull { !it.chapterOnly }?.let {
+            return B3Route("chat", why = "no-such-verse", chat = "novs", text = "I couldn't find " + bookName(it.b) + " ${it.c}:${it.v1} in the King James Bible.")
+        }
         val hasHeb = B3.HEB_RE.containsMatchIn(q); val hasGrk = B3.GRK_RE.containsMatchIn(q)
         if (hasHeb || hasGrk) {
             return if (refs.isNotEmpty()) B3Route("original", why = "script+ref", ref = refs[0], lang = if (hasHeb) "H" else "G")
@@ -524,6 +574,7 @@ class Bibley3(private val data: Bibley3Data) {
         if (YES_RE.matches(s) && st.offer != null) return B3Route("rewrite", why = "yes", text = st.offer.q)
         if (NO_RE.matches(s)) {
             if (!st.alt.isNullOrEmpty()) return B3Route("ref", why = "not-that-one", refs = listOfNotNull(verseObj(st.alt[0])), alt = st.alt.drop(1), lead = "nextmatch")
+            if (st.alt != null && st.alt.isEmpty() && NOT_THAT_RE.containsMatchIn(s)) return B3Route("chat", why = "no-more", chat = "end", text = "That was my closest match. Try a few more words from the verse, or tell me the topic.")
             if (st.offer != null) return B3Route("chat", why = "declined", chat = "declined")
         }
         NAV_VERSE_RE.find(s)?.let { m ->
@@ -539,9 +590,11 @@ class Bibley3(private val data: Bibley3Data) {
             val pb = refBase(st, onScreen)
             if (pb != null) {
                 val back = PREV_RE.matches(s)
-                var from = if (back) (verseParts(st.refStart)?.v1 ?: pb.third) - 1 else (verseParts(st.refEnd)?.v1 ?: st.last ?: pb.third) + 1
-                val n = if (!back && (st.kind == "chapter" || Regex("few|verses").containsMatchIn(low))) 5 else 1
-                var c = pb.second
+                val anchor = verseParts(if (back) st.refStart else st.refEnd)?.takeIf { it.b == pb.first }
+                var from = if (back) (anchor?.v1 ?: pb.third) - 1 else (anchor?.v1 ?: st.last ?: pb.third) + 1
+                // "Next verse" is one verse; "Keep reading" is the next few.
+                val n = if (!back && !ONE_MORE_RE.containsMatchIn(low)) 5 else 1
+                var c = anchor?.c ?: pb.second
                 if (from < 1 && c > 1) { c--; from = chapLen(pb.first, c) }
                 if (!back && from > chapLen(pb.first, c)) {
                     if (vAt(pb.first, c + 1, 1) != null) { c++; from = 1 }
@@ -599,7 +652,7 @@ class Bibley3(private val data: Bibley3Data) {
     // ---------------- answers ----------------
 
     private fun chapterRead(refs: List<B3Verse>): B3Focus { val v0 = refs[0]; return B3Focus(kind = "chapter", chap = bookName(v0.b) + " " + v0.c, ref = v0.ref, refStart = v0.ref, refEnd = refs.last().ref, last = refs.last().v) }
-    private fun rangeLabel(vs: List<B3Verse>): String = if (vs.isEmpty()) "this verse" else niceRef(vs[0].ref) + if (vs.last().ref != vs[0].ref) "\u2013" + vs.last().v else ""
+    private fun rangeLabel(vs: List<B3Verse>): String = if (vs.isEmpty()) "this verse" else niceRef(vs[0].ref) + if (vs.last().ref != vs[0].ref) "\u2013" + (if (vs.last().c != vs[0].c) "${vs.last().c}:" else "") + vs.last().v else ""
 
     /** answerRef(): a verse, a range, or the start of a chapter. */
     private suspend fun answerRef(r: B3Route, k: Int): B3Out {
