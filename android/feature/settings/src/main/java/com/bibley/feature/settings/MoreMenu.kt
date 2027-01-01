@@ -49,7 +49,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
             MoreItem("wisdom", "Daily dose of wisdom", SIcons.Bulb, Routes.REF_WISDOM),
         ),
         "Go to" to listOf(
-            MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE), 
+            MoreItem("mybible", "My Bible", SIcons.Bookmark, Routes.MY_BIBLE),
             MoreItem("notebook", "Study Notebook", SIcons.Notes, Routes.NOTEBOOK, mapOf("nb" to "all")),
             MoreItem("plans", "Plans", SIcons.Flame, Routes.PLANS), MoreItem("fellowship", "Fellowship", SIcons.Chat, Routes.FELLOWSHIP),
             MoreItem("ai", "Study Assistant", SIcons.Chip, Routes.AI),
