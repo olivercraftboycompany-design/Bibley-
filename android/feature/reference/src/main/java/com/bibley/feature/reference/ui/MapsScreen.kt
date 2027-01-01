@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -233,7 +234,7 @@ private fun MapView(g: RefGraph, nav: Navigator, d: MapsData, startMode: String,
         }) {
             val shown = shownPins(d, mode, list, route, sel, vb, stage)
             Canvas(
-                Modifier.fillMaxSize()
+                Modifier.fillMaxSize().clipToBounds()
                     .semantics { contentDescription = "Map of the Bible lands" }
                     .pointerInput(d) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
