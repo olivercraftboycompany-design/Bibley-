@@ -159,6 +159,7 @@ class NativeShell(
     fun onPageLoaded() {
         if (!enabled) a.js(REENABLE_MENU_JS)
         if (enabled) { a.js(HIDE_WEB_DOCK_JS); a.js(WATCH_WEB_SHEET_JS) }
+        if (enabled) AppAiHost.onPageLoaded(a, this, data)
         storage.sync()
     }
 
@@ -218,6 +219,7 @@ object WebFallbacks {
         Routes.web("settings") to dock("aa"),
         Routes.web("account") to "(function(){var S=window.BibleySettings;if(!S)return false;S.open('account');return true})()",
         Routes.web("friends") to "(function(){var F=window.BibleyFriends;if(F&&F.open){F.open({tab:'friends'});return true}return false})()",
+        Routes.AI to "(function(){var C=window.BibleyCore;if(C&&C.openAi){C.openAi('chat');return true}return false})()",
     )
 
     fun script(route: String): String? = scripts[route]

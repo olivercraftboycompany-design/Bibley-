@@ -125,6 +125,7 @@ dependencies {
     implementation(project(":feature:plans"))
     implementation(project(":feature:audio"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:ai"))
 
     testImplementation("junit:junit:4.13.2")
 }

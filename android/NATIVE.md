@@ -66,6 +66,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
 | Fellowship: chats, servers, channels, live messages | `feature:fellowship` | `fellowship` |
 | Settings (all pages, More menu, native-shell switch) | `feature:settings` | `web:settings`, `settings:*`, `more` |
+| Study Assistant chat (Cloud / On-device / Phone) | `feature:ai` | `ai` |
 
 Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `app/build.gradle.kts`,
 `Features.kt`, `WebKeys` (add a constant), `BibleyData` (add a lazy line). Rebase, don't reformat them.
