@@ -250,7 +250,7 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
     val ch = if (saved != null) (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 1 else 1
     val shape = CircleShape
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(c.action).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
             .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

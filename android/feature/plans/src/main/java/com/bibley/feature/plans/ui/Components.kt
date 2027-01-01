@@ -143,7 +143,7 @@ object PlanIcons {
 object PlanColors {
     val goldBase = Color(0xFFC9A867)
     /** Headings: plain ink in Night as in the mockups; the other looks keep the accent. */
-    @Composable fun goldSoft(): Color = if (Bibley.colors.isDark) Bibley.colors.ink else Bibley.colors.gold
+    @Composable fun goldSoft(): Color = Bibley.colors.ink
     @Composable fun doneBg(): Color = Color(0x337FBF8E)
     @Composable fun doneInk(): Color = if (Bibley.colors.isDark) Color(0xFFA8E0B4) else Color(0xFF2F6B3C)
     @Composable fun grade(g: Int): Color {
@@ -181,7 +181,7 @@ fun Eyebrow(text: String, icon: ImageVector? = null, modifier: Modifier = Modifi
     val c = Bibley.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = c.inkSoft, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Fraunces, fontSize = 11.sp, letterSpacing = 1.8.sp)
+        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.9.sp)
     }
 }
 
@@ -210,7 +210,7 @@ fun PlanButton(
     val filled = primary || highlighted
     val ink = when { filled -> c.onAction; danger -> c.danger; else -> c.ink }
     Row(
-        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 38.dp else 48.dp).clip(shape)
+        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 44.dp else 48.dp).clip(shape)
             .background(if (filled) c.action else pillFill()).pillOutline(shape)
             .then(if (filled) Modifier.border(1.dp, c.actionRing, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -220,7 +220,7 @@ fun PlanButton(
     ) {
         val alpha = if (enabled) 1f else 0.5f
         if (icon != null) { Icon(icon, null, tint = ink.copy(alpha = alpha), modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = ink.copy(alpha = alpha), fontSize = if (small) 13.sp else 15.sp, fontFamily = BibleyFonts.SourceSerif,
+        Text(text, color = ink.copy(alpha = alpha), fontSize = if (small) 13.sp else 15.sp, fontFamily = BibleyFonts.Sans,
             fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
     }
 }
@@ -234,7 +234,7 @@ fun ChapterChip(text: String, done: Boolean, onClick: () -> Unit) {
         (if (done) "✓ " else "") + text,
         Modifier.clip(shape).background(if (done) PlanColors.doneBg() else pillFill()).pillOutline(shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-        color = if (done) PlanColors.doneInk() else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif,
+        color = if (done) PlanColors.doneInk() else c.ink, fontSize = 13.sp, fontFamily = BibleyFonts.Sans,
     )
 }
 

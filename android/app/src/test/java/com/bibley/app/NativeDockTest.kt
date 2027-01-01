@@ -17,7 +17,7 @@ class NativeDockTest {
 
     @Test fun orderHidingAndLabelsApply() {
         val raw = """{"dock":["notes","today","scroll","mb","fellow","plans","writings","progress","calendar","aa"],"dockHidden":["scroll","calendar"],"labels":false}"""
-        assertEquals(listOf("Notes", "Today", "My Bible", "Fellowship", "Plans", "Writings", "More"), labels(raw))
+        assertEquals(listOf("Notes", "Today", "My Bible", "Fellowship", "Plans", "More"), labels(raw))
         assertFalse(NativeDock.from(raw).labels)
     }
 

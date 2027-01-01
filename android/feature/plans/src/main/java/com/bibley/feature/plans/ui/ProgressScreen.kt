@@ -222,7 +222,7 @@ private fun Grid(cells: List<Cell>, onTap: (Int) -> Unit, onHold: ((Int) -> Unit
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cells.forEachIndexed { i, x ->
             val shape = RoundedCornerShape(16.dp)
-            Box(Modifier.size(44.dp).clip(shape).background(if (x.full) c.gold else Color.Transparent).border(1.dp, if (x.full || x.part > 0) c.gold else c.border, shape)
+            Box(Modifier.size(44.dp).clip(shape).background(if (x.full) c.action else Color.Transparent).border(1.dp, if (x.full || x.part > 0) c.action else c.border, shape)
                 .combinedClickable(onClick = { onTap(i) }, onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h(i) } })
                 .semantics { contentDescription = x.desc }, contentAlignment = Alignment.Center) {
                 if (x.part > 0) Box(Modifier.fillMaxWidth().fillMaxHeight(x.part).align(Alignment.BottomCenter).background(c.gold.copy(alpha = 0.35f)))

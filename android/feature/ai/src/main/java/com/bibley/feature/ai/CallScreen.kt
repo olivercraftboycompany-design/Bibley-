@@ -109,7 +109,7 @@ private fun Avatar(state: String, animate: Boolean) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(170.dp)) {
         Box(Modifier.size(150.dp).scale(pulse).border(2.dp, col.gold.copy(alpha = if (state == "speaking") 0.55f else 0.3f), CircleShape))
         Box(Modifier.size(128.dp).scale(if (pulse > 1f) 1f + (pulse - 1f) / 2 else 1f).border(2.dp, col.gold.copy(alpha = 0.2f), CircleShape))
-        Box(Modifier.size(112.dp).background(col.gold, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(112.dp).background(col.action, CircleShape), contentAlignment = Alignment.Center) {
             Text("B", style = MaterialTheme.typography.displayMedium.copy(fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold), color = col.onGold)
         }
     }

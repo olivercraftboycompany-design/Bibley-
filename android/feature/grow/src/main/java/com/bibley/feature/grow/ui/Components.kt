@@ -102,7 +102,7 @@ internal fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val c = Bibley.colors
     val shape = androidx.compose.foundation.shape.CircleShape
     Box(
-        modifier.clip(shape).background(if (primary) c.gold else c.pill).border(1.dp, if (primary) c.gold else c.pillLine, shape)
+        modifier.clip(shape).background(if (primary) c.action else c.pill).border(1.dp, if (primary) c.action else c.pillLine, shape)
             .clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.titleSmall, color = if (primary) c.onGold else if (danger) c.danger else c.ink) }

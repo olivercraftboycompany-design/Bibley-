@@ -130,8 +130,8 @@ private fun Note(t: String) {
 private fun Pill(label: String, filled: Boolean, tag: String, onClick: () -> Unit) {
     val c = Bibley.colors
     val bc = barColors(c)
-    Box(Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (filled) c.gold else bc.btn)
-        .border(1.dp, if (filled) c.gold else c.border, RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 12.dp).testTag(tag),
+    Box(Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (filled) c.action else bc.btn)
+        .border(1.dp, if (filled) c.action else c.border, RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 12.dp).testTag(tag),
         contentAlignment = Alignment.Center) {
         Text(label, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = if (filled) bc.bg else c.gold)
     }

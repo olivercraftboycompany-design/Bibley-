@@ -230,7 +230,7 @@ internal fun ChatViewPage(c: SettingsController, nav: Navigator, id: String) {
         view.msgs.forEach { m ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
                 Text(m.text, style = MaterialTheme.typography.bodyMedium, color = if (m.mine) col.onGold else col.ink,
-                    modifier = bubble.then(if (m.mine) Modifier.background(col.gold) else Modifier.background(col.surface).border(1.dp, col.border, RoundedCornerShape(22.dp))).padding(12.dp))
+                    modifier = bubble.then(if (m.mine) Modifier.background(col.action) else Modifier.background(col.surface).border(1.dp, col.border, RoundedCornerShape(22.dp))).padding(12.dp))
             }
         }
         BlockButton(if (view.kind == "call") "Continue in chat" else "Open in Study Assistant", SIcons.Chat, primary = true) {

@@ -138,8 +138,8 @@ internal fun SwitchRow(icon: ImageVector?, title: String, sub: String?, on: Bool
     val c = Bibley.colors
     Box(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!on) }.semantics { contentDescription = title }) {
         RowBody(icon, title, sub) {
-            Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedThumbColor = c.onGold, checkedTrackColor = c.gold,
-                checkedBorderColor = c.gold, uncheckedThumbColor = c.inkSoft, uncheckedTrackColor = c.background, uncheckedBorderColor = c.border))
+            Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedThumbColor = c.onGold, checkedTrackColor = c.action,
+                checkedBorderColor = c.action, uncheckedThumbColor = c.inkSoft, uncheckedTrackColor = c.background, uncheckedBorderColor = c.border))
         }
     }
 }
@@ -151,7 +151,7 @@ internal fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
-            Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.gold else Color.Transparent)
+            Row(Modifier.weight(1f).heightIn(min = 38.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.action else Color.Transparent)
                 .clickable(role = Role.Tab) { onSelect(v) }.semantics { contentDescription = label },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(label, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) c.onGold else c.ink, textAlign = TextAlign.Center)

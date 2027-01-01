@@ -255,7 +255,7 @@ internal fun SideHeaderBar(title: String, actions: @Composable () -> Unit = {}) 
 internal fun SquareIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, fc: FsColors, gold: Boolean = false, onClick: () -> Unit) {
     val bc = Bibley.colors
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (gold) bc.gold else fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (gold) bc.action else fc.surf2).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = if (gold) bc.onGold else bc.ink, modifier = Modifier.size(19.dp)) }
 }

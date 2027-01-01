@@ -289,7 +289,7 @@ private fun NoteCard(n: StudyNote, s: NotebookState, now: Long, selected: Boolea
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (check != null) Box(Modifier.padding(top = 4.dp, end = 10.dp).size(22.dp).clip(RoundedCornerShape(5.dp))
-                .background(if (check) c.gold else Color.Transparent).border(1.5.dp, if (check) c.gold else c.inkSoft, RoundedCornerShape(5.dp))
+                .background(if (check) c.action else Color.Transparent).border(1.5.dp, if (check) c.action else c.inkSoft, RoundedCornerShape(5.dp))
                 .semantics { contentDescription = (if (check) "Selected: " else "Select ") + n.title.ifEmpty { "Untitled" } }, contentAlignment = Alignment.Center) {
                 if (check) Icon(NotesIcons.Check2, null, tint = c.background, modifier = Modifier.size(16.dp))
             }

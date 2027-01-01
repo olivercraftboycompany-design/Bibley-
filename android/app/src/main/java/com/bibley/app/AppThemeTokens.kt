@@ -37,18 +37,7 @@ object AppThemeTokens {
     // Ember (web: bibley-modern.css). Colours come from core:ui so views and Compose cannot drift apart.
     val LIGHT = from(BibleyThemeMode.LIGHT, BibleyPalettes.Light)
 
-    val SEPIA = EditorialPalette(
-        mode = BibleyThemeMode.SEPIA,
-        background = Color.parseColor("#F5E8C7"),
-        surface = Color.parseColor("#EFE0BB"),
-        border = Color.parseColor("#D5C39A"),
-        textPrimary = Color.parseColor("#2B2113"),
-        textSecondary = Color.parseColor("#6B5B40"),
-        accent = Color.parseColor("#7A5921"),
-        onAccent = Color.parseColor("#FAF3E0"),
-        danger = Color.parseColor("#8E2A23"),
-        isDarkBars = false,
-    )
+    val SEPIA = from(BibleyThemeMode.SEPIA, BibleyPalettes.Sepia)
 
     val DARK = from(BibleyThemeMode.DARK, BibleyPalettes.Dark)
 

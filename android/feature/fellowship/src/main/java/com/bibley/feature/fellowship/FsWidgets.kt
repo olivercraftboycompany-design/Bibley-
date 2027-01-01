@@ -129,7 +129,7 @@ internal fun FsButton(label: String, kind: BtnKind = BtnKind.PLAIN, small: Boole
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (small) 12.dp else 16.dp)
             .let { if (tag != null) it.testTag(tag) else it },
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (enabled) fg else fg.copy(alpha = 0.5f), fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = if (small) 13.5.sp else 14.5.sp, maxLines = 1) }
+    ) { Text(label, color = if (enabled) fg else fg.copy(alpha = 0.5f), fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = if (small) 13.5.sp else 14.5.sp, maxLines = 1) }
 }
 
 /** A status line under a form (the web's flashRow): green-gold for done, red for an error. */
@@ -185,7 +185,7 @@ internal fun SwitchRow(title: String, hint: String?, on: Boolean, enabled: Boole
             if (!hint.isNullOrBlank()) Text(hint, fontSize = 12.5.sp, color = bc.inkSoft, lineHeight = 17.sp)
         }
         Spacer(Modifier.width(12.dp))
-        Box(Modifier.width(44.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) bc.gold else fc.surf2).border(1.dp, if (on) bc.gold else fc.hair, RoundedCornerShape(13.dp)).padding(3.dp),
+        Box(Modifier.width(44.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) bc.action else fc.surf2).border(1.dp, if (on) bc.action else fc.hair, RoundedCornerShape(13.dp)).padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) bc.onGold else bc.inkSoft))
         }
@@ -251,7 +251,7 @@ internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val bc = Bibley.colors
     val fc = FsColors(bc)
     Box(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) bc.gold else fc.surf2).border(1.dp, if (on) bc.gold else fc.hair, RoundedCornerShape(999.dp))
+        Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) bc.action else fc.surf2).border(1.dp, if (on) bc.action else fc.hair, RoundedCornerShape(999.dp))
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 13.dp, vertical = 7.dp).semantics { stateDescription = if (on) "Selected" else "" },
     ) { Text(label, fontSize = 13.sp, color = if (on) bc.onGold else bc.ink, fontFamily = BibleyFonts.Fraunces) }
 }

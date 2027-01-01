@@ -144,7 +144,7 @@ internal fun PlayerBarContent(
                 BarButton(AudioIcons.Voice, "Voice", onVoices)
                 BarButton(AudioIcons.Prev, "Previous verse", onPrev)
                 val playing = s.status == PlayStatus.PLAYING || s.status == PlayStatus.LOADING
-                Box(Modifier.size(width = 52.dp, height = 46.dp).clip(RoundedCornerShape(24.dp)).background(c.gold).clickable(onClick = onPlay).testTag("bar-play"),
+                Box(Modifier.size(width = 52.dp, height = 46.dp).clip(RoundedCornerShape(24.dp)).background(c.action).clickable(onClick = onPlay).testTag("bar-play"),
                     contentAlignment = Alignment.Center) {
                     Icon(if (playing) AudioIcons.Pause else AudioIcons.Play, contentDescription = if (playing) "Pause" else "Play", tint = bc.bg, modifier = Modifier.size(26.dp))
                 }

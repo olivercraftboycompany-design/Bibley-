@@ -33,7 +33,7 @@ fun BibleyPrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier =
         onClick, modifier.heightIn(min = 44.dp), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) c.danger else c.action, contentColor = if (danger) c.background else c.onAction),
         border = if (danger || c.actionRing.alpha == 0f) null else BorderStroke(1.dp, c.actionRing),
-    ) { Text(label, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold) }
+    ) { Text(label, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold) }
 }
 
 /** Ember's secondary button: a light pill. */
@@ -44,17 +44,17 @@ fun BibleySecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier
         onClick, modifier.heightIn(min = 44.dp), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = c.pill, contentColor = c.ink),
         border = BorderStroke(1.dp, c.pillLine),
-    ) { Text(label, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold) }
+    ) { Text(label, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold) }
 }
 
 /** Ember's round soft-grey icon button; [on] fills it like a primary pill. */
 @Composable
 fun BibleyIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, size: Dp = 40.dp) {
     val c = Bibley.colors
-    Box(modifier.size(size).clip(CircleShape).background(if (on) c.action else if (c.isDark) Color.Transparent else c.pill)
+    Box(modifier.size(size).clip(CircleShape).background(if (on) c.action else c.pill)
         .then(if (on) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = if (on) c.onAction else if (c.isDark) c.gold else c.ink, modifier = Modifier.size(size / 2))
+        Icon(icon, contentDescription = label, tint = if (on) c.onAction else c.ink, modifier = Modifier.size(size / 2))
     }
 }
 

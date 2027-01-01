@@ -41,5 +41,6 @@ object BibleyIcons {
     val Back = line("M14.5 6l-6 6 6 6")
     val Close = line("M6 6l12 12M18 6L6 18")
     val Chevron = line("M9.5 6l6 6-6 6")
+    val Sparkle = line("M12 3.5l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z")
     val Compare = line("M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z", "M12 4.5v15")
 }

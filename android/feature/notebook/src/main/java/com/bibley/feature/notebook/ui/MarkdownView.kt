@@ -110,7 +110,7 @@ fun MarkdownView(
                 is Markdown.Numbered -> Row(Modifier.padding(start = (b.depth * 18).dp, top = 2.dp)) { Text("${b.n}.  ", style = base.copy(color = c.gold)); rich(b.text) }
                 is Markdown.Check -> Row(Modifier.padding(start = (b.depth * 18).dp, top = 3.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 4.dp).size(20.dp).clip(RoundedCornerShape(4.dp)).border(1.5.dp, if (b.done) c.gold else c.border, RoundedCornerShape(4.dp))
-                        .background(if (b.done) c.gold else Color.Transparent).then(if (onCheck != null) Modifier.clickable { onCheck(b.line) } else Modifier)
+                        .background(if (b.done) c.action else Color.Transparent).then(if (onCheck != null) Modifier.clickable { onCheck(b.line) } else Modifier)
                         .semantics { contentDescription = (if (b.done) "Done: " else "To do: ") + b.text }, contentAlignment = Alignment.Center) {
                         if (b.done) Icon(NotesIcons.Tick, null, tint = c.onGold, modifier = Modifier.size(14.dp))
                     }

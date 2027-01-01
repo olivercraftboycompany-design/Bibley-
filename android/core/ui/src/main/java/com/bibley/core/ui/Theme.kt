@@ -60,30 +60,30 @@ data class BibleyColors(
 )
 
 object BibleyPalettes {
+    // Exact tokens from Oliver's design spec. `gold` is the spec's accent, `action` its primary.
     val Light = BibleyColors(
-        background = Color(0xFFFDFCFA), surface = Color(0xFFF5F1EE), border = Color(0xFFECE8E5),
-        ink = Color(0xFF161416), inkSoft = Color(0xFF504E4E), gold = Color(0xFF161416), onGold = Color(0xFFFFFFFF),
-        danger = Color(0xFF9B2C2C), redLetter = Color(0xFFB0302A), isDark = false,
-        pill = Color(0xFFF5F1EE), float = Color(0xFFFFFFFF),
-        action = Color(0xFF161416), onAction = Color(0xFFFFFFFF), actionRing = Color.Transparent,
-        amber = Color(0xFFFBAE3C), amberInk = Color(0xFFA26300),
+        background = Color(0xFFFBF8F3), surface = Color(0xFFF3EFE7), border = Color(0x14141210),
+        ink = Color(0xFF171512), inkSoft = Color(0xFF6B655D), gold = Color(0xFF9B7424), onGold = Color(0xFFFFFFFF),
+        danger = Color(0xFFB3261E), redLetter = Color(0xFF9E2A2B), isDark = false,
+        pill = Color(0xFFF3EFE7), float = Color(0xFFFFFFFF),
+        action = Color(0xFF141210), onAction = Color(0xFFFFFFFF), actionRing = Color.Transparent,
+        amber = Color(0xFF9B7424), amberInk = Color(0xFF9B7424), pillLine = Color(0x14141210),
     )
     val Sepia = BibleyColors(
-        background = Color(0xFFF5E8C7), surface = Color(0xFFEFE0BB), border = Color(0xFFD5C39A),
-        ink = Color(0xFF2B2113), inkSoft = Color(0xFF6B5B40), gold = Color(0xFF7A5921), onGold = Color(0xFFFAF3E0),
-        danger = Color(0xFF8E2A23), redLetter = Color(0xFFA0281F), isDark = false,
-        pill = Color(0xFFEFE0BB), float = Color(0xFFFFFFFF),
-        action = Color(0xFF7A5921), onAction = Color(0xFFF5E8C7), actionRing = Color.Transparent,
-        amber = Color(0xFF7A5921), amberInk = Color(0xFF7A5921),
+        background = Color(0xFFF3E7CE), surface = Color(0xFFEBDCC0), border = Color(0x1F2B2118),
+        ink = Color(0xFF2B2118), inkSoft = Color(0xFF6E5A44), gold = Color(0xFF8C5E1A), onGold = Color(0xFFFAF2E1),
+        danger = Color(0xFF9F241C), redLetter = Color(0xFF8B2626), isDark = false,
+        pill = Color(0xFFEBDCC0), float = Color(0xFFFAF2E1),
+        action = Color(0xFF2B2118), onAction = Color(0xFFFAF2E1), actionRing = Color.Transparent,
+        amber = Color(0xFF8C5E1A), amberInk = Color(0xFF8C5E1A), pillLine = Color(0x1F2B2118),
     )
-    /** Measured from Oliver's phone (John 16): the web's warm Night mode, gold on near-black. */
     val Dark = BibleyColors(
-        background = Color(0xFF100C09), surface = Color(0xFF15100B), border = Color(0xFF211C16),
-        ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF100C09),
-        danger = Color(0xFFE07A74), redLetter = Color(0xFFDC928A), isDark = true,
-        pill = Color(0xFF15120D), float = Color(0xFF13100B),
-        action = Color(0xFFB28A57), onAction = Color(0xFF100C09), actionRing = Color.Transparent,
-        amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF17130E),
+        background = Color(0xFF0F1420), surface = Color(0xFF182032), border = Color(0x1FF3EEE4),
+        ink = Color(0xFFF3EEE4), inkSoft = Color(0xFFA5ADBD), gold = Color(0xFFD4AF37), onGold = Color(0xFF0F1420),
+        danger = Color(0xFFF28B82), redLetter = Color(0xFFE27D78), isDark = true,
+        pill = Color(0xFF182032), float = Color(0xFF141B2B),
+        action = Color(0xFFF3EEE4), onAction = Color(0xFF0F1420), actionRing = Color.Transparent,
+        amber = Color(0xFFD4AF37), amberInk = Color(0xFFD4AF37), pillLine = Color(0x1FF3EEE4),
     )
 
     fun of(look: BibleyLook) = when (look) { BibleyLook.LIGHT -> Light; BibleyLook.SEPIA -> Sepia; BibleyLook.DARK -> Dark }
@@ -96,6 +96,8 @@ object BibleyPalettes {
 object BibleyFonts {
     val SourceSerif = FontFamily(Font(R.font.bibley_serif, FontWeight.Normal), Font(R.font.bibley_serif_semibold, FontWeight.SemiBold))
     val Fraunces = SourceSerif
+    /** Buttons, chips, tab labels, inputs and the tracked micro-headers. */
+    val Sans = FontFamily.SansSerif
 }
 
 /** Ember's rounding for Material components that use theme shapes. Buttons are already full pills. */
@@ -142,7 +144,7 @@ private fun typography(c: BibleyColors): Typography {
         bodyLarge = body.copy(fontSize = 19.sp, lineHeight = 32.sp),
         bodyMedium = body.copy(fontSize = 16.sp, lineHeight = 24.sp),
         bodySmall = body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = c.inkSoft),
-        labelMedium = body.copy(fontSize = 12.sp, letterSpacing = 1.8.sp, color = c.inkSoft),
+        labelMedium = body.copy(fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.08.em, color = c.inkSoft),
         labelSmall = body.copy(fontSize = 11.sp, color = c.inkSoft),
     )
 }

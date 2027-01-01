@@ -174,7 +174,7 @@ fun AiScreen(c: ChatController, onBack: () -> Unit, onModels: () -> Unit, onCall
             }
             Spacer(Modifier.width(8.dp))
             val canSend = input.isNotBlank() && c.ready
-            Surface(shape = RoundedCornerShape(20.dp), color = if (c.busy || canSend) col.gold else col.border,
+            Surface(shape = RoundedCornerShape(20.dp), color = if (c.busy || canSend) col.action else col.border,
                 modifier = Modifier.size(44.dp).testTag(if (c.busy) "ai-stop" else "ai-send").clickable(enabled = c.busy || canSend) {
                     if (c.busy) c.stop() else { c.send(input); input = "" }
                 }.semantics { contentDescription = if (c.busy) "Stop" else "Send" }) {
@@ -193,7 +193,7 @@ private fun ModeBar(c: ChatController, onModels: () -> Unit) {
         Row(Modifier.weight(1f).border(1.dp, col.border, RoundedCornerShape(20.dp)).padding(3.dp)) {
             modes.forEach { m ->
                 val on = c.mode == m
-                Row(Modifier.weight(1f).background(if (on) col.gold else Color.Transparent, RoundedCornerShape(16.dp))
+                Row(Modifier.weight(1f).background(if (on) col.action else Color.Transparent, RoundedCornerShape(16.dp))
                     .clickable { c.setMode(m) }.padding(vertical = 7.dp).testTag("mode-${m.web}")
                     .semantics { contentDescription = m.label + if (on) ", on" else "" },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -244,7 +244,7 @@ private fun Bubble(m: UiMessage, isLast: Boolean, c: ChatController, onChip: (St
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
         Surface(
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (user) 22.dp else 6.dp, bottomEnd = if (user) 6.dp else 22.dp),
-            color = if (user) col.gold else col.surface, border = if (user) null else BorderStroke(1.dp, col.border),
+            color = if (user) col.action else col.surface, border = if (user) null else BorderStroke(1.dp, col.border),
             modifier = Modifier.widthIn(max = 340.dp).testTag(if (user) "msg-user" else "msg-ai"),
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {

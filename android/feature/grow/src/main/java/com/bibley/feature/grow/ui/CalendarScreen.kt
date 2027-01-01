@@ -173,7 +173,7 @@ private fun DayCell(modifier: Modifier, day: Int, season: Long?, today: Boolean,
     val c = Bibley.colors
     val shape = CircleShape
     Column(
-        modifier.heightIn(min = 50.dp).clip(shape).background(if (selected) c.gold else c.surface).border(1.5.dp, if (today) c.gold else Color.Transparent, shape)
+        modifier.heightIn(min = 50.dp).clip(shape).background(if (selected) c.action else c.surface).border(1.5.dp, if (today) c.action else Color.Transparent, shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {

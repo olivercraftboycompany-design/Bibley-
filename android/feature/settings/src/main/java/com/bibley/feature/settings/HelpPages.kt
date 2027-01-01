@@ -83,7 +83,7 @@ internal fun GuideVideo(c: SettingsController) {
                 poster?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 Column(Modifier.clickable(role = Role.Button) { playing = true }.semantics { contentDescription = "Play the Settings guide video (13 minutes)" },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(58.dp).clip(CircleShape).background(col.gold), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(58.dp).clip(CircleShape).background(col.action), contentAlignment = Alignment.Center) {
                         Icon(SIcons.Play, null, tint = col.onGold, modifier = Modifier.size(26.dp))
                     }
                     Text("Watch the tour", color = Color.White, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
@@ -106,7 +106,7 @@ internal fun TipsPage(c: SettingsController, nav: Navigator) {
             SettingsContent.tipCats.forEach { cat ->
                 val on = TipsState.cat == cat.id
                 Text(cat.name, fontSize = 13.5.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) col.onGold else col.ink,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) col.gold else col.surface).border(1.dp, if (on) col.gold else col.border, RoundedCornerShape(50))
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) col.action else col.surface).border(1.dp, if (on) col.action else col.border, RoundedCornerShape(50))
                         .clickable(role = Role.Tab) { TipsState.cat = cat.id }.padding(horizontal = 14.dp, vertical = 7.dp))
             }
         }

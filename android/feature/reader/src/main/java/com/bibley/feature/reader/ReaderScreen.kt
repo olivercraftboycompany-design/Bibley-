@@ -1,5 +1,11 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import com.bibley.core.ui.DockArrows
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.bibley.core.ui.pillOutline
@@ -118,6 +124,11 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
         nav.open(Routes.REF_WORD, mapOf("id" to Manuscripts.strongId(version, w.strong)))
     }
 
+    DisposableEffect(rc) {
+        DockArrows.chapter = Pair({ rc.prev() }, { rc.next() })
+        onDispose { DockArrows.chapter = null }
+    }
+
     Column(Modifier.fillMaxSize().background(c.background)) {
         ReaderHeader(
             title = "${Books[rc.bookIdx].displayName} ${rc.chapter}",
@@ -125,6 +136,7 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
             compare = rc.compare, marked = marked,
             onBooks = { sheet = Sheet.BOOKS }, onVersion = { sheet = Sheet.VERSIONS },
             onCompare = rc::toggleCompare, onBookmark = { rc.toggleBookmark() }, onSearch = { sheet = Sheet.SEARCH },
+            onOpen = { nav.open(it) },
         )
         Box(Modifier.weight(1f)) {
             val scroll = rememberScrollState()
@@ -330,25 +342,53 @@ private fun sourceLabel(rc: ReaderController, v: String): String = if (Manuscrip
 private fun ReaderHeader(
     title: String, version: String, compare: Boolean, marked: Boolean,
     onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Ember's book button: black circle, amber book
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).pillOutline(CircleShape).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
-            Icon(BibleyIcons.Book, contentDescription = "Books", tint = c.amber, modifier = Modifier.size(20.dp))
+        // the spec's badge: a dark circle with a gold book
+        Box(Modifier.size(38.dp).clip(CircleShape).background(if (c.isDark) c.pill else c.action).pillOutline(CircleShape).clickable(onClick = onBooks), contentAlignment = Alignment.Center) {
+            Icon(BibleyIcons.Book, contentDescription = "Books", tint = c.gold, modifier = Modifier.size(20.dp))
         }
-        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-            modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 6.dp))
-        Row(Modifier.height(40.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onVersion).padding(start = 14.dp, end = 10.dp),
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).clickable(onClick = onBooks).padding(horizontal = 4.dp))
+        if (!compare) BibleyIconButton(BibleyIcons.Sparkle, "Study Assistant", { onOpen(Routes.AI) }, size = 38.dp)
+        Row(Modifier.height(34.dp).clip(CircleShape).background(c.pill).pillOutline(CircleShape).clickable(onClick = onVersion).padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(version, fontFamily = BibleyFonts.SourceSerif, fontSize = 13.sp, letterSpacing = 0.5.sp, color = c.ink)
-            Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(90f))
+            Text(version, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = c.ink)
+            Icon(BibleyIcons.Chevron, contentDescription = null, tint = c.ink, modifier = Modifier.padding(start = 3.dp).size(12.dp).rotate(90f))
         }
-        BibleyIconButton(BibleyIcons.Compare, "Compare translations", onCompare, on = compare)
-        // One-column reading has a Bookmark pill under the title; compare keeps it here.
-        if (compare) BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked)
-        BibleyIconButton(BibleyIcons.Search, "Search verses", onSearch)
+        // One-column reading has a Bookmark pill under the title and Compare in the menu; compare keeps both here.
+        if (compare) {
+            BibleyIconButton(BibleyIcons.Compare, "Compare translations", onCompare, on = true, size = 38.dp)
+            BibleyIconButton(BibleyIcons.Bookmark, if (marked) "Remove chapter bookmark" else "Bookmark this chapter", onBookmark, on = marked, size = 38.dp)
+        }
+        BibleyIconButton(BibleyIcons.Search, "Search verses", onSearch, size = 38.dp)
+        Box {
+            BibleyIconButton(BibleyIcons.More, "More options", { menu = true }, size = 38.dp)
+            DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
+                fun pick(f: () -> Unit) { menu = false; f() }
+                @Composable fun head(t: String) = Text(t, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                @Composable fun item(label: String, f: () -> Unit) = DropdownMenuItem(
+                    text = { Text(label, fontSize = 15.sp) }, onClick = { pick(f) }, modifier = Modifier.semantics { contentDescription = label })
+                head("READ")
+                item("Scroll verses") { onOpen(Routes.SCROLL) }
+                item("Liked verses") { onOpen(Routes.LIKED) }
+                if (!compare) item(if (marked) "Remove chapter bookmark" else "Bookmark chapter", onBookmark)
+                if (!compare) item("Compare translations", onCompare)
+                HorizontalDivider(color = c.border)
+                head("STUDY")
+                item("Study tools") { onOpen(Routes.REFERENCE) }
+                item("Prophecy Finder") { onOpen(Routes.PROPHECY) }
+                item("Bible dictionary") { onOpen(Routes.REF_DICTIONARY) }
+                item("Hebrew & Greek") { onOpen(Routes.REF_LEXICON) }
+                item("Family tree") { onOpen(Routes.REF_FAMILY) }
+                HorizontalDivider(color = c.border)
+                item("All options") { onOpen(Routes.MORE) }
+            }
+        }
     }
 }
 
@@ -357,7 +397,7 @@ private fun ReaderHeader(
 private fun MarkRead(state: DoneState, onToggle: () -> Unit) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.clip(RoundedCornerShape(50)).background(if (state.read) c.gold else c.surface).clickable(role = Role.Button, onClick = onToggle)
+        Box(Modifier.clip(RoundedCornerShape(50)).background(if (state.read) c.action else c.surface).clickable(role = Role.Button, onClick = onToggle)
             .padding(horizontal = 22.dp, vertical = 12.dp)) {
             Text(if (state.read) "\u2713 Chapter read" else "\u2713 Mark chapter read", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = if (state.read) c.background else c.ink)

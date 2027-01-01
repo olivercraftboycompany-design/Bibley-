@@ -296,14 +296,12 @@ internal fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(h, s, l)
 internal fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsColors, online: Boolean? = null, ring: Color = Bibley.colors.background) {
     val bc = Bibley.colors
     Box(Modifier.size(size)) {
-        // a chosen premade picture (AvatarBook, learned by username) replaces the initial, as on the web
-        val pic = AvatarBook.picture(key)
+        // monogram only: the design spec allows no profile pictures
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.gold else bc.gold.copy(alpha = 0.15f)),
+            Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.action else bc.pill).border(1.dp, bc.border, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (pic != null) androidx.compose.foundation.Image(pic, null, Modifier.fillMaxSize())
-            else Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else bc.gold, fontFamily = BibleyFonts.Fraunces,
+            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.onAction else bc.ink, fontFamily = BibleyFonts.Fraunces,
                 fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.4f).sp)
         }
         if (online != null) {
@@ -601,7 +599,7 @@ internal fun RoomView(c: FellowshipController, r: Room, nav: Navigator, fc: FsCo
             Spacer(Modifier.width(8.dp))
             val editing = c.compose?.let { it.key == r.key && it.edit != null } == true
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (c.draft.isNotBlank() || editing) bc.gold else fc.surf2)
+                Modifier.size(44.dp).clip(CircleShape).background(if (c.draft.isNotBlank() || editing) bc.action else fc.surf2)
                     .clickable(role = Role.Button, onClickLabel = if (editing) "Save" else "Send", onClick = c::send).semantics { contentDescription = if (editing) "Save" else "Send" }.testTag("send"),
                 contentAlignment = Alignment.Center,
             ) { Icon(FsIcons.Send, null, tint = if (c.draft.isNotBlank() || editing) bc.onGold else bc.gold, modifier = Modifier.size(20.dp)) }

@@ -160,7 +160,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
         }
         val tag = when (kind) { "new" -> "New"; "learning" -> "Learning"; "mastered" -> "Mastered"; else -> "Learned" }
         val shape = RoundedCornerShape(28.dp)
-        Text(tag, Modifier.clip(shape).background(if (kind == "mastered") c.gold else Color.Transparent)
+        Text(tag, Modifier.clip(shape).background(if (kind == "mastered") c.action else Color.Transparent)
             .border(1.dp, if (kind == "new" || kind == "mastered") c.gold.copy(alpha = 0.5f) else c.border, shape).padding(horizontal = 8.dp, vertical = 3.dp),
             fontSize = 11.sp, fontFamily = BibleyFonts.SourceSerif,
             color = when (kind) { "mastered" -> c.onGold; "new" -> PlanColors.goldSoft(); "learned" -> c.ink; else -> c.inkSoft })

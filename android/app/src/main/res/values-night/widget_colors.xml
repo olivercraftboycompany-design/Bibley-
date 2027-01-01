@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Home-screen widgets in Ember: cream by day, warm black and gold at night. -->
 <resources>
-    <color name="w_bg">#FF15100B</color>
-    <color name="w_line">#FF2C2721</color>
-    <color name="w_ink">#FFC6AF8A</color>
-    <color name="w_dim">#FF8A7A61</color>
-    <color name="w_accent">#FFB28A57</color>
-    <color name="w_on">#FF14100B</color>
-    <color name="w_on_dim">#BF14100B</color>
-    <color name="w_btn">#FF211A12</color>
+    <color name="w_bg">#FF182032</color>
+    <color name="w_line">#1FF3EEE4</color>
+    <color name="w_ink">#FFF3EEE4</color>
+    <color name="w_dim">#FFA5ADBD</color>
+    <color name="w_accent">#FFD4AF37</color>
+    <color name="w_on">#FF0F1420</color>
+    <color name="w_on_dim">#BF0F1420</color>
+    <color name="w_btn">#FF141B2B</color>
 </resources>

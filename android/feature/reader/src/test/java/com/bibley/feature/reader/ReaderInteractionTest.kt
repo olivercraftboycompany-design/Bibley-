@@ -190,6 +190,7 @@ class ReaderInteractionTest {
 
     private fun compare(look: BibleyLook) {
         open(look)
+        compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithContentDescription("Compare translations").performClick()
         compose.await(20_000) { rc.compare && rc.paneB is Pane.Ready }
         assertEquals("bsb", (rc.paneB as Pane.Ready).chapter.version)

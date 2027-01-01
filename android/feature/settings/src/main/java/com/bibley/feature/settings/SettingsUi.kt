@@ -112,8 +112,8 @@ private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Com
 internal fun Group(label: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold),
-            color = c.gold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 0.9.sp),
+            color = c.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         // each row is its own rounded card, as in the mockups
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -156,8 +156,8 @@ internal fun NavRow(icon: ImageVector?, title: String, sub: String? = null, tag:
 @Composable
 internal fun Tag(text: String, on: Boolean = false) {
     val c = Bibley.colors
-    Text(text, fontSize = 11.5.sp, color = if (on) c.onGold else c.gold, fontFamily = BibleyFonts.SourceSerif,
-        modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) c.gold else c.gold.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp))
+    Text(text, fontSize = 11.5.sp, color = if (on) c.onGold else c.gold, fontFamily = BibleyFonts.Sans,
+        modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) c.action else c.gold.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp))
 }
 
 /** bs-row bs-static with a switch (swRow). */
@@ -172,7 +172,7 @@ internal fun SwitchRow(icon: ImageVector?, title: String, sub: String?, on: Bool
 internal fun BSwitch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = Bibley.colors
     Switch(checked = on, onCheckedChange = onChange, enabled = enabled, colors = SwitchDefaults.colors(
-        checkedThumbColor = c.onGold, checkedTrackColor = c.gold, checkedBorderColor = c.gold,
+        checkedThumbColor = c.onGold, checkedTrackColor = c.action, checkedBorderColor = c.action,
         uncheckedThumbColor = c.inkSoft, uncheckedTrackColor = c.background, uncheckedBorderColor = c.border))
 }
 
@@ -190,7 +190,7 @@ internal fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier
             val on = v == selected
             Box(Modifier.weight(1f).heightIn(min = 38.dp).clip(CircleShape).background(if (on) c.action else Color.Transparent)
                 .clickable(role = Role.RadioButton) { onSelect(v) }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 13.5.sp, fontFamily = BibleyFonts.SourceSerif, color = if (on) c.onAction else c.ink, textAlign = TextAlign.Center,
+                Text(label, fontSize = 13.5.sp, fontFamily = BibleyFonts.Sans, color = if (on) c.onAction else c.ink, textAlign = TextAlign.Center,
                     maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
             }
         }
@@ -233,7 +233,7 @@ internal fun SmallButton(label: String, primary: Boolean = false, enabled: Boole
     val c = Bibley.colors
     Box(modifier.clip(CircleShape).background(if (primary) c.action else pillFill()).pillOutline(CircleShape).then(if (primary) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-        Text(label, fontSize = 14.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, color = if (primary) c.onAction else c.ink)
+        Text(label, fontSize = 14.sp, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, color = if (primary) c.onAction else c.ink)
     }
 }
 
@@ -244,7 +244,7 @@ internal fun BlockButton(label: String, icon: ImageVector? = null, primary: Bool
         .then(if (primary) Modifier.border(1.dp, c.actionRing, CircleShape) else Modifier).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = if (primary) c.onAction else c.ink, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(label, fontSize = 15.sp, fontFamily = BibleyFonts.SourceSerif, fontWeight = FontWeight.SemiBold, color = if (primary) c.onAction else c.ink)
+        Text(label, fontSize = 15.sp, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, color = if (primary) c.onAction else c.ink)
     }
 }
 

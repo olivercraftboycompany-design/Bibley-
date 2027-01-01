@@ -125,7 +125,7 @@ fun DateField(day: String, clock: PlansClock, label: String, modifier: Modifier 
             Surface(shape = RoundedCornerShape(32.dp), color = c.surface, border = BorderStroke(1.dp, c.border)) {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     DatePicker(state, title = { Text(label, Modifier.padding(start = 20.dp, top = 16.dp), color = c.ink, fontFamily = BibleyFonts.Fraunces) }, showModeToggle = false,
-                        colors = DatePickerDefaults.colors(containerColor = c.surface, selectedDayContainerColor = c.gold, selectedDayContentColor = c.onGold, todayDateBorderColor = c.gold,
+                        colors = DatePickerDefaults.colors(containerColor = c.surface, selectedDayContainerColor = c.action, selectedDayContentColor = c.onGold, todayDateBorderColor = c.action,
                             todayContentColor = c.gold, dayContentColor = c.ink, weekdayContentColor = c.inkSoft, navigationContentColor = c.ink, yearContentColor = c.ink, subheadContentColor = c.inkSoft,
                             headlineContentColor = c.ink, titleContentColor = c.ink, currentYearContentColor = c.gold, selectedYearContainerColor = c.gold, selectedYearContentColor = c.onGold))
                     Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.End) {
