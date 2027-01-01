@@ -137,7 +137,14 @@ internal fun VerseWallpaperPage(c: SettingsController, nav: Navigator, args: Map
         Field("Size") { Segmented(ImgPrefs.FORMATS, o.format) { set(o.copy(format = it)) } }
         if (o.phone) CheckRow("Show where the clock and icons go", zones) { zones = it }
         Field("Background") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Bring the chosen background into view (the default, Midnight, sits far down the list, like the web's).
+            val bgScroll = rememberScrollState()
+            val pitch = with(LocalDensity.current) { 86.dp.roundToPx() }
+            LaunchedEffect(Unit) {
+                val i = Backgrounds.all.indexOfFirst { it.id == o.bg }
+                if (i > 1) bgScroll.scrollTo((i - 1) * pitch)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(bgScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Backgrounds.all.forEachIndexed { i, bg ->
                     val on = bg.id == o.bg
                     Column(Modifier.width(78.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
