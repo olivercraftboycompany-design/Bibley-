@@ -135,8 +135,10 @@ class NotebookController(
             repo.ensureDefaultNotebook()
             repo.observe().collect { s ->
                 if (state == null) mode = s.mode
+                val had = state?.allNotebooks?.any { it.id == nb } == true
                 state = s
-                if (nb !in SPECIAL && s.allNotebooks.none { it.id == nb }) nb = "all"
+                // the open notebook was deleted (here or on another device): back to All Notes, like the web
+                if (nb !in SPECIAL && had && s.allNotebooks.none { it.id == nb }) nb = "all"
             }
         }
         scope.launch { repo.observePurged().collect { purged = it } }
