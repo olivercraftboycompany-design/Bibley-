@@ -12,7 +12,6 @@ import com.bibley.feature.notes.data.StudyNotebookRepository
 import com.bibley.feature.notes.data.savedBibles
 import com.bibley.feature.notes.ui.MyBibleScreen
 import com.bibley.feature.notes.ui.NoteEditorScreen
-import com.bibley.feature.notes.ui.NotesScreen
 import java.io.File
 
 /** This module's own routes (opened from its screens only). */
@@ -31,10 +30,9 @@ object NotesRoutes {
     const val ARG_COLOR = "color"
 }
 
-/** Notes, My Bible, highlights and bookmarks (Phase 2). Books, locked/shared notes, dictation and Writings open the web. */
+/** My Bible, highlights, bookmarks and the quick note editor. The Notes tab is feature:notebook's list. Books, locked/shared notes, dictation and Writings open the web. */
 object NotesFeature : Feature {
     override val screens: List<NativeScreen> = listOf(
-        NativeScreen(Routes.NOTES) { nav, _ -> val r = repos(); NotesScreen(nav, r.first, r.second) },
         NativeScreen(NotesRoutes.NOTE) { nav, args -> NoteEditorScreen(nav, repos().first, args) },
         NativeScreen(Routes.MY_BIBLE) { nav, args ->
             val context = LocalContext.current
