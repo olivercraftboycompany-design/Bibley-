@@ -2,8 +2,10 @@ package com.bibley.app
 
 import com.bibley.core.ui.nav.Feature
 import com.bibley.feature.account.AccountFeature
+import com.bibley.feature.fellowship.FellowshipFeature
 import com.bibley.feature.plans.PlansFeature
 import com.bibley.feature.audio.AudioFeature
+import com.bibley.feature.ai.AiFeature
 import com.bibley.feature.reader.ReaderFeature
 import com.bibley.feature.reference.ReferenceFeature
 
@@ -12,8 +14,10 @@ object Features {
     val all: List<Feature> = listOf(
         ReaderFeature,
         AccountFeature,
+        FellowshipFeature,
         PlansFeature,
         AudioFeature,
+        AiFeature.with(AppAiHost),
         ReferenceFeature,
     )
 }

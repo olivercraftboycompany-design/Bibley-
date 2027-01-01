@@ -1,0 +1,287 @@
+package com.bibley.feature.ai
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+/** What a message's button does (Try again, open the Phone AI models, ask in the web chat). */
+sealed interface MsgAction {
+    val label: String
+    data class Retry(val q: String) : MsgAction { override val label = "Try again" }
+    data object PhoneModels : MsgAction { override val label = "Phone AI models" }
+    data class AskWeb(val q: String) : MsgAction { override val label = "Ask in the web chat" }
+}
+
+/** One message on screen. [saved] = in the chat history (error notes are not, like the web's addMsg(..., false)). */
+data class UiMessage(val key: Long, val role: String, val content: Rendered, val actions: List<MsgAction> = emptyList(), val saved: Boolean = true)
+
+/** What the screen asks of the outside world (reader, web chat, Phone AI manager). */
+interface ChatEffects {
+    fun openRef(ref: VerseRef)
+    /** On-device (in-browser) answers and Bibley 3.0 stay in the web chat this round: asks [q] there in [convoId]. */
+    fun askOnWeb(q: String, convoId: String?)
+    fun openPhoneManager()
+    fun openWebModels()
+}
+
+/**
+ * The Study Assistant chat: conversations (the web's ChatDB), the Cloud / On-device / Phone switch (the web's
+ * bibley_gemma_v1), and each answer streamed in as it is written. Mirrors runChatQuestion() in bibley-app.js.
+ */
+class ChatController(
+    private val scope: CoroutineScope,
+    store: ChatStore,
+    private val config: AiConfig,
+    private val cloud: CloudAi,
+    private val phone: PhoneEngine?,
+    private val reading: suspend () -> ReadingContext,
+    private val effects: ChatEffects,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    var conversations by mutableStateOf<List<Conversation>>(emptyList()); private set
+    var activeId by mutableStateOf<String?>(null); private set
+    val messages = mutableStateListOf<UiMessage>()
+    /** The answer being written right now (null when none), and the status line before its first words. */
+    var live by mutableStateOf<String?>(null); private set
+    var status by mutableStateOf<String?>(null); private set
+    var busy by mutableStateOf(false); private set
+    var mode by mutableStateOf(ChatMode.CLOUD); private set
+    var badge by mutableStateOf(""); private set
+    var ready by mutableStateOf(false); private set
+    var loadError by mutableStateOf<String?>(null); private set
+    val phoneAvailable: Boolean get() = phone?.available() == true
+
+    private var store: ChatStore = store
+    private var keySeq = 0L
+    private var job: Job? = null
+    private var phoneStop: (() -> Unit)? = null
+    private var stopped = false
+
+    fun start() = scope.launch {
+        mode = config.mode(phoneAvailable)
+        refreshBadge()
+        try {
+            var list = store.list()
+            if (list.isEmpty()) list = listOf(store.create(ChatStore.DEFAULT_TITLE))
+            conversations = list
+            open(list.first().id)
+            loadError = null
+        } catch (e: Exception) {
+            // The page isn't there (yet): keep the chat usable for this visit, without saving it.
+            loadError = "Your saved conversations couldn't be opened just now, so this chat won't be saved."
+            store = MemoryChatStore(clock)
+            val c = store.create(ChatStore.DEFAULT_TITLE)
+            conversations = listOf(c); open(c.id)
+        }
+        ready = true
+    }
+
+    private suspend fun open(id: String) {
+        activeId = id
+        messages.clear()
+        store.messages(id).forEach { messages += render(it) }
+    }
+
+    private fun render(m: StoredMessage) = UiMessage(++keySeq, if (m.role == "user") "user" else "ai",
+        if (m.role == "user") HtmlView.user(m.text) else HtmlView.parse(m.text, m.sources))
+
+    fun switchTo(id: String) = scope.launch { if (!busy && id != activeId) open(id) }
+
+    fun newChat() = scope.launch {
+        if (busy) return@launch
+        val c = store.create(ChatStore.NEW_TITLE)
+        conversations = store.list()
+        open(c.id)
+    }
+
+    fun rename(id: String, title: String) = scope.launch {
+        val t = title.trim().ifEmpty { return@launch }
+        store.rename(id, t); conversations = store.list()
+    }
+
+    /** As the web: deleting the last conversation leaves a fresh "Study Chat". */
+    fun delete(id: String) = scope.launch {
+        if (busy) return@launch
+        store.delete(id)
+        var list = store.list()
+        if (list.isEmpty()) list = listOf(store.create(ChatStore.DEFAULT_TITLE))
+        conversations = list
+        if (id == activeId) open(list.first().id)
+    }
+
+    fun setMode(m: ChatMode) = scope.launch {
+        if (m == ChatMode.PHONE && !phoneAvailable) return@launch
+        mode = m
+        config.setMode(m)
+        refreshBadge()
+        if (m == ChatMode.PHONE && phone?.readyModels().isNullOrEmpty()) effects.openPhoneManager()
+    }
+
+    suspend fun refreshBadge() {
+        badge = when (mode) {
+            ChatMode.PHONE -> (phone?.readyModels()?.let { r -> (r.firstOrNull { it.recommended } ?: r.firstOrNull())?.name } ?: "Phone AI") + " \u2014 on this phone"
+            ChatMode.ON_DEVICE -> "On-device \u2014 on this phone"
+            ChatMode.CLOUD -> if (config.tier() == CloudTier.BIBLEY_CLOUD) config.engine().bcName + " \u2014 Bibley's server"
+                else config.engine().apiName + " \u2014 Bibley API"
+        }
+    }
+
+    /** A tapped reference in an answer. */
+    fun openRefFromChat(ref: VerseRef) = effects.openRef(ref)
+
+
+    fun stop() {
+        stopped = true
+        // The phone engine finishes with what it has written; a cloud stream is cancelled and its words so far kept.
+        phoneStop?.let { it(); return }
+        job?.cancel()
+    }
+
+    fun act(a: MsgAction, key: Long) {
+        when (a) {
+            is MsgAction.Retry -> { messages.removeAll { it.key == key }; ask(a.q, retry = true) }
+            MsgAction.PhoneModels -> effects.openPhoneManager()
+            is MsgAction.AskWeb -> { messages.removeAll { it.key == key }; effects.askOnWeb(a.q, activeId) }
+        }
+    }
+
+    /** The send button. */
+    fun send(text: String) { if (!busy && text.isNotBlank()) ask(text.trim(), retry = false) }
+
+    private fun ask(q: String, retry: Boolean) {
+        val convo = activeId ?: return
+        if (mode == ChatMode.ON_DEVICE) { effects.askOnWeb(q, convo); return }
+        busy = true; stopped = false
+        job = scope.launch {
+            try {
+                if (!retry) addSaved(convo, "user", q)
+                if (AnswerFormat.CRISIS_RE.containsMatchIn(q)) { addSaved(convo, "ai", AnswerFormat.CRISIS_NOTE); return@launch }
+                Refs.navTarget(q)?.let { nav ->
+                    val name = nav.label.substringBefore(":") + if (nav.from > 0) ":${nav.from}" else ""
+                    addSaved(convo, "ai", "Opened ${AnswerFormat.esc(name)}.")
+                    effects.openRef(nav)
+                    return@launch
+                }
+                val history = store.messages(convo).let { if (it.lastOrNull()?.role == "user") it.dropLast(1) else it }
+                when (mode) {
+                    ChatMode.PHONE -> askPhone(convo, q, history)
+                    else -> askCloud(convo, q, history)
+                }
+            } finally {
+                live = null; status = null; busy = false; job = null; phoneStop = null
+            }
+        }
+    }
+
+    private suspend fun addSaved(convo: String, role: String, text: String, sources: List<Source> = emptyList()) {
+        store.add(convo, role, text, sources)
+        messages += UiMessage(++keySeq, role, if (role == "user") HtmlView.user(text) else HtmlView.parse(text, sources))
+        if (role == "user") autoTitle(convo, text)
+    }
+
+    /** bibley-app.js addMsg: the first question names a "New conversation" / "Study Chat". */
+    private suspend fun autoTitle(convo: String, text: String) {
+        val c = conversations.firstOrNull { it.id == convo } ?: return
+        if (c.title != ChatStore.NEW_TITLE && c.title != ChatStore.DEFAULT_TITLE) return
+        if (messages.count { it.role == "user" } != 1) return
+        val t = text.replace(Regex("\\s+"), " ").take(42).trim().ifEmpty { return }
+        store.rename(convo, t); conversations = store.list()
+    }
+
+    private fun note(text: String, vararg actions: MsgAction) {
+        messages += UiMessage(++keySeq, "ai", HtmlView.parse(AnswerFormat.toHtml(text)), actions.toList(), saved = false)
+    }
+
+    private fun thinkingTicker(): Job = scope.launch {
+        val t0 = clock(); status = "Thinking"
+        while (true) { delay(1000); val s = ((clock() - t0) / 1000).toInt(); if (live == null && s >= 6) status = "Thinking (${s}s)" }
+    }
+
+    private suspend fun askCloud(convo: String, q: String, history: List<StoredMessage>) {
+        val r = reading(); val depth = config.depth(); val eng = config.engine()
+        val tick = thinkingTicker()
+        var extra = ""
+        try {
+            val token = config.cloudToken()
+            if (config.tier() == CloudTier.BIBLEY_CLOUD && token != null) {
+                try {
+                    val rep = cloud.askCloud(token, eng.bc, Prompts.cloudContext(r, depth), Prompts.cloudMessages(history, q))
+                    tick.cancel()
+                    addSaved(convo, "ai", AnswerFormat.toHtml(AnswerFormat.displayText(rep.text)) + AnswerFormat.note(rep.note) + AnswerFormat.chips(rep.suggest))
+                    return
+                } catch (e: CloudError) {
+                    if (e.fallbackLocal) {
+                        config.pauseCloud(e.resetAt, e.code)
+                        extra = CloudAi.capNote(e, resetText(e.resetAt)) + " ${eng.apiName} answered instead."
+                        refreshBadge()
+                    } else if (!e.offline) extra = "Bibley Cloud couldn't answer just now, so ${eng.apiName} answered."
+                    else throw e
+                }
+            }
+            val text = cloud.streamApi(eng.cloud, Prompts.apiSystem(r, depth), Prompts.cloudMessages(history, q, 12)) { t ->
+                live = AnswerFormat.displayText(t)
+            }
+            tick.cancel()
+            val shown = AnswerFormat.displayText(text)
+            addSaved(convo, "ai", AnswerFormat.toHtml(shown) + AnswerFormat.note("${eng.apiName} \u00b7 Bibley API") +
+                (if (extra.isNotEmpty()) AnswerFormat.note(extra) else "") + (if (stopped) AnswerFormat.note("Stopped.") else ""))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            tick.cancel()
+            val partial = live
+            if (stopped && !partial.isNullOrBlank()) scope.launch { addSaved(convo, "ai", AnswerFormat.toHtml(partial) + AnswerFormat.note("Stopped.")) }
+            throw e
+        } catch (e: CloudError) {
+            tick.cancel()
+            if (e.offline) note("You're offline, so Bibley's cloud AI can't answer right now. Bibley 3.0 in the web chat can answer on this phone.", MsgAction.Retry(q), MsgAction.AskWeb(q))
+            else note("Bibley couldn't answer that just now (${e.message}).", MsgAction.Retry(q), MsgAction.AskWeb(q))
+        } finally { tick.cancel() }
+    }
+
+    private suspend fun askPhone(convo: String, q: String, history: List<StoredMessage>) {
+        val ph = phone ?: return note("Phone AI is only in the Bibley Android app.")
+        val ready = ph.readyModels()
+        if (ready.isEmpty()) {
+            effects.openPhoneManager()
+            note("Download a Phone AI model first. It runs Bibley's biggest models right on this phone.", MsgAction.PhoneModels, MsgAction.Retry(q))
+            return
+        }
+        val pm = ready.firstOrNull { it.recommended } ?: ready.first()
+        config.markPrivate(convo)
+        val msgs = Prompts.phoneMessages(q, history, reading(), config.depth())
+        val rid = "bq${++keySeq}-${clock()}"
+        status = "Starting ${pm.name} on this phone\u2026"
+        val text = StringBuilder()
+        val done = CompletableDeferred<PhoneEvent>()
+        phoneStop = { ph.stop() }
+        ph.generate(rid, Prompts.toJson(msgs).toString(), "{\"model\":\"${pm.id}\",\"maxTokens\":768,\"temperature\":0.3}") { ev ->
+            when (ev) {
+                is PhoneEvent.Loading -> status = "Loading ${pm.name}\u2026"
+                is PhoneEvent.Token -> { text.append(ev.text); live = AnswerFormat.stripThink(text.toString()) }
+                is PhoneEvent.Done, is PhoneEvent.Failed -> done.complete(ev)
+            }
+        }
+        val end = try { done.await() } catch (e: kotlinx.coroutines.CancellationException) { ph.stop(); throw e }
+        val answer = AnswerFormat.stripThink(text.toString()).trim()
+        if (end is PhoneEvent.Failed && answer.isEmpty()) {
+            note("${pm.name} couldn't answer on this phone (${end.message.take(160)}).", MsgAction.Retry(q), MsgAction.PhoneModels)
+            return
+        }
+        val engine = (end as? PhoneEvent.Done)?.let { d ->
+            "${pm.name} \u00b7 on this phone (" + when (d.backend) { "npu" -> "NPU"; "gpu" -> "graphics chip"; else -> "CPU" } + ")" +
+                (if (d.tokensPerSec > 0) " \u00b7 " + String.format(java.util.Locale.US, "%.1f", d.tokensPerSec) + " tokens/s" else "") +
+                " \u00b7 nothing was sent to a server"
+        } ?: "${pm.name} \u00b7 on this phone \u00b7 nothing was sent to a server"
+        addSaved(convo, "ai", AnswerFormat.toHtml(answer.ifEmpty { "(stopped)" }) + (if (stopped) AnswerFormat.note("Stopped.") else "") + AnswerFormat.note(engine))
+    }
+
+    private fun resetText(t: Long?): String =
+        if (t == null) "midnight UTC" else runCatching { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(t)) }.getOrDefault("midnight UTC")
+}
