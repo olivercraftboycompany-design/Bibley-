@@ -103,7 +103,7 @@ object RecapStory {
             return out
         }
         val unit = when (o.tab) { "year" -> "year"; "month" -> "month"; else -> "week" }
-        val lead = if (a.active > 0) buildList { add("You were in the Word on " to false); add(plural(a.active, "day", "days") to true)
+        val lead = if (a.active > 0) buildList<Pair<String, Boolean>> { add("You were in the Word on " to false); add(plural(a.active, "day", "days") to true)
             if (a.read.isNotEmpty()) { add(" and read " to false); add(plural(a.read.size, "chapter", "chapters") to true) }; add("." to false) } else null
         out += Card("intro", "Bibley recap", hero = tt.big, sub = tt.sub + (if (tt.live) " \u00b7 so far" else ""), lead = lead, hint = "Tap to continue")
         val ovNote = overallPct?.let { "Overall: " + Recap.pctStr(it) + "% of the Bible read, counting what you marked yourself." }
