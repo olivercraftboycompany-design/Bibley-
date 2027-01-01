@@ -30,6 +30,7 @@ import com.bibley.core.ui.nav.Navigator
 import com.bibley.core.ui.nav.Routes
 import com.bibley.feature.fellowship.FellowshipCallOverlay
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -159,14 +160,28 @@ class NativeShell(
         a.lifecycleScope.launch {
             storage.pushPending()
             if (stack.last() !== from) return@launch
-            // Update the page's live reader before releasing native ownership or running any web action.
-            if (nativeOwnsReader && !prepareWebReader()) {
-                a.toast("The web reader isn't ready. Try again after it loads.")
-                return@launch
-            }
-            if (stack.last() !== from) return@launch
+            val owned = nativeOwnsReader
             if (screens.containsKey(from.route)) stack += ShellEntry(ShellStack.WEB, tab = from.tab)
+            val entry = stack.last()
+            // Show the page at once: on a cold start it may still be loading.
             show()
+            if (owned) {
+                // The page must not save over the native reading position until it has been handed that position.
+                nativeOwnsReader = true
+                val handedOver = withTimeoutOrNull(20_000) {
+                    data.kv.importReady.first { it }
+                    while (!webPageLoaded) delay(100)
+                    prepareWebReader()
+                } == true
+                if (stack.last() !== entry) return@launch
+                if (!handedOver) {
+                    a.toast("The web reader isn't ready. Try again after it loads.")
+                    replaceStack(listOf(ShellEntry(Routes.READER)))
+                    show()
+                    return@launch
+                }
+                nativeOwnsReader = false
+            }
             if (script.isNotEmpty()) a.js(script)
             // Web screens that are not .fx-sheet (Move my account, notebook...) report closing through this.
             if (enabled && webPageLoaded) a.js(WATCH_WEB_OVERLAY_JS)
