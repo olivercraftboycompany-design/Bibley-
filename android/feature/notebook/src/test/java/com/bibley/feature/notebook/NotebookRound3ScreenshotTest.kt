@@ -151,7 +151,9 @@ class NotebookRound3ScreenshotTest {
         val label = compose.onAllNodes(androidx.compose.ui.test.hasText("Notes"), useUnmergedTree = true).fetchSemanticsNodes().single()
         val textLayout = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
         label.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(textLayout)
-        assertTrue("back label must not ellipsize", textLayout.isNotEmpty() && !textLayout[0].hasVisualOverflow)
+        assertTrue("no text layout for the back label", textLayout.isNotEmpty())
+        val tl = textLayout[0]
+        assertTrue("back label must not ellipsize (width ${tl.size.width}, needs ${tl.multiParagraph.width})", !tl.isLineEllipsized(0) && !tl.didOverflowWidth)
         compose.onNodeWithContentDescription("Text color").performScrollTo().performClick(); compose.waitForIdle()
         shot(name)
     }
