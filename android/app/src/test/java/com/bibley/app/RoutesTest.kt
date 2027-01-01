@@ -41,6 +41,7 @@ class RoutesTest {
             Routes.NOTES, Routes.MY_BIBLE, Routes.PLANS, Routes.TODAY, Routes.AI, Routes.FELLOWSHIP, Routes.MORE, RefRoutes.ALPHA_QUIZ,
             Routes.AI_CALL, Routes.AI_MODELS, Routes.AI_STUDY, Routes.AI_DEEP_STUDY, Routes.AI_WRITE,
             Routes.RECAP, Routes.PROGRESS, Routes.PLAN_MAKER, Routes.IMAGE_MAKER,
+            Routes.CALENDAR, Routes.FASTING, Routes.PROPHECY,
         ).forEach { assertTrue("$it has no native screen", it in native) }
     }
 
@@ -52,7 +53,8 @@ class RoutesTest {
 
     /** With the native shell off, the top-level entries still open in the web app. */
     @Test fun webFallbacksStayForTopLevelEntries() {
-        listOf(Routes.NOTEBOOK, Routes.WRITINGS, Routes.FRIENDS, Routes.REFERENCE, Routes.REF_MAPS, Routes.REF_WISDOM, Routes.AI, Routes.MORE)
+        listOf(Routes.NOTEBOOK, Routes.WRITINGS, Routes.FRIENDS, Routes.REFERENCE, Routes.REF_MAPS, Routes.REF_WISDOM, Routes.AI, Routes.MORE,
+            Routes.CALENDAR, Routes.FASTING, Routes.PROPHECY)
             .forEach { assertTrue("$it lost its web fallback", !WebFallbacks.script(it).isNullOrEmpty()) }
     }
 }

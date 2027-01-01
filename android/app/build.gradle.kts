@@ -131,6 +131,7 @@ dependencies {
     implementation(project(":feature:ai"))
     implementation(project(":feature:reference"))
     implementation(project(":feature:scroll"))
+    implementation(project(":feature:grow"))
 
     testImplementation("junit:junit:4.13.2")
 }

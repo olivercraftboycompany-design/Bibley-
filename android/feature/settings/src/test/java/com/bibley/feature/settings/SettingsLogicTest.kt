@@ -101,7 +101,7 @@ class SettingsLogicTest {
         assertEquals(Routes.REF_DICTIONARY, groups["Study"]!!.first { it.key == "dict" }.route)
         assertEquals(Routes.REFERENCE, groups["Study"]!!.first { it.key == "tools" }.route)
         assertEquals(Routes.AUDIO, groups["Listen"]!!.first { it.key == "voice" }.route)
-        assertEquals(null, groups["Study"]!!.first { it.key == "bpf" }.route)
+        assertEquals(Routes.PROPHECY, groups["Study"]!!.first { it.key == "bpf" }.route)
         assertEquals(listOf(Routes.MY_BIBLE, Routes.NOTES, Routes.NOTEBOOK, Routes.WRITINGS, Routes.PLANS, Routes.FELLOWSHIP, Routes.AI), groups["Go to"]!!.map { it.route })
     }
 }

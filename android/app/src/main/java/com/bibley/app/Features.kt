@@ -12,6 +12,7 @@ import com.bibley.feature.reader.ReaderFeature
 import com.bibley.feature.settings.SettingsFeature
 import com.bibley.feature.reference.ReferenceFeature
 import com.bibley.feature.scroll.ScrollFeature
+import com.bibley.feature.grow.GrowFeature
 
 /** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
 object Features {
@@ -29,5 +30,6 @@ object Features {
         AiFeature.with(AppAiHost),
         ReferenceFeature,
         ScrollFeature,
+        GrowFeature.with(AppGrowHost),
     )
 }

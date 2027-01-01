@@ -57,6 +57,9 @@ object Routes {
     /** feature:ai: Call Bibley, On-device models, study tools (tool = words|xref|fathers|comm, b, c, v, version), deep study (version, b, c), writing helper (mode, text, title, sel, where). */
     const val AI_CALL = "ai-call"; const val AI_MODELS = "ai-models"; const val AI_STUDY = "ai-study"; const val AI_DEEP_STUDY = "ai-deep-study"; const val AI_WRITE = "ai-write"
 
+    /** feature:grow: Calendar (args day), Fasting and the Prophecy Finder (args q, cat). */
+    val CALENDAR = web("calendar"); val FASTING = web("fasting"); val PROPHECY = web("prophecy")
+
     /** Any web screen by script, e.g. web("settings") with a script registered in WebFallbacks. */
     fun web(name: String) = "web:$name"
 }

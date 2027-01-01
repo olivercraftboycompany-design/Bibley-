@@ -27,7 +27,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
         "Study" to listOfNotNull(
             MoreItem("tools", "Study tools", SIcons.Study, Routes.REFERENCE),
             MoreItem("comm", "Commentary", SIcons.Book).takeIf { s.studyTool("comm") }, cfa?.let { MoreItem("cfa", it, SIcons.Book, Routes.REF_FATHERS) },
-            MoreItem("bpf", "Prophecy Finder", SIcons.Search), MoreItem("dict", "Bible dictionary", SIcons.Book, Routes.REF_DICTIONARY),
+            MoreItem("bpf", "Prophecy Finder", SIcons.Search, Routes.PROPHECY), MoreItem("dict", "Bible dictionary", SIcons.Book, Routes.REF_DICTIONARY),
             MoreItem("lexicon", "Hebrew & Greek", SIcons.Study, Routes.REF_LEXICON),
             MoreItem("family", "Family tree", SIcons.User, Routes.REF_FAMILY), MoreItem("hllegend", "Highlight colours", SIcons.Palette),
             MoreItem("bxplaces", "Places in this chapter", SIcons.Map, Routes.REF_MAPS, mapOf("mode" to "chapter")).takeIf { maps },
@@ -38,7 +38,7 @@ internal fun moreGroups(s: AppSettings): List<Pair<String, List<MoreItem>>> {
             MoreItem("today", "Today", SIcons.Sun, Routes.TODAY), MoreItem("recap", "Recap", SIcons.Calendar),
             MoreItem("memv", "Memory verses", SIcons.Study, Routes.MEMORY_VERSES).takeIf { s.memVersesOn },
             MoreItem("pg", "Reading progress", SIcons.Book).takeIf { s.progressOn }, MoreItem("pgmark", "Mark what I've read", SIcons.Check).takeIf { s.progressOn },
-            MoreItem("calendar", "Calendar", SIcons.Calendar), MoreItem("fasting", "Fasting", SIcons.Flame),
+            MoreItem("calendar", "Calendar", SIcons.Calendar, Routes.CALENDAR), MoreItem("fasting", "Fasting", SIcons.Flame, Routes.FASTING),
             MoreItem("bxfriends", "Friends & groups", SIcons.User, Routes.FRIENDS).takeIf { s.explore("friends") },
             MoreItem("wisdom", "Daily dose of wisdom", SIcons.Bulb, Routes.REF_WISDOM),
         ),
