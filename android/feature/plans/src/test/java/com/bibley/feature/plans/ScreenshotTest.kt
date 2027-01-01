@@ -131,6 +131,11 @@ class ScreenshotTest {
         assertTrue(opened.toString(), opened.containsAll(listOf(PlanRoutes.PLAN_MAKER, Routes.NOTEBOOK, Routes.AI)))
     }
 
+    @Test fun todayTimeWithGodOpens() {
+        shot("01c-today-time-with-god", "Time with God", act = { rule.onNodeWithText("Time with God").performSemanticsAction(SemanticsActions.OnClick) }) { TodayScreen(nav, it) }
+        assertTrue(opened.toString(), Routes.TIME_WITH_GOD in opened)
+    }
+
     @Test fun planMaker() = shot("13-plan-maker", "What to read") { PlanMakerScreen(nav, emptyMap(), it) }
 
     @Test fun markDayDone() {

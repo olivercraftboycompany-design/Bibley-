@@ -16,6 +16,7 @@ class RoutesTest {
 
     @Test fun sharedRoutesMatchTheirOwners() {
         assertEquals(AudioFeature.ROUTE, Routes.AUDIO)
+        assertEquals(com.bibley.feature.settings.SettingsRoutes.TIME_WITH_GOD, Routes.TIME_WITH_GOD)
         assertEquals(PlanRoutes.MEMORY, Routes.MEMORY_VERSES)
         assertEquals(PlanRoutes.RECAP, Routes.RECAP); assertEquals(PlanRoutes.PROGRESS, Routes.PROGRESS)
         assertEquals(PlanRoutes.PLAN_MAKER, Routes.PLAN_MAKER); assertEquals(PlanRoutes.IMAGE_MAKER, Routes.IMAGE_MAKER)

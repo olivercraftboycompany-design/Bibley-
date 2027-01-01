@@ -85,6 +85,7 @@ object PlanIcons {
         "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a$r $r 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a$r $r 0 0 1 $r ${-r}z"
 
     val Sun = BibleyIcons.Today
+    val Moon = line("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
     val Flame = BibleyIcons.Flame
     val Book = BibleyIcons.Book
     val Bookmark = BibleyIcons.Bookmark
