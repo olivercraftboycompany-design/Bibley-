@@ -230,9 +230,9 @@ internal fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
         Modifier.width(72.dp).fillMaxHeight().background(fc.rail).verticalScroll(rememberScrollState()).padding(vertical = 12.dp).testTag("rail"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RailItem("Direct Messages", on = home, badge = c.unread, fc = fc, onBg = bc.gold, onTint = bc.background, onClick = c::selectHome) { t -> Icon(FsIcons.Bubble, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Friends", on = c.section == Section.Friends, badge = c.requests, badgeWord = "request", fc = fc, onBg = bc.gold, onTint = bc.background, onClick = { c.selectSection(Section.Friends) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
-        RailItem("Shared Notes", on = c.section == Section.Notes, fc = fc, onBg = bc.gold, onTint = bc.background, onClick = { c.selectSection(Section.Notes) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
+        RailItem("Direct Messages", on = home, badge = c.unread, fc = fc, onClick = c::selectHome) { t -> Icon(FsIcons.Bubble, null, tint = t, modifier = Modifier.size(24.dp)) }
+        RailItem("Friends", on = c.section == Section.Friends, badge = c.requests, badgeWord = "request", fc = fc, onClick = { c.selectSection(Section.Friends) }) { t -> Icon(FsIcons.Friends, null, tint = t, modifier = Modifier.size(22.dp)) }
+        RailItem("Shared Notes", on = c.section == Section.Notes, fc = fc, onClick = { c.selectSection(Section.Notes) }) { t -> Icon(FsIcons.Note, null, tint = t, modifier = Modifier.size(22.dp)) }
         Box(Modifier.width(32.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(fc.hair))
         c.servers.forEach { s ->
             val on = c.section == Section.Server(s.id)
@@ -241,8 +241,8 @@ internal fun Rail(c: FellowshipController, nav: Navigator, fc: FsColors) {
                 ServerIcon(s.id, s.name, Modifier.fillMaxSize())
             }
         }
-        RailItem("Add a Server", fc = fc, tint = fc.ok, onClick = { c.ui.flash("joincode", null); c.ui.push(Page.AddServer) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
-        RailItem("Discover Public Servers", on = c.section == Section.Discover, fc = fc, tint = fc.ok, onBg = fc.ok, onTint = bc.background, onClick = { c.selectSection(Section.Discover) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
+        RailItem("Add a Server", fc = fc, onClick = { c.ui.flash("joincode", null); c.ui.push(Page.AddServer) }) { t -> Icon(FsIcons.Plus, null, tint = t, modifier = Modifier.size(24.dp)) }
+        RailItem("Discover Public Servers", on = c.section == Section.Discover, fc = fc, onClick = { c.selectSection(Section.Discover) }) { t -> Icon(FsIcons.Compass, null, tint = t, modifier = Modifier.size(23.dp)) }
     }
 }
 
@@ -372,7 +372,7 @@ internal fun HomeList(c: FellowshipController, nav: Navigator, fc: FsColors, now
         SideHeader("Messages") {
             SquareButton(FsIcons.Search, "Search messages", fc, on = search, size = 19.dp) { search = !search; if (!search) query = "" }
             SquareButton(FsIcons.AddUser, "Add Friends", fc, size = 21.dp) { c.selectSection(Section.Friends) }
-            SquareButton(FsIcons.BubblePlus, "New Message", fc, gold = true) { c.ui.push(Page.NewChat) }
+            SquareButton(FsIcons.BubblePlus, "New Message", fc) { c.ui.push(Page.NewChat) }
         }
         if (search) Field(query, { query = it }, "Find a conversation", fc, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("dm-filter"))
         OfflineLine(c)
@@ -524,7 +524,7 @@ internal fun Field(value: String, onChange: (String) -> Unit, placeholder: Strin
         decorationBox = { inner ->
             Box(
                 Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(if (round) 22.dp else 12.dp)).background(fc.surf2)
-                    .border(1.dp, fc.hair, RoundedCornerShape(if (round) 22.dp else 12.dp)).padding(horizontal = if (round) 18.dp else 12.dp, vertical = 11.dp),
+                    .border(1.dp, if (round) Color.Transparent else fc.hair, RoundedCornerShape(if (round) 22.dp else 12.dp)).padding(horizontal = if (round) 18.dp else 12.dp, vertical = 11.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, color = fc.faint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -701,7 +701,7 @@ internal fun MessageView(m: FsMessage, me: String, fc: FsColors, now: () -> Long
                 }
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(m.sender.name, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = roleColor(m.sender.color) ?: bc.gold,
+                Text(m.sender.name, fontFamily = BibleyFonts.Fraunces, fontSize = 14.sp, color = roleColor(m.sender.color) ?: bc.ink,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(12.dp))
                 Text(stamp(m.at, now()), fontSize = 11.5.sp, color = fc.faint, maxLines = 1)

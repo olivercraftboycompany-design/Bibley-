@@ -1,5 +1,7 @@
 package com.bibley.feature.plans.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -208,7 +210,7 @@ internal fun WisdomCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
 
 @Composable
 internal fun WisdomStreak(n: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(CircleShape).border(1.dp, Bibley.colors.border, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$n", color = Bibley.colors.ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
         Muted("-day streak")
     }
@@ -222,8 +224,8 @@ internal fun WisdomPassage(p: Wisdom.Passage, onRef: () -> Unit) {
         Text(p.ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 15.sp)
         Muted(" · WEB")
     }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(c.gold.copy(alpha = 0.07f)).padding(10.dp)) {
-        Text("REFLECTION", color = c.gold, fontSize = 10.5.sp, letterSpacing = 1.4.sp, fontFamily = BibleyFonts.Fraunces)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(c.ink.copy(alpha = 0.035f)).padding(12.dp)) {
+        Text("REFLECTION", color = c.inkSoft, fontSize = 10.5.sp, letterSpacing = 1.4.sp, fontFamily = BibleyFonts.Fraunces)
         Spacer(Modifier.height(3.dp))
         Text(p.note, color = c.ink, fontSize = 15.sp, lineHeight = 22.sp, fontFamily = BibleyFonts.SourceSerif)
     }
@@ -246,10 +248,10 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
     val saved = (o["bookIdx"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()?.takeIf { it in Books.all.indices }
     val b = saved ?: 0
     val ch = if (saved != null) (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 1 else 1
-    val shape = RoundedCornerShape(12.dp)
+    val shape = CircleShape
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
+            .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(PlanIcons.Book, null, tint = c.onGold, modifier = Modifier.size(20.dp))

@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import androidx.compose.ui.graphics.compositeOver
 import com.bibley.core.ui.pillOutline
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -164,11 +165,11 @@ val LocalInCard = staticCompositionLocalOf { false }
 
 /** .fx-card (and .fx-card.gold): Ember's flat 28 dp panel. */
 @Composable
-fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, tinted: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(28.dp)
     Column(
-        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(c.surface).pillOutline(shape)
+        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(if (tinted) c.gold.copy(alpha = 0.08f).compositeOver(c.surface) else c.surface).pillOutline(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(18.dp),
     ) { CompositionLocalProvider(LocalInCard provides true) { content() } }
@@ -269,8 +270,10 @@ fun StreakPill(n: Int, onClick: (() -> Unit)? = null) {
 fun StreakRow(n: Int, readToday: Boolean) {
     val c = Bibley.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(30.dp))
-        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(pillFill()), contentAlignment = Alignment.Center) {
+            Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
         Column {
             Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, lineHeight = 28.sp, color = PlanColors.goldSoft())
             Muted(if (n > 0) (if (readToday) "You read today. Keep it going!" else "Read today to keep your streak") else "Read a chapter to start a streak")

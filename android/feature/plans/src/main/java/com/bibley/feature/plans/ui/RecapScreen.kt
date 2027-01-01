@@ -617,9 +617,11 @@ internal fun RecapTodayDots(nav: Navigator, env: PlansEnv) {
     val r = env.recap; val raw = rememberRecapRaw(env); val ws = r.weekStart(raw[RecapKeys.PREF])
     val idx = remember(raw) { r.buildIndex(raw) }; val today = r.today(); val w = r.weekOf(today, ws); val a = remember(idx) { r.aggregate(idx, w, r.addDays(w, 6)) }
     val c = Bibley.colors
-    Gap(14)
+    Gap(12)
+    androidx.compose.material3.HorizontalDivider(color = c.border)
+    Gap(12)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).padding(end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             a.list.forEach { d -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(12.dp).clip(CircleShape).background(if (d.active) c.gold else Color.Transparent).border(1.dp, if (d.day == today) c.gold else c.border, CircleShape))
                 Text(r.fmtDay(d.day, "EEE").take(1), color = if (d.future) c.inkSoft.copy(alpha = 0.4f) else c.inkSoft, fontSize = 10.sp)

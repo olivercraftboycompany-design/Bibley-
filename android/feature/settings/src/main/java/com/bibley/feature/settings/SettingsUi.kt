@@ -97,14 +97,13 @@ private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Com
     Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (onBack != null) Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack)
+                if (onBack != null) Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill).clickable(role = Role.Button, onClick = onBack)
                     .semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) {
                     Icon(SIcons.Back, null, tint = c.ink, modifier = Modifier.size(22.dp))
                 }
             }
-            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp), maxLines = 1, modifier = Modifier.weight(1f).padding(start = 2.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.Normal), maxLines = 1, modifier = Modifier.weight(1f).padding(start = 2.dp))
         }
-        HorizontalDivider(color = c.border, thickness = 1.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), content = content)
     }
 }
@@ -113,28 +112,30 @@ private fun SettingsPageBody(title: String, onBack: (() -> Unit)?, content: @Com
 internal fun Group(label: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.2.sp),
-            color = c.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Surface(shape = RoundedCornerShape(28.dp), color = c.surface, border = BorderStroke(1.dp, c.pillLine), modifier = Modifier.fillMaxWidth()) {
-            CompositionLocalProvider(LocalInCard provides true) { Column(content = content) }
-        }
+        if (!label.isNullOrEmpty()) Text(label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold),
+            color = c.gold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        // each row is its own rounded card, as in the mockups
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
 @Composable
-internal fun RowDivider() = HorizontalDivider(color = Bibley.colors.border.copy(alpha = 0.6f), thickness = 1.dp, modifier = Modifier.padding(start = 52.dp))
+internal fun RowDivider() = Unit
 
 @Composable
-private fun RowBody(icon: ImageVector?, title: String, sub: String?, titleColor: Color? = null, trailing: @Composable RowScope.() -> Unit) {
+private fun RowBody(icon: ImageVector?, title: String, sub: String?, titleColor: Color? = null, subLines: Int = Int.MAX_VALUE, trailing: @Composable RowScope.() -> Unit) {
     val c = Bibley.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(28.dp)).background(c.surface)
+        .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-            Icon(icon, null, tint = c.gold, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(16.dp))
-        }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(c.background), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = c.gold, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+        } else Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 21.sp), color = titleColor ?: c.ink)
-            if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp), color = c.inkSoft, modifier = Modifier.padding(top = 2.dp))
+            if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp), color = c.inkSoft, maxLines = subLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(8.dp))
         trailing()
@@ -145,8 +146,8 @@ private fun RowBody(icon: ImageVector?, title: String, sub: String?, titleColor:
 @Composable
 internal fun NavRow(icon: ImageVector?, title: String, sub: String? = null, tag: String? = null, external: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
-        RowBody(icon, title, sub) {
-            if (tag != null) Tag(tag)
+        RowBody(icon, title, sub, subLines = 1) {
+            if (tag != null) Tag(tag, on = tag == "Sign in")
             Icon(if (external) SIcons.External else SIcons.Chevron, null, tint = Bibley.colors.inkSoft, modifier = Modifier.size(if (external) 16.dp else 18.dp))
         }
     }

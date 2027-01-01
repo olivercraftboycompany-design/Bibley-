@@ -1,5 +1,6 @@
 package com.bibley.feature.grow.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -170,15 +171,15 @@ private fun Dot(color: Color, size: Int = 6) = Box(Modifier.size(size.dp).clip(C
 @Composable
 private fun DayCell(modifier: Modifier, day: Int, season: Long?, today: Boolean, selected: Boolean, dots: List<Color>, label: String, onClick: () -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = CircleShape
     Column(
-        modifier.heightIn(min = 52.dp).clip(shape).background(c.surface).border(if (selected) 2.dp else 1.dp, if (selected) c.gold else c.border, shape)
+        modifier.heightIn(min = 50.dp).clip(shape).background(if (selected) c.gold else c.surface).border(1.5.dp, if (today) c.gold else Color.Transparent, shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(3.dp).background(season?.let { Color(it) } ?: Color.Transparent))
-        Box(Modifier.size(24.dp).clip(CircleShape).background(if (today) c.gold else Color.Transparent), contentAlignment = Alignment.Center) {
-            Text("$day", style = MaterialTheme.typography.bodySmall, color = if (today) c.onGold else c.ink)
+        Box(Modifier.width(22.dp).height(3.dp).background(season?.let { Color(it) } ?: Color.Transparent))
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Text("$day", style = MaterialTheme.typography.bodySmall, color = if (selected) c.onGold else c.ink)
         }
         Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { dots.forEach { Dot(it) } }
     }

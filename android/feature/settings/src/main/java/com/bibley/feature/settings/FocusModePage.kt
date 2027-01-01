@@ -1,5 +1,7 @@
 package com.bibley.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -51,9 +53,12 @@ internal fun rememberReadFocus(c: SettingsController): Pair<ReadFocus.State, (Bo
 internal fun FocusModeRow(c: SettingsController, nav: Navigator) {
     val (st, set) = rememberReadFocus(c)
     Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open(SettingsRoutes.FOCUS) }.semantics { contentDescription = "Focus mode" }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(SIcons.Focus, null, tint = Bibley.colors.gold, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(16.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(Bibley.colors.surface)
+            .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Bibley.colors.background), contentAlignment = Alignment.Center) {
+                Icon(SIcons.Focus, null, tint = Bibley.colors.gold, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Focus mode", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 21.sp), color = Bibley.colors.ink)
                 Text(if (st.on) (if (st.access) "On \u00b7 your phone is silenced while you read" else "On \u00b7 needs Do Not Disturb access")

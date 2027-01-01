@@ -1,5 +1,6 @@
 package com.bibley.feature.plans.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,12 +72,12 @@ fun PlansScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
             ProgressCard(nav, env)
             MemoryTodayCard(nav, env, plans = true)
         }
-        if (st != null) PlanCard(gold = true) { PlanToday(st, snap, env, nav) { toast.show(it) } }
+        if (st != null) PlanCard(gold = true, tinted = true) { PlanToday(st, snap, env, nav) { toast.show(it) } }
         Eyebrow(if (st != null) "Switch plan" else "Pick a plan", modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
-        // Stacked: side by side, the labels wrap inside their pills at phone width.
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlanButton("+ Make your own plan", { nav.open(PlanRoutes.PLAN_MAKER) }, primary = true, block = true)
-            PlanButton("Help me build a plan", { nav.open(PlanRoutes.PLAN_QUIZ) }, block = true)
+        // Side by side as in the mockup; a narrow phone wraps the second pill under the first.
+        ButtonRow(Modifier.padding(bottom = 12.dp)) {
+            PlanButton("+ Make your own plan", { nav.open(PlanRoutes.PLAN_MAKER) }, primary = true)
+            PlanButton("Help me build a plan", { nav.open(PlanRoutes.PLAN_QUIZ) })
         }
         val mine = PlanCatalog.myPlans(snap.myPlans).map(PlanCatalog::custom)
         @Composable fun row(def: PlanDef) {
@@ -113,12 +114,12 @@ private fun PlanRow(def: PlanDef, blurb: String, onEdit: (() -> Unit)?, onResume
     val c = Bibley.colors
     PlanCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(c.background), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.background), contentAlignment = Alignment.Center) {
                 Icon(PlanIcons.plan(def.icon), null, tint = c.gold, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(def.name, fontFamily = BibleyFonts.Fraunces, fontSize = 15.sp, color = PlanColors.goldSoft())
+                Text(def.name, fontFamily = BibleyFonts.Fraunces, fontSize = 15.sp, color = c.ink)
                 Muted(blurb)
             }
             if (onEdit == null && onResume == null) { Spacer(Modifier.width(8.dp)); PlanButton(startLabel, onStart, small = true, primary = startPrimary) }

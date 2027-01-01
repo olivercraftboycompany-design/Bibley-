@@ -84,7 +84,7 @@ internal fun Scroller(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun Card(modifier: Modifier = Modifier, edge: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.border)) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = c.surface, border = BorderStroke(1.dp, edge ?: c.pillLine)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
@@ -100,9 +100,9 @@ internal fun Soft(text: String, modifier: Modifier = Modifier) =
 @Composable
 internal fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, danger: Boolean = false) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = androidx.compose.foundation.shape.CircleShape
     Box(
-        modifier.clip(shape).background(if (primary) c.gold else Color.Transparent).border(1.dp, if (primary) c.gold else c.border, shape)
+        modifier.clip(shape).background(if (primary) c.gold else c.pill).border(1.dp, if (primary) c.gold else c.pillLine, shape)
             .clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.titleSmall, color = if (primary) c.onGold else if (danger) c.danger else c.ink) }

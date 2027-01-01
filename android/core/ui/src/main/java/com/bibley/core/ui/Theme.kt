@@ -78,12 +78,12 @@ object BibleyPalettes {
     )
     /** Measured from Oliver's phone (John 16): the web's warm Night mode, gold on near-black. */
     val Dark = BibleyColors(
-        background = Color(0xFF100C09), surface = Color(0xFF15100B), border = Color(0xFF2C2721),
+        background = Color(0xFF100C09), surface = Color(0xFF15100B), border = Color(0xFF211C16),
         ink = Color(0xFFC6AF8A), inkSoft = Color(0xFF8F7D62), gold = Color(0xFFB28A57), onGold = Color(0xFF100C09),
         danger = Color(0xFFE07A74), redLetter = Color(0xFFDC928A), isDark = true,
         pill = Color(0xFF15120D), float = Color(0xFF13100B),
         action = Color(0xFFB28A57), onAction = Color(0xFF100C09), actionRing = Color.Transparent,
-        amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF2C2721),
+        amber = Color(0xFFB28A57), amberInk = Color(0xFF927344), pillLine = Color(0xFF17130E),
     )
 
     fun of(look: BibleyLook) = when (look) { BibleyLook.LIGHT -> Light; BibleyLook.SEPIA -> Sepia; BibleyLook.DARK -> Dark }
