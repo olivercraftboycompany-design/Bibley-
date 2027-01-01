@@ -1,0 +1,87 @@
+package com.bibley.feature.reference
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import com.bibley.core.model.store.InMemoryKvStore
+import com.bibley.core.ui.BibleyLook
+import com.bibley.core.ui.BibleyTheme
+import com.bibley.core.ui.nav.Navigator
+import com.bibley.feature.reference.data.RefKeys
+import com.bibley.feature.reference.ui.DictionaryEntryScreen
+import com.bibley.feature.reference.ui.DictionaryScreen
+import com.bibley.feature.reference.ui.FamilyTreeScreen
+import com.bibley.feature.reference.ui.FathersArticleScreen
+import com.bibley.feature.reference.ui.FathersHomeScreen
+import com.bibley.feature.reference.ui.LexiconScreen
+import com.bibley.feature.reference.ui.LexiconWordScreen
+import com.bibley.feature.reference.ui.LostBooksScreen
+import com.bibley.feature.reference.ui.LostReadScreen
+import com.bibley.feature.reference.ui.ReferenceHubScreen
+import com.bibley.feature.reference.ui.WisdomScreen
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Light and dark screenshots of each native reference screen at 411 dp, with the web's real data files.
+ * Saved to build/test-results/roborazzi (CI uploads them with the test report).
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest(private val look: BibleyLook) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun looks() = listOf(arrayOf<Any>(BibleyLook.LIGHT), arrayOf<Any>(BibleyLook.DARK))
+    }
+
+    @get:Rule val rule = createComposeRule()
+
+    private val nav = object : Navigator {
+        override fun open(route: String, args: Map<String, String>) {}
+        override fun openWeb(script: String) {}
+        override fun back() = false
+    }
+
+    private fun graph(kv: InMemoryKvStore = InMemoryKvStore()) = RefGraph(RepoHttp(), MemDisk(), AssetBundled, kv)
+
+    private fun shot(name: String, waitFor: String?, kv: InMemoryKvStore = InMemoryKvStore(), setup: (RefGraph) -> Unit = {}, content: @Composable () -> Unit) {
+        val dir = File(System.getProperty("bibley.shots") ?: "build/test-results/roborazzi").also { it.mkdirs() }
+        val g = graph(kv).also(setup)
+        rule.setContent {
+            CompositionLocalProvider(LocalRefGraph provides g) { BibleyTheme(look) { content() } }
+        }
+        if (waitFor != null) rule.waitUntil(30_000) { rule.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        Thread.sleep(300) // portraits decode off the main thread
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "$name-${if (look == BibleyLook.LIGHT) "light" else "dark"}.png").path)
+    }
+
+    @Test fun hub() = shot("01-hub", "Bible dictionary") { ReferenceHubScreen(nav) }
+    @Test fun dictionary() = shot("02-dictionary", "Look up a word") { DictionaryScreen(nav) }
+    @Test fun dictionaryEntry() = shot("03-dictionary-entry", "eldest son of Amram") { DictionaryEntryScreen(nav, "Aaron") }
+    @Test fun lexiconWords() = shot("04-lexicon", "Find the words behind") { LexiconScreen(nav, "words") }
+    @Test fun lexiconWord() = shot("05-lexicon-word", "KJV renders it") { LexiconWordScreen(nav, "G26") }
+    @Test fun alphabet() = shot("06-alphabet", "Alef", InMemoryKvStore(mapOf(RefKeys.ALPHA to """{"he0":{"id":"he0","state":"review","ivl":30,"due":1,"firstDay":"2026-12-01"}}"""))) { LexiconScreen(nav, "alpha") }
+    @Test fun family() = shot("07-family-tree", "Line to Jesus") { FamilyTreeScreen(nav, "david") }
+    @Test fun fathers() = shot("08-fathers", "Justin Martyr") { FathersHomeScreen(nav) }
+    @Test fun summaArticle() = shot("09-summa-article", "I answer that") { FathersArticleScreen(nav, "I", "2", 2) }
+    @Test fun lostWarning() = shot("10-lostbooks-warning", "I understand") { LostBooksScreen(nav) }
+    @Test fun lostLibrary() = shot("11-lostbooks-library", "Tobit", setup = { it.lostWarningAccepted = true }) { LostBooksScreen(nav) }
+    @Test fun lostRead() = shot("12-lostbooks-read", "But of the Jews") { LostReadScreen(nav, "gospelpeter", 0) }
+    @Test fun words() = shot("14-words", "Thus") { com.bibley.feature.reference.ui.WordsScreen(nav, 42, 3, 16, "kjv") }
+    @Test fun wisdom() = shot("13-wisdom", "Proverbs 19:20", InMemoryKvStore(mapOf(RefKeys.WISDOM_DAYS to """["2026-12-29","2026-12-30"]"""))) {
+        WisdomScreen(nav, "today", LocalDate.parse("2026-12-31"))
+    }
+}
