@@ -744,8 +744,8 @@ internal fun AccountForm(c: FellowshipController, nav: Navigator, fc: FsColors) 
     val bc = Bibley.colors
     var name by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("account-form"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(24.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 20.dp).testTag("account-form"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(8.dp))
         Text("BIBLEY", color = bc.gold, fontSize = 11.sp, letterSpacing = 2.sp, fontFamily = BibleyFonts.Fraunces)
         Text("Fellowship", fontFamily = BibleyFonts.Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = bc.ink)
         Box(Modifier.padding(vertical = 10.dp).width(48.dp).height(2.dp).background(bc.gold.copy(alpha = 0.6f)))

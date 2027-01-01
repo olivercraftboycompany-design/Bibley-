@@ -187,6 +187,14 @@ class FellowshipScreenTest {
         pauseAfter()
     }
 
+    @Test fun railHasTheWebsitesDiscordAndBackToBibleButtons() {
+        open(BibleyLook.LIGHT)
+        compose.onNodeWithContentDescription("Join the Bibley Discord").assertExists()
+        compose.onNodeWithContentDescription("Back to Bible").performClick()
+        assertTrue(nav.scripts.isEmpty())
+        pauseAfter()
+    }
+
     @Test fun serverChannelsOpenNatively() {
         open(BibleyLook.LIGHT)
         compose.onNodeWithTag("rail-server-k-grace").performClick()
