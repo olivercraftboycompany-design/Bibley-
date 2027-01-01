@@ -41,7 +41,11 @@ class ReaderExtras(private val files: BundledFiles) {
         val a = red?.get("$bookIdx.$chapter.$verse") as? JsonArray ?: return null
         val n = a.map { (it as? JsonPrimitive)?.intOrNull ?: 0 }
         if (n.isEmpty()) return null
-        val ranges = (1 until n.size step 2).mapNotNull { i -> if (i + 1 < n.size && n[i] < n[i + 1]) n[i] until n[i + 1] else null }
+        // 17 entries end one word past the verse (John 3:3 says 26 of 25). Stop at the last word instead of losing the range.
+        val ranges = (1 until n.size step 2).mapNotNull { i ->
+            val end = if (i + 1 < n.size) minOf(n[i + 1], n[0]) else return@mapNotNull null
+            if (n[i] < end) n[i] until end else null
+        }
         return RedLetter(n[0], ranges)
     }
 
