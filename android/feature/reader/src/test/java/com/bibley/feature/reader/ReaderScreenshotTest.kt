@@ -26,6 +26,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,7 +113,7 @@ class ReaderScreenshotTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         try {
             val rc = testController(scope, kv)
-            compose.setContent { BibleyTheme(BibleyLook.DARK) { ReaderScreen(rc, Navigator({ _, _ -> }, {}, {}, {})) } }
+            compose.setContent { BibleyTheme(BibleyLook.DARK) { ReaderScreen(rc, RecordingNav()) } }
             rc.start()
             compose.await { rc.paneA is Pane.Ready }
             compose.waitForIdle()
