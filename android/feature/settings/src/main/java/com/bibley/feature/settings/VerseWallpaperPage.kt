@@ -140,9 +140,13 @@ internal fun VerseWallpaperPage(c: SettingsController, nav: Navigator, args: Map
             // Bring the chosen background into view (the default, Midnight, sits far down the list, like the web's).
             val bgScroll = rememberScrollState()
             val pitch = with(LocalDensity.current) { 86.dp.roundToPx() }
-            LaunchedEffect(Unit) {
+            // Keyed on the choice: saved prefs load after first frame. Only scrolls when the chosen tile is off-screen.
+            LaunchedEffect(o.bg) {
                 val i = Backgrounds.all.indexOfFirst { it.id == o.bg }
-                if (i > 1) bgScroll.scrollTo((i - 1) * pitch)
+                if (i < 0) return@LaunchedEffect
+                val left = i * pitch
+                val view = bgScroll.viewportSize.takeIf { it > 0 } ?: (3 * pitch)
+                if (left < bgScroll.value || left + pitch > bgScroll.value + view) bgScroll.scrollTo(maxOf(0, (i - 1) * pitch))
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(bgScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Backgrounds.all.forEachIndexed { i, bg ->
