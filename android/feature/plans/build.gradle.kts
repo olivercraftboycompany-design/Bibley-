@@ -28,6 +28,8 @@ android {
 
 dependencies {
     implementation(project(":core:ui"))
+    // the church calendar behind Today's season card
+    implementation(project(":feature:grow"))
     implementation(project(":core:data"))
     val bom = platform("androidx.compose:compose-bom:2024.12.01")
     api(bom)

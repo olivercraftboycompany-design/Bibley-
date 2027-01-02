@@ -1,5 +1,7 @@
 package com.bibley.feature.plans
 
+import com.bibley.core.ui.ShellSheet
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -124,13 +126,6 @@ class ScreenshotTest {
         assertTrue(rule.onAllNodesWithText("completed", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
-    @Test fun todayChipsOpenWhatTheyName() {
-        shot("01b-today-chips", "Make a Plan", act = {
-            for (chip in listOf("Make a Plan", "Study Notes", "Ask AI")) rule.onNodeWithText(chip).performSemanticsAction(SemanticsActions.OnClick)
-        }) { TodayScreen(nav, it) }
-        assertTrue(opened.toString(), opened.containsAll(listOf(PlanRoutes.PLAN_MAKER, Routes.NOTEBOOK, Routes.AI)))
-    }
-
     @Test fun todayTimeWithGodOpens() {
         shot("01c-today-time-with-god", "Time with God", act = { rule.onNodeWithText("Time with God").performSemanticsAction(SemanticsActions.OnClick) }) { TodayScreen(nav, it) }
         assertTrue(opened.toString(), Routes.TIME_WITH_GOD in opened)
@@ -176,5 +171,33 @@ class ScreenshotTest {
         shot("11-plans-open-maker", "Make your own plan", act = { rule.onNodeWithText("+ Make your own plan").performClick() }) { PlansScreen(nav, it) }
         assertTrue(opened.contains(PlanRoutes.PLAN_MAKER))
         assertTrue(webScripts.isEmpty())
+    }
+
+    /** Today as the website shows it to a new reader on the evening of Jan 1: the sheet, then scrolled, for a side-by-side. */
+    @Config(sdk = [34], qualifiers = "w412dp-h892dp-420dpi")
+    @Test fun webTodayDark() {
+        Locale.setDefault(Locale.US)
+        // the folder CI uploads, beside the reader's renders
+        val dir = File(System.getProperty("bibley.repoRoot") ?: "../../..", "android/build/shots").also { it.mkdirs() }
+        val evening = Calendar.getInstance(zone).apply { clear(); set(2027, 0, 1, 20, 0) }.timeInMillis
+        val isaiah = "When you pass through the waters, I will be with you, and through the rivers, they will not overflow you. When you walk through the fire, you will not be burned, and flame will not scorch you."
+        val kv = InMemoryKvStore(mapOf(PlanKeys.LAST_POSITION to """{"bookIdx":0,"chapter":1,"version":"web"}""", PlanKeys.VERSION_A to "web"))
+        val wisdom = env(kv).wisdom
+        val e = PlansEnv(kv, VerseSource { _, b, c -> if (b == 22 && c == 43) mapOf(2 to isaiah) else emptyMap() }, PlansClock(now = { evening }, zone = { zone }), wisdom,
+            versionName = { it.uppercase() }, knownVersion = { true }, actions = object : PlatformActions {
+                override fun copy(text: String) = true
+                override fun share(title: String, text: String) {}
+            })
+        rule.setContent { BibleyTheme(BibleyLook.DARK) { ShellSheet(onClose = {}) { TodayScreen(nav, e) } } }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("pass through the waters", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        fun take(name: String) = rule.onRoot().captureRoboImage(File(dir, "$name.png").path)
+        fun scroll(dp: Float) {
+            rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dp * 420f / 160f) }
+            rule.waitForIdle()
+        }
+        take("web-match-today-1")
+        scroll(633f); take("web-match-today-2")
+        scroll(9000f); take("web-match-today-3")
     }
 }

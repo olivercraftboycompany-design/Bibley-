@@ -1,5 +1,9 @@
 package com.bibley.feature.plans.ui
 
+import kotlin.math.roundToInt
+import com.bibley.feature.plans.data.Recap
+import com.bibley.feature.grow.data.Church
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -113,23 +117,15 @@ private fun TodayPage(nav: Navigator, env: PlansEnv) {
             ProgressCard(nav, env)
         }
         RecapStoryTodayCard(nav, env)
-        // Not on the web page: the spec's quick actions sit with the web's row of shortcuts. "Continue Reading" is the
-        // web's own button higher up, so it isn't repeated here.
-        QuickChips(
-            listOf(
-                "Make a Plan" to { nav.open(PlanRoutes.PLAN_MAKER) },
-                "Study Notes" to { nav.open(Routes.NOTEBOOK, mapOf("nb" to "all")) },
-                "Ask AI" to { nav.open(Routes.AI) },
-            ),
-            Modifier.padding(bottom = 8.dp),
-        )
-        ButtonRow {
-            PlanButton("My Bible", { nav.open(Routes.MY_BIBLE) }, icon = PlanIcons.Bookmark, small = true)
-            PlanButton("Plans", { nav.open(Routes.PLANS) }, icon = PlanIcons.Flame, small = true)
-            PlanButton("Settings", { nav.open(Routes.web("settings")) }, icon = PlanIcons.Type, small = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlanButton("My Bible", { nav.open(Routes.MY_BIBLE) }, Modifier.weight(1f), icon = PlanIcons.Bookmark, small = true)
+            PlanButton("Plans", { nav.open(Routes.PLANS) }, Modifier.weight(1f), icon = PlanIcons.Flame, small = true)
+            PlanButton("Settings", { nav.open(Routes.web("settings")) }, Modifier.weight(1f), icon = PlanIcons.Type, small = true)
         }
-        Spacer(Modifier.height(12.dp))
         MemoryTodayCard(nav, env, plans = false)
+        Spacer(Modifier.height(12.dp))
+        WeekCard(nav, env)
+        SeasonCard(nav, env)
     }
     LaunchedEffect(Unit) { scope.launch { if (env.memory.prefs().on) env.memory.importOld() } }
 }
@@ -166,9 +162,9 @@ internal fun VotdCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
             }
             is VotdUi.Ready -> {
                 val v = s.verse
-                Text("\u201c${v.text}\u201d", Modifier.padding(top = 10.dp, bottom = 8.dp), fontFamily = BibleyFonts.SourceSerif, fontSize = 19.sp, lineHeight = 30.sp, color = c.ink)
+                Text("\u201c${v.text}\u201d", Modifier.padding(top = 10.dp, bottom = 8.dp), fontFamily = BibleyFonts.SourceSerif, fontSize = 19.sp, lineHeight = 30.8.sp, color = c.ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(v.ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 15.sp)
+                    Text(v.ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 14.sp)
                     Muted(" · " + env.vname(v.version))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -222,8 +218,8 @@ internal fun WisdomCard(nav: Navigator, env: PlansEnv, toast: ToastState) {
 
 @Composable
 internal fun WisdomStreak(n: Int) {
-    Row(Modifier.clip(CircleShape).border(1.dp, Bibley.colors.border, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$n", color = Bibley.colors.ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
+    Row(Modifier.clip(CircleShape).border(1.dp, Bibley.colors.pillLine, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$n", color = Bibley.colors.goldSoft, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
         Muted("-day streak")
     }
 }
@@ -231,15 +227,17 @@ internal fun WisdomStreak(n: Int) {
 @Composable
 internal fun WisdomPassage(p: Wisdom.Passage, onRef: () -> Unit) {
     val c = Bibley.colors
-    Text("\u201c${p.text}\u201d", Modifier.padding(top = 10.dp, bottom = 6.dp), fontFamily = BibleyFonts.SourceSerif, fontSize = 17.sp, lineHeight = 27.sp, color = c.ink)
+    Text("\u201c${p.text}\u201d", Modifier.padding(top = 10.dp, bottom = 6.dp), fontFamily = BibleyFonts.SourceSerif, fontSize = 18.sp, lineHeight = 28.8.sp, color = c.ink)
     Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onRef).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.ref, fontFamily = BibleyFonts.Fraunces, color = c.gold, fontSize = 15.sp)
         Muted(" · WEB")
     }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(24.dp)).background(c.ink.copy(alpha = 0.035f)).padding(12.dp)) {
-        Text("REFLECTION", color = c.inkSoft, fontSize = 10.5.sp, letterSpacing = 1.4.sp, fontFamily = BibleyFonts.Fraunces)
-        Spacer(Modifier.height(3.dp))
-        Text(p.note, color = c.ink, fontSize = 15.sp, lineHeight = 22.sp, fontFamily = BibleyFonts.SourceSerif)
+    val note = RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(note).background(c.gold.copy(alpha = 0.04f)).border(1.dp, c.gold.copy(alpha = 0.27f), note)
+        .padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text("REFLECTION", color = c.ink.copy(alpha = 0.4f), fontSize = 10.sp, lineHeight = 15.sp, letterSpacing = 1.4.sp, fontFamily = BibleyFonts.Fraunces)
+        Spacer(Modifier.height(2.dp))
+        Text(p.note, color = c.inkSoft, fontSize = 14.sp, lineHeight = 21.7.sp, fontFamily = BibleyFonts.SourceSerif)
     }
 }
 
@@ -260,19 +258,21 @@ internal fun ContinueReading(nav: Navigator, env: PlansEnv) {
     val saved = (o["bookIdx"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()?.takeIf { it in Books.all.indices }
     val b = saved ?: 0
     val ch = if (saved != null) (o["chapter"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 1 else 1
-    val shape = CircleShape
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(c.action).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
-            .padding(horizontal = 22.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape).background(c.gold).clickable(role = Role.Button) { env.openReader(nav, b, ch) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(PlanIcons.Book, null, tint = c.onGold, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Continue reading", color = c.onGold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif)
-            Text(refOf(b, ch) + " · " + env.vname(env.readerVersion(verA)), color = c.onGold.copy(alpha = 0.8f), fontSize = 12.5.sp, lineHeight = 16.sp, fontFamily = BibleyFonts.SourceSerif)
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(PlanIcons.Book, null, tint = c.onGold, modifier = Modifier.size(19.dp))
         }
-        Text("→", color = c.onGold, fontSize = 18.sp)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Continue reading", color = c.onGold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp, fontFamily = BibleyFonts.Fraunces)
+            Text(refOf(b, ch) + " \u00b7 " + env.vname(env.readerVersion(verA)), color = c.onGold.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 16.sp, fontFamily = BibleyFonts.SourceSerif)
+        }
+        Text("\u2192", color = c.onGold, fontSize = 14.sp)
     }
 }
 
@@ -360,5 +360,60 @@ internal fun MemoryTodayCard(nav: Navigator, env: PlansEnv, plans: Boolean) {
             Text("${s.due}", fontFamily = BibleyFonts.Fraunces, fontSize = 20.sp, lineHeight = 22.sp, color = PlanColors.goldSoft())
             Text("due", fontSize = 11.sp, lineHeight = 13.sp, color = c.inkSoft, fontFamily = BibleyFonts.SourceSerif)
         } else Icon(PlanIcons.Check, null, tint = c.gold, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** "This week" (bibley-stats.js's Today card): chapters, time in Bibley and the streak over the last seven days. */
+@Composable
+internal fun WeekCard(nav: Navigator, env: PlansEnv) {
+    val r = env.recap
+    val raw = rememberRecapRaw(env)
+    val idx = remember(raw) { r.buildIndex(raw) }
+    val to = r.today()
+    val a = remember(idx) { r.aggregate(idx, r.addDays(to, -6), to) }
+    val streak = r.currentStreak(idx)
+    PlanCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("This week", PlanIcons.Recap, Modifier.weight(1f))
+            PlanButton("Progress", { nav.open(PlanRoutes.RECAP, mapOf("tab" to "week")) }, small = true)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WeekTile(a.read.size.toString(), "chapters", Modifier.weight(1f))
+            WeekTile(Recap.dur(a.secs), "in Bibley", Modifier.weight(1f))
+            WeekTile(streak.n.toString(), "day streak", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun WeekTile(value: String, label: String, modifier: Modifier) {
+    val c = Bibley.colors
+    val shape = RoundedCornerShape(14.dp)
+    Column(modifier.clip(shape).background(cardFill()).border(1.dp, c.border, shape).padding(12.dp)) {
+        Text(value, color = c.goldSoft, fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, lineHeight = 26.sp, maxLines = 1)
+        Muted(label, Modifier.padding(top = 4.dp))
+    }
+}
+
+/** The church season card (bibley-calendar.js's Today card). */
+@Composable
+internal fun SeasonCard(nav: Navigator, env: PlansEnv) {
+    val c = Bibley.colors
+    val day = env.clock.day()
+    val season = Church.seasonOn(day) ?: return
+    val year = day.take(4).toInt()
+    val next = (Church.year(year).feasts + Church.year(year + 1).feasts).filter { it.first > day }.minByOrNull { it.first }
+    PlanCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow(Church.feastsOn(day).firstOrNull() ?: season.name, PlanIcons.Past, Modifier.weight(1f))
+            PlanButton("Calendar", { nav.open(Routes.CALENDAR) }, small = true)
+        }
+        Muted(season.about, Modifier.padding(top = 6.dp, bottom = 4.dp))
+        if (next != null) {
+            // whole days between the two dates, counted in the phone's own calendar
+            val n = ((env.clock.startOf(next.first) - env.clock.startOf(day)) / 3_600_000.0 / 24).roundToInt()
+            val on = SimpleDateFormat("EEE, MMM d", Locale.US).apply { timeZone = env.clock.zone() }.format(env.clock.startOf(next.first) + 12 * 3_600_000L)
+            Text("${next.second} in $n day" + (if (n == 1) "" else "s") + " \u00b7 $on", color = c.ink, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif)
+        }
     }
 }

@@ -52,23 +52,23 @@ internal fun TimeWithGodCard(nav: Navigator, env: PlansEnv) {
     }
     val end = (objOf(raw)["endAt"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0L
     val running = end > now
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape).background(c.surface).border(1.dp, if (running) c.gold else c.border, shape)
-            .clickable(role = Role.Button) { nav.open(Routes.TIME_WITH_GOD) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape).background(cardFill()).border(1.dp, if (running) c.gold else c.border, shape)
+            .clickable(role = Role.Button) { nav.open(Routes.TIME_WITH_GOD) }.padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.pill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).border(1.dp, c.pillLine, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Icon(PlanIcons.Moon, null, tint = c.gold, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Time with God", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif)
+            Text("Time with God", color = c.ink, fontSize = 15.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif)
             Text(if (running) "${maxOf(1L, (end - now + 59_999) / 60_000)} min left · tap to return" else "Do not disturb my relationship with God",
                 color = c.inkSoft, fontSize = 12.5.sp, lineHeight = 16.sp, fontFamily = BibleyFonts.SourceSerif)
         }
         Spacer(Modifier.width(10.dp))
         Text(if (running) "Open" else "Start", Modifier.border(1.dp, c.gold, CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
-            color = c.gold, fontSize = 13.sp, fontFamily = BibleyFonts.Sans)
+            color = c.gold, fontSize = 13.sp, fontFamily = BibleyFonts.SourceSerif)
     }
 }

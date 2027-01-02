@@ -1,5 +1,7 @@
 package com.bibley.feature.plans.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.bibley.core.ui.BibleyIconButton
 import com.bibley.core.ui.LocalSheetClose
 import androidx.compose.ui.graphics.compositeOver
@@ -173,27 +175,36 @@ val LocalInCard = staticCompositionLocalOf { false }
 @Composable
 fun PlanCard(modifier: Modifier = Modifier, gold: Boolean = false, tinted: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(24.dp)
+    // .fx-card: 14px corners, a hairline edge, 16px padding; the gold one is tinted.
+    val shape = RoundedCornerShape(14.dp)
+    val fill = if (gold || tinted) c.gold.copy(alpha = 0.12f) else cardFill()
     Column(
-        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(if (tinted) c.gold.copy(alpha = 0.08f).compositeOver(c.surface) else c.surface).pillOutline(shape)
+        modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(fill).border(1.dp, if (gold) c.gold.copy(alpha = 0.4f) else c.pillLine, shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(18.dp),
+            .padding(16.dp),
     ) { CompositionLocalProvider(LocalInCard provides true) { content() } }
 }
+
+/** The website's faint card and button fills. */
+@Composable
+internal fun cardFill(): Color = if (Bibley.colors.isDark) Color.White.copy(alpha = 0.03f) else Bibley.colors.surface
+
+@Composable
+internal fun buttonFill(): Color = if (Bibley.colors.isDark) Color.White.copy(alpha = 0.05f) else Bibley.colors.pill
 
 /** .fx-eyebrow: small capitals in gold, with an optional icon. */
 @Composable
 fun Eyebrow(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier) {
     val c = Bibley.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) { Icon(icon, null, tint = c.inkSoft, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text.uppercase(), color = c.inkSoft, fontFamily = BibleyFonts.Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.8.sp)
+        if (icon != null) { Icon(icon, null, tint = c.gold, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text.uppercase(), color = c.gold, fontFamily = BibleyFonts.Fraunces, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 1.9.sp)
     }
 }
 
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) {
-    Text(text, modifier, color = Bibley.colors.inkSoft, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = BibleyFonts.SourceSerif, textAlign = align)
+    Text(text, modifier, color = Bibley.colors.inkSoft, fontSize = 13.sp, lineHeight = 20.sp, fontFamily = BibleyFonts.SourceSerif, textAlign = align)
 }
 
 /** .fx-btn, .fx-btn.primary, .fx-btn.small, .fx-btn.block, .fx-btn.danger. */
@@ -211,23 +222,22 @@ fun PlanButton(
     highlighted: Boolean = false,
 ) {
     val c = Bibley.colors
-    // Ember: primary is a black pill, everything else a soft pill.
-    val shape = CircleShape
+    // .fx-btn: a softly filled, rounded rectangle; primary is gold.
+    val shape = RoundedCornerShape(if (small) 10.dp else 12.dp)
     val filled = primary || highlighted
-    val ink = when { filled -> c.onAction; danger -> c.danger; else -> c.ink }
+    val ink = when { filled -> c.onGold; danger -> c.danger; else -> c.goldSoft }
     Row(
-        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 44.dp else 48.dp).clip(shape)
-            .background(if (filled) c.action else pillFill()).pillOutline(shape)
-            .then(if (filled) Modifier.border(1.dp, c.actionRing, shape) else Modifier)
+        modifier.then(if (block) Modifier.fillMaxWidth() else Modifier).heightIn(min = if (small) 38.dp else 44.dp).clip(shape)
+            .background(if (filled) c.gold else buttonFill()).border(1.dp, if (filled) c.gold else c.pillLine, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (small) 14.dp else 18.dp, vertical = 6.dp),
+            .padding(horizontal = if (small) 11.dp else 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val alpha = if (enabled) 1f else 0.5f
-        if (icon != null) { Icon(icon, null, tint = ink.copy(alpha = alpha), modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = ink.copy(alpha = alpha), fontSize = if (small) 13.sp else 15.sp, fontFamily = BibleyFonts.Sans,
-            fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
+        if (icon != null) { Icon(icon, null, tint = ink.copy(alpha = alpha), modifier = Modifier.size(15.dp)); Spacer(Modifier.width(7.dp)) }
+        Text(text, color = ink.copy(alpha = alpha), fontSize = if (small) 13.sp else 14.sp, fontFamily = BibleyFonts.Fraunces,
+            textAlign = TextAlign.Center)
     }
 }
 
@@ -276,12 +286,12 @@ fun StreakPill(n: Int, onClick: (() -> Unit)? = null) {
 fun StreakRow(n: Int, readToday: Boolean) {
     val c = Bibley.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(24.dp)).background(pillFill()), contentAlignment = Alignment.Center) {
-            Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.inkSoft.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(buttonFill()), contentAlignment = Alignment.Center) {
+            Icon(PlanIcons.Flame, null, tint = if (n > 0) (if (c.isDark) c.gold else Color(0xFFE8833A)) else c.ink.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 24.sp, lineHeight = 28.sp, color = PlanColors.goldSoft())
+            Text("$n day" + (if (n == 1) "" else "s"), fontFamily = BibleyFonts.Fraunces, fontSize = 21.sp, lineHeight = 26.sp, color = PlanColors.goldSoft())
             Muted(if (n > 0) (if (readToday) "You read today. Keep it going!" else "Read today to keep your streak") else "Read a chapter to start a streak")
         }
     }
@@ -291,11 +301,11 @@ fun StreakRow(n: Int, readToday: Boolean) {
 @Composable
 fun RowCard(title: String, sub: String, onClick: () -> Unit, highlighted: Boolean = false, lead: @Composable BoxScope.() -> Unit) {
     val c = Bibley.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape).background(pillFill()).pillOutline(shape)
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(shape).background(cardFill()).border(1.dp, c.pillLine, shape)
             .then(if (highlighted) Modifier.border(1.5.dp, c.ink.copy(alpha = 0.6f), shape) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center, content = lead)
@@ -356,20 +366,29 @@ fun PlanPage(
 ) {
     val c = Bibley.colors
     LaunchedEffect(Unit) { PendingToast.take()?.let(toast::show) }
-    Box(Modifier.fillMaxSize().background(c.background)) {
+    Box(Modifier.fillMaxSize().background(if (LocalSheetClose.current != null) c.surface else c.background)) {
+        val close = LocalSheetClose.current
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 18.dp, end = 14.dp, top = 10.dp, bottom = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 18.dp, end = if (close != null) 17.dp else 14.dp,
+                top = if (close != null) 5.dp else 10.dp, bottom = if (close != null) 8.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
                         Icon(PlanIcons.Back, "Back", tint = c.ink, modifier = Modifier.size(22.dp))
                     }
                 }
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                val close = LocalSheetClose.current
-                if (close != null) BibleyIconButton(BibleyIcons.Close, "Close", close, size = 36.dp) else trailing()
+                if (close != null) {
+                    Text(title, Modifier.weight(1f).padding(top = 10.dp), color = c.ink, fontFamily = BibleyFonts.Fraunces, fontSize = 21.sp, lineHeight = 26.sp, maxLines = 1)
+                    Box(Modifier.padding(top = 10.dp).size(34.dp).clip(CircleShape).background(buttonFill()).clickable(role = Role.Button, onClick = close)
+                        .semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
+                        Text("\u00d7", color = c.inkSoft, fontSize = 22.sp, lineHeight = 22.sp)
+                    }
+                } else {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                    trailing()
+                }
             }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp), content = content)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 6.dp, bottom = 22.dp), content = content)
         }
         ToastHost(toast)
     }
