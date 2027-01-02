@@ -20,7 +20,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.bibley.app"
+        applicationId = "com.bibley.webview"
         minSdk = 24
         targetSdk = 36
         versionCode = vCode

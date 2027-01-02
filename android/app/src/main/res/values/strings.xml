@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Bibley</string>
+    <string name="app_name">Bibley Web</string>
     <string name="widget_verse">Verse of the Day</string>
     <string name="widget_quick">Bibley Quick</string>
     <string name="widget_verse_desc">Today\'s verse on your home screen</string>

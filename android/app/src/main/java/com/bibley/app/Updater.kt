@@ -70,6 +70,11 @@ object Updater {
 
     /** Called on every resume; throttled unless [manual] (Settings > Check for updates). */
     fun checkIfDue(activity: ComponentActivity, manual: Boolean = false) {
+        // This copy has its own package name, so the Bibley releases cannot update it.
+        if (BuildConfig.APPLICATION_ID.startsWith("com.bibley.webview")) {
+            if (manual) (activity as? MainActivity)?.toast("This copy of Bibley does not update itself")
+            return
+        }
         val prefs = Prefs.of(activity)
         val pendingUrl = prefs.getString(KEY_PENDING_URL, null)
         if (!pendingUrl.isNullOrBlank() && canInstall(activity)) {
