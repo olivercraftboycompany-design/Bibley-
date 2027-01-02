@@ -18,6 +18,9 @@ import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.compose.ui.platform.ComposeView
+import com.bibley.core.data.WebStorageBridge
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var speech: SpeechBridge
     private lateinit var tts: TtsBridge
     private lateinit var llm: LLMBridge
+    lateinit var shell: NativeShell
+        private set
     private val site: Uri = Uri.parse(BuildConfig.SITE_URL)
 
     /** Read from bridge threads: true only while the Bibley site is the page on screen. */
@@ -95,7 +100,16 @@ class MainActivity : ComponentActivity() {
         root = FrameLayout(this).apply { setBackgroundColor(barColor) }
         content = FrameLayout(this)
         web = WebView(this)
-        content.addView(web, matchParent())
+        // Native shell: [stage = WebView + native screens drawn over it] above the native bottom bar.
+        val stage = FrameLayout(this)
+        val nativeView = ComposeView(this).apply { visibility = View.GONE }
+        val barView = ComposeView(this).apply { visibility = View.GONE }
+        stage.addView(web, matchParent())
+        stage.addView(nativeView, matchParent())
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(barView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(column, matchParent())
         root.addView(content, matchParent())
         overlays = ShellOverlays(this, root, content)
         setContentView(root)
@@ -120,17 +134,26 @@ class MainActivity : ComponentActivity() {
         web.addJavascriptInterface(speech, "BibleyNativeSpeech")
         web.addJavascriptInterface(tts, "BibleyNativeTts")
         web.addJavascriptInterface(llm, "BibleyNativeLLM")
+        shell = NativeShell(this, nativeView, barView)
+        web.addJavascriptInterface(shell.storage, WebStorageBridge.JS_NAME)
+        shell.install()
 
         onBackPressedDispatcher.addCallback(this) {
             when {
                 chrome.inFullscreen -> chrome.exitFullscreen()
+                immersive -> toggleImmersive()
+                shell.handleBack(web.canGoBack()) -> Unit
                 web.canGoBack() -> web.goBack()
                 else -> moveTaskToBack(true)
             }
         }
 
         lifecycleScope.launch {
-            shim = withContext(Dispatchers.IO) { assets.open("bibley-shim.js").bufferedReader().use { it.readText() } }
+            shim = withContext(Dispatchers.IO) {
+                listOf("bibley-shim.js", "native-reader-position.js").joinToString("\n") { asset ->
+                    assets.open(asset).bufferedReader().use { it.readText() }
+                }
+            }
             installShim()
             loadStarted = true
             web.loadUrl(takeIntent(intent) ?: startUrl())
@@ -234,36 +257,43 @@ class MainActivity : ComponentActivity() {
     private fun takeIntent(i: Intent?): String? {
         if (i == null) return null
         i.getStringExtra(Widgets.EXTRA_ACTION)?.let {
-            Prefs.of(this).edit().putString(Prefs.ACTION, it).apply()
             i.removeExtra(Widgets.EXTRA_ACTION)
+            shell.onAction(it)
         }
         i.getStringExtra(WebNotifications.EXTRA_ID)?.let { id ->
             val ref = i.getStringExtra(WebNotifications.EXTRA_REF).orEmpty()
             i.removeExtra(WebNotifications.EXTRA_ID)
             if (pageReady) {
-                js("window.__bibleyNotify&&window.__bibleyNotify.click(${JSONObject.quote(id)},${JSONObject.quote(ref)})")
+                shell.showPage("window.__bibleyNotify&&window.__bibleyNotify.click(${JSONObject.quote(id)},${JSONObject.quote(ref)})")
                 return null
             }
+            shell.showPage()
             return if (ref.isNotEmpty()) startUrl() + "&verse=" + Uri.encode(ref) else null
         }
         val data = i.data
         if (i.action != Intent.ACTION_VIEW || data == null || !isBibley(data)) return null
+        // Shortcuts and links open in the page, so it has to be on screen.
+        shell.showPage()
         // A link that differs from the open page only by its #hash would not reload it, so the page would miss it.
         return if (pageReady && data.fragment != null) data.buildUpon().appendQueryParameter("_t", System.currentTimeMillis().toString()).build().toString()
         else data.toString()
+    }
+
+    /** Classic mode, or an action with no native screen: bibley-device.js picks it up with takeAction(). */
+    fun handActionToPage(action: String) {
+        Prefs.of(this).edit().putString(Prefs.ACTION, action).apply()
+        if (!pageReady) return
+        lifecycleScope.launch {
+            delay(250); pullAction()
+            delay(950); pullAction()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val url = takeIntent(intent)
-        when {
-            url != null && loadStarted -> web.loadUrl(url)
-            pageReady -> lifecycleScope.launch {
-                delay(250); pullAction()
-                delay(950); pullAction()
-            }
-        }
+        if (url != null && loadStarted) web.loadUrl(url)
     }
 
     fun onBibleyReady() {
@@ -280,6 +310,12 @@ class MainActivity : ComponentActivity() {
     private fun pullAction() {
         if (Prefs.of(this).getString(Prefs.ACTION, "").isNullOrEmpty()) return
         js("window.BibleyDevice&&window.BibleyDevice.pullAction&&window.BibleyDevice.pullAction()")
+    }
+
+    /** Runs [code] in the page only while it is the Bibley site; [done] gets the result (null when it did not run). */
+    fun evalOnBibley(code: String, done: (String?) -> Unit) = runOnUiThread {
+        if (isDestroyed || !::web.isInitialized || !onBibley) { done(null); return@runOnUiThread }
+        web.evaluateJavascript(code) { done(it) }
     }
 
     fun js(code: String) {
@@ -369,10 +405,24 @@ class MainActivity : ComponentActivity() {
 
     fun setBarColor(color: Int) {
         root.setBackgroundColor(color)
+        if (::shell.isInitialized) shell.onThemeColor()
         val light = ColorUtils.calculateLuminance(color) > 0.55
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = light
             isAppearanceLightNavigationBars = light
+        }
+    }
+
+    private var immersive = false
+
+    /** More > Fullscreen. The page's requestFullscreen needs a real tap, so the app hides the system bars itself. */
+    fun toggleImmersive() {
+        immersive = !immersive
+        WindowInsetsControllerCompat(window, root).apply {
+            if (immersive) {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            } else show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -386,7 +436,7 @@ class MainActivity : ComponentActivity() {
 
     fun hideFullscreen(view: View) {
         root.removeView(view)
-        WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.systemBars())
+        if (!immersive) WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.systemBars())
     }
 
     // ---------- lifecycle ----------
@@ -404,6 +454,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         // flush() writes to disk and can block, so keep it off the main thread.
         BibleyApp.appScope.launch(Dispatchers.IO) { CookieManager.getInstance().flush() }
+        shell.flush()
         // Keep audio, read-aloud and calls going in the background; otherwise let the WebView idle.
         if (!MediaService.isPlaying) web.onPause()
         super.onPause()

@@ -111,9 +111,9 @@ object AppThemeTokens {
     private fun font(context: Context, res: Int, fallbackBold: Boolean): Typeface = fontCache.getOrPut(res) {
         runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, res) }.getOrNull() ?: serifTypeface(fallbackBold)
     }
-    fun headingTypeface(context: Context): Typeface = font(context, R.font.bibley_fraunces, true)
+    fun headingTypeface(context: Context): Typeface = font(context, com.bibley.core.ui.R.font.bibley_fraunces, true)
     fun bodyTypeface(context: Context, bold: Boolean = false): Typeface =
-        font(context, if (bold) R.font.bibley_serif_semibold else R.font.bibley_serif, bold)
+        font(context, if (bold) com.bibley.core.ui.R.font.bibley_serif_semibold else com.bibley.core.ui.R.font.bibley_serif, bold)
 
     fun panelDrawable(context: Context, palette: EditorialPalette, radiusDp: Float = CORNER_RADIUS_DP): GradientDrawable =
         GradientDrawable().apply {
