@@ -441,12 +441,21 @@ class CallController(private val c: FellowshipController, val media: CallMedia) 
         synced = Synced(p.ref, p.b, p.c, p.v, me); syncOpen = false; say(null)
     }
 
-    /** The call's shared Notebook page opens in the web's Notebook (live editing there), like the web's callnotepill on a phone. */
+    /**
+     * The call's shared Notebook page (POST /calls/<id>/notebook, made once per call for everyone on it) opens in the
+     * native Study Notebook as a shared note with live editing, like the web's callnotepill → BibleyStudyNB.openShared.
+     */
     fun callNotebook(monthDay: String) {
         val cid = id ?: return
         val t = "Call notes \u00b7 " + title.ifEmpty { "Call" } + " \u00b7 " + monthDay
-        c.platform.openWeb("(async function(){try{var A=window.BibleyAPI&&BibleyAPI.fellowship;if(!A)return;var n=await A.callNotebook(" + jsq(cid) + "," + jsq(t) +
-            ");var NB=window.BibleyStudyNB;if(NB&&NB.openShared){NB.openShared(n.id,{})}else if(window.BibleyFellowship){BibleyFellowship.open(\"notes\")}}catch(e){}})()")
+        scope.launch {
+            try {
+                val nid = api.callNotebook(cid, t).s("id") ?: throw FsError("Couldn't open the call notebook.")
+                c.platform.open(FellowshipRoutes.NOTEBOOK, mapOf(FellowshipRoutes.ARG_SHARED to nid))
+            } catch (e: FsError) {
+                if (e.signedOut) c.failed(e) else say(e.message ?: "Couldn't open the call notebook.", true)
+            }
+        }
     }
 
     // ---- peers and signalling (the web's peer / offerTo / onSignal / handleSignal / flushIce / closePeer) ----
