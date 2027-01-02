@@ -12,6 +12,7 @@ import com.bibley.core.ui.nav.CallGuard
 import com.bibley.core.data.BibleyData
 import com.bibley.core.model.Books
 import com.bibley.core.ui.nav.Navigator
+import com.bibley.core.ui.nav.NoteEditor
 import com.bibley.core.ui.nav.Routes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -375,9 +376,14 @@ fun WriteRoute(nav: Navigator, args: Map<String, String>) {
             readerVersion = { data.position.get()?.version ?: data.position.versionA() ?: "kjv" },
             textIn = { ver, r -> (r.v1..r.v2).map { verseText(data, ver, r.b, r.c, it) }.joinToString(" ").ifBlank { r.text } },
             openRef = { r -> openInReader(nav, data, host, scope, r.b, r.c, r.v1) },
-            onInsert = args[AiRoutes.ARG_NOTE_ID]?.takeIf { it.isNotBlank() }?.let { noteId ->
-                // the web's opts.onInsert: back to the note with the text to add at its end (feature:notebook's hook)
-                { text: String -> nav.back(); nav.open(Routes.NOTEBOOK, AiRoutes.insertArgs(noteId, text)) }
+            onInsert = run {
+                // the web's opts.onInsert: the open note takes the text at its end (core:ui NoteEditor), then back to it;
+                // the Routes.NOTEBOOK insert=<md> arg stays as the fallback when no editable note is registered
+                val byRoute: ((String) -> Unit)? = args[AiRoutes.ARG_NOTE_ID]?.takeIf { it.isNotBlank() }?.let { noteId ->
+                    { text: String -> nav.back(); nav.open(Routes.NOTEBOOK, AiRoutes.insertArgs(noteId, text)) }
+                }
+                val toNote: ((String) -> Unit)? = NoteEditor.target?.let { t -> { md: String -> if (t.insert(md)) { nav.back() } else { byRoute?.invoke(md) } } }
+                toNote ?: byRoute
             },
         )
     }
