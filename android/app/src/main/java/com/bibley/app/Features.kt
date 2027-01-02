@@ -14,6 +14,8 @@ import com.bibley.feature.reference.ReferenceFeature
 
 /** Every native feature module. Add yours on its own line; any route it does not provide stays on the web fallback. */
 object Features {
+    init { com.bibley.core.ui.nav.AiAssist.provider = AppAiAssist::assistant }
+
     val all: List<Feature> = listOf(
         ReaderFeature,
         AccountFeature,

@@ -104,6 +104,32 @@ object PlanIcons {
     val Candle = line("M12 2.5c1.4 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .6-2.1 2-3.6z", "M12 8.5v2", rect(8f, 10.5f, 8f, 10f, 1.2f), "M5.5 20.5h13")
     val Pen = line("M15 4.5l4.5 4.5L9 19.5H4.5V15z", "M12.5 7l4.5 4.5")
 
+    // Recap, Reading progress, image maker (bibley-recap.js, bibley-recap-story.js, bibley-progress.js IC sets)
+    val Recap = line("M4 20h16", rect(5.5f, 11f, 3f, 6f, 1f), rect(10.5f, 6.5f, 3f, 10.5f, 1f), rect(15.5f, 13f, 3f, 4f, 1f))
+    val Prev = line("M14.5 6l-6 6 6 6")
+    val Next = line("M9.5 6l6 6-6 6")
+    val Clock = line(circle(12f, 12f, 8f), "M12 7.5V12l3 2")
+    val Note = line("M6 3.5h9l3.5 3.5v13.5H6z", "M14.5 3.5V7.5h4M9 12h6M9 15.5h6")
+    val Highlight = line("M14.5 4.5l5 5-8.5 8.5H6v-5z", "M4 20.5h8")
+    val Mark = line("M6.5 3.5h11v17l-5.5-4-5.5 4z")
+    val Heart = line("M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z")
+    val PlanDays = line(rect(4f, 5f, 16f, 15f, 2f), "M4 9.5h16M8.5 3v4M15.5 3v4M8.5 14l2 2 4-4")
+    val Star = line("M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z")
+    val Cal = line(rect(4f, 5f, 16f, 15f, 2f), "M4 9.5h16M8.5 3v4M15.5 3v4")
+    val SunRay = line(circle(12f, 12f, 4f), "M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4")
+    val Ai = line("M5 5.5h14v10H10l-4 3.5v-3.5H5z")
+    val Columns = line("M4 20.5h16M5.5 20.5V10M9.8 20.5V10M14.2 20.5V10M18.5 20.5V10M3.5 10h17L12 4z")
+    val Close = line("M6 6l12 12M18 6L6 18")
+    val All = line("M4 12.5l4 4L16.5 8", "M11.5 16.5L20 8")
+    val OpenBook = line("M12 6.5c-1.8-1.3-4.2-2-7.5-2v13c3.3 0 5.7.7 7.5 2 1.8-1.3 4.2-2 7.5-2v-13c-3.3 0-5.7.7-7.5 2z", "M12 6.5v13")
+    val Progress = line(circle(12f, 12f, 8.5f), "M12 3.5a8.5 8.5 0 0 1 8.5 8.5H12z")
+    val Download = line("M12 4v11M7 10l5 5 5-5M5 20h14")
+
+    fun named(k: String): ImageVector = when (k) {
+        "clock" -> Clock; "note" -> Note; "hl" -> Highlight; "mark" -> Mark; "heart" -> Heart; "plan" -> PlanDays; "star" -> Star; "cal" -> Cal
+        "sun" -> SunRay; "ai" -> Ai; "col" -> Columns; "flame" -> Flame; "check" -> Check; "book" -> OpenBook; "brain" -> Brain; "img" -> Image; else -> Check
+    }
+
     fun plan(icon: String): ImageVector = when (icon) {
         "cross" -> Cross; "music" -> Music; "scroll" -> ScrollPlan; "book" -> Book; "candle" -> Candle; else -> Pen
     }
@@ -314,6 +340,7 @@ fun PlanPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Bibley.colors
+    LaunchedEffect(Unit) { PendingToast.take()?.let(toast::show) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 18.dp, end = 14.dp, top = 10.dp, bottom = 6.dp),

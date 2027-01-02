@@ -230,6 +230,16 @@ object PlanLogic {
     fun readMap(s: PlansSnapshot): JsonObject = objOf(s.read)
     fun stash(s: PlansSnapshot): JsonObject = objOf(s.stash)
 
+    /**
+     * "Keep playing follows today's plan" (bibley-drama.js nextTarget): after a chapter that is one of today's plan
+     * readings, the next reading of the day; null means the next chapter.
+     */
+    fun nextReading(s: PlansSnapshot, b: Int, c: Int): Pair<Int, Int>? {
+        val st = state(s) ?: return null
+        var i = -1; st.today.forEachIndexed { j, x -> if (x.b == b && x.c == c) i = j }
+        return if (i >= 0 && i < st.today.size - 1) st.today[i + 1].let { it.b to it.c } else null
+    }
+
     /** "paused at day N" for a plan the user switched away from, or 0. */
     fun pausedDays(s: PlansSnapshot, id: String): Int = ((stash(s)[id] as? JsonObject)?.get("done") as? JsonObject)?.size ?: 0
 }
