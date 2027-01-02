@@ -46,6 +46,9 @@ internal object AudioPlaybackUi : PlaybackUi {
     @Composable override fun Bar(nav: Navigator) = ReaderPlayer(nav)
 
     @Composable override fun Hymns(modifier: Modifier) = HymnsRow(modifier)
+
+    /** Other read-aloud (a note) is starting: pause the Bible, keeping the verse (Playback.otherSpeech). */
+    override fun pause() { NativeAudio.peek()?.pause() }
 }
 
 @Composable

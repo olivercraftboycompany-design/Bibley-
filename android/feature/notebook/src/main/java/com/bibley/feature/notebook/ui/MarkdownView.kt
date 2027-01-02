@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.bibley.core.ui.Bibley
 import com.bibley.feature.notebook.data.Markdown
@@ -144,7 +145,25 @@ fun MarkdownView(
     }
 }
 
-private val HL_BG = mapOf("yellow" to 0x66E9CF7AL, "green" to 0x669FCFAEL, "blue" to 0x669DBDE6L, "pink" to 0x66E3A9C3L, "purple" to 0x66B9ADDFL)
+/** `<color:k>` ink: the web's .snb-body [data-md-color] on light paper, bibley-markdown-editor.js COLORS on dark. */
+internal fun inkColor(key: String, dark: Boolean): Color? {
+    val light = mapOf("red" to 0xFFDE6269, "orange" to 0xFFBD7924, "green" to 0xFF318D63, "blue" to 0xFF3C84C4, "violet" to 0xFF9562CD)
+    val v = if (dark) com.bibley.feature.notebook.data.RichText.COLORS.firstOrNull { it.first == key }?.second else light[key]
+    return v?.let { Color(it) }
+}
+
+/**
+ * `<font:k>`: the web loads each font from Google Fonts; native draws Fraunces (bundled with Bibley) and the nearest
+ * system family for the rest (serif, or cursive for the handwriting fonts), so the note keeps its look offline.
+ */
+internal fun noteFont(key: String): androidx.compose.ui.text.font.FontFamily? = when {
+    com.bibley.feature.notebook.data.RichText.FONTS.none { it.first == key } -> null
+    key == "fraunces" -> com.bibley.core.ui.BibleyFonts.Fraunces
+    com.bibley.feature.notebook.data.RichText.fontKind(key) == "script" -> androidx.compose.ui.text.font.FontFamily.Cursive
+    else -> androidx.compose.ui.text.font.FontFamily.Serif
+}
+
+private val HL_BG = mapOf("yellow" to 0x66E9CF7AL, "green" to 0x669FCFAEL, "blue" to 0x669DBDE6L, "pink" to 0x66E3A9C3L, "purple" to 0x66B9ADDFL, "orange" to 0x66F8B878L, "gold" to 0x66E9C46FL)
 
 private fun annotated(spans: List<Markdown.Span>, c: com.bibley.core.ui.BibleyColors, onRef: (com.bibley.feature.notebook.data.Ref) -> Unit, onNote: (String) -> Unit) =
     androidx.compose.ui.text.buildAnnotatedString {
@@ -159,7 +178,10 @@ private fun annotated(spans: List<Markdown.Span>, c: com.bibley.core.ui.BibleyCo
                     else -> null
                 },
                 background = s.highlight?.let { Color(HL_BG[it] ?: HL_BG.getValue("yellow")) } ?: Color.Unspecified,
-                color = if (s.ref != null || s.noteId != null || s.url != null) c.gold else Color.Unspecified,
+                color = if (s.ref != null || s.noteId != null || s.url != null) c.gold else s.color?.let { inkColor(it, c.isDark) } ?: Color.Unspecified,
+                fontSize = when (s.size) { "small" -> 0.84.em; "large" -> 1.24.em; "larger" -> 1.5.em; "huge" -> 1.75.em
+                    else -> if (s.font != null && com.bibley.feature.notebook.data.RichText.fontKind(s.font) == "script") 1.18.em else androidx.compose.ui.unit.TextUnit.Unspecified },
+                fontFamily = s.font?.let(::noteFont),
             )
             val ref = s.ref; val nid = s.noteId; val url = s.url
             when {
