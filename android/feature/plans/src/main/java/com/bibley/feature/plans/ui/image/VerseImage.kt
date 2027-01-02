@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 data class ImgPrefs(val bg: String = "midnight", val font: String = "classic", val align: String = "center", val size: Int = 100, val format: String = "wall",
                     val mark: Boolean = true, val shadow: Boolean = true, val text: String = "auto", val raw: JsonObject = JsonObject(emptyMap())) {
     fun toJson(): JsonObject = JsonObject(LinkedHashMap(raw).apply {
-        put("bg", JsonPrimitive(bg)); put("font", JsonPrimitive(font)); put("align", JsonPrimitive(align)); put("size", JsonPrimitive(size))
+        put("bg", JsonPrimitive(bg)); put("font", JsonPrimitive(font)); put("align", JsonPrimitive(align)); put("size", JsonPrimitive(this@ImgPrefs.size))
         put("format", JsonPrimitive(format)); put("mark", JsonPrimitive(mark)); put("shadow", JsonPrimitive(shadow)); put("text", JsonPrimitive(text))
     })
 
