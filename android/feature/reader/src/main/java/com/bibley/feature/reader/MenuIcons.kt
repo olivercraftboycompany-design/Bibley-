@@ -25,7 +25,7 @@ internal object MenuIcons {
     private fun r(x: Float, y: Float, w: Float, h: Float, rr: Float) =
         "M${x + rr} ${y}h${w - 2 * rr}a$rr $rr 0 0 1 $rr ${rr}v${h - 2 * rr}a$rr $rr 0 0 1 ${-rr} ${rr}h${-(w - 2 * rr)}a$rr $rr 0 0 1 ${-rr} ${-rr}v${-(h - 2 * rr)}a$rr $rr 0 0 1 $rr ${-rr}z"
 
-    val Scroll = line("M8.5 3.5h7a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 18V6a2.5 2.5 0 0 1 2.5-2.5z", "M10.5 9.5l3.5 2.5-3.5 2.5z")
+    val Scroll = line("M7 4h11a2 2 0 0 1 2 2v1h-4", "M16 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10", "M7 4a2 2 0 0 0-2 2v11")
     val Heart = line("M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z")
     val Bookmark = line("M6.5 3.5h11v17l-5.5-4-5.5 4z")
     val Compare = line(r(3.5f, 4.5f, 17f, 15f, 2f), "M12 4.5v15")

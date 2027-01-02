@@ -1,5 +1,7 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onSizeChanged
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -160,8 +162,11 @@ fun ReaderScreen(rc: ReaderController, nav: Navigator) {
         DockArrows.canNext = rc.bookIdx < Books.all.lastIndex || rc.chapter < Books[rc.bookIdx].chapters
     }
 
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    var readerHeight by remember { mutableStateOf(0) }
+    val menuHeight = with(LocalDensity.current) { readerHeight.toDp() } - 60.dp
+    Column(Modifier.fillMaxSize().background(c.background).onSizeChanged { readerHeight = it.height }) {
         ReaderHeader(
+            menuHeight = menuHeight,
             title = "${Books[rc.bookIdx].displayName} ${rc.chapter}",
             version = rc.catalog.shortName(rc.versionA),
             compare = rc.compare, marked = marked,
@@ -472,7 +477,7 @@ private fun sourceLabel(rc: ReaderController, v: String): String {
 private fun ReaderHeader(
     title: String, version: String, compare: Boolean, marked: Boolean, settings: AppSettings?,
     onBack: (() -> Unit)?, onBooks: () -> Unit, onVersion: () -> Unit, onCompare: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit,
-    onOpen: (String, Map<String, String>) -> Unit, onWeb: (String) -> Unit,
+    onOpen: (String, Map<String, String>) -> Unit, onWeb: (String) -> Unit, menuHeight: Dp,
 ) {
     val c = Bibley.colors
     var menu by remember { mutableStateOf(false) }
@@ -496,7 +501,7 @@ private fun ReaderHeader(
         HeaderButton(WebIcons.Search, "Search verses", onSearch)
         Box {
             HeaderButton(WebIcons.Menu, "More options") { menu = true }
-            if (menu) ReaderMenuPopup(readerMenu(settings, marked, compare), onDismiss = { menu = false }) { e ->
+            if (menu) ReaderMenuPopup(readerMenu(settings, marked, compare), menuHeight, onDismiss = { menu = false }) { e ->
                 menu = false
                 when {
                     e.key == "bm" -> onBookmark()

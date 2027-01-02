@@ -206,7 +206,7 @@ private fun BookList(
                 }
                 tab("Old", !newTestament, 60f) { newTestament = false }
                 tab("New", newTestament, 65f) { newTestament = true }
-                tab("Lost", false, 82f, LostIcon, onLost)
+                tab("Lost", false, 82f, MenuIcons.Scroll, onLost)
                 tab("Fathers", false, 102f, VerseIcons.fathers, onFathers)
             }
         }
@@ -300,12 +300,4 @@ private fun ChapterGrid(
             }
         }
     }
-}
-
-/** The small scroll on the "Lost" tab. */
-private val LostIcon by lazy {
-    androidx.compose.ui.graphics.vector.ImageVector.Builder("lost", 24.dp, 24.dp, 24f, 24f).apply {
-        addPath(androidx.compose.ui.graphics.vector.addPathNodes("M8 4h10a2 2 0 0 1 2 2v1h-4v11a2 2 0 0 1-4 0v-1H4v1a2 2 0 0 0 2 2h8M8 4a2 2 0 0 0-2 2v11M10 8.5h3M10 12h3"),
-            stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f)
-    }.build()
 }

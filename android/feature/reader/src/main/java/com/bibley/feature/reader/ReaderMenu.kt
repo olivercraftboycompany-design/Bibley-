@@ -24,13 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,11 +96,10 @@ internal fun readerMenu(s: AppSettings?, marked: Boolean, compare: Boolean): Lis
  * closing on a tap outside.
  */
 @Composable
-internal fun ReaderMenuPopup(groups: List<Pair<String, List<MenuEntry>>>, onDismiss: () -> Unit, onPick: (MenuEntry) -> Unit) {
+internal fun ReaderMenuPopup(groups: List<Pair<String, List<MenuEntry>>>, maxHeight: Dp, onDismiss: () -> Unit, onPick: (MenuEntry) -> Unit) {
     val c = Bibley.colors
     // the menu button sits 7.5dp into the 55dp header; the card starts at 52dp
     val top = with(LocalDensity.current) { 44.5.dp.roundToPx() }
-    val maxHeight = (LocalConfiguration.current.screenHeightDp - 52 - 76).dp
     val shape = RoundedCornerShape(14.dp)
     Popup(alignment = Alignment.TopEnd, offset = IntOffset(0, top), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(Modifier.testTag("readerMenu").width(249.dp).heightIn(max = maxHeight).shadow(12.dp, shape).background(c.surface, shape)

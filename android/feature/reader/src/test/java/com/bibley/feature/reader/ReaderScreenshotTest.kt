@@ -113,7 +113,14 @@ class ReaderScreenshotTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         try {
             val rc = testController(scope, kv)
-            compose.setContent { BibleyTheme(BibleyLook.DARK) { ReaderScreen(rc, RecordingNav()) } }
+            compose.setContent {
+                BibleyTheme(BibleyLook.DARK) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { ReaderScreen(rc, RecordingNav()) }
+                        BibleyBottomBar(selected = null, onSelect = {})
+                    }
+                }
+            }
             rc.start()
             compose.await { rc.paneA is Pane.Ready }
             compose.waitForIdle()
