@@ -30,12 +30,16 @@ class AiFixesTest {
 
     private suspend fun ChatController.last(store: ChatStore) = HtmlView.parse(store.messages(activeId!!).last().text).plain
 
+    /** bibley-offline-assistant.js answerRef(): the web varies its opening line ("Here's R:", "R says:", "Sure! R (KJV):" …). */
+    private fun opensWith(text: String, ref: String) =
+        listOf("Here's $ref:", "$ref says:", "Sure! $ref (KJV):", "Here it is, $ref:", "Next is $ref:", "Just before it, $ref says:").any { text.startsWith(it) }
+
     // ---- item 2: the wrong verse
     @Test fun lowercaseAndSongOfSolomonReferencesGiveThatVerse() = runTest {
         val (c, store) = chat(kv = arrayOf(AiKeys.CHAT_MODE to """{"mode":"gemma"}"""))
         for ((q, want) in listOf("john 3:16" to "John 3:16", "Song of Solomon 2:4" to "Song of Songs 2:4", "isaiah 53:5" to "Isaiah 53:5", "1 john 4:8" to "1 John 4:8", "Song of Songs 2:4" to "Song of Songs 2:4")) {
             c.send(q); advanceUntilIdle()
-            assertTrue("$q -> ${c.last(store)}", c.last(store).startsWith("Here's $want:"))
+            assertTrue("$q -> ${c.last(store)}", opensWith(c.last(store), want))
         }
     }
 
@@ -44,14 +48,15 @@ class AiFixesTest {
         val (c, store) = chat(kv = arrayOf(AiKeys.CHAT_MODE to """{"mode":"gemma"}"""))
         c.send("John 3:16"); advanceUntilIdle()
         c.send("Next verse"); advanceUntilIdle()
-        assertTrue(c.last(store), c.last(store).startsWith("Here's John 3:17:"))
+        assertTrue(c.last(store), opensWith(c.last(store), "John 3:17") && c.last(store).contains("Text of 42/3/17."))
+        // answerMore(): the next three verses after a verse, the next five after a chapter, then the next chapter's first verse
         c.send("Keep reading"); advanceUntilIdle()
-        assertTrue(c.last(store), c.last(store).startsWith("John 3:18-22"))
+        assertTrue(c.last(store), c.last(store).startsWith("Here's what comes next, John 3:18") && c.last(store).contains("Text of 42/3/18.") && !c.last(store).contains("Text of 42/3/17."))
         c.send("Psalm 23"); advanceUntilIdle()
         c.send("Keep reading"); advanceUntilIdle()
-        assertTrue("past the end of a 6-verse chapter", c.last(store).startsWith("Here's Psalm 23:6:"))
+        assertTrue("past the end of a 6-verse chapter: " + c.last(store), c.last(store).contains("Text of 18/23/6.") && !c.last(store).contains("Text of 18/23/5."))
         c.send("Keep reading"); advanceUntilIdle()
-        assertTrue(c.last(store), c.last(store).startsWith("Psalm 24:1-5"))
+        assertTrue(c.last(store), c.last(store).contains("Text of 18/24/1."))
     }
 
     @Test fun notThatOneOffersTheNextMatchFromTheSameSearch() = runTest {
@@ -62,8 +67,9 @@ class AiFixesTest {
             c.send("Not that one"); advanceUntilIdle()
             assertTrue(c.last(store), c.last(store).startsWith("How about this one? $want"))
         }
+        // No matches left: the web treats it as a declined offer.
         c.send("Not that one"); advanceUntilIdle()
-        assertTrue(c.last(store), c.last(store).startsWith("That was my closest match"))
+        assertTrue(c.last(store), listOf("No problem!", "Okay! Ask me anything", "Sure thing.").any { c.last(store).startsWith(it) })
     }
 
     // ---- item 4: references that don't exist
@@ -102,7 +108,7 @@ class AiFixesTest {
             val (c, store) = chat(http, AiKeys.ACCOUNT to SIGNED_IN, AiKeys.ENGINE to engine)
             repeat(2) { c.send("John 3:16"); advanceUntilIdle() }
             assertTrue(http.posts.toString(), http.posts.all { it.endsWith("/api/ai/chat") } && http.posts.size <= 1)
-            assertTrue(c.last(store).startsWith("Here's John 3:16"))
+            assertTrue(c.last(store), opensWith(c.last(store), "John 3:16"))
             assertTrue(store.messages(c.activeId!!).last().text.contains("turned off for your account"))
         }
     }
