@@ -25,6 +25,9 @@ import com.bibley.feature.ai.VoiceError
 import com.bibley.feature.ai.VoiceIn
 import com.bibley.feature.ai.VoiceOut
 import com.bibley.feature.audio.AndroidSpeaker
+import com.bibley.feature.audio.NativeAudio
+import com.bibley.feature.audio.PlayStatus
+import com.bibley.feature.ai.NeuralVoiceOut
 import com.bibley.feature.audio.Speaker
 import com.bibley.feature.ai.PhoneEngine
 import com.bibley.feature.ai.PhoneEvent
@@ -80,6 +83,53 @@ object AppAiHost : AiHost {
     }
 
     override fun voiceOut(context: Context): VoiceOut = AndroidVoiceOut(context.applicationContext)
+
+    override fun bibleyVoice(context: Context): NeuralVoiceOut? =
+        if (NativeAudio.naturalSupported) BibleyVoiceOut(context.applicationContext) else null
+
+    /**
+     * Bibley Voice (feature:audio's on-device Kokoro, through its Speaker interface) for Call Bibley. It borrows the one
+     * voice the reader uses (one model in memory), stopping any reading first, and gives the listener back on release.
+     */
+    private class BibleyVoiceOut(private val app: Context) : NeuralVoiceOut {
+        private val main = Handler(Looper.getMainLooper())
+        private val voice by lazy { NativeAudio.voice(app) }
+        private var saved: Speaker.Listener? = null
+        private var borrowed = false
+        private var seq = 0
+        private var items: List<Pair<String, String>> = emptyList()
+        private var done: (() -> Unit)? = null
+        private var fail: ((List<String>) -> Unit)? = null
+        private val mine = object : Speaker.Listener {
+            override fun onStart(id: String) {}
+            override fun onDone(id: String) { main.post { if (id == items.lastOrNull()?.first) { val f = done; clear(); f?.invoke() } } }
+            override fun onError(id: String) { main.post {
+                val i = items.indexOfFirst { it.first == id }
+                if (i < 0) return@post
+                val f = fail; val left = items.drop(i).map { it.second }; clear(); f?.invoke(left)
+            } }
+        }
+
+        private fun clear() { done = null; fail = null; items = emptyList() }
+
+        override fun ready(): Boolean = runCatching { val m = voice.model.value; m.ready || m.cached }.getOrDefault(false)
+
+        override fun speak(chunks: List<String>, onDone: () -> Unit, onFail: (List<String>) -> Unit) {
+            if (chunks.isEmpty()) { onDone(); return }
+            NativeAudio.peek()?.let { n -> if (n.state.value.status != PlayStatus.STOPPED) n.stop() }
+            if (!borrowed) { saved = voice.listener; voice.listener = mine; borrowed = true }
+            val n = ++seq
+            items = chunks.mapIndexed { i, t -> "call-bv-$n-$i" to t }; done = onDone; fail = onFail
+            voice.speak(items, 1.0f)
+        }
+
+        override fun stop() { clear(); if (borrowed) voice.stop() }
+
+        override fun release() {
+            stop()
+            if (borrowed) { voice.listener = saved; saved = null; borrowed = false }
+        }
+    }
 
     /** Runs one generation on NativeLLM and turns its events into [PhoneEvent]s (on the main thread). */
     private fun runGen(requestId: String, messagesJson: String, optionsJson: String, onEvent: (PhoneEvent) -> Unit) {

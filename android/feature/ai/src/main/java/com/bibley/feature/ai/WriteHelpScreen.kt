@@ -41,7 +41,7 @@ class WriteHost(
     val readerVersion: suspend () -> String,
     val textIn: suspend (String, WRef) -> String,
     val openRef: (WRef) -> Unit,
-    /** Set when an editor opened the helper and takes text back (the web's opts.onInsert). */
+    /** Set when an editor opened the helper and takes text back (the web's opts.onInsert); it also leaves the helper. */
     val onInsert: ((String) -> Unit)? = null,
 )
 
@@ -113,7 +113,7 @@ private fun FeedbackBody(raw: String, title: String?, selection: Boolean, where:
                     Text("\u2022 $s", style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SmallButton("Copy", { clip.setText(AnnotatedString(s)); copied = true }, icon = Ic2.Copy)
-                        host.onInsert?.let { ins -> SmallButton("Insert", { ins("> [!NOTE] Suggestion: " + s.replace(Regex("\\n+"), " ")); onBack() }) }
+                        host.onInsert?.let { ins -> SmallButton("Insert", { ins("> [!NOTE] Suggestion: " + s.replace(Regex("\\n+"), " ")) }) }
                     }
                 }
             }
@@ -198,7 +198,7 @@ private fun ProverbBody(raw: String, selection: Boolean, host: WriteHost, onBack
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SmallButton("Regenerate", { run++ }, icon = Ic2.Redo)
                 SmallButton("Copy", { clip.setText(AnnotatedString(WriteHelp.proverbCopy(l, vs))); copied = true }, icon = Ic2.Copy)
-                host.onInsert?.let { ins -> SmallButton("Insert into note", { ins(WriteHelp.proverbMd(l, vs)); onBack() }, primary = true) }
+                host.onInsert?.let { ins -> SmallButton("Insert into note", { ins(WriteHelp.proverbMd(l, vs)) }, primary = true) }
             }
             Muted(by + if (copied) " \u00b7 Copied" else "")
         }
