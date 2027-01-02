@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -50,6 +51,7 @@ import com.bibley.core.ui.nav.Navigator
 import com.bibley.feature.notebook.data.NoteLinks
 import com.bibley.feature.notebook.data.NotebookState
 import com.bibley.feature.notebook.data.Refs
+import com.bibley.feature.notebook.data.RichText
 import com.bibley.feature.notebook.data.Templates
 import com.bibley.feature.notebook.data.notebookColor
 import com.bibley.feature.notebook.openVerse
@@ -99,11 +101,13 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (c0.focus) PillButton("Exit focus", { c0.focus = false }, icon = NotesIcons.Focus)
                     else if (!wide) {
+                        // the back label keeps its own width (a book title is capped), the tools scroll in what is left
                         IconBtn(BibleyIcons.Back, if (book != null) "Back to book" else "Back to notes", { c0.closeEditor() })
                         Text(if (book != null) book.displayTitle else "Notes", style = MaterialTheme.typography.bodyMedium, color = c.inkSoft, maxLines = 1,
-                            modifier = Modifier.clickable { c0.closeEditor() }.weight(1f, fill = false))
+                            softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 120.dp).clickable { c0.closeEditor() }.padding(end = 4.dp))
                     }
-                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         if (imp == null) {
                             val modes = if (wide) listOf("write" to "Write", "split" to "Split", "preview" to "Preview") else listOf("write" to "Write", "preview" to "Preview")
@@ -116,6 +120,7 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
                         if (imp == null && !d.locked && wide) IconBtn(NotesIcons.Share, "Post to Writings", { c0.post() })
                         if (book == null) IconBtn(NotesIcons.Pin, if (d.pinned) "Unpin note" else "Pin note", { c0.togglePin() }, on = d.pinned)
                         IconBtn(BibleyIcons.More, "More actions", { c0.sheet = if (book != null) NbSheet.BookMenu(book.id) else NbSheet.NoteMenu })
+                    }
                     }
                 }
                 HorizontalDivider(color = c.border)
@@ -236,12 +241,18 @@ fun NoteEditorPane(c0: NotebookController, s: NotebookState, d: NoteDraft, nav: 
 private fun FormatBar(c0: NotebookController, d: NoteDraft, prefs: Pair<Boolean, Boolean>) {
     val c = Bibley.colors
     fun set(v: TextFieldValue) { d.body = v; c0.onEdit() }
+    val inTable = remember(d.body.text, d.body.selection) { c0.caretInTable() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(c.surface).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         PillButton("Verse", { c0.insertOpen = !c0.insertOpen }, icon = NotesIcons.BookOpen)
         IconBtn(NotesIcons.Bold, "Bold", { set(MdEdit.wrap(d.body, "**")) })
         IconBtn(NotesIcons.Italic, "Italic", { set(MdEdit.wrap(d.body, "*")) })
         IconBtn(NotesIcons.Underline, "Underline", { set(MdEdit.wrapTag(d.body, "<u>", "</u>")) })
         IconBtn(NotesIcons.Strike, "Strikethrough", { set(MdEdit.wrap(d.body, "~~")) })
+        IconBtn(NotesIcons.Marker, "Highlight text", { c0.sheet = NbSheet.Rich("mark") })
+        IconBtn(NotesIcons.TextColor, "Text color", { c0.sheet = NbSheet.Rich("color") })
+        IconBtn(NotesIcons.TextSize, "Text size", { c0.sheet = NbSheet.Rich("size") })
+        IconBtn(NotesIcons.Font, "Font", { c0.sheet = NbSheet.Rich("font") })
+        IconBtn(NotesIcons.Clear, "Clear formatting", { c0.rich { v, s, e -> RichText.clear(v, s, e) } })
         IconBtn(NotesIcons.Heading, "Heading", { set(MdEdit.linePrefix(d.body, "## ")) })
         IconBtn(NotesIcons.Quote, "Blockquote", { set(MdEdit.linePrefix(d.body, "> ")) })
         IconBtn(NotesIcons.Callout, "Callout", { set(MdEdit.insert(d.body, "\n> [!NOTE] ")) })
@@ -249,8 +260,19 @@ private fun FormatBar(c0: NotebookController, d: NoteDraft, prefs: Pair<Boolean,
         IconBtn(NotesIcons.List, "Bullet list", { set(MdEdit.linePrefix(d.body, "- ")) })
         IconBtn(NotesIcons.Numbered, "Numbered list", { set(MdEdit.linePrefix(d.body, "1. ")) })
         IconBtn(NotesIcons.Checklist, "Checklist", { set(MdEdit.linePrefix(d.body, "- [ ] ")) })
+        IconBtn(NotesIcons.Indent, "Indent list item", { c0.rich { v, s, e -> RichText.indent(v, s, e, out = false) } })
+        IconBtn(NotesIcons.Outdent, "Outdent list item", { c0.rich { v, s, e -> RichText.indent(v, s, e, out = true) } })
         IconBtn(NotesIcons.Rule, "Divider", { set(MdEdit.insert(d.body, "\n---\n")) })
         if (!d.isPage) IconBtn(NotesIcons.Link, "Link to a note", { set(MdEdit.insert(d.body, "[[")) })
+        IconBtn(NotesIcons.Globe, "Insert link", { c0.sheet = NbSheet.Rich("link") })
+        IconBtn(NotesIcons.Omega, "Insert symbol", { c0.sheet = NbSheet.Rich("symbols") })
+        IconBtn(NotesIcons.Table, "Insert table", { c0.sheet = NbSheet.Rich("table") })
+        if (inTable) {
+            IconBtn(NotesIcons.RowAdd, "Add table row", { c0.rich { v, s, _ -> RichText.tableOp(v, s, "trow+") } })
+            IconBtn(NotesIcons.RowDel, "Remove table row", { c0.rich { v, s, _ -> RichText.tableOp(v, s, "trow-") } })
+            IconBtn(NotesIcons.ColAdd, "Add table column", { c0.rich { v, s, _ -> RichText.tableOp(v, s, "tcol+") } })
+            IconBtn(NotesIcons.ColDel, "Remove table column", { c0.rich { v, s, _ -> RichText.tableOp(v, s, "tcol-") } })
+        }
         IconBtn(NotesIcons.Clock, "Insert date and time", { set(MdEdit.insert(d.body, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()))) })
         IconBtn(NotesIcons.Spark, "Grammar", { c0.sheet = NbSheet.Grammar })
         if (prefs.first) IconBtn(NotesIcons.Feedback, "Get feedback", { c0.sheet = NbSheet.Feedback })

@@ -466,11 +466,16 @@ class FsSocial(private val c: FellowshipController) {
 
     fun saveProfile(patch: JsonObject, flashKey: String, okMsg: String?) = run(flashKey) {
         val p = api.saveProfile(patch) ?: return@run
+        applyProfile(p)
+        if (okMsg != null) ui.flash(flashKey, okMsg)
+    }
+
+    /** A saved profile from the Worker (Save Changes, a switch, the picture picker) becomes the one every screen shows. */
+    suspend fun applyProfile(p: JsonObject) {
         profile = p
         val me = c.cache["me"].obj()
         c.cache.set("me", JsonObject((me ?: JsonObject(emptyMap())) + ("profile" to p))); c.saveSoon(); c.fromCache()
         (p["shareReading"] as? JsonPrimitive)?.content?.let { if (it == "true" || it == "false") c.kv.put(FsKeys.SHARE_READING, if (it == "true") "1" else "0") }
-        if (okMsg != null) ui.flash(flashKey, okMsg)
     }
 
     // ---- the Calls settings (the web's prefs(), kept in bibley_fs_prefs_v1; Clean my voice in bibley_voiceclean_v1) ----

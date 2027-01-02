@@ -93,7 +93,7 @@ fun NotebookScreen(c0: NotebookController, nav: Navigator, platform: NotebookPla
             Row(Modifier.fillMaxSize()) {
                 if (!c0.focus) {
                     if (mw >= 1200.dp) { Box(Modifier.width(260.dp).fillMaxHeight()) { Sidebar(c0, s, nav) }; VerticalDivider(color = c.border) }
-                    Box(Modifier.width(380.dp).fillMaxHeight()) { if (c0.tab == "book") BookPane(c0, nav, showMenu = mw < 1200.dp) else LibraryPane(c0, s, nav, showMenu = mw < 1200.dp) }
+                    Box(Modifier.width(380.dp).fillMaxHeight()) { if (c0.tab == "book") BookPane(c0, nav, showMenu = mw < 1200.dp) else LibraryPane(c0, s, nav, showMenu = mw < 1200.dp, platform = platform) }
                     VerticalDivider(color = c.border)
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -103,7 +103,7 @@ fun NotebookScreen(c0: NotebookController, nav: Navigator, platform: NotebookPla
             }
         } else {
             val d = c0.draft
-            if (d != null) NoteEditorPane(c0, s, d, nav, platform, wide = false) else if (c0.tab == "book") BookPane(c0, nav, showMenu = true) else LibraryPane(c0, s, nav, showMenu = true)
+            if (d != null) NoteEditorPane(c0, s, d, nav, platform, wide = false) else if (c0.tab == "book") BookPane(c0, nav, showMenu = true) else LibraryPane(c0, s, nav, showMenu = true, platform = platform)
         }
         if (c0.drawer) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).clickable(interactionSource = null, indication = null) { c0.drawer = false }) {
             Box(Modifier.width(300.dp).fillMaxHeight().background(c.background).clickable(interactionSource = null, indication = null) {}) { Sidebar(c0, s, nav) }
@@ -198,7 +198,7 @@ private fun SideSection(title: String, addLabel: String?, onAdd: (() -> Unit)?) 
 
 /** The note library: the web's drawList() + drawItems(). */
 @Composable
-private fun LibraryPane(c0: NotebookController, s: NotebookState, nav: Navigator, showMenu: Boolean) {
+private fun LibraryPane(c0: NotebookController, s: NotebookState, nav: Navigator, showMenu: Boolean, platform: NotebookPlatform) {
     val c = Bibley.colors
     val list = c0.items()
     val special = c0.nb == "trash" || c0.nb == "archive"
@@ -238,6 +238,22 @@ private fun LibraryPane(c0: NotebookController, s: NotebookState, nav: Navigator
                     }
                 }
                 if (c0.tag != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { PillButton("Clear tag", { c0.clearTag() }) }
+                if (!special) {
+                    // the web's snbx-library-tools: Select notes / Import file, and the bulk bar while selecting
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillButton(if (c0.selecting) "Done selecting" else "Select notes", { c0.toggleSelecting() }, icon = NotesIcons.Select)
+                        PillButton("Import file", { c0.importFile(platform) }, icon = NotesIcons.Import)
+                    }
+                    if (c0.selecting) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).semantics { contentDescription = "Selected notes" },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val n = c0.selected.size
+                        Text("$n selected", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                        val on = n > 0
+                        PillButton("Move", { if (on) c0.sheet = NbSheet.Bulk("move") }, primary = on)
+                        PillButton("Tag", { if (on) c0.sheet = NbSheet.Bulk("tag") }, primary = on)
+                        PillButton("Trash", { if (on) c0.bulk("trash") }, danger = on)
+                    }
+                }
             }
             if (list.isEmpty()) item {
                 val filtered = c0.query.isNotBlank() || c0.tag != null
@@ -248,8 +264,10 @@ private fun LibraryPane(c0: NotebookController, s: NotebookState, nav: Navigator
                 if (filtered) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { PillButton("Clear filters", { c0.query = ""; c0.clearTag() }) }
             }
             items(list, key = { it.id }) { n ->
-                NoteCard(n, s, c0.clock(), selected = c0.draft?.id == n.id, canReorder = c0.canReorder(n),
-                    onOpen = { c0.open(n) }, onRef = { r -> nav.openVerse(r) }, onReorder = { c0.sheet = NbSheet.Reorder(n) })
+                val pick = c0.selectable(n)
+                NoteCard(n, s, c0.clock(), selected = c0.draft?.id == n.id, canReorder = c0.canReorder(n) && !c0.selecting,
+                    onOpen = { if (pick) c0.toggleSelected(n.id) else c0.open(n) }, onRef = { r -> nav.openVerse(r) }, onReorder = { c0.sheet = NbSheet.Reorder(n) },
+                    check = if (pick) (n.id in c0.selected) else null)
             }
         }
     }
@@ -257,7 +275,7 @@ private fun LibraryPane(c0: NotebookController, s: NotebookState, nav: Navigator
 
 /** One card (the web's card()). */
 @Composable
-private fun NoteCard(n: StudyNote, s: NotebookState, now: Long, selected: Boolean, canReorder: Boolean, onOpen: () -> Unit, onRef: (com.bibley.feature.notebook.data.Ref) -> Unit, onReorder: () -> Unit) {
+private fun NoteCard(n: StudyNote, s: NotebookState, now: Long, selected: Boolean, canReorder: Boolean, onOpen: () -> Unit, onRef: (com.bibley.feature.notebook.data.Ref) -> Unit, onReorder: () -> Unit, check: Boolean? = null) {
     val c = Bibley.colors
     val book = s.notebook(n.notebook)
     BCard(Modifier.semantics { contentDescription = "Note: " + n.title.ifEmpty { "Untitled" } }.then(if (selected) Modifier.border(0.dp, Color.Transparent) else Modifier), onClick = onOpen,
@@ -270,6 +288,11 @@ private fun NoteCard(n: StudyNote, s: NotebookState, now: Long, selected: Boolea
             Text(fmtDate(n.updated, now), style = MaterialTheme.typography.labelSmall)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (check != null) Box(Modifier.padding(top = 4.dp, end = 10.dp).size(22.dp).clip(RoundedCornerShape(5.dp))
+                .background(if (check) c.gold else Color.Transparent).border(1.5.dp, if (check) c.gold else c.inkSoft, RoundedCornerShape(5.dp))
+                .semantics { contentDescription = (if (check) "Selected: " else "Select ") + n.title.ifEmpty { "Untitled" } }, contentAlignment = Alignment.Center) {
+                if (check) Icon(NotesIcons.Check2, null, tint = c.background, modifier = Modifier.size(16.dp))
+            }
             Text(n.title.ifEmpty { "Untitled" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 4.dp))
             if (canReorder) Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = "Reorder", onClick = onReorder).semantics { contentDescription = "Reorder ${n.title}" }, contentAlignment = Alignment.Center) {
                 Text("\u283f", color = c.inkSoft, fontSize = 18.sp)
