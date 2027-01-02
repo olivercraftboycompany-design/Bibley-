@@ -39,7 +39,7 @@ import java.util.Locale
 /** A confirm the screen is asking (bConfirm on the web), shown as a BibleyDialog. */
 internal data class Ask(val title: String, val message: String, val ok: String, val cancel: String = "Cancel", val onOk: () -> Unit, val onCancel: () -> Unit = {})
 
-/** The Plans tab (plansSheet in bibley-features.js), native. Plan maker stays on the web for now. */
+/** The Plans tab (plansSheet in bibley-features.js), native. */
 @Composable
 fun PlansScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
     val toast = rememberToast()
@@ -67,15 +67,15 @@ fun PlansScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
     PlanPage("Reading plans", onBack = null, toast = toast, trailing = { StreakPill(streak.n) }) {
         PlanCard {
             StreakRow(streak.n, streak.today)
-            RecapButton(nav)
+            RecapButton(nav, env)
             ProgressCard(nav, env)
             MemoryTodayCard(nav, env, plans = true)
         }
         if (st != null) PlanCard(gold = true) { PlanToday(st, snap, env, nav) { toast.show(it) } }
         Eyebrow(if (st != null) "Switch plan" else "Pick a plan", modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlanButton("+ Make your own plan", { nav.openWeb(WebScripts.makePlan()) }, Modifier.weight(1f), primary = true)
-            PlanButton("Help me build a plan", { nav.openWeb(WebScripts.planQuiz()) }, Modifier.weight(1f))
+            PlanButton("+ Make your own plan", { nav.open(PlanRoutes.PLAN_MAKER) }, Modifier.weight(1f), primary = true)
+            PlanButton("Help me build a plan", { nav.open(PlanRoutes.PLAN_QUIZ) }, Modifier.weight(1f))
         }
         val mine = PlanCatalog.myPlans(snap.myPlans).map(PlanCatalog::custom)
         @Composable fun row(def: PlanDef) {
@@ -84,7 +84,7 @@ fun PlansScreen(nav: Navigator, env: PlansEnv = rememberPlansEnv()) {
             val res = paused > 0
             val blurb = (if (def.custom) def.blurb.ifEmpty { "${def.days.size} days" } else def.blurb) + (if (res) " · paused at day ${paused + 1}" else "")
             PlanRow(def, blurb,
-                onEdit = if (def.custom) ({ nav.openWeb(WebScripts.managePlan(def.id)) }) else null,
+                onEdit = if (def.custom) ({ nav.open(PlanRoutes.PLAN_MANAGE, mapOf("id" to def.id)) }) else null,
                 onResume = if (res) ({ start(def, true) }) else null,
                 startLabel = if (cur || res) "Restart" else "Start", startPrimary = !(cur || res),
                 onStart = {
