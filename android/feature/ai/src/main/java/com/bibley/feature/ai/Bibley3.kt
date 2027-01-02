@@ -249,7 +249,7 @@ class Bibley3(private val data: Bibley3Data) {
     private suspend fun origLine(b: Int, c: Int, v: Int): String? {
         val list = if (b < 39) B3.HEB_FILES else B3.GRK_FILES
         val e = list.firstOrNull { b >= it.first && b <= it.second } ?: return null
-        return data.json(e.third).o()["$b"].a().getOrNull(c - 1).a().getOrNull(v - 1).s().ifEmpty { null }
+        return data.json(e.third).o()["$b"].a().getOrNull(c - 1).a().getOrNull(v - 1).s().replace("\u00b6", "").trim().ifEmpty { null } // the paragraph mark is not a word
     }
     private suspend fun taggedLine(b: Int, c: Int, v: Int): String? = runCatching {
         val wd = data.json("study-data-index.json").o()["wd"].a().firstOrNull { val x = it.a(); b >= x[0].i() && b <= x[1].i() } ?: return null
