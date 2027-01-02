@@ -1,0 +1,4 @@
+What's new:
+• New home-screen widgets: Time with God, and Streak & plan
+• Opening Bibley with no internet now shows a Try again screen instead of an error page
+• Easier-to-read update messages

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center" android:padding="12dp"
+    android:background="@drawable/widget_bg">
+    <TextView
+        android:id="@+id/streak_num"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="0" android:textColor="@color/gold" android:textSize="34sp"
+        android:textStyle="bold" android:fontFamily="serif" android:includeFontPadding="false" />
+    <TextView
+        android:id="@+id/streak_label"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/day_streak" android:textColor="@color/ink" android:textSize="12sp"
+        android:maxLines="1" />
+    <ProgressBar
+        android:id="@+id/plan_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="6dp"
+        android:layout_marginTop="8dp"
+        android:max="100" android:progress="0"
+        android:progressDrawable="@drawable/widget_progress" />
+    <TextView
+        android:id="@+id/plan_day"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/no_plan" android:textColor="@color/ink_dim" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

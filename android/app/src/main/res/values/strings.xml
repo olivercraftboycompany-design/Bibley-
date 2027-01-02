@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bibley</string>
+    <string name="widget_verse">Verse of the Day</string>
+    <string name="widget_quick">Bibley Quick</string>
+    <string name="widget_verse_desc">Today\'s verse on your home screen</string>
+    <string name="widget_quick_desc">Continue reading, Today, Notes and Time with God</string>
+    <string name="votd_eyebrow">VERSE OF THE DAY</string>
+    <string name="widget_wisdom">Daily Wisdom</string>
+    <string name="widget_wisdom_desc">A daily verse with a short reflection</string>
+    <string name="wisdom_eyebrow">DAILY WISDOM</string>
+    <string name="wisdom_reflection">REFLECTION</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="open_reader">Open the reader</string>
+    <string name="today">Today</string>
+    <string name="notes">Notes</string>
+    <string name="time_with_god">Time with God</string>
+    <string name="widget_focus">Time with God</string>
+    <string name="widget_focus_desc">One tap to start a Time with God session</string>
+    <string name="pray">Pray</string>
+    <string name="widget_streak">Streak &amp; plan</string>
+    <string name="widget_streak_desc">Your streak and reading plan progress</string>
+    <string name="day_streak">day streak</string>
+    <string name="open_to_update">open to update</string>
+    <string name="plan_day">Day %1$d of %2$d</string>
+    <string name="no_plan">No plan yet</string>
+</resources>
