@@ -134,6 +134,14 @@ class Round3DataTest {
         assertEquals(1, year.months["2026-11"]); assertEquals(5, year.months["2026-12"])
     }
 
+    @Test fun narrowNamesAreOneLetter() {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val r = Recap(clock)
+        assertEquals("W", r.fmtDay("2026-12-30", "EEEEE")) // the web's { weekday: "narrow" }
+        assertEquals("D", r.fmtDay("2026-12-01", "MMMMM")) // { month: "narrow" }
+        assertEquals("Wednesday, Dec 30", r.fmtDay("2026-12-30", "EEEE, MMM d"))
+    }
+
     @Test fun deviceLogWritesKeepOtherDevices() = runTest {
         val kv = InMemoryKvStore(recapData() + (RecapKeys.DEV to "dtest1"))
         val r = Recap(clock)

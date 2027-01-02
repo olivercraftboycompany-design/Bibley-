@@ -261,8 +261,12 @@ class Recap(val clock: PlansClock) {
 
     // ---- labels ----
 
-    private fun fmt(day: String, pattern: String): String =
-        SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = clock.zone() }.format(clock.startOf(day) + 12 * 3_600_000L)
+    /** "EEEEE" / "MMMMM" are the web's narrow weekday / month (SimpleDateFormat has no narrow form: it would print the full name). */
+    private fun fmt(day: String, pattern: String): String = when (pattern) {
+        "EEEEE" -> fmt(day, "EEE").take(1)
+        "MMMMM" -> fmt(day, "MMM").take(1)
+        else -> SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = clock.zone() }.format(clock.startOf(day) + 12 * 3_600_000L)
+    }
     fun fmtDay(day: String, pattern: String) = fmt(day, pattern)
     fun yearOf(day: String) = day.take(4)
 
