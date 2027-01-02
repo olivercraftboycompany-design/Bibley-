@@ -45,6 +45,9 @@ class FakePlatform : NotebookPlatform {
     override fun share(title: String, text: String) { shared += title to text }
     val saved = mutableListOf<Pair<String, ByteArray>>()
     override fun saveFile(name: String, mime: String, bytes: ByteArray, done: (Boolean) -> Unit) { saved += name to bytes; done(true) }
+    /** What Import file "picks" (null = the person backed out). */
+    var pick: com.bibley.feature.notebook.ui.PickedFile? = null
+    override fun pickFile(mimes: List<String>, maxBytes: Int, done: (com.bibley.feature.notebook.ui.PickedFile?) -> Unit) { done(pick) }
 }
 
 const val SIGNED_IN = """{"token":"tok","user":{"id":"u1","username":"oliver_reads","display_name":"Oliver"},"srv":"cf"}"""

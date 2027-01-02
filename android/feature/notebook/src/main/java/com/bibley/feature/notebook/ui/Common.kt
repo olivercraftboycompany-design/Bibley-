@@ -81,6 +81,24 @@ object NotesIcons {
     }
     private fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
+    private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) =
+        "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 -$r ${r}h${-(w - 2 * r)}a$r $r 0 0 1 -$r -${r}v${-(h - 2 * r)}a$r $r 0 0 1 $r -${r}z"
+    // the web's rich text tool icons (I.color, tsize, font, clear, indent, outdent, omega, table, rowAdd…)
+    val TextColor = line("M6.5 15.5L12 3l5.5 12.5M8.6 10.8h6.8", "M4 20h16")
+    val TextSize = line("M2.5 19L8 5l5.5 14M4.6 14h6.8", "M14.5 19l3.25-8 3.25 8M15.7 16.2h4.1")
+    val Font = line("M5 19c3-1 4-4 5-8l1.6-5.2c.4-1.2 1.3-1.8 2.4-1.8 1.4 0 2.3 1 2.1 2.3M7.5 11.5h8", "M15 19c-1.6 0-2.4-1-2-2.4.5-1.6 2.3-2.6 4.6-2.6h.4l-1 4.9M20.5 19h-3.7")
+    val Clear = line("M6 5h11M11.5 5L8.5 17M4 4l16 16")
+    val Indent = line("M4 5h16M11 10h9M11 14h9M4 19h16M4 9.5l3.5 2.5L4 14.5")
+    val Outdent = line("M4 5h16M11 10h9M11 14h9M4 19h16M7.5 9.5L4 12l3.5 2.5")
+    val Omega = line("M5 19h4.5v-2.3A6.6 6.6 0 0 1 12 4.5a6.6 6.6 0 0 1 2.5 12.2V19H19")
+    val Table = line(rr(3.5f, 5f, 17f, 14f, 1.5f), "M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14")
+    val RowAdd = line(rr(3.5f, 3.5f, 17f, 9f, 1.5f), "M3.5 8h17M12 15.5v5M9.5 18h5")
+    val RowDel = line(rr(3.5f, 3.5f, 17f, 9f, 1.5f), "M3.5 8h17M9.5 18h5")
+    val ColAdd = line(rr(3.5f, 3.5f, 9f, 17f, 1.5f), "M8 3.5v17M15.5 12h5M18 9.5v5")
+    val ColDel = line(rr(3.5f, 3.5f, 9f, 17f, 1.5f), "M8 3.5v17M15.5 12h5")
+    val Check2 = line("M5 12.5l4.5 4.5L19 7.5")
+    val Import = line("M12 4v11M8 11l4 4 4-4", "M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3")
+    val Select = line(rr(4f, 4f, 16f, 16f, 2f), "M8.5 12.5l2.5 2.5 4.5-5")
     val Plus = line("M12 5v14M5 12h14")
     val Pin = line("M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7")
     val Edit = line("M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4")

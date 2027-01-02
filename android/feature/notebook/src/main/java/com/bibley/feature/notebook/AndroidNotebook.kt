@@ -2,7 +2,7 @@ package com.bibley.feature.notebook
 
 // The one Android-only file of this module (the KMP seam): Context, Intents, the clipboard, the system back button, the
 // "Save to" picker (Storage Access Framework), the share sheet with files, printing (Save as PDF), the verse-card bitmap,
-// TextToSpeech (read aloud), SpeechRecognizer (dictation) and core:bible's Android wiring. Everything else in the module uses
+// the file picker (Import file), TextToSpeech (read aloud), SpeechRecognizer (dictation) and core:bible's Android wiring. Everything else in the module uses
 // Compose / Kotlin / JVM APIs that exist on every Compose Multiplatform JVM target.
 
 import android.Manifest
@@ -20,6 +20,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.print.PrintAttributes
+import android.provider.OpenableColumns
 import android.print.PrintManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -44,6 +45,7 @@ import com.bibley.feature.notebook.data.NoteExport
 import com.bibley.feature.notebook.ui.Dictation
 import com.bibley.feature.notebook.ui.NoteSpeaker
 import com.bibley.feature.notebook.ui.NotebookPlatform
+import com.bibley.feature.notebook.ui.PickedFile
 import com.bibley.feature.notebook.ui.VerseSource
 import com.bibley.feature.notebook.writings.JvmWritingsHttp
 import java.io.ByteArrayOutputStream
@@ -147,6 +149,33 @@ private class AndroidNotebookPlatform(private val context: Context) : NotebookPl
     override fun openUrl(url: String) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+
+    var opener: ((Array<String>) -> Unit)? = null
+    private var picking: Pair<Int, (PickedFile?) -> Unit>? = null
+
+    /** Import file: the system picker (ACTION_OPEN_DOCUMENT), then the file's display name and up to [maxBytes] + 1 bytes. */
+    override fun pickFile(mimes: List<String>, maxBytes: Int, done: (PickedFile?) -> Unit) {
+        val launch = opener ?: return done(null)
+        picking = maxBytes to done
+        runCatching { launch(mimes.toTypedArray()) }.onFailure { picking = null; done(null) }
+    }
+
+    fun picked(uri: Uri?) {
+        val (max, done) = picking ?: return
+        picking = null
+        if (uri == null) return done(null)
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "note.txt"
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                val out = ByteArrayOutputStream(); val buf = ByteArray(16384); var total = 0
+                while (total <= max) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); total += n }
+                out.toByteArray()
+            }
+        }.getOrNull()
+        done(bytes?.let { PickedFile(name, it) })
+    }
 }
 
 /** Read aloud on the device's TextToSpeech (the web's speechSynthesis path with an on-device voice). */
@@ -249,10 +278,12 @@ internal fun rememberNotebookDeps(): NotebookDeps {
     val platform = remember(ctx) { AndroidNotebookPlatform(ctx) }
     val dictation = remember(ctx) { AndroidDictation(ctx.applicationContext) }
     val saveLauncher = rememberLauncherForActivityResult(CreateFile()) { uri -> platform.written(uri) }
+    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> platform.picked(uri) }
     val micAnswer = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> micAnswer[0]?.invoke(ok); micAnswer[0] = null }
     SideEffect {
         platform.saver = { saveLauncher.launch(it) }
+        platform.opener = { openLauncher.launch(it) }
         dictation.askMic = { answer -> micAnswer[0] = answer; micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
     }
     return remember(ctx) {

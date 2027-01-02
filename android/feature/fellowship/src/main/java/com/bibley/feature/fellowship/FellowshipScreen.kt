@@ -187,7 +187,7 @@ internal fun GateView(g: Gate, nav: Navigator, fc: FsColors) {
         ) {
             Text(msg, color = bc.inkSoft, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, fontFamily = BibleyFonts.SourceSerif)
             Spacer(Modifier.height(14.dp))
-            GoldButton(if (g == Gate.NO_ACCOUNT) "Choose a Username" else "Open Account Settings") { nav.openWeb(WebFs.settings()) }
+            GoldButton(if (g == Gate.NO_ACCOUNT) "Choose a Username" else "Open Account Settings") { nav.open(FellowshipRoutes.ACCOUNT) }
         }
     }
 }
@@ -295,11 +295,14 @@ internal fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(h, s, l)
 internal fun Avatar(name: String, key: String?, mine: Boolean, size: Dp, fc: FsColors, online: Boolean? = null, ring: Color = Bibley.colors.background) {
     val bc = Bibley.colors
     Box(Modifier.size(size)) {
+        // a chosen premade picture (AvatarBook, learned by username) replaces the initial, as on the web
+        val pic = AvatarBook.picture(key)
         Box(
             Modifier.fillMaxSize().clip(CircleShape).background(if (mine) bc.gold else bc.gold.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else bc.gold, fontFamily = BibleyFonts.Fraunces,
+            if (pic != null) androidx.compose.foundation.Image(pic, null, Modifier.fillMaxSize())
+            else Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = if (mine) bc.background else bc.gold, fontFamily = BibleyFonts.Fraunces,
                 fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.4f).sp)
         }
         if (online != null) {
