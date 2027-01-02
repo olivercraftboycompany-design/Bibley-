@@ -1,5 +1,7 @@
 package com.bibley.feature.reader
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -183,12 +184,16 @@ private fun DrawScope.selection(l: TextLayoutResult, range: IntRange, c: BibleyC
     val last = l.getLineForOffset(b)
     val dots = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
     for (line in first..last) {
-        val left = (if (line == first) l.getBoundingBox(a).left else l.getLineLeft(line)) - 3.dp.toPx()
-        val right = (if (line == last) l.getBoundingBox(b).right else l.getLineRight(line)) + 3.dp.toPx()
+        // As the website's inline box (box-decoration-break: slice): padded and rounded only where the verse starts and ends.
+        val left = if (line == first) l.getBoundingBox(a).left else l.getLineLeft(line)
+        val right = if (line == last) l.getBoundingBox(b).right + 3.dp.toPx() else l.getLineRight(line)
         val mid = (l.getLineTop(line) + l.getLineBottom(line)) / 2
-        val top = mid - 12.dp.toPx()
-        val bottom = mid + 12.dp.toPx()
-        drawRoundRect(c.gold.copy(alpha = 0.15f), Offset(left, top), Size(right - left, bottom - top), CornerRadius(3.dp.toPx()))
+        val top = mid - 12.75.dp.toPx()
+        val bottom = mid + 12.75.dp.toPx()
+        val start = if (line == first) CornerRadius(3.dp.toPx()) else CornerRadius.Zero
+        val end = if (line == last) CornerRadius(3.dp.toPx()) else CornerRadius.Zero
+        val box = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, topLeftCornerRadius = start, topRightCornerRadius = end, bottomRightCornerRadius = end, bottomLeftCornerRadius = start)) }
+        drawPath(box, c.gold.copy(alpha = 0.15f))
         drawLine(c.gold, Offset(left, bottom - 3.dp.toPx()), Offset(right, bottom - 3.dp.toPx()), 1.5.dp.toPx(), pathEffect = dots)
         drawLine(c.gold, Offset(left, bottom), Offset(right, bottom), 1.dp.toPx())
     }

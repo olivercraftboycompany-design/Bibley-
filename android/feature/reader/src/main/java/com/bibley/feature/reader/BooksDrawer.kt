@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -181,7 +182,7 @@ private fun BookList(
         val field = RoundedCornerShape(12.dp)
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(42.dp).clip(field).background(c.pill).border(1.dp, c.pillLine, field)
             .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(WebIcons.Search, contentDescription = null, tint = c.gold, modifier = Modifier.size(15.dp))
+            Icon(WebIcons.Search, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
             Box(Modifier.weight(1f).padding(start = 9.dp)) {
                 if (query.isEmpty()) Text("Book or verse (jn 3:16)", style = text.copy(fontSize = 15.sp, color = c.inkSoft.copy(alpha = 0.6f)))
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = text.copy(fontSize = 15.sp), cursorBrush = SolidColor(c.gold),
@@ -223,7 +224,7 @@ private fun BookList(
             else item {
                 val row = RoundedCornerShape(12.dp)
                 val done = readKeys.size
-                Row(Modifier.padding(top = 2.dp, bottom = 6.dp).fillMaxWidth().clip(row).background(c.pill).border(1.dp, c.pillLine, row)
+                Row(Modifier.padding(top = 2.dp).fillMaxWidth().clip(row).background(c.pill).border(1.dp, c.pillLine, row)
                     .clickable(onClick = onProgress).padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(30.dp).border(4.dp, c.ink.copy(alpha = 0.12f), CircleShape))
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -231,7 +232,7 @@ private fun BookList(
                         Text("${done * 100 / 1189}% of the Bible \u00b7 $done chapter" + (if (done == 1) "" else "s"),
                             style = text.copy(fontSize = 12.sp, lineHeight = 16.sp, color = c.inkSoft))
                     }
-                    Text("\u203a", color = c.inkSoft, fontSize = 20.sp)
+                    Icon(WebIcons.Next, contentDescription = null, tint = c.inkSoft, modifier = Modifier.size(16.dp))
                 }
             }
             list.forEach { i ->
@@ -270,7 +271,7 @@ private fun ChapterGrid(
     val head = TextStyle(fontFamily = BibleyFonts.Fraunces, color = c.ink)
     val read = (1..b.chapters).count { "${b.key}-$it" in readKeys }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp, top = 14.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack).semantics { contentDescription = "Back to books" },
                 contentAlignment = Alignment.Center) { Icon(WebIcons.Previous, contentDescription = null, tint = c.gold, modifier = Modifier.size(22.dp)) }
             Column(Modifier.padding(start = 6.dp)) {
@@ -280,11 +281,11 @@ private fun ChapterGrid(
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.pillLine))
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (read > 0) "$read of ${b.chapters} read" else "None marked read yet", style = text.copy(fontSize = 13.sp, color = c.inkSoft), modifier = Modifier.weight(1f))
             val shape = RoundedCornerShape(10.dp)
             Text("Mark read", style = head.copy(fontSize = 13.sp, color = c.goldSoft),
-                modifier = Modifier.clip(shape).background(c.pill).border(1.dp, c.pillLine, shape).clickable(onClick = onProgress).padding(horizontal = 12.dp, vertical = 10.dp))
+                modifier = Modifier.clip(shape).background(c.pill).border(1.dp, c.pillLine, shape).clickable(onClick = onProgress).height(38.dp).wrapContentHeight().padding(horizontal = 12.dp))
         }
         LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 24.dp),
@@ -292,7 +293,7 @@ private fun ChapterGrid(
             items((1..b.chapters).toList()) { ch ->
                 val on = book == currentBook && ch == currentChapter
                 val shape = RoundedCornerShape(12.dp)
-                Box(Modifier.heightIn(min = 51.dp).clip(shape).background(if (on) c.gold else c.pill).border(1.dp, if (on) c.gold else c.pillLine, shape)
+                Box(Modifier.heightIn(min = 51.dp).clip(shape).background(if (on) c.gold else if (c.isDark) Color.White.copy(alpha = 0.03f) else c.pill).border(1.dp, if (on) c.gold else c.pillLine, shape)
                     .clickable { onPick(ch) }) {
                     Text("$ch", style = head.copy(fontSize = 15.sp, color = if (on) c.onGold else c.ink), modifier = Modifier.align(Alignment.Center))
                     if ((book to ch) in marks) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(5.dp).background(if (on) c.onGold else c.gold, CircleShape))
