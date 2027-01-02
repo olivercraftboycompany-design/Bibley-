@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Exact deep navy background sampled from res/CH.png corner RGBA(19, 26, 45) -->
-    <color name="ic_launcher_background">#131A2D</color>
-    <!-- API 24–25 use the density-specific legacy icon for both slots. -->
-    <item type="mipmap" name="ic_launcher_round">@mipmap/ic_launcher</item>
-</resources>

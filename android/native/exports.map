@@ -1,1 +1,0 @@
-{ global: Java_com_bibley_app_*; local: *; };
