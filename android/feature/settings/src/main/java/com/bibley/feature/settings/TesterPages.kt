@@ -97,10 +97,13 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
         }
         Note("App background: a picture or colour behind the whole app. A see-through layer in your theme's colour keeps text readable. Your photo stays on this phone and is never uploaded.")
         Field("App background") {
+          // Tiles share the row evenly (4 per row) instead of leaving a gap on the right at 411 dp.
+          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val tileW = maxOf(64.dp, minOf(110.dp, (maxWidth - 24.dp) / 4))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppBackground.PRESETS.forEach { p ->
                     val on = p.id == bg.id
-                    Column(Modifier.width(74.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
+                    Column(Modifier.width(tileW).clip(RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) col.gold else col.border, RoundedCornerShape(10.dp))
                         .clickable(role = Role.RadioButton) {
                             if (p.id == "custom" && photo.has != true) photo.pick()
                             else c.writeThen(nav, AppBackground.APPLY_JS) { AppBackground.set(c.kv, id = p.id) }
@@ -113,6 +116,7 @@ internal fun PwTesterPage(c: SettingsController, nav: Navigator) {
                     }
                 }
             }
+          }
         }
         BlockButton("Choose a photo from this device", SIcons.Palette) { photo.pick() }
         if (photo.has == true) BlockButton("Remove my photo", SIcons.Trash) { photo.askRemove = true }
