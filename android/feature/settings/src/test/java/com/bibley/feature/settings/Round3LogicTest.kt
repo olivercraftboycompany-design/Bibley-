@@ -129,6 +129,18 @@ class Round3LogicTest {
         assertEquals("\"olive\"", o["bg"].toString()); assertEquals("85", o["size"].toString()); assertEquals("false", o["mark"].toString()); assertEquals("1", o["extra"].toString())
     }
 
+    /** Regression guard (plans' copy wrote the map's entry count as "size"): every choice survives save -> of. */
+    @Test fun imageMakerPrefsRoundTrip() = runBlocking {
+        val kv = InMemoryKvStore(mapOf(ImgPrefs.KEY to """{"future":"keep"}"""))
+        for (sz in listOf(70, 85, 123, 140)) {
+            val p = ImgPrefs(bg = "lakeside", font = "italic", align = "right", size = sz, format = "square", mark = false, shadow = false, text = "dark")
+            ImgPrefs.save(kv, p)
+            assertEquals(p, ImgPrefs.of(kv.get(ImgPrefs.KEY)))
+            assertEquals(sz.toString(), obj(kv.get(ImgPrefs.KEY))["size"].toString())
+        }
+        assertEquals("\"keep\"", obj(kv.get(ImgPrefs.KEY))["future"].toString())
+    }
+
     @Test fun imageSizesNamesAndWrapping() {
         assertEquals(1080 to 2400, VerseImage.phoneSize(1600, 2560, 2f)) // a tablet (800 dp wide) gets the default phone shape
         assertEquals(1080 to 2400, VerseImage.phoneSize(1080, 2400, 2.625f))
