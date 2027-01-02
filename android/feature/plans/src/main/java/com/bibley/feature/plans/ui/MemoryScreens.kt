@@ -168,7 +168,7 @@ private fun MemRow(ref: String, sub: String, kind: String, onClick: () -> Unit) 
 }
 
 @Composable
-private fun BibleyField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, onDone: (() -> Unit)? = null) {
+internal fun BibleyField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, onDone: (() -> Unit)? = null) {
     val c = Bibley.colors
     val shape = RoundedCornerShape(10.dp)
     BasicTextField(value, onChange, modifier.clip(shape).border(1.dp, c.border, shape).background(c.surface.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 10.dp),

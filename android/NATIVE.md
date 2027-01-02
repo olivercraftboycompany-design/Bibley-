@@ -61,7 +61,7 @@ Never invent a new storage format for data the web also shows. Native-only setti
 |---|---|---|
 | Reader, versions, compare, search | `feature:reader` | `reader` |
 | Notes, highlights list, bookmarks, My Bible | `feature:notes` | `notes`, `mybible` |
-| Plans, streaks, progress, recaps, memory verses | `feature:plans` | `plans`, `today`, `web:progress` |
+| Plans, plan maker, streaks, progress, recaps and stories, memory verses, verse image maker, older Memorize | `feature:plans` | `plans`, `today`, `web:progress`, `recap`, `planmaker`, `planmanage`, `planquiz`, `imagemaker`, `memorize`, `memorizelist`, `memverses` |
 | Reference tools (dictionary, Strong's, fathers…) | `feature:reference` | `web:reference-*` |
 | Audio (narration, drama, hymns) | `feature:audio` | `audio` (Voice screen); reader Listen/bar/highlight via `core.ui.nav.Playback` |
 | Account, Cloud Sync, backup, Friends | `feature:account` | `web:account`, `web:friends` |
@@ -75,7 +75,7 @@ Shared files touched by everyone are one-liners only: `settings.gradle.kts`, `ap
 
 ## Entry points across features
 
-Menus and sheets open other features' screens by the shared names in `core.ui.nav.Routes` (`AUDIO`, `MEMORY_VERSES`,
+Menus and sheets open other features' screens by the shared names in `core.ui.nav.Routes` (`AUDIO`, `MEMORY_VERSES`, `RECAP`, `PROGRESS`, `PLAN_MAKER`, `IMAGE_MAKER`,
 `NOTEBOOK`, `WRITINGS`, `FRIENDS`, `REFERENCE`, `REF_*`), never by depending on the module; the app's `RoutesTest`
 checks each name against its owner. The More menu (feature:settings) and the reader's verse sheet use them.
 One Daily dose of wisdom screen: feature:plans draws both `wisdom` and the Study tools' `web:reference-wisdom`.
