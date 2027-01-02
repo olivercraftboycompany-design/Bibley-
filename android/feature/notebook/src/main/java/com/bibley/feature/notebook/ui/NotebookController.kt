@@ -160,6 +160,10 @@ sealed interface NbSheet {
     data class PageMenu(val bookId: String, val pageId: String) : NbSheet
     data class BookContents(val id: String) : NbSheet
     data class VersePop(val ref: Ref) : NbSheet
+    /** A rich text picker of the format bar: color, mark, size, font, symbols, link, table. */
+    data class Rich(val tool: String) : NbSheet
+    /** Move / Tag several selected notes (the web's bulkNotes modal). */
+    data class Bulk(val action: String) : NbSheet
 }
 
 /** A confirm question (drawn with BibleyDialog). */
@@ -210,6 +214,9 @@ class NotebookController(
     var dictationOpen by mutableStateOf(false)
     var side by mutableStateOf<SideRef?>(null)
     var live by mutableStateOf<LiveState?>(null); private set
+    /** "Select notes" in the library (the web's selecting / selected). */
+    var selecting by mutableStateOf(false); private set
+    var selected by mutableStateOf<Set<String>>(emptySet()); private set
     /** Find next: where the last match ended (the web's c.findEnd). */
     var findEnd = 0
     private var liveDoc: LiveDoc? = null
@@ -252,7 +259,7 @@ class NotebookController(
 
     fun canReorder(n: StudyNote): Boolean = state?.sort == "manual" && query.isBlank() && tag == null && nb != "pinned" && n.source == NoteSource.NEW && !n.trash && !n.archive
 
-    fun select(newNb: String) { saveDraftThen { tab = "notes"; bookId = null; nb = newNb; tag = null; query = ""; drawer = false; switchDraft(null) } }
+    fun select(newNb: String) { saveDraftThen { selecting = false; selected = emptySet(); tab = "notes"; bookId = null; nb = newNb; tag = null; query = ""; drawer = false; switchDraft(null) } }
     fun selectTag(t: String) { saveDraftThen { tab = "notes"; bookId = null; tag = if (tag == t) null else t; nb = "all"; query = ""; drawer = false; switchDraft(null) } }
     fun clearTag() { tag = null }
 
@@ -272,6 +279,19 @@ class NotebookController(
         draft = d
         if (d == null) focus = false
         d?.let { attachLive(it) }
+        com.bibley.core.ui.nav.NoteEditor.target = d?.takeIf { it.imported == null }?.let { editorTarget }
+    }
+
+    /** What other features hand the open note (feature:ai's writing helper Insert), see core's NoteEditor. */
+    private val editorTarget = object : com.bibley.core.ui.nav.NoteEditor.Target {
+        override val noteId: String? get() = draft?.id
+        override fun insert(markdown: String): Boolean {
+            val d = draft ?: return false
+            if (d.imported != null || markdown.isBlank()) return false
+            appendBlock(markdown.trim())
+            say("Inserted into your note")
+            return true
+        }
     }
 
     // ---- opening notes ------------------------------------------------------------------------------------------
@@ -562,14 +582,18 @@ class NotebookController(
         while (rest.length > 230) { val cut = maxOf(rest.lastIndexOf(' ', 230), 80); parts += rest.substring(0, cut); rest = rest.substring(cut).trimStart() }
         if (rest.isNotEmpty()) parts += rest
         speaking = true
+        // one voice at a time: Bible playback pauses now, and stops this when it plays again (core's Playback)
+        com.bibley.core.ui.nav.Playback.otherSpeech(bibleTookOver)
         sp.speak(parts, object : NoteSpeaker.Listener {
-            override fun onDone() { scope.launch { speaking = false } }
-            override fun onError() { scope.launch { if (speaking) { speaking = false; say("Couldn't read the note aloud") } } }
+            override fun onDone() { scope.launch { speaking = false; com.bibley.core.ui.nav.Playback.otherSpeechDone(bibleTookOver) } }
+            override fun onError() { scope.launch { if (speaking) { speaking = false; com.bibley.core.ui.nav.Playback.otherSpeechDone(bibleTookOver); say("Couldn't read the note aloud") } } }
         })
         say("Reading note aloud")
     }
 
-    fun stopReading() { speaking = false; speaker?.stop() }
+    private val bibleTookOver: () -> Unit = { scope.launch { if (speaking) { speaking = false; speaker?.stop() } } }
+
+    fun stopReading() { speaking = false; speaker?.stop(); com.bibley.core.ui.nav.Playback.otherSpeechDone(bibleTookOver) }
 
     // ---- editing helpers used by the tools ---------------------------------------------------------------------
 
@@ -830,7 +854,82 @@ class NotebookController(
     }
 
     /** The screen is gone: leave the live note, stop reading and dictation. */
-    fun dispose() { liveDoc?.stop(NotebookSaveScope); liveDoc = null; stopReading(); dictation?.stop() }
+    fun dispose() {
+        liveDoc?.stop(NotebookSaveScope); liveDoc = null; stopReading(); dictation?.stop()
+        if (com.bibley.core.ui.nav.NoteEditor.target === editorTarget) com.bibley.core.ui.nav.NoteEditor.target = null
+    }
+
+    // ---- rich text tools, multi-select and import (the web's extraTool, bulkNotes, importNoteFile) ----------------
+
+    /** Runs a [RichText] tool on the open note's text and selection; its message (if any) shows as a notice. */
+    fun rich(tool: (text: String, start: Int, end: Int) -> com.bibley.feature.notebook.data.RichText.Edit) {
+        val d = draft ?: return
+        if (d.imported != null) return
+        val v = d.body
+        val r = tool(v.text, v.selection.min, v.selection.max)
+        if (r.text != v.text) { d.body = TextFieldValue(r.text, TextRange(r.start, r.end)); onEdit() }
+        r.message?.let(::say)
+    }
+
+    /** True when the caret is on a table line (the web shows the row / column tools then). */
+    fun caretInTable(): Boolean {
+        val v = draft?.body ?: return false
+        val s = v.selection.min.coerceIn(0, v.text.length)
+        val a = if (s == 0) 0 else v.text.lastIndexOf('\n', s - 1) + 1
+        val b = v.text.indexOf('\n', s).let { if (it < 0) v.text.length else it }
+        return com.bibley.feature.notebook.data.RichText.tableCells(v.text.substring(a, b)) != null
+    }
+
+    fun toggleSelecting() { selecting = !selecting; selected = emptySet() }
+
+    /** Only Study Notebook notes that are not in Trash, archived or locked can be selected (the web's checkbox rule). */
+    fun selectable(n: StudyNote): Boolean = selecting && n.source == NoteSource.NEW && !n.trash && !n.archive && !n.locked
+
+    fun toggleSelected(id: String) { selected = if (id in selected) selected - id else selected + id }
+
+    /** Move / Tag / Trash on the selected notes (the web's bulkNotes); Trash asks first. */
+    fun bulk(action: String, value: String = "") {
+        val ids = selected
+        val n = ids.size
+        if (n == 0) return
+        if (action == "trash") {
+            confirm = NbConfirm("Move $n ${if (n == 1) "note" else "notes"} to Trash?", "You can restore them from Trash.", "Move to Trash", true) { runBulk(ids, action, value) }
+            return
+        }
+        scope.launch { runBulk(ids, action, value) }
+    }
+
+    private suspend fun runBulk(ids: Set<String>, action: String, value: String) {
+        draft?.commit(state)
+        val count = repo.bulk(ids, action, value)
+        if (count == 0) return
+        val open = draft
+        if (open?.id != null && open.id in ids) {
+            if (action == "trash") switchDraft(null)
+            else if (action == "move") open.notebook = value
+            else repo.state().note(open.id!!)?.let { n -> open.tags = n.tags.joinToString(", ") }
+        }
+        selected = emptySet(); selecting = false; sheet = null
+        say("$count ${if (count == 1) "note" else "notes"} updated")
+    }
+
+    /** Import file: a .md / .txt becomes a note in the open notebook (or the first one) and opens, like the web. */
+    fun importFile(platform: NotebookPlatform) {
+        saveDraftThen {
+            platform.pickFile(listOf("text/markdown", "text/plain", "text/x-markdown", "application/octet-stream"), 1048576) { f ->
+                if (f == null) return@pickFile
+                scope.launch {
+                    val s = state
+                    val nbId = s?.notebooks?.firstOrNull { it.id == nb }?.id ?: repo.ensureDefaultNotebook()
+                    val (id, err) = repo.importFile(f.name, f.bytes, nbId)
+                    if (id == null) { say(err ?: "Could not read this file."); return@launch }
+                    tab = "notes"; bookId = null; nb = "all"; query = ""; tag = null
+                    repo.state().note(id)?.let { n -> switchDraft(draftOf(n)); mode = state?.mode ?: "write" }
+                    say("Note imported")
+                }
+            }
+        }
+    }
 
     companion object {
         val SPECIAL = setOf("all", "pinned", "archive", "trash")

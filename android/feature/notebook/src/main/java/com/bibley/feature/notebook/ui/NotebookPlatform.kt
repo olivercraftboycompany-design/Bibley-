@@ -25,7 +25,16 @@ interface NotebookPlatform {
 
     /** Opens a link in the browser. */
     fun openUrl(url: String) {}
+
+    /**
+     * Lets the person pick a file to read (Android: the system file picker). [done] gets its name and bytes (read up to
+     * [maxBytes] + 1, so a caller can tell it is too big), or null when nothing was picked or it couldn't be read.
+     */
+    fun pickFile(mimes: List<String>, maxBytes: Int, done: (PickedFile?) -> Unit) { done(null) }
 }
+
+/** A file the person picked: its display name and bytes. */
+class PickedFile(val name: String, val bytes: ByteArray)
 
 /** Read aloud (Android: TextToSpeech). Same shape as feature:audio's Speaker, so the KMP move can fold them into one. */
 interface NoteSpeaker {

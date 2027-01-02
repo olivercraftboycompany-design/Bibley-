@@ -75,6 +75,8 @@ internal fun ToolSheets(c0: NotebookController, s: NotebookState, nav: Navigator
         NbSheet.Proverb -> ProverbSheet(c0, nav, platform)
         NbSheet.ShareLive -> ShareSheet(c0)
         is NbSheet.VersePop -> VersePopSheet(c0, sh, nav, platform)
+        is NbSheet.Rich -> RichToolSheet(c0, sh.tool)
+        is NbSheet.Bulk -> BulkSheet(c0, s, sh.action)
         else -> {}
     }
 }
@@ -527,9 +529,7 @@ internal fun NoteMenuSheet(c0: NotebookController, s: NotebookState, nav: Naviga
         if (!imp) LinkRow(NotesIcons.Copy, "Duplicate note") { act { c0.duplicate() } }
         LinkRow(NotesIcons.Speaker, if (c0.speaking) "Stop reading aloud" else "Read note aloud") { act { c0.readAloud() } }
         LinkRow(NotesIcons.Contents, "Table of contents") { c0.sheet = NbSheet.Contents }
-        LinkRow(NotesIcons.Open, "More in the web notebook", "Select several notes at once, import a .md or .txt file, text colour, size and font, tables and symbols") {
-            act { c0.scope.launch { val id = c0.commitNow(); nav.openWeb(if (id != null && !d.isPage) com.bibley.feature.notebook.WebLinks.note(id) else com.bibley.feature.notebook.WebLinks.studyNotebook()) } }
-        }
+        if (!imp) LinkRow(NotesIcons.Import, "Import a .md or .txt file", "Opens as a new note") { act { c0.importFile(platform) } }
         if (!imp) {
             SectionLabel("Organization")
             LinkRow(BibleyIcons.Notes, "Move to notebook", s.notebook(d.notebook)?.name ?: "No notebook") { c0.sheet = NbSheet.MoveTo }
