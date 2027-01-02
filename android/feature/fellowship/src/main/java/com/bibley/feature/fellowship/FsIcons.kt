@@ -81,5 +81,6 @@ internal object FsIcons {
     val Up = icon("M6 15l6-6 6 6")
     val Down = icon("M6 9l6 6 6-6")
     val Star = icon("M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.9l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z")
+    val Check = icon("M5 12.5l4.5 4.5L19 7.5")
     val Ext = icon("M14 4.5h5.5V10M19.5 4.5L11 13M17 14v5.5H4.5V7H10")
 }

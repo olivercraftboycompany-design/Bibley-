@@ -1,10 +1,10 @@
 package com.bibley.feature.fellowship
 
 /**
- * Scripts that open the web app (the app's one WebView) for what Fellowship still leaves to it, by opening the web's
- * Fellowship and pressing its own buttons. Since round 2 that is only: the Bibley account's own settings (password,
- * devices, Cloud Sync), the profile picture picker, and (through the call's own script) the call notebook in the
- * web's Notebook. Everything else in Fellowship is native; the older helpers stay for links that still point here.
+ * Scripts that open the web app (the app's one WebView) on web Fellowship and press its own buttons. Since round 3
+ * nothing in native Fellowship opens the web any more: the Bibley account's settings open feature:account's native
+ * screen, the profile picture picker is native (AvatarPicker) and the call notebook opens in the native Study Notebook.
+ * These helpers stay for links and tests that still point here.
  */
 object WebFs {
     private fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
